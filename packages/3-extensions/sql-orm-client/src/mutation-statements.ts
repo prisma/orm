@@ -22,6 +22,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
+import { columnItem } from './column-item';
 import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { storageTableForContract } from './storage-resolution';
@@ -34,12 +35,7 @@ export function projectTableColumn(
   target: AliasedTable,
   column: string,
 ): ProjectionItem {
-  const { namespaceId, tableName } = target.storage;
-  return ProjectionItem.of(
-    column,
-    target.column(column),
-    codecRefForStorageColumn(contract.storage, namespaceId, tableName, column),
-  );
+  return columnItem(contract, target, column);
 }
 
 export function projectTableColumns(
@@ -219,6 +215,7 @@ export function insertAst(
   target: AliasedTable,
   rows: readonly Record<string, unknown>[],
   conflict: InsertConflict | undefined,
+  returning?: readonly ProjectionItem[] | undefined,
 ): InsertAst {
   const { namespaceId, tableName } = target.storage;
   const { rows: normalizedRows } = normalizeInsertRows(contract, namespaceId, tableName, rows);
@@ -226,6 +223,7 @@ export function insertAst(
     target.tableSource(contract),
     normalizedRows,
     conflictClause(contract, target, conflict),
+    returning,
   );
 }
 
@@ -338,6 +336,7 @@ export function updateAst(
   tables: CollectionTables,
   setValues: Readonly<Record<string, unknown>>,
   where: AnyExpression | undefined,
+  returning?: readonly ProjectionItem[] | undefined,
 ): UpdateAst {
   const { root } = tables;
   const { namespaceId, tableName } = root.storage;
@@ -348,7 +347,7 @@ export function updateAst(
       return [column, isExpression(value) ? value.buildAst() : param];
     }),
   );
-  return new UpdateAst(root.tableSource(contract), set, where);
+  return new UpdateAst(root.tableSource(contract), set, where, returning);
 }
 
 export function deleteAst(

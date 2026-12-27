@@ -53,12 +53,15 @@ export function createStorageRowMapper(
   return columnRenamer(getModelColumnFields(contract, namespaceId, modelName));
 }
 
+const trialSameRow = (process.env['TRIAL'] ?? '').includes('a');
+
 interface Renaming {
+  readonly same: boolean;
   readonly columns: readonly string[];
   readonly renames: readonly { readonly column: string; readonly field: string }[];
 }
 
-const noRenaming: Renaming = { columns: [], renames: [] };
+const noRenaming: Renaming = { same: false, columns: [], renames: [] };
 const lastRenamings = new WeakMap<Readonly<Record<string, string>>, Renaming>();
 
 /** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, and most queries of a model return those of the query before, so their fields are looked up only when a row has other columns. */
@@ -72,6 +75,7 @@ function columnRenamer(
       renaming = renamingOf(columns, columnToField);
       lastRenamings.set(columnToField, renaming);
     }
+    if (trialSameRow && renaming.same) return row;
     const mapped: Record<string, unknown> = {};
     for (const { column, field } of renaming.renames) mapped[field] = row[column];
     return mapped;
@@ -86,7 +90,9 @@ function renamingOf(
     const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
     return field === undefined ? [] : [{ column, field }];
   });
-  return { columns, renames };
+  const same =
+    renames.length === columns.length && renames.every(({ column, field }) => column === field);
+  return { same, columns, renames };
 }
 
 function sameNames(names: readonly string[], others: readonly string[]): boolean {

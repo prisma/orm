@@ -1,11 +1,16 @@
 import {
   type AnyExpression,
   type JoinAst,
+  type ProjectionItem,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { resolveRowIdentityColumns, supportsDefaultInInsert } from '../collection-contract';
+import {
+  hasContractCapability,
+  resolveRowIdentityColumns,
+  supportsDefaultInInsert,
+} from '../collection-contract';
 import type { CollectionTables } from '../collection-tables';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import {
@@ -26,7 +31,7 @@ import type { ColumnMapping, NodeId } from './edge';
 import { FilterData } from './filter-data';
 import { Find } from './find';
 import { FindByKeys } from './find-by-keys';
-import type { Graph } from './graph';
+import { type Graph, trialLazy, trialShort } from './graph';
 import { addIncludeNodes } from './include-nodes';
 import { Insert } from './insert';
 import { JunctionFilterData } from './junction-filter-data';
@@ -85,21 +90,25 @@ export interface InsertWrite {
   readonly junction: JunctionWrite | undefined;
   readonly requires: readonly Requires[];
   readonly owner: WrittenRowOwner;
+  readonly returning?: readonly ProjectionItem[] | undefined;
 }
 
 export function addInsert(
   { graph, context }: Builder,
   table: AliasedTable,
   rows: readonly Record<string, unknown>[],
-  { conflict, keys, junction, requires, owner }: InsertWrite,
+  { conflict, keys, junction, requires, owner, returning }: InsertWrite,
 ): NodeId {
   const { contract } = context;
   const groups = supportsDefaultInInsert(contract) ? [rows] : groupRowsByColumnSignature(rows);
   const inserted = new Insert(
-    groups.map((group) => insertAst(contract, table, group, conflict)),
+    groups.map((group) => insertAst(contract, table, group, conflict, returning)),
     owner,
     junction,
   );
+  if (trialLazy && graph.isEmpty && keys.length === 0 && requires.length === 0) {
+    return graph.addLone(inserted);
+  }
   return graph.add(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
     state: graph.stateEdgesFor(inserted),
@@ -121,13 +130,31 @@ export function insertRows(
   rows: readonly Record<string, unknown>[],
   { conflict, keys, requires, owner, returns, shape, afterWrite }: InsertRows,
 ): NodeId {
+  const reported =
+    trialShort &&
+    b.graph.isEmpty &&
+    conflict === undefined &&
+    keys.length === 0 &&
+    requires.length === 0 &&
+    returns === 'rows' &&
+    afterWrite === undefined &&
+    reportsRows(b, model, shape);
   const inserted = addInsert(b, model.tables.root, rows, {
     conflict,
     keys,
     junction: undefined,
     requires,
     owner,
+    returning: reported
+      ? returningProjection(
+          b.context.contract,
+          model.modelName,
+          model.tables.root,
+          shape.selectedFields,
+        )
+      : undefined,
   });
+  if (reported && b.graph.isLone(inserted)) return inserted;
   if (conflict !== undefined && 'link' in conflict) {
     if (afterWrite === undefined && returns === 'count') {
       return inserted;
@@ -138,6 +165,18 @@ export function insertRows(
   }
   afterWrite?.(inserted);
   return readBackRows(b, model, inserted, { returns, shape, by: 'keys', owner });
+}
+
+/** Whether a write of this model's own table can report the rows that `readBack` would read. */
+function reportsRows({ context: { contract } }: Builder, model: Model, shape: Shape): boolean {
+  const { root, variants } = model.tables;
+  const { namespaceId, tableName } = root.storage;
+  return (
+    shape.includes.length === 0 &&
+    (shape.variantValue === undefined ? variants.size === 0 : !variants.has(shape.variantValue)) &&
+    hasContractCapability(contract, 'db.returning') &&
+    resolveRowIdentityColumns(contract, namespaceId, tableName).length > 0
+  );
 }
 
 export interface DeleteRows extends KeyFilters {
@@ -156,14 +195,48 @@ export function updateRows(
   { where, filters, links, payloads, owner, returns, shape, afterWrite }: UpdateRows,
 ): NodeId {
   const { graph, context } = b;
-  const update = new Update(updateAst(context.contract, model.tables, values, where), owner);
+  const reported =
+    trialShort &&
+    graph.isEmpty &&
+    filters.length === 0 &&
+    links.length === 0 &&
+    payloads.length === 0 &&
+    returns === 'rows' &&
+    afterWrite === undefined &&
+    reportsRows(b, model, shape);
+  const update = new Update(
+    updateAst(
+      context.contract,
+      model.tables,
+      values,
+      where,
+      reported
+        ? returningProjection(
+            context.contract,
+            model.modelName,
+            model.tables.root,
+            shape.selectedFields,
+          )
+        : undefined,
+    ),
+    owner,
+  );
+  const lone =
+    trialLazy &&
+    graph.isEmpty &&
+    filters.length === 0 &&
+    links.length === 0 &&
+    payloads.length === 0;
   const link = links.map(linkEdge);
-  const updated = graph.add(update, {
-    filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
-    link,
-    payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
-    state: graph.stateEdgesFor(update, link),
-  });
+  const updated = lone
+    ? graph.addLone(update)
+    : graph.add(update, {
+        filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
+        link,
+        payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
+        state: graph.stateEdgesFor(update, link),
+      });
+  if (reported && graph.isLone(updated)) return updated;
   afterWrite?.(updated);
   return readBackRows(b, model, updated, { returns, shape, by: 'filter', owner });
 }
@@ -233,7 +306,7 @@ export function readBack(
         table: root.tableSource(contract),
         columns: mappings,
         write: written,
-        state: graph.latestStateOf(root.storage),
+        state: graph.isLone(written) ? undefined : graph.latestStateOf(root.storage),
       })
     : undefined;
   if (write !== undefined) {

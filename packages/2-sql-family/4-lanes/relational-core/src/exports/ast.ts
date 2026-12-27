@@ -144,6 +144,7 @@ export {
   RawQueryAst,
   SelectAst,
   SubqueryExpr,
+  sharedItems,
   TableSource,
   UpdateAst,
   WindowFuncExpr,

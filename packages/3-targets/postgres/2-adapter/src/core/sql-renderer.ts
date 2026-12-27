@@ -48,6 +48,7 @@ import {
   type RawQueryAst,
   type SelectAst,
   type SubqueryExpr,
+  sharedItems,
   type TableSource,
   type UpdateAst,
   type WindowFuncExpr,
@@ -351,6 +352,9 @@ function renderLockingClause(clause: LockingClause, capabilities: readonly strin
   return parts.join(' ');
 }
 
+const selected = new WeakMap<ProjectionItem, string>();
+const returned = new WeakMap<ProjectionItem, string>();
+
 function renderProjection(
   projection: ReadonlyArray<ProjectionItem>,
   contract: PostgresContract,
@@ -358,6 +362,8 @@ function renderProjection(
 ): string {
   return projection
     .map((item) => {
+      const known = selected.get(item);
+      if (known !== undefined) return known;
       const alias = quoteIdentifier(item.alias);
       if (item.expr.kind === 'literal') {
         return `${renderLiteral(item.expr)} AS ${alias}`;
@@ -365,7 +371,9 @@ function renderProjection(
       if (item.expr.kind === 'prepared-param-ref') {
         return `${renderParamRef(item.expr, pim, true)} AS ${alias}`;
       }
-      return `${renderExpr(item.expr, contract, pim)} AS ${alias}`;
+      const text = `${renderExpr(item.expr, contract, pim)} AS ${alias}`;
+      if (sharedItems.has(item)) selected.set(item, text);
+      return text;
     })
     .join(', ');
 }
@@ -377,11 +385,16 @@ function renderReturning(
 ): string {
   return items
     .map((item) => {
+      const known = returned.get(item);
+      if (known !== undefined) return known;
       if (item.expr.kind === 'column-ref') {
         const rendered = renderColumn(item.expr);
-        return item.expr.column === item.alias
-          ? rendered
-          : `${rendered} AS ${quoteIdentifier(item.alias)}`;
+        const text =
+          item.expr.column === item.alias
+            ? rendered
+            : `${rendered} AS ${quoteIdentifier(item.alias)}`;
+        if (sharedItems.has(item)) returned.set(item, text);
+        return text;
       }
       if (item.expr.kind === 'literal') {
         return `${renderLiteral(item.expr)} AS ${quoteIdentifier(item.alias)}`;

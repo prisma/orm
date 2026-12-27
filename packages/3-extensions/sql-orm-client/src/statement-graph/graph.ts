@@ -26,7 +26,11 @@ export interface Entry {
   readonly inputs: Slots;
 }
 
+export const trialLazy = (process.env['TRIAL'] ?? '').includes('g');
+export const trialShort = (process.env['TRIAL'] ?? '').includes('h');
+
 export class Graph {
+  #lone: StatementNode | undefined;
   readonly #contract: Contract<SqlStorage>;
   readonly #rules: readonly Rule[];
   #nodes: (Node | undefined)[] = [];
@@ -51,11 +55,46 @@ export class Graph {
     );
   }
 
+  get isEmpty(): boolean {
+    return this.#nodes.length === 0;
+  }
+
+  /** The first write, without the states of its tables, which are only made when another step needs them. */
+  addLone(node: StatementNode): NodeId {
+    const id = this.#append(node);
+    this.#lone = node;
+    return id;
+  }
+
+  /** The only step, when it is a write that nothing else reads and that gives the result. */
+  get loneResult(): StatementNode | undefined {
+    return this.#result === 0 ? this.#lone : undefined;
+  }
+
+  isLone(id: NodeId): boolean {
+    return this.#lone !== undefined && id === idAt(0);
+  }
+
+  #makeStates(): void {
+    const node = this.#lone;
+    if (node === undefined) return;
+    this.#lone = undefined;
+    const id = idAt(0);
+    const before = this.stateEdgesFor(node);
+    for (const edge of before) this.#connect(id, 'state', edge);
+    for (const table of this.#tablesWrittenBy(node.statements)) {
+      const state = this.#append(new State(table));
+      this.#connect(state, 'write', new StateEdge(id, table));
+      this.#states.set(tableKey(table), state);
+    }
+  }
+
   setResult(node: NodeId): void {
     this.#result = this.#present(node);
   }
 
   add<Inputs extends Slots>(node: Node<Inputs>, inputs: NoInfer<InputEdges<Inputs>>): NodeId {
+    this.#makeStates();
     for (const slot of Object.values<Slot | undefined>(inputs)) {
       for (const edge of [slot ?? []].flat()) {
         this.#present(edge.from);
@@ -109,12 +148,14 @@ export class Graph {
   }
 
   stateEdgesFor(node: StatementNode, links: readonly JunctionFilterData[] = []): StateEdge[] {
+    this.#makeStates();
     return uniqueTables(
       tablesReadBy([...node.statements, ...links.map(({ linkedRows }) => linkedRows)]),
     ).map((table) => new StateEdge(this.#stateOf(table), table));
   }
 
   latestStateOf(table: TableStorageCoordinate): NodeId | undefined {
+    this.#makeStates();
     return this.#states.get(tableKey(table));
   }
 
@@ -129,6 +170,7 @@ export class Graph {
   }
 
   replace(id: NodeId, next: Node): void {
+    if (this.isLone(id) && next instanceof StatementNode) this.#lone = next;
     this.#nodes[this.#present(id)] = next;
   }
 

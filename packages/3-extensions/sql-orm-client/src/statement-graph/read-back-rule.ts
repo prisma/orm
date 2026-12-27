@@ -67,6 +67,9 @@ export function writeReporting(
   { table, columns, write: id, state }: ReadOfWrittenRows,
 ): Write | undefined {
   const write = graph.nodeAt(id);
+  if (graph.isLone(id)) {
+    return isWriteTo(write, table) && readsByKey(contract, table, columns) ? write : undefined;
+  }
   return state !== undefined &&
     isWriteTo(write, table) &&
     [graph.inputsOf(state)['write'] ?? []].flat().some((edge) => edge.from === id) &&

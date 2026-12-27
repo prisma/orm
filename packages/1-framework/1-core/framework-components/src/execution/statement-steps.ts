@@ -94,6 +94,29 @@ function rowResult<Row>(value: Row): RowResult<Row> {
   return { done: false, value };
 }
 
+/** The rows of an array that is there, each passed through `read`. */
+export class ArraySteps<Raw, Row> implements StatementSteps<Row> {
+  readonly #rows: readonly Raw[];
+  readonly #read: (raw: Raw) => Row | Promise<Row>;
+  #index = 0;
+
+  constructor(rows: readonly Raw[], read: (raw: Raw) => Row | Promise<Row>) {
+    this.#rows = rows;
+    this.#read = read;
+  }
+
+  next(): RowResult<Row> | Promise<RowResult<Row>> {
+    const rows = this.#rows;
+    if (this.#index >= rows.length) return noMoreRows;
+    const row = this.#read(rows[this.#index++] as Raw);
+    return isThenable(row) ? Promise.resolve(row).then(rowResult) : { done: false, value: row };
+  }
+
+  async close(): Promise<void> {
+    this.#index = this.#rows.length;
+  }
+}
+
 /** The rows a statement's body yields, which sees an error that the caller throws in. */
 export class BodySteps<Row> implements StatementSteps<Row> {
   readonly #iterator: AsyncIterator<Row>;

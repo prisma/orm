@@ -23,7 +23,7 @@ import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
-import type { Graph } from './graph';
+import { type Graph, trialShort } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
 import { rowsResult } from './run-statement';
@@ -38,11 +38,25 @@ interface Outcome<Row> {
   readonly count: number;
 }
 
+const noOutputs = { payload: null, state: null, requires: null, filter: null, link: null };
+
 export function queryGraph<Row>(
   graph: Graph,
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions,
 ): AsyncIterableResult<Row> {
+  if (trialShort && graph.loneResult !== undefined) {
+    const { contract } = callerRows.context;
+    if (!loadsIncludesPerRelation(contract, callerRows.state.includes)) {
+      returnCallerColumns(graph, callerRows);
+      const node = graph.loneResult;
+      node.checkIfCanRun(graph, 0 as never, ctx.context);
+      return consumeCollectionRows<Row>(
+        callerRows,
+        rowStream(node.execute(noOutputs as never, runOn(ctx, ctx.runtime))),
+      );
+    }
+  }
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
   const [only] = statementNodes(graph);

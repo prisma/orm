@@ -164,6 +164,7 @@ import {
 } from './statement-graph/collection-graphs';
 import { resolveConflict, variantInOwnTableOf } from './statement-graph/conflict-keys';
 import { Graph } from './statement-graph/graph';
+import { plainCreate, plainUpdate, runPlainWrite } from './statement-graph/plain-write';
 import { describeCollectionRead } from './statement-graph/read-graph';
 import { executeGraph, queryGraph } from './statement-graph/run-graph';
 import { ownTableVariantOf, updatesNothing, updateValuesOf } from './statement-graph/storage-rows';
@@ -375,6 +376,8 @@ type ModelFragmentBody<
   : [NsId] extends [never]
     ? Collection<TContract, ModelName>
     : Collection<TContract, ModelName, InferRootRow<TContract, ModelName, NsId>, RootState<NsId>>;
+
+const trialDirect = (process.env['TRIAL'] ?? '').includes('c');
 
 function assertIncludeRefinementMode(includeRefinementMode: boolean, action: string): void {
   if (includeRefinementMode) return;
@@ -2385,10 +2388,15 @@ export class CollectionBase<
       this.#relatedCollection,
       this.state.variantValue,
     );
-    const rows = queryGraph<Row>(
-      createGraph(this.#descriptionOptions(), parsed),
-      this.#on(queryable),
-      this.#descriptionOptions(),
+    const insert = trialDirect ? plainCreate(this.#descriptionOptions(), parsed) : undefined;
+    const rows = (
+      insert === undefined
+        ? queryGraph<Row>(
+            createGraph(this.#descriptionOptions(), parsed),
+            this.#on(queryable),
+            this.#descriptionOptions(),
+          )
+        : runPlainWrite<Row>(this.#descriptionOptions(), insert, this.#on(queryable))
     ).toArray();
     const [created] = await rows;
     if (created !== undefined) {
@@ -2860,6 +2868,14 @@ export class CollectionBase<
       scalarData,
       this.state.variantValue,
     );
+    if (trialDirect && relationMutations.length === 0 && variantRelationMutations.length === 0) {
+      const update = plainUpdate(this.#descriptionOptions(), scalarData);
+      if (update !== undefined) {
+        return consumeFirstRow(
+          runPlainWrite<Row>(this.#descriptionOptions(), update, this.#on(queryable)),
+        );
+      }
+    }
     const graph = updateFirstGraph(
       this.#descriptionOptions(),
       scalarData,

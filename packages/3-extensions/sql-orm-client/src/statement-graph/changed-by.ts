@@ -30,7 +30,10 @@ export function storageOf(source: TableSource): TableStorageCoordinate {
   };
 }
 
+const trialKeys = (process.env['TRIAL'] ?? '').includes('k');
+
 export function tableKey(table: TableStorageCoordinate): string {
+  if (trialKeys) return `${table.namespaceId.length}:${table.namespaceId}${table.tableName}`;
   return JSON.stringify([table.namespaceId, table.tableName]);
 }
 

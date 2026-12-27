@@ -195,6 +195,31 @@ const withIndexes = sharedGetter('indexes', (indexes: LazyIndexes) => {
 /**
  * The second argument of a `where` or `orderBy` callback. `indexes` is read lazily, once.
  */
+const trialLazyTools = (process.env['TRIAL'] ?? '').includes('w');
+
+/** Most callbacks never read their second argument, so its members are made when they are read. */
+class LazyTools {
+  readonly #makeFns: () => unknown;
+  readonly #readIndexes: () => unknown;
+  #fns: unknown;
+  #indexes: unknown;
+
+  constructor(makeFns: () => unknown, readIndexes: () => unknown) {
+    this.#makeFns = makeFns;
+    this.#readIndexes = readIndexes;
+  }
+
+  get fns(): unknown {
+    this.#fns ??= this.#makeFns();
+    return this.#fns;
+  }
+
+  get indexes(): unknown {
+    this.#indexes ??= this.#readIndexes();
+    return this.#indexes;
+  }
+}
+
 export function createCallbackTools<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -205,6 +230,11 @@ export function createCallbackTools<
   indexes: () => Readonly<Record<string, IndexReference>>,
   place: ComparisonPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
+  if (trialLazyTools) {
+    return blindCast<ModelCallbackTools<TContract, ModelName, NsId, VariantValue>, 'trial'>(
+      new LazyTools(() => createOrmFunctions(context, place), indexes),
+    );
+  }
   return Object.freeze(
     blindCast<
       ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,

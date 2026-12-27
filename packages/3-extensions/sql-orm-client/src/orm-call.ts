@@ -123,12 +123,17 @@ function activitySourceOf(queryable: RuntimeScope, method: string): ActivitySour
   return source;
 }
 
+const trialUnobserved = (process.env['TRIAL'] ?? '').includes('d');
+
 export async function runOrmCall<Result>(
   queryable: RuntimeScope,
   call: OrmCall<Result>,
   run: (queryable: CollectionQueryable) => Promise<Result>,
 ): Promise<Result> {
-  const handle = await startOrmCall(activitySourceOf(queryable, call.method), call);
+  const source = activitySourceOf(queryable, call.method);
+  const unobserved = trialUnobserved ? source.unobserved?.() : undefined;
+  if (unobserved !== undefined) return run(unobserved as never);
+  const handle = await startOrmCall(source, call);
   if (handle.intercepted !== undefined) {
     return interceptedResult(handle, call, handle.intercepted);
   }
@@ -156,6 +161,8 @@ export function streamOrmCall<Row>(
   run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
   const source = activitySourceOf(queryable, call.method);
+  const unobserved = trialUnobserved ? source.unobserved?.() : undefined;
+  if (unobserved !== undefined) return run(unobserved as never);
   const rowsOf = ({ handle, collected }: RunningCall<Row>) => {
     const rows = run(handle);
     if (collected === undefined) return rows;

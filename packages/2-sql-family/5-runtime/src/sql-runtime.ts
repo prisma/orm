@@ -308,6 +308,7 @@ function isLoweredPreparedStatement(
 }
 
 // Taken when the module loads, so close() still settles when a test installs fake timers later.
+const trialArray = (process.env['TRIAL'] ?? '').includes('b');
 const scheduleTimer = globalThis.setTimeout;
 
 function runtimeClosedError(): StructuredError {
@@ -591,7 +592,24 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     },
     planContentHash: (plan: HashablePlan): Promise<string> =>
       this.ea_planContentHashFor(plan, 'runtime', undefined),
+    unobserved: () => {
+      if (this.middleware.length > 0) return undefined;
+      this.#unobserved ??= blindCast<RuntimeQueryable, 'trial'>({
+        query: this.query.bind(this),
+        execute: this.execute.bind(this),
+        inTransaction: () => false,
+        transaction: <R>(
+          fn: (tx: TransactionContext) => PromiseLike<R>,
+          options?: RuntimeTransactionOptions,
+        ) => withTransaction(this, fn, options),
+        [activitySource]: this[activitySource],
+        [preparedStatementQuery]: this[preparedStatementQuery].bind(this),
+        [preparedStatementExecute]: this[preparedStatementExecute].bind(this),
+      });
+      return this.#unobserved;
+    },
   };
+  #unobserved: RuntimeQueryable | undefined;
 
   /**
    * Starts a client activity whose statements and transaction run on `route`, beneath `parent` or, without one, beneath `route.parent()`.
@@ -1075,6 +1093,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                 whole !== undefined && isValues(row) ? recordOf(whole.columns, row) : asRecord(row),
             );
 
+            if (trialArray && codecCtx.signal === undefined) return steps;
             let readBefore = false;
             return {
               // Checked before the driver is asked for another row, so that none is read after an abort.

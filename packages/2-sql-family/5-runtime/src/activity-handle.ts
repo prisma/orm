@@ -19,6 +19,8 @@ import type {
 
 /** What starts client activities and hashes plans. The runtime's queryables and activity handles carry one through `activitySource`. */
 export interface ActivitySource {
+  /** Trial: what an activity's work runs on when no middleware can observe it. */
+  unobserved?(): RuntimeQueryable | undefined;
   /**
    * Starts an activity for an act the runtime would not otherwise see, such as an ORM call. Statements and activities started through the handle are its children. An open handle on the runtime keeps the runtime busy, so `close()` waits for its `end()`; a handle never ended keeps it busy, as a connection never released does.
    */
@@ -90,6 +92,7 @@ export function lazyActivitySource(source: () => ActivitySource): ActivitySource
   return {
     startActivity: async (activity) => source().startActivity(activity),
     planContentHash: async (plan) => source().planContentHash(plan),
+    unobserved: () => source().unobserved?.(),
   };
 }
 

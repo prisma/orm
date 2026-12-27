@@ -1629,6 +1629,9 @@ export class ProjectionItem extends AstNode {
   }
 }
 
+/** Trial: items that are made once per column, whose SQL a renderer may keep. */
+export const sharedItems = new WeakSet<ProjectionItem>();
+
 export type LimitOffsetValue = number | AnyExpression;
 
 export function checkLimitOffset(

@@ -564,7 +564,12 @@ export function updateFirstGraph(
       owner,
       returns: 'rows',
       shape: shapeOf(collection),
-      afterWrite: (updated) => writeRelatedRows(updated, writeVariant(updated)),
+      afterWrite:
+        ownTable === undefined &&
+        relationMutations.length === 0 &&
+        variantRelationMutations.length === 0
+          ? undefined
+          : (updated) => writeRelatedRows(updated, writeVariant(updated)),
     }),
   );
   return b.graph;
@@ -711,16 +716,18 @@ export function createGraph(
         returns: 'rows',
         shape: shapeOf(collection),
         variantValue: collection.state.variantValue,
-        checkWritten: (inserted) =>
-          addFilterCheck(
-            b,
-            collection,
-            inserted,
-            identityColumnsOf(collection),
-            'create()',
-            { operation: 'create', modelName: nameOf(collection) },
-            undefined,
-          ),
+        checkWritten: !hasCallerCondition(collection.state)
+          ? undefined
+          : (inserted) =>
+              addFilterCheck(
+                b,
+                collection,
+                inserted,
+                identityColumnsOf(collection),
+                'create()',
+                { operation: 'create', modelName: nameOf(collection) },
+                undefined,
+              ),
       },
     ),
   );
@@ -1322,7 +1329,7 @@ interface NamedRow {
   readonly byUniqueKey: boolean;
 }
 
-function namedRowOf(collection: DescribeCollectionRowsOptions): NamedRow {
+export function namedRowOf(collection: DescribeCollectionRowsOptions): NamedRow {
   const { context, state } = collection;
   const where = whereOf(collection);
   return {
@@ -1360,7 +1367,10 @@ function addFindOfFirstRow(
   };
 }
 
-function requireIdentityColumns(collection: DescribeCollectionRowsOptions, method: string): void {
+export function requireIdentityColumns(
+  collection: DescribeCollectionRowsOptions,
+  method: string,
+): void {
   const { context, modelName, state } = collection;
   const { namespaceId, tableName } = state.tables.root.storage;
   rowIdentity(context.contract, namespaceId, tableName, modelName, method);
