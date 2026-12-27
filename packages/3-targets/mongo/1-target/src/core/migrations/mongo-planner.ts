@@ -36,6 +36,7 @@ import { documentsNotRewrittenWarnings } from './mongo-documents-not-rewritten';
 import { planEnumValueRewrites } from './mongo-enum-value-planning';
 import { planFieldFills } from './mongo-field-fills';
 import { modelsADropLoses } from './mongo-model-coordinates';
+import { quotedList } from './mongo-plan-text';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import {
   type DiscriminatorFilter,
@@ -211,6 +212,7 @@ function planMongoCalls(
   const drops: OpFactoryCall[] = [];
   const creates: OpFactoryCall[] = [];
   const validatorOps: OpFactoryCall[] = [];
+  const validatedCollections = new Set<string>();
   const mutableOptionOps: OpFactoryCall[] = [];
   const collDrops: OpFactoryCall[] = [];
   const conflicts: MongoPlannerConflict[] = [];
@@ -238,6 +240,7 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
+    if (planned.validatorOps.length > 0) validatedCollections.add(collName);
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);
@@ -258,15 +261,19 @@ function planMongoCalls(
     ...collDrops,
   ];
 
-  for (const call of allCalls) {
-    if (!options.policy.allowedOperationClasses.includes(call.operationClass)) {
-      conflicts.push({
-        kind: 'MIGRATION.POLICY_VIOLATION',
-        summary: `${call.operationClass} operation disallowed: ${call.label}`,
-        why: `Policy does not allow '${call.operationClass}' operations`,
-        refusedOperationClass: call.operationClass,
-      });
-    }
+  const refusedCalls = allCalls.filter(
+    (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
+  );
+  const lastRefusedValidator = refusedCalls.filter((call) => validatorOps.includes(call)).at(-1);
+  for (const call of refusedCalls) {
+    const wayOut =
+      call === lastRefusedValidator ? `. ${otherValidatorsText([...validatedCollections])}` : '';
+    conflicts.push({
+      kind: 'MIGRATION.POLICY_VIOLATION',
+      summary: `${call.operationClass} operation disallowed: ${call.label}${wayOut}`,
+      why: `Policy does not allow '${call.operationClass}' operations`,
+      refusedOperationClass: call.operationClass,
+    });
   }
 
   if (conflicts.length > 0) {
@@ -274,6 +281,12 @@ function planMongoCalls(
   }
 
   return { kind: 'success', calls: allCalls, warnings };
+}
+
+/** What a plan that may not change a validator, such as that of `db init`, says once about the collections whose validator is not the contract's. */
+function otherValidatorsText(collections: readonly string[]): string {
+  const named = `${collections.length === 1 ? 'collection' : 'collections'} ${quotedList(collections)}`;
+  return `The validator that the contract describes is not the one on ${named}, or there is none. A contract in Prisma's schema language cannot be changed to match that. A TypeScript contract can leave a collection as it is, with \`controlPolicy: 'tolerated'\` on a model stored in it. Prisma then changes neither the validator nor the indexes of that collection.`;
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {

@@ -278,6 +278,19 @@ describe('a failed schema check after apply', () => {
       );
     });
 
+    it("gives the extension's advice also when a check fails before an operation there", () => {
+      const failure = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Check failed', {
+        meta: { failingSpace: 'audit' },
+      });
+      const { fix } = dbInitRunnerFailureError(
+        failure,
+        { failedPrecheck: { operationId: 'op', description: 'c', planStartsFromSignature: false } },
+        { invocation, canInferContract: true },
+      );
+
+      expect(fix).toMatch(/^Contract space "audit" comes with an extension/);
+    });
+
     it('keeps the runner why for a failure that carries no issues, and says to change the contract to match the database', () => {
       const error = dbInitError(withoutIssues);
       expect({ why: error.why, fix: error.fix }).toEqual({

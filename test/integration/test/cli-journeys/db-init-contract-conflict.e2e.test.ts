@@ -98,4 +98,66 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+
+  describe('db init for an index whose name another table has taken', () => {
+    const db = useDevDatabase();
+
+    it(
+      'stops at the check, says to give the index another name, and then succeeds',
+      async () => {
+        const ctx = setupJourney({
+          connectionString: db.connectionString,
+          createTempDir,
+          contractMode: 'psl',
+        });
+        const contractWithIndex = (name: string) => `// use prisma-8
+
+model User {
+  id    Int    @id
+  email String
+  @@index([email], map: "${name}")
+  @@map("user")
+}
+`;
+        await sql(
+          db.connectionString,
+          `CREATE TABLE "user" (id int4 PRIMARY KEY, email text NOT NULL);
+           CREATE TABLE old_users (id int4 PRIMARY KEY, email text NOT NULL);
+           CREATE INDEX email_idx ON old_users (email);
+           INSERT INTO old_users (id, email) VALUES (1, 'a')`,
+        );
+        const contractPath = join(ctx.testDir, 'contract.prisma');
+
+        writeFileSync(contractPath, contractWithIndex('email_idx'));
+        expect((await runContractEmit(ctx)).exitCode).toBe(0);
+        const stopped = await runDbInit(ctx, ['--json']);
+        expect(stopped.exitCode).toBe(2);
+        expect(engineError(stopped)).toMatchObject({
+          code: 'MIGRATION.PRECHECK_FAILED',
+          nextActions: [
+            {
+              kind: 'edit-file',
+              label:
+                'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+            },
+            { command: 'prisma-test contract infer --output database-contract.psl' },
+          ],
+        });
+
+        writeFileSync(contractPath, contractWithIndex('user_email_idx'));
+        expect((await runContractEmit(ctx)).exitCode).toBe(0);
+        const initialized = await runDbInit(ctx);
+        expect(initialized.exitCode, `db init: ${initialized.stderr}`).toBe(0);
+        const indexes = await sql(
+          db.connectionString,
+          `SELECT tablename, indexname FROM pg_indexes WHERE indexname LIKE '%email_idx' ORDER BY indexname`,
+        );
+        expect(indexes.rows).toEqual([
+          { tablename: 'old_users', indexname: 'email_idx' },
+          { tablename: 'user', indexname: 'user_email_idx' },
+        ]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
 });

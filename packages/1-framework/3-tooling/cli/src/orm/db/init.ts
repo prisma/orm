@@ -146,7 +146,7 @@ export function createDbInitCommand(
       description:
         'Creates everything the emitted contract declares and the database does not\n' +
         'have yet, using additive operations only. Structures already in place and\n' +
-        'compatible are left alone, a conflict that would need a destructive change\n' +
+        'compatible are left alone, a conflict that needs anything beyond adding\n' +
         'stops the run, and the database is signed with the contract it now matches.\n' +
         'Use --dry-run to see the operations without applying them.\n' +
         REF_ADVANCEMENT_HELP,

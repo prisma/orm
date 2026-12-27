@@ -2564,13 +2564,14 @@ For both, the next action is to change the contract source to match what the dat
 
 When a contract can be inferred from the database, a second next action gives the `contract infer` command to run. `db init` finds out by trying the inference in memory on the schema it read before it planned. The command writes the contract to a new file, such as `database-contract.psl`, so it replaces nothing, and a contract source that is a pattern of `.prisma` files does not take the file in. Copy from it what your contract needs. On PostgreSQL `contract infer` reads the schema `public`, so it does not show a table in another schema.
 
+On MongoDB, a collection that exists without the validator the contract describes, or with another one, is refused too. A contract in Prisma's schema language always describes a validator that it derives from the models, so it cannot be changed to match. A TypeScript contract can leave the collection as it is: set `controlPolicy: 'tolerated'` on a model stored in it. Prisma then changes neither the validator nor the indexes of that collection. The error says so, once for all the collections it concerns.
+
 A conflict of another kind, such as a reserved name, keeps the advice in its own `why`. When a refusal has conflicts of both sorts, the next actions give both pieces of advice.
 
-`db init` gives the same advice when it fails while it runs, for example because a new unique constraint meets duplicates. The exceptions are:
+`db init` gives the same advice when it fails while it runs, for example because a new unique constraint meets duplicates, or because another table has an index with the name of a new one. The exceptions are:
 
 - **Rows without a value** have [advice of their own](#migrationprecheck_failed).
-- **A check before an operation fails** because the database already holds part of what `db init` would create: the advice is `db sign`, which only records that the database matches the contract.
-- **The run stops in the contract space of an extension,** and not at such a check: the user cannot change that contract. The advice is to resolve what the message names, or to install another version of the extension when its contract conflicts with the database or its migrations do more than add.
+- **The run stops in the contract space of an extension:** the user cannot change that contract. The advice is to resolve what the message names, or to install another version of the extension when its contract conflicts with the database or its migrations do more than add.
 - **Another process changed the database meanwhile** (`MIGRATION.CONCURRENT_CHANGE`): the advice is to run `db init` again.
 - **The server lacks something the contract requires** (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`): the message says what to do.
 

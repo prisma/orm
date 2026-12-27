@@ -164,9 +164,13 @@ Say a database has a table `user` whose column `age` is `text`, and the contract
 On a conflict `db init` stops. What it says next follows from why people run it:
 
 1. **Who runs `db init`:** somebody who sets up a new database, or who brings an existing one under Prisma.
-2. **What it does:** it runs only additive operations. They create what is missing, and they can add to something that exists: a column or an index to a table, a default to a column that has none, a value to an enum, or row-level security to a table. They never drop, rename or convert anything, and never rewrite a row's stored values. A new required column of a simple type, such as text or a number, gets a temporary value in the rows that exist, for example an empty string.
+2. **What it does:** it adds what is missing, also to a table that exists: a column, an index, a default for a column that has none, a value for a PostgreSQL enum. It doesn't drop, rename or convert what the contract and the database both have.
 3. **What we take them to have decided by running it:** that Prisma must not change what their database already has.
 4. **What follows from that:** on a conflict, the contract gives way.
+
+**What the database already has** means three things: its objects and what their definitions say, the values in its rows, and who can see those rows.
+
+The rule is the same for a database that Prisma has already signed. It is the choice of command that tells us what somebody wants, not the state of the database.
 
 So the advice is to change the contract until it asks for nothing that conflicts, then to run [`contract emit`](#authoring-offline--filesystem-only) and `db init` again. The user edits the contract by hand. On PostgreSQL, [`contract infer`](#reading--offline-filesystem-only) shows them what the tables in the schema `public` look like. For the three conflicts above:
 
@@ -179,6 +183,11 @@ The wrong advice would be to run `db update`, which would convert the column. Ad
 The advice never points to a command that would change or delete what is there. Somebody can still want the database to change, and [other commands](#mutating-a-live-database) do that, but it is a decision of its own, and `db init` doesn't suggest it.
 
 Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
+
+**Where `db init` doesn't keep the rule today.** These don't fit it, so don't take them as examples:
+
+- On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist, for example an empty string. On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop in both cases is open (TML-4616).
+- On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a defect.
 
 ### Anti-patterns (rejected by name)
 

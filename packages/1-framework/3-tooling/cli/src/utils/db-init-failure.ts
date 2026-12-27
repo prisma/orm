@@ -9,7 +9,6 @@ import { join } from 'pathe';
 import type { RunnerFailureFacts } from '../control-api/types';
 import type { CliStructuredError } from './cli-errors';
 import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
-import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, cliCommand } from './printed-command';
@@ -121,8 +120,7 @@ export function dbInitRunnerFailureError(
     ? []
     : failure.code === 'MIGRATION.CONCURRENT_CHANGE'
       ? [runCommandAction(`Run \`${rerun}\` again, which checks the database anew`, rerun)]
-      : failingSpace !== APP_SPACE_ID &&
-          (facts.rowsWithoutValue !== undefined || facts.failedPrecheck === undefined)
+      : failingSpace !== APP_SPACE_ID
         ? extensionSpaceAdvice(failingSpace, invocation)
         : facts.rowsWithoutValue !== undefined
           ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
@@ -132,7 +130,10 @@ export function dbInitRunnerFailureError(
                 context,
               )
             : facts.failedPrecheck !== undefined
-              ? dbInitFailedPrecheckAdvice(invocation)
+              ? matchDatabaseAdvice(
+                  'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name',
+                  context,
+                )
               : matchDatabaseAdvice(
                   'If the contract conflicts with what the database has, change the contract source to match the database',
                   context,

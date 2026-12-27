@@ -156,7 +156,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(init.exitCode).toBe(2);
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
-      why: expect.stringContaining('on events'),
+      why: expect.stringContaining("`controlPolicy: 'tolerated'` on a model stored in it"),
       nextActions: [
         {
           kind: 'edit-file',
@@ -165,6 +165,55 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
         },
       ],
     });
+    const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
+    expect(collection).toMatchObject({ options: {} });
+    expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
+  });
+
+  it('adds the validator with db update to a collection made by hand that holds documents', async () => {
+    const dbName = 'mongo_update_adds_validator_journey';
+    const connectionString = withDatabase(replSet.getUri(), dbName);
+    await client.db(dbName).collection('events').insertOne({ name: 'launch' });
+    const ctx = setupPslProject(connectionString);
+    created.add(ctx.testDir);
+    expect((await runContractEmit(ctx)).exitCode).toBe(0);
+
+    const update = await runDbUpdate(ctx, ['--no-interactive']);
+
+    expect(update.exitCode, stripAnsi(update.stderr)).toBe(0);
+    const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
+    expect(collection).toMatchObject({
+      options: { validator: { $jsonSchema: expect.any(Object) } },
+    });
+  });
+
+  it('leaves a collection without a validator as it is on db init when a TypeScript contract tolerates it', async () => {
+    const dbName = 'mongo_init_tolerated_journey';
+    const connectionString = withDatabase(replSet.getUri(), dbName);
+    await client.db(dbName).collection('events').insertOne({ name: 'launch' });
+    const ctx = setupProject(connectionString);
+    created.add(ctx.testDir);
+    writeFileSync(
+      join(ctx.testDir, 'contract.ts'),
+      `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
+
+export const contract = defineContract({
+  models: {
+    Event: model('Event', {
+      collection: 'events',
+      controlPolicy: 'tolerated',
+      fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) },
+    }),
+  },
+});
+`,
+    );
+
+    const emit = await runContractEmit(ctx);
+    expect(emit.exitCode, stripAnsi(emit.stderr)).toBe(0);
+    const init = await runDbInit(ctx, ['--no-interactive']);
+
+    expect(init.exitCode, stripAnsi(init.stderr)).toBe(0);
     const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
     expect(collection).toMatchObject({ options: {} });
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);

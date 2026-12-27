@@ -132,6 +132,25 @@ describe('the advice for rows a required field has no value for', () => {
     );
   });
 
+  it('on db init, names every field without a value once', () => {
+    const report = { reason: 'newField', rows: 3, discriminator: false } as const;
+    expect(
+      dbInitError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          rowsWithoutValue: ['Item.code', 'Item.kind', 'Item.kind', 'Item.size'].map((field) => ({
+            ...report,
+            field,
+          })),
+        },
+        FROM_PROJECT,
+      ).fix,
+    ).toBe(
+      'Make fields "Item.code", "Item.kind" and "Item.size" optional in the contract source; then run `{bin} contract emit`; then run `{bin} db init` again.',
+    );
+  });
+
   it('on db init with --advance-ref, repeats the flag', () => {
     expect(
       dbInitError(

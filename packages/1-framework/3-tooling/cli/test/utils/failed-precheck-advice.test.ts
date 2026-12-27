@@ -109,7 +109,7 @@ describe('the advice for a check that fails before an operation runs', () => {
     );
 
     expect(error.fix).toBe(
-      'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead.',
+      'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name; then run `{bin} contract emit`; then run `{bin} db init` again.',
     );
   });
 

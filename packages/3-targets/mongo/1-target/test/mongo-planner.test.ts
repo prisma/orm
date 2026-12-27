@@ -439,8 +439,43 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]!.summary).toContain('widening');
+      expect(result.conflicts.map(({ summary }) => summary)).toEqual([
+        "widening operation disallowed: Add validator on users. The validator that the contract describes is not the one on collection \"users\", or there is none. A contract in Prisma's schema language cannot be changed to match that. A TypeScript contract can leave a collection as it is, with `controlPolicy: 'tolerated'` on a model stored in it. Prisma then changes neither the validator nor the indexes of that collection.",
+      ]);
+    });
+
+    it('says once how to leave validators as they are, naming every collection', () => {
+      const validator = {
+        jsonSchema: { bsonType: 'object' },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      } as const;
+      const result = planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ users: { validator }, posts: { validator } }),
+        schema: new MongoSchemaIR(
+          ['users', 'posts'].map((name) => new MongoSchemaCollection({ name })),
+          { fromDatabase: false },
+        ),
+        policy: ADDITIVE_ONLY_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: [],
+        snapshotsImportPath: '../../snapshots',
+      });
+
+      expect(result).toMatchObject({
+        kind: 'failure',
+        conflicts: [
+          { summary: 'widening operation disallowed: Add validator on posts' },
+          {
+            summary: expect.stringMatching(
+              /^widening operation disallowed: Add validator on users\. .*collections "posts" and "users", or there is none\. /,
+            ),
+          },
+        ],
+      });
     });
 
     it('allows widening validator removal with widening policy', () => {
