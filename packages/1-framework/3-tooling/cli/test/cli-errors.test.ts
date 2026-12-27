@@ -925,14 +925,20 @@ describe('errorSnapshotMissing', () => {
     );
   });
 
-  it('names the database in the db update that populates an empty graph when db.connection in the config has no value', () => {
+  it('gives the ways to a contract that an empty graph does not record, and no db update, which records none', () => {
     expect(
-      errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection })
-        .nextActions[1],
-    ).toEqual({
-      kind: 'run-command',
-      label: 'Or populate the graph first',
-      command: '{bin} db update --db <url>',
-    });
+      errorSnapshotMissing('a'.repeat(64), { viaRef: false, invocation: noConnection }).nextActions,
+    ).toEqual([
+      chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),
+      chooseAction(
+        'Or, if the migrations that record this contract are in version control, restore them under migrations/ and plan again',
+      ),
+      chooseAction(
+        'Or, if the database is at this contract and its change policy permits reconcile, record the contract under a ref: put the contract source back to this version; then run `{bin} contract emit`; then run `{bin} db sign --advance-ref db --db <url>`; then put the new contract source back; then run `{bin} contract emit` again; then plan with `{bin} migration plan --from db`. `db` is the ref for your development database, so for any other database give a ref name that no ref in your migrations uses yet in both commands',
+      ),
+      chooseAction(
+        'Or, for an empty database, plan from the empty contract with `{bin} migration plan --from @empty`',
+      ),
+    ]);
   });
 });

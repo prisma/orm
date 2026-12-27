@@ -902,7 +902,15 @@ export function errorSnapshotMissing(
       ]
     : [
         chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),
-        runCommandAction('Or populate the graph first', cliCommand(invocation, 'db update')),
+        chooseAction(
+          'Or, if the migrations that record this contract are in version control, restore them under migrations/ and plan again',
+        ),
+        chooseAction(
+          `Or, if the database is at this contract and its change policy permits reconcile, record the contract under a ref: put the contract source back to this version; then run \`${cliCommand(invocation, 'contract emit')}\`; then run \`${cliCommand(invocation, 'db sign', ['--advance-ref', 'db'])}\`; then put the new contract source back; then run \`${cliCommand(invocation, 'contract emit')}\` again; then plan with \`${planFromCommand(invocation, 'db')}\`. \`db\` is the ref for your development database, so for any other database give a ref name that no ref in your migrations uses yet in both commands`,
+        ),
+        chooseAction(
+          `Or, for an empty database, plan from the empty contract with \`${planFromCommand(invocation, '@empty')}\``,
+        ),
       ];
   return new ActionableCliError(
     'MIGRATION.SNAPSHOT_MISSING',
