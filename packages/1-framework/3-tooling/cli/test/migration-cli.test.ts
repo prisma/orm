@@ -92,6 +92,28 @@ class RefusedDefaultMigration extends FakeMigration {
   }
 }
 
+class AdvisedMigration extends FakeMigration {
+  override get operations(): never {
+    throw structuredError('CONTRACT.EXAMPLE', 'It failed', {
+      why: 'Something is wrong.',
+      nextActions: [
+        { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
+        { kind: 'open-url', label: 'Read the guide', url: 'https://example.com/guide' },
+        { kind: 'user-choice', label: 'Or restore the file, then run `{bin} db verify`' },
+      ],
+    });
+  }
+}
+
+class FixMigration extends FakeMigration {
+  override get operations(): never {
+    throw structuredError('CONTRACT.EXAMPLE', 'It failed', {
+      why: 'Something is wrong.',
+      fix: 'Run `{bin} db sign`.\n  Then try again.',
+    });
+  }
+}
+
 class RefusedArgumentMigration extends FakeMigration {
   override get operations(): never {
     throw structuredError(
@@ -514,6 +536,28 @@ describe('MigrationCLI.run', () => {
         'CONTRACT.DEFAULT_INVALID: Column "Note"."at" has a default its codec sqlite/datetime@1 refuses\n' +
         "A migration.ts can hold a default this version's codec refuses.\n",
     });
+  });
+
+  it.each([
+    [
+      'each next action on its own line, with the name of the binary',
+      AdvisedMigration,
+      '→ Sign the database: prisma db sign\n→ Read the guide: https://example.com/guide\n→ Or restore the file, then run `prisma db verify`\n',
+    ],
+    ['the fix as it is written', FixMigration, 'Run `{bin} db sign`.\n  Then try again.\n'],
+  ])('writes the advice of an error: %s', async (_what, migration, advice) => {
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const stdout = new BufferStream();
+    const stderr = new BufferStream();
+
+    await MigrationCLI.run(pathToFileURL(migrationFile).href, migration, {
+      argv: entrypointArgv(),
+      stdout,
+      stderr,
+    });
+
+    expect(stderr.text).toBe(`CONTRACT.EXAMPLE: It failed\nSomething is wrong.\n${advice}`);
   });
 
   it('writes the message of an error with no why once', async () => {

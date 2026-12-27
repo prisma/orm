@@ -45,6 +45,7 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import type { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { nextActionText } from '@internal/config-loader/next-action-text';
 import {
   type CliStructuredError,
   errorMigrationCliInvalidConfigArg,
@@ -449,16 +450,18 @@ function findOffendingFlag(input: readonly string[]): string {
 
 /**
  * Write a `CliStructuredError` envelope to the given stream: the code and
- * summary, then the why when it says more than the summary, then the fix. The
- * full PN code (`PN-<domain>-<code>`) is included so consumers can
+ * summary, then the why when it says more than the summary, then the fix, or
+ * each next action on its own line when the error has no fix. The full PN code (`PN-<domain>-<code>`) is included so consumers can
  * grep for stable identifiers.
  */
 function writeStructuredError(stream: MigrationCliWritable, err: CliStructuredError): void {
   const envelope = err.toEnvelope();
   const why =
     envelope.why === undefined || envelope.why === envelope.summary ? '' : `\n${envelope.why}`;
-  const fix = envelope.fix ? `\n${envelope.fix}` : '';
-  stream.write(`${envelope.code}: ${envelope.summary}${why}${fix}\n`);
+  const advice = envelope.fix
+    ? `\n${envelope.fix}`
+    : envelope.nextActions.map((action) => `\n→ ${nextActionText(action)}`).join('');
+  stream.write(`${envelope.code}: ${envelope.summary}${why}${advice}\n`);
 }
 
 /**

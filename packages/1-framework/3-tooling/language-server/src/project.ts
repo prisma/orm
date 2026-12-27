@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { nextActionText } from '@internal/config-loader/next-action-text';
 import { EMPTY_DATA_TYPES, renameLegacyDirective } from '@internal/psl-parser';
 import { format, resolveFormatOptions } from '@internal/psl-parser/format';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -564,12 +565,16 @@ export class Project {
   }
 }
 
-/** A failed config load as the user reads it: the cause (`why`, or the message), then the fix when the error carries one. */
+/** A failed config load as the user reads it: the cause (`why`, or the message), then the fix, or each next action on its own line when the error has no fix. */
 function configFailureMessage(error: unknown): string {
   if (!isStructuredError(error)) {
     return error instanceof Error ? error.message : String(error);
   }
-  return [error.why ?? error.message, ...(error.fix === undefined ? [] : [error.fix])].join('\n');
+  const advice =
+    error.fix === undefined
+      ? (error.nextActions ?? []).map((action) => `→ ${nextActionText(action)}`)
+      : [error.fix];
+  return [error.why ?? error.message, ...advice].join('\n');
 }
 
 function toDiagnostics(computed: readonly LspDiagnostic[]): Diagnostic[] {

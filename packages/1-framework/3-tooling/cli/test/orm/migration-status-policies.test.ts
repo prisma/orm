@@ -344,6 +344,16 @@ describe('migration status on a signature outside the migration graph', () => {
     ]);
   });
 
+  it('shows every action of the advice for a signature off the graph, with the name of the binary', async () => {
+    const run = await offGraphStatus(undefined);
+    const printed = stripAnsi(run.stderr);
+
+    expect(printed).toContain(
+      `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${HASH_HEAD} --dry-run\n→ Reconcile the database: prisma-test db update --to ${HASH_HEAD}\n`,
+    );
+    expect(printed).not.toContain('{bin}');
+  });
+
   it('gives the signing advice db migrate gives when the ledger shows an earlier release gave the contracts other hashes', async () => {
     const project = await projectWithTwoMigrations();
     const oldBase = `0ld${'3'.repeat(61)}`;

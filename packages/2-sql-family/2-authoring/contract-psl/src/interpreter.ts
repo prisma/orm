@@ -141,6 +141,7 @@ import { modelConstraintSortDiagnostics } from './constraint-sort';
 import { contractError } from './contract-errors';
 import { defaultTableName } from './default-table-name';
 import { type DeprecatedTypeNameWarner, deprecatedTypeNameWarner } from './deprecated-type-names';
+import { errorAdvice } from './error-advice';
 import {
   getAttribute,
   getNamedArgument,
@@ -2338,7 +2339,8 @@ function relationIndexRefusal(
       candidate.columns.every((column, position) => column === columns[position]),
   );
   if (at === undefined) return undefined;
-  return { at, message: error.fix === undefined ? error.message : `${error.message} ${error.fix}` };
+  const advice = errorAdvice(error);
+  return { at, message: advice === undefined ? error.message : `${error.message} ${advice}` };
 }
 
 /** The discriminator column of a variant's base, as a `where` condition names it. */

@@ -2138,6 +2138,47 @@ describe('language server', { timeout: timeouts.databaseOperation }, () => {
     expect(harness.latestDiagnostics(schemaUri)).toBeUndefined();
   });
 
+  it.each([
+    [
+      'each next action on its own line, with the name of the binary',
+      {
+        nextActions: [
+          { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
+          { kind: 'open-url', label: 'Read the guide', url: 'https://example.com/guide' },
+          { kind: 'user-choice', label: 'Or restore the file, then run `{bin} db verify`' },
+        ],
+      },
+      '→ Sign the database: prisma db sign\n→ Read the guide: https://example.com/guide\n→ Or restore the file, then run `prisma db verify`',
+    ],
+    ['the fix as it is written', { fix: 'Run `{bin} orm init`.' }, 'Run `{bin} orm init`.'],
+  ] as const)(
+    'shows the advice of a config that fails to load: %s',
+    async (_what, advice, shown) => {
+      harness = startHarness(async () => {
+        throw structuredError('CONFIG.EXAMPLE', 'It failed', {
+          why: 'Something is wrong.',
+          ...advice,
+        });
+      });
+      await harness.initialize();
+      const configUri = pathToFileURL(configPath).toString();
+      const published = harness.waitForDiagnostics(configUri);
+
+      harness.client.sendNotification(DidOpenTextDocumentNotification.type, {
+        textDocument: {
+          uri: schemaUri,
+          languageId: 'prisma',
+          version: 1,
+          text: '// use prisma-8\n',
+        },
+      });
+
+      expect((await published).map(({ message }) => message)).toEqual([
+        `Something is wrong.\n${shown}`,
+      ]);
+    },
+  );
+
   it('formats a configured PSL input with one whole-document edit', async () => {
     harness = startHarness(resolveToSchema);
     await harness.initialize();
