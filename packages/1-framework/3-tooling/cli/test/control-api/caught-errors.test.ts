@@ -154,6 +154,67 @@ describe('errorFromCaught', () => {
       expect(error.meta).toEqual({ looped: cleanLoop });
     });
 
+    it('removes it from next actions whose fields are getters of a class, and keeps them', () => {
+      class RunAgain {
+        readonly kind = 'run-command';
+        get label() {
+          return `Connect to ${connection}`;
+        }
+        get command() {
+          return `connect ${connection}`;
+        }
+      }
+      const error = errorFromCaught(
+        Object.assign(structuredError('DRIVER.CONNECTION_FAILED', 'No answer'), {
+          nextActions: [new RunAgain()],
+        }),
+        why,
+        { connection },
+      );
+
+      expect(error.nextActions).toEqual([
+        { kind: 'run-command', label: `Connect to ${masked}`, command: `connect ${masked}` },
+      ]);
+    });
+
+    it('reports the error, not the exception, when the getter of a next action throws', () => {
+      class Broken {
+        readonly kind = 'run-command';
+        get label(): string {
+          throw new Error('broken getter');
+        }
+        get command() {
+          return `connect ${connection}`;
+        }
+      }
+      const error = errorFromCaught(
+        Object.assign(structuredError('DRIVER.CONNECTION_FAILED', 'No answer'), {
+          nextActions: [new Broken()],
+        }),
+        why,
+        { connection },
+      );
+
+      expect({ code: error.code, nextActions: error.nextActions }).toEqual({
+        code: 'DRIVER.CONNECTION_FAILED',
+        nextActions: [{ kind: 'run-command', command: `connect ${masked}` }],
+      });
+    });
+
+    it('removes it from a key named __proto__ inside meta, and keeps the key', () => {
+      const error = errorFromCaught(
+        structuredError('DRIVER.CONNECTION_FAILED', 'No answer', {
+          meta: { detail: JSON.parse(`{"__proto__":{"note":"Connect to ${connection}"}}`) },
+        }),
+        why,
+        { connection },
+      );
+
+      expect(JSON.stringify(error.meta)).toBe(
+        `{"detail":{"__proto__":{"note":"Connect to ${masked}"}}}`,
+      );
+    });
+
     it('removes it from a CLI error and from an unexpected error', () => {
       const cliError = errorRuntime('RUNTIME.X', `Failed at ${connection}`, {
         why: `Because of ${connection}`,

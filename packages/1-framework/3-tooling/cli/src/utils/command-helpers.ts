@@ -286,11 +286,35 @@ export function nextActionsWithoutConnectionString(
   const cleaned: unknown = Array.isArray(actions)
     ? actions.map((action: unknown) =>
         isRecord(action)
-          ? mapEntries(action, (value, key) => (key === 'kind' ? value : clean(value)))
+          ? mapEntries(withInheritedFields(action), (value, key) =>
+              key === 'kind' ? value : clean(value),
+            )
           : clean(action),
       )
     : clean(actions);
   return blindCast<readonly NextAction[], 'only the text of strings changed'>(cleaned);
+}
+
+const ACTION_FIELDS = [
+  'kind',
+  'label',
+  'command',
+  'commands',
+  'url',
+  'reason',
+] as const satisfies readonly (keyof NextAction)[];
+
+/** `action` with the fields of a next action that it inherits, such as the getters of a class, as its own. A field whose getter throws is left out, so that its exception doesn't replace the error that is being reported. */
+function withInheritedFields(action: Record<string, unknown>): Record<string, unknown> {
+  const inherited = ACTION_FIELDS.flatMap((field): readonly (readonly [string, unknown])[] => {
+    if (Object.hasOwn(action, field) || !(field in action)) return [];
+    try {
+      return [[field, action[field]]];
+    } catch {
+      return [];
+    }
+  });
+  return { ...Object.fromEntries(inherited), ...action };
 }
 
 /** `meta` with the connection string removed from every string it holds, however deeply nested. */
@@ -320,7 +344,15 @@ function withoutConnectionString(
   }
   const cleaned: Record<string, unknown> = {};
   seen.set(value, cleaned);
-  for (const [key, nested] of Object.entries(value)) cleaned[key] = clean(nested);
+  for (const [key, nested] of Object.entries(value)) {
+    // An assignment to `__proto__` would set the prototype in place of a property.
+    Object.defineProperty(cleaned, key, {
+      value: clean(nested),
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
   return cleaned;
 }
 

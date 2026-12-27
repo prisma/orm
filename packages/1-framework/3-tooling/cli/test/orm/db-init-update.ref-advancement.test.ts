@@ -383,13 +383,13 @@ describe.each([
           summary: `${changed}, but ref "db" was not written`,
           why: expect.stringMatching(
             new RegExp(
-              `EACCES.*\\. The command below runs db ${command} again: it applies nothing if the contract has not changed since, and applies the change if it has$`,
+              `EACCES.*\\. The command below runs db ${command} again: it applies nothing if its target contract, the extensions and the database have not changed since, and otherwise brings the database to its target$`,
             ),
           ),
           nextActions: [
             {
               kind: 'run-command',
-              label: `Once the directory is writable, run db ${command} again: it applies nothing unless the contract changed since, and writes ref "db"`,
+              label: `Once the directory is writable, run db ${command} again: it applies nothing unless its target contract, an extension or the database changed since, and writes ref "db"`,
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],
@@ -418,7 +418,7 @@ describe.each([
           code: 'MIGRATION.REF_NOT_WRITTEN',
           nextActions: [
             {
-              label: `Once the directory is writable, run db ${command} again: it applies nothing unless the contract changed since, and writes ref "db"`,
+              label: `Once the directory is writable, run db ${command} again: it applies nothing unless its target contract, an extension or the database changed since, and writes ref "db"`,
               command: `prisma-test db ${command} --advance-ref db`,
             },
           ],

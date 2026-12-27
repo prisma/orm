@@ -615,7 +615,7 @@ describe('db init', () => {
             label: 'Then run that migration.ts',
             command: 'node <migration directory>/migration.ts',
           },
-          { kind: 'run-command', label: 'Then apply it', command: 'prisma-test db migrate' },
+          { kind: 'user-choice', label: 'Then apply it with `prisma-test db migrate`' },
         ],
       },
     });

@@ -76,9 +76,7 @@ function adviceForRefusedClasses(
           'Then run that migration.ts',
           writtenMigrationRunCommand(context.invocation),
         ),
-        plan.kind === 'runs'
-          ? runCommandAction('Then apply it', migrate)
-          : chooseAction(`Then apply it with \`${migrate}\``),
+        chooseAction(`Then apply it with \`${migrate}\``),
       ],
     };
   }

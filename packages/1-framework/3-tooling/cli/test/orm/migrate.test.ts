@@ -492,7 +492,7 @@ describe('migrate', () => {
               {
                 kind: 'run-command',
                 label:
-                  'Once the directory is writable, run db migrate again: it applies nothing unless a migration was added since, and writes ref "db"',
+                  'Once the directory is writable, run db migrate again: it applies the migrations that the database lacks up to its target, which is the emitted contract unless you gave --to, and writes ref "db"',
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],
