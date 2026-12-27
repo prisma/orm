@@ -103,7 +103,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31623 create requires an id MongoDB can't fill | Send. The strongest argument against: it breaks `where({ sku }).upsert({ create: { name } })`, which stored the right document. SQL requires the whole record too, and only the strict choice can be loosened later | Approved, 2026-12-24 |
 | prisma/orm#31621 `upsert` stores `create` on insert | The reader: send. The coordinator: send back once, because `inc` on a stored `null` would succeed in `upsert` and fail in `updateFirst`, which could not be tightened after GA | |
 | prisma/orm#31619 `include`, `create` and updates | Send back once: for a refused `upsert` the error advises two steps that can create a document twice, where one combined operation is enough | |
-| prisma/orm#31627 transactions in the runtime | Send, after two sentences that become false are corrected | |
+| prisma/orm#31627 transactions in the runtime | Sent, after two sentences that become false were corrected. Back in work since 27 December: Will objects to "there are no nested transactions", which came from the project brief and which I had accepted. vader-75 settles it with Will. prisma/orm#31643 depends on it. Judge both again after that | |
 | prisma/orm#31630 types that don't depend on the driver | Send, after the description says that it departs from ADR 219 | Approved, 2026-12-24 |
 | prisma/orm#31628 a model is embedded only by its owner | Send back once: for an owned model the message leaves out that its documents are in a collection named after it | |
 | prisma/orm#31626 validators derived in one place | Send | |
