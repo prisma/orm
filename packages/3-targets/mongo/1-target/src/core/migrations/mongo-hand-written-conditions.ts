@@ -27,7 +27,7 @@ import {
   removedConditionsFailure,
   setsValidator,
 } from './mongo-removed-conditions';
-import { readPlanOperations, runSkips } from './mongo-runner';
+import { inspectionMatches, readPlanOperations, runSkips } from './mongo-runner';
 
 type SpaceRun = Pick<MigrationRunnerPerSpaceOptions, 'plan' | 'migrationEdges' | 'executionChecks'>;
 
@@ -59,11 +59,11 @@ async function isDone(
   const evaluator = new ListingFilterEvaluator();
   const holds = async ({ source, filter, expect }: MongoMigrationCheck): Promise<boolean> => {
     if (!isInspectionCheckSource(source)) return false;
-    const reported =
+    const matches =
       source instanceof ListCollectionsCommand
-        ? collections
-        : await source.accept(inspectionExecutor);
-    return reported.some((info) => evaluator.evaluate(filter, info)) === (expect === 'exists');
+        ? collections.some((info) => evaluator.evaluate(filter, info))
+        : await inspectionMatches(filter, source, inspectionExecutor);
+    return matches === (expect === 'exists');
   };
   try {
     const results = await Promise.all(operation.postcheck.map(holds));

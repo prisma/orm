@@ -154,7 +154,72 @@ describe('collection row query', () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
-  it('creates 22 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
+  it.each([
+    ['of the selected shape', {}],
+    ['of another shape', { extra: true }],
+  ])('awaits a thenable that is no Promise in an included row %s', async (_shape, extra) => {
+    const { collection } = createCollectionFor('User');
+    const query = describeCollectionRows({
+      context: collection.ctx.context,
+      state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+      modelName: collection.modelName,
+      namespaceId: 'public',
+    });
+    const title = Object.fromEntries([
+      ['then', (resolve: (value: string) => void) => resolve('P')],
+    ]);
+
+    expect(await query.consume(source([{ name: 'A', posts: [{ title, ...extra }] }]))).toEqual([
+      { name: 'A', posts: [{ title: 'P' }] },
+    ]);
+  });
+
+  it.each([
+    ['of the selected shape', {}],
+    ['of another shape', { extra: true }],
+  ])('names the column whose promise rejects in an included row %s', async (_shape, extra) => {
+    const { collection } = createCollectionFor('User');
+    const query = describeCollectionRows({
+      context: collection.ctx.context,
+      state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+      modelName: collection.modelName,
+      namespaceId: 'public',
+    });
+    const cause = new Error('no value');
+    const title = Promise.reject(cause);
+
+    await expect(
+      query.consume(source([{ name: 'A', posts: [{ title, ...extra }] }])).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      details: { table: 'posts', column: 'title', codec: 'pg/text@1' },
+      cause,
+    });
+  });
+
+  it.each([
+    ['rejects', () => Promise.reject(new Error('no value'))],
+    ['never settles', () => new Promise(() => {})],
+  ])(
+    'does not await a promise beside the columns of an included row when it %s',
+    async (_how, make) => {
+      const { collection } = createCollectionFor('User');
+      const query = describeCollectionRows({
+        context: collection.ctx.context,
+        state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+        modelName: collection.modelName,
+        namespaceId: 'public',
+      });
+      const extra = make();
+      extra.then(undefined, () => undefined);
+
+      expect(await query.consume(source([{ name: 'A', posts: [{ title: 'P', extra }] }]))).toEqual([
+        { name: 'A', posts: [{ title: 'P' }] },
+      ]);
+    },
+  );
+
+  it('creates 6 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
     const { collection } = createCollectionFor('User');
     const selected = collection
       .select('name')
@@ -201,7 +266,7 @@ describe('collection row query', () => {
     const two = await measure(2);
     const hundred = await measure(100);
     expect({ perPost: two - one, growth: hundred - one }).toEqual({
-      perPost: 22,
+      perPost: 6,
       growth: 99 * (two - one),
     });
   });

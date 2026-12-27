@@ -1,12 +1,12 @@
-import {
-  type MongoAndExpr,
-  type MongoExistsExpr,
-  type MongoExprFilter,
+import type {
+  MongoAndExpr,
+  MongoExistsExpr,
+  MongoExprFilter,
   MongoFieldFilter,
-  type MongoFilterExpr,
-  type MongoFilterVisitor,
-  type MongoNotExpr,
-  type MongoOrExpr,
+  MongoFilterExpr,
+  MongoFilterVisitor,
+  MongoNotExpr,
+  MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
 import {
@@ -233,10 +233,14 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   field(expr: MongoFieldFilter): boolean {
     assertComparable(expr);
     const { values, throughArray } = valuesAt(this.doc, expr.field);
-    if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
+    if (!throughArray) return this.compare(expr.op, values[0], expr.value);
     return expr.op === '$ne'
-      ? values.every((value) => evaluateFieldOp(expr.op, value, expr.value))
-      : values.some((value) => evaluateFieldOp(expr.op, value, expr.value));
+      ? values.every((value) => this.compare(expr.op, value, expr.value))
+      : values.some((value) => this.compare(expr.op, value, expr.value));
+  }
+
+  protected compare(op: string, found: unknown, expected: MongoValue): boolean {
+    return evaluateFieldOp(op, found, expected);
   }
 
   and(expr: MongoAndExpr): boolean {
@@ -269,27 +273,11 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
  * Evaluates a check of what the database lists, such as a collection's options. It takes two references the driver reads alike as equal where it compares a whole value, instead of refusing: otherwise an operation that sets a validator with such a reference could never tell that it ran.
  */
 export class ListingFilterEvaluator extends FilterEvaluator {
-  private listed: Record<string, unknown> = {};
-
-  override evaluate(filter: MongoFilterExpr, info: Record<string, unknown>): boolean {
-    this.listed = info;
-    return super.evaluate(filter, info);
-  }
-
-  override field(expr: MongoFieldFilter): boolean {
-    const isWhole = (value: unknown) => Array.isArray(value) || isPlainDocument(value);
-    const comparesWhole =
-      expr.op === '$in' && Array.isArray(expr.value)
-        ? expr.value.some(isWhole)
-        : isWhole(expr.value);
-    if (!comparesWhole) return super.field(expr);
-    return new FilterEvaluator().evaluate(
-      MongoFieldFilter.of(
-        expr.field,
-        expr.op,
-        blindCast<MongoValue, 'a document or an array stays one'>(asDriverReads(expr.value)),
-      ),
-      blindCast<Record<string, unknown>, 'a document stays one'>(asDriverReads(this.listed)),
+  protected override compare(op: string, found: unknown, expected: MongoValue): boolean {
+    return super.compare(
+      op,
+      asDriverReads(found),
+      blindCast<MongoValue, 'only the form of its references changes'>(asDriverReads(expected)),
     );
   }
 }

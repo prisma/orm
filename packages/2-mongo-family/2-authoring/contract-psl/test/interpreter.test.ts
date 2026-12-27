@@ -1950,7 +1950,10 @@ model Item {
       });
     });
 
-    it.each(['index', 'textIndex'])('accepts every finite collation value for @@%s', (kind) => {
+    it.each([
+      ['index', 'en'],
+      ['textIndex', 'simple'],
+    ])('accepts every finite collation value for @@%s', (kind, locale) => {
       const options = [
         'collationStrength: 1',
         'collationStrength: 5',
@@ -1968,13 +1971,34 @@ model Item {
             model Item${index} {
               id    ObjectId @id @map("_id")
               value String
-              @@${kind}([value], collationLocale: "en", ${option})
+              @@${kind}([value], collationLocale: "${locale}", ${option})
             }
           `,
         )
         .join('\n');
 
       expect(interpret(models).ok).toBe(true);
+    });
+
+    it.each([
+      ['@@textIndex([value], collationLocale: "en")'],
+      ['@@index([value], type: "2d", collationLocale: "en")'],
+    ])('refuses %s, whose keys MongoDB indexes only with the simple collation', (attribute) => {
+      const result = interpret(`
+        model Item {
+          id    ObjectId @id @map("_id")
+          value String
+          ${attribute}
+        }
+      `);
+
+      expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+        {
+          code: 'PSL_INVALID_INDEX',
+          message:
+            'MongoDB indexes text and 2d keys only with the simple collation, but this index names another collation or gets one from its collection. Set collationLocale: "simple" and remove the other collation arguments',
+        },
+      ]);
     });
 
     it.each(['index', 'textIndex'])('rejects invalid finite collation values for @@%s', (kind) => {

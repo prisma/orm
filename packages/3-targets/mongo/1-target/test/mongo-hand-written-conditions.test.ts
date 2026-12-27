@@ -4,6 +4,13 @@ import {
   DEFAULT_DATABASE_POLICIES,
 } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import {
+  ListIndexesCommand,
+  MongoAndExpr,
+  MongoExistsExpr,
+  MongoFieldFilter,
+  type MongoMigrationCheck,
+} from '@internal/mongo-query-ast/control';
 import { describe, expect, it } from 'vitest';
 import { collMod } from '../src/core/migrations/migration-factories';
 import { handWrittenConditionsFailure } from '../src/core/migrations/mongo-hand-written-conditions';
@@ -11,6 +18,7 @@ import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 
 const $jsonSchema = { bsonType: 'object' };
 const rule = { $expr: { $ne: ['$name', 'root'] } };
+const collation = { locale: 'en', strength: 2 };
 const MIGRATE_ONLY: DatabasePolicies = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] };
 
 /** What the look before the run says of one pending migration that would remove a rule, planned from the contract `from`. */
@@ -19,11 +27,14 @@ async function lookAt(input: {
   readonly signature: string | null;
   readonly validator?: Record<string, unknown>;
   readonly policies?: DatabasePolicies;
+  readonly postcheck?: readonly MongoMigrationCheck[];
 }) {
   const { from, signature, validator = { $jsonSchema, ...rule }, policies } = input;
+  const operation = collMod('users', { validator: { $jsonSchema } });
   const deps = {
     inspectionExecutor: {
-      listCollections: async () => [{ name: 'users', options: { validator } }],
+      listCollections: async () => [{ name: 'users', options: { validator, collation } }],
+      listIndexes: async () => [{ name: 'name_1', collation }],
     },
     prismaCollectionOps: {
       readSignature: async () =>
@@ -39,7 +50,9 @@ async function lookAt(input: {
           spaceId: 'app',
           destination: { storageHash: 'to' },
           operations: JSON.parse(
-            serializeMongoOps([collMod('users', { validator: { $jsonSchema } })]),
+            serializeMongoOps([
+              { ...operation, postcheck: input.postcheck ?? operation.postcheck },
+            ]),
           ),
         },
         migrationEdges: [
@@ -73,6 +86,21 @@ describe('the look for hand-written conditions before a run', () => {
   it('leaves a moved signature to the run when there is no rule to remove', async () => {
     const input = { from: 'start', signature: 'elsewhere', validator: { $jsonSchema } };
     expect(await lookAt(input)).toBeUndefined();
+  });
+
+  it('takes an operation as done when its index check holds for an index with the collation of its collection', async () => {
+    const postcheck = [
+      {
+        description: 'the index has no collation of its own',
+        source: new ListIndexesCommand('users'),
+        filter: MongoAndExpr.of([
+          MongoFieldFilter.eq('name', 'name_1'),
+          MongoExistsExpr.notExists('collation'),
+        ]),
+        expect: 'exists' as const,
+      },
+    ];
+    expect(await lookAt({ from: 'start', signature: 'start', postcheck })).toBeUndefined();
   });
 
   it.each([

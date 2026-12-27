@@ -152,7 +152,6 @@ Files that are not written again keep their content and their hash. Running an u
 
 - BSON values in `contract.json` (a partial filter with a date, enum members of type long or ObjectId, TML-3470). Project 1.1 owns that format.
 - Encoding builder operands by field (project 1.3). Here a value is stored as the builder was given it, so a hex string still matches no ObjectId.
-- Indexes on a collection with a default collation (TML-3612). The implied indexes project fixes them, because its own indexes would make the defect hit every schema with a relation there.
 - A collation setting removed from the contract (TML-3795). The project "no setting is accepted and then ignored" takes it, before GA, because `db verify` will then reject databases it accepts today.
 - Transactions for data transforms (TML-2282).
 - Statements in `migration show`, which prints none for MongoDB today, and previews of hand-written transforms.
