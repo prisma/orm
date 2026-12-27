@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dbInitPlanningFailedError } from '../../src/utils/db-init-failure';
-import { runCommandAction } from '../../src/utils/next-actions';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { reference } from './plan-origins';
 
 const typeMismatch = {
@@ -39,6 +39,23 @@ describe('dbInitPlanningFailedError', () => {
     expect(error.nextActions).toEqual([
       runCommandAction(APPLY_WITH_DB_UPDATE, '{bin} db update --db <url>'),
     ]);
+  });
+
+  it('says why no migration can be planned for data operations, when none can', () => {
+    const error = dbInitPlanningFailedError(
+      [
+        {
+          kind: 'MIGRATION.POLICY_VIOLATION',
+          summary: 'data operation disallowed',
+          refusedOperationClass: 'data',
+        },
+      ],
+      { ...CONTEXT, migrationPlanOrigin: { kind: 'none', reason: 'No migration ends there' } },
+    );
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
+      why: 'data operation disallowed. `db init` applies only additive changes, and `db update` does not apply data operations. No migration can be planned for them.',
+      nextActions: [chooseAction('No migration ends there')],
+    });
   });
 
   it('keeps the planning failure as it is when no operation class was refused', () => {
