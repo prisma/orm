@@ -82,10 +82,10 @@ The table is still there after deploy 3, so one deploy before it takes out what 
 
 ## SQLite and MySQL
 
-The condition that finds the rows to convert is `"durationMinutes" IS NOT <new value>` on SQLite and ``NOT (`durationMinutes` <=> <new value>)`` on MySQL. It treats NULL as a value.
+The condition that finds the rows to convert is `"durationMinutes" IS NOT <new value>` on SQLite and ``NOT (`durationMinutes` <=> <new value>)`` on MySQL. It treats NULL as a value. That is for a value computed from another field. To fill only empty values, use `"durationMinutes" IS NULL` in all three places, or you overwrite the values that are there.
 
 - **SQLite, when the migration also changes a field:** `dataTransform` with the statement as its `run` (`references/migrations.md` § *What each target checks*). It has no `check`, so put the condition in the `WHERE`.
-- **MySQL always, and SQLite when only rows change:** a `rawSql` step, because MySQL has no data transform and SQLite's takes no `invariantId`. Its precheck and postcheck ask whether any row still needs the change:
+- **MySQL and MariaDB always, and SQLite when only rows change:** a `rawSql` step, because MySQL and MariaDB have no data transform and SQLite's takes no `invariantId`. Its precheck and postcheck ask whether any row still needs the change:
 
 ```typescript
 const text = `CASE WHEN "duration" LIKE '% min' THEN substr("duration", 1, length("duration") - 4) END`;
@@ -106,14 +106,14 @@ rawSql({
 
 Run the file with `node`, as in `references/migrations-live-app.md`.
 
-Add `rawSql` to the import in the file that `migration new` wrote, put the definitions above the class and the step in `operations`. On MySQL and MariaDB, write the two definitions anew, and the names in the `UPDATE` the same way:
+Add `rawSql` to the import in the file that `migration new` wrote, and put the definitions above the class and the step in `operations`. On MySQL and MariaDB, write the two definitions anew, and the names and the condition in the `UPDATE` the same way:
 
 ```typescript
 const newValue = `CASE WHEN \`duration\` REGEXP '^[0-9]+ min$' THEN CAST(REPLACE(\`duration\`, ' min', '') AS SIGNED) END`;
 const left = `EXISTS (SELECT 1 FROM \`Event\` WHERE NOT (\`durationMinutes\` <=> ${newValue}))`;
 ```
 
-Every name needs its backticks. MySQL reads a name in double quotes as a text, so one that is left over can make `left` find no row: the conversion is skipped and recorded as done, with no error. This SQL is an ordinary JavaScript string, which drops a single backslash with no error: write two for one on SQLite, and four on MySQL and MariaDB (`'\\\\d+'`), which drop one inside a quoted string too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
+Every name needs its backticks. MySQL reads a name in double quotes as a text, so one that is left over can make `left` find no row: the conversion is skipped and recorded as done, with no error. This SQL is an ordinary JavaScript string, which drops a single backslash with no error: write two for one on SQLite, and four on MySQL and MariaDB (`'\\\\d+'`), which drop one inside a quoted string too. The one before a backtick stays single. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
 
 ## A deploy without a ref
 

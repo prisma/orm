@@ -19,7 +19,7 @@ This is a one-safe-path case: another order breaks the app or loses values.
 
 - **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first ask the owner about the values that don't convert, and ask as in *Clean up* before you delete any.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
-- **The app is on SQLite or MySQL:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
+- **The app is on SQLite, MySQL or MariaDB:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
 - **MongoDB:** the order of the deploys and the questions to the owner are the same. The files here are for Postgres (for MongoDB, `references/migrations.md` § *Mongo*), and nobody has tried this route there: rehearse it on a copy first.
 - **A field goes without a replacement, gets stricter (required, unique, or a fixed list such as an enum), or a whole model goes:** `references/migrations-live-app-cases.md`.
 - **Only the name changes:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. No migration. A variant that shares its base model's table: `references/migrations-live-app-cases.md` § *Rename a variant*.

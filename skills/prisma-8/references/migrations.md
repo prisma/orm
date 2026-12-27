@@ -109,7 +109,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
 | A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
 | Adding a column that needs a backfill, in an app nobody uses yet | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
-| Changing rows and not the contract | `references/migrations-live-app.md` § *Deploy 2*: `migration new --from <ref>`, a data transform with an `invariantId`, and that id on the ref | Without the id, `db migrate` skips the migration and reports no error. |
+| Changing rows and not the contract | `references/migrations-live-app.md` § *Deploy 2*: `migration new --from <ref>`, a data transform with an `invariantId` (on SQLite and MySQL, the `rawSql` step in `references/migrations-live-app-cases.md` § *SQLite and MySQL*), and that id on the ref | Without the id, `db migrate` skips the migration and reports no error. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
 
@@ -451,7 +451,7 @@ this.dataTransform(this.endContract, 'create-suppliers', {
 }),
 ```
 
-**Run it before you hand it over,** on a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. Nothing checks the raw text until a database runs it. Double every backslash (`'\\d+'`): a raw template sends most single ones as you typed them, but `\n` as a line break and `\$` as `$`, with no error, and an ordinary string, as in `rawSql`, loses more (*Author a migration by hand*). A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices.
+**Run it before you hand it over,** on a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. Nothing checks the raw text until a database runs it. Double every backslash (`'\\d+'`; four on MySQL and MariaDB): a raw template sends most single ones as you typed them, but `\n` as a line break and `\$` as `$`, with no error, and an ordinary string, as in `rawSql`, loses more (*Author a migration by hand*). A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices.
 
 **Tell the user what will happen to their records**, in their words, and ask only what they can answer, such as what to do with the values that don't fit.
 
