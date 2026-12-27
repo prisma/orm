@@ -190,11 +190,11 @@ model Article {
 - a relation to one document that refers to a field that isn't unique, such as `author User @relation(fields: [authorName], references: [name])`;
 - a one-to-one relation without a unique index on its key, such as `profile Profile?` on `User` when `Profile.userId` isn't unique.
 
-The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. The Prisma 8 client still loads through such a relation, with the wrong result described above. A tool that meets one should say so. It has to compare the joined fields itself, by the table above.
+The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. The Prisma 8 client still loads through such a relation. A relation to one document over a list gives one of the documents that match, and which one is not defined. A tool that meets one should say so. It has to compare the joined fields itself, by the table above.
 
 ## Consequences
 
-- `include` works over a list of ids with no change to the client. It returns each related document once, in no promised order, and leaves out an id whose document is gone.
+- `include` loads a relation over a list of ids from either side. It returns each related document once, in no promised order, and leaves out an id whose document is gone. A list that is null, missing or empty loads `[]`.
 - A tool must not conclude from `1:N` that a related record has one parent.
 
 ## Alternatives considered

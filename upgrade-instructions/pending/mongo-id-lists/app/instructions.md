@@ -2,7 +2,7 @@
 changes:
   - id: mongo-relation-joins
     summary: |
-      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, or beside another joined field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. Such a relation loaded nothing, one document once per match, or documents that are not related, without an error.
+      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, or beside another joined field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. In 8.0.1 such a relation loaded nothing, repeated a document once per match, or loaded documents that are not related, without an error.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:

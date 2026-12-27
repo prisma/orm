@@ -50,5 +50,5 @@ The family descriptor contributes `describeUnresolvedMongoType` as its `pslDiagn
 
 ## Known limitations
 
-- **Per-index `collation`**: PSL authoring does not support the `collation` index option. Users requiring per-index collation must use the TypeScript contract builder (`@internal/mongo-contract-ts`).
+- **A collection's default collation**: PSL has no syntax for collection options, so only the TypeScript contract builder (`@internal/mongo-contract-ts`) can set one. An index's own collation is set with `collationLocale` and the other `collation…` arguments.
 - **`partialFilterExpression` / `wildcardProjection`**: These object-valued index options are not supported in PSL and require the TypeScript contract builder.

@@ -1,8 +1,8 @@
 import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
-import { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, decodeRow } from './utils';
 
 const contractCodecs = buildTestContractCodecs([
   defineTestCodec({
