@@ -133,6 +133,9 @@ async function readSchemaFromDirectory(schemaPath: string): Promise<LookupResult
     return { ok: false, error: typeError }
   }
   const files = await loadSchemaFiles(schemaPath)
+  if (files.length === 0) {
+    return { ok: false, error: { kind: 'NoSchemaFiles', path: schemaPath } }
+  }
   return { ok: true, schema: { schemaPath, schemaRootDir: schemaPath, schemas: files } }
 }
 
@@ -208,6 +211,8 @@ function renderLookupError(error: NonFatalLookupError) {
     }
     case 'WrongType':
       return `expected ${error.expectedTypes.join(' or ')}`
+    case 'NoSchemaFiles':
+      return 'no `.prisma` files found in the directory'
   }
 }
 

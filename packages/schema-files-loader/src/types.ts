@@ -41,6 +41,10 @@ export type NonFatalLookupError =
       path: string
       expectedTypes: PathType[]
     }
+  | {
+      kind: 'NoSchemaFiles'
+      path: string
+    }
 
 export type LookupResult =
   | SuccessfulLookupResult
