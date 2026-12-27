@@ -338,6 +338,8 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'upgrade-guides',
           ],
           unpublished: {
+            'printable-next-actions':
+              'only this package and `@internal/errors` put next actions on an error',
             'result-combinators':
               'only psl-parser uses `and` and `or`; publishing them later beside `result` is a plain addition',
           },
@@ -488,6 +490,9 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           name: '@internal/config-loader',
           entry: 'config-loader',
           subpaths: ['.'],
+          unpublished: {
+            'next-action-text': 'only the CLI and the language server show next actions as text',
+          },
         },
         {
           dir: 'packages/1-framework/3-tooling/emitter',

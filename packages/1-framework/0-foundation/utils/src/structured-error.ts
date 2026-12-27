@@ -1,4 +1,5 @@
 import { ifDefined } from './defined';
+import { printableNextActions } from './printable-next-actions';
 
 /**
  * One machine-readable remediation step, replacing freeform `fix` prose. See
@@ -91,7 +92,10 @@ export function structuredError(
     code,
     ...ifDefined('why', options?.why),
     ...ifDefined('fix', options?.fix),
-    ...ifDefined('nextActions', options?.nextActions),
+    ...ifDefined(
+      'nextActions',
+      options?.nextActions === undefined ? undefined : printableNextActions(options.nextActions),
+    ),
     ...ifDefined('where', options?.where),
     ...ifDefined('severity', options?.severity),
     ...ifDefined('meta', options?.meta),

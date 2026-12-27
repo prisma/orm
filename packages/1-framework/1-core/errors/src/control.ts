@@ -4,9 +4,11 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
+import { printableNextActions } from '@internal/utils/printable-next-actions';
 import type { Diagnostic, NextAction, StructuredError } from '@internal/utils/structured-error';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
+import { adviceOr } from './advice-or';
 
 /**
  * CLI error envelope for output formatting.
@@ -97,7 +99,10 @@ export class CliStructuredError extends Error implements StructuredError {
     Object.assign(this, {
       ...ifDefined('why', options?.why),
       ...ifDefined('fix', fix),
-      ...ifDefined('nextActions', options?.nextActions),
+      ...ifDefined(
+        'nextActions',
+        options?.nextActions === undefined ? undefined : printableNextActions(options.nextActions),
+      ),
       ...ifDefined('diagnostics', options?.diagnostics),
       ...ifDefined('where', where),
       ...ifDefined('meta', options?.meta),
@@ -312,13 +317,15 @@ export function errorFileNotFound(
   options?: {
     readonly why?: string;
     readonly fix?: string;
+    /** What to do, in place of the generic advice. */
+    readonly nextActions?: readonly NextAction[];
     readonly docsUrl?: string;
     readonly cause?: unknown;
   },
 ): CliStructuredError {
   return new CliStructuredError('CLI.FILE_NOT_FOUND', 'File not found', {
     why: options?.why ?? `File not found: ${filePath}`,
-    fix: options?.fix ?? 'Check that the file path is correct',
+    ...adviceOr(options, 'Check that the file path is correct'),
     where: { path: filePath },
     ...(options?.docsUrl ? { docsUrl: options.docsUrl } : {}),
     ...ifDefined('cause', options?.cause),
@@ -630,13 +637,15 @@ export function errorUnexpected(
   options?: {
     readonly why?: string;
     readonly fix?: string;
+    /** What to do, in place of the generic advice. */
+    readonly nextActions?: readonly NextAction[];
     readonly meta?: Record<string, unknown>;
     readonly cause?: unknown;
   },
 ): CliStructuredError {
   return new CliStructuredError('CLI.UNEXPECTED', 'Unexpected error', {
     why: options?.why ?? message,
-    fix: options?.fix ?? 'Check the error message and try again',
+    ...adviceOr(options, 'Check the error message and try again'),
     ...ifDefined('meta', options?.meta),
     ...ifDefined('cause', options?.cause),
   });
