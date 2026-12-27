@@ -1,6 +1,6 @@
 {
-  "before": "f18f9ba38bac708adae2ab3b2d7ebd06ce8effbc",
-  "after": "bba781ae58b93bd529663f4f4e081a500fa2d4a4",
+  "before": "6fd96fe6336592a10cc79595f25168c9c3419de6",
+  "after": "f71a66cc6fcbae341e36a40420faaba5ca5db836",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
@@ -73,7 +73,7 @@
     {
       "sentence": "Run …, which also applies widening and destructive ones once you answer …",
       "now": [
-        "Apply the change with db update, which also applies widening and destructive changes once you answer",
+        "Apply the change with db update, which also applies widening and destructive changes; unless the database permits data loss, it first asks",
         "Apply the change with db update, which also applies widening changes"
       ],
       "reason": "when only widening changes were refused, `db update` asks nothing, so the label names no answer; a test asks for that"
