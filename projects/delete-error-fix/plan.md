@@ -21,10 +21,11 @@ Each slice is one pull request.
 | --- | --- | --- |
 | 1. Showing next actions, and the check | Every place that shows an error's advice shows its next actions, also in a log of an error that wraps ours, and code that copies an error passes them on. Every published function that raises an error accepts `nextActions`. The script that compares the advice of two versions exists and was tried on real texts. | nothing |
 | 2. Foundation and framework | The errors of `packages/1-framework`, apart from the CLI package, carry their whole advice in `nextActions`. The upgrade instructions for applications are in. | 1 |
-| 3. CLI | The same for `packages/1-framework/3-tooling/cli`. | 1; merges after 2 |
+| 3. CLI, first part | The same for the errors of `init` and those in `cli-errors.ts` of `packages/1-framework/3-tooling/cli`. | 1; merges after 2 |
+| 3b. CLI, second part | The same for all other errors of that package. | 3 |
 | 4. SQL | The same for the SQL family, the PostgreSQL, SQLite, MySQL and MariaDB targets, and the SQL ORM client. | 1; merges after 2 |
 | 5. MongoDB and extensions | The same for the MongoDB family and target, and for pgvector, PostGIS, Supabase and the query cache. | 1; merges after 2 |
-| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5, and the open question |
+| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5 with 3b, and the open question |
 | 7. Wrong advice | Advice that was wrong before this work, and that the conversions found, is right. | 6 |
 
 Slices 2 to 5 touch different packages, so they are built two at a time. Each starts from `main` once slice 1 has merged, or from slice 1's branch until then.
@@ -47,7 +48,7 @@ Slices 2 to 5 touch different packages, so they are built two at a time. Each st
 - **Slice 2 also** converts `MIGRATION.CONTRACT_SNAPSHOT_MISSING` and the format version errors together with the places that copy them, `contract-at-errors.ts` and `ref.ts` in the CLI and `toConfigLoadFailure` in the config loader. Their `fix` says more than their actions, so the copies pass `nextActions` on only from then. The reviewer checks these three by hand, because the script notices a forgotten one only with `--final`. It converts `errorDatabasePoliciesReadFailed`, whose advice `migration status` doesn't show today.
 - **Helpers that hand a `fix` on** take next actions in their slice: `contract-space-aggregate-loader.ts` and `contract-ref-forms.ts` in slice 3, there with `RefResolutionWrongGrammar` in the migration package, two functions in MySQL's `errors.ts` and `errorConfigUnreadable` of the PostgreSQL adapter in slice 4. In slice 5, `readingAt` in `mongo-ops-serializer.ts` passes on the actions of the error that it raises again.
 - **Slice 3 also** lets `nextActionWithoutConnectionString` in the CLI accept a malformed next action, such as one without a label. Today it throws on one when a command holds a connection string.
-- **Slice 3 is the largest** and overlaps with prisma/orm#31700, #31635, #31617, #31615 and #31606. If one of them merges first, the slice merges `main` and converts what came in. If the diff becomes too large to review in one sitting, it becomes two pull requests: first the errors of `init` and those in `cli-errors.ts`, then all others.
+- **Slice 3 is the largest** and overlaps with prisma/orm#31700, #31635, #31617, #31615 and #31606. If one of them merges first, the slice merges `main` and converts what came in. It is two pull requests, because one would be too large to review in one sitting.
 - **Slice 4** includes `packages/3-targets/0-shared`. It has the most repetition between databases. The PostgreSQL texts are converted first, and the others follow their wording.
 - **Slice 5** meets many open MongoDB pull requests, so it merges `main` before each review.
 
