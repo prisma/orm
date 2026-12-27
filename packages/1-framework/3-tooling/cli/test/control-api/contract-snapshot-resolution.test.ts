@@ -16,6 +16,7 @@ import {
   type ResolveContractRefToSnapshotOptions,
   resolveContractRefToSnapshot,
 } from '../../src/control-api/operations/contract-snapshot-resolution';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `${'a'.repeat(64)}`;
@@ -179,9 +180,11 @@ describe('resolveContractRefToSnapshot', () => {
       expect(envelope.why).toBe(
         `Resolved contract reference "floating" to hash "${HASH_OTHER}" but no migration produces that hash and the emitted contract does not match.`,
       );
-      expect(envelope.fix).toBe(
-        'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
-      );
+      expect(envelope.nextActions).toEqual([
+        chooseAction(
+          'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
+        ),
+      ]);
       expect(envelope.meta).toEqual({ input: 'floating', storageHash: HASH_OTHER });
     }
   });
@@ -207,9 +210,10 @@ describe('resolveContractRefToSnapshot', () => {
       expect(envelope.why).toBe(
         `The ref resolved successfully but no on-disk migration package has a destination (\`to\`) hash matching ${HASH_FLOAT}.`,
       );
-      expect(envelope.fix).toBe(
-        'Provide a ref or hash that corresponds to an existing migration package, or run `migration list` to see available migrations.',
-      );
+      expect(envelope.nextActions).toEqual([
+        chooseAction('Provide a ref or hash that corresponds to an existing migration package'),
+        runCommandAction('Or see available migrations', '{bin} migration list'),
+      ]);
     }
   });
 

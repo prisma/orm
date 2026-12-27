@@ -66,7 +66,8 @@ describe('db sign when a ref cannot be written after the signatures are written'
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Sign again to write the refs that were not written',
+          label:
+            'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so it writes only the refs',
           command: 'prisma-test db sign',
         },
       ],
@@ -198,7 +199,8 @@ describe('db sign when a ref cannot be written after the signatures are written'
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Sign again to write the refs that were not written',
+          label:
+            'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so it writes only the refs',
           command: 'prisma-test db sign',
         },
         {
@@ -256,7 +258,8 @@ describe('db sign when a ref cannot be written after the signatures are written'
     expect(Reflect.get(Object(error), 'nextActions')).toEqual([
       {
         kind: 'run-command',
-        label: 'Sign again to write the refs that were not written',
+        label:
+          'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so it writes only the refs',
         command: 'prisma-test db sign',
       },
     ]);

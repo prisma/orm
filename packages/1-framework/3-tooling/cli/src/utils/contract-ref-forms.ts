@@ -3,6 +3,7 @@ import {
   RESERVED_CONTRACT_REFS,
   type RefResolutionWrongGrammar,
 } from '@internal/migration-tools/ref-resolution';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 
 const RECORDED_FORMS = [
   'hash',
@@ -34,13 +35,13 @@ export function reservedContractRefRefusal(args: {
   readonly argument: string;
   readonly accepted: string;
   readonly forms: string;
-  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
 }): RefResolutionWrongGrammar {
   return {
     kind: 'wrong-grammar',
     input: args.input,
     expectedGrammar: 'contract',
     message: `"${args.input}" is a reserved reference; ${args.argument} takes ${args.accepted} (${args.forms})`,
-    fix: args.fix,
+    nextActions: args.nextActions,
   };
 }

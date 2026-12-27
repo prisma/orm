@@ -6,7 +6,7 @@ import {
 } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { ifDefined } from '@internal/utils/defined';
-import { type CliInvocation, selfDataMigrationText } from '../../utils/printed-command';
+import { type CliInvocation, selfDataMigrationActions } from '../../utils/printed-command';
 import { newMigrationAt } from './graph-queries';
 
 /**
@@ -26,7 +26,7 @@ export function errorAppSpaceNoInvariantPath(
   const path = noInvariantPathOf(input);
   const invariants = path.providedBy.map(({ invariantId }) => invariantId);
   const target = input.refName === undefined ? `"${input.targetHash}"` : `\`${input.refName}\``;
-  const fix = selfDataMigrationText(input.invocation, {
+  const nextActions = selfDataMigrationActions(input.invocation, {
     target,
     invariants,
     newMigration: newMigrationAt(
@@ -41,5 +41,5 @@ export function errorAppSpaceNoInvariantPath(
         : `\`db migrate\` will run it, because every path to ${target} ends there.`,
     ),
   });
-  return errorNoInvariantPath(path, { fix: `${fix}.` });
+  return errorNoInvariantPath(path, { nextActions });
 }

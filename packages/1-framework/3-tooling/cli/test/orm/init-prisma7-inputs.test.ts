@@ -282,7 +282,7 @@ describe(
             },
             {
               kind: 'run-command',
-              label: 'Then run this command again',
+              label: 'Then re-run this command',
               command: '{bin} orm init',
             },
           ],

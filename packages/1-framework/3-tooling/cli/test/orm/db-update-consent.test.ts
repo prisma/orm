@@ -260,13 +260,13 @@ describe('db update questions', () => {
       ),
     ).toEqual([
       [
-        'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+        'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
       ],
       [
         'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
       ],
       [
-        "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+        "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
         'prisma-test db sign --advance-ref db',
       ],
       [
@@ -421,7 +421,22 @@ describe('db update questions', () => {
             command:
               'prisma-test migration plan --from db --rename User.years:User.age --convert User.age --backfill User.email',
           }),
-          expect.anything(),
+          { kind: 'edit-file', label: 'Then fill in the migration.ts that plan writes' },
+          {
+            kind: 'run-command',
+            label: 'Then run the migration.ts that plan writes',
+            command: 'node <migration directory>/migration.ts',
+          },
+          {
+            kind: 'run-command',
+            label: 'Then run this command',
+            command: 'prisma-test db migrate',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Or run db update without these statements; it then asks before it loses any data',
+          },
         ],
         meta: { statements: [{ verb: 'backfill', text: 'User.email' }] },
       },
@@ -552,7 +567,12 @@ describe('db update questions', () => {
         why: expect.stringContaining(
           'The CLI could not read the database within 3 seconds to find the contract it is at. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
         ),
-        nextActions: [{ kind: 'user-choice', label: 'Run db update without these statements' }],
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Run db update without these statements; it then asks before it loses any data',
+          },
+        ],
       },
     });
   }, 10_000);
@@ -569,7 +589,12 @@ describe('db update questions', () => {
         why: expect.stringContaining(
           'The CLI could not read the database: connect ECONNREFUSED 127.0.0.1:1. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
         ),
-        nextActions: [{ kind: 'user-choice', label: 'Run db update without these statements' }],
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Run db update without these statements; it then asks before it loses any data',
+          },
+        ],
       },
     });
     expect(mocks.connect).toHaveBeenCalledWith(expect.anything(), {

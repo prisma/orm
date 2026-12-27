@@ -5,6 +5,7 @@ import { createAggregateContractSpace } from '@internal/migration-tools/test';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { planSpacePath, unsatisfiableSpaceFailure } from '../../src/control-api/operations/migrate';
+import { chooseAction, editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { buildGraph, entry } from '../utils/graph-helpers';
 
 const HEAD_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -145,13 +146,22 @@ describe('planSpacePath — empty-graph spaces', () => {
     expect({
       code: failure.code,
       message: failure.message,
-      fix: failure.fix,
+      nextActions: failure.nextActions,
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message:
         'The migrations of extension space "supabase" have no path that provides every data change the extension requires',
-      fix: 'The migrations of extension space "supabase" come with the extension. Install a version of the extension whose migrations provide these data changes, then run `{bin} db migrate --db <url>` again. List the space\'s migrations with `{bin} migration list --space supabase`.',
+      nextActions: [
+        chooseAction(
+          'Install a version of the extension whose migrations provide these data changes',
+        ),
+        runCommandAction(
+          'List the migrations of extension space "supabase"',
+          '{bin} migration list --space supabase',
+        ),
+        runCommandAction('Then run db migrate again', '{bin} db migrate --db <url>'),
+      ],
       meta: {
         spaceId: 'supabase',
         fromHash: EMPTY_CONTRACT_HASH,
@@ -256,7 +266,26 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       invocation: { cwd: '/project', configPath: undefined, dbGiven: false },
     });
 
-    expect(failure.fix).toMatch(/Then run `\{bin\} db migrate --to production`\.$/);
+    expect(failure.nextActions).toEqual([
+      chooseAction(
+        'Write a migration from `production` to itself that provides "backfill". `migration new` writes a migration that ends at the emitted contract, which is not `production`, so make `production` the emitted contract first. Change your contract source so it describes `production`.',
+      ),
+      runCommandAction('Then run this command', '{bin} contract emit'),
+      runCommandAction(
+        'Then run this command',
+        '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name backfill',
+      ),
+      chooseAction('Then change your contract source back.'),
+      runCommandAction(
+        'Then run this command again, because `db update` and `migration plan` use the emitted contract',
+        '{bin} contract emit',
+      ),
+      editFileAction(
+        'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "backfill".',
+      ),
+      runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
+      runCommandAction('Then run this command', '{bin} db migrate --to production'),
+    ]);
   });
 
   it('repeats the rerun flags the invocation carries', () => {
@@ -270,8 +299,28 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       },
     });
 
-    expect(failure.fix).toMatch(
-      /Then run `\{bin\} db migrate --to production --permit-policy-change`\.$/,
-    );
+    expect(failure.nextActions).toEqual([
+      chooseAction(
+        'Write a migration from `production` to itself that provides "backfill". `migration new` writes a migration that ends at the emitted contract, which is not `production`, so make `production` the emitted contract first. Change your contract source so it describes `production`.',
+      ),
+      runCommandAction('Then run this command', '{bin} contract emit'),
+      runCommandAction(
+        'Then run this command',
+        '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name backfill',
+      ),
+      chooseAction('Then change your contract source back.'),
+      runCommandAction(
+        'Then run this command again, because `db update` and `migration plan` use the emitted contract',
+        '{bin} contract emit',
+      ),
+      editFileAction(
+        'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "backfill".',
+      ),
+      runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
+      runCommandAction(
+        'Then run this command',
+        '{bin} db migrate --to production --permit-policy-change',
+      ),
+    ]);
   });
 });

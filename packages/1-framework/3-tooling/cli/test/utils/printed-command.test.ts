@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { migrationPlanForDatabase } from '../../src/control-api/operations/plan-arguments';
 import { BIN_COMMANDS } from '../../src/orm/cli';
 import { dbFlag } from '../../src/orm/flags';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import {
   cliCommand,
   cliInvocation,
@@ -257,6 +258,12 @@ describe('printedWayToTarget', () => {
   const UNAPPLIED =
     'Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it';
   const APPLY_FIRST = `Apply them first with \`{bin} db migrate --to ${B} --db <url>\`, which names the migration.ts to change if one of them fails, then run the command again`;
+  const MIGRATE = '{bin} db migrate --db <url>';
+  const RUN_WRITTEN = runCommandAction(
+    'Then run the migration.ts that plan writes',
+    'node <migration directory>/migration.ts',
+  );
+  const AFTER_PLAN_ACTIONS = [RUN_WRITTEN, runCommandAction('Then run this command', MIGRATE)];
   const AFTER_PLAN =
     'run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`';
 
@@ -353,12 +360,23 @@ describe('printedWayToTarget', () => {
         kind: 'runs',
         command: `{bin} migration plan --from ${B} --convert User.age`,
         afterPlan: AFTER_PLAN,
+        afterPlanActions: AFTER_PLAN_ACTIONS,
       },
-      { kind: 'runs', command: `{bin} migration plan --from ${B}`, afterPlan: AFTER_PLAN },
+      {
+        kind: 'runs',
+        command: `{bin} migration plan --from ${B}`,
+        afterPlan: AFTER_PLAN,
+        afterPlanActions: AFTER_PLAN_ACTIONS,
+      },
       {
         kind: 'runs',
         command: `{bin} migration plan --from ${B}`,
         afterPlan: `${RUN}. ${NO_SIGNATURE}. Then run \`{bin} db migrate --db <url>\``,
+        afterPlanActions: [
+          RUN_WRITTEN,
+          chooseAction(`${NO_SIGNATURE}.`),
+          runCommandAction('Then run this command', MIGRATE),
+        ],
       },
     ]);
   });
@@ -369,6 +387,13 @@ describe('printedWayToTarget', () => {
       command: `{bin} migration plan --from ${B}`,
       afterPlan:
         "run the migration.ts that plan writes with `node <migration directory>/migration.ts`. The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database. Then, on an empty database, run `{bin} db migrate --db <url>`",
+      afterPlanActions: [
+        RUN_WRITTEN,
+        chooseAction(
+          "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.",
+        ),
+        runCommandAction('Then, on an empty database, run this command', MIGRATE),
+      ],
     });
   });
 
@@ -392,7 +417,12 @@ describe('printedWayToTarget', () => {
         reason:
           'A plan from `@empty` creates every model, so its statements name nothing it can resolve',
       },
-      { kind: 'runs', command: '{bin} migration plan --from @empty', afterPlan: AFTER_PLAN },
+      {
+        kind: 'runs',
+        command: '{bin} migration plan --from @empty',
+        afterPlan: AFTER_PLAN,
+        afterPlanActions: AFTER_PLAN_ACTIONS,
+      },
     ]);
   });
 

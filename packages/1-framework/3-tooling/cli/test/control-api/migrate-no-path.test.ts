@@ -28,6 +28,7 @@ import {
   unreachableSpaceFailure,
 } from '../../src/control-api/operations/migrate';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { adviceText } from '../helpers/advice';
 import { databaseConfig } from '../helpers/database-config';
 import { reference } from '../utils/plan-origins';
 import { createTestProjectDir } from '../utils/test-project-dir';
@@ -353,7 +354,7 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Run db migrate again',
+          label: 'Then run db migrate again',
           command: '{bin} db migrate --to production --advance-ref production --db <url>',
         },
       ],
@@ -419,7 +420,7 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Run db migrate again',
+          label: 'Then run db migrate again',
           command: '{bin} db migrate --db <url>',
         },
       ],
@@ -585,16 +586,10 @@ describe('executeMigrate with no path to the target', () => {
       const envelope = envelopeOf(undefined, ['migrate']);
       const refused =
         "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
-        `${refused}.`,
-        'On an empty database, plan the missing edge, then apply it:',
-        `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
-      ]);
       expect(envelope.nextActions?.slice(0, 3)).toEqual([
         {
           kind: 'run-command',
-          label: 'Plan the missing edge',
+          label: 'On an empty database, plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
         { kind: 'user-choice', label: `${refused}.` },
@@ -609,12 +604,6 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says a database with no signature that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
-        `${ADOPT_FIRST}.`,
-        'Plan the missing edge, then apply it:',
-        `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
-      ]);
       expect(envelope.nextActions?.slice(0, 3)).toEqual([
         {
           kind: 'run-command',
@@ -627,7 +616,7 @@ describe('executeMigrate with no path to the target', () => {
     });
 
     it('says nothing of adopting a database whose signature names the empty contract', () => {
-      expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
+      expect(adviceText(envelopeOf(EMPTY_CONTRACT_HASH))).not.toContain('adopting');
     });
   });
 

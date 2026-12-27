@@ -4,6 +4,7 @@ import {
   type StatementOrigin,
 } from '../../../src/control-api/statements/resolve-statements';
 import type { StatementText } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const origin = contractOf({ app: { models: { Profile: {}, Legacy: {} } } });
@@ -100,9 +101,13 @@ describe('resolveStatements, delete statements', () => {
       }),
       'MIGRATION.STATEMENT_INVALID',
     );
-    expect({ why: failure.why, fix: failure.fix }).toEqual({
+    expect({ why: failure.why, nextActions: failure.nextActions }).toEqual({
       why: '--delete finance names what --rename finance:billing renames in the same run, so it cannot also be deleted.',
-      fix: 'Leave out --delete finance to keep the data under its new name, or leave out --rename finance:billing to delete it.',
+      nextActions: [
+        chooseAction(
+          'Leave out --delete finance to keep the data under its new name, or leave out --rename finance:billing to delete it.',
+        ),
+      ],
     });
   });
 

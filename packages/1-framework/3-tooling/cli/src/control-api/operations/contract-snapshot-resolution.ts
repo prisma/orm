@@ -35,6 +35,7 @@ import {
   RECORDED_CONTRACT_REF_FORMS,
   reservedContractRefRefusal,
 } from '../../utils/contract-ref-forms';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, readFailureReportedAsItself } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -87,7 +88,9 @@ function reservedRefRefusal(options: ResolveContractRefToSnapshotOptions) {
     argument,
     accepted,
     forms: RECORDED_CONTRACT_REF_FORMS,
-    fix: `Name ${accepted}, or omit ${argument} to use the emitted contract.`,
+    nextActions: [
+      chooseAction(`Name ${accepted}, or omit ${argument} to use the emitted contract.`),
+    ],
   });
 }
 
@@ -151,7 +154,12 @@ export async function resolveContractRefToSnapshot(
           `No migration bundle found for ${options.argument} "${options.refInput}" (resolved hash: ${targetHash})`,
           {
             why: `The ref resolved successfully but no on-disk migration package has a destination (\`to\`) hash matching ${targetHash}.`,
-            fix: 'Provide a ref or hash that corresponds to an existing migration package, or run `migration list` to see available migrations.',
+            nextActions: [
+              chooseAction(
+                'Provide a ref or hash that corresponds to an existing migration package',
+              ),
+              runCommandAction('Or see available migrations', '{bin} migration list'),
+            ],
           },
         ),
       );
@@ -164,7 +172,7 @@ export async function resolveContractRefToSnapshot(
         return notOk(
           errorFileNotFound(options.contractPathAbsolute, {
             why: `Contract file not found at ${options.contractPathAbsolute}`,
-            fix: 'Run `{bin} contract emit` first to generate the contract',
+            nextActions: [runCommandAction('Generate the contract first', '{bin} contract emit')],
             cause: error,
           }),
         );
@@ -216,7 +224,11 @@ export async function resolveContractRefToSnapshot(
         `No contract file found for hash "${targetHash}"`,
         {
           why: `Resolved contract reference "${options.refInput}" to hash "${targetHash}" but no migration produces that hash and the emitted contract does not match.`,
-          fix: 'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
+          nextActions: [
+            chooseAction(
+              'Ensure the target contract exists on disk — either as a migration endpoint or as the emitted contract.json.',
+            ),
+          ],
           meta: { input: options.refInput, storageHash: targetHash },
         },
       ),

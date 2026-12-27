@@ -17,6 +17,7 @@ import {
 const INIT_COMMAND = '{bin} orm init';
 
 const RUN_INIT_AGAIN = runCommandAction('Then run this command again', INIT_COMMAND);
+const RERUN_INIT = runCommandAction('Then re-run this command', INIT_COMMAND);
 
 const OR_START_A_FRESH_CONTRACT = runCommandAction(
   'Or, to start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
@@ -120,21 +121,25 @@ export function errorInitInvalidTarget(options: {
       ? {
           summary: 'Invalid value for --target',
           why: `\`--target ${options.value}\` is not one of the short names (${SHORT_NAME_LIST}), and init does not take it as a package name: ${problems}.`,
-          nextAction: chooseAction(
-            `Pass a short name (${SHORT_NAME_FLAGS}) or the full name of the package for your database (\`--target ${PACKAGE_NAME_PLACEHOLDER}\`).`,
-          ),
+          nextActions: [
+            chooseAction(
+              `Pass a short name (${SHORT_NAME_FLAGS}) or the full name of the package for your database (\`--target ${PACKAGE_NAME_PLACEHOLDER}\`).`,
+            ),
+          ],
         }
       : {
           summary: 'Invalid package name',
           why: `\`${options.value}\`, typed as the name of the package for your database, is not taken as a package name: ${problems}. Nothing was changed.`,
-          nextAction: runCommandAction(
-            `Run this command again and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\``,
-            INIT_COMMAND,
-          ),
+          nextActions: [
+            runCommandAction(
+              `Run this command again and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\``,
+              INIT_COMMAND,
+            ),
+          ],
         };
   return new CliStructuredError('CLI.INIT_INVALID_FLAG_VALUE', wording.summary, {
     why: wording.why,
-    nextActions: [wording.nextAction],
+    nextActions: wording.nextActions,
     docsUrl: docsUrlFor('CLI.INIT_INVALID_FLAG_VALUE'),
     meta: {
       flag: 'target',
@@ -256,7 +261,7 @@ export function errorInitInvalidManifest(options: {
       editFileAction(
         `Fix the JSON syntax in \`${options.path}\` (a missing comma or unbalanced brace is the most common cause)`,
       ),
-      RUN_INIT_AGAIN,
+      RERUN_INIT,
     ],
     docsUrl: docsUrlFor('CLI.INIT_INVALID_MANIFEST'),
     meta: { path: options.path, cause: options.cause },
@@ -286,7 +291,7 @@ export function errorInitInvalidTsconfig(options: {
       `\`${options.path}\` is not valid JSON or JSONC: ${options.cause}`,
       '`init` accepts JSONC (comments and trailing commas) but cannot recover from unbalanced braces or missing commas.',
     ),
-    nextActions: [editFileAction(`Fix the syntax in \`${options.path}\``), RUN_INIT_AGAIN],
+    nextActions: [editFileAction(`Fix the syntax in \`${options.path}\``), RERUN_INIT],
     docsUrl: docsUrlFor('CLI.INIT_INVALID_TSCONFIG'),
     meta: { path: options.path, cause: options.cause },
   });
@@ -305,7 +310,7 @@ export function errorInitInvalidPnpmWorkspace(options: {
     `Failed to parse ${options.path}`,
     {
       why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
-      nextActions: [editFileAction(`Fix \`${options.path}\``), RUN_INIT_AGAIN],
+      nextActions: [editFileAction(`Fix \`${options.path}\``), RERUN_INIT],
       docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
       meta: { path: options.path, cause: options.cause },
     },
@@ -504,7 +509,7 @@ export function errorInitPrisma7ConfigCollision(options: {
       editFileAction(
         `Or delete \`${options.prismaConfigPath}\` if the move to \`${options.prisma7ConfigPath}\` is already done`,
       ),
-      RUN_INIT_AGAIN,
+      RERUN_INIT,
     ],
     docsUrl: docsUrlFor('CLI.INIT_PRISMA7_CONFIG_COLLISION'),
     meta: {
@@ -540,13 +545,13 @@ export function errorInitPrisma7ConfigUnreadable(options: {
           editFileAction(
             `Or rename \`${options.path}\` to \`prisma7.config.${extension}\` by hand`,
           ),
-          RUN_INIT_AGAIN,
+          RERUN_INIT,
         ]
       : [
           editFileAction(
             `Install the project's dependencies and fix the error in \`${options.path}\` (a missing export usually means the package it imports from needs updating)`,
           ),
-          RUN_INIT_AGAIN,
+          RERUN_INIT,
         ];
   return new CliStructuredError(
     'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',

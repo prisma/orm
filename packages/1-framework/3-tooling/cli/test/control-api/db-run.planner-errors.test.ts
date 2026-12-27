@@ -172,8 +172,6 @@ const INSTALL_MATCHING =
 const INSTALL_PROVIDING =
   'Install a version of the extension whose migrations provide these data changes';
 
-const ADVICE = `The migrations of extension space "${AUDIT_SPACE}" come with the extension. ${INSTALL_MATCHING}, then run \`{bin} db init\` again. List the space's migrations with \`{bin} migration list --space ${AUDIT_SPACE}\`.`;
-
 const ACTIONS = [
   {
     kind: 'user-choice',
@@ -184,7 +182,7 @@ const ACTIONS = [
     label: `List the migrations of extension space "${AUDIT_SPACE}"`,
     command: `{bin} migration list --space ${AUDIT_SPACE}`,
   },
-  { kind: 'run-command', label: 'Run db init again', command: '{bin} db init' },
+  { kind: 'run-command', label: 'Then run db init again', command: '{bin} db init' },
 ];
 
 describe('db init, an extension space whose signature no migration path leaves', () => {
@@ -202,14 +200,12 @@ describe('db init, an extension space whose signature no migration path leaves',
       code: failure.code,
       message: failure.message,
       why: failure.why,
-      fix: failure.fix,
       nextActions: failure.nextActions,
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
       message: `Cannot resolve apply path for extension space "${AUDIT_SPACE}"`,
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its contract signature names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}".`,
-      fix: ADVICE,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the contract its contract signature names ("${STRAY_HASH}") to the on-disk head ref hash "${AUDIT_HEAD}". The migrations of extension space "${AUDIT_SPACE}" come with the extension.`,
       nextActions: ACTIONS,
       meta: {
         spaceId: AUDIT_SPACE,
@@ -234,7 +230,7 @@ describe('db init, an extension space with no signature whose migrations do not 
     const failure = result.assertNotOk();
     expect({ code: failure.code, why: failure.why, meta: failure.meta }).toEqual({
       code: 'MIGRATION.PATH_UNREACHABLE',
-      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no contract signature) to the on-disk head ref hash "${AUDIT_HEAD}".`,
+      why: `No path in the on-disk migration graph for extension space "${AUDIT_SPACE}" leads from the empty contract (the space has no contract signature) to the on-disk head ref hash "${AUDIT_HEAD}". The migrations of extension space "${AUDIT_SPACE}" come with the extension.`,
       meta: {
         spaceId: AUDIT_SPACE,
         fromHash: EMPTY_CONTRACT_HASH,
@@ -265,14 +261,12 @@ describe('db init, an extension space whose path from its signature misses a req
       code: failure.code,
       message: failure.message,
       why: failure.why,
-      fix: failure.fix,
       nextActions: failure.nextActions,
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: `The migrations of extension space "${AUDIT_SPACE}" have no path that provides every data change the extension requires`,
-      why: `Extension space "${AUDIT_SPACE}" requires data changes its contract signature does not record: "audit-backfilled". No path through its migrations from the contract its signature names ("${SIDE_HASH}") provides them.`,
-      fix: ADVICE.replace(INSTALL_MATCHING, INSTALL_PROVIDING),
+      why: `Extension space "${AUDIT_SPACE}" requires data changes its contract signature does not record: "audit-backfilled". No path through its migrations from the contract its signature names ("${SIDE_HASH}") provides them. The migrations of extension space "${AUDIT_SPACE}" come with the extension.`,
       nextActions: [{ kind: 'user-choice', label: INSTALL_PROVIDING }, ...ACTIONS.slice(1)],
       meta: {
         spaceId: AUDIT_SPACE,

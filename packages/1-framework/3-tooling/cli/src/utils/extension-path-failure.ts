@@ -40,6 +40,10 @@ const INSTALL_PROVIDING =
   'Install a version of the extension whose migrations provide these data changes';
 const INSTALL_WITH_MIGRATIONS = 'Install a version of the extension that ships its migrations';
 
+function comeWithTheExtension(spaceId: string): string {
+  return `The migrations of extension space "${spaceId}" come with the extension.`;
+}
+
 /** The way out for an extension space: only another version of the extension changes its migrations. */
 function extensionAdvice(
   space: Pick<UnplannableExtensionSpace, 'spaceId' | 'command' | 'invocation'>,
@@ -51,11 +55,10 @@ function extensionAdvice(
       : cliCommand(space.invocation, space.command);
   const list = cliCommand(space.invocation, 'migration list', ['--space', space.spaceId]);
   return {
-    fix: `The migrations of extension space "${space.spaceId}" come with the extension. ${install}, then run \`${rerun}\` again. List the space's migrations with \`${list}\`.`,
     nextActions: [
       chooseAction(install),
       runCommandAction(`List the migrations of extension space "${space.spaceId}"`, list),
-      runCommandAction(`Run ${space.command} again`, rerun),
+      runCommandAction(`Then run ${space.command} again`, rerun),
     ],
   };
 }
@@ -67,7 +70,7 @@ export function errorExtensionPathUnreachable(
   return errorPathUnreachable(
     {
       summary: `Cannot resolve apply path for extension space "${space.spaceId}"`,
-      why: `No path in the on-disk migration graph for extension space "${space.spaceId}" leads from ${startText(space.fromHash)} to the on-disk head ref hash "${space.targetHash}".`,
+      why: `No path in the on-disk migration graph for extension space "${space.spaceId}" leads from ${startText(space.fromHash)} to the on-disk head ref hash "${space.targetHash}". ${comeWithTheExtension(space.spaceId)}`,
       meta: {
         kind: 'pathUnreachable',
         spaceId: space.spaceId,
@@ -86,7 +89,7 @@ export function errorExtensionNeverPlanned(
   return errorPathUnreachable(
     {
       summary: `No on-disk migrations for extension space "${space.spaceId}"`,
-      why: `Extension space "${space.spaceId}" declares storage that Prisma manages, but the extension ships no migrations for it, and its head ref targets "${space.targetHash}".`,
+      why: `Extension space "${space.spaceId}" declares storage that Prisma manages, but the extension ships no migrations for it, and its head ref targets "${space.targetHash}". ${comeWithTheExtension(space.spaceId)}`,
       meta: { kind: 'neverPlanned', spaceId: space.spaceId, targetHash: space.targetHash },
     },
     extensionAdvice(space, INSTALL_WITH_MIGRATIONS),
@@ -112,7 +115,7 @@ export function errorExtensionNoInvariantPath(
       ? `${requires}: ${quotedInvariants(path.missing)}. No path ${from} provides them.`
       : `${requires}: ${quotedInvariants(path.required)}. Each one is on some path ${from}, but no single path has them all.`;
   return errorNoInvariantPath(path, {
-    extension: { why },
+    extension: { why: `${why} ${comeWithTheExtension(space.spaceId)}` },
     ...extensionAdvice(space, INSTALL_PROVIDING),
   });
 }

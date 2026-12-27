@@ -4,6 +4,7 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
+import { runCommandAction } from '../../src/utils/next-actions';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { harness } from './fixtures/migration-plan-project';
 import {
@@ -224,7 +225,12 @@ describe('migration new', () => {
         client: { renderContractDts: renderContractDtsMock },
       });
 
-      expect(result.ok ? undefined : result.failure.fix).toContain(`advance it via \`${update}\`.`);
+      expect(result.ok ? undefined : result.failure.nextActions).toContainEqual(
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
+          update,
+        ),
+      );
     },
   );
 
@@ -342,7 +348,7 @@ describe('migration new', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Write a migration to the emitted contract',
+          label: 'Write a migration to the emitted contract from the end of your migration graph',
           command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
         },
         {

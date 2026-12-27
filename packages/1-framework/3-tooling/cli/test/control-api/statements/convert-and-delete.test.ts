@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { convertAndDelete } from '../../../src/control-api/statements/statement-text';
 import { errorConvertAndDelete } from '../../../src/utils/cli-errors';
+import { chooseAction } from '../../../src/utils/next-actions';
 
 describe('convertAndDelete', () => {
   it('finds a field that a convert and a delete both name', () => {
@@ -30,12 +31,12 @@ describe('errorConvertAndDelete', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
+      nextActions: error.nextActions,
     }).toEqual({
       code: 'MIGRATION.STATEMENT_INVALID',
       message: '"--convert User.age" and "--delete User.age" conflict',
       why: 'Both answer the type change of "User.age": --convert converts each value with code you write in migration.ts, and --delete lets the database cast each value, losing those it cannot keep.',
-      fix: 'Give one of them: --convert User.age, or --delete User.age.',
+      nextActions: [chooseAction('Give one of them: --convert User.age, or --delete User.age.')],
     });
   });
 });

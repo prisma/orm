@@ -5,6 +5,7 @@ import stripAnsi from 'strip-ansi';
 import { afterEach, describe, expect, it } from 'vitest';
 import { normalizeError, toEngineDiagnostic } from '../../src/orm/normalize-error';
 import { errorSpaceNotFound } from '../../src/utils/cli-errors';
+import { runCommandAction } from '../../src/utils/next-actions';
 import { removeOfflineProjects } from './fixtures/offline-project';
 import {
   driverConfig,
@@ -110,15 +111,18 @@ describe('normalizeError', () => {
         { kind: 'user-choice', label: 'Pick one of: app' },
         {
           kind: 'run-command',
-          label: "See every space's migrations",
+          label: "Or see every space's migrations, with no --space",
           command: '{bin} migration list',
         },
       ]);
     });
 
-    it('drops the fix prose the commander shell still renders', () => {
-      expect(raised.fix).toBeDefined();
-      expect(normalizeError(raised).toEnvelope()).not.toHaveProperty('fix');
+    it('drops the fix prose of an error that carries both', () => {
+      const both = new CliStructuredError('CLI.EXAMPLE', 'It failed', {
+        fix: 'Sign the database.',
+        nextActions: [runCommandAction('Sign the database', '{bin} db sign')],
+      });
+      expect(normalizeError(both).toEnvelope()).not.toHaveProperty('fix');
     });
   });
 

@@ -12,8 +12,10 @@ import {
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
 import { dbUpdateKeepDataEditAdvice } from '../../src/utils/keep-data-edit-advice';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { planningRefusedError } from '../../src/utils/planning-refused-error';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { adviceText } from '../helpers/advice';
 import { originOf, reference, toEmitted } from './plan-origins';
 import { onDisk } from './runner-failure-errors';
 
@@ -30,7 +32,7 @@ function failure(meta: Record<string, unknown> = {}) {
 }
 
 function commandsIn(text: string | undefined, command: string): readonly string[] {
-  return [...(text ?? '').matchAll(new RegExp(`\\{bin\\} ${command}[^\`]*`, 'g'))].map(
+  return [...(text ?? '').matchAll(new RegExp(`\\{bin\\} ${command}[^\`\n]*`, 'g'))].map(
     ([match]) => match,
   );
 }
@@ -136,7 +138,7 @@ function migrateCommands(entry: AdviceCase, invocation: CliInvocation): readonly
     invocation,
     true,
   );
-  return commandsIn(error.fix, 'db migrate');
+  return commandsIn(adviceText(error), 'db migrate');
 }
 
 describe('advice that repeats a failed db migrate', () => {
@@ -153,16 +155,25 @@ describe('advice that repeats a failed db migrate', () => {
   });
 
   it('repeats the flags the user gave after filling placeholders', () => {
-    const fix = (rerun: string) =>
-      `Replace each placeholder(...) call in migrations/app/20260101T0000_change/migration.ts with the value or query it stands for. Then run node migrations/app/20260101T0000_change/migration.ts to write ops.json, and run ${rerun} again.`;
     expect(
       [GIVEN, PROJECT].map(
-        (invocation) => errorMigrationHasUnfilledPlaceholders(FAILED.directory, invocation).fix,
+        (invocation) =>
+          errorMigrationHasUnfilledPlaceholders(FAILED.directory, invocation).nextActions,
       ),
-    ).toEqual([
-      fix('{bin} db migrate --to production --permit-policy-change'),
-      fix('{bin} db migrate'),
-    ]);
+    ).toEqual(
+      ['{bin} db migrate --to production --permit-policy-change', '{bin} db migrate'].map(
+        (rerun) => [
+          editFileAction(
+            'Replace each placeholder(...) call in migrations/app/20260101T0000_change/migration.ts with the value or query it stands for.',
+          ),
+          runCommandAction(
+            'Then write ops.json',
+            'node migrations/app/20260101T0000_change/migration.ts',
+          ),
+          runCommandAction('Then apply the migration', rerun),
+        ],
+      ),
+    );
   });
 });
 
@@ -221,7 +232,7 @@ function updateCommands(
     migrationPlan: toEmitted(originOf(entry.planFrom)),
     invocation,
   });
-  return commandsIn(error.fix, 'db update').map((command) =>
+  return commandsIn(adviceText(error), 'db update').map((command) =>
     command.replace(/ --(rename|delete) ('[^']*'|\S+)/g, ''),
   );
 }
@@ -405,10 +416,9 @@ function adviceAfterDbUpdate(
         [
           kind,
           (invocation: CliInvocation) =>
-            dbUpdateRunnerFailureError(failure(), facts, {
-              migrationPlan: plan,
-              invocation,
-            }).fix ?? '',
+            adviceText(
+              dbUpdateRunnerFailureError(failure(), facts, { migrationPlan: plan, invocation }),
+            ),
         ] as const,
     ),
     [
@@ -425,13 +435,13 @@ function adviceAfterDbUpdate(
     [
       'a statement that needs a migration file',
       (invocation) => {
-        const { why, fix } = errorStatementNeedsMigrationFile(
+        const { why, nextActions } = errorStatementNeedsMigrationFile(
           [{ verb: 'backfill', text: 'User.age' }],
           [{ verb: 'backfill', text: 'User.age' }],
           invocation,
           plan,
         ).toEnvelope();
-        return `${why ?? ''} ${fix ?? ''}`;
+        return `${why ?? ''} ${adviceText({ nextActions })}`;
       },
     ],
     [

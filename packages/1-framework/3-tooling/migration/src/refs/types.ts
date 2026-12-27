@@ -1,3 +1,4 @@
+import type { NextAction } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { MigrationEdge, MigrationGraph } from '../graph';
 import type { Refs } from '../refs';
@@ -83,7 +84,7 @@ export interface RefResolutionWrongGrammar {
   readonly input: string;
   readonly expectedGrammar: NonExhaustive<'contract' | 'migration'>;
   readonly message: string;
-  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
 }
 
 export interface RefResolutionInvalidFormat {

@@ -4,6 +4,7 @@ import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import {
   DESTINATION_HASH,
   destination,
@@ -95,7 +96,23 @@ describe('executeDbUpdate with statements', () => {
       why: expect.stringMatching(
         /^The contract snapshot for hash "a+" in .* could not be read: Failed to parse/,
       ),
-      fix: expect.stringContaining('Restore migrations/snapshots/ from version control'),
+      nextActions: [
+        chooseAction('Restore migrations/snapshots/ from version control'),
+        chooseAction(
+          'Or, if no good copy exists, store the snapshot again from the contract the database is at: put the contract source back to the version the database is at, and emit it',
+        ),
+        runCommandAction(
+          'Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          '{bin} db update --advance-ref db --dry-run',
+        ),
+        runCommandAction(
+          'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
+          '{bin} db update --advance-ref db',
+        ),
+        chooseAction(
+          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+        ),
+      ],
       meta: { unreadable: expect.stringContaining('Failed to parse') },
     });
     expect(calls).toEqual([]);
@@ -116,7 +133,7 @@ describe('executeDbUpdate with statements', () => {
             'Contract snapshot content does not match its hash',
             {
               why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${'c'.repeat(64)}.`,
-              fix: 'Restore migrations/snapshots/ from version control.',
+              nextActions: [chooseAction('Restore migrations/snapshots/ from version control.')],
             },
           );
         },
@@ -171,7 +188,22 @@ describe('executeDbUpdate with statements', () => {
         storageHash: ORIGIN_HASH,
         snapshotDirectory: join(migrationsDir, 'snapshots', ORIGIN_HASH),
       },
-      fix: expect.stringContaining('--advance-ref db'),
+      nextActions: [
+        chooseAction(
+          'Store the snapshot of the contract the database is at, then run the rename: put the contract source back to the version the database is at, and emit it',
+        ),
+        runCommandAction(
+          'Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          '{bin} db update --advance-ref db --dry-run',
+        ),
+        runCommandAction(
+          'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
+          '{bin} db update --advance-ref db',
+        ),
+        chooseAction(
+          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+        ),
+      ],
     });
     expect(calls).toEqual([]);
   });
@@ -211,9 +243,22 @@ describe('executeDbUpdate with statements', () => {
     expect(refusal).toMatchObject({
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       why: expect.stringContaining('no earlier contract'),
-      fix: expect.stringContaining('db sign --advance-ref db'),
+      nextActions: [
+        chooseAction(
+          'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+        ),
+        chooseAction(
+          'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+        ),
+        runCommandAction(
+          "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+          '{bin} db sign --advance-ref db',
+        ),
+        chooseAction(
+          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+        ),
+      ],
     });
-    expect(Reflect.get(Object(refusal), 'fix')).not.toContain('db update --advance-ref');
     expect(Reflect.get(Object(refusal), 'meta')).toEqual({
       snapshotDirectory: join(migrationsDir, 'snapshots'),
     });
