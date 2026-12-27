@@ -380,16 +380,28 @@ function relationsForModel<K>(
  * `@@unique` constraint, or a unique index over plain columns with no `where`
  * clause. Set equality (not subset) is required: a singular back-relation means
  * at most one child per parent, which a unique constraint covering exactly the
- * FK columns guarantees.
+ * FK columns guarantees. The columns a foreign key references follow the same
+ * rule, because the relation reads the one row they identify.
  */
-function fkColumnsAreUnique(
-  localColumns: readonly string[],
+export function columnsAreUnique(
+  keyColumns: readonly string[],
   uniqueColumnSets: readonly (readonly string[])[],
 ): boolean {
-  const local = new Set(localColumns);
+  const key = new Set(keyColumns);
   return uniqueColumnSets.some(
-    (columns) => columns.length === local.size && columns.every((column) => local.has(column)),
+    (columns) => columns.length === key.size && columns.every((column) => key.has(column)),
   );
+}
+
+/** Says that the fields a relation references are not a key of their model, as the start of a sentence. */
+export function nonUniqueReferencesMessage(input: {
+  /** The relation field, as `Model.field`. */
+  readonly relationField: string;
+  readonly targetModelName: string;
+  readonly fieldNames: readonly string[];
+}): string {
+  const fields = input.fieldNames.map((name) => `"${input.targetModelName}.${name}"`).join(', ');
+  return `Relation field "${input.relationField}" references ${fields}, which ${input.fieldNames.length === 1 ? 'is' : 'are together'} neither the primary key nor unique`;
 }
 
 export function applyBackrelationCandidates<K extends ModelKey = string>(input: {
@@ -481,7 +493,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
 
     if (!candidate.isList) {
       const uniqueColumnSets = input.modelUniqueColumnSets.get(matched.declaringModelName) ?? [];
-      if (!fkColumnsAreUnique(matched.localColumns, uniqueColumnSets)) {
+      if (!columnsAreUnique(matched.localColumns, uniqueColumnSets)) {
         input.diagnostics.push({
           code: 'PSL_NON_UNIQUE_BACKRELATION',
           message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" is singular, but the matching FK on "${modelName(matched.declaringModelName)}" (fields ${matched.localColumns.map((column) => `"${column}"`).join(', ')}) is not unique. A singular back-relation implies at most one related row; add @unique (or @@unique([...])) to the FK fields, or make "${candidate.field.name}" a list.`,

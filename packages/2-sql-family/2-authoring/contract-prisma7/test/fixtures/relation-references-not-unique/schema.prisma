@@ -1,0 +1,42 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model Warehouse {
+  id        Int       @id
+  tenantId  Int
+  code      String
+  label     String    @unique
+  parcels   Parcel[]
+  labels    Label[]
+  pallets   Pallet[]
+  shipments Shipment[]
+
+  @@unique([code, tenantId])
+}
+
+model Parcel {
+  id            Int       @id
+  warehouseCode String
+  warehouse     Warehouse @relation(fields: [warehouseCode], references: [code])
+}
+
+model Label {
+  id             Int       @id
+  warehouseLabel String
+  warehouse      Warehouse @relation(fields: [warehouseLabel], references: [label])
+}
+
+model Pallet {
+  id            Int       @id
+  tenantId      Int
+  warehouseCode String
+  warehouse     Warehouse @relation(fields: [tenantId, warehouseCode], references: [tenantId, code])
+}
+
+model Shipment {
+  id            Int       @id
+  tenantId      Int
+  warehouseName String
+  warehouse     Warehouse @relation(fields: [tenantId, warehouseName], references: [tenantId, label]) @ignore
+}

@@ -12,8 +12,10 @@ export {
 } from '../psl-column-resolution';
 export {
   applyBackrelationCandidates,
+  columnsAreUnique,
   type FkRelationMetadata,
   indexFkRelations,
   type ModelBackrelationCandidate,
+  nonUniqueReferencesMessage,
   normalizeReferentialAction,
 } from '../psl-relation-resolution';

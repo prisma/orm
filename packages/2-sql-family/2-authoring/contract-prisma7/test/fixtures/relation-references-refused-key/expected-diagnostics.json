@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 23,
+    "message": "\"Depot\": @unique argument \"length\" on field \"code\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 7,
+    "message": "\"Field \"Warehouse.code\"\": @unique argument \"length\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
+  }
+]

@@ -4,7 +4,6 @@ import {
   crossRef,
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
-import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { ModelNode, RelationNode } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -16,6 +15,7 @@ import {
 } from './model-references';
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
+import { columnsAreUnique, uniqueColumnSets } from './unique-column-sets';
 
 function toOneRelationNullable(semanticModel: ModelNode, relation: RelationNode): boolean {
   const location = `Relation "${semanticModel.modelName}.${relation.fieldName}"`;
@@ -58,29 +58,13 @@ function toOneRelationNullable(semanticModel: ModelNode, relation: RelationNode)
   return relation.nullable;
 }
 
-function uniqueColumnSets(model: ModelNode): readonly (readonly string[])[] {
-  return [
-    ...(model.id !== undefined ? [model.id.columns] : []),
-    ...(model.uniques ?? []).map((unique) => unique.columns),
-    ...(model.indexes ?? []).flatMap((index) =>
-      index.unique === true && index.columns !== undefined && index.where === undefined
-        ? [index.columns.map(indexColumnName)]
-        : [],
-    ),
-  ];
-}
-
 function assertHasOneKeyUnique(
   semanticModel: ModelNode,
   relation: RelationNode,
   targetModel: ModelNode,
   targetFields: readonly string[],
 ): void {
-  const key = new Set(relation.on.childColumns);
-  const unique = uniqueColumnSets(targetModel).some(
-    (columns) => columns.length === key.size && columns.every((column) => key.has(column)),
-  );
-  if (unique) return;
+  if (columnsAreUnique(relation.on.childColumns, uniqueColumnSets(targetModel))) return;
   throw contractError(
     'CONTRACT.RELATION_INVALID',
     `Relation "${semanticModel.modelName}.${relation.fieldName}" is one-to-one, but the fields ${targetFields.map((name) => `"${name}"`).join(', ')} of model "${targetModel.modelName}" are not unique. Add a unique constraint over exactly those fields, or make "${relation.fieldName}" a hasMany relation.`,

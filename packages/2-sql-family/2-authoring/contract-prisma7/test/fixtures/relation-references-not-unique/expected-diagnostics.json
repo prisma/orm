@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "Relation field \"Parcel.warehouse\" references \"Warehouse.code\", which is neither the primary key nor unique. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_RELATION_UNRESOLVED",
+    "file": "schema.prisma",
+    "line": 41,
+    "message": "Relation field \"Shipment.warehouse\" references \"Warehouse.tenantId\", \"Warehouse.label\", which are together neither the primary key nor unique. Prisma 7 refuses this schema too."
+  }
+]
