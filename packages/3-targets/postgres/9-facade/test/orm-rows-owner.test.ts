@@ -1,5 +1,6 @@
 import { mapRows } from '@internal/framework-components/runtime';
 import { orm } from '@internal/sql-orm-client';
+import { ColumnRef, ProjectionItem } from '@internal/sql-relational-core/ast';
 import {
   type ActivityHandle,
   activitySource,
@@ -19,20 +20,22 @@ type Client = Pick<PostgresClient<Contract>, 'orm'>;
 
 const contract = contractFromJson<Contract>(fixtureContractJson);
 const stored = { id: '1', title: 'Hello', user_id: '7', views: '0' };
+const answer = { ...stored, views_twice: '0' };
 const post = { id: 1, title: 'Hello', userId: 7, views: 0 };
 
 function connect(middleware: SqlMiddleware[] = []): PostgresClient<Contract> {
   const client = Object.assign(new pg.Client(), {
     release() {},
-    query: async (request: string | { rowMode?: string }) => ({
-      command: 'SELECT',
-      rowCount: 1,
-      fields: Object.keys(stored).map((name) => ({ name })),
-      rows:
-        typeof request !== 'string' && request.rowMode === 'array'
-          ? [Object.values(stored)]
-          : [{ ...stored }],
-    }),
+    query: async (request: string | { text: string; rowMode?: string }) => {
+      const { text, rowMode } = typeof request === 'string' ? { text: request } : request;
+      const row = text.includes('views_twice') ? answer : stored;
+      return {
+        command: 'SELECT',
+        rowCount: 1,
+        fields: Object.keys(row).map((name) => ({ name })),
+        rows: rowMode === 'array' ? [Object.values(row)] : [{ ...row }],
+      };
+    },
   });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
   return postgres({ contract, pg: pool, verifyContractSignature: false, middleware });
@@ -125,4 +128,30 @@ describe.each(Object.entries(ways))('a caller owns the rows of %s', (_name, way)
       { id: 1, title: 'Hello', user_id: 7, views: 0 },
     ]);
   });
+});
+
+it('leaves a column out of the rows that a middleware adds to the query and no field has', async () => {
+  const seen: string[][] = [];
+  const db = connect([
+    {
+      name: 'adds',
+      familyId: 'sql',
+      async beforeCompile(draft) {
+        const { ast } = draft;
+        if (ast.kind !== 'select') return undefined;
+        const added = ProjectionItem.of('views_twice', ColumnRef.of('posts', 'views'));
+        return { ...draft, ast: ast.withProjection([...ast.projection, added]) };
+      },
+    },
+    {
+      name: 'sees',
+      familyId: 'sql',
+      async onRow(row) {
+        seen.push(Object.keys(row));
+      },
+    },
+  ]);
+
+  expect(await db.orm.public.Post.all()).toEqual([post]);
+  expect(seen).toEqual([['id', 'title', 'user_id', 'views', 'views_twice']]);
 });
