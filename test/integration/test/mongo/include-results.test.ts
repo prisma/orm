@@ -282,7 +282,11 @@ describe('include() over keys that are null, missing or lists', () => {
             db.owners.select('id').include('sittingForEmails').all().toArray(),
           ).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
-            details: { collection: 'owners', path: 'sittingForEmails.0.sitterEmails' },
+            details: {
+              reason: 'not-a-list',
+              collection: 'owners',
+              path: 'sittingForEmails.0.sitterEmails',
+            },
           });
         }),
       timeouts.spinUpMongoMemoryServer,
