@@ -6,14 +6,17 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:\b(?:e|ex)|[Ee]rr(?:or)?|[Cc]ause|[Rr]eason|[Ee]xception|[Ff]ailure|\bas\s[^;\n]{1,200}\))[!?]?(?:\.\s*fix\b(?!\s*(?:\(|=(?!=)))|(?:\?\.)?\[[''"]fix[''"]\])'
-        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:\{[^{}]*\bfix\b[^{}]*\}\s*=\s*[^;\n]*(?:[Ee]rr|[Cc]ause|[Rr]eason|[Ee]xception|[Ff]ailure)|[''"]fix[''"]\s+in\s)'
-        - '[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.[A-Z][A-Z_0-9]*[''"`][^{}]*\bfix\s*:'
+        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:(?:\b(?:e|ex)|[Ee]rr(?:or)?|[Cc]ause|[Rr]eason|[Ee]xception|[Ff]ailure|[Tt]hrown|[Cc]aught|[Rr]ejection)|\bas\s[^()]{1,200}\))[!?]?(?:\.\s*fix\b(?!\s*(?:\(|=(?!=)))|(?:\?\.)?\[[''"]fix[''"]\])'
+        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:\bisStructuredError\(\s*([\w$]+)|\b([\w$]+)[!?]?\.code\b)[\s\S]{0,1000}\b(?:\1\2)[!?]?(?:\.\s*fix\b(?!\s*(?:\(|=(?!=)))|(?:\?\.)?\[[''"]fix[''"]\])'
+        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:\{(?:[^{}]|\{[^{}]{0,300}\}){0,300}?\bfix\b(?:[^{}]|\{[^{}]{0,300}\}){0,300}\}\s*(?:=\s*[^;\n]*(?:(?:\b(?:e|ex)|[Ee]rr(?:or)?|[Cc]ause|[Rr]eason|[Ee]xception|[Ff]ailure|[Tt]hrown|[Cc]aught|[Rr]ejection))\b|:\s*[\w$.]*Error\b)|\bcatch\s*\(\s*\(?\s*\{(?:[^{}]|\{[^{}]{0,300}\}){0,300}?\bfix\b(?:[^{}]|\{[^{}]{0,300}\}){0,300}\})'
+        - '(?<![\s\S])(?=[\s\S]*(?:@prisma/orm-|\bisStructuredError\b|[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.))[\s\S]*(?:[''"]fix[''"]\s+in\s|(?:\b(?:e|ex)|[Ee]rr(?:or)?|[Cc]ause|[Rr]eason|[Ee]xception|[Ff]ailure|[Tt]hrown|[Cc]aught|[Rr]ejection)\s*,\s*[''"]fix[''"]|\btoHaveProperty\(\s*[''"]fix[''"])'
+        - '[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.[A-Z][A-Z_0-9]*[''"`](?:[^{}]|\{[^{}]{0,300}\}){0,300}\bfix\s*:'
+        - '\bfix\s*:(?:[^{}]|\{[^{}]{0,300}\}){0,300}\bcode\s*:\s*[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.'
 ---
 
 ## `error-advice-in-next-actions`
 
-Look for code that reads `fix` from an error of Prisma ORM: in a `catch`, in an error handler or logger, and in tests that assert it. An error of Prisma ORM has a `code` such as `CONTRACT.VALIDATION_FAILED`, and `isStructuredError` from your database package's `runtime` path recognizes it. Leave a `fix` that belongs to something else as it is.
+Look for code that reads `fix` from an error of Prisma ORM: in a `catch`, in an error handler or logger, and in tests that assert it. It can also be destructured, as in `const { fix } = error`, or read by name, as in `'fix' in error`. An error of Prisma ORM has a `code` such as `CONTRACT.VALIDATION_FAILED`, and `isStructuredError` from your database package's `runtime` path recognizes it. Leave a `fix` that belongs to something else as it is.
 
 `error.fix` can now be `undefined`, and TypeScript doesn't report it, because the type still has the field. Read `nextActions` first, and `fix` when there are none:
 
