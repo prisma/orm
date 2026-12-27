@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "644d8c05f092a29577175e2ea2a15912d6e17ac7",
+  "after": "7363de5856fb2694440312a648f7226e20ade945",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -131,7 +131,7 @@
         "Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any",
         "Or delete the directory if the migration is unwanted and the source TypeScript is gone."
       ],
-      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash"
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash. The advice to delete the directory keeps its words, but it was also given where the migration.ts is there and for the migration of an extension, where it makes no sense, so it now stands only where an application has lost the migration.ts"
     },
     {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorInvalidJson",
