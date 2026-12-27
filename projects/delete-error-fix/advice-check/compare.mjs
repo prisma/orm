@@ -20,7 +20,7 @@ const NOT_ON_AN_ERROR = [
 /**
  * Compares what the errors of two versions advise. `before` and `after` map file paths to texts, `moved` has the entries of a record.
  *
- * `missing` are the sentences of a `fix` in the old version that no error in the same place says in the new one, `reworded` those it says in other words or in another order, `used` the entries that stand for a missing sentence.
+ * `missing` are the sentences of a `fix` in the old version that no error in the same place says in the new one, `used` the entries that stand for a missing sentence, and `toRead` the places whose meaning a person has to compare.
  */
 export function compareAdvice(before, after, moved = [], { final = false } = {}) {
   const old = new Places(new Sources(before));
@@ -28,7 +28,7 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
   const result = {
     problems: [],
     missing: [],
-    reworded: [],
+    toRead: [],
     used: new Set(),
     counts: { places: 0, converted: 0, needEntry: 0 },
   };
@@ -44,6 +44,7 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
   }
   checkCopies(old, current, result);
   checkSentences(old, current, moved, result);
+  listPlaces(old, current, moved, result);
   return result;
 }
 
@@ -90,19 +91,25 @@ function sharedNameWords(a, b) {
     : shared + (pathA.length > 0 && pathA.join('.') === pathB.join('.') ? 100 : 0);
 }
 
+/** Counts by error: as many errors in a function must pass `nextActions` on as copied a `fix` before. One that never passed them on may go on with its `fix` until it is converted. */
 function checkCopies(old, current, result) {
   const passesOn = (entry) => /\.nextActions\b/.test(entry.source) || entry.texts.some(isCopy);
-  for (const entry of old.fixes) {
-    if (!entry.texts.some(isCopy)) continue;
-    const near = (entries) =>
-      entries.filter(({ where }) => where.some((key) => entry.where.includes(key)));
-    if (near(current.nextActions).some(passesOn)) continue;
-    if (entry.where.some((key) => current.spreads.has(key))) continue;
-    const passedOn = near(old.nextActions).some(passesOn);
-    const stillFix = near(current.fixes).some(({ texts }) => texts.some(isCopy));
-    if (stillFix && !passedOn) continue;
+  const copiesFix = ({ texts }) => texts.some(isCopy);
+  const functions = Map.groupBy(old.fixes.filter(copiesFix), ({ where }) => where[0]);
+  for (const [key, copies] of functions) {
+    const errorsOf = (entries) =>
+      new Set(entries.filter(({ where }) => where[0] === key).map(({ raisedAt }) => raisedAt));
+    const passed = errorsOf(old.nextActions.filter(passesOn));
+    const passing = errorsOf([...current.nextActions.filter(passesOn), ...current.spreads]);
+    const copied = errorsOf(copies);
+    const mayWait = [...copied].filter((error) => !passed.has(error)).length;
+    const waiting = [...errorsOf(current.fixes.filter(copiesFix))].filter(
+      (error) => !passing.has(error),
+    ).length;
+    const forgotten = copied.size - passing.size - Math.min(waiting, mayWait);
+    if (forgotten <= 0) continue;
     result.problems.push(
-      `${entry.line}: ${outermost(entry)} copies the advice of another error, and no longer passes its nextActions on`,
+      `${copies[0].line}: ${key} copies the advice of ${copied.size === 1 ? 'another error, and' : `other errors in ${copied.size} places, and in ${forgotten} of them`} no longer passes its nextActions on`,
     );
   }
 }
@@ -131,7 +138,7 @@ function checkSentences(old, current, moved, result) {
     [...places.values()].filter((of) => [...of].some(({ state }) => states.includes(state))).length;
   result.counts = {
     places: places.size,
-    converted: placesWith('verbatim', 'reworded', 'moved', 'missing'),
+    converted: placesWith('said', 'moved', 'missing'),
     needEntry: placesWith('moved', 'missing'),
   };
 }
@@ -175,12 +182,7 @@ function checkSentence(group, old, current, moved, result) {
     }
   }
   if (kept.size + found.size >= errors.size) {
-    const others = [...found.values()].filter(({ verbatim }) => !verbatim);
-    group.state = others.length === 0 ? 'verbatim' : 'reworded';
-    if (others.length > 0) {
-      const now = [...new Set(others.flatMap(({ pieces }) => pieces))];
-      result.reworded.push({ line: others[0].candidate.line, was: entry.line, sentence, now });
-    }
+    group.state = 'said';
     return;
   }
   const record = moved.find(
@@ -219,13 +221,187 @@ function checkSentence(group, old, current, moved, result) {
       );
     }
   }
-  result.reworded.push({
-    line: candidates[0]?.line ?? line,
-    was: entry.line,
-    sentence,
-    now: [record.now].flat(),
-    reason: record.reason,
-  });
+}
+
+/**
+ * Lists the places whose advice a person has to compare, because the script can't tell whether the meaning is the same. Only a place is left out whose old advice was one text without a condition, and whose new actions say exactly its sentences, each as a whole and in the same order, without a condition either. Advice that stands apart from its error, such as in a constant, is always listed.
+ */
+function listPlaces(old, current, moved, result) {
+  const versions = { old, current };
+  const places = new Map();
+  const unchanged = notConverted(old, current);
+  for (const entry of old.fixes) {
+    if (unchanged.has(entry)) continue;
+    const was = entry.forms.filter(({ parts }) => !parts.every(({ text }) => isCopy(text)));
+    if (was.length === 0) continue;
+    const same = pairOf(entry, old.fixes, inSamePlace(entry, current.fixes, versions));
+    const there = inSamePlace(entry, [...current.nextActions, ...current.constants], versions);
+    const paired = pairOf(entry, old.fixes, there);
+    const now = paired.length > 0 ? paired : same.length > 0 ? same : there;
+    const forms = now.flatMap((candidate) =>
+      candidate.forms.filter(
+        ({ parts }) => parts.length === 0 || !parts.every(({ text }) => isCopy(text)),
+      ),
+    );
+    const conditional = hasCondition(was) || hasCondition(forms);
+    // Several errors that are raised alike, or advice that is returned, are known apart only by where the function gets to them.
+    const apart = entry.raisedBy === '' || now.length > 1 || isOneOfSeveral(entry, old.fixes);
+    const saidAsBefore =
+      now.length === 1 &&
+      !conditional &&
+      !apart &&
+      sameSentences(was[0].parts, forms[0]?.parts ?? []);
+    if (saidAsBefore) continue;
+    const place = {
+      line: entry.line,
+      where: entry.where,
+      now: [
+        ...new Map(
+          now.map(({ line, standsUnder }) => [
+            line,
+            { line, standsUnder: apart ? standsUnder : [] },
+          ]),
+        ).values(),
+      ],
+      standsUnder: apart ? entry.standsUnder : [],
+      conditional: conditional || (apart && [entry, ...now].some((e) => e.standsUnder.length > 0)),
+      uncertain: new Set(now.map(({ line }) => line)).size > 1,
+      before: was,
+      after: forms,
+      added: addedBeside(entry, now, versions),
+      recorded: moved.filter(
+        (item) =>
+          (item.where === undefined || item.where === outermost(entry)) &&
+          entry.texts.some((text) =>
+            sentencesOf(text).some((s) => plain(s) === plain(item.sentence)),
+          ),
+      ),
+    };
+    // A helper is one place to read for all callers whose advice says the same in both versions, or differs in the same way.
+    const texts = (forms) => forms.flatMap(({ parts }) => parts);
+    const sameText = now.length === 1 && sameSentences(texts(was), texts(forms));
+    const compared = sameText
+      ? [was, forms].map((all) =>
+          all.map(({ when, parts }) => [when, parts.map((part) => part.when)]),
+        )
+      : [was, forms, place.added];
+    const key = `${entry.line} ${sameText} ${compared.map(namesLeftOut).join(' ')}`;
+    const known = places.get(key);
+    if (known === undefined) places.set(key, { ...place, callers: [] });
+    else
+      known.callers.push({
+        where: entry.where,
+        says: sameText ? texts(was).map(({ said }) => said) : [],
+      });
+  }
+  result.toRead = [...places.values()];
+}
+
+/** The entries of the old version whose `fix` the new one still has, with the same texts and conditions, as often as before. */
+function notConverted(old, current) {
+  const sign = ({ where, raisedBy, forms }) => JSON.stringify([where, raisedBy, forms]);
+  const now = Map.groupBy(current.fixes, sign);
+  return new Set(
+    [...Map.groupBy(old.fixes, sign)]
+      .filter(([key, entries]) => (now.get(key)?.length ?? 0) >= entries.length)
+      .flatMap(([, entries]) => entries),
+  );
+}
+
+const isAlike = (a, b) => a.raisedBy === b.raisedBy && outermost(a) === outermost(b);
+
+const isOneOfSeveral = (entry, entries) =>
+  new Set(entries.filter((other) => isAlike(entry, other)).map(({ line }) => line)).size > 1;
+
+/**
+ * The entries of the new version for the same error: raised by the same call, and the same one in order when several are. Of advice that is returned, the one that says all its sentences, when there is only one. Otherwise all of them, for the reader to tell apart.
+ */
+function pairOf(entry, siblings, there) {
+  // One caller's advice is compared with what the same caller gets.
+  const path = entry.where.join(' ');
+  const onSamePath = there.filter(({ where }) => where.join(' ') === path);
+  const candidates = onSamePath.length > 0 ? onSamePath : there;
+  const alike = candidates.filter(({ raisedBy }) => raisedBy === entry.raisedBy);
+  if (alike.length === 0) return candidates;
+  if (entry.raisedBy === '') {
+    const sentences = entry.texts.filter((text) => !isCopy(text)).flatMap(sentencesOf);
+    const missing = alike.map((candidate) => {
+      const pieces = [
+        ...candidate.texts,
+        ...candidate.lists.flat(),
+        ...candidate.said.flat().flatMap(sentencesOf),
+      ];
+      return sentences.reduce((sum, sentence) => sum + matchIn(sentence, pieces).missing.length, 0);
+    });
+    const least = Math.min(...missing);
+    const best = alike.filter((_, i) => missing[i] === least);
+    return best.length === 1 ? best : alike;
+  }
+  const inOrder = (entries) => entries.toSorted((a, b) => lineNumber(a) - lineNumber(b));
+  const before = inOrder(
+    siblings.filter((other) =>
+      onSamePath.length > 0
+        ? other.where.join(' ') === path && other.raisedBy === entry.raisedBy
+        : isAlike(entry, other),
+    ),
+  );
+  return alike.length === before.length ? [inOrder(alike)[before.indexOf(entry)]] : alike;
+}
+
+const lineNumber = ({ line }) => Number(line.split(':').at(-1));
+
+function sameSentences(before, after) {
+  const sentences = (parts) => parts.flatMap(({ text }) => sentencesOf(text)).map(plain);
+  return JSON.stringify(sentences(before)) === JSON.stringify(sentences(after));
+}
+
+const hasCondition = (forms) =>
+  new Set(forms.map((form) => namesLeftOut(form.parts.map(({ text }) => text)))).size > 1 ||
+  forms.some(
+    ({ when, parts }) =>
+      when !== undefined ||
+      parts.some((part) => part.when !== undefined || part.said !== part.text),
+  );
+
+const namesLeftOut = (value) => withoutNames(JSON.stringify(value)).replace(/\{bin\}[^"⟧]*/g, '…');
+
+/** The sentences beside the actions, in `why` and the message, that are new: those that the old advice had, and those that no error had there. With each, whether every form of that text has it. */
+function addedBeside(entry, now, { old, current }) {
+  const beside = (version, { said, where }) =>
+    said.length > 0 ? said : where.flatMap((key) => version.saidWhereUsed(key)).flat();
+  const sign = (sentence) => plain(withoutNames(sentence));
+  const file = entry.line.split(':')[0];
+  const saidBefore = remembered(old, file, () =>
+    old.fixes
+      .filter(({ line }) => line.startsWith(`${file}:`))
+      .flatMap((other) => [...other.said, ...beside(old, { ...other, said: [] })])
+      .flat()
+      .flatMap(sentencesOf)
+      .map(sign),
+  );
+  const ownBefore = new Set(beside(old, entry).flat().flatMap(sentencesOf).map(sign));
+  const advice = new Set(entry.texts.flatMap(sentencesOf).map(sign));
+  const added = new Map();
+  for (const texts of now.flatMap((candidate) => beside(current, candidate))) {
+    for (const sentence of texts.flatMap(sentencesOf)) {
+      const key = sign(sentence);
+      if (added.has(key) || ownBefore.has(key)) continue;
+      if (saidBefore.has(key) && !advice.has(key)) continue;
+      const always = texts.every((text) => sentencesOf(text).some((other) => sign(other) === key));
+      added.set(key, { sentence, always });
+    }
+  }
+  return [...added.values()];
+}
+
+const saidInFile = new WeakMap();
+
+/** What the errors of a file said, collected once for each version. */
+function remembered(version, file, collect) {
+  const files = saidInFile.get(version) ?? new Map();
+  saidInFile.set(version, files);
+  if (!files.has(file)) files.set(file, new Set(collect()));
+  return files.get(file);
 }
 
 /**
@@ -245,17 +421,14 @@ function matchInForms(sentence, forms, always) {
   if (failed.length > 0 && (always || failed.length === matches.length)) {
     return failed.reduce((a, b) => (b.missing.length < a.missing.length ? b : a));
   }
-  return (
-    matches.find(({ missing, verbatim }) => missing.length === 0 && !verbatim) ??
-    matches.find(({ missing }) => missing.length === 0)
-  );
+  return matches.find(({ missing }) => missing.length === 0);
 }
 
 /** Which pieces say a sentence, and which of its words none of them has. */
 function matchIn(sentence, pieces) {
   const whole = plain(sentence);
   const same = pieces.find((piece) => plain(piece).includes(whole));
-  if (same !== undefined) return { missing: [], pieces: [same], verbatim: true };
+  if (same !== undefined) return { missing: [], pieces: [same] };
   let missing = [...new Set(wordsOf(sentence))];
   const chosen = [];
   const wordSets = pieces.map((piece) => ({ piece, words: new Set(wordsOf(piece)) }));
@@ -270,7 +443,7 @@ function matchIn(sentence, pieces) {
     missing = missing.filter((word) => !best.words.has(word));
     chosen.push(best.piece);
   }
-  return { missing, pieces: chosen, verbatim: false };
+  return { missing, pieces: chosen };
 }
 
 /** How many actions a sentence can become: one for each command, address or alternative it has. */
@@ -282,8 +455,17 @@ function partsOf(sentence) {
 
 const PLACEHOLDER = new RegExp(`${OPEN}([^${CLOSE}]*)${CLOSE}`, 'g');
 
+/** Remembers what a function gave for a text, since the same texts are compared many times. */
+function remembering(read) {
+  const known = new Map();
+  return (text) => {
+    if (!known.has(text)) known.set(text, read(text));
+    return known.get(text);
+  };
+}
+
 /** The sentences of a text. A placeholder is one word, whatever its name has in it. */
-export function sentencesOf(text) {
+export const sentencesOf = remembering((text) => {
   const names = [];
   const held = text.replace(PLACEHOLDER, (placeholder) => {
     names.push(placeholder);
@@ -297,17 +479,17 @@ export function sentencesOf(text) {
     .map((sentence) => sentence.trim())
     .filter((sentence) => /[A-Za-z\uE000]/.test(sentence))
     .map((sentence) => sentence.replace(PLACEHOLDER, (_, index) => names[Number(index)]));
-}
+});
 
-function wordsOf(text) {
-  return text
+const wordsOf = remembering((text) =>
+  text
     .replace(PLACEHOLDER, (placeholder) => placeholder.replace(/\s+/g, '·'))
     .replaceAll('{bin}', 'prisma')
     .split(/\s+/)
     .map((word) => word.replace(/^[`"'(),.;:!?→[\]]+|[`"'(),.;:!?[\]]+$/g, '').toLowerCase())
     .filter((word) => word !== '' && !JOINING_WORDS.has(word))
-    .map(withoutEnding);
-}
+    .map(withoutEnding),
+);
 
 /** A verb has another ending in a label ("this applies ...") than in the middle of a sentence ("after applying ..."). */
 function withoutEnding(word) {
@@ -320,15 +502,15 @@ function withoutEnding(word) {
 }
 
 /** A text without what may differ between two that say the same word for word. */
-function plain(text) {
-  return shown(text)
+const plain = remembering((text) =>
+  shown(text)
     .replaceAll('{bin}', 'prisma')
     .replaceAll('`', '')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[.:]$/, '')
-    .toLowerCase();
-}
+    .toLowerCase(),
+);
 
 /** A sentence without its commands and names, by which its variants with other commands are known. */
 export const withoutNames = (sentence) =>

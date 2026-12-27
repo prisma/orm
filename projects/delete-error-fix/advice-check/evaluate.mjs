@@ -10,15 +10,19 @@ import { declarationsIn } from './sources.mjs';
  * - `{ k: 'arr', items }`: a list, with every item it can hold
  * - `{ k: 'fn', node, env }`: a function
  * - `{ k: 'unk', src }`: known only at run time; `src` names it the same way wherever it is read
+ *
+ * An alternative that holds only under a condition has it in `when`, a list of source texts. A text put together from parts that have conditions has them in `said`, which is `s` with `⟦when condition: part⟧` around each.
  */
 export const OPEN = '\uE000';
 export const CLOSE = '\uE001';
 /** Marks the name of a call whose function has texts of its own that could not be followed. */
 export const OPAQUE = '\uE002';
 
+const PLACEHOLDER = new RegExp(`${OPEN}[^${CLOSE}]*${CLOSE}`, 'g');
 const MAX_CALL_DEPTH = 10;
 const MAX_NAME_LENGTH = 160;
 const MAX_NAMED_TEXT = 30;
+const MAX_CONDITION_LENGTH = 90;
 /** The environment outside every call, in which no parameter has a value. */
 export const NOTHING_GIVEN = new Map();
 
@@ -41,33 +45,82 @@ const UNDEFINED = [lit(undefined)];
 
 const isUndefined = (alt) => alt.k === 'lit' && (alt.v === undefined || alt.v === null);
 
+/** The alternatives without repetition. One that holds under several conditions keeps them all; one that also holds without any keeps none. */
 function distinct(alternatives) {
-  const seen = new Set();
-  return alternatives.filter((alt) => {
+  const seen = new Map();
+  for (const alt of alternatives) {
     const key =
       alt.k === 'str'
-        ? `s${alt.s}`
+        ? `s${alt.said ?? alt.s}`
         : alt.k === 'lit'
           ? `l${alt.v}`
           : alt.k === 'unk'
             ? `u${alt.src}`
             : alt;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const before = seen.get(key);
+    if (before === undefined) seen.set(key, alt);
+    else if (before.when !== undefined) {
+      const either =
+        alt.when === undefined || whenText(alt.when) === whenText(before.when)
+          ? alt.when
+          : [`${whenText(before.when)} or ${whenText(alt.when)}`];
+      seen.set(key, { ...before, when: either });
+    }
+  }
+  return [...seen.values()];
 }
 
 const union = (...values) => distinct(values.flat());
 
-/** The texts a value can give inside a longer text. */
-function embedded(value) {
-  const texts = value.map((alt) => {
-    if (alt.k === 'str') return alt.s;
-    if (alt.k === 'lit') return isUndefined(alt) ? '' : String(alt.v);
-    return `${OPEN}${nameOf(alt)}${CLOSE}`;
+export const whenText = (when) => when.join(' and ');
+
+/** The alternatives, each only under the conditions given beside its own. */
+export const under = (when, value) =>
+  when === undefined || when.length === 0
+    ? value
+    : value.map((alt) => ({ ...alt, when: [...new Set([...when, ...(alt.when ?? [])])] }));
+
+const conditionOf = (node) => {
+  const text = node.getText().replace(/\s+/g, ' ');
+  return text.length > MAX_CONDITION_LENGTH ? `${text.slice(0, MAX_CONDITION_LENGTH)}…` : text;
+};
+
+/** Whether a value has advice in it: a text of two words or more, an action, or a list with one. Conditions on anything else, such as a flag of a command, aren't followed. */
+function hasAdvice(value, depth = 0) {
+  return value.some((alt) => {
+    if (alt.k === 'str') {
+      return (alt.s.replace(PLACEHOLDER, '').match(/[A-Za-z]{2,}/g) ?? []).length >= 2;
+    }
+    if (alt.k === 'arr') return depth < 3 && alt.items.some((item) => hasAdvice(item, depth + 1));
+    return alt.k === 'obj' && ['label', 'fix', 'nextActions'].some((name) => alt.props.has(name));
   });
-  return texts.length === 0 ? [''] : [...new Set(texts)];
+}
+
+/** The alternatives of several branches, each with the condition it is taken under. */
+function branched(branches) {
+  return branches.some(([, value]) => hasAdvice(value))
+    ? union(...branches.map(([when, value]) => under([when], value)))
+    : union(...branches.map(([, value]) => value));
+}
+
+/** The texts a value can give inside a longer text, as `{ s, said }`. */
+function embedded(value) {
+  const seen = new Map();
+  for (const alt of value) {
+    const s =
+      alt.k === 'str'
+        ? alt.s
+        : alt.k === 'lit'
+          ? isUndefined(alt)
+            ? ''
+            : String(alt.v)
+          : `${OPEN}${nameOf(alt)}${CLOSE}`;
+    const plain = alt.said ?? s;
+    const said =
+      alt.when === undefined || plain === '' ? plain : `⟦when ${whenText(alt.when)}: ${plain}⟧`;
+    if (!seen.has(said)) seen.set(said, { s, said });
+  }
+  return seen.size === 0 ? [{ s: '', said: '' }] : [...seen.values()];
 }
 
 function nameOf(alt) {
@@ -92,12 +145,17 @@ const valueName = (value) => value.map(nameOf).join('|');
 /** Texts in which every alternative of every part occurs at least once. All combinations would be too many, and hold no further words. */
 function joined(parts) {
   const length = Math.max(1, ...parts.map((part) => part.length));
-  return [
-    ...new Set(
-      Array.from({ length }, (_, i) => parts.map((part) => part[i % part.length]).join('')),
-    ),
-  ].map(str);
+  return distinct(
+    Array.from({ length }, (_, i) => {
+      const chosen = parts.map((part) => part[i % part.length]);
+      const s = chosen.map((part) => part.s).join('');
+      const said = chosen.map((part) => part.said).join('');
+      return said === s ? str(s) : { ...str(s), said };
+    }),
+  );
 }
+
+const literal = (s) => [{ s, said: s }];
 
 const isFunction = (node) =>
   ts.isFunctionDeclaration(node) ||
@@ -169,20 +227,22 @@ export class Evaluator {
     }
     if (ts.isTemplateExpression(node)) {
       return joined([
-        [node.head.text],
+        literal(node.head.text),
         ...node.templateSpans.flatMap((span) => [
           embedded(this.eval(span.expression, env)),
-          [span.literal.text],
+          literal(span.literal.text),
         ]),
       ]);
     }
     if (ts.isIdentifier(node)) return this.#identifier(node, env);
     if (ts.isConditionalExpression(node)) {
       const [ifTrue, ifFalse] = this.#branches(node.condition, env);
-      return union(
-        ifTrue ? this.eval(node.whenTrue, env) : [],
-        ifFalse ? this.eval(node.whenFalse, env) : [],
-      );
+      if (!ifTrue || !ifFalse) return this.eval(ifTrue ? node.whenTrue : node.whenFalse, env);
+      const condition = conditionOf(node.condition);
+      return branched([
+        [condition, this.eval(node.whenTrue, env)],
+        [`not (${condition})`, this.eval(node.whenFalse, env)],
+      ]);
     }
     if (ts.isBinaryExpression(node)) return this.#binary(node, env);
     if (ts.isPrefixUnaryExpression(node)) {
@@ -222,7 +282,7 @@ export class Evaluator {
   /** The items a list value can hold; one unknown item for a list known only at run time. */
   items(value) {
     return value.flatMap((alt) => {
-      if (alt.k === 'arr') return alt.items;
+      if (alt.k === 'arr') return alt.items.map((item) => under(alt.when, item));
       if (alt.k === 'unk') return [[unk(`${alt.src}[]`)]];
       return [];
     });
@@ -235,7 +295,10 @@ export class Evaluator {
         if (alt.k !== 'obj') return isUndefined(alt) ? UNDEFINED : [unk(`${nameOf(alt)}.${name}`)];
         const known = alt.props.get(name)?.() ?? [];
         const unknown = alt.rest.map((src) => unk(`${src}.${name}`));
-        return known.length + unknown.length === 0 ? UNDEFINED : [...known, ...unknown];
+        return under(
+          alt.when,
+          known.length + unknown.length === 0 ? UNDEFINED : [...known, ...unknown],
+        );
       }),
     );
   }
@@ -261,18 +324,27 @@ export class Evaluator {
         const present = given.filter((alt) => !isUndefined(alt));
         return present.length === given.length && !present.some((alt) => alt.k === 'unk')
           ? present
-          : union(present, right());
+          : branched([
+              [`${conditionOf(node.left)} is given`, present],
+              [`${conditionOf(node.left)} is not given`, right()],
+            ]);
       }
       case ts.SyntaxKind.BarBarToken: {
         const [ifTrue, ifFalse] = this.#branches(node.left, env);
-        return union(
-          ifTrue ? left().filter((alt) => !isUndefined(alt)) : [],
-          ifFalse ? right() : [],
-        );
+        const present = left().filter((alt) => !isUndefined(alt));
+        if (!ifTrue || !ifFalse) return ifTrue ? present : right();
+        return branched([
+          [conditionOf(node.left), present],
+          [`not (${conditionOf(node.left)})`, right()],
+        ]);
       }
       case ts.SyntaxKind.AmpersandAmpersandToken: {
         const [ifTrue, ifFalse] = this.#branches(node.left, env);
-        return union(ifTrue ? right() : [], ifFalse ? [lit(false)] : []);
+        if (!ifTrue || !ifFalse) return ifTrue ? right() : [lit(false)];
+        return branched([
+          [conditionOf(node.left), right()],
+          [`not (${conditionOf(node.left)})`, [lit(false)]],
+        ]);
       }
       case ts.SyntaxKind.EqualsEqualsEqualsToken:
         return this.#equal(left(), right(), node, true);
@@ -307,9 +379,15 @@ export class Evaluator {
       ...base.map((alt) => {
         if (alt.k === 'arr') {
           const at = index.length === 1 && index[0].k === 'lit' ? alt.items[index[0].v] : undefined;
-          return at ?? union(...alt.items);
+          return under(alt.when, at ?? union(...alt.items));
         }
-        if (alt.k === 'obj') return union(...[...alt.props.values()].map((read) => read()));
+        if (alt.k === 'obj') {
+          const key = conditionOf(node.argumentExpression);
+          return under(
+            alt.when,
+            branched([...alt.props].map(([name, read]) => [`${key} is ${name}`, read()])),
+          );
+        }
         return [unk(`${nameOf(alt)}[${valueName(index)}]`)];
       }),
     );
@@ -324,7 +402,8 @@ export class Evaluator {
           if (alt.k === 'unk') rest.push(alt.src);
           if (alt.k !== 'obj') continue;
           rest.push(...alt.rest);
-          for (const [name, read] of alt.props) {
+          for (const [name, own] of alt.props) {
+            const read = () => under(alt.when, own());
             const before = props.get(name);
             props.set(name, before === undefined ? read : () => union(before(), read()));
           }
@@ -401,7 +480,9 @@ export class Evaluator {
       const at = pattern.elements.indexOf(element);
       value = union(
         ...owner.map((alt) =>
-          alt.k === 'arr' ? (alt.items[at] ?? UNDEFINED) : [unk(`${nameOf(alt)}[${at}]`)],
+          alt.k === 'arr'
+            ? under(alt.when, alt.items[at] ?? UNDEFINED)
+            : [unk(`${nameOf(alt)}[${at}]`)],
         ),
       );
     } else if (element.dotDotDotToken !== undefined) {
@@ -446,12 +527,18 @@ export class Evaluator {
 
   #changed(declaration, initial, env) {
     const changes = this.#changesTo(declaration);
-    const assigned = changes.assigned.map((expression) => this.eval(expression, env));
-    const pushed = changes.pushed.flatMap((argument) =>
-      ts.isSpreadElement(argument)
+    const assigned = changes.assigned.map((expression) => {
+      const value = this.eval(expression, env);
+      return hasAdvice(value) ? under(conditionsAround(expression, declaration), value) : value;
+    });
+    const pushed = changes.pushed.flatMap((argument) => {
+      const items = ts.isSpreadElement(argument)
         ? this.items(this.eval(argument.expression, env))
-        : [this.eval(argument, env)],
-    );
+        : [this.eval(argument, env)];
+      return items.map((item) =>
+        hasAdvice(item) ? under(conditionsAround(argument, declaration), item) : item,
+      );
+    });
     const value = union(initial, ...assigned);
     return pushed.length === 0 ? value : [{ k: 'arr', items: [...this.items(value), ...pushed] }];
   }
@@ -576,28 +663,38 @@ export class Evaluator {
     return inner;
   }
 
-  /** Collects what the statements return; true when they always return or throw. */
-  #returns(statements, env, returned) {
-    for (const statement of statements) if (this.#returnsIn(statement, env, returned)) return true;
+  /** Collects what the statements return, with the conditions it is returned under; true when they always return or throw. */
+  #returns(statements, env, returned, when = []) {
+    let conditions = when;
+    for (const statement of statements) {
+      const before = returned.length;
+      if (this.#returnsIn(statement, env, returned, conditions)) return true;
+      if (ts.isIfStatement(statement) && returned.length > before) {
+        conditions = [...conditions, `not (${conditionOf(statement.expression)})`];
+      }
+    }
     return false;
   }
 
-  #returnsIn(statement, env, returned) {
+  #returnsIn(statement, env, returned, when) {
     if (ts.isReturnStatement(statement)) {
-      returned.push(
-        statement.expression === undefined ? UNDEFINED : this.eval(statement.expression, env),
-      );
+      const value =
+        statement.expression === undefined ? UNDEFINED : this.eval(statement.expression, env);
+      returned.push(hasAdvice(value) ? under(when, value) : value);
       return true;
     }
     if (ts.isThrowStatement(statement)) return true;
-    if (ts.isBlock(statement)) return this.#returns(statement.statements, env, returned);
+    if (ts.isBlock(statement)) return this.#returns(statement.statements, env, returned, when);
     if (ts.isIfStatement(statement)) {
       const [ifTrue, ifFalse] = this.#branches(statement.expression, env);
-      const thenEnds = !ifTrue || this.#returnsIn(statement.thenStatement, env, returned);
+      const condition = conditionOf(statement.expression);
+      const whenTrue = ifFalse ? [...when, condition] : when;
+      const whenFalse = ifTrue ? [...when, `not (${condition})`] : when;
+      const thenEnds = !ifTrue || this.#returnsIn(statement.thenStatement, env, returned, whenTrue);
       const elseEnds =
         !ifFalse ||
         (statement.elseStatement !== undefined &&
-          this.#returnsIn(statement.elseStatement, env, returned));
+          this.#returnsIn(statement.elseStatement, env, returned, whenFalse));
       return thenEnds && elseEnds;
     }
     if (ts.isSwitchStatement(statement)) {
@@ -616,17 +713,28 @@ export class Evaluator {
             );
       if (start >= 0) {
         for (const clause of clauses.slice(start)) {
-          if (this.#returns(clause.statements, env, returned)) return true;
+          if (this.#returns(clause.statements, env, returned, when)) return true;
         }
         return false;
       }
-      const ends = clauses.map((clause) => this.#returns(clause.statements, env, returned));
+      // Cases without statements share those of the next one.
+      let cases = [];
+      const ends = clauses.map((clause) => {
+        cases.push(ts.isCaseClause(clause) ? conditionOf(clause.expression) : 'anything else');
+        if (clause.statements.length === 0) return false;
+        const condition = `${conditionOf(statement.expression)} is ${cases.join(' or ')}`;
+        cases = [];
+        return this.#returns(clause.statements, env, returned, [...when, condition]);
+      });
       return ends.at(-1) === true;
     }
     if (ts.isTryStatement(statement)) {
-      const ends = this.#returns(statement.tryBlock.statements, env, returned);
+      const ends = this.#returns(statement.tryBlock.statements, env, returned, when);
       if (statement.catchClause !== undefined) {
-        const caught = this.#returns(statement.catchClause.block.statements, env, returned);
+        const caught = this.#returns(statement.catchClause.block.statements, env, returned, [
+          ...when,
+          'an error is caught',
+        ]);
         return ends && caught;
       }
       return ends;
@@ -636,7 +744,7 @@ export class Evaluator {
       ts.isForStatement(statement) ||
       ts.isWhileStatement(statement)
     ) {
-      this.#returnsIn(statement.statement, env, returned);
+      this.#returnsIn(statement.statement, env, returned, when);
     }
     return false;
   }
@@ -693,11 +801,14 @@ export class Evaluator {
     }
     if (isList) {
       if (name === 'join') {
-        const separator = args[0] === undefined ? [','] : embedded(this.eval(args[0], env));
+        const separator = args[0] === undefined ? literal(',') : embedded(this.eval(args[0], env));
         return union(
           ...base.map((alt) => {
             const items = alt.items.filter((item) => !item.every(isUndefined)).map(embedded);
-            return joined(items.flatMap((item, i) => (i === 0 ? [item] : [separator, item])));
+            return under(
+              alt.when,
+              joined(items.flatMap((item, i) => (i === 0 ? [item] : [separator, item]))),
+            );
           }),
         );
       }
@@ -712,7 +823,7 @@ export class Evaluator {
       }
       if (name === 'flat') {
         return base.map((alt) => ({
-          k: 'arr',
+          ...alt,
           items: alt.items
             .flatMap((item) => [...this.items(item), item.filter((a) => a.k !== 'arr')])
             .filter((item) => item.length > 0),
@@ -734,16 +845,41 @@ export class Evaluator {
           name,
         )
       ) {
-        return union(base.map((alt) => str(alt.s[name](...values))));
+        return union(base.map((alt) => changedText(alt, (text) => text[name](...values))));
       }
       if (name === 'replace' || name === 'replaceAll') {
         return values.length === 2 && values.every((value) => typeof value === 'string')
-          ? union(base.map((alt) => str(alt.s[name](values[0], values[1]))))
+          ? union(base.map((alt) => changedText(alt, (text) => text[name](values[0], values[1]))))
           : base;
       }
     }
     return undefined;
   }
+}
+
+/** A text after a string method. What the method does to the marks of conditions isn't known, so the whole text gets one. */
+function changedText(alt, change) {
+  const { said, ...rest } = alt;
+  const s = change(alt.s);
+  return said === undefined ? { ...rest, s } : { ...rest, s, said: `⟦with conditions: ${s}⟧` };
+}
+
+/** The conditions a statement stands under, up to the function or block that declares the variable it changes. */
+function conditionsAround(node, declaration) {
+  const conditions = [];
+  const end = declaration.parent.parent.parent;
+  for (let at = node; at !== undefined && at !== end; at = at.parent) {
+    const parent = at.parent;
+    if (ts.isIfStatement(parent) && at !== parent.expression) {
+      const condition = conditionOf(parent.expression);
+      conditions.unshift(at === parent.thenStatement ? condition : `not (${condition})`);
+    } else if (ts.isCaseClause(parent) && at !== parent.expression) {
+      conditions.unshift(
+        `${conditionOf(parent.parent.parent.expression)} is ${conditionOf(parent.expression)}`,
+      );
+    } else if (ts.isDefaultClause(parent)) conditions.unshift('no other case holds');
+  }
+  return conditions;
 }
 
 const saying = new Map();

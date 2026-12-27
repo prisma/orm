@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { compareAdvice, shown } from './advice-check/compare.mjs';
-import { main } from './advice-check.mjs';
+import { main, printToRead } from './advice-check.mjs';
 
 const FILE = 'packages/a/src/errors.ts';
 
 function check(before, now, moved = [], options = {}) {
   const files = (source) => new Map([[FILE, source]]);
-  const { missing, problems, reworded, used } = compareAdvice(
+  const { missing, problems, toRead, used } = compareAdvice(
     files(before),
     files(now),
     moved,
@@ -20,12 +20,12 @@ function check(before, now, moved = [], options = {}) {
   return {
     missing: missing.map(({ sentence }) => shown(sentence)),
     problems,
-    reworded: reworded.map(({ sentence }) => shown(sentence)),
+    toRead: toRead.length,
     used: used.size,
   };
 }
 
-const NOTHING_LOST = { missing: [], problems: [], reworded: [], used: 0 };
+const NOTHING_LOST = { missing: [], problems: [], toRead: 0, used: 0 };
 
 const raise = (advice, why = "'It is damaged.'") => `
   export function errorDamaged(file: string) {
@@ -46,7 +46,7 @@ describe('advice in one error', () => {
   it('is found in the labels and commands of the actions', () => {
     assert.deepEqual(check(FIX, raise(`nextActions: [${RESTORE}, ${EMIT}]`)), {
       ...NOTHING_LOST,
-      reworded: ['Or run `{bin} contract emit` to write it again.'],
+      toRead: 1,
     });
   });
 
@@ -73,7 +73,7 @@ describe('advice in one error', () => {
 
     assert.deepEqual(
       check(before, raise(actions, "'It is damaged. No release wrote this file.'")),
-      NOTHING_LOST,
+      { ...NOTHING_LOST, toRead: 1 },
     );
     assert.deepEqual(
       check(
@@ -112,6 +112,137 @@ describe('advice in one error', () => {
   });
 });
 
+describe('the list for the reader', () => {
+  const action = (label) => `{ kind: 'user-choice', label: '${label}' }`;
+  const error = (advice) =>
+    `export function errorOne(x: boolean) { return structuredError('A.B', 'One', { ${advice} }); }`;
+  const listed = (fix, nextActions) => {
+    const lines = [];
+    const files = (source) => new Map([[FILE, source]]);
+    const result = compareAdvice(
+      files(error(`fix: ${fix}`)),
+      files(error(`nextActions: ${nextActions}`)),
+    );
+    assert.deepEqual([result.missing, result.problems], [[], []]);
+    printToRead(result.toRead, (line) => lines.push(line));
+    return lines.join('\n');
+  };
+
+  it('leaves out advice that is the same, sentence by sentence and in the same order', () => {
+    assert.equal(listed("'Restore the file.'", `[${action('Restore the file')}]`), '');
+    assert.equal(
+      listed(
+        "'Stop the server. Delete it.'",
+        `[${action('Stop the server')}, ${action('Delete it')}]`,
+      ),
+      '',
+    );
+    assert.equal(
+      listed("'Stop the server. Delete it.'", `[${action('Stop the server. Delete it.')}]`),
+      '',
+    );
+  });
+
+  it('has advice that now says the opposite, or has a new condition in its label', () => {
+    const opposite = listed(
+      "'Restore the file from version control.'",
+      `[${action('Do not restore the file from version control')}]`,
+    );
+    assert.match(
+      opposite,
+      /- Restore the file from version control\.\n.*\+ Do not restore the file/s,
+    );
+    assert.match(
+      listed(
+        "'Delete the database.'",
+        `[${action('If the migration is applied, delete the database')}]`,
+      ),
+      /- Delete the database\.\n.*\+ If the migration is applied, delete/s,
+    );
+  });
+
+  it('has two branches with their conditions, so that a swap shows', () => {
+    const swapped = listed(
+      "x ? 'Restore the file.' : 'Delete the folder.'",
+      `[{ kind: 'user-choice', label: x ? 'Delete the folder' : 'Restore the file' }]`,
+    );
+    assert.match(swapped, /- \[when x\]\n {4}- Restore the file\./);
+    assert.match(swapped, /\+ \[when x\] Delete the folder/);
+    assert.match(swapped, /\+ \[when not \(x\)\] Restore the file/);
+    assert.match(swapped, /^Advice with conditions, 1 to read/);
+  });
+
+  it('has an action that depends on a condition, however the list is built', () => {
+    const fix = "'Restore the file. Delete the folder.'";
+    const spread = `[${action('Restore the file')}, ...(x ? [${action('Delete the folder')}] : [])]`;
+    assert.match(listed(fix, spread), /\+ Restore the file\n {4}\+ \[when x\] Delete the folder/);
+
+    const pushed = `(() => {
+      const steps = [${action('Restore the file')}];
+      if (x) steps.push(${action('Delete the folder')});
+      return steps;
+    })()`;
+    assert.match(listed(fix, pushed), /\+ \[when x\] Delete the folder/);
+  });
+
+  it('has a condition on a part of the old text', () => {
+    assert.match(
+      listed(
+        "`Restore the file.${x ? ' Delete the folder.' : ''}`",
+        `[${action('Restore the file')}, ${action('Delete the folder')}]`,
+      ),
+      /- Restore the file\.⟦when x: {2}Delete the folder\.⟧/,
+    );
+  });
+
+  it('has advice whose actions come in another order', () => {
+    assert.match(
+      listed(
+        "'Stop the server. Delete it.'",
+        `[${action('Delete it')}, ${action('Stop the server')}]`,
+      ),
+      /\+ Delete it\n {4}\+ Stop the server/,
+    );
+  });
+
+  it('has a cause that moved to `why`', () => {
+    assert.match(
+      listed(
+        "'No release wrote it. Restore it.'",
+        `[${action('Restore it')}], why: 'No release wrote it.'`,
+      ),
+      /\+ why or message: No release wrote it\./,
+    );
+  });
+
+  it('has advice that is returned, with where the function returns it', () => {
+    const helper = (first, second) => `
+      function advice(x: boolean) {
+        if (x) return { ${first} };
+        return { ${second} };
+      }
+      export const errorOne = (x: boolean) => structuredError('A.B', 'One', { why: 'W.', ...advice(x) });`;
+    const lines = [];
+    const { toRead } = compareAdvice(
+      new Map([[FILE, helper("fix: 'Restore the file.'", "fix: 'Delete the folder.'")]]),
+      new Map([
+        [
+          FILE,
+          helper(
+            `nextActions: [${action('Delete the folder')}]`,
+            `nextActions: [${action('Restore the file')}]`,
+          ),
+        ],
+      ]),
+    );
+    printToRead(toRead, (line) => lines.push(line));
+    assert.match(
+      lines.join('\n'),
+      /- \[where x\]\n {4}- Restore the file\.\n {4}\+ \[where not \(x\)\]\n {4}\+ Restore the file/,
+    );
+  });
+});
+
 describe('advice that reaches an error through other code', () => {
   const constants = (name, value) => `
     const ${name} = ${value};
@@ -142,7 +273,10 @@ describe('advice that reaches an error through other code', () => {
     const restore = "{ kind: 'user-choice', label: 'Restore it from version control' }";
     const remove = "{ kind: 'user-choice', label: 'Or delete its folder' }";
 
-    assert.deepEqual(check(snapshot, lists(`${restore}, ${remove}`)), NOTHING_LOST);
+    assert.deepEqual(check(snapshot, lists(`${restore}, ${remove}`)), {
+      ...NOTHING_LOST,
+      toRead: 1,
+    });
     assert.deepEqual(check(snapshot, lists(restore)).missing, ['Or delete its folder.']);
   });
 
@@ -198,6 +332,32 @@ describe('advice that reaches an error through other code', () => {
   });
 });
 
+describe('two errors that are copied in one function', () => {
+  const copies = (first, second) => `
+    export function mapError(error: StructuredError) {
+      switch (error.code) {
+        case 'A.ONE': return errorUnexpected(error.message, { why: error.why, ${first} });
+        default: return errorFileNotFound('path', { why: error.why, ${second} });
+      }
+    }`;
+  const fix = "...ifDefined('fix', error.fix)";
+  const actions = "...ifDefined('nextActions', error.nextActions)";
+  const problems = (before, now) => check(before, now, [], { final: true }).problems;
+
+  it('are both checked, so one that is forgotten is found', () => {
+    assert.deepEqual(problems(copies(fix, fix), copies(actions, actions)), []);
+    assert.match(
+      problems(copies(fix, fix), copies(actions, 'cause: error'))[0],
+      /2 places, and in 1 of them no longer passes its nextActions on/,
+    );
+    assert.equal(problems(copies(fix, fix), copies('cause: error', actions)).length, 1);
+  });
+
+  it('may be converted one after the other', () => {
+    assert.deepEqual(check(copies(fix, fix), copies(actions, fix)).problems, []);
+  });
+});
+
 describe('--final', () => {
   it('finds a `fix` that is left, also one that is added with Object.assign', () => {
     const assigned = `export function errorOne() {
@@ -227,7 +387,7 @@ describe('advice that moved to other words', () => {
     assert.deepEqual(check(FIX, now, [entry]), {
       missing: [],
       problems: [],
-      reworded: [entry.sentence],
+      toRead: 1,
       used: 1,
     });
     assert.match(

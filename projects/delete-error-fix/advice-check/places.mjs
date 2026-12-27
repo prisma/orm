@@ -20,6 +20,9 @@ const MAX_CALLERS_DEPTH = 4;
  * - `where`: the declarations it goes through, such as `<file>#errorMissingFile`, the outermost caller last
  * - `texts`: for `fix`, each text it can give; for `nextActions`, the text of each action
  * - `lists`: for `nextActions`, the texts of each list it can give
+ * - `forms`: each text or list it can give as a person can judge it, `{ when, parts }`, with every condition that it or a part of it depends on
+ * - `raisedBy`: the call that the error is raised with, without the advice; empty where the advice doesn't stand in such a call
+ * - `standsUnder`: the conditions that the function sets before it gets there
  * - `said`: what else the error says there, as a list for `why` and one for each argument of the call, each with every text it can be
  */
 export class Places {
@@ -30,8 +33,8 @@ export class Places {
   nextActions = [];
   /** The lists of actions in constants, which have no property `nextActions` around them. */
   constants = [];
-  /** The declarations that raise an error with everything an object they are given has, so with its advice too. */
-  spreads = new Set();
+  /** Where an error is raised with everything an object has that it is given, so with its advice too. */
+  spreads = [];
   /** Whole texts that can't be followed to what they say. */
   unfollowed = [];
 
@@ -49,6 +52,11 @@ export class Places {
             error: lineOf(node),
             source: '',
             lists: this.#lists(this.#evaluator.eval(node)),
+            forms: this.#listForms(this.#evaluator.eval(node)),
+            raisedBy: '',
+            standsUnder: [],
+            raisedAt: lineOf(node),
+            texts: [],
             said: [],
           });
         }
@@ -59,7 +67,7 @@ export class Places {
             .eval(node.expression)
             .some((alt) => alt.k === 'unk' || alt.rest?.length > 0)
         ) {
-          this.spreads.add(declarationKey(node));
+          this.spreads.push({ where: [declarationKey(node)], raisedAt: raisedAt(node) });
         }
         ts.forEachChild(node, visit);
       };
@@ -82,7 +90,8 @@ export class Places {
       const given = this.#evaluator.eval(value, env);
       const lists = name === 'nextActions' ? this.#lists(given) : [];
       const texts = name === 'fix' ? textsOf(given) : [...new Set(lists.flat())];
-      return { texts, lists, unbound: this.#evaluator.unbound };
+      const forms = name === 'fix' ? textForms(given) : this.#listForms(given);
+      return { texts, lists, forms, unbound: this.#evaluator.unbound };
     };
     const add = (found, where, env) => {
       const entry = {
@@ -93,6 +102,10 @@ export class Places {
         source: value.getText(),
         texts: found.texts,
         lists: found.lists,
+        forms: found.forms,
+        raisedBy: raisedBy(node),
+        raisedAt: raisedAt(node),
+        standsUnder: standsUnder(node),
         said: this.#around(node, env),
       };
       if (name === 'nextActions') this.nextActions.push(entry);
@@ -154,6 +167,52 @@ export class Places {
       if (alt.k === 'unk') return [[`${OPEN}${alt.src}${CLOSE}`]];
       if (alt.k !== 'arr') return [];
       return [[...new Set(alt.items.flat().flatMap((action) => this.#actionTexts(action)))]];
+    });
+  }
+
+  /** The lists of actions that a value can be, with their conditions. */
+  #listForms(value) {
+    return value.flatMap((alt) => {
+      if (alt.k === 'unk')
+        return [{ when: alt.when, parts: textForms([alt]).flatMap((f) => f.parts) }];
+      if (alt.k !== 'arr') return [];
+      const parts = alt.items.flat().flatMap((action) => this.#actionForms(action));
+      return [{ when: alt.when, parts }];
+    });
+  }
+
+  #actionForms(action) {
+    if (action.k === 'unk') return textForms([action]).flatMap(({ parts }) => parts);
+    if (action.k !== 'obj') return [];
+    const read = (name) =>
+      textForms(this.#evaluator.property([{ ...action, when: undefined }], name)).map(
+        ({ when, parts: [part] }) => ({ ...part, when }),
+      );
+    const targets = [...read('command'), ...read('url')];
+    const labels = read('label');
+    const both = (...conditions) => {
+      const all = [...new Set(conditions.flatMap((when) => when ?? []))];
+      return all.length === 0 ? undefined : all;
+    };
+    if (targets.length === 0) {
+      return labels.map((label) => ({ ...label, when: both(action.when, label.when) }));
+    }
+    if (labels.length > 1 && targets.length > 1) {
+      // Which command goes with which label isn't known, so they aren't printed as pairs.
+      const commands = [...new Set(targets.map(({ said }) => said))].join(' | ');
+      return [
+        ...labels.map((label) => ({ ...label, when: both(action.when, label.when) })),
+        { text: commands, said: `with one of these: ${commands}`, when: action.when },
+      ];
+    }
+    return Array.from({ length: Math.max(labels.length, targets.length) }, (_, i) => {
+      const label = labels[i % Math.max(labels.length, 1)] ?? { text: '', said: '' };
+      const target = targets[i % targets.length];
+      return {
+        text: `${label.text}: ${target.text}`,
+        said: `${label.said}: ${target.said}`,
+        when: both(action.when, label.when, target.when),
+      };
     });
   }
 
@@ -273,6 +332,46 @@ const argumentsOf = (call) =>
     ts.isSpreadElement(argument) ? argument.expression : argument,
   );
 
+/** The texts a value can give, each as a form with one part. */
+function textForms(value) {
+  return value
+    .filter((alt) => alt.k === 'str' || alt.k === 'unk')
+    .map((alt) => {
+      const text = alt.k === 'str' ? alt.s : `${OPEN}${alt.src}${CLOSE}`;
+      return { when: alt.when, parts: [{ text, said: alt.said ?? text }] };
+    });
+}
+
+/** The call or `new` that an object with advice is given to, if it is given to one directly. */
+function raisingCall(node) {
+  let at = objectAround(node);
+  while (
+    at.parent !== undefined &&
+    !ts.isStatement(at) &&
+    !ts.isCallExpression(at) &&
+    !ts.isNewExpression(at)
+  ) {
+    at = at.parent;
+  }
+  return ts.isCallExpression(at) || ts.isNewExpression(at) ? at : undefined;
+}
+
+const raisedAt = (node) => {
+  const call = raisingCall(node);
+  return call === undefined ? declarationKey(node) : lineOf(call);
+};
+
+/** The call that raises an error, without the object that holds its advice, by which the same error is known in both versions. */
+function raisedBy(node) {
+  const call = raisingCall(node);
+  if (call === undefined) return '';
+  const around = objectAround(node);
+  const others = argumentsOf(call)
+    .filter((argument) => argument.pos > around.pos || argument.end < around.pos)
+    .map((argument) => argument.getText());
+  return `${call.expression.getText()}(${others.join(', ')})`.replace(/\s+/g, ' ');
+}
+
 /** Whether a text is only what another value has in its `fix` or `nextActions`. */
 export function isCopy(text) {
   return (
@@ -293,11 +392,12 @@ export function proseIn(text) {
 function textOnly(value, name) {
   const named = (part) => (name === '' ? part : `${name}.${part}`);
   return value.map((alt) => {
-    if (alt.k === 'str') return proseIn(alt.s) >= 2 ? alt : { k: 'unk', src: name };
+    if (alt.k === 'str') return proseIn(alt.s) >= 2 ? alt : { k: 'unk', src: name, when: alt.when };
     if (alt.k === 'lit') return typeof alt.v === 'number' ? { k: 'unk', src: name } : alt;
-    if (alt.k === 'unk') return isCopy(`${OPEN}${alt.src}${CLOSE}`) ? alt : { k: 'unk', src: name };
+    if (alt.k === 'unk')
+      return isCopy(`${OPEN}${alt.src}${CLOSE}`) ? alt : { k: 'unk', src: name, when: alt.when };
     if (alt.k === 'arr')
-      return { k: 'arr', items: alt.items.map((item) => textOnly(item, `${name}[]`)) };
+      return { ...alt, items: alt.items.map((item) => textOnly(item, `${name}[]`)) };
     if (alt.k !== 'obj') return alt;
     const props = new Map(
       [...alt.props].map(([key, read]) => [
@@ -309,7 +409,7 @@ function textOnly(value, name) {
             : textOnly(read(), named(key)),
       ]),
     );
-    return { k: 'obj', props, rest: alt.rest.length === 0 ? [] : [name] };
+    return { ...alt, props, rest: alt.rest.length === 0 ? [] : [name] };
   });
 }
 
@@ -346,6 +446,47 @@ function advicePropertyAt(node) {
     return { name: node.left.name.text, value: node.right, node };
   }
   return undefined;
+}
+
+/** The conditions under which a function gets to a node: those of the branches around it, and those of the earlier branches that end the function. */
+function standsUnder(node) {
+  const conditions = [];
+  const text = (condition) => {
+    const whole = condition.getText().replace(/\s+/g, ' ');
+    return whole.length > 90 ? `${whole.slice(0, 90)}…` : whole;
+  };
+  let at = objectAround(node);
+  while (at.parent !== undefined && !ts.isSourceFile(at.parent)) {
+    const parent = at.parent;
+    if (ts.isConditionalExpression(parent) && at !== parent.condition) {
+      conditions.unshift(
+        at === parent.whenTrue ? text(parent.condition) : `not (${text(parent.condition)})`,
+      );
+    } else if (ts.isIfStatement(parent) && at !== parent.expression) {
+      conditions.unshift(
+        at === parent.thenStatement ? text(parent.expression) : `not (${text(parent.expression)})`,
+      );
+    } else if (ts.isCaseOrDefaultClause(parent) && at !== parent.expression) {
+      const on = text(parent.parent.parent.expression);
+      conditions.unshift(
+        ts.isCaseClause(parent) ? `${on} is ${text(parent.expression)}` : `${on} is anything else`,
+      );
+    }
+    if (ts.isBlock(parent) || ts.isCaseOrDefaultClause(parent)) {
+      const earlier = parent.statements
+        .slice(0, Math.max(parent.statements.indexOf(at), 0))
+        .filter((statement) => ts.isIfStatement(statement) && endsFunction(statement.thenStatement))
+        .map((statement) => `not (${text(statement.expression)})`);
+      conditions.unshift(...earlier);
+    }
+    at = parent;
+  }
+  return conditions;
+}
+
+function endsFunction(statement) {
+  const last = ts.isBlock(statement) ? statement.statements.at(-1) : statement;
+  return last !== undefined && (ts.isReturnStatement(last) || ts.isThrowStatement(last));
 }
 
 const lineOf = (node) => {

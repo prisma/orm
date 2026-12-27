@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { compareAdvice, shown, withoutNames } from './advice-check/compare.mjs';
+import { whenText } from './advice-check/evaluate.mjs';
 import { filesAtCommit } from './advice-check/sources.mjs';
 
 const HELP = `Usage: node projects/delete-error-fix/advice-check.mjs --before <commit> --after <commit> [--slice <name>] [--final]
@@ -25,7 +26,7 @@ advice-moved/<name>.json:
 }
 "where" is optional: without it, the entry holds in every place that had the sentence. "now" can be a list, when several actions say it.
 
-What it can't see: whether a condition moved to the wrong action, and whether \`reason\` or \`commands\` hold advice that the command line doesn't print. So read the list of advice that is not word for word the same.`;
+It can't judge meaning: a sentence can stay and get a wrong condition, an opposite, or another order. So it lists every converted place for you to read, the ones with conditions first, except where the new actions say exactly the old sentences in the old order and nothing depends on a condition. \`[when x]\` stands before what holds only under a condition, and \`⟦when x: ...⟧\` around a part of a text. Three things it can't show: the condition under which an error is raised, unless several errors in the function are raised alike; the condition on a part of one word, whose forms are all printed; and which command goes with which label when both have several forms.`;
 
 /** Runs the check and gives the exit code. `repository` is where the commits are, `records` the folder with the files of moved advice. */
 export function main(args, { repository, records, print }) {
@@ -65,12 +66,12 @@ export function main(args, { repository, records, print }) {
           `advice-moved/${options.slice}.json: this entry isn't needed: ${sentence}`,
       ),
   ];
-  printReworded(result.reworded, print);
+  printToRead(result.toRead, print);
   printMissing(result.missing, print);
   for (const problem of problems) print(problem);
   const { places, converted, needEntry } = result.counts;
   print(
-    `\n${places} places set \`fix\` in the old version. ${converted} of them were converted, and ${needEntry} of those need an entry in advice-moved/.`,
+    `\n${places} places set \`fix\` in the old version. ${converted} of them were converted, and ${needEntry} of those need an entry in advice-moved/. ${result.toRead.length} are listed to read.`,
   );
   const failures = problems.length + result.missing.length;
   print(
@@ -88,17 +89,67 @@ function readRecord(folder, slice) {
 
 const added = (texts) => texts.map((text) => `    + ${shown(text)}`).join('\n');
 
-function printReworded(reworded, print) {
-  if (reworded.length === 0) return;
+/** Prints the places whose meaning a person has to compare. */
+export function printToRead(toRead, print) {
+  const groups = [
+    ['Advice with conditions', toRead.filter(({ conditional }) => conditional)],
+    ['Other advice', toRead.filter(({ conditional }) => !conditional)],
+  ];
+  for (const [title, places] of groups) {
+    if (places.length === 0) continue;
+    print(
+      `${title}, ${places.length} to read: does the new advice mean the same, under the same conditions?\n`,
+    );
+    for (const place of places) printPlace(place, print);
+  }
+}
+
+function printPlace(
+  { line, where, standsUnder, now, callers, uncertain, before, after, added, recorded },
+  print,
+) {
   print(
-    'Advice that is not word for word the same. Read each, because matching words do not prove matching sense.\n',
+    `  ${line} -> ${now.map((entry) => entry.line).join(', ') || 'nothing'}\n  ${where.map((key) => key.split('#')[1]).join(' <- ')}`,
   );
-  const variants = Map.groupBy(reworded, ({ was, sentence }) => `${was} ${withoutNames(sentence)}`);
-  for (const [{ line, was, sentence, now, reason }, ...others] of variants.values()) {
-    print(`  ${was} -> ${line}\n    - ${shown(sentence)}\n${added(now)}`);
-    if (reason !== undefined) print(`    recorded: ${reason}`);
-    if (others.length > 0) print(`    and ${others.length} more with other commands or names`);
-    print('');
+  if (uncertain) print('  more than one error there can be the new one, so all of them are shown');
+  if (standsUnder.length > 0) print(`    - [where ${whenText(standsUnder)}]`);
+  printForms('-', before, print);
+  for (const entry of now) {
+    if (entry.standsUnder.length > 0)
+      print(
+        `    + [${now.length > 1 ? `${entry.line} ` : ''}where ${whenText(entry.standsUnder)}]`,
+      );
+  }
+  printForms('+', after, print);
+  for (const { sentence, always } of added) {
+    print(`    + why or message${always ? '' : ', in some of its forms'}: ${shown(sentence)}`);
+  }
+  for (const { where: caller, says } of callers) {
+    const name = caller.map((key) => key.split('#')[1]).join(' <- ');
+    print(
+      says.length === 0
+        ? `    likewise, with other commands or names: ${name}`
+        : `    likewise, the same in both versions: ${name}: ${[...new Set(says)].map(shown).join(' | ')}`,
+    );
+  }
+  for (const { sentence, reason } of recorded) print(`    recorded: ${sentence} (${reason})`);
+  print('');
+}
+
+/** Prints each form once, although it can occur with many commands. */
+function printForms(sign, forms, print) {
+  const variants = Map.groupBy(forms, ({ when, parts }) =>
+    withoutNames(JSON.stringify([when, parts.map((part) => [part.when, part.said])])),
+  );
+  for (const [{ when, parts }, ...others] of variants.values()) {
+    if (when !== undefined) print(`    ${sign} [when ${whenText(when)}]`);
+    if (parts.length === 0) print(`    ${sign} no advice`);
+    for (const part of parts) {
+      const condition = part.when === undefined ? '' : `[when ${whenText(part.when)}] `;
+      print(`    ${sign} ${condition}${shown(part.said).replaceAll('\n', `\n    ${sign} `)}`);
+    }
+    if (others.length > 0)
+      print(`      (and ${others.length} more like it, with other commands or names)`);
   }
 }
 
