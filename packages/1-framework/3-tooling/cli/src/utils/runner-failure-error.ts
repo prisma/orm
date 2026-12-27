@@ -3,7 +3,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
 import type { RunnerFailureFacts } from '../control-api/types';
 import { ActionableCliError, type CliStructuredError } from './cli-errors';
-import { asAlternatives, type RunnerAdvice } from './runner-advice';
+import type { RunnerAdvice } from './runner-advice';
 
 const NOTHING_CHANGED = 'The failed apply changed nothing.';
 
@@ -42,8 +42,7 @@ function whyOf(
 
 /**
  * A runner failure as the CLI reports it: the runner's code, message, why and meta, and the failure
- * itself as `cause`, with the CLI's advice: each way out as a next action, every one after the first
- * marked as an alternative. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
+ * itself as `cause`, with the CLI's advice: each way out as a next action. When the apply stopped in a space other than the application's, the why names it. When `facts.prismaContractSpaceApplied`, the command updated the Prisma contract space before the apply: the why says that was the only change, and the meta records it as `prismaContractSpaceApplied: true`.
  */
 export function runnerFailureError(
   failure: MigrationRunnerFailure,
@@ -53,7 +52,7 @@ export function runnerFailureError(
   const prismaContractSpaceApplied = facts.prismaContractSpaceApplied === true;
   return new ActionableCliError(failure.code, failure.message, {
     ...ifDefined('why', whyOf(failure, prismaContractSpaceApplied)),
-    nextActions: asAlternatives(advice),
+    nextActions: advice,
     meta: prismaContractSpaceApplied
       ? { ...failure.meta, prismaContractSpaceApplied }
       : failure.meta,

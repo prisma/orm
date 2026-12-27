@@ -5,10 +5,15 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { RunnerFailureFacts } from '../../src/control-api/types';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { chooseAction } from '../../src/utils/next-actions';
 
 const PROJECT = { cwd: '/work/app', configPath: undefined, dbGiven: false };
 const REASON =
   'No ref names contract sha256:abc, and with no migrations `migration plan` starts only from `@empty` or a ref';
+
+const KEEP = `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}.`;
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const failedMigration = {
   directory: '/work/app/migrations/app/20261012T1041_lossy',
@@ -50,9 +55,8 @@ describe('the advice for a failed migration no plan can replace once it is delet
     const labels = adviceOf(facts);
 
     expect(labels.join('\n')).not.toMatch(/[Dd]elete `migrations\/app\/20261012T1041_lossy`/);
-    expect(labels.map((label) => label.replace(/^Or: /, ''))).toContainEqual(
-      `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}`,
-    );
+    expect(labels[0]).toMatch(new RegExp(`^${escaped(`${KEEP} `)}`));
+    expect(labels.filter((label) => label.includes('Keep `'))).toHaveLength(1);
   });
 
   it.each<{ readonly name: string; readonly facts: RunnerFailureFacts }>([
@@ -103,6 +107,15 @@ describe('the advice for a failed migration no plan can replace once it is delet
     );
   });
 
+  it('offers another value beside the edit in place for a cast that met a value it cannot cast', () => {
+    expect(
+      adviceOf({ failedTypeChange: { field: 'User.age', by: 'cast', reason: 'value' } }),
+    ).toEqual([
+      `${KEEP} A value of field "User.age" cannot be converted to its new type by the database's cast. \`migrations/app/20261012T1041_lossy/migration.ts\` changes field "User.age" with the database's cast, which met a value it cannot cast: replace that cast with your own conversion of the values; then run \`node migrations/app/20261012T1041_lossy/migration.ts\`; then run \`{bin} db migrate\``,
+      "Or: Change the value the failure names so the database's cast accepts it, then run `{bin} db migrate`",
+    ]);
+  });
+
   it('for rows holding an enum value, gives the whole in-place edit in order', () => {
     expect(
       adviceOf({
@@ -111,8 +124,31 @@ describe('the advice for a failed migration no plan can replace once it is delet
         ],
       }),
     ).toEqual([
-      `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}`,
-      'Or: To keep that data, add an operation to `migrations/app/20261012T1041_lossy/migration.ts` that updates the rows holding "archived" to a stored value the enum keeps, before the operation that removes it; then run `node migrations/app/20261012T1041_lossy/migration.ts`; then run `{bin} db migrate`',
+      `${KEEP} To keep that data, add an operation to \`migrations/app/20261012T1041_lossy/migration.ts\` that updates the rows holding "archived" to a stored value the enum keeps, before the operation that removes it; then run \`node migrations/app/20261012T1041_lossy/migration.ts\`; then run \`{bin} db migrate\``,
+    ]);
+  });
+});
+
+describe('the advice for a failed migration of an extension', () => {
+  it('warns first not to edit or plan it, because that holds for both ways out', () => {
+    const failure = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'The apply failed', {
+      meta: { databaseUnchanged: true },
+    });
+    const error = migrateRunnerFailureError(
+      failure,
+      {},
+      { ...failedMigration, extensionSpaceId: 'pgvector' },
+      PROJECT,
+      true,
+    );
+
+    expect(error.nextActions).toEqual([
+      chooseAction(
+        'The failed migration belongs to extension space "pgvector", whose migrations come with the extension and `migration plan` does not plan, so do not edit or plan it again. Do what the message says, or fix what it names, then run `{bin} db migrate`',
+      ),
+      chooseAction(
+        "Or: Ask the extension's author for a version whose migrations apply to this database",
+      ),
     ]);
   });
 });

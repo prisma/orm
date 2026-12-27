@@ -289,8 +289,8 @@ describe('the advice for a failed migration an extension ships', () => {
 
     expect(adviceText(error)).not.toContain('migration plan --');
     expect(error.nextActions?.map(({ label }) => label)).toEqual([
-      'Do what the message says, or fix what it names, then run `{bin} db migrate`',
-      'Or: The failed migration belongs to extension space "pgvector", whose migrations come with the extension and `migration plan` does not plan, so do not edit or plan it again; ask the extension\'s author for a version whose migrations apply to this database',
+      'The failed migration belongs to extension space "pgvector", whose migrations come with the extension and `migration plan` does not plan, so do not edit or plan it again. Do what the message says, or fix what it names, then run `{bin} db migrate`',
+      "Or: Ask the extension's author for a version whose migrations apply to this database",
     ]);
   });
 });
