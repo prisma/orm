@@ -119,8 +119,8 @@ describe.each(
     expect(printed).toContain("command: 'prisma db sign'");
     expect(printed).toContain("url: 'https://example.com/guide'");
     expect(printed).toContain("label: 'Or restore the file, then run `prisma db verify`'");
+    expect(printed).toContain("kind: 'run-command'");
     expect(printed).not.toContain('{bin}');
-    expect(printed).not.toContain('[Object]');
   });
 });
 

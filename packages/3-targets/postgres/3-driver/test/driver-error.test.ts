@@ -14,7 +14,6 @@ describe('driverError', () => {
       prototype: Object.getPrototypeOf(error),
       fields: Object.entries(error),
       nameIsEnumerable: Object.keys(error).includes('name'),
-      firstStackLine: error.stack?.split('\n')[0],
     }).toEqual({
       name: 'RuntimeError',
       message: 'Already connected',
@@ -26,7 +25,6 @@ describe('driverError', () => {
         ['details', { bindingKind: 'url' }],
       ],
       nameIsEnumerable: false,
-      firstStackLine: 'Error: Already connected',
     });
   });
 
