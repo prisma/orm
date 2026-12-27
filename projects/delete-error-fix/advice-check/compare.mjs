@@ -205,16 +205,18 @@ function checkSentence(group, old, current, moved, result) {
     }
   }
   const records = new Set();
+  let isSaidByItself = false;
   if (kept.size + found.size < errors.size) {
     for (const candidate of candidates) {
       if (found.has(candidate.error)) continue;
       const match = matchWithoutCaller(sentence, entry, candidate, moved);
       if (match === undefined) continue;
-      found.set(candidate.error, { candidate });
+      // What the function itself writes, every caller's error has.
+      isSaidByItself = true;
       if (match.record !== undefined) records.add(match.record);
     }
   }
-  const isFound = kept.size + found.size >= errors.size;
+  const isFound = isSaidByItself || kept.size + found.size >= errors.size;
   if (isFound && records.size === 0) {
     group.state = 'said';
     return;
@@ -240,17 +242,36 @@ function checkSentence(group, old, current, moved, result) {
     return;
   }
   group.state = 'moved';
-  const said = candidates.flatMap((candidate) => [
-    ...candidate.lists.flat(2),
-    ...candidate.said.flat(),
-    ...candidate.where.flatMap((key) => current.saidWhereUsed(key).flat(2)),
-  ]);
+  const saidBy = new Map(
+    candidates.map((candidate) => [
+      candidate,
+      [
+        ...candidate.lists.flat(2),
+        ...candidate.said.flat(),
+        ...candidate.where.flatMap((key) => current.saidWhereUsed(key).flat(2)),
+      ].map(plain),
+    ]),
+  );
+  // An error whose actions are read without its callers stands for all of them.
+  const errorsWith = (now) => {
+    const having = candidates.filter((candidate) =>
+      saidBy.get(candidate).some((text) => text.includes(plain(now))),
+    );
+    return having.some(({ where }) => where.length < entry.where.length)
+      ? errors.size
+      : new Set(having.map(({ error }) => error)).size;
+  };
   for (const record of records) {
     result.used.add(record);
     for (const now of [record.now].flat()) {
-      if (!said.some((text) => plain(text).includes(plain(now)))) {
+      const having = errorsWith(now);
+      if (having === 0) {
         result.problems.push(
           `${line}: the entry in advice-moved/ for "${shown(sentence)}" says that this advice is now "${now}", but the new version doesn't have that text here. Correct "now" in the entry.`,
+        );
+      } else if (having < errors.size - kept.size) {
+        result.problems.push(
+          `${line}: ${errors.size} errors said "${shown(sentence)}" here, and the entry in advice-moved/ says that this advice is now "${now}", but only ${having} of the new ones have that text.`,
         );
       }
     }

@@ -354,6 +354,25 @@ describe('advice that reaches an error through other code', () => {
     assert.deepEqual(check(before, after('[]'), [entry]).missing, ['Write the old name first.']);
   });
 
+  it('is counted for each call, so one of two calls in a function that loses it is found', () => {
+    const errors = (advice, first, second) => `
+      function errorUnresolved(text: string, advice: Advice) {
+        return structuredError('A.B', \`Can not resolve \${text}\`, { ${advice} });
+      }
+      export function resolve(text: string, isOld: boolean) {
+        if (isOld) return errorUnresolved(text, ${first});
+        return errorUnresolved(text, ${second});
+      }`;
+    const text = "'Check the names.'";
+    const choice = "[{ kind: 'user-choice', label: 'Check the names' }]";
+    const before = errors('fix: advice', text, text);
+
+    assert.deepEqual(check(before, errors('nextActions: advice', choice, choice)).missing, []);
+    assert.deepEqual(check(before, errors('nextActions: advice', choice, '[]')).missing, [
+      'Check the names.',
+    ]);
+  });
+
   it('is missing when only texts that never stand together have its words', () => {
     const before = raise("fix: 'Fill in the file; then start the server.'");
     const after = (last) =>

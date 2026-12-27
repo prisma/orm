@@ -1,6 +1,6 @@
 {
   "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "fa67205d3a722122d5d423a88083a917b14100a2",
+  "after": "9d6662cc8de70088b2b5a428ff9145dcaf141bce",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -25,6 +25,17 @@
       "sentence": "${wording.fix} To use a database package from the list instead…",
       "now": "To use a database package from the list instead",
       "reason": "`wording.fix` is `wording.nextActions` now"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/orm/init-target-package.ts#checkTargetPackageKeyword",
+      "sentence": "Check the package name. init asks only … and init reads it from disk.",
+      "now": [
+        "Check the package name",
+        "init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there",
+        "If the package is on another registry or needs credentials, install it yourself",
+        "Then run this command again, and init reads it from disk"
+      ],
+      "reason": "a cause, which `why` says now, and one action for each command, with its condition"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitContributionUnavailable",
@@ -172,7 +183,7 @@
     },
     {
       "sentence": "A database that is not empty needs adopting first: emit the contract … then plan from there.",
-      "now": "A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with",
+      "now": "A database that is not empty needs adopting first",
       "reason": "unchanged; the script reads the names in the command differently"
     },
     {

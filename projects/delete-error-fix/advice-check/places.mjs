@@ -93,12 +93,16 @@ export class Places {
       const forms = name === 'fix' ? textForms(given) : this.#listForms(given);
       return { texts, lists, forms, unbound: this.#evaluator.unbound };
     };
-    const add = (found, where, env, readings) => {
+    const add = (found, where, env, readings, calls) => {
       const entry = {
         where,
         line: lineOf(node),
-        // `fix` and `nextActions` of one error are read as two entries with the same `error`.
-        error: `${lineOf(objectAround(node))} ${where.join(' ')}`,
+        // `fix` and `nextActions` of one error are read as two entries with the same `error`. Two calls in one function are two errors.
+        error: [
+          lineOf(objectAround(node)),
+          ...where,
+          ...calls.map(({ call }) => lineOf(call)),
+        ].join(' '),
         source: value.getText(),
         texts: found.texts,
         lists: found.lists,
@@ -139,14 +143,14 @@ export class Places {
         any = true;
         const names = [...where, declarationKey(call)];
         if (!expand(inCaller, names, through, enclosingFunction(call), readings))
-          add(inCaller, names, env, readings);
+          add(inCaller, names, env, readings, through);
       }
       return any && all;
     };
     const alone = evaluate(NOTHING_GIVEN);
     const where = [declarationKey(node)];
     if (!expand(alone, where, [], enclosingFunction(node), []))
-      add(alone, where, NOTHING_GIVEN, []);
+      add(alone, where, NOTHING_GIVEN, [], []);
   }
 
   /** The parameters of the functions along a chain of calls, with what each call gives. */
