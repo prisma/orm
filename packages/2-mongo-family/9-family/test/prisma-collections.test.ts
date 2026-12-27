@@ -54,22 +54,22 @@ describe("the error for a signature written while Prisma's own collections are m
         {
           kind: 'user-choice',
           label:
-            "Bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db sign`, and the --db and --config that you gave, if any",
+            "Run `{bin} db sign` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
           kind: 'user-choice',
           label:
-            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db migrate`, and the --db and --config that you gave, if any",
+            "Or run `{bin} db migrate` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
           kind: 'user-choice',
           label:
-            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db init`, and the --db and --config that you gave, if any",
+            "Or run `{bin} db init` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
           kind: 'user-choice',
           label:
-            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db update`, and the --db and --config that you gave, if any",
+            "Or run `{bin} db update` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
           kind: 'user-choice',
