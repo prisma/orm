@@ -182,6 +182,31 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     );
 
     it(
+      'when query_timeout ends the wait for a later row of a cursor',
+      async () => {
+        const holder = new pg.Client({ connectionString: serverUrl });
+        await holder.connect();
+        await holder.query('SELECT pg_advisory_lock($1)', [process.pid]);
+        const freed = sleep(3 * QUERY_TIMEOUT_MILLIS).then(() => holder.end());
+        cleanups.push(() => freed);
+        const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
+        const read: unknown[] = [];
+
+        const reading = (async () => {
+          for await (const row of driver.query<{ n: string }>({
+            sql: `SELECT n, CASE WHEN n = 3 THEN pg_advisory_xact_lock(${process.pid})::text END FROM generate_series(1, 3) n`,
+          })) {
+            read.push(row.n);
+          }
+        })();
+
+        await expect(reading).rejects.toThrow(TIMED_OUT);
+        expect(read).toEqual(['1', '2']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
       'when the caller throws into the rows of a cursor',
       async () => {
         const driver = open(kind, { batchSize: 1 });
