@@ -61,11 +61,13 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
   #cursorOpts: PostgresDriverCreateOptions['cursor'];
   #preparedStatements: PostgresDriverCreateOptions['preparedStatements'];
   #sessionSettings: PostgresDriverCreateOptions['sessionSettings'];
+  #beginWithFirstStatement: PostgresDriverCreateOptions['beginWithFirstStatement'];
 
   constructor(options?: PostgresDriverCreateOptions) {
     this.#cursorOpts = options?.cursor;
     this.#preparedStatements = options?.preparedStatements;
     this.#sessionSettings = options?.sessionSettings;
+    this.#beginWithFirstStatement = options?.beginWithFirstStatement;
   }
 
   get state(): 'unbound' | 'connected' | 'closed' {
@@ -96,6 +98,7 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
     this.#delegate = createBoundDriverFromBinding(binding, this.#cursorOpts, {
       preparedStatements: this.#preparedStatements,
       sessionSettings: this.#sessionSettings,
+      beginWithFirstStatement: this.#beginWithFirstStatement,
     });
     this.#disconnectedState = 'unbound';
   }

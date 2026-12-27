@@ -1951,6 +1951,10 @@ Using a driver, a client, or the CLI control client before `connect(...)` has be
 
 A prepared statement failed again after the PostgreSQL driver discarded a stale handle and retried with a fresh handle. The normalized PostgreSQL error is attached as `cause`. Payload: `handle`.
 
+### DRIVER.QUERY_COPIED
+
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and something that wraps the `query()` method of the `pg` client, such as a tracing library, passed on a plain copy of the query object instead. The copy lacks the `BEGIN` and the values of the statement, so PostgreSQL refused it. Nothing was stored, and PostgreSQL's error is attached as `cause`. The driver sends the `BEGIN` of this client by itself from then on, so running the work again succeeds.
+
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
 PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
