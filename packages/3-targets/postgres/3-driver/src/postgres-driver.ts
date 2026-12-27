@@ -15,6 +15,7 @@ import type {
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -169,15 +170,19 @@ function isStalePreparedStatementError(error: unknown): boolean {
   // 26000 — invalid_sql_statement_name (server lost the named statement,
   //         e.g. after DEALLOCATE ALL).
   // 0A000 — cached plan invalidated by DDL (row shape changed).
-  // The server refuses these before the statement runs. A function or procedure the statement calls can fail with the same codes, after a procedure has committed work of its own; the server then says where.
-  return (code === '26000' || code === '0A000') && !wasRaisedInsideFunction(error.cause);
+  return code === '26000' || code === '0A000';
 }
 
-/** The server gives an error from inside a function a context. It gives the refusal of a plan one too, when it logs parameters, but that refusal always comes from the same routine of the server. */
-function wasRaisedInsideFunction(cause: unknown): boolean {
-  return (
-    isPostgresError(cause) && cause.where !== undefined && cause.routine !== 'RevalidateCachedQuery'
-  );
+/** Statements that cannot commit a part of their work before they fail, as a `CALL` or a `DO` can. */
+const UNDONE_WHEN_IT_FAILS = /^\s*(?:select|insert|update|delete|merge|with|values|table)\b/i;
+
+/**
+ * Whether the server refused a stale prepared statement before it ran any of it, so that sending it again cannot repeat work. A function or procedure that the statement calls can fail with the same codes, and even in the same routine of the server. The server then gives the error a context. It gives a refusal a context too when it logs parameters, so a `CALL` that is refused on such a server is not sent again, which is the safe side.
+ */
+function wasRefusedBeforeItRan(error: unknown, sql: string): boolean {
+  const cause = SqlQueryError.is(error) ? error.cause : undefined;
+  if (!isPostgresError(cause) || cause.where === undefined) return true;
+  return cause.routine === 'RevalidateCachedQuery' && UNDONE_WHEN_IT_FAILS.test(sql);
 }
 
 class AsyncMutex {
@@ -305,8 +310,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       return;
     }
     const name = this.preparedStatementName(preparedStatementHandle);
-    yield* this.withStaleHandleStreamRetry<Row>(preparedStatementHandle, name, (name) =>
-      this.runQuery<Row>(request, name),
+    yield* this.withStaleHandleStreamRetry<Row>(
+      request.sql,
+      preparedStatementHandle,
+      name,
+      (name) => this.runQuery<Row>(request, name),
     );
   }
 
@@ -316,7 +324,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       return await this.runExecute(request);
     }
     const name = this.preparedStatementName(preparedStatementHandle);
-    return await this.withStaleHandleRetry(preparedStatementHandle, name, (name) =>
+    return await this.withStaleHandleRetry(request.sql, preparedStatementHandle, name, (name) =>
       this.runExecute(request, name),
     );
   }
@@ -332,6 +340,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   }
 
   private async withStaleHandleRetry<Result>(
+    sql: string,
     preparedStatementHandle: PreparedStatementHandle,
     name: string,
     attempt: (name: string) => Promise<Result>,
@@ -347,6 +356,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       // forces pg to re-Parse on this Client.
       const retryName = this.options.handleAllocator.mint();
       preparedStatementHandle.set(retryName);
+      if (!wasRefusedBeforeItRan(error, sql)) {
+        throw error;
+      }
       if (transactionEndingsOn(this.heldClient()) !== endings) {
         throw error;
       }
@@ -359,14 +371,20 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   }
 
   private async *withStaleHandleStreamRetry<Row>(
+    sql: string,
     preparedStatementHandle: PreparedStatementHandle,
     name: string,
     attempt: (name: string) => AsyncIterable<Row>,
   ): AsyncIterable<Row> {
-    const stream = await this.withStaleHandleRetry(preparedStatementHandle, name, async (name) => {
-      const iterator = attempt(name)[Symbol.asyncIterator]();
-      return { iterator, first: await iterator.next() };
-    });
+    const stream = await this.withStaleHandleRetry(
+      sql,
+      preparedStatementHandle,
+      name,
+      async (name) => {
+        const iterator = attempt(name)[Symbol.asyncIterator]();
+        return { iterator, first: await iterator.next() };
+      },
+    );
 
     if (stream.first.done) {
       return;
@@ -593,14 +611,18 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     query.on('error', (error: unknown) => {
       failure ??= { error };
     });
-    const { answer: cursor } = await sendCursor(client, Object.assign(query, config));
+    const sent = await sendCursor(client, Object.assign(query, config));
+    // Awaited, because what wraps `query()` may answer with a promise of the cursor.
+    const cursor: unknown = await sent.answer;
     if (!isOpenCursor(cursor)) {
-      const { rows } = await blindCast<
-        Promise<PgQueryResult<Record<string, unknown>>>,
-        'a client that does not open the cursor takes it as the config of a query, and answers as it does for any other'
-      >(cursor);
-      yield* rows;
-      return;
+      if (hasRows(cursor)) {
+        yield* cursor.rows;
+        return;
+      }
+      await closeCursor(query);
+      throw new InvariantError(
+        'The pg client returned neither the cursor nor a result. Something that wraps its query() method does not pass the answer on.',
+      );
     }
 
     try {
@@ -1380,6 +1402,12 @@ async function ensureSessionSettings(
 /** Whether `client.query` opened the cursor it was given. A client that does not know cursors, such as pg-mem's, or a tracing library that passes on a plain copy of it, runs the statement at once instead. */
 function isOpenCursor(answer: unknown): answer is Cursor<Record<string, unknown>> {
   return typeof answer === 'object' && answer !== null && 'read' in answer && 'close' in answer;
+}
+
+function hasRows(answer: unknown): answer is { readonly rows: readonly Record<string, unknown>[] } {
+  return (
+    typeof answer === 'object' && answer !== null && 'rows' in answer && Array.isArray(answer.rows)
+  );
 }
 
 function readCursor<Row>(cursor: Cursor<Row>, size: number): Promise<Row[]> {
