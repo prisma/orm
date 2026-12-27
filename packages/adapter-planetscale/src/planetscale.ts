@@ -225,7 +225,7 @@ export class PrismaPlanetScaleAdapter extends PlanetScaleQueryable<planetScale.C
   }
 
   async startTransactionInner(conn: planetScale.Connection, options: TransactionOptions): Promise<Transaction> {
-    return new Promise<Transaction>((resolve, _reject) => {
+    return new Promise<Transaction>((resolve, reject) => {
       const txResultPromise = conn
         .transaction(async (tx) => {
           const [txDeferred, deferredPromise] = createDeferred<void>()
@@ -243,6 +243,10 @@ export class PrismaPlanetScaleAdapter extends PlanetScaleQueryable<planetScale.C
 
           return undefined
         })
+
+      // BEGIN can fail before the callback runs. Once resolved, commit and rollback
+      // still await the original txResultPromise and receive any later errors.
+      txResultPromise.catch(reject)
     })
   }
 

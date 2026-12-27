@@ -40,6 +40,13 @@ describe('startTransaction / commit / rollback', () => {
     })
   }
 
+  test('startTransaction rejects when BEGIN fails before the transaction callback runs', async () => {
+    const beginError = new Error('BEGIN failed')
+    const adapter = createAdapterWithMockConnection(() => Promise.reject(beginError))
+
+    await expect(adapter.startTransaction()).rejects.toBe(beginError)
+  })
+
   test('commit succeeds when conn.transaction() resolves', async () => {
     const adapter = createAdapterWithMockConnection(deferredTransaction())
     const tx = await adapter.startTransaction()
