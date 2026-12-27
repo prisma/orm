@@ -407,7 +407,13 @@ function serializeValue(value: unknown): string {
     const bufView = Buffer.from(value.buffer, value.byteOffset, value.byteLength)
     return bufView.toString('base64')
   }
-  return JSON.stringify(value)
+  // Plain `JSON.stringify` turns `Infinity`, `-Infinity` and `NaN` into `null`, which
+  // would give all of them the same key and make them share one placeholder. They are
+  // wrapped in an object so that they don't collide with Decimal values either, which
+  // are decoded to strings and also get the `Float` type.
+  return JSON.stringify(value, (_key, val) =>
+    typeof val === 'number' && !Number.isFinite(val) ? { nonFinite: String(val) } : val,
+  )
 }
 
 /**
