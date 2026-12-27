@@ -158,9 +158,7 @@ function signatureDriftDiagnostic(drift: unknown): Diagnostic {
 
 function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
-    const { code, message, why } = errorSignatureMissing();
-    return new ActionableCliError(code, message, {
-      ...ifDefined('why', why),
+    return errorSignatureMissing({
       nextActions: [runCommandAction('Sign the database', cliCommand(invocation, 'db sign'))],
     });
   }
