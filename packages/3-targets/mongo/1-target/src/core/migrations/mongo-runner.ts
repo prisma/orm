@@ -3322,7 +3322,13 @@ export class MongoMigrationRunner {
         `Migration check rejected: command kind "${commandKind}" is not read-only`,
         {
           why: 'A migration check must read with an aggregate or rawAggregate command, so that running it cannot change the database.',
-          fix: "Write the check's source as an aggregate or rawAggregate pipeline, not a command that writes.",
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                "Write the check's source as an aggregate or rawAggregate pipeline, not a command that writes.",
+            },
+          ],
           meta: {
             checkDescription: check.description,
             commandKind,
@@ -3338,7 +3344,9 @@ export class MongoMigrationRunner {
         `Migration check rejected: stage "${stage}" is not read-only`,
         {
           why: `A migration check must only read, so that running it cannot change the database; the ${stage} stage of its pipeline writes its results to a collection.`,
-          fix: `Remove the ${stage} stage from the check's pipeline.`,
+          nextActions: [
+            { kind: 'user-choice', label: `Remove the ${stage} stage from the check's pipeline.` },
+          ],
           meta: { checkDescription: check.description, stage, collection: source.collection },
         },
       );
