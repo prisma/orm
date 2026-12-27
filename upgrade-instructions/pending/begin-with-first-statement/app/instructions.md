@@ -27,6 +27,6 @@ const lost = SqlConnectionError.is(error) || SqlConnectionError.is(error.cause);
 
 - **Middleware that warns about slow statements.** The time of the first statement now includes the `BEGIN`.
 
-- **Tests and tools that count what goes through `pg`'s `query()`.** They see one query fewer for such a write, from the second one on each connection.
+- **Tests and tools that count what goes through `pg`'s `query()`.** They see one query fewer for such a write, from the second one on each connection. When OpenTelemetry's instrumentation of `pg` is set to add trace comments to queries, that first statement has none; its span is recorded as before.
 
 - **Tools that replace the query object given to `pg`'s `query()` by a copy.** Each connection first finds out whether that happens and then keeps sending the `BEGIN` separately, so this works. Only a tool that copies some queries and not others can make a write fail, once per connection, with `DRIVER.QUERY_COPIED`. Nothing is stored then, and the write can be sent again.
