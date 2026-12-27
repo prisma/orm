@@ -1,4 +1,4 @@
-import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
+import { charColumn, int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { Contract } from '@internal/contract/types';
 import { sql } from '@internal/sql-contract/sql-expression';
@@ -212,6 +212,99 @@ describe('a write through a filtered collection checks the rows it wrote against
     expect(inside.sql).toContain('"__partial_index_row"');
     expect(inside.sql).toContain('EXISTS (SELECT');
     expect(inside.sql).not.toMatch(/WHERE[^()]*\(active = 1\)/);
+  });
+
+  it('upsert() evaluates a SQL function default for the proposed row instead of NULL', () => {
+    const GeneratedToken = model('GeneratedToken', {
+      fields: {
+        id: field.column(int4Column).id(),
+        code: field.column(textColumn),
+        token: field.column(textColumn).default(sql`gen_random_uuid()`),
+      },
+    }).sql(({ cols, constraints }) => ({
+      table: 'generated_tokens',
+      indexes: [constraints.index([cols.code], { unique: true, where: sql`token IS NULL` })],
+    }));
+    const defined = defineContract({ models: { GeneratedToken } });
+    const contract = withCapabilities(defined, [
+      ...defined.requiredCapabilities,
+      ...statedCapabilities.perRelation,
+      'db.insertOnConflictTarget',
+      'conn.interactiveTransactions',
+    ]);
+    const context = buildTestContextFromContract(contract);
+    const collection = createCollectionFor('GeneratedToken' as never, contract).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ code: 'x' } as never).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'GeneratedToken', namespaceId: 'public' },
+      { id: 1, code: 'x' },
+      { code: 'x' },
+      ['code'],
+    );
+    const check = graph.nodes().find(([, node]) => node instanceof ExistingRowCheck)?.[1];
+    if (!(check instanceof ExistingRowCheck)) throw new Error('upsert has an existing-row check');
+    const adapter = createPostgresAdapter();
+    const existing = adapter.lower(check.existing, {
+      contract: contract as never,
+      params: deriveParamsFromAst(check.existing).params,
+    });
+
+    expect(existing.sql).toContain('gen_random_uuid()');
+    expect(existing.sql).toContain('AS text) AS "token"');
+    expect(existing.sql).not.toContain('CAST(NULL AS text) AS "token"');
+  });
+
+  it('upsert() casts proposed-row values to full char length and native enum types', () => {
+    const aalLevelColumn = {
+      codecId: 'pg/enum@1',
+      typeParams: { typeName: 'auth.aal_level' },
+    } as const;
+    const CodedLevel = model('CodedLevel', {
+      fields: {
+        id: field.column(int4Column).id(),
+        code: field.column(charColumn(2)),
+        status: field.column(aalLevelColumn),
+      },
+    }).sql(({ cols, constraints }) => ({
+      table: 'coded_levels',
+      indexes: [
+        constraints.index([cols.code, cols.status], {
+          unique: true,
+          where: sql`code = 'AB' AND status = 'aal2'`,
+        }),
+      ],
+    }));
+    const defined = defineContract({ models: { CodedLevel } });
+    const contract = withCapabilities(defined, [
+      ...defined.requiredCapabilities,
+      ...statedCapabilities.perRelation,
+      'db.insertOnConflictTarget',
+      'conn.interactiveTransactions',
+    ]);
+    const context = buildTestContextFromContract(contract);
+    const collection = createCollectionFor('CodedLevel' as never, contract).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ code: 'AB' } as never).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'CodedLevel', namespaceId: 'public' },
+      { id: 1, code: 'AB', status: 'aal2' },
+      { status: 'aal2' },
+      ['code', 'status'],
+    );
+    const check = graph.nodes().find(([, node]) => node instanceof ExistingRowCheck)?.[1];
+    if (!(check instanceof ExistingRowCheck)) throw new Error('upsert has an existing-row check');
+    const adapter = createPostgresAdapter();
+    const existing = adapter.lower(check.existing, {
+      contract: contract as never,
+      params: deriveParamsFromAst(check.existing).params,
+    });
+
+    expect(existing.sql).toContain('AS char(2)) AS "code"');
+    expect(existing.sql).toContain('AS "auth"."aal_level") AS "status"');
+    expect(existing.sql).not.toContain('AS enum)');
   });
 
   it('upsert() without insertOnConflictTarget checks the row it read back', () => {

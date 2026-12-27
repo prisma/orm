@@ -1,6 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import {
   AndExpr,
   type AnyExpression,
@@ -1277,7 +1277,7 @@ function scopedPartialIndexPredicate(
 }
 
 /**
- * The partial index predicate applied to the row `create` proposes: a row outside the index conflicts with no indexed row, so the existing-row check must not reject it. The row is evaluated by the database as a one-row derived table, using the create values and literal column defaults.
+ * The partial index predicate applied to the row `create` proposes: a row outside the index conflicts with no indexed row, so the existing-row check must not reject it. The row is evaluated by the database as a one-row derived table, using the create values, literal column defaults, and SQL function defaults.
  */
 function proposedRowSatisfiesPartialIndex(
   context: ExecutionContext,
@@ -1299,19 +1299,33 @@ function proposedRowSatisfiesPartialIndex(
         `table "${root.storage.tableName}" has no column "${item.alias}" for its partial index row`,
       );
     }
+    const castType = partialIndexRowType(column, item.codec?.many === true);
     const value =
       Object.hasOwn(create, item.alias) && create[item.alias] !== undefined
         ? create[item.alias]
         : column.default?.kind === 'literal'
           ? column.default.value
           : undefined;
-    const expr =
-      value === undefined
-        ? LiteralExpr.of(null)
-        : CastExpr.as(
-            ParamRef.of(value, { name: item.alias, ...ifDefined('codec', item.codec) }),
-            partialIndexRowType(column.dataType, item.codec?.many === true),
-          );
+    let expr: AnyExpression;
+    if (value !== undefined) {
+      expr = CastExpr.as(
+        ParamRef.of(value, { name: item.alias, ...ifDefined('codec', item.codec) }),
+        castType,
+      );
+    } else if (column.default?.kind === 'function') {
+      expr =
+        column.default.expression === 'autoincrement()'
+          ? CastExpr.as(LiteralExpr.of(1), castType)
+          : CastExpr.as(
+              new RawExpr({
+                parts: ['(', renderOpaqueSql(opaqueSql(column.default.expression)), ')'],
+                returns: { codecId: column.codecId, nullable: column.nullable },
+              }),
+              castType,
+            );
+    } else {
+      expr = CastExpr.as(LiteralExpr.of(null), castType);
+    }
     return ProjectionItem.of(item.alias, expr, item.codec);
   });
   const proposed = DerivedTableSource.as('__proposed_row', SelectAst.noFrom().withProjection(row));
@@ -1322,11 +1336,47 @@ function proposedRowSatisfiesPartialIndex(
   );
 }
 
-/** The SQL type to cast a proposed-row parameter to, taken from its column data type id. */
-function partialIndexRowType(dataType: string, many: boolean): string {
+/** The SQL type to cast a proposed-row value to, using the column's full target type: parameters such as length or precision and a native enum name are part of the cast. */
+function partialIndexRowType(column: StorageColumn, many: boolean): string {
+  const { dataType, typeParams } = column;
   const separator = dataType.lastIndexOf('/');
-  const type = separator === -1 ? dataType : dataType.slice(separator + 1);
-  return many ? `${type}[]` : type;
+  const base = separator === -1 ? dataType : dataType.slice(separator + 1);
+  const suffix = many ? '[]' : '';
+  if (base === 'enum' && typeof typeParams?.['typeName'] === 'string') {
+    return `${qualifiedTypeName(typeParams['typeName'])}${suffix}`;
+  }
+  if (base === 'raw' && typeof typeParams?.['sql'] === 'string') {
+    return `${typeParams['sql']}${suffix}`;
+  }
+  const length = numericTypeParam(typeParams, 'length');
+  if (length !== undefined) {
+    return `${base}(${length})${suffix}`;
+  }
+  const precision = numericTypeParam(typeParams, 'precision');
+  if (precision !== undefined) {
+    const scale = numericTypeParam(typeParams, 'scale');
+    return `${base}(${precision}${scale === undefined ? '' : `, ${scale}`})${suffix}`;
+  }
+  return `${base}${suffix}`;
+}
+
+function numericTypeParam(
+  typeParams: Readonly<Record<string, unknown>> | undefined,
+  name: string,
+): number | undefined {
+  const value = typeParams?.[name];
+  return typeof value === 'number' ? value : undefined;
+}
+
+function qualifiedTypeName(typeName: string): string {
+  const dot = typeName.indexOf('.');
+  return dot === -1
+    ? quoteTypeIdentifier(typeName)
+    : `${quoteTypeIdentifier(typeName.slice(0, dot))}.${quoteTypeIdentifier(typeName.slice(dot + 1))}`;
+}
+
+function quoteTypeIdentifier(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
 }
 
 /** Refuses a filtered `createAndCount()` of several rows whose keys the database generates on a contract without `db.returning`: the check reads the rows back by their keys, and the database reports a generated key only for a one-row insert. `createAll()` of such rows is refused for the same reason, so it is no way around. */
