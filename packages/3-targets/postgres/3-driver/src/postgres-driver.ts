@@ -606,6 +606,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       assertClientUsable(client);
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
+      if (Array.isArray(result)) throw multipleStatementsError(result.length);
       return { fields: result.fields, rows: takeRows(client, result) };
     } finally {
       releaseLock();
@@ -1215,6 +1216,20 @@ export function createBoundDriverFromBinding(
         sessionSettings,
       });
   }
+}
+
+/** pg answers a text with several statements with a list of results, once the server has run them all. */
+function multipleStatementsError(results: number): DriverRuntimeError {
+  return Object.assign(
+    driverError(
+      'DRIVER.MULTIPLE_STATEMENTS',
+      `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
+      { results },
+    ),
+    {
+      fix: 'Send one statement with each raw query, inside db.transaction() when they belong together. What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.',
+    },
+  );
 }
 
 type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
