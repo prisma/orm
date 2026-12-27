@@ -118,20 +118,22 @@ describe('the index a relation gets', () => {
           ),
         );
         await mongoDb.collection('profiles').insertMany(userIds.map((userId) => ({ userId })));
+        const edited = await explainOf(mongoDb, () => db.users.include('edited').all().toArray());
+        const owned = await explainOf(mongoDb, () => db.users.include('owned').all().toArray());
 
         expect({
           posts: await indexesUsedBy(mongoDb, () => db.users.include('posts').all().toArray()),
           reviewed: await indexesUsedBy(mongoDb, () =>
             db.users.include('reviewed').all().toArray(),
           ),
-          edited: await indexesUsedBy(mongoDb, () => db.users.include('edited').all().toArray()),
-          owned: await indexesUsedBy(mongoDb, () => db.users.include('owned').all().toArray()),
+          edited: { indexes: indexesUsedIn(edited), read: documentsReadIn(edited) },
+          owned: { indexes: indexesUsedIn(owned), read: documentsReadIn(owned) },
           profile: await indexesUsedBy(mongoDb, () => db.users.include('profile').all().toArray()),
         }).toEqual({
           posts: ['authorId_1'],
           reviewed: [],
-          edited: ['editorId_1'],
-          owned: ['article_owner'],
+          edited: { indexes: ['editorId_1'], read: 100 },
+          owned: { indexes: ['article_owner'], read: 100 },
           profile: ['userId_1'],
         });
       }),

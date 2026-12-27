@@ -280,7 +280,7 @@ describe('the relation indexes of prepareIndexes', () => {
       ['no collation, on a collection with one', { locale: 'en' }, undefined],
       ['no collation, on a collection with the simple one', { locale: 'simple' }, undefined],
       [
-        "the collection's collation, with defaults of every locale written out",
+        "the collection's collation, with every option written out as MongoDB reports it",
         { locale: 'en' },
         {
           locale: 'en',
@@ -288,6 +288,10 @@ describe('the relation indexes of prepareIndexes', () => {
           caseLevel: false,
           numericOrdering: false,
           maxVariable: 'punct',
+          caseFirst: 'off',
+          alternate: 'non-ignorable',
+          normalization: false,
+          backwards: false,
         },
       ],
       ['the simple collation, on a collection without one', undefined, { locale: 'simple' }],

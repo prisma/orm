@@ -47,7 +47,7 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
    | The index that has the name | What to write | What the migration does |
    | --- | --- | --- |
    | Not unique, such as `@@index([authorId], sparse: true)` | Give it a name: `@@index([authorId], sparse: true, map: "author_sparse")`, or `index({ authorId: 1 }, { sparse: true, name: 'author_sparse' })` | Drops it, creates it again under the new name, and creates `authorId_1` |
-   | Unique, such as `@@unique([authorId], sparse: true)` | Leave it as it is, and add the line the message gives: `@@index([authorId], map: "authorId_lookup")`, or `index({ authorId: 1 }, { name: 'authorId_lookup' })` | Creates `authorId_lookup` |
+   | Unique, such as `@@unique([authorId], sparse: true)` or `@@unique([authorId], filter: "…")` | Leave it as it is, without a `map`, and add the line the message gives: `@@index([authorId], map: "authorId_lookup")`, or `index({ authorId: 1 }, { name: 'authorId_lookup' })` | Creates `authorId_lookup` |
    | A plain `@@index([authorId])` on another variant that has the same field | Remove that `@@index`. The variants then share the index the relation gets | Replaces it with an `authorId_1` that covers the whole collection |
 
    Don't rename a unique index. Nothing would refuse a repeated value between the drop and the create, and one written in that time makes the create fail with the old index already gone.
@@ -71,6 +71,8 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
 3. **Look for an index that somebody built by hand.** Compare the old and the new `contract.json` to see which collections gained which index. Then list the indexes those collections have in each database the migration will run on, for example with `db.posts.getIndexes()` in `mongosh`. If you cannot reach one of them, such as production, ask the user to run that command there and give you the result.
 
    This table is for managed collections, which is every collection unless the contract sets a control policy:
+
+   In a collection with a default collation, `getIndexes()` prints a `collation` with every option for each index. `db.getCollectionInfos({ name: 'posts' })` shows the collection's own. When the two are equal, the index has no collation of its own: count it as "no other options" in the table, and don't copy the collation into the schema. An index that is printed without a `collation` there has the `simple` one, which does count as another option.
 
    | What the database has | What to do |
    | --- | --- |

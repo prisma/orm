@@ -9,6 +9,7 @@ import {
   documents,
   expectSettled,
   planAndMigrate,
+  useFixture,
   useMongoJourneys,
   useSchema,
 } from '../utils/mongo-stored-name-journeys';
@@ -120,5 +121,16 @@ describe('Journey (MongoDB): relations get their indexes', {
       labels: ['Create index posts_author on posts (authorId:1)'],
       names: ['_id_', 'posts_author'],
     });
+  });
+
+  it('R4: an index that writes out the whole default collation of its collection serves the relation, so the migration creates no equal index', async () => {
+    const journey = project('r4_whole_collation');
+    const { db } = journey;
+    await useFixture(journey, 'contract-relation-index-collation.ts', 'R4.01');
+    await planAndMigrate(journey, [], 'R4.02 init');
+
+    const names = (await db.collection('posts').listIndexes().toArray()).map(({ name }) => name);
+    expect(names.sort()).toEqual(['_id_', 'posts_author', 'reviewerEmail_1']);
+    await expectSettled(journey, 'R4.03');
   });
 });
