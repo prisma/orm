@@ -299,6 +299,22 @@ model Feature {
       },
     ],
     [
+      'an index whose filter has a number of another type',
+      `model User {
+  id ObjectId @id @map("_id")
+  a  String
+  @@index([a], map: "a1", filter: "{\\"a\\": {\\"$gte\\": 5}}")
+  @@index([a], map: "a2", filter: "{\\"a\\": {\\"$gte\\": {\\"$numberLong\\": \\"5\\"}}}")
+  @@map("users")
+}
+`,
+      {
+        line: 5,
+        message:
+          '@@index([a], map: "a2", filter: "{\\"a\\": {\\"$gte\\": {\\"$numberLong\\": \\"5\\"}}}") on model "User" has the same keys and options as @@index([a], map: "a1", filter: "{\\"a\\": {\\"$gte\\": 5}}") on model "User", in collection "users", but another name. MongoDB cannot hold both. MongoDB compares the numbers in a filter by value, whatever their type, so their filters are the same. Remove one of them, or give them the same `map`.',
+      },
+    ],
+    [
       'an empty map',
       `model User {
   id ObjectId @id @map("_id")

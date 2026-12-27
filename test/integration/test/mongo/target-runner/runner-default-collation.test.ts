@@ -295,7 +295,7 @@ describe('indexes of a collection with a default collation', {
       partialFilterExpression: {
         at: { $gte: { $date: '2020-01-01T00:00:00Z' } },
         by: { $gte: { $oid: '64b000000000000000000001' } },
-        n: { $gte: 5 },
+        n: { $gte: { $numberLong: '5' } },
       },
     };
     const create = createIndex('people', email, options);

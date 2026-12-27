@@ -266,6 +266,8 @@ export type BuildRefusal = NonExhaustive<
       readonly signature: string;
       /** Whether exactly one of the two names no collation. They are equal because it gets the one the other names: the collection's default, or `simple` when the collection has none. */
       readonly equalByDefaultCollation: boolean;
+      /** Whether the filters of the two write a number in different types, such as `5` and `{ $numberLong: '5' }`. They are equal because MongoDB compares the numbers by value. */
+      readonly equalByNumberValue: boolean;
     }
   /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
   | {

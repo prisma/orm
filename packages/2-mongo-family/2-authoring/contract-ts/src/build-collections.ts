@@ -304,6 +304,7 @@ interface IndexOwner {
   readonly key: IndexKey;
   readonly signature: string;
   readonly namesCollation: boolean;
+  readonly filter: string;
 }
 
 /** Each collection the models are stored in, with its indexes, options and control policy. Validators are added later. */
@@ -380,6 +381,7 @@ export function buildCollections(input: {
         collationByCollection.get(collection),
       );
       const namesCollation = checked.index.collation !== undefined;
+      const filter = canonicalStringify(checked.index.partialFilterExpression ?? null);
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({
@@ -391,6 +393,7 @@ export function buildCollections(input: {
           firstSignature: first.signature,
           signature,
           equalByDefaultCollation: first.namesCollation !== namesCollation,
+          equalByNumberValue: first.filter !== filter,
         });
         return;
       }
@@ -406,7 +409,7 @@ export function buildCollections(input: {
         });
         return;
       }
-      indexOwners.set(lookupKey, { key, signature, namesCollation });
+      indexOwners.set(lookupKey, { key, signature, namesCollation, filter });
       nameOwners.set(checked.index.name, key);
       storageIndexes.push(checked.index);
     });

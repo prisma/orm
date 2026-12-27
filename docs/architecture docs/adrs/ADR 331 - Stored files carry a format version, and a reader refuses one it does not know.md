@@ -245,12 +245,12 @@ The third is the correction of a defect, and the only one so far. A check that s
 
 The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
 
+A MongoDB contract changes in the same release, also without a new version, under the two conditions at the start of this section: an earlier release refuses it, and the later one reads what an earlier one wrote with the same meaning. The filter of an index can hold a BSON value as Extended JSON. `8.0.1` refuses such a contract, because its collections have `documentShapes`, a field it does not know. The later release reads a contract of `8.0.1`, which has no `documentShapes`, with the meaning it had: `{ "$oid": "…" }` in a filter is an ordinary object there.
+
 Two pieces of advice about this change are the first to change a migration that a database has applied. Both are for a MongoDB migration that another database still has to apply:
 
 - **`8.0.1` lost a value in it.** The upgrade instructions recommend correcting its `migration.ts` and running it when the other database holds data, because the unchanged file can change the wrong documents there. On an empty database a new migration after the old one is enough, unless an earlier migration writes documents that the old one then changes wrongly, a migration between the two writes documents that its wrong validator or index refuses, or there is no new migration.
 - **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise. A few such checks stop only where a document holds a certain value, such as a date outside JavaScript's range, so a later release than `8.0.1` can also have applied the migration to one database and stop on another.
-
-A MongoDB contract changes under the same rule. The filter of an index can hold a BSON value as Extended JSON. `8.0.1` refuses such a contract, because its collections have `documentShapes`, a field it does not know. The later release reads a contract of `8.0.1`, which has no `documentShapes`, with the meaning it had: `{ "$oid": "…" }` in a filter is an ordinary object there.
 
 **What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
 

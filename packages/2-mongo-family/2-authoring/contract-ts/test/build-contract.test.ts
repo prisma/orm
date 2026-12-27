@@ -756,6 +756,7 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
         firstSignature: '{"fields":{"a":1}}',
         signature: '{"fields":{"a":1}}',
         equalByDefaultCollation: false,
+        equalByNumberValue: false,
       },
     ]);
   });

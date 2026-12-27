@@ -369,7 +369,7 @@ describe('defineContract — indexes that differ only in how they write their co
 
     it('refuses two of different names, and shows both as the contract holds them', () => {
       expect(build({ models: twoIndexes('a2') })).toThrow(
-        `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":5}}}} on model "Doc" and {"fields":{"a":1},"options":{"collation":{"locale":"en","strength":2},"name":"a2","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":{"$numberLong":"5"}}}}} on model "Doc". An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same. Remove one of them.`,
+        `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":5}}}} on model "Doc" and {"fields":{"a":1},"options":{"collation":{"locale":"en","strength":2},"name":"a2","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":{"$numberLong":"5"}}}}} on model "Doc". An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same. MongoDB compares the numbers in a filter by value, whatever their type, so their filters are the same. Remove one of them.`,
       );
     });
 

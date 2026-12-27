@@ -496,7 +496,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'indexDuplicate':
       return contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Collection "${refusal.collection}" has two equal indexes, and MongoDB cannot hold both: ${refusal.firstSignature} on model "${refusal.firstModel}" and ${refusal.signature} on model "${refusal.key.model}".${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''} Remove one of them.`,
+        `Collection "${refusal.collection}" has two equal indexes, and MongoDB cannot hold both: ${refusal.firstSignature} on model "${refusal.firstModel}" and ${refusal.signature} on model "${refusal.key.model}".${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''}${refusal.equalByNumberValue ? ' MongoDB compares the numbers in a filter by value, whatever their type, so their filters are the same.' : ''} Remove one of them.`,
         {
           meta: {
             kind: 'index',
