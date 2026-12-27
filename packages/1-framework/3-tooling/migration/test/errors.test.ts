@@ -392,19 +392,48 @@ describe('MigrationToolsError base type', () => {
     expect(MigrationToolsError.is(err)).toBe(true);
   });
 
-  it('tells the user to repeat --config when re-emitting a package', () => {
+  it('says how to write a missing file again when the package has its migration.ts, and does not offer to delete the package', () => {
     const err = errorMissingFile(
       'ops.json',
       join(process.cwd(), 'db/migrations/app/0001_init'),
       true,
     );
+    expect(err.nextActions).toEqual([RESTORE, rerun('db/migrations/app/0001_init')]);
+  });
+
+  it("offers to delete an application's package that has lost its migration.ts", () => {
+    const err = errorMissingFile(
+      'ops.json',
+      join(process.cwd(), 'db/migrations/app/0001_init'),
+      false,
+    );
     expect(err.nextActions).toEqual([
       RESTORE,
-      rerun('db/migrations/app/0001_init'),
       {
         kind: 'user-choice',
         label:
           'Or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+      },
+    ]);
+  });
+
+  it("writes an extension's package again with contract emit, and does not offer to delete it for good", () => {
+    const err = errorMissingFile(
+      'ops.json',
+      join(process.cwd(), 'db/migrations/pgvector/0001_init'),
+      false,
+    );
+    expect(err.nextActions).toEqual([
+      RESTORE,
+      {
+        kind: 'run-command',
+        label:
+          'Or delete the folder db/migrations/pgvector/0001_init and run this command, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration',
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or install a version of the extension that ships its migrations',
       },
     ]);
   });

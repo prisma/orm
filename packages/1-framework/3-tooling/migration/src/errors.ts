@@ -32,6 +32,8 @@ interface PackageSource {
   readonly manifestIsUnreadable: boolean;
 }
 
+const isInApplicationSpace = (packageDir: string) => basename(dirname(packageDir)) === APP_SPACE_ID;
+
 /**
  * How a migration package whose files are wrong is put right. Restoring it is always right. Its `migration.ts` writes `migration.json` and `ops.json` again, but that can give the migration a new hash, which the ledger of a database that applied it does not know. An extension's migration is written again by `contract emit`, which writes a migration folder only where it is missing.
  */
@@ -53,7 +55,7 @@ function packageRepairActions(dir: string, source: PackageSource): readonly Next
       },
     ];
   }
-  if (basename(dirname(dir)) === APP_SPACE_ID) return [restore];
+  if (isInApplicationSpace(dir)) return [restore];
   return [
     restore,
     {
@@ -164,11 +166,15 @@ export function errorMissingFile(
     why: `Expected "${file}" in "${dir}" but the file does not exist.`,
     nextActions: [
       ...packageRepairActions(dir, { hasMigrationTs, manifestIsUnreadable: false }),
-      {
-        kind: 'user-choice',
-        label:
-          'Or delete the directory if the migration is unwanted and the source TypeScript is gone.',
-      },
+      ...(!hasMigrationTs && isInApplicationSpace(dir)
+        ? [
+            {
+              kind: 'user-choice' as const,
+              label:
+                'Or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+            },
+          ]
+        : []),
     ],
     meta: { file, dir },
   });
