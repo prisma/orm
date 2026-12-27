@@ -1,0 +1,260 @@
+{
+  "before": "ec1aace70710d9342aeecdcb123464b36202efad",
+  "after": "0dbce74041b7e998e515d2be88a356a178231dee",
+  "moved": [
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
+      "sentence": "Re-run with the missing flag(s) supplied, e.g. …",
+      "now": "Re-run with the missing flag(s) supplied, e.g.",
+      "reason": "a value that the reader chooses stands in angle brackets, as `--authoring <psl|typescript>`, so that the command can be copied"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitInvalidTarget",
+      "sentence": "Pass a short name (--target postgres, --target mongodb) or the full name of the package for your database (`--target <package>`).",
+      "now": "Pass a short name (--target postgres, --target mongodb) or the full name of the package for your database",
+      "reason": "unchanged; the script can't tell the two errors of this function apart"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitInvalidTarget",
+      "sentence": "Run `prisma orm init` again and type the package's name as it is published, or pass it as `--target <package>`.",
+      "now": "Run this command again and type the package's name as it is published, or pass it as `--target <package>`",
+      "reason": "unchanged; the script can't tell the two errors of this function apart"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#explainUnlisted",
+      "sentence": "${wording.fix} To use a database package from the list instead…",
+      "now": "To use a database package from the list instead",
+      "reason": "`wording.fix` is `wording.nextActions` now"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitContributionUnavailable",
+      "sentence": "Reinstall ${options.packageName} with your package manager and run `prisma orm init` again, or write prisma.config.ts by hand…",
+      "now": [
+        "Reinstall ${options.packageName} with your package manager",
+        "Then run this command again",
+        "Or write prisma.config.ts by hand"
+      ],
+      "reason": "three actions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitRequiredPeersAtAnotherVersion",
+      "sentence": "Change the line for … and run … install`, and Make the line for …",
+      "now": [
+        "Change the line for ${options.packages[].name} in package.json",
+        "Make the line for ${options.packages[].name} in package.json resolve to",
+        "change the line to ${options.packages[].required}",
+        "is installed; run this command",
+        "Then add the others"
+      ],
+      "reason": "one action for each file and each command; the property that says what a package needs is `remedy` now"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitPrisma7SourceUnavailable",
+      "sentence": "Check that ${options.packageName} is installed and exports ${options.module}, …",
+      "now": "Yarn Plug'n'Play hides packages from Node",
+      "reason": "the same sentence and then the command; the script loses the name `options.module`"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitPrisma7SourceUnavailable",
+      "sentence": "Choose a database whose Prisma 8 package reads Prisma 7 schemas, or run …",
+      "now": [
+        "Choose a database whose Prisma 8 package reads Prisma 7 schemas",
+        "Or run this command without `--from-prisma7-schema`"
+      ],
+      "reason": "two actions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorRefTargetEmpty",
+      "sentence": "Run the command again without --advance-ref.",
+      "now": "Apply without advancing a ref",
+      "reason": "the command is the run without `--advance-ref`; the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorRefSetHashNotInGraph",
+      "sentence": "Set the ref to the `to` hash of an on-disk migration; `{bin} migration list` shows them.",
+      "now": [
+        "List the on-disk migrations and their destination hashes",
+        "Set the ref to the `to` hash of one of them"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "Plan without them from the end of your migration graph with …",
+      "now": "Plan without the statements from the end of your migration graph",
+      "reason": "\"them\" are the statements"
+    },
+    {
+      "sentence": "Plan without them from the end this branch builds on, …",
+      "now": "plan without the statements from that end",
+      "reason": "one action for each end, which its label names"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#dbRefNotInGraphAdvice",
+      "sentence": "Once it is written, run … reach the emitted contract.",
+      "now": "Then bring the development database and the db ref to the emitted contract",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#dbRefNotInGraphAdvice",
+      "sentence": "… a migration to the emitted contract from the end this branch builds on, …",
+      "now": "a migration to the emitted contract from that end",
+      "reason": "one action for each end, which its label names"
+    },
+    {
+      "sentence": "Plan the migration that reaches the contract the `${refName}` ref points at from the end of your migration graph with …",
+      "now": "Plan a migration to the contract the ${refName} ref points at from the end of your migration graph, which adds that contract to the graph",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "Plan the migration that reaches the contract the `${refName}` ref points at from the end this branch builds on, …",
+      "now": "plan a migration to the contract the ${refName} ref points at from that end, which adds that contract to the graph",
+      "reason": "one action for each end, which its label names"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#contractNotInGraphAdvice",
+      "sentence": "Pass --from a contract a migration ends at, such as …",
+      "now": [
+        "Plan from",
+        "Or pass --from another contract a migration ends at, which this command shows"
+      ],
+      "reason": "one action for each example, and one for the others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorSnapshotMissing",
+      "sentence": "Create the ref with … (or advance it via …), or pass a hash that is a node in the migration graph.",
+      "now": [
+        "Create the ref",
+        "Or advance it from the database",
+        "Or pass a hash that is a node in the migration graph"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorSnapshotMissing",
+      "sentence": "No contract source exists for hash \"${identifier}\" on an empty migration graph.",
+      "now": [
+        "No contract source for from-hash \"${identifier}\"",
+        "is not a node in the migration graph (the graph is empty)"
+      ],
+      "reason": "a cause, which the message and `why` already say"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorPlanOriginUnknown",
+      "sentence": "Point the db ref at the contract your database is at with …, or, on a database whose migration history does not need to be kept, advance it via …",
+      "now": [
+        "then plan again",
+        "Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again"
+      ],
+      "reason": "two actions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorPlanOriginUnknown",
+      "sentence": "Or pass the origin explicitly: …",
+      "now": ["Or plan from"],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorPlanOriginUnknown",
+      "sentence": "Or pass --from @empty to deliberately plan from an empty database.",
+      "now": "Or plan from an empty database deliberately",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "Or leave out these statements: db update then asks before it loses any data.",
+      "now": "Or run db update without these statements; it then asks before it loses any data",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "Leave out these statements: db update then asks before it loses any data.",
+      "now": "Run db update without these statements; it then asks before it loses any data",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.",
+      "now": [
+        "Or keep the data of what was renamed: write the contract source",
+        "Record it as the contract the database is at",
+        "then run the refused command again"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "Replace any `<url>` with the URL of the database, and run …",
+      "now": ["Replace any <url> with the URL of the database", "such as production"],
+      "reason": "the action that the error already had says it in better words; what only `fix` said is added"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "If it reports that the database lacks something … is set up by step 3.",
+      "now": "an extension it reports as not signed is set up by the last step",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "Put the new contract source back; then run … or with the ref name you gave in step 2.",
+      "now": "or with the ref name you used above",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "Replace any `<url>` with the URL of the database, run …",
+      "now": [
+        "Check that it plans no operations",
+        "Replace any <url> with the URL of the database"
+      ],
+      "reason": "the action that the error already had says it in better words; what only `fix` said is added"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "Then run it again without `--dry-run`: …",
+      "now": "Then store its snapshot, which changes nothing in the database, because the database matches that contract",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "If the dry run plans operations, the database has drifted from that contract; settle that before you go on.",
+      "now": "if it does plan any, the database has drifted from that contract, so settle that before you go on",
+      "reason": "joined to the action that makes the dry run"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#planThenApply",
+      "sentence": "Inspect the on-disk graph with …",
+      "now": ["Inspect the on-disk graph", "Or inspect a bundle in the path you expected"],
+      "reason": "two actions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorMigrationHasUnfilledPlaceholders",
+      "sentence": "Then run node … to write ops.json, and run … again.",
+      "now": ["Then write ops.json", "Then apply the migration"],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorAmbiguousMigrationRef",
+      "sentence": "Available matching spaces: …",
+      "now": "to select one space, one of:",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "List the space's migrations with …",
+      "now": "List the migrations of extension space",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/extension-path-failure.ts#errorExtensionNeverPlanned",
+      "sentence": "Install a version of the extension that ships its migrations, then run …",
+      "now": [
+        "Install a version of the extension that ships its migrations",
+        "Then run ${space.command} again"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementUnresolved",
+      "sentence": "${fix}",
+      "now": "${nextActions}",
+      "reason": "the parameter is a list of actions now; the text that a caller gives is compared there"
+    }
+  ]
+}
