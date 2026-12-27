@@ -2,7 +2,11 @@ import { deepStrictEqual } from 'node:assert/strict';
 import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { printableNextActions } from '../src/printable-next-actions';
-import { type NextAction, structuredError } from '../src/structured-error';
+import {
+  type NextAction,
+  type StructuredErrorOptions,
+  structuredError,
+} from '../src/structured-error';
 
 const actions: readonly NextAction[] = Object.freeze([
   { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
@@ -62,6 +66,45 @@ describe('printableNextActions', () => {
         commands: ['prisma db init', 'prisma db verify'],
       },
     ]);
+  });
+});
+
+describe('next actions of another type, as an extension in JavaScript can pass them', () => {
+  const raise = (nextActions: unknown) =>
+    structuredError('A.B', 'Real failure', { nextActions } as StructuredErrorOptions);
+
+  const throwing = Object.defineProperty({}, 'label', {
+    enumerable: true,
+    get: () => {
+      throw new Error('no label');
+    },
+  });
+
+  it.each([
+    [
+      'an action without a label',
+      [{ kind: 'run-command', command: '{bin} db sign' }],
+      "command: 'prisma db sign'",
+    ],
+    ['a label that is no text', [{ kind: 'user-choice', label: 7 }], 'label: 7'],
+    [
+      'commands that are one text',
+      [{ label: 'Do it', commands: '{bin} db sign' }],
+      "commands: 'prisma db sign'",
+    ],
+    ['a text in place of an action', ['Run `{bin} db sign`'], "'Run `prisma db sign`'"],
+    ['null in the list', [null], 'nextActions: [ null ]'],
+    ['an action that throws when it is read', [throwing], 'label: [Getter]'],
+    ['null in place of the list', null, 'nextActions: null'],
+    ['a text in place of the list', 'Do this', "nextActions: 'Do this'"],
+  ])('does not hide the error: %s', (_what, nextActions, printed) => {
+    const error = raise(nextActions);
+
+    expect(error.nextActions).toEqual(nextActions);
+    for (const logged of [error, new Error('outer', { cause: error })]) {
+      expect(inspect(logged)).toContain('Real failure');
+    }
+    expect(inspect(error)).toContain(printed);
   });
 });
 

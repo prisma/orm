@@ -45,7 +45,7 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import type { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { nextActionText } from '@internal/config-loader/next-action-text';
+import { nextActionTexts } from '@internal/config-loader/next-action-text';
 import {
   type CliStructuredError,
   errorMigrationCliInvalidConfigArg,
@@ -461,7 +461,9 @@ function writeStructuredError(stream: MigrationCliWritable, err: CliStructuredEr
     envelope.why === undefined || envelope.why === envelope.summary ? '' : `\n${envelope.why}`;
   const advice = envelope.fix
     ? `\n${envelope.fix}`
-    : envelope.nextActions.map((action) => `\n→ ${nextActionText(action)}`).join('');
+    : nextActionTexts(envelope.nextActions)
+        .map((text) => `\n→ ${text}`)
+        .join('');
   stream.write(`${envelope.code}: ${envelope.summary}${why}${advice}\n`);
 }
 

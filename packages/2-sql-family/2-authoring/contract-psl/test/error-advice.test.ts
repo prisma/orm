@@ -40,6 +40,22 @@ describe('errorAdvice', () => {
     ).toBe('prisma db sign');
   });
 
+  it('gives what it can read of values of another type', () => {
+    const advised = (nextActions: unknown) =>
+      errorAdvice({ nextActions } as Parameters<typeof errorAdvice>[0]);
+
+    expect(
+      advised([
+        { kind: 'run-command', command: '{bin} db sign' },
+        { kind: 'user-choice' },
+        { kind: 'user-choice', label: 7 },
+        'Run `{bin} db verify`',
+        null,
+      ]),
+    ).toBe('prisma db sign; Run `prisma db verify`');
+    expect([null, 'Do this'].map(advised)).toEqual([undefined, undefined]);
+  });
+
   it('gives nothing for an error that advises nothing', () => {
     expect([errorAdvice({}), errorAdvice({ nextActions: [] })]).toEqual([undefined, undefined]);
   });
