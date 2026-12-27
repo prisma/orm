@@ -1,0 +1,23 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated-unused-enums"
+}
+
+model User {
+  id   Int      @id
+  role UsedEnum
+}
+
+enum UsedEnum {
+  A
+  B
+}
+
+enum UnusedEnum {
+  C
+  D @map("d")
+}

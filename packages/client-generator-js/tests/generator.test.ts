@@ -247,6 +247,35 @@ describe('generator', () => {
     expect(declarations).not.toMatch(/^\s*undefined\s*$/m)
   })
 
+  test('enums that no model uses are exported from every entry point', async () => {
+    const prismaClientTarget = path.join(__dirname, './node_modules/@prisma/client')
+    await fsPromises.rm(prismaClientTarget, { recursive: true, force: true })
+    await getPackedPackage('@prisma/client', prismaClientTarget)
+    await fsPromises.cp(path.join(__dirname, '../../client/runtime'), path.join(prismaClientTarget, 'runtime'), {
+      recursive: true,
+    })
+
+    const generator = await getGenerator({
+      schemaPath: path.join(__dirname, 'unused-enums.prisma'),
+      printDownloadProgress: false,
+      skipDownload: true,
+      registry,
+      cliCommand: 'prisma',
+    })
+
+    await generator.generate()
+    generator.stop()
+
+    const clientDir = path.join(__dirname, 'generated-unused-enums')
+    const UsedEnum = { A: 'A', B: 'B' }
+    const UnusedEnum = { C: 'C', D: 'D' }
+
+    for (const entryPoint of ['index.js', 'edge.js', 'index-browser.js']) {
+      const client = await import(path.join(clientDir, entryPoint))
+      expect(client, entryPoint).toMatchObject({ UsedEnum, UnusedEnum, $Enums: { UsedEnum, UnusedEnum } })
+    }
+  })
+
   test('denylist from engine validation', async () => {
     expect.assertions(1)
     const prismaClientTarget = path.join(__dirname, './node_modules/@prisma/client')
