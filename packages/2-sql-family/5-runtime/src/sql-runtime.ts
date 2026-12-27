@@ -78,6 +78,7 @@ import {
   type HashablePlan,
   planContentHashOn,
   startActivityOn,
+  withOwnCalls,
 } from './activity-handle';
 import {
   awaitRowValues,
@@ -150,6 +151,7 @@ import {
   transactionStart,
   wasRefusedBeforeBegin,
 } from './transaction-state';
+import { UnobservedCall, type UnobservedCallHost } from './unobserved-call';
 
 export type Log = RuntimeLog;
 
@@ -592,21 +594,54 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
-  #runtimeRoute: ActivityRoute | undefined;
+  #runtimeRoute: OwnRoute | undefined;
 
-  readonly [activitySource]: ActivitySource = {
-    startActivity: <K extends ClientActivityKind>(
-      activity: StartActivity<K>,
-    ): Promise<ActivityHandle<K>> => {
-      this.#runtimeRoute ??= this.queryableRoute(this.driver, 'runtime', () => undefined, {
-        transaction: (parent, fn, options) => withTransaction(this, fn, options, parent),
-        runtimeWork: true,
-      });
-      return this.ea_startActivityOnRoute(this.#runtimeRoute, activity, undefined);
+  #ownRuntimeRoute(): OwnRoute {
+    this.#runtimeRoute ??= this.queryableRoute(this.driver, 'runtime', () => undefined, {
+      transaction: (parent, fn, options) => withTransaction(this, fn, options, parent),
+      runtimeWork: true,
+    });
+    return this.#runtimeRoute;
+  }
+
+  readonly [activitySource]: ActivitySource = withOwnCalls(
+    {
+      startActivity: <K extends ClientActivityKind>(
+        activity: StartActivity<K>,
+      ): Promise<ActivityHandle<K>> =>
+        this.ea_startActivityOnRoute(this.#ownRuntimeRoute(), activity, undefined),
+      planContentHash: (plan: HashablePlan): Promise<string> =>
+        this.ea_planContentHashFor(plan, 'runtime', undefined),
     },
-    planContentHash: (plan: HashablePlan): Promise<string> =>
-      this.ea_planContentHashFor(plan, 'runtime', undefined),
-  };
+    (activity) => this.#startOwnCall(activity),
+  );
+
+  #unobservedCallHost: UnobservedCallHost | undefined;
+
+  /** A call of the ORM on the runtime itself. Without middleware nothing can see it, and `this.middleware` never changes. */
+  #startOwnCall<K extends ClientActivityKind>(
+    activity: StartActivity<K>,
+  ): Promise<ActivityHandle<K>> {
+    const route = this.#ownRuntimeRoute();
+    const { ea_startActivityOnRoute } = SqlRuntimeBase.prototype;
+    if (this.middleware.length > 0 || this.ea_startActivityOnRoute !== ea_startActivityOnRoute) {
+      return this.ea_startActivityOnRoute(route, activity, undefined);
+    }
+    this.#unobservedCallHost ??= {
+      route,
+      namesColumns: isOwnRoute(route),
+      ctx: createContextBeneath<SqlMiddlewareContext>(this.sqlCtx, undefined),
+      startBeneath: (nested, parent) => this.ea_startActivityOnRoute(route, nested, parent),
+      planContentHash: (plan, parent) => this.ea_planContentHashFor(plan, route.scope, parent),
+    };
+    let endWork: () => void;
+    try {
+      endWork = this.beginActivityWork(undefined);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return Promise.resolve(new UnobservedCall(activity, this.#unobservedCallHost, endWork));
+  }
 
   /**
    * Starts a client activity whose statements and transaction run on `route`, beneath `parent` or, without one, beneath `route.parent()`.

@@ -85,12 +85,45 @@ function activitySourceOf(target: RuntimeScope): ActivitySource {
   return source;
 }
 
+const ownCalls = Symbol('ownCalls');
+
+/** The member of a source that our code made. `startActivity` is the source's own, which tells {@link startOwnCall} whether something replaced it. */
+interface OwnCallsTarget {
+  readonly [ownCalls]: Record<'startActivity' | 'startCall', ActivitySource['startActivity']>;
+}
+
+function hasOwnCalls(source: ActivitySource): source is ActivitySource & OwnCallsTarget {
+  return ownCalls in source;
+}
+
+export function withOwnCalls(
+  source: ActivitySource,
+  startCall: ActivitySource['startActivity'],
+): ActivitySource & OwnCallsTarget {
+  return { ...source, [ownCalls]: { startActivity: source.startActivity, startCall } };
+}
+
+/**
+ * Starts an activity for a client of ours that only uses its handle, ends it once and never spreads it: the ORM. When nothing can see the activity, the handle is an `UnobservedCall`, which costs less. A source that somebody wraps starts it as any other activity.
+ */
+export function startOwnCall<K extends ClientActivityKind>(
+  source: ActivitySource,
+  activity: StartActivity<K>,
+): Promise<ActivityHandle<K>> {
+  return hasOwnCalls(source) && source[ownCalls].startActivity === source.startActivity
+    ? source[ownCalls].startCall(activity)
+    : source.startActivity(activity);
+}
+
 /** An activity source that calls `source()` each time it is used, for an object whose source is created later, such as on the first query. */
 export function lazyActivitySource(source: () => ActivitySource): ActivitySource {
-  return {
-    startActivity: async (activity) => source().startActivity(activity),
-    planContentHash: async (plan) => source().planContentHash(plan),
-  };
+  return withOwnCalls(
+    {
+      startActivity: async (activity) => source().startActivity(activity),
+      planContentHash: async (plan) => source().planContentHash(plan),
+    },
+    async (activity) => startOwnCall(source(), activity),
+  );
 }
 
 /** An activity source that starts activities on whatever queryable `target()` returns when called, for an object that sends its statements to a queryable it looks up each time. */

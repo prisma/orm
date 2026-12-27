@@ -13,6 +13,7 @@ import {
   findActivitySource,
   type PreparedStatement,
 } from '@internal/sql-runtime';
+import { startOwnCall } from '@internal/sql-runtime/family-wiring';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { isRecord } from '@internal/utils/guards';
 import { hashContent } from '@internal/utils/hash-content';
@@ -71,7 +72,7 @@ function startOrmCall<Result>(
   source: ActivitySource,
   call: OrmCall<Result>,
 ): Promise<ActivityHandle<'orm-call'>> {
-  return source.startActivity({
+  return startOwnCall(source, {
     kind: 'orm-call',
     contentHash: () => ormCallContentHash(source, call),
     ...(call.annotations === undefined ? {} : { annotations: call.annotations }),
