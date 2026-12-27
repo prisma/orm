@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**22 pull requests to approve, and 3 other things.** Updated 2026-12-27 07:10 UTC.
+**22 pull requests to approve, and 3 other things.** Updated 2026-12-27 07:13 UTC.
 
 ## Pull requests to approve
 
@@ -18,7 +18,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 8 | [#31632](https://github.com/prisma/orm/pull/31632) | A UUID type for MongoDB | `Bytes` fields now refuse UUIDs. Some teams have to rewrite data with their programs stopped | ✅ Ready | Merges after [#31619](https://github.com/prisma/orm/pull/31619) |
 | 9 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read. PostgreSQL, from the session fionn-56 | Not MongoDB work, but two of our pull requests wait for it. Prisma 8 doesn't delete related rows as the Prisma 7 client does, and `contract emit` warns about that | ✅ Ready |  |
 | 10 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
-| 11 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | 🔧 Conflict, being fixed. You can still approve |  |
+| 11 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | 🔄 Checks running. You can approve |  |
 | 12 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 13 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | 14 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | The format is final at GA. Every MongoDB contract gets a new hash, and a team upgrades together | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
@@ -29,7 +29,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 19 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 | 20 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired. Merges straight after [#31647](https://github.com/prisma/orm/pull/31647), whose commits it contains | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 | 21 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | A deploy can stop where 8.0.1 deleted the rule. The new option `removeConditions` is stored with a migration and is final at GA. `db update` still removes the rule, and prints it | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
-| 22 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract. Widens a recorded decision (ADR 339): within Prisma 8, Prisma may also add a collection of its own on MongoDB, as it may add tables on the other databases | ✅ Ready |  |
+| 22 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract. Widens a recorded decision (ADR 339): within Prisma 8, Prisma may also add a collection of its own on MongoDB, as it may add tables on the other databases | 🔧 Conflict, being fixed. You can still approve |  |
 
 ## Other things that need you
 
@@ -44,8 +44,8 @@ Best from the top: those hold up the most other work. You can approve one before
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31619](https://github.com/prisma/orm/pull/31619) | `include` no longer repeats documents, and an update no longer loses operations | Merging |
-| [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Merging |
-| [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | Merging |
+| [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Held until [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) have merged: its instructions are only true with them |
+| [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | Back in work |
 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
 ## Not ready yet: nothing to do
