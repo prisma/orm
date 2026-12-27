@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "7363de5856fb2694440312a648f7226e20ade945",
+  "after": "c4a976c613bae7a8ff7864e87d7a3ab59dd524fb",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
