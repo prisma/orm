@@ -1,7 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -9,7 +8,7 @@ import {
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import { CastExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { describeValue } from '@internal/type-implementations/temporal-text';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { PostgresCodecDescriptor } from './codec-descriptor';
@@ -30,16 +29,16 @@ const TIMESTAMP_READING: DateTimeWireReading = { shape: 'dateTime', holdsInfinit
 const TIMESTAMPTZ_READING: DateTimeWireReading = { shape: 'instant', holdsInfinity: true };
 const TIME_READING: DateTimeWireReading = { shape: 'time', holdsInfinity: false };
 
-export class PgDateStringCodec extends CodecImpl<
+export class PgDateStringCodec extends SyncCodecImpl<
   typeof PG_DATE_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return postgresYearText(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, DATE_READING, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -80,16 +79,16 @@ function requireText(codecId: string, value: unknown): string {
   throw errorTimestampTextWrongType(codecId, describeValue(value));
 }
 
-export class PgTimestampStringCodec extends CodecImpl<
+export class PgTimestampStringCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMP_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return postgresYearText(requireText(this.id, value));
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, TIMESTAMP_READING, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -125,16 +124,16 @@ export const pgTimestampStringColumn = (params: PrecisionParams = {}) =>
 pgTimestampStringColumn satisfies ColumnHelperFor<PgTimestampStringDescriptor>;
 pgTimestampStringColumn satisfies ColumnHelperForStrict<PgTimestampStringDescriptor>;
 
-export class PgTimestamptzStringCodec extends CodecImpl<
+export class PgTimestamptzStringCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMPTZ_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return postgresYearText(requireText(this.id, value));
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, TIMESTAMPTZ_READING, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -176,16 +175,16 @@ export const pgTimestamptzStringColumn = (params: PrecisionParams = {}) =>
 pgTimestamptzStringColumn satisfies ColumnHelperFor<PgTimestamptzStringDescriptor>;
 pgTimestamptzStringColumn satisfies ColumnHelperForStrict<PgTimestamptzStringDescriptor>;
 
-export class PgTimeStringCodec extends CodecImpl<
+export class PgTimeStringCodec extends SyncCodecImpl<
   typeof PG_TIME_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, TIME_READING, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
