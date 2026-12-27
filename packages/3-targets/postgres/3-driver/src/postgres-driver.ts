@@ -1279,8 +1279,10 @@ function transactionRolledBackError(cause: StatementFailure | undefined): Driver
     driverError(
       'DRIVER.TRANSACTION_ROLLED_BACK',
       `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
+      undefined,
+      { fix },
     ),
-    { fix, ...ifDefined('cause', cause) },
+    ifDefined('cause', cause),
   );
 }
 
