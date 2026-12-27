@@ -118,6 +118,66 @@ export type BuildRefusal = NonExhaustive<
       readonly contradiction: 'declared-optional' | 'declared-required';
     }
   | {
+      readonly kind: 'ownedModelHasCollection';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly collection: string;
+    }
+  | {
+      readonly kind: 'ownerOnVariant';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly baseModel: string;
+    }
+  /** A root that names a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'rootWithoutCollection';
+      readonly key: ModelKey;
+      readonly root: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** A relation with join fields to a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'referenceToModelWithoutCollection';
+      readonly key: RelationKey;
+      readonly targetModel: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** An embed relation to a model whose owner is another model, or that names none. */
+  | {
+      readonly kind: 'embeddedModelNotOwned';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly owner: string | undefined;
+    }
+  | {
+      readonly kind: 'embeddedModelHasCollection';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly collection: string;
+    }
+  /** An embed relation to the model that declares it, or to one whose documents already hold that model, when no collection holds the target. */
+  | {
+      readonly kind: 'embeddedModelContainsItself';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'embeddedModelIsVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
+    }
+  /** An embed relation of a variant: the ORM reads and writes only the embedded models of the base. */
+  | {
+      readonly kind: 'embedRelationOnVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
+    }
+  | {
       readonly kind: 'collectionSettingWithoutCollection';
       readonly key: CollectionSettingsKey;
       readonly setting: CollectionSetting;
