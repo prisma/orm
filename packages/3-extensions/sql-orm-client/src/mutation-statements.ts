@@ -22,13 +22,25 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
-import { projectTableColumn } from './column-projection';
 import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { storageTableForContract } from './storage-resolution';
 import type { AliasedTable } from './table-scope';
 import { paramRefForStorageColumn } from './where-binding';
 import { combineWhereExprs } from './where-utils';
+
+export function projectTableColumn(
+  contract: Contract<SqlStorage>,
+  target: AliasedTable,
+  column: string,
+): ProjectionItem {
+  const { namespaceId, tableName } = target.storage;
+  return ProjectionItem.of(
+    column,
+    target.column(column),
+    codecRefForStorageColumn(contract.storage, namespaceId, tableName, column),
+  );
+}
 
 export function projectTableColumns(
   contract: Contract<SqlStorage>,

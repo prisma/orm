@@ -1,7 +1,7 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
-import { projectTableColumn } from '../column-projection';
+import { projectTableColumn } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
 import type { CollectionState, IncludeExpr } from '../types';
