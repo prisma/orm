@@ -530,6 +530,26 @@ describe('mapRows', () => {
     expect(trace.filter((event) => event.startsWith('onRow'))).toEqual(['onRow 1']);
   });
 
+  it('settles overlapping reads in the order they were asked for when one fails', async () => {
+    const { rows } = statement({ ids: [1, 2, 3] });
+    const iterator = mapRows(new AsyncIterableResult(rows), ({ id }) => {
+      if (id === 2) throw new Error('map failed');
+      return id;
+    })[Symbol.asyncIterator]();
+    const settled: string[] = [];
+
+    await Promise.all(
+      [1, 2, 3, 4].map((read) =>
+        iterator.next().then(
+          () => settled.push(`${read}`),
+          () => settled.push(`${read} failed`),
+        ),
+      ),
+    );
+
+    expect(settled).toEqual(['1', '2 failed', '3', '4']);
+  });
+
   it('stops the statement when the caller throws into a loop over it', async () => {
     const failure = new Error('caller failed');
     const { rows, trace } = statement();

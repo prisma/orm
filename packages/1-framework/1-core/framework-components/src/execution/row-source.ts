@@ -142,7 +142,16 @@ export class ReadQueue<Row> {
         continue;
       }
       if (isWaiting(result)) {
-        Promise.resolve(result).then(this.#pass, this.#fail).then(resolve, reject);
+        Promise.resolve(result).then(
+          (row) => {
+            resolve(row);
+            this.#release();
+          },
+          (error: unknown) => {
+            reject(error);
+            this.#release();
+          },
+        );
         return;
       }
       resolve(result);

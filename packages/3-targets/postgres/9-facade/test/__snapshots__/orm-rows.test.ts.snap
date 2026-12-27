@@ -306,9 +306,9 @@ exports[`the rows of a prepared all(), read by hand > one after the other, when 
 
 exports[`the rows of a prepared all(), read by hand > overlapping past the end, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done"`;
 
-exports[`the rows of a prepared all(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused"`;
+exports[`the rows of a prepared all(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done"`;
 
-exports[`the rows of a prepared all(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done"`;
+exports[`the rows of a prepared all(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done"`;
 
 exports[`the rows of a prepared all(), read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done"`;
 
@@ -326,9 +326,9 @@ exports[`the rows of all() in a transaction, read by hand > one after the other,
 
 exports[`the rows of all() in a transaction, read by hand > overlapping past the end, when every row can be read 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done | sent commit | ended transaction succeeded"`;
 
-exports[`the rows of all() in a transaction, read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused | sent commit | ended transaction succeeded"`;
+exports[`the rows of all() in a transaction, read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done | sent commit | ended transaction succeeded"`;
 
-exports[`the rows of all() in a transaction, read by hand > overlapping, then stopped, when every row can be read 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done | sent commit | ended transaction succeeded"`;
+exports[`the rows of all() in a transaction, read by hand > overlapping, then stopped, when every row can be read 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done | sent commit | ended transaction succeeded"`;
 
 exports[`the rows of all() in a transaction, read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | sent commit | ended transaction succeeded"`;
 
@@ -366,9 +366,9 @@ exports[`the rows of all(), read by hand > one after the other, when row 2 is re
 
 exports[`the rows of all(), read by hand > overlapping past the end, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done"`;
 
-exports[`the rows of all(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused"`;
+exports[`the rows of all(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done"`;
 
-exports[`the rows of all(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done"`;
+exports[`the rows of all(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done"`;
 
 exports[`the rows of all(), read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done"`;
 
@@ -386,9 +386,9 @@ exports[`the rows of createAll(), read by hand > one after the other, when row 2
 
 exports[`the rows of createAll(), read by hand > overlapping past the end, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done"`;
 
-exports[`the rows of createAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused"`;
+exports[`the rows of createAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done"`;
 
-exports[`the rows of createAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done"`;
+exports[`the rows of createAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done"`;
 
 exports[`the rows of createAll(), read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done"`;
 
@@ -406,9 +406,9 @@ exports[`the rows of deleteAll(), read by hand > one after the other, when row 2
 
 exports[`the rows of deleteAll(), read by hand > overlapping past the end, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done"`;
 
-exports[`the rows of deleteAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused"`;
+exports[`the rows of deleteAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done"`;
 
-exports[`the rows of deleteAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done"`;
+exports[`the rows of deleteAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done"`;
 
 exports[`the rows of deleteAll(), read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done"`;
 
@@ -446,9 +446,9 @@ exports[`the rows of updateAll(), read by hand > one after the other, when row 2
 
 exports[`the rows of updateAll(), read by hand > overlapping past the end, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | onRow 3 | got row 2 | ended statement succeeded 3 | got row 3 | ended orm-call succeeded | got done | got done"`;
 
-exports[`the rows of updateAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got done | got done | got done | got onRow refused"`;
+exports[`the rows of updateAll(), read by hand > overlapping past the end, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done | got done"`;
 
-exports[`the rows of updateAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | ended statement stopped 2 | got row 2 | ended orm-call stopped | got done | got done"`;
+exports[`the rows of updateAll(), read by hand > overlapping, then stopped, when every row can be read 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | got row 2 | ended statement stopped 2 | ended orm-call stopped | got done | got done"`;
 
 exports[`the rows of updateAll(), read by hand > overlapping, then stopped, when row 2 is refused by onRow 1`] = `"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | got row 1 | ended statement failed 1 | ended orm-call failed | got onRow refused | got done | got done"`;
 

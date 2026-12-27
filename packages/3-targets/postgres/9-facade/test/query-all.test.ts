@@ -16,17 +16,23 @@ interface Sent {
   readonly rowMode?: string;
 }
 
-function setup(middleware: SqlMiddleware[] = []) {
+function setup(middleware: SqlMiddleware[] = [], ids: readonly string[] = ['1']) {
   const sent: Sent[] = [];
-  const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
+  const stored = ids.map((id) => ({
+    id,
+    title: 'Hello',
+    user_id: '1',
+    views: '0',
+    comments: '[]',
+  }));
   const client = Object.assign(new pg.Client(), {
     release() {},
     query: async (request: string | Sent) => {
       if (typeof request === 'string') return { command: request, rows: [], fields: [] };
       sent.push(request);
-      const fields = Object.keys(row).map((name) => ({ name }));
-      const rows = [request.rowMode === 'array' ? Object.values(row) : row];
-      return { command: 'SELECT', rowCount: 1, fields, rows };
+      const fields = Object.keys(stored[0] ?? {}).map((name) => ({ name }));
+      const rows = request.rowMode === 'array' ? stored.map((row) => Object.values(row)) : stored;
+      return { command: 'SELECT', rowCount: rows.length, fields, rows };
     },
   });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
@@ -148,6 +154,36 @@ describe('when a library has replaced the global Promise and a hook waits for ea
       expect(await rowsOf(way, read)).toEqual(expected);
     });
   });
+});
+
+describe('four reads at once, one of which fails', () => {
+  const refuses: SqlMiddleware = {
+    name: 'refuses',
+    familyId: 'sql',
+    async onRow(row) {
+      if (Number(Object.values(row)[0]) === 2) throw new Error('refused');
+    },
+  };
+
+  it.each(Object.entries(ways))(
+    'settle in the order they were asked for, through %s',
+    async (_name, way) => {
+      const settled: string[] = [];
+      await way(setup([refuses], ['1', '2', '3']).db, async (rows) => {
+        const iterator = rows[Symbol.asyncIterator]();
+        const reads = [1, 2, 3, 4].map((read) =>
+          iterator.next().then(
+            () => settled.push(`${read}`),
+            () => settled.push(`${read} failed`),
+          ),
+        );
+        await Promise.all(reads);
+      });
+
+      expect(settled.map((read) => read.slice(0, 1))).toEqual(['1', '2', '3', '4']);
+      expect(settled.filter((read) => read.endsWith('failed'))).toHaveLength(1);
+    },
+  );
 });
 
 describe('rows that are awaited', () => {
