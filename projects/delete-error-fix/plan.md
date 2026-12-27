@@ -69,7 +69,7 @@ The conversions move text and don't judge it. What they find wrong on the way is
 - `MIGRATION.INVALID_OPERATION_ENTRY`, in the SQL family and in `mongo-ops-serializer.ts`, advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
 - Failures in `mongo-runner.ts` and in the SQL family's `variant-storage-moves.ts` say in `why` to change and run `migration.ts`, without that condition.
 - `RUNTIME.LC_MONETARY_NOT_C` first says to change the setting, and only at the end that stored amounts have to be corrected before that. Whoever follows the order gets wrong amounts without an error.
-- The CLI advises running `migration.ts` without the condition when `createdAt` is a string (`migrationTsKeepsItsHash`), although an edited `createdAt` or `migration.ts` gives another hash.
+- The CLI advises running `migration.ts` without the condition when `createdAt` is a string (`migrationTsKeepsItsHash`), although an edited `createdAt` or `migration.ts` gives another hash. The three `MIGRATION.CHECK_*` entries of the error reference that repeat this advice change with it.
 
 ## After slice 7
 
