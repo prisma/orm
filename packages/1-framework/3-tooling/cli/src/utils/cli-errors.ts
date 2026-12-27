@@ -308,7 +308,7 @@ export function errorSignRefsNotWritten(options: {
       why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
       nextActions: [
         runCommandAction(
-          'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so this writes only the refs',
+          'Fix what stopped the write, then sign again to write the refs that were not written; this leaves the signatures already written as they are, and also signs a space that was not signed and can be now',
           rerunCommand,
         ),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
