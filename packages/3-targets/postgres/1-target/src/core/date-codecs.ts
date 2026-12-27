@@ -8,7 +8,11 @@ import {
   refuseJsonValue,
 } from '@internal/framework-components/codec';
 import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
-import { hasDigitsBelowAMillisecond, isValidDate } from '@internal/type-implementations/date';
+import {
+  hasDigitsBelowAMillisecond,
+  isValidDate,
+  ordinaryInstant,
+} from '@internal/type-implementations/date';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { PostgresCodecDescriptor } from './codec-descriptor';
@@ -41,6 +45,7 @@ interface DateCodecIdentity {
   /** The explicit types that hold digits below a millisecond, which a `Date` does not. */
   readonly finerTypes: string;
   readonly textCodecId: string;
+  readonly offset: 'with offset' | 'without offset';
   /** The instant, in the stored spelling of `pg/timestamptz`, that text of the codec's data type names. */
   readonly instantText: (text: string) => string;
 }
@@ -51,6 +56,7 @@ const TIMESTAMPTZ_DATE: DateCodecIdentity = {
   stringType: 'TimestamptzString',
   finerTypes: 'TimestamptzString and TimestamptzTemporal',
   textCodecId: PG_TIMESTAMPTZ_STRING_CODEC_ID,
+  offset: 'with offset',
   instantText: pgTimestamptzStoredText,
 };
 
@@ -60,6 +66,7 @@ const TIMESTAMP_DATE: DateCodecIdentity = {
   stringType: 'TimestampString',
   finerTypes: 'TimestampString and TimestampInstant',
   textCodecId: PG_TIMESTAMP_STRING_CODEC_ID,
+  offset: 'without offset',
   instantText: (text) => pgTimestamptzStoredText(`${pgTimestampStoredText(text)}Z`),
 };
 
@@ -90,6 +97,8 @@ function storedInstant(identity: DateCodecIdentity, text: string): string | unde
 }
 
 function decodeDate(identity: DateCodecIdentity, wire: unknown): Date {
+  const ordinary = ordinaryInstant(wire, identity.offset);
+  if (ordinary !== undefined) return new Date(ordinary);
   const instant =
     typeof wire === 'string'
       ? storedInstant(identity, requireIsoDateStyle(identity.codecId, wire))

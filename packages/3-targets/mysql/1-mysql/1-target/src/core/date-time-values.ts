@@ -3,7 +3,11 @@ import {
   dateTimeStoredText,
   refuseJsonValue,
 } from '@internal/framework-components/codec';
-import { hasDigitsBelow, isValidDate } from '@internal/type-implementations/date';
+import {
+  hasDigitsBelow,
+  isValidDate,
+  ordinaryDateTimeText,
+} from '@internal/type-implementations/date';
 import type { TemporalImplementation } from '@internal/type-implementations/temporal';
 import {
   describeValue,
@@ -42,7 +46,9 @@ export function utcDateTimeOfInstantText(
   text: string,
   stored: StoredText,
 ): string {
-  const instant = dateTimeStoredText(text, { shape: 'instant', ownerId: codecId });
+  const instant =
+    ordinaryDateTimeText(text, 'instant') ??
+    dateTimeStoredText(text, { shape: 'instant', ownerId: codecId });
   return stored(withoutUtcDesignator(instant));
 }
 

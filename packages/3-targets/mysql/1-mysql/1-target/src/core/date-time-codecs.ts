@@ -12,7 +12,10 @@ import {
   renderTsLiteral,
 } from '@internal/framework-components/codec';
 import { type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
-import { hasDigitsBelowAMillisecond } from '@internal/type-implementations/date';
+import {
+  hasDigitsBelowAMillisecond,
+  ordinaryDateTimeText,
+} from '@internal/type-implementations/date';
 import type { Temporal } from 'temporal-spec';
 import { identityJsonProjection, MysqlCodecDescriptor } from './codec-descriptor';
 import {
@@ -68,7 +71,7 @@ const instantIn =
 const anyYear =
   (ownerId: string, shape: 'dateTime' | 'date'): StoredText =>
   (text) =>
-    dateTimeStoredText(text, { shape, ownerId });
+    ordinaryDateTimeText(text, shape) ?? dateTimeStoredText(text, { shape, ownerId });
 
 const datetimeRow = anyYear(mysqlDatetime.id, 'dateTime');
 const timestampRow = anyYear(mysqlTimestamp.id, 'dateTime');

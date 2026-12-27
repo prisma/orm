@@ -3,6 +3,7 @@
  */
 
 const POSTGRES_YEAR = /^(\d{4,6})(-.*?)( BC)?$/;
+const YEAR_AS_IN_ISO = /^[1-9]/;
 const ISO_YEAR = /^([+-]\d{6,}|\d{4})(-.*)$/;
 const BC_SUFFIX = ' BC';
 
@@ -21,6 +22,7 @@ export function isoYearText(text: string): string {
 
 /** The text PostgreSQL reads for ISO 8601 text with a four-digit year or a signed year of six or more digits. Text with no year stays as it is. */
 export function postgresYearText(text: string): string {
+  if (typeof text === 'string' && YEAR_AS_IN_ISO.test(text)) return text;
   const match = ISO_YEAR.exec(text);
   if (match === null) return text;
   const [, yearDigits = '', rest = ''] = match;

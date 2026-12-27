@@ -1,4 +1,5 @@
 import { type DateTimeShape, dateTimeStoredText } from '@internal/framework-components/codec';
+import { ordinaryDateTimeText } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
 import { errorDateStyleNotIso } from './errors';
 import { isoYearText } from './postgres-year-text';
@@ -29,6 +30,8 @@ export function storedTextFromWire(
   reading: DateTimeWireReading,
   wire: string,
 ): string {
+  const ordinary = ordinaryDateTimeText(wire, reading.shape);
+  if (ordinary !== undefined) return ordinary;
   if (reading.holdsInfinity && INFINITIES.has(wire)) return wire;
   const hasDate = reading.shape !== 'time' && reading.shape !== 'timeWithOffset';
   if (hasDate) requireIsoDateStyle(codecId, wire);

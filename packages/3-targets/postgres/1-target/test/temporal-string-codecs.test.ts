@@ -227,6 +227,12 @@ describe('the string date and time codecs', () => {
     });
   });
 
+  it('writes the text of a Temporal.PlainDate, which untyped code may give it', async () => {
+    const codec = pgDateStringDescriptor.factory()(instanceCtx);
+    const plainDate: unknown = Temporal.PlainDate.from('2024-02-29');
+    expect(await codec.toWire(plainDate as string, callCtx)).toBe('2024-02-29');
+  });
+
   it('reads and writes with no global Temporal available', async () => {
     const had = Object.hasOwn(globalThis, 'Temporal');
     const original = Reflect.get(globalThis, 'Temporal');
