@@ -24,7 +24,7 @@ On PostgreSQL, the application waits for the server's answer three times:
 | 2 | the `INSERT` of the item |
 | 3 | `COMMIT` |
 
-The first such write on each connection waits four times, with the `BEGIN` by itself: the driver uses it to find out whether a tool that patches `pg`, such as a tracing library, gets in the way.
+Before that, it waited four times, because the `BEGIN` went by itself. It still does for the first such write on each connection, which the driver uses to find out whether a tool that patches `pg`, such as a tracing library, gets in the way. A client that reads through cursors always waits four times.
 
 ## Decision
 
@@ -40,16 +40,16 @@ Without this, a write of several statements waits for the server once more than 
 
 **It is safe because of how PostgreSQL handles an error.** In its protocol, the client marks the end of a group of statements with a message called `Sync`. When a statement in the group fails, the server skips the rest up to the `Sync`. The driver puts one `Sync` after both statements. So if the `BEGIN` fails, the `INSERT` behind it doesn't run.
 
-**The caller has to ask, because it then learns later that the database is gone.** In `db.transaction()`, the application's callback runs between the `BEGIN` and the first statement. It may charge a card there, and it should not get that far when the database can't be reached. In the ORM's own transaction, only middleware runs in between: the hooks that see the first statement start. They see every statement before it is sent and can't assume that the database will answer.
+**The caller has to ask, because it then learns later that the database is gone.** In `db.transaction()`, the application's callback runs between the `BEGIN` and the first statement. It may charge a card there, and it should not get that far when the database can't be reached. In the ORM's own transaction, no callback of the application runs in between, only what runs before every statement: middleware hooks and the codecs that encode the values. They never know whether the database will answer.
 
-**`COMMIT` is another matter, because it decides what an error means.** When a connection is lost during a statement, the caller knows that nothing was stored. When it is lost during the `COMMIT`, nobody knows. If the `COMMIT` travelled with the last statement, a connection lost during that statement would leave it open too. A last statement that waits a minute for a lock would then be a minute of uncertainty instead of a moment. Joining the `BEGIN` has no such price: a transaction that never committed stored nothing.
+**`COMMIT` is another matter, because it decides what an error means.** When a connection is lost during a statement, the caller knows that nothing was stored. When it is lost during the `COMMIT`, nobody knows. If the `COMMIT` travelled with the last statement, a connection lost during that statement would leave it open too. A last statement that waits a minute for a lock would then be a minute of uncertainty instead of a moment. Joining the `BEGIN` has no such price as long as the server follows the protocol: a transaction that never committed stored nothing. For a pooler that breaks it, see the last case under "How the parts work together".
 
 ## How the parts work together
 
 - **The ORM** adds a field to the options of `beginTransaction()`.
 - **The driver** keeps the `BEGIN` with the connection until something is sent. Nothing that the driver sends goes to that connection before the `BEGIN`, whether it was sent on the transaction or on the connection itself. When nothing is ever sent, the `BEGIN` isn't either, and `commit()` and `rollback()` have nothing to send.
-- **When the `BEGIN` fails,** the first statement rejects with the error. The driver marks the transaction as not started, and refuses every further statement and the `COMMIT`. The SQL runtime reads the mark, passes the statement's error on as it is, and destroys the connection. Without the mark, it would try to roll back, fail, and report the failed rollback instead.
-- **When the wait for the `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`.
+- **When the `BEGIN` fails,** the first statement rejects with the error. The driver marks the transaction as failed to start, and accepts nothing more on the connection. The SQL runtime then tries to roll back, as it does after any error, and the driver refuses that too. Because of the mark, the runtime passes on the statement's error, where it would otherwise report the failed rollback. It destroys the connection.
+- **When the wait for a joined `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`. When the `BEGIN` went by itself, the connection is closed, as [ADR 337](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md) says.
 - **When the statement succeeds but the server never confirms the `BEGIN`,** something in between has dropped or changed it. The statement may have run outside a transaction and be stored. The driver fails the write with an error that says so, and closes the connection.
 
 The field and the mark are properties under registered symbols (`Symbol.for`), because the ORM, the runtime and the driver are published in separate packages. [`SqlConnection.beginTransaction`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/driver-types.ts) describes both.
@@ -57,19 +57,19 @@ The field and the mark are properties under registered symbols (`Symbol.for`), b
 ## Who does it
 
 - **The PostgreSQL driver** has the option `beginWithFirstStatement`, which is off by default. `postgres()` and the Supabase client switch it on. `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.
-- **The MySQL, MariaDB and SQLite drivers** send the `BEGIN` at once. SQLite has no round trip to save.
+- **The MySQL and MariaDB drivers** send the `BEGIN` at once and ignore the request. MySQL's protocol has no message that skips the rest after an error, which the safety here rests on. **The SQLite driver** has no round trip to save.
 - **Some statements never take the `BEGIN` along,** such as one that is read through a cursor. The `BEGIN` then goes by itself just before them. The [driver's README](../../../packages/3-targets/postgres/3-driver/README.md#a-begin-together-with-the-first-statement) lists them, and says what the driver does about tools that change what it gives to `pg`.
 
 ## Consequences
 
-- An ORM write of several statements takes one round trip less, from the second one on each connection.
+- An ORM write of several statements takes one round trip less, from the second one on each connection, when its first statement can take the `BEGIN` along.
 - When the transaction can't start, middleware sees the first statement start and fail, and not only the transaction. The time of that statement includes the `BEGIN`.
-- Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first. One file does all of the sending for the client, and a test looks for other senders.
-- A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. PgBouncer 1.26 and Supavisor 2.10.6 did in trials, in transaction mode. Behind one that doesn't, such writes would fail.
+- Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first. All statements go through one file, and a test searches the driver's source for other senders.
+- A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. PgBouncer 1.26 and Supavisor 2.10.6 did in trials, in transaction mode. Behind one that doesn't, such writes would fail, and the first statement of each may have been stored.
 - The question of the `COMMIT` can be opened again if the ORM can ask the server, after a lost connection, whether its transaction was committed. PostgreSQL has a function for that, `pg_xact_status()`, but the caller needs the transaction's id beforehand.
 
 ## Alternatives considered
 
 - **Join the `COMMIT` to the last statement as well.** It saves another round trip, and makes errors say less, as described above.
-- **One statement for the whole write,** `WITH … INSERT … INSERT`. It needs one round trip and no transaction. But PostgreSQL then treats the user's tables differently: a row-level security policy that allows an item when its order is visible refuses the item, triggers run at another time, and a table with a rewrite rule (`CREATE RULE`) can refuse the statement. A contract doesn't say which databases have these.
+- **One statement for the whole write,** `WITH … INSERT … INSERT`. It needs one round trip and no transaction. But PostgreSQL then treats the user's tables differently: a row-level security policy that allows an item when its order is visible refuses the item, triggers run at another time, and a table with a rewrite rule (`CREATE RULE`) can refuse the statement. A contract doesn't list every policy, trigger and rule that a database has.
 - **Hold the `BEGIN` back for `db.transaction()` too.** Its callback would run before anybody knows whether the database can be reached.

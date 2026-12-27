@@ -133,6 +133,11 @@ export async function sendTransactionStatement(
   }
 }
 
+/** Whether something has to happen before a statement can go to the client. */
+function isInHeldStart(client: ClientBase): boolean {
+  return owedBegins.has(client) || unansweredStarts.has(client);
+}
+
 async function payOwedBegin(client: ClientBase): Promise<void> {
   if (unansweredStarts.has(client)) throw noLongerUsable();
   const owed = owedBegins.get(client);
@@ -154,7 +159,7 @@ export async function sendAlone(
   client: ClientBase,
   statement: string | QueryConfig,
 ): Promise<QueryResult> {
-  await payOwedBegin(client);
+  if (isInHeldStart(client)) await payOwedBegin(client);
   return client.query(statement);
 }
 
@@ -163,12 +168,13 @@ export async function sendCursor(
   client: ClientBase,
   cursor: Cursor<Record<string, unknown>>,
 ): Promise<{ readonly answer: unknown }> {
-  await payOwedBegin(client);
+  if (isInHeldStart(client)) await payOwedBegin(client);
   return { answer: client.query(cursor) };
 }
 
 /** Sends a statement, in one message with an owed `BEGIN` when the statement allows it. */
-export async function sendStatement(client: ClientBase, config: QueryConfig): Promise<QueryResult> {
+export function sendStatement(client: ClientBase, config: QueryConfig): Promise<QueryResult> {
+  if (!isInHeldStart(client)) return client.query(config);
   const owed = owedBegins.get(client);
   const { name, values } = config;
   // A named statement needs pg's own bookkeeping. A copy of a statement without values would run outside the transaction instead of being refused.
