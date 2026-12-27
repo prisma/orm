@@ -49,7 +49,7 @@ export function errorInitMissingFlags(options: {
     .map((flag) => {
       switch (flag) {
         case 'target':
-          return `--target <${[...TARGET_SHORT_NAMES, 'package'].join('|')}>`;
+          return `--target <${[...TARGET_SHORT_NAMES, 'package name'].join('|')}>`;
         case 'authoring':
           return '--authoring <psl|typescript>';
         case 'schema-path':

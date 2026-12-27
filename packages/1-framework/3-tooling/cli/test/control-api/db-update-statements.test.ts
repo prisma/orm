@@ -102,7 +102,7 @@ describe('executeDbUpdate with statements', () => {
           'Or, if no good copy exists, store the snapshot again from the contract the database is at: put the contract source back to the version the database is at, and emit it',
         ),
         runCommandAction(
-          'Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          'Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
           '{bin} db update --advance-ref db --dry-run',
         ),
         runCommandAction(
@@ -193,7 +193,7 @@ describe('executeDbUpdate with statements', () => {
           'Store the snapshot of the contract the database is at, then run the rename: put the contract source back to the version the database is at, and emit it',
         ),
         runCommandAction(
-          'Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          'Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
           '{bin} db update --advance-ref db --dry-run',
         ),
         runCommandAction(

@@ -270,9 +270,9 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       chooseAction(
         'Write a migration from `production` to itself that provides "backfill". `migration new` writes a migration that ends at the emitted contract, which is not `production`, so make `production` the emitted contract first. Change your contract source so it describes `production`.',
       ),
-      runCommandAction('Then run this command', '{bin} contract emit'),
+      runCommandAction('Then emit it', '{bin} contract emit'),
       runCommandAction(
-        'Then run this command',
+        'Then write the migration',
         '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name backfill',
       ),
       chooseAction('Then change your contract source back.'),
@@ -303,9 +303,9 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       chooseAction(
         'Write a migration from `production` to itself that provides "backfill". `migration new` writes a migration that ends at the emitted contract, which is not `production`, so make `production` the emitted contract first. Change your contract source so it describes `production`.',
       ),
-      runCommandAction('Then run this command', '{bin} contract emit'),
+      runCommandAction('Then emit it', '{bin} contract emit'),
       runCommandAction(
-        'Then run this command',
+        'Then write the migration',
         '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name backfill',
       ),
       chooseAction('Then change your contract source back.'),

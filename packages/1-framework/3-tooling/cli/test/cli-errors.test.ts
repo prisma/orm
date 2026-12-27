@@ -123,7 +123,6 @@ describe('errorPathUnreachable', () => {
     expect(envelope.why?.toLowerCase()).toContain('no migration edge');
     expect(envelope.why).not.toContain('migration plan');
 
-    // nextActions: the plan-then-apply sequence pointing at the now-working command.
     expect(envelope.nextActions).toEqual(
       planThenApplyActions(
         `{bin} migration plan --from ${fromHash} --to ${targetHash}`,
@@ -482,7 +481,7 @@ describe('errorContractNotInGraph', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Plan a migration to the emitted contract from the end of your migration graph',
+          label: 'Plan a migration from the end of your migration graph to the emitted contract',
           command: '{bin} migration plan --from second',
         },
       ],
@@ -512,7 +511,7 @@ describe('errorContractNotInGraph', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Plan a migration to the emitted contract from the end of your migration graph',
+          label: 'Plan a migration from the end of your migration graph to the emitted contract',
           command: `{bin} migration plan --from second --backfill User.plan --name add_plan --config ${CONFIG}`,
         },
         {
@@ -549,13 +548,13 @@ describe('errorContractNotInGraph', () => {
       {
         kind: 'run-command',
         label:
-          'If this branch builds on add_posts, one of the 2 ends of your migration graph: write a migration to the emitted contract from that end',
+          'If this branch builds on add_posts, one of the 2 ends of your migration graph, write a migration from that end to the emitted contract',
         command: '{bin} migration new --from add_posts --name backfill',
       },
       {
         kind: 'run-command',
         label:
-          'If this branch builds on add_tags, one of the 2 ends of your migration graph: write a migration to the emitted contract from that end',
+          'If this branch builds on add_tags, one of the 2 ends of your migration graph, write a migration from that end to the emitted contract',
         command: '{bin} migration new --from add_tags --name backfill',
       },
       {
@@ -579,7 +578,7 @@ describe('errorContractNotInGraph', () => {
         {
           kind: 'run-command',
           label:
-            'Plan a migration to the contract the staging ref points at from the end of your migration graph, which adds that contract to the graph',
+            'Plan a migration from the end of your migration graph to the contract the staging ref points at, which adds that contract to the graph',
           command: `{bin} migration plan --from second --to staging --name=staging --config ${CONFIG}`,
         },
         {
@@ -611,7 +610,7 @@ describe('errorContractNotInGraph', () => {
     const planWithout = [
       {
         kind: 'run-command',
-        label: 'Plan without the statements from the end of your migration graph',
+        label: 'Plan from the end of your migration graph, without the statements',
         command: '{bin} migration plan --from @empty --name add_plan',
       },
     ];
@@ -635,7 +634,7 @@ describe('errorContractNotInGraph', () => {
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
-        label: 'Plan a migration to the emitted contract from the end of your migration graph',
+        label: 'Plan a migration from the end of your migration graph to the emitted contract',
         command: '{bin} migration plan --from @empty --name add_plan',
       },
     ]);
@@ -656,7 +655,7 @@ describe('errorContractNotInGraph', () => {
       },
       {
         kind: 'run-command',
-        label: 'Or pass --from another contract a migration ends at, which this command shows',
+        label: 'Or list the contracts migrations end at, and pass --from another one of them',
         command: '{bin} migration list',
       },
     ]);
@@ -696,7 +695,7 @@ describe('errorContractNotInGraph', () => {
     expect(errorContractNotInGraph(OFF_GRAPH, 'db', named).nextActions).toEqual([
       {
         kind: 'run-command',
-        label: 'Plan a migration to the emitted contract from the end of your migration graph',
+        label: 'Plan a migration from the end of your migration graph to the emitted contract',
         command: `{bin} migration plan --from ${END}`,
       },
     ]);
@@ -712,7 +711,7 @@ describe('errorContractNotInGraph', () => {
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
-        label: 'Plan without the statements from the end of your migration graph',
+        label: 'Plan from the end of your migration graph, without the statements',
         command: '{bin} migration plan --from @empty',
       },
     ]);
@@ -766,7 +765,7 @@ describe('errorContractNotInGraph', () => {
         },
         {
           kind: 'run-command',
-          label: 'Or pass --from another contract a migration ends at, which this command shows',
+          label: 'Or list the contracts migrations end at, and pass --from another one of them',
           command: `{bin} migration list --config ${CONFIG}`,
         },
       ],
@@ -788,7 +787,7 @@ describe('errorContractNotInGraph', () => {
       },
       {
         kind: 'run-command',
-        label: 'Or pass --from another contract a migration ends at, which this command shows',
+        label: 'Or list the contracts migrations end at, and pass --from another one of them',
         command: '{bin} migration list',
       },
     ]);

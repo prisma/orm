@@ -22,7 +22,7 @@ describe('the advice of init errors', () => {
     ).toEqual([
       runCommandAction(
         'Re-run with the missing flag(s) supplied, e.g.',
-        '{bin} orm init --yes --target <postgres|mongodb|package> --authoring <psl|typescript> --schema-path <path>',
+        '{bin} orm init --yes --target <postgres|mongodb|package name> --authoring <psl|typescript> --schema-path <path>',
       ),
       runCommandAction('To see every flag, run this command', '{bin} orm init --help'),
     ]);

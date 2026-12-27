@@ -22,7 +22,7 @@ function storeOriginSnapshot(lead: string) {
       `${lead}: put the contract source back to the version the database is at, and emit it`,
     ),
     runCommandAction(
-      `Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL}. ${REF_NAME}`,
+      `Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL}. ${REF_NAME}`,
       '{bin} db update --advance-ref db --dry-run',
     ),
     runCommandAction(

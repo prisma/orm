@@ -104,11 +104,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
     });
 
     expect(error.nextActions).toEqual([
-      chooseAction(
-        'Write a migration from `production` to itself that provides "side-y". `db migrate` will run it, because every path to `production` ends there.',
-      ),
       runCommandAction(
-        'Then run this command',
+        'Write a migration from `production` to itself that provides "side-y". `db migrate` will run it, because every path to `production` ends there',
         '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name side_y',
       ),
       editFileAction(
@@ -137,9 +134,9 @@ describe('errorAppSpaceNoInvariantPath', () => {
         chooseAction(
           'Write a migration from `production` to itself that provides "side-y". `migration new` writes a migration that ends at the emitted contract, which is not `production`, so make `production` the emitted contract first. Change your contract source so it describes `production`.',
         ),
-        runCommandAction('Then run this command', '{bin} contract emit'),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         runCommandAction(
-          'Then run this command',
+          'Then write the migration',
           '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name side_y',
         ),
         chooseAction('Then change your contract source back.'),
@@ -182,11 +179,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
       },
     });
     expect(error.nextActions).toEqual([
-      chooseAction(
-        'Write a migration from "sha256:2222222222222222222222222222222222222222222222222222222222222222" to itself that provides "left-x". `db migrate` will run it, because every path to "sha256:2222222222222222222222222222222222222222222222222222222222222222" ends there.',
-      ),
       runCommandAction(
-        'Then run this command',
+        'Write a migration from "sha256:2222222222222222222222222222222222222222222222222222222222222222" to itself that provides "left-x". `db migrate` will run it, because every path to "sha256:2222222222222222222222222222222222222222222222222222222222222222" ends there',
         '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name left_x',
       ),
       editFileAction(
@@ -226,11 +220,8 @@ describe('errorAppSpaceNoInvariantPath', () => {
       missing: ['a'],
       why: `Ref \`production\` requires data changes the database's contract signature does not record: "a", "b", "c". No path from the database's contract ("${MAIN}") to \`production\` ("${BRANCH}") provides "a". Migration side provides "a", but it is not on any such path. The path \`db migrate\` takes is also missing "b". Migration left provides "b", on another path.`,
       nextActions: [
-        chooseAction(
-          'Write a migration from `production` to itself that provides "a" and "b". `db migrate` will run it, because every path to `production` ends there.',
-        ),
         runCommandAction(
-          'Then run this command',
+          'Write a migration from `production` to itself that provides "a" and "b". `db migrate` will run it, because every path to `production` ends there',
           '{bin} migration new --from sha256:2222222222222222222222222222222222222222222222222222222222222222 --name a_b',
         ),
         editFileAction(

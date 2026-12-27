@@ -636,7 +636,7 @@ export function selfDataMigrationText(
   ].join(' ');
 }
 
-/** {@link selfDataMigrationText} as next actions: one for each command or file, and one for what stands between them. */
+/** {@link selfDataMigrationText} as next actions: one for each command and each file. Sentences that belong to neither make a `user-choice`. */
 export function selfDataMigrationActions(
   invocation: CliInvocation | undefined,
   migration: SelfDataMigration,
@@ -645,7 +645,7 @@ export function selfDataMigrationActions(
   const lead = [
     `Write a migration from ${target} to itself that provides ${andList(invariants)}.`,
     ...(migration.reason === undefined ? [] : [migration.reason]),
-  ];
+  ].join(' ');
   const finish = (migrationTs: string) => [
     editFileAction(`Then, in ${migrationTs}, add ${dataTransformsText(invariants)}.`),
     runCommandAction('Then run that migration.ts', writtenMigrationRunCommand(invocation)),
@@ -654,37 +654,31 @@ export function selfDataMigrationActions(
   if (newMigration === undefined) {
     return [
       chooseAction(
-        [
-          ...lead,
-          `\`migration new\` cannot start at ${target}, because no migration starts or ends there, so write this one by hand.`,
-        ].join(' '),
+        `${lead} \`migration new\` cannot start at ${target}, because no migration starts or ends there, so write this one by hand.`,
       ),
       ...finish('its migration.ts'),
     ];
   }
-  const writeIt = runCommandAction(
-    'Then run this command',
-    cliCommand(invocation, 'migration new', [
-      '--from',
-      newMigration.from,
-      '--name',
-      dataMigrationName(invariants),
-    ]),
-  );
+  const writeIt = cliCommand(invocation, 'migration new', [
+    '--from',
+    newMigration.from,
+    '--name',
+    dataMigrationName(invariants),
+  ]);
   if (!newMigration.emitFirst) {
-    return [chooseAction(lead.join(' ')), writeIt, ...finish('the new migration.ts')];
+    return [runCommandAction(lead.replace(/\.$/, ''), writeIt), ...finish('the new migration.ts')];
   }
   const emit = cliCommand(invocation, 'contract emit');
   return [
     chooseAction(
       [
-        ...lead,
+        lead,
         `\`migration new\` writes a migration that ends at the emitted contract, which is not ${target}, so make ${target} the emitted contract first.`,
         `Change your contract source so it describes ${target}.`,
       ].join(' '),
     ),
-    runCommandAction('Then run this command', emit),
-    writeIt,
+    runCommandAction('Then emit it', emit),
+    runCommandAction('Then write the migration', writeIt),
     chooseAction('Then change your contract source back.'),
     runCommandAction(
       'Then run this command again, because `db update` and `migration plan` use the emitted contract',

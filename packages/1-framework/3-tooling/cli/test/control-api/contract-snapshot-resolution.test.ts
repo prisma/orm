@@ -203,7 +203,7 @@ describe('resolveContractRefToSnapshot', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       // errorUnexpected keeps the fixed 'Unexpected error' summary; the
-      // command-specific text lives in `why`/`fix` (same envelope db update
+      // command-specific text lives in `why` and `nextActions` (same envelope db update
       // produced before the extraction).
       const envelope = result.failure.toEnvelope();
       expect(envelope.code).toBe('CLI.UNEXPECTED');

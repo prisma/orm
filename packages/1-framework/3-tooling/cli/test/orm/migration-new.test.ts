@@ -348,7 +348,7 @@ describe('migration new', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Write a migration to the emitted contract from the end of your migration graph',
+          label: 'Write a migration from the end of your migration graph to the emitted contract',
           command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
         },
         {

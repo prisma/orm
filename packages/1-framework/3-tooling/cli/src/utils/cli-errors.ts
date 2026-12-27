@@ -308,7 +308,7 @@ export function errorSignRefsNotWritten(options: {
       why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
       nextActions: [
         runCommandAction(
-          'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so it writes only the refs',
+          'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so this writes only the refs',
           rerunCommand,
         ),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
@@ -679,7 +679,7 @@ function printedStarts(
   };
 }
 
-/** What to do about a new migration that cannot start at a contract outside the graph, and a further cause for the error's `why`. */
+/** The advice when a new migration was to start at a contract that is not in the migration graph. `cause` is a sentence to add to the error's `why`. */
 interface OutsideGraphAdvice {
   readonly cause?: string;
   readonly nextActions: readonly NextAction[];
@@ -703,25 +703,30 @@ function noPlanAdvice(
   }
   return {
     cause: lead,
-    nextActions: endActions(without.starts, 'Plan without the statements'),
+    nextActions: endActions(without.starts, (from) => `Plan ${from}, without the statements`),
   };
 }
 
-/** The plans from the ends of the migration graph: the only one, or a choice by the end this branch builds on. `effect` ends each label. */
+/**
+ * One action for each end of the migration graph, with the command that starts there. When there are
+ * several, each label names its end, so the user can pick the one their git branch builds on.
+ * `labelFrom` gets the words for the end, such as "from that end".
+ */
 function endActions(
   starts: readonly PrintedStart[],
-  label: string,
-  effect = '',
+  labelFrom: (from: string) => string,
 ): readonly NextAction[] {
   const [only] = starts;
-  return starts.length === 1 && only !== undefined
-    ? [runCommandAction(`${label} from the end of your migration graph${effect}`, only.command)]
-    : starts.map(({ end, command }) =>
-        runCommandAction(
-          `If this branch builds on ${end}, one of the ${starts.length} ends of your migration graph: ${label.charAt(0).toLowerCase()}${label.slice(1)} from that end${effect}`,
-          command,
-        ),
-      );
+  if (starts.length === 1 && only !== undefined) {
+    return [runCommandAction(labelFrom('from the end of your migration graph'), only.command)];
+  }
+  const label = labelFrom('from that end');
+  return starts.map(({ end, command }) =>
+    runCommandAction(
+      `If this branch builds on ${end}, one of the ${starts.length} ends of your migration graph, ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+      command,
+    ),
+  );
 }
 
 /**
@@ -757,7 +762,7 @@ function dbRefNotInGraphAdvice(
   const updateAfter = space.emittedHash !== hash;
   return {
     nextActions: [
-      ...endActions(starts, `${verb} a migration to the emitted contract`),
+      ...endActions(starts, (from) => `${verb} a migration ${from} to the emitted contract`),
       ...(updateAfter
         ? [
             runCommandAction(
@@ -833,8 +838,8 @@ function refNotInGraphAdvice(
     nextActions: [
       ...endActions(
         starts,
-        `Plan a migration to the contract the ${refName} ref points at`,
-        ', which adds that contract to the graph',
+        (from) =>
+          `Plan a migration ${from} to the contract the ${refName} ref points at, which adds that contract to the graph`,
       ),
       runCommandAction('Then run the command again', again),
     ],
@@ -862,7 +867,7 @@ function contractNotInGraphAdvice(
         runCommandAction(index === 0 ? `Plan from ${end}` : `Or plan from ${end}`, command),
       ),
       runCommandAction(
-        'Or pass --from another contract a migration ends at, which this command shows',
+        'Or list the contracts migrations end at, and pass --from another one of them',
         cliCommand(invocation, 'migration list'),
       ),
     ],
@@ -1316,7 +1321,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   ];
 }
 
-/** {@link storeOriginSnapshotSteps} as next actions, each step its own. `lead` opens the first one and says what the steps are for. */
+/** {@link storeOriginSnapshotSteps} as next actions, one for each command. `lead` opens the first one and says what the steps are for. */
 function storeOriginSnapshotActions(
   invocation: CliInvocation | undefined,
   lead: string,
@@ -1326,7 +1331,7 @@ function storeOriginSnapshotActions(
       `${lead}: put the contract source back to the version the database is at, and emit it`,
     ),
     runCommandAction(
-      `Check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}`,
+      `Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}`,
       cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
     ),
     runCommandAction(

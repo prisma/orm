@@ -416,7 +416,7 @@ describe('resolveFromForPlan', () => {
       );
       expect(result.failure.nextActions).toEqual([
         runCommandAction(
-          'Plan a migration to the contract the staging ref points at from the end of your migration graph, which adds that contract to the graph',
+          'Plan a migration from the end of your migration graph to the contract the staging ref points at, which adds that contract to the graph',
           '{bin} migration plan --from m1 --to staging --name=staging',
         ),
         runCommandAction('Then run the command again', '{bin} migration plan --from staging'),
