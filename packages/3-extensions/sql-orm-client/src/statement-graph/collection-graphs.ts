@@ -25,11 +25,11 @@ import {
 } from '../collection-contract';
 import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
 import { requireVariantTable } from '../collection-tables';
+import { projectTableColumn } from '../column-projection';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import {
   countMutationWhere,
   type InsertConflictSkip,
-  projectTableColumn,
   projectTableColumns,
   returningProjection,
   updateAssignments,

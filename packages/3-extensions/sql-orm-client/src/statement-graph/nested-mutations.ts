@@ -37,12 +37,12 @@ import {
   requireVariantTable,
   variantColumnLabel,
 } from '../collection-tables';
+import { projectTableColumn } from '../column-projection';
 import { shorthandToWhereExpr } from '../filters';
 import {
   countMutationWhere,
   type InsertConflict,
   type InsertConflictSkip,
-  projectTableColumn,
   projectTableColumns,
   type VariantGuard,
 } from '../mutation-statements';
