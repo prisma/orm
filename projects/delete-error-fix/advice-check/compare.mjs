@@ -97,8 +97,12 @@ function checkCopies(old, current, result) {
   const copiesFix = ({ texts }) => texts.some(isCopy);
   const functions = Map.groupBy(old.fixes.filter(copiesFix), ({ where }) => where[0]);
   for (const [key, copies] of functions) {
-    const errorsOf = (entries) =>
-      new Set(entries.filter(({ where }) => where[0] === key).map(({ raisedAt }) => raisedAt));
+    // A function that has no advice of its own any more can have handed it to a helper.
+    const itself = ({ where }) => where[0] === key;
+    const isThere = [...current.fixes, ...current.nextActions, ...current.spreads].some(itself)
+      ? itself
+      : ({ where }) => where.includes(key);
+    const errorsOf = (entries) => new Set(entries.filter(isThere).map(({ raisedAt }) => raisedAt));
     const passed = errorsOf(old.nextActions.filter(passesOn));
     const passing = errorsOf([...current.nextActions.filter(passesOn), ...current.spreads]);
     const copied = errorsOf(copies);

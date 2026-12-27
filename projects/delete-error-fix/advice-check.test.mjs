@@ -353,6 +353,23 @@ describe('two errors that are copied in one function', () => {
     assert.equal(problems(copies(fix, fix), copies('cause: error', actions)).length, 1);
   });
 
+  it('may get their advice through a helper', () => {
+    const direct = `export function errorOne(options: Options) {
+      return structuredError('A.B', 'One', { fix: options.fix ?? 'Check the file path.' });
+    }`;
+    const helper = (advice) => `
+      function adviceOr(given: Options, own: string) { return ${advice}; }
+      export function errorOne(options: Options) {
+        return structuredError('A.B', 'One', { ...adviceOr(options, 'Check the file path.') });
+      }`;
+    assert.deepEqual(check(direct, helper('{ fix: given.fix ?? own }')).problems, []);
+    assert.equal(
+      check(direct, helper("{ nextActions: [{ kind: 'user-choice', label: own }] }")).problems
+        .length,
+      1,
+    );
+  });
+
   it('may be converted one after the other', () => {
     assert.deepEqual(check(copies(fix, fix), copies(actions, fix)).problems, []);
   });
