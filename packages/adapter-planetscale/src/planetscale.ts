@@ -138,19 +138,19 @@ function parseErrorMessage(error: string): ParsedDatabaseError | undefined {
   }
 }
 
-class PlanetScaleTransaction extends PlanetScaleQueryable<planetScale.Transaction> implements Transaction {
+class PlanetScaleTransaction extends PlanetScaleQueryable<planetScale.Connection> implements Transaction {
   // The PlanetScale connection objects are not meant to be used concurrently,
   // so we override the `performIO` method to synchronize access to it with a mutex.
   // See: https://github.com/mattrobenolt/ps-http-sim/issues/7
   #mutex = new Mutex()
 
   constructor(
-    tx: planetScale.Transaction,
+    conn: planetScale.Connection,
     readonly options: TransactionOptions,
     private txDeferred: Deferred<void>,
     private txResultPromise: Promise<void>,
   ) {
-    super(tx)
+    super(conn)
   }
 
   async performIO(query: SqlQuery): Promise<planetScale.ExecutedQuery> {
@@ -225,25 +225,28 @@ export class PrismaPlanetScaleAdapter extends PlanetScaleQueryable<planetScale.C
   }
 
   async startTransactionInner(conn: planetScale.Connection, options: TransactionOptions): Promise<Transaction> {
-    return new Promise<Transaction>((resolve, _reject) => {
-      const txResultPromise = conn
-        .transaction(async (tx) => {
-          const [txDeferred, deferredPromise] = createDeferred<void>()
-          const txWrapper = new PlanetScaleTransaction(tx, options, txDeferred, txResultPromise)
+    // `conn.transaction()` would send BEGIN on a new connection, and so in a new session,
+    // where the `SET TRANSACTION` sent by `startTransaction` does not apply
+    // (https://github.com/prisma/orm/issues/30622). The transaction is run on `conn` itself,
+    // with the same statements `conn.transaction()` sends.
+    await conn.execute('BEGIN').catch((error: Error) => onError(error))
 
-          resolve(txWrapper)
-          return deferredPromise
-        })
-        .catch((error) => {
-          // Rollback error is ignored (so that tx.rollback() won't crash)
-          // any other error is legit and is re-thrown
-          if (!(error instanceof RollbackError)) {
-            throw error
-          }
+    const [txDeferred, deferredPromise] = createDeferred<void>()
+    const txResultPromise = deferredPromise
+      .then(async () => {
+        await conn.execute('COMMIT')
+      })
+      .catch(async (error) => {
+        await conn.execute('ROLLBACK')
 
-          return undefined
-        })
-    })
+        // Rollback error is ignored (so that tx.rollback() won't crash)
+        // any other error is legit and is re-thrown
+        if (!(error instanceof RollbackError)) {
+          throw error
+        }
+      })
+
+    return new PlanetScaleTransaction(conn, options, txDeferred, txResultPromise)
   }
 
   async dispose(): Promise<void> {}
