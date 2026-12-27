@@ -1,6 +1,6 @@
 {
   "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "2ec9f96247709d5f209af36ba9da6b14a41cb86a",
+  "after": "d2d6c0d4d81cc8b62f4130a29a2fd905cbf11593",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -115,7 +115,7 @@
       "sentence": "Pass --from a contract a migration ends at, such as …",
       "now": [
         "Plan from",
-        "Or list the contracts migrations end at, and pass --from another one of them"
+        "Or list the contracts that migrations end at, and pass another one of them as --from"
       ],
       "reason": "one action for each example, and one for the others"
     },
