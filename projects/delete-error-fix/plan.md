@@ -56,16 +56,16 @@ Slices 2 to 5 touch different packages, so they are built two at a time. Each st
 - **Acceptance:** the spec's acceptance criteria that don't concern the hosted page. The chosen design for extensions that are already published is built, with a test that calls the published functions as an extension released with 8.0.1 does.
 - **If an old `fix` is translated,** each of the eight published ways to raise an error reads its actions through one internal function in `@internal/utils`, `nextActionsOf(options)`. Only that function knows the word `fix`, so version 9 deletes one branch. A translated `fix` replaces the advice that a factory has of its own, as `fix` does today. If it is ignored, all eight read `options.nextActions`.
 - **The pull request says** which published ways to raise an error accept an old `fix`, and until when, and why the removal is a bug fix. It holds the final text for the release notes, and names the change in ADR 239 that keeps `nextActions` optional on a raised error in version 8.
+- **`unboundMisplacement`** in `postgres-extension-schema-node.ts` has a property `fix` that isn't part of an error. It gets another name, so that `--final` finds nothing.
 - **Contents:** the types and options, the code that still shows `fix`, the records in `api-breaks.json`, the instructions for extension authors, the final instructions for applications, ADR 239 and the other docs in the spec. New errors that arrived with `fix` from other pull requests are converted here.
 - **Validation:** the script with `--final`, `pnpm build`, and CI's API compatibility job. The pull request links the passing run and the list that the reviewer read of each earlier slice.
 
 ### Slice 7: advice that was wrong before
 
-The conversions move text and don't judge it. What they find wrong on the way is corrected here, in one pull request after slice 6, with a test for each. So far:
+The conversions move text and don't judge it. What they find wrong on the way is corrected here, in one pull request after slice 6, with a test for each. The exception is a wrong text that the conversion would turn into a `run-command`, because a program may run it: that is corrected with its conversion. Slice 2 does so for the errors that advise emitting a migration again.
 
-- `MIGRATION.HASH_MISMATCH`, `MIGRATION.INVALID_JSON`, `MIGRATION.INVALID_MANIFEST`, `MIGRATION.PROVIDED_INVARIANTS_MISMATCH` and `MIGRATION.FILE_MISSING` for a missing `migration.json` or `ops.json` advise emitting the migration again. They have to say that this is only right if no database has applied it, because it can change the migration's hash.
-- `MIGRATION.INVALID_JSON` for a `migration.json` advises a command that reads the broken file first and fails the same way. The file has to be deleted before.
-- `MIGRATION.CONTRACT_DESERIALIZATION_FAILED` advises running `migration.ts` in a folder that has none, when the file is a snapshot.
+- `CONTRACT.SIGNATURE_ROW_CORRUPT` in the SQL family's `verify.ts` advises `db sign`, which fails the same way until the row is deleted. Users see this text only where a log prints the `cause`.
+- `MIGRATION.INVALID_OPERATION_ENTRY` advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
 
 ## After slice 7
 
@@ -80,5 +80,5 @@ The conversions move text and don't judge it. What they find wrong on the way is
 | --- | --- |
 | 1 | done |
 | 2 | in progress |
-| 3, 4 | in progress |
-| 5 to 7 | not started |
+| 3 to 5 | in progress |
+| 6, 7 | not started |
