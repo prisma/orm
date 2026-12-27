@@ -553,7 +553,7 @@ describe('db init', () => {
           {
             kind: 'run-command',
             label:
-              'Apply the change with db update, which also applies widening and destructive changes once you answer what each operation that would lose data means, with --delete or --rename',
+              'Apply the change with db update, which also applies widening and destructive changes; unless the database permits data loss, it first asks what each operation that would lose data means, and you answer with --delete or --rename',
             command: 'prisma-test db update',
           },
         ],
