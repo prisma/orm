@@ -221,6 +221,6 @@ describe('the db migrate advice for rows a required field has no value for', () 
         },
         FROM_PROJECT,
       ).fix,
-    ).toBe('Resolve the cause the failure names, then run `{bin} db migrate`.');
+    ).toBe('Do what the message says, or fix what it names, then run `{bin} db migrate`.');
   });
 });
