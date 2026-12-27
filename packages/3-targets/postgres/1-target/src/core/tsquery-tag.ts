@@ -1,3 +1,4 @@
+import { templatePartText } from '@internal/sql-relational-core/expression';
 import { postgresError } from './errors';
 import { languageLiteral } from './full-text-options';
 import { type TsqueryExpression, type TsqueryParserOptions, toTsquery } from './full-text-parsers';
@@ -14,8 +15,8 @@ function quotedTerm(value: string): string {
 }
 
 function literalPart(strings: TemplateStringsArray, index: number): string {
-  const part = strings[index];
-  if (part === undefined) {
+  const part = templatePartText(strings, index);
+  if (part === undefined || strings[index] === undefined) {
     throw postgresError(
       'RUNTIME.ARGUMENT_INVALID',
       `tsquery: literal part ${index} of the template has an invalid escape sequence.`,
@@ -25,7 +26,7 @@ function literalPart(strings: TemplateStringsArray, index: number): string {
         meta: {
           helper: 'tsquery',
           argument: `literal part ${index}`,
-          received: strings.raw[index],
+          received: strings.raw?.[index],
         },
       },
     );
@@ -50,7 +51,7 @@ function isTemplate(
  * Builds a `tsquery` from `to_tsquery` syntax the application writes, with values such as user input
  * interpolated safely: `` tsquery`${term}:*` `` for a typeahead prefix match.
  *
- * The literal parts are trusted `tsquery` syntax and are used as written. Each interpolated value
+ * The literal parts are trusted `tsquery` syntax and are used as written, `\:` and `\&` included. Each interpolated value
  * becomes exactly one quoted term, so it cannot add operators or break the syntax, whatever it
  * contains; an empty value adds no words, like a stop word. The whole text is one bound parameter,
  * parsed by Postgres `to_tsquery`, which lowercases and stems every word.
