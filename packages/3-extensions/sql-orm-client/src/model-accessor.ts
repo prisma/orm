@@ -133,8 +133,61 @@ export function createModelCallbackTools<
   variantValue: VariantValue,
   place: CallPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
-  const [, addressed] = addressedModel(context.contract, namespaceId, modelName, variantValue);
   const ownTable = variantValue === undefined ? undefined : variants.get(variantValue);
+  const tables = ownTable === undefined ? [root] : [root, ownTable];
+  const key = sharedToolsKey([namespaceId, modelName, variantValue], tables, place);
+  const make = () =>
+    makeModelCallbackTools<TContract, ModelName, NsId, VariantValue>(
+      context,
+      [namespaceId, modelName, variantValue],
+      root,
+      ownTable,
+      place,
+    );
+  if (key === undefined) return make();
+  let byKey = sharedTools.get(context);
+  if (byKey === undefined) {
+    byKey = new Map();
+    sharedTools.set(context, byKey);
+  }
+  let tools = byKey.get(key);
+  if (tools === undefined) {
+    tools = make();
+    byKey.set(key, tools);
+  }
+  return blindCast<
+    ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
+    'the key names the model and variant the tools were made for'
+  >(tools);
+}
+
+/** The tools of each client's models, by what they depend on. They are frozen, and a query makes them for every callback it has. */
+const sharedTools = new WeakMap<ExecutionContext, Map<string, unknown>>();
+
+/** What tells the tools of one callback from those of another. `undefined` when that is more than a few names: inside a relation filter, whose path can be anything, and for a table that goes by another name. */
+function sharedToolsKey(
+  model: readonly (string | undefined)[],
+  tables: readonly AliasedTable[],
+  { method, oneRow, nestedWrite, relation, relationPath }: CallPlace,
+): string | undefined {
+  if (relation !== undefined || relationPath !== undefined) return undefined;
+  if (tables.some(({ alias, storage }) => alias !== storage.tableName)) return undefined;
+  return JSON.stringify([...model, method, oneRow, nestedWrite]);
+}
+
+function makeModelCallbackTools<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+  VariantValue extends string | undefined,
+>(
+  context: ExecutionContext<TContract>,
+  [namespaceId, modelName, variantValue]: readonly [NsId, ModelName, VariantValue],
+  root: AliasedTable,
+  ownTable: AliasedTable | undefined,
+  place: CallPlace,
+): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
+  const [, addressed] = addressedModel(context.contract, namespaceId, modelName, variantValue);
   return createCallbackTools<TContract, ModelName, NsId, VariantValue>(
     context,
     () => {
