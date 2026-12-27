@@ -114,6 +114,58 @@ describe('Graph', () => {
     });
   });
 
+  describe('a write that is the first step', () => {
+    const inTurn = (add: (graph: Graph) => NodeId) => {
+      const graph = newGraph();
+      const id = add(graph);
+      graph.setResult(id);
+      return { graph, id, lone: graph.loneResult };
+    };
+    const alone = (node: StatementNode) =>
+      inTurn((graph) => graph.addLone(node) ?? graph.add(node, {}));
+    const linked = (node: StatementNode) =>
+      inTurn((graph) => graph.add(node, { state: graph.stateEdgesFor(node) }));
+
+    it.each([
+      ['an insert', () => new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)],
+      ['an update', () => updateUsers({ email: 'a' })],
+      ['a delete, which also changes the rows that refer to its own', () => deleteUsers()],
+    ])('has the same place and states as one that was linked at once: %s', (_name, node) => {
+      const [first, second] = [alone(node()), linked(node())];
+
+      expect(first.lone).toBe(first.id);
+      expect(second.lone).toBeUndefined();
+      expect(first.id).toBe(second.id);
+      expect(printGraph(first.graph, { state: true })).toBe(
+        printGraph(second.graph, { state: true }),
+      );
+      expect(first.graph.loneResult).toBeUndefined();
+    });
+
+    it('is linked with the step that follows it', () => {
+      const steps = [
+        alone(new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)),
+        linked(new Insert([insertInto('users', [{ email: 'a' }])], insertOwner)),
+      ].map(({ graph, id }) => {
+        const find = findUsers();
+        graph.add(find, {
+          filter: [new FilterData(id, columnMappings('users', 'users', [['id', 'id']]))],
+          state: graph.stateEdgesFor(find),
+        });
+        return printGraph(graph, { state: true });
+      });
+
+      expect(steps[0]).toBe(steps[1]);
+    });
+
+    it('is not alone when a step came before', () => {
+      const graph = newGraph();
+      graph.add(findUsers(), {});
+
+      expect(graph.addLone(updateUsers({ email: 'a' }))).toBeUndefined();
+    });
+  });
+
   describe('add with inputs', () => {
     it('adds the node with each edge in its slot, and the source lists the node as its reader', () => {
       const graph = newGraph();

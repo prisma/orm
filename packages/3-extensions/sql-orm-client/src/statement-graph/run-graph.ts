@@ -43,6 +43,11 @@ export function queryGraph<Row>(
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions,
 ): AsyncIterableResult<Row> {
+  const lone = loneStatement(graph);
+  if (lone !== undefined) {
+    returnCallerColumns(graph, callerRows);
+    return shapeRows<Row>(graph, lone, runLone(graph, lone, ctx), callerRows);
+  }
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
   const [only] = statementNodes(graph);
@@ -55,6 +60,30 @@ export function queryGraph<Row>(
     return shapeRows<Row>(graph, id, storageRows, callerRows);
   }
   return rowsReadBy(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
+}
+
+/** The step to run when a call is a single statement that nothing else takes part in. */
+function loneStatement(graph: Graph): NodeId | undefined {
+  const id = graph.loneResult;
+  const node = id === undefined ? undefined : graph.nodeAt(id);
+  return node instanceof StatementNode && node.statements.length === 1 ? id : undefined;
+}
+
+const nothingTaken: OutputsOf<Slots> = Object.freeze({
+  payload: null,
+  filter: null,
+  link: null,
+  state: null,
+  requires: null,
+});
+
+function runLone(graph: Graph, id: NodeId, ctx: Context): AsyncIterableResult<StorageRow> {
+  return rowsOnFirstRead(() => {
+    const node = graph.nodeAt(id);
+    if (node === undefined) throw new InvariantError('A lone statement stays in its graph');
+    node.checkIfCanRun(graph, id, ctx.context);
+    return rowStream(node.execute(nothingTaken, runOn(ctx, ctx.runtime)));
+  });
 }
 
 export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlStatementStats> {
