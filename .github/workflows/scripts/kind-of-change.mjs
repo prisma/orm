@@ -47,7 +47,7 @@ export const KINDS = [
   {
     label: 'Breaking change',
     detail:
-      'breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), or changes or removes behaviour the reference documentation describes, and is not an improved error, a security fix or dropped support. Allowed only in a new major version, or to something below GA.',
+      'breaks the structure of errors (their codes, fields, payload, JSON envelope or exit codes), even while improving an error; or changes or removes behaviour the reference documentation describes, and is not an improved error, a security fix or dropped support. Allowed only in a new major version, or to something below GA.',
   },
 ];
 

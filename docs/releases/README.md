@@ -54,7 +54,7 @@ Every definition below turns on the **reference documentation**: the precise des
 | Change to undocumented detail | Changes to undocumented detail | Detail the reference documentation does not describe changes: the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, timing. Or an error or warning improves in what it says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes that; if the old one was a mistake, it is a bug fix |
 | Security fix | Security fixes | It fixes a vulnerability, even when the fix changes behaviour the reference documentation describes |
 | Dropped support | Dropped support | It stops supporting a version of Node.js, TypeScript, a database or a driver whose maker has ended support for it |
-| Breaking change | Breaking changes | It breaks the structure of errors, or changes or removes behaviour the reference documentation describes, and is not an improved error, a security fix or dropped support. Allowed only in a new major version, or to something below GA |
+| Breaking change | Breaking changes | It breaks the structure of errors, even while improving an error; or it changes or removes behaviour the reference documentation describes, and is not an improved error, a security fix or dropped support. Allowed only in a new major version, or to something below GA |
 
 Also tick **Rejects input that an earlier release accepted** when config, schema, CLI arguments or query input that worked before now fails. It is ticked in addition to a kind, never instead of one.
 
