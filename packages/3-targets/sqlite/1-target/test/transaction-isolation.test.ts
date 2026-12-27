@@ -21,7 +21,7 @@ describe('SQLite isolation validation', () => {
       expect.objectContaining({
         code: 'RUNTIME.ARGUMENT_INVALID',
         why: expect.any(String),
-        fix: expect.any(String),
+        nextActions: [{ kind: 'user-choice', label: 'Use Serializable for SQLite transactions.' }],
         meta: { argument: 'isolationLevel', received: value },
       }),
     );

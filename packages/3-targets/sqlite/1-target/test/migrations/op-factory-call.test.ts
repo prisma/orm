@@ -836,7 +836,13 @@ describe('RecreateTableCall copy expressions', () => {
   it('advises parentheses when a copy expression is refused', () => {
     expect(() => rebuild({ age: { kind: 'sql', sql: '"age" FROM "user"' } })).toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining('wrap it in parentheses'),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Write copyExpressions.age as one SQL expression over the old table\'s columns, such as CAST("age" AS INTEGER). If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.',
+          },
+        ],
       }),
     );
   });
