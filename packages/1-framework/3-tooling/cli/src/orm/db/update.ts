@@ -321,8 +321,10 @@ export function createDbUpdateCommand(
         'Before it applies an operation that would lose data, it asks what the\n' +
         'operation means: --rename keeps the data under a new name, --delete lets it\n' +
         "go. Before it changes who can read or write a model's data, it asks for\n" +
-        '--allow. Where nobody can answer, it refuses and lists every question. Use\n' +
-        '--dry-run to see the operations and the questions without applying anything.\n' +
+        '--allow. It asks about neither where the data protection policy of the\n' +
+        'database permits it, and applies the change. Where nobody can answer, it\n' +
+        'refuses and lists every question. Use --dry-run to see the operations and\n' +
+        'the questions without applying anything.\n' +
         REF_ADVANCEMENT_HELP,
       examples: [
         'db update',

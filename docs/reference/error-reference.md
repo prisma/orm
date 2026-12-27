@@ -3052,7 +3052,7 @@ A diagnostic in `db sign`, one per refused extension space: the space's head ref
 
 ### MIGRATION.SNAPSHOT_MISSING
 
-A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node, or an explicit `--from <hash>` was given on an empty migration graph and names no ref. Payload: `ref` (`{ name }`) in the first case, `storageHash` in the second. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
+A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node, or an explicit `--from <hash>` was given on an empty migration graph and names no ref. In the second case the next actions are the ways to get the contract: name a ref, restore the migrations that record it, or record it with `db sign --advance-ref` while the database is at it; for an empty database, plan from `@empty`. `db update` is none of them, because it adds no migration to the graph. Payload: `ref` (`{ name }`) in the first case, `storageHash` in the second. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
 
 ### MIGRATION.SNAPSHOT_UNRECORDED
 

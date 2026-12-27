@@ -199,7 +199,7 @@ describe('errorStatementNeedsMigrationFile', () => {
       runCommandAction('Then run the migration.ts that plan writes', runWritten),
       runCommandAction('Then run this command', apply),
       chooseAction(
-        'Or run db update without these statements; it then asks before it loses any data',
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
       ),
     ];
   }
@@ -248,7 +248,8 @@ describe('errorStatementNeedsMigrationFile', () => {
       },
       {
         kind: 'user-choice',
-        label: 'Or run db update without these statements; it then asks before it loses any data',
+        label:
+          'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
       },
     ]);
   });
@@ -278,7 +279,7 @@ describe('errorStatementNeedsMigrationFile', () => {
       ['run-command', 'Then apply the migrations on disk'],
       [
         'user-choice',
-        'Or run db update without these statements; it then asks before it loses any data',
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
       ],
     ]);
   });
@@ -308,7 +309,8 @@ describe('errorStatementNeedsMigrationFile', () => {
         },
         {
           kind: 'user-choice',
-          label: 'Or run db update without these statements; it then asks before it loses any data',
+          label:
+            'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
         },
       ],
     });
@@ -344,7 +346,7 @@ describe('errorStatementNeedsMigrationFile', () => {
         `{bin} db migrate --to ${B}`,
       ),
       chooseAction(
-        'Or run db update without these statements; it then asks before it loses any data',
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
       ),
     ]);
   });
@@ -409,7 +411,7 @@ describe('errorStatementNeedsMigrationFile', () => {
       why: `--convert of a field asks for a migration file with a slot for the code that converts its values, and db update has no migration file to fill: it applies its plan directly. No migration can be planned for them either. ${NOT_RECORDED.kind === 'none' ? NOT_RECORDED.reason : ''}.`,
       nextActions: [
         chooseAction(
-          'Run db update without these statements; it then asks before it loses any data',
+          'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
         ),
       ],
       commands: [],

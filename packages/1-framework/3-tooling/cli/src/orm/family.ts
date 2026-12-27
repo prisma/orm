@@ -227,7 +227,7 @@ const redirects: readonly RedirectSpec[] = [
     replacement: CHANGES_DATABASE.update,
     help: 'db update',
     reason:
-      '`db update` changes the database to match the contract directly, without migration files, and asks before any change that would lose data. On a new database, `db init` creates what the contract declares and never removes or changes anything already there. Both read the contract files `contract emit` writes, so run `contract emit` after changing the schema.',
+      '`db update` changes the database to match the contract directly, without migration files, and asks before any change that would lose data unless the database permits it. On a new database, `db init` creates what the contract declares and never removes or changes anything already there. Both read the contract files `contract emit` writes, so run `contract emit` after changing the schema.',
   }),
   v7Command('db seed', {
     docsUrl: CLI_DOCS_URL,

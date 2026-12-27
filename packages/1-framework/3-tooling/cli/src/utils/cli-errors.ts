@@ -308,7 +308,7 @@ export function errorSignRefsNotWritten(options: {
       why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
       nextActions: [
         runCommandAction(
-          'Fix what stopped the write, then sign again to write the refs that were not written; the signatures already hold the contracts, so this writes only the refs',
+          'Fix what stopped the write, then sign again to write the refs that were not written; this leaves the signatures already written as they are, and also signs a space that was not signed and can be now',
           rerunCommand,
         ),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
@@ -902,7 +902,15 @@ export function errorSnapshotMissing(
       ]
     : [
         chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),
-        runCommandAction('Or populate the graph first', cliCommand(invocation, 'db update')),
+        chooseAction(
+          'Or, if the migrations that record this contract are in version control, restore them under migrations/ and plan again',
+        ),
+        chooseAction(
+          `Or, if the database is at this contract and its change policy permits reconcile, record the contract under a ref: put the contract source back to this version; then run \`${cliCommand(invocation, 'contract emit')}\`; then run \`${cliCommand(invocation, 'db sign', ['--advance-ref', 'db'])}\`; then put the new contract source back; then run \`${cliCommand(invocation, 'contract emit')}\` again; then plan with \`${planFromCommand(invocation, 'db')}\`. \`db\` is the ref for your development database, so for any other database give a ref name that no ref in your migrations uses yet in both commands`,
+        ),
+        chooseAction(
+          `Or, for an empty database, plan from the empty contract with \`${planFromCommand(invocation, '@empty')}\``,
+        ),
       ];
   return new ActionableCliError(
     'MIGRATION.SNAPSHOT_MISSING',
@@ -1045,7 +1053,7 @@ export function errorConvertAndDelete(field: string): ActionableCliError {
 }
 
 const OR_WITHOUT_THESE_STATEMENTS = chooseAction(
-  'Or run db update without these statements; it then asks before it loses any data',
+  'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
 );
 
 const MIGRATION_PLAN_VERBS: readonly string[] = ['rename', 'delete', 'convert', 'backfill'];
@@ -1130,7 +1138,7 @@ export function errorStatementNeedsMigrationFile(
         why: `${why} No migration can be planned for them either. ${plan.reason}.`,
         nextActions: [
           chooseAction(
-            'Run db update without these statements; it then asks before it loses any data',
+            'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           ),
         ],
         meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },

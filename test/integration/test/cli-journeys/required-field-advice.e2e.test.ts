@@ -311,7 +311,8 @@ withTempDir(({ createTempDir }) => {
         expect(engineError(refused)?.nextActions).toEqual([
           {
             kind: 'user-choice',
-            label: 'Run db update without these statements; it then asks before it loses any data',
+            label:
+              'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           },
         ]);
         expect(JSON.stringify(engineError(refused)?.nextActions)).not.toContain('"command"');

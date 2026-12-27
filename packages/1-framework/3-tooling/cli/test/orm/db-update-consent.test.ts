@@ -438,7 +438,7 @@ describe('db update questions', () => {
           {
             kind: 'user-choice',
             label:
-              'Or run db update without these statements; it then asks before it loses any data',
+              'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           },
         ],
         meta: { statements: [{ verb: 'backfill', text: 'User.email' }] },
@@ -573,7 +573,8 @@ describe('db update questions', () => {
         nextActions: [
           {
             kind: 'user-choice',
-            label: 'Run db update without these statements; it then asks before it loses any data',
+            label:
+              'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           },
         ],
       },
@@ -595,7 +596,8 @@ describe('db update questions', () => {
         nextActions: [
           {
             kind: 'user-choice',
-            label: 'Run db update without these statements; it then asks before it loses any data',
+            label:
+              'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           },
         ],
       },
