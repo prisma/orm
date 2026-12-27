@@ -110,7 +110,6 @@ describe('readFormatVersion', () => {
     };
     const preReleaseWroteIt = 'A pre-release of Prisma 8 wrote this file.';
     const noReleaseWroteIt = 'No release of Prisma wrote this file.';
-    const noReleaseWroteContract = `${noReleaseWroteIt} A contract snapshot in the migrations folder cannot be emitted again.`;
     const upgradeAdvice = {
       nextActions: [
         {
@@ -126,7 +125,7 @@ describe('readFormatVersion', () => {
         {
           kind: 'open-url',
           label:
-            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, a step that a contract that 8.0.0-rc.25 or an earlier release wrote also needs',
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, which is also needed when 8.0.0-rc.25 or an earlier release wrote the contract',
           url: UPGRADE_GUIDES_URL,
         },
       ],
@@ -136,7 +135,8 @@ describe('readFormatVersion', () => {
         { kind: 'user-choice', label: 'Restore the file from version control' },
         {
           kind: 'run-command',
-          label: 'Or, if it is the emitted contract.json, emit the contract again',
+          label:
+            'Or, if it is the emitted contract.json and not a contract snapshot in the migrations folder, which cannot be emitted again, emit the contract again',
           command: '{bin} contract emit',
         },
       ],
@@ -190,7 +190,7 @@ describe('readFormatVersion', () => {
       expect(read({ target: 'postgres' })).toMatchObject({
         ...missing,
         ...emitAdvice,
-        why: `It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract. ${noReleaseWroteContract}`,
+        why: `It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract. ${noReleaseWroteIt}`,
       });
     });
 
@@ -208,7 +208,7 @@ describe('readFormatVersion', () => {
         expect(read({ ...version, target: 'postgres' })).toMatchObject({
           ...missing,
           ...emitAdvice,
-          why: `It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion". ${noReleaseWroteContract}`,
+          why: `It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion". ${noReleaseWroteIt}`,
         });
       },
     );
@@ -298,7 +298,7 @@ describe('readFormatVersion', () => {
           ...missing,
           message: 'The contract file "/p/contract.json" has a format version that is not valid',
           ...emitAdvice,
-          why: `Its "formatVersion" is ${JSON.stringify(value)}, which is not a positive integer. ${noReleaseWroteContract}`,
+          why: `Its "formatVersion" is ${JSON.stringify(value)}, which is not a positive integer. ${noReleaseWroteIt}`,
         });
       },
     );
@@ -308,7 +308,7 @@ describe('readFormatVersion', () => {
         ...missing,
         message: 'The contract file "/p/contract.json" is not a JSON object',
         ...emitAdvice,
-        why: `Every file of this kind that Prisma writes is a JSON object with its format version in it. ${noReleaseWroteContract}`,
+        why: `Every file of this kind that Prisma writes is a JSON object with its format version in it. ${noReleaseWroteIt}`,
       });
     });
 

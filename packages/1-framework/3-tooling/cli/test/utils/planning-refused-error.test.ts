@@ -85,6 +85,30 @@ describe('a planning refusal that can be written by hand', () => {
     ]);
   });
 
+  it('gives the general advice as an alternative after the plan when no conflict has advice of its own', () => {
+    const { why: _, ...unadvised } = conflict;
+    const { nextActions } = planningRefusedError([unadvised], {
+      invocation: PROJECT,
+      migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+      statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
+      resolved: [active],
+      targetId: 'postgres',
+    });
+
+    expect(nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: expect.stringContaining('To write the rewrites by hand, plan the change without'),
+      },
+      {
+        kind: 'run-command',
+        label: 'Or inspect conflicts',
+        command: '{bin} db verify --schema-only',
+      },
+      { kind: 'user-choice', label: 'Or ensure the database is empty' },
+    ]);
+  });
+
   it('is the plain planning failure when no conflict can be written by hand', () => {
     const { leaveOut: _, ...plain } = conflict;
     expect(

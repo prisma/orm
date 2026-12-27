@@ -215,8 +215,11 @@ export function errorSpaceHeadRefMissing(spaceId: string): MigrationToolsError {
         },
         {
           kind: 'user-choice',
-          label:
-            'In an extension package, re-run its contract-space build. Or restore refs/head.json from version control.',
+          label: 'In an extension package, re-run its contract-space build',
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or restore refs/head.json from version control.',
         },
       ],
       meta: { spaceId },
@@ -409,10 +412,13 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
       nextActions: [
         {
           kind: 'user-choice',
-          label:
-            'Either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
+          label: 'Either change the contract so from ≠ to, or add a dataTransform op.',
         },
         reemitAction(dir, 'Then re-emit the package'),
+        {
+          kind: 'user-choice',
+          label: 'Or delete the directory if the migration is unwanted.',
+        },
       ],
       meta: { dirName, storageHash: hash },
     },
@@ -1005,7 +1011,7 @@ export function errorContractSnapshotMissing(
       nextActions: [
         {
           kind: 'run-command',
-          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again and re-run the \`migration plan\` that wrote the migration ending at ${storageHash}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
+          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again, then run this command, the \`migration plan\` that wrote the migration ending at ${storageHash}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
           command: '{bin} migration plan --from <contract>',
         },
         {
@@ -1022,7 +1028,7 @@ export function errorContractSnapshotMissing(
         {
           kind: 'user-choice',
           label:
-            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of the extension can only be restored from version control',
+            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of an extension can only be restored from version control',
         },
       ],
       meta: { storageHash, expectedPath },

@@ -356,13 +356,13 @@ function missingAdvice(
           nextActions: SNAPSHOT_REMAKE_ACTIONS,
         }
       : {
-          why: `${why} No release of Prisma wrote this file.${kind === 'contract' ? ' A contract snapshot in the migrations folder cannot be emitted again.' : ''}`,
+          why: `${why} No release of Prisma wrote this file.`,
           nextActions: REMAKE_ACTIONS[kind],
         };
   }
   const scripts =
     kind === 'contract'
-      ? 'the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, a step that a contract that 8.0.0-rc.25 or an earlier release wrote also needs'
+      ? 'the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, which is also needed when 8.0.0-rc.25 or an earlier release wrote the contract'
       : 'the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version';
   return {
     why: `${why} A pre-release of Prisma 8 wrote this file.`,
@@ -413,7 +413,8 @@ const REMAKE_ACTIONS: Readonly<Record<StoredFileKind, readonly NextAction[]>> = 
     RESTORE_FROM_VERSION_CONTROL,
     {
       kind: 'run-command',
-      label: 'Or, if it is the emitted contract.json, emit the contract again',
+      label:
+        'Or, if it is the emitted contract.json and not a contract snapshot in the migrations folder, which cannot be emitted again, emit the contract again',
       command: '{bin} contract emit',
     },
   ],

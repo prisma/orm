@@ -452,7 +452,7 @@ describe('ref set', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again and re-run the \`migration plan\` that wrote the migration ending at ${HASH_A}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
+          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again, then run this command, the \`migration plan\` that wrote the migration ending at ${HASH_A}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
           command: 'prisma-test migration plan --from <contract>',
         },
         {
@@ -469,7 +469,7 @@ describe('ref set', () => {
         {
           kind: 'user-choice',
           label:
-            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of the extension can only be restored from version control',
+            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of an extension can only be restored from version control',
         },
       ],
     });

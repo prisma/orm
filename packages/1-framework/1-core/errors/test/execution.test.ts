@@ -193,7 +193,7 @@ describe('Runtime Errors', () => {
         {
           kind: 'user-choice',
           label:
-            'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+            "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
         },
       ],
     });

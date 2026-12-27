@@ -123,7 +123,7 @@ export function errorSignatureRowCorrupt(options: {
         {
           kind: 'user-choice',
           label:
-            'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+            "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
         },
       ],
       meta: { spaceId: options.space },
@@ -155,7 +155,7 @@ export function errorDatabasePoliciesCorrupt(options: {
   );
 }
 
-/** The `why` of a failed read. It ends with what could not be read, unless the caller knows more and gave its own advice. */
+/** The `why` of a failed read, followed by `failure`, which names what could not be read. Without `failure` when the caller gives its own advice: such a caller knows the cause and names the place in its own `why`. */
 function readFailureWhy(
   options: {
     readonly why: string;

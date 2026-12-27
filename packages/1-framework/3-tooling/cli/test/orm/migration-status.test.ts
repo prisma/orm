@@ -821,7 +821,7 @@ describe('migration status', () => {
       "→ Where the database's change policy permits reconcile, delete the row, then write a fresh signature: prisma-test db sign --db <url>",
     );
     expect(output).toContain(
-      '→ Where the policy does not permit reconcile, report the row to whoever owns the database.',
+      "→ Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
     );
   });
 });

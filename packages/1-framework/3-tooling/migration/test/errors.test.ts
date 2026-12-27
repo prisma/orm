@@ -567,8 +567,7 @@ describe('errorSameSourceAndTarget', () => {
       nextActions: [
         {
           kind: 'user-choice',
-          label:
-            'Either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
+          label: 'Either change the contract so from ≠ to, or add a dataTransform op.',
         },
         {
           kind: 'run-command',
@@ -576,6 +575,7 @@ describe('errorSameSourceAndTarget', () => {
             'Then re-emit the package, adding the `--config <path>` you gave this command, if any',
           command: `node "${relative(process.cwd(), '/tmp/m/20260101_init')}/migration.ts"`,
         },
+        { kind: 'user-choice', label: 'Or delete the directory if the migration is unwanted.' },
       ],
       meta: { dirName: '20260101_init', storageHash: 'a'.repeat(64) },
     });
@@ -665,8 +665,11 @@ describe('errorSpaceHeadRefMissing', () => {
       },
       {
         kind: 'user-choice',
-        label:
-          'In an extension package, re-run its contract-space build. Or restore refs/head.json from version control.',
+        label: 'In an extension package, re-run its contract-space build',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or restore refs/head.json from version control.',
       },
     ]);
   });

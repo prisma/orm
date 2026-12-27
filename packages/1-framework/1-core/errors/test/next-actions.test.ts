@@ -24,7 +24,7 @@ describe('converted factories carry typed nextActions', () => {
       },
       {
         kind: 'run-command',
-        label: 'If this release emitted the contract, re-emit it',
+        label: 'If this release emitted the contract, re-emit it, then try again',
         command: '{bin} contract emit',
       },
       {
@@ -108,7 +108,7 @@ describe('converted factories carry typed nextActions', () => {
       {
         kind: 'user-choice',
         label:
-          'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+          "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
       },
     ]);
   });

@@ -82,7 +82,7 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
       {
         kind: 'run-command',
         label:
-          'For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again and re-run the `migration plan` that wrote the migration ending at abc123, with its `--from` and no `--to`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with `--to` reads the snapshot, so it cannot re-emit it',
+          'For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again, then run this command, the `migration plan` that wrote the migration ending at abc123, with its `--from` and no `--to`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with `--to` reads the snapshot, so it cannot re-emit it',
         command: '{bin} migration plan --from <contract>',
       },
       {
@@ -99,7 +99,7 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
       {
         kind: 'user-choice',
         label:
-          'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of the extension can only be restored from version control',
+          'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of an extension can only be restored from version control',
       },
     ]);
   });

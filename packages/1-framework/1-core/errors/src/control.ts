@@ -298,7 +298,7 @@ export function errorContractValidationFailed(
       },
       {
         kind: 'run-command',
-        label: 'If this release emitted the contract, re-emit it',
+        label: 'If this release emitted the contract, re-emit it, then try again',
         command: '{bin} contract emit',
       },
       {
@@ -724,7 +724,7 @@ export function errorPrismaContractSpaceBehind(options: {
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
     kind: 'run-command',
-    label: `In a project that ${project}, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work`,
+    label: `In a project that ${project}, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work`,
     command,
   });
   return new CliStructuredError(

@@ -11,13 +11,19 @@ import {
   type CliStructuredError,
   errorMigrationPlanningFailed,
 } from './cli-errors';
-import { chooseAction } from './next-actions';
+import { chooseAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
 
+const GENERAL_ADVICE = [
+  runCommandAction('Or inspect conflicts', '{bin} db verify --schema-only'),
+  chooseAction('Or ensure the database is empty'),
+];
+
 /**
  * The planner's refusal as the CLI reports it. When a conflict can be written by hand, its next
- * actions are the conflicts' own advice, which says what to write, then the plan to write it in:
+ * actions are the conflicts' own advice, which says what to write, then the plan to write it in. Without
+ * own advice, the general advice of a planning failure follows the plan as an alternative. The plan is
  * the run's statements without the ones the conflict leaves out, from and to where
  * `context.migrationPlan` says, or why no such plan exists.
  */
@@ -61,10 +67,11 @@ export function planningRefusedError(
         : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}; then add the rewrites the message describes to the migration.ts that plan writes; then ${plan.afterPlan}`,
   );
   const hasOwnAdvice = conflicts.some(({ why }) => why !== undefined);
-  const ownAdvice = hasOwnAdvice ? (refused.nextActions ?? []) : [];
   return new ActionableCliError(refused.code, refused.message, {
     why: refused.why,
-    nextActions: [...ownAdvice, action],
+    nextActions: hasOwnAdvice
+      ? [...(refused.nextActions ?? []), action]
+      : [action, ...GENERAL_ADVICE],
     ...ifDefined('meta', refused.meta),
     ...ifDefined('docsUrl', refused.docsUrl),
   });

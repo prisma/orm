@@ -22,19 +22,19 @@ const earlierRelease = expect.objectContaining({
     {
       kind: 'run-command',
       label:
-        'In a project that applies migrations, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+        'In a project that applies migrations, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
       command: '{bin} db migrate',
     },
     {
       kind: 'run-command',
       label:
-        'In a project that changes its database with db update, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+        'In a project that changes its database with db update, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
       command: '{bin} db update',
     },
     {
       kind: 'run-command',
       label:
-        'In a project that only signs its database, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+        'In a project that only signs its database, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
       command: '{bin} db sign',
     },
   ],
