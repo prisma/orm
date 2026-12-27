@@ -122,7 +122,7 @@ export function errorDatabasePoliciesReadFailed(options: {
   readonly databaseConfigLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
-  /** The same as next actions. */
+  /** What to change, as `fix` says it, in steps. */
   readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {
@@ -150,7 +150,7 @@ export function errorSignatureReadFailed(options: {
   readonly signatureLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
-  /** The same as next actions. */
+  /** What to change, as `fix` says it, in steps. */
   readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {
@@ -178,7 +178,7 @@ export function errorLedgerReadFailed(options: {
   readonly ledgerLocation: string;
   /** What to change, when the caller knows why the read failed; otherwise the generic advice. */
   readonly fix?: string;
-  /** The same as next actions. */
+  /** What to change, as `fix` says it, in steps. */
   readonly nextActions?: readonly NextAction[];
   readonly cause?: unknown;
 }): CliStructuredError {

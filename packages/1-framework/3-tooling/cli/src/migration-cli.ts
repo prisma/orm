@@ -451,8 +451,9 @@ function findOffendingFlag(input: readonly string[]): string {
 /**
  * Write a `CliStructuredError` envelope to the given stream: the code and
  * summary, then the why when it says more than the summary, then the fix, or
- * each next action on its own line when the error has no fix. The full PN code (`PN-<domain>-<code>`) is included so consumers can
- * grep for stable identifiers.
+ * each next action on its own line when the error has no fix. The full PN code
+ * (`PN-<domain>-<code>`) is included so consumers can grep for stable
+ * identifiers.
  */
 function writeStructuredError(stream: MigrationCliWritable, err: CliStructuredError): void {
   const envelope = err.toEnvelope();
