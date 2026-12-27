@@ -712,20 +712,29 @@ describe("MongoMigrationRunner, a copy that fails in an extension's migration", 
     return failureFields(result.assertNotOk()).why;
   };
 
-  it('says where the pipeline is when it prints the query for the documents that do not fit', async () => {
+  it('prints the stages of the pipeline as mongosh reads them in the query for the documents that do not fit', async () => {
     const harness = makeHarness();
     harness.driver.failAggregateWith(fail({}));
     const result = await executeFromMigrationDirectory(
       harness,
       [
         await dataTransform('move User to members', {
-          run: () => rawAggregate('users', [{ $unset: '_id' }, { $out: 'members' }]),
+          run: () =>
+            rawAggregate('users', [
+              { $match: { joined: { $lt: new Date('2020-01-01T00:00:00Z') } } },
+              { $unset: '_id' },
+              { $out: 'members' },
+            ]),
         }),
       ],
       { dirName: '20261201T0000_audit', spaceId: 'audit' },
     );
-    expect(failureFields(result.assertNotOk()).why).toMatch(
-      /Document failed validation\. To find the documents that do not fit, in mongosh run the copy's pipeline, which is in the migration's ops\.json, on collection users without its last stage, .* Fix the documents the copy reads so they fit the validator; then run the command again\./,
+    const { why } = failureFields(result.assertNotOk());
+    expect(why).toContain(
+      'in mongosh run the copy\'s pipeline on collection users without its last stage, which leaves [{"$match":{"joined":{"$lt":ISODate("2020-01-01T00:00:00.000Z")}}},{"$unset":"_id"}], followed by { $set:',
+    );
+    expect(why).toContain(
+      'Fix the documents the copy reads so they fit the validator; then run the command again.',
     );
   });
 

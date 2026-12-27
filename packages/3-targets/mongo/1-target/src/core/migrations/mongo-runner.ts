@@ -1887,7 +1887,9 @@ function valueAt(value: unknown, path: readonly string[]): unknown {
  * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
  * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
  * would reject it otherwise. A validator of query operators gets no query either: MongoDB compares
- * its strings by the target's collation, and the query would by the source's.
+ * its strings by the target's collation, and the query would by the source's. The stages of an
+ * extension's migration are printed, because its ops.json holds a date or an ObjectId in a form
+ * that mongosh takes for an ordinary object.
  */
 function unidentifiedDocumentText(
   error: object,
@@ -1906,12 +1908,13 @@ function unidentifiedDocumentText(
   if (validatorKind !== undefined && validatorKind !== '$jsonSchema') return '';
   const database =
     target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
-  const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
+  const stages =
+    source === 'appMigration' ? '' : ` which leaves ${mongoshText(command.pipeline.slice(0, -1))},`;
   const collation =
     command.collation === undefined
       ? ''
       : ` with the copy's collation ${JSON.stringify(command.collation)} and`;
-  return ` To find the documents that do not fit, in mongosh run the copy's pipeline${place} on collection ${command.collection}${collation} without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
+  return ` To find the documents that do not fit, in mongosh run the copy's pipeline on collection ${command.collection}${collation} without its last stage,${stages} followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
 }
 
 /** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
