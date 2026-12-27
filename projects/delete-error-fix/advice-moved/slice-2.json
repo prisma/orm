@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "6052e8caf652620bcd2da9b498be6c9c6e9a82f0",
+  "after": "3240cd2a0e41802b16ffd183f3e6b5f1904e1e75",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -72,17 +72,23 @@
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it.",
       "now": [
-        "In a project that applies migrations, bring the records Prisma keeps for itself up to date",
-        "In a project that changes its database with db update, bring the records Prisma keeps for itself up to date",
-        "In a project that only signs its database, bring the records Prisma keeps for itself up to date"
+        "In a project that applies migrations, run `{bin} db migrate` with the --db and --config that you gave, if any",
+        "In a project that changes its database with db update, run `{bin} db update` with the --db and --config that you gave, if any",
+        "In a project that only signs its database, run `{bin} db sign` with the --db and --config that you gave, if any"
       ],
       "reason": "one action for each command; the condition says which command the project uses; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Each brings the records Prisma keeps for itself up to date before it does its usual work.",
-      "now": "bring the records Prisma keeps for itself up to date, which the command does before its usual work",
+      "now": "it brings the records Prisma keeps for itself up to date before it does its usual work",
       "reason": "repeated in each of the three labels"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureMissing",
+      "sentence": "Run `{bin} db sign --db <url>` to sign the database",
+      "now": "Sign the database with `{bin} db sign`, and the --db and --config that you gave, if any",
+      "reason": "corrected: the code that raises the error doesn't know the --config of the run, and with another config the command signs the database with another contract, so it stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureMismatch",
@@ -92,6 +98,15 @@
         "If migrations on disk lead to this contract and the database's change policy permits migrate, apply them with `{bin} db migrate`, and the --db and --config that you gave, if any"
       ],
       "reason": "corrected: it names the --db and --config of the run; the command that shows whether the condition holds is an action of its own, and comes first; the other depends on the change policy, so it stands in the label of a choice"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureRowCorrupt",
+      "sentence": "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.",
+      "now": [
+        "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
+        "Where the database's change policy does not permit reconcile, report the row to whoever owns the database."
+      ],
+      "reason": "one action for each case; corrected: the code that raises the error doesn't know the --config of the run, and with another config the command signs the database with another contract"
     },
     {
       "where": "packages/3-targets/mongo/2-adapter/src/core/migrations/mongo-control-adapter.ts#MongoControlAdapterImpl.readDatabaseConfig",
