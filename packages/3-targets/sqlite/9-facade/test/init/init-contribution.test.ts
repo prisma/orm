@@ -135,10 +135,8 @@ describe('the SQLite init contribution', () => {
         expect(reference).toContain(`// { id: ${idType}; email: string;`);
       });
 
-      it('offers the Vite plugin only for a Prisma schema, because it emits a TypeScript contract once', () => {
-        expect(reference).toContain(
-          'If you use Vite and your contract is a Prisma schema, `prismaVitePlugin`',
-        );
+      it('offers the Vite plugin whatever the contract is written in', () => {
+        expect(reference).toContain('If you use Vite, `prismaVitePlugin`');
       });
 
       it('names the emitted files by the contract file, whose name the project chooses', () => {
