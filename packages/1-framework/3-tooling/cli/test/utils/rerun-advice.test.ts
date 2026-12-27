@@ -348,7 +348,7 @@ describe('advice after a failed db update when the database is already at the ta
     );
 
     expect(error.nextActions?.at(-1)?.label).toBe(
-      `No migration can be planned to keep that data. ${AT_TARGET}. To keep that data under another stored value, change the stored value "old" to one the enum keeps in the database yourself, then run \`{bin} db update --to production --permit-policy-change --delete Status.OLD\``,
+      `Or: No migration can be planned to keep that data. ${AT_TARGET}. To keep that data under another stored value, change the stored value "old" to one the enum keeps in the database yourself, then run \`{bin} db update --to production --permit-policy-change --delete Status.OLD\``,
     );
   });
 

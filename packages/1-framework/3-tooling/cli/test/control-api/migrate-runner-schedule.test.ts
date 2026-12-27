@@ -27,6 +27,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { adviceText } from '../helpers/advice';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -384,7 +385,7 @@ describe('executeMigrate runner schedule', () => {
             message: result.failure.message,
             why: result.failure.why,
             meta: result.failure.meta,
-            replans: result.failure.fix?.includes('plan the migration again with'),
+            replans: adviceText(result.failure).includes('plan the migration again with'),
           },
     ).toEqual({
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',

@@ -11,14 +11,13 @@ const WHAT_A_REF_DECLARES = {
 export function errorHeadRefNotEditable(
   field: keyof typeof WHAT_A_REF_DECLARES,
 ): ActionableCliError {
-  const fix = 'Name a ref your team keeps for a database, such as staging or production.';
+  const advice = 'Name a ref your team keeps for a database, such as staging or production.';
   return new ActionableCliError(
     'CLI.INVALID_ARGUMENTS',
     `The head ref cannot ${WHAT_A_REF_DECLARES[field]}`,
     {
       why: `head is the ref the CLI keeps at the newest contract; a team does not declare ${field} for it.`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [chooseAction(advice)],
       meta: { ref: { name: HEAD_REF_NAME } },
     },
   );

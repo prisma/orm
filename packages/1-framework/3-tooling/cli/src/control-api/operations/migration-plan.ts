@@ -60,6 +60,7 @@ import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { toExtensionInputs } from '../../utils/extension-pack-inputs';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
 import { migrationPlanKeepDataEditAdvice } from '../../utils/keep-data-edit-advice';
+import { editFileAction, runCommandAction } from '../../utils/next-actions';
 import { planningRefusedError } from '../../utils/planning-refused-error';
 import type { DataProtectionRefusedOperation } from '../../utils/policy-errors';
 import {
@@ -647,7 +648,13 @@ async function executeMigrationPlanCommandInner(
       return notOk(
         errorFileNotFound(contractPathAbsolute, {
           why: `Contract file not found at ${contractPathAbsolute}`,
-          fix: `Run \`${cliCommand(invocationOf(options), 'contract emit')}\` to generate ${contractPath}, or update \`config.contract.output\` in ${configPath}`,
+          nextActions: [
+            runCommandAction(
+              `Generate ${contractPath}`,
+              cliCommand(invocationOf(options), 'contract emit'),
+            ),
+            editFileAction(`Or update \`config.contract.output\` in ${configPath}`),
+          ],
         }),
       );
     }

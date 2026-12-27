@@ -206,7 +206,7 @@ withTempDir(({ createTempDir }) => {
                 },
                 {
                   kind: 'run-command',
-                  label: 'Reconcile the database',
+                  label: 'Then reconcile the database',
                   command: `prisma-test db update --to ${targetHash}`,
                 },
               ],
@@ -264,7 +264,7 @@ withTempDir(({ createTempDir }) => {
             expect(preview.stdout).toContain('User.name');
 
             const reconciled = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Reconcile the database'),
+              ...printedDbUpdateArgs(refused, 'Then reconcile the database'),
               '--delete',
               'User.name',
             ]);

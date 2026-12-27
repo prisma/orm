@@ -12,6 +12,7 @@ import {
   contractStoringOf,
 } from '../../src/control-api/operations/contract-storing';
 import type { UnrecordedSnapshot } from '../../src/control-api/types';
+import { chooseAction, editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const NOT_JSON = 'a1'.repeat(32);
@@ -86,7 +87,9 @@ describe('contractStoringOf', () => {
     expect(settled.ok ? undefined : settled.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
       why: expect.stringContaining('the target "sqlite" cannot store them'),
-      fix: 'Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.',
+      nextActions: [
+        editFileAction('Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.'),
+      ],
       meta: { targetId: 'sqlite' },
     });
   });
@@ -157,9 +160,12 @@ describe('checkContractsToStore', () => {
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
       why: expect.stringMatching(/its contract snapshot, .*contract\.json, is missing/),
-      fix: expect.stringContaining(
-        'Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
-      ),
+      nextActions: [
+        chooseAction('Restore the snapshot from version control and run the command again.'),
+        editFileAction(
+          'Or run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without storing its contract, unless an earlier migration stored the same one; without it, Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
+        ),
+      ],
       meta: {
         spaceId: 'app',
         dirName: '20260102T0000_next',
@@ -188,7 +194,15 @@ describe('the refusal of a contract that cannot be stored', () => {
 
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
-      fix: expect.stringMatching(/^The migration belongs to the extension "pgvector"/),
+      nextActions: [
+        runCommandAction(
+          'Run this command, which writes the snapshot of each migration the installed extension ships a contract for',
+          '{bin} contract emit',
+        ),
+        editFileAction(
+          'If the extension ships none for this migration, run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without storing its contract, unless an earlier migration stored the same one; without it, Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
+        ),
+      ],
       meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
     });
   });
@@ -208,9 +222,17 @@ describe('the refusal of a contract that cannot be stored', () => {
 
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
-      fix: expect.stringContaining(
-        `Restore the snapshot from version control, or delete its folder, migrations/snapshots/${NOT_JSON}, and run \`{bin} contract emit --config custom.config.ts\``,
-      ),
+      nextActions: [
+        chooseAction('Restore the snapshot from version control'),
+        runCommandAction(
+          "Or delete the snapshot's folder, migrations/snapshots/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and run this command, which writes it again if the installed extension ships a contract for this migration",
+          '{bin} contract emit --config custom.config.ts',
+        ),
+        chooseAction('Then run the command again.'),
+        editFileAction(
+          'Or run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without storing its contract, unless an earlier migration stored the same one; without it, Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
+        ),
+      ],
       meta: { spaceId: 'pgvector', dirName: '20261029T0000_index' },
     });
   });

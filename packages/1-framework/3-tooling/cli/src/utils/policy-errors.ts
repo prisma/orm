@@ -52,7 +52,6 @@ export function errorPolicyMismatch(args: {
     "The ref's policies differ from the database's",
     {
       why,
-      fix: report,
       nextActions: [chooseAction(report)],
       meta: { spaceId, ref: { name: refName }, differences },
     },
@@ -109,7 +108,6 @@ export function errorChangePolicyForbids(args: {
       `${policyHolder} permits only db update`,
       {
         why,
-        fix: `Reconcile the database: ${reconcile}`,
         nextActions: [runCommandAction('Reconcile the database', reconcile)],
         meta,
       },
@@ -138,7 +136,7 @@ export function errorChangePolicyForbids(args: {
   return new ActionableCliError(
     'MIGRATION.CHANGE_POLICY_FORBIDS',
     `${policyHolder} permits only migrations`,
-    { why, fix: recovery, nextActions: [chooseAction(recovery)], meta },
+    { why, nextActions: [chooseAction(recovery)], meta },
   );
 }
 
@@ -392,7 +390,6 @@ export function errorDataProtectionForbids(args: {
     `${policyHolder} forbids ${forbidden}`,
     {
       why,
-      fix: recoveries.join(' '),
       nextActions: recoveries.map(chooseAction),
       meta: {
         spaceId,
@@ -430,7 +427,6 @@ export function errorPermitPolicyChangeNeedsRef(
       '--permit-policy-change needs --to <ref>',
       {
         why,
-        fix: recovery,
         nextActions: [chooseAction(recovery)],
         meta: { command: args.command, ...toMeta },
       },
@@ -448,7 +444,6 @@ export function errorPermitPolicyChangeNeedsRef(
         ];
   return new ActionableCliError('CLI.INVALID_ARGUMENTS', summary, {
     why,
-    fix: recovery,
     nextActions: [chooseAction(recovery)],
     meta: toMeta,
   });
@@ -467,8 +462,7 @@ export function errorDatabasePoliciesMovedDuringSign(args: {
     "The database's policies changed while db sign ran",
     {
       why: `${movedDatabasePoliciesWhy('db sign', args.checked, args.found)} db sign did not sign the application space.`,
-      fix: `Sign again, which checks the policies anew: ${rerun}`,
-      nextActions: [runCommandAction('Sign again', rerun)],
+      nextActions: [runCommandAction('Sign again, which checks the policies anew', rerun)],
       meta: {
         reason: 'databasePolicies',
         spaceId: args.spaceId,

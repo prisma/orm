@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { adviceText } from '../helpers/advice';
 import {
   ACCESS_FORBIDDEN,
   DATA_LOSS_FORBIDDEN,
@@ -27,7 +28,6 @@ describe('executeDbUpdate, data-loss-forbidden', () => {
         severity: 'error',
         summary: "This database's data protection policy forbids data loss",
         why: 'The database records dataLoss: data-loss-forbidden. Drop table Profile (Profile), in contract space "app".',
-        fix: KEEP_DATA,
         nextActions: [{ kind: 'user-choice', label: KEEP_DATA }],
         meta: {
           spaceId: 'app',
@@ -75,7 +75,9 @@ describe('executeDbUpdate, data-loss-forbidden', () => {
   it('prints a dry-run re-run after a refused dry run, though the invocation does not say it was one', async () => {
     const { result } = await update({ policies: DATA_LOSS_FORBIDDEN, mode: 'plan' });
 
-    expect(result.ok ? undefined : result.failure.fix).toContain('run `{bin} db update --dry-run`');
+    expect(result.ok ? undefined : adviceText(result.failure)).toContain(
+      'run `{bin} db update --dry-run`',
+    );
   });
 
   it('runs a plan whose loss a --rename answers', async () => {

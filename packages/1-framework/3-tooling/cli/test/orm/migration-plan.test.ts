@@ -1419,9 +1419,19 @@ describe('migration plan', () => {
       Date.now(),
     );
 
-    expect(result.ok ? undefined : result.failure.fix).toMatch(
-      /^Run `\{bin\} contract emit --config app\/prisma\.config\.ts` to generate /,
-    );
+    expect(result.ok ? undefined : result.failure.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: expect.stringMatching(/^Generate .*missing\.json$/),
+        command: '{bin} contract emit --config app/prisma.config.ts',
+      },
+      {
+        kind: 'edit-file',
+        label: expect.stringMatching(
+          /^Or update `config\.contract\.output` in .*prisma\.config\.ts$/,
+        ),
+      },
+    ]);
   });
 
   it('errors when the planner reports a conflict', async () => {

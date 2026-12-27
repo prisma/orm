@@ -35,6 +35,7 @@ import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import type { CliInvocation } from '../../utils/printed-command';
 import type { ControlActionName, OnControlProgress } from '../types';
 import {
@@ -361,7 +362,7 @@ function finaliseVerifyResult(args: {
         'Aggregate verifier introspection failed',
         {
           why: verifyResult.failure.detail,
-          fix: 'Check database connectivity and the introspection tooling.',
+          nextActions: [chooseAction('Check database connectivity and the introspection tooling.')],
           docsUrl: 'https://pris.ly/contract-spaces',
         },
       ),

@@ -13,23 +13,14 @@ import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import {
-  type CliInvocation,
-  cliCommand,
-  planAction,
-  printedPlan,
-  quotedPlan,
-} from './printed-command';
+import { type CliInvocation, cliCommand, planAction, printedPlan } from './printed-command';
 import {
   dbInitRowsWithoutValueAdvice,
   refusedForDatabaseCapabilities,
 } from './runner-failure-advice';
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
-
-function dbInitAdditiveOnlyFix(dbUpdate: string): string {
-  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
-}
+import { whyWithCause } from './why-with-cause';
 
 const DB_INIT_NEEDS_MIGRATION =
   '`db init` applies only additive changes, and `db update` does not apply data operations.';
@@ -49,8 +40,9 @@ function adviceForRefusedClasses(
   refused: ReadonlySet<MigrationOperationClass>,
   context: DbInitPlanContext,
 ): {
-  readonly fix: string;
-  readonly nextAction: NextAction;
+  /** Why `db init` refused, for the error's `why`. */
+  readonly cause: string;
+  readonly nextActions: readonly NextAction[];
 } {
   const allowedByDbUpdate: ReadonlySet<MigrationOperationClass> = new Set(
     DB_UPDATE_POLICY.allowedOperationClasses,
@@ -59,27 +51,31 @@ function adviceForRefusedClasses(
     const plan = printedPlan(context.invocation, { from: context.migrationPlanOrigin }, []);
     if (plan.kind === 'none') {
       return {
-        fix: `${DB_INIT_NEEDS_MIGRATION} No migration can be planned for them. ${plan.reason}.`,
-        nextAction: planAction('Plan a migration', plan),
+        cause: `${DB_INIT_NEEDS_MIGRATION} No migration can be planned for them.`,
+        nextActions: [planAction('Plan a migration', plan)],
       };
     }
     return {
-      fix: `${DB_INIT_NEEDS_MIGRATION} Plan a migration with ${quotedPlan(plan)}, which can include them, and apply it with \`${cliCommand(context.invocation, 'db migrate')}\`.`,
-      nextAction: planAction(
-        'Plan a migration, since db update does not apply data operations',
-        plan,
-      ),
+      cause: DB_INIT_NEEDS_MIGRATION,
+      nextActions: [
+        planAction(
+          'Plan a migration, which can include data operations, since db update does not apply them',
+          plan,
+        ),
+        runCommandAction('Then apply it', cliCommand(context.invocation, 'db migrate')),
+      ],
     };
   }
-  const dbUpdate = cliCommand(context.invocation, 'db update');
   return {
-    fix: dbInitAdditiveOnlyFix(dbUpdate),
-    nextAction: runCommandAction(
-      refused.has('destructive')
-        ? 'Apply the change with db update, which asks what each operation that would lose data means'
-        : 'Apply the change with db update',
-      dbUpdate,
-    ),
+    cause: '`db init` applies only additive changes.',
+    nextActions: [
+      runCommandAction(
+        refused.has('destructive')
+          ? 'Apply the change with db update, which also applies widening and destructive changes once you answer what each operation that would lose data means, with --delete or --rename'
+          : 'Apply the change with db update, which also applies widening changes',
+        cliCommand(context.invocation, 'db update'),
+      ),
+    ],
   };
 }
 
@@ -101,11 +97,10 @@ export function dbInitPlanningFailedError(
   if (refused.size === 0) {
     return planningFailed;
   }
-  const { fix, nextAction } = adviceForRefusedClasses(refused, context);
+  const { cause, nextActions } = adviceForRefusedClasses(refused, context);
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
-    why: planningFailed.why,
-    fix,
-    nextActions: [nextAction],
+    why: planningFailed.why === undefined ? cause : whyWithCause(planningFailed.why, cause),
+    nextActions,
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
   });

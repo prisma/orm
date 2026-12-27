@@ -2,7 +2,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { CliStructuredError, errorContractValidationFailed } from '../../utils/cli-errors';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
-import type { SnapshotRewrite } from '../../utils/next-actions';
+import { chooseAction, runCommandAction, type SnapshotRewrite } from '../../utils/next-actions';
 import type { RenderContractDtsFailure } from '../render-contract-dts';
 import type { ControlClient } from '../types';
 
@@ -45,7 +45,10 @@ function errorContractDtsRenderFailed(
   }
   return new CliStructuredError('CONTRACT.TYPES_RENDER_FAILED', 'Failed to render contract types', {
     why: `The types for the contract at ${contractJsonPath} could not be rendered: ${why}`,
-    fix: 'Run {bin} contract emit to see why the contract does not emit, fix it, then run the command again.',
+    nextActions: [
+      runCommandAction('See why the contract does not emit', '{bin} contract emit'),
+      chooseAction('Then fix the contract, and run the command again.'),
+    ],
     where: { path: contractJsonPath },
     ...ifDefined('cause', failure.cause),
   });

@@ -52,7 +52,7 @@ function check(args: {
 }
 
 function recoveryOf(result: ReturnType<typeof check>): string | undefined {
-  return result.ok ? undefined : result.failure.toEnvelope().fix;
+  return result.ok ? undefined : result.failure.toEnvelope().nextActions[0]?.label;
 }
 
 describe('checkRunPolicies', () => {
@@ -68,7 +68,6 @@ describe('checkRunPolicies', () => {
       });
 
       expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-        fix: recovery,
         nextActions: [{ kind: 'user-choice', label: recovery }],
       });
     },

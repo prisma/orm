@@ -18,6 +18,7 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { chooseAction } from '../../src/utils/next-actions';
 import { databaseConfig } from '../helpers/database-config';
 import { stubContractSerializer } from './contract-serializer-stub';
 
@@ -291,13 +292,17 @@ describe('executeDbUpdate', () => {
         code: result.failure.code,
         message: result.failure.message,
         why: result.failure.why,
-        fix: result.failure.fix,
+        nextActions: result.failure.nextActions,
         meta: result.failure.meta,
       }).toEqual({
         code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
         why: 'Signature drifted',
-        fix: 'Do what the message says, or fix what it names, then re-run `{bin} db update`.',
+        nextActions: [
+          chooseAction(
+            'Do what the message says, or fix what it names, then re-run `{bin} db update`',
+          ),
+        ],
         meta: { drift: true, failingSpace: 'app' },
       });
       expect(result.failure.cause).toBe(runnerFailure);

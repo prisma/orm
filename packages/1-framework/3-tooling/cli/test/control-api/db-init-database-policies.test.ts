@@ -12,6 +12,7 @@ import { databasePoliciesMovedFailure } from '@internal/framework-components/con
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import { chooseAction } from '../../src/utils/next-actions';
 import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = {
@@ -128,9 +129,11 @@ describe('executeDbInit, database policies', () => {
       signatures: new Map([['app', signatureRecord('origin')]]),
     });
 
-    expect((await result).assertNotOk().toEnvelope().fix).toBe(
-      'No migration can be planned to move it. No ref names contract origin, and with no migrations `migration plan` starts only from `@empty` or a ref.',
-    );
+    expect((await result).assertNotOk().toEnvelope().nextActions).toEqual([
+      chooseAction(
+        'No migration can be planned to move it. No ref names contract origin, and with no migrations `migration plan` starts only from `@empty` or a ref.',
+      ),
+    ]);
   });
 
   it('initialises a database that records no policies, checking them again before it applies', async () => {
@@ -149,9 +152,8 @@ describe('executeDbInit, database policies', () => {
     });
 
     const envelope = (await result).assertNotOk().toEnvelope();
-    expect({ code: envelope.code, fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
+    expect({ code: envelope.code, nextActions: envelope.nextActions }).toEqual({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      fix: 'Run `{bin} db init --no-advance-ref --db <url>` again, which checks the database anew.',
       nextActions: [
         {
           kind: 'run-command',

@@ -103,6 +103,30 @@ describe('errorFromCaught', () => {
       });
     });
 
+    it('removes it from malformed next actions of an extension without failing', () => {
+      const reported = (nextActions: unknown) =>
+        errorFromCaught(
+          Object.assign(structuredError('DRIVER.CONNECTION_FAILED', 'No answer'), { nextActions }),
+          why,
+          { connection },
+        ).nextActions;
+
+      expect(
+        reported([
+          { kind: 'run-command', command: `psql ${connection}` },
+          { kind: 'user-choice', label: { text: connection }, hint: connection },
+          `Check ${connection}`,
+          null,
+        ]),
+      ).toEqual([
+        { kind: 'run-command', command: `psql ${masked}` },
+        { kind: 'user-choice', label: { text: masked }, hint: masked },
+        `Check ${masked}`,
+        null,
+      ]);
+      expect(reported(`Check ${connection}`)).toBe(`Check ${masked}`);
+    });
+
     it('removes it from a CLI error and from an unexpected error', () => {
       const cliError = errorRuntime('RUNTIME.X', `Failed at ${connection}`, {
         why: `Because of ${connection}`,

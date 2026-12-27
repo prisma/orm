@@ -6,7 +6,7 @@ import { hasMigrations } from '@internal/framework-components/control';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { MigrationDirResolution } from '@internal/migration-tools/ref-resolution';
 import { APP_SPACE_ID, spaceMigrationDirectory } from '@internal/migration-tools/spaces';
-import { ifDefined } from '@internal/utils/defined';
+import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { NextAction } from '@internal/utils/structured-error';
 import { relative, resolve } from 'pathe';
@@ -18,6 +18,7 @@ import {
   errorMigrationModuleMissing,
   errorRuntime,
 } from './cli-errors';
+import { editFileAction } from './next-actions';
 import {
   hasUrlScheme,
   passwordQueryValues,
@@ -52,7 +53,11 @@ export function resolveContractPath(config: { contract?: { output?: string } }):
       'config.contract.output is required to resolve the contract path',
       {
         why: 'CLI commands read the emitted contract from config.contract.output; the config has no value to read.',
-        fix: 'Ensure your prisma.config.ts goes through `defineConfig()`, which normalises a default output when the provider supplies an input path, or set `contract.output` explicitly.',
+        nextActions: [
+          editFileAction(
+            'Ensure your prisma.config.ts goes through `defineConfig()`, which normalises a default output when the provider supplies an input path, or set `contract.output` explicitly.',
+          ),
+        ],
       },
     );
   }
@@ -270,20 +275,22 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
   return sanitized;
 }
 
-/** A next action with the connection string removed from each of its strings. */
-export function nextActionWithoutConnectionString(
-  action: NextAction,
+/**
+ * Next actions with the connection string removed from each of their strings but `kind`. An extension written in JavaScript can raise an error with malformed ones, such as an action without a label. They keep their shape, because an exception from here would replace the error that is being reported.
+ */
+export function nextActionsWithoutConnectionString(
+  actions: readonly NextAction[],
   connectionUrl: string,
-): NextAction {
-  const clean = (text: string): string => sanitizeErrorMessage(text, connectionUrl);
-  return {
-    kind: action.kind,
-    label: clean(action.label),
-    ...ifDefined('command', action.command === undefined ? undefined : clean(action.command)),
-    ...ifDefined('commands', action.commands?.map(clean)),
-    ...ifDefined('url', action.url === undefined ? undefined : clean(action.url)),
-    ...ifDefined('reason', action.reason === undefined ? undefined : clean(action.reason)),
-  };
+): readonly NextAction[] {
+  const clean = (value: unknown): unknown => withoutConnectionString(value, connectionUrl);
+  const cleaned: unknown = Array.isArray(actions)
+    ? actions.map((action: unknown) =>
+        isRecord(action)
+          ? mapEntries(action, (value, key) => (key === 'kind' ? value : clean(value)))
+          : clean(action),
+      )
+    : clean(actions);
+  return blindCast<readonly NextAction[], 'only the text of strings changed'>(cleaned);
 }
 
 /** `meta` with the connection string removed from every string it holds, however deeply nested. */
@@ -291,15 +298,27 @@ export function metaWithoutConnectionString(
   meta: Record<string, unknown>,
   connectionUrl: string,
 ): Record<string, unknown> {
-  const clean = (value: unknown): unknown => {
-    if (typeof value === 'string') return sanitizeErrorMessage(value, connectionUrl);
-    if (Array.isArray(value)) return value.map(clean);
-    if (typeof value === 'object' && value !== null) {
-      return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, clean(entry)]));
-    }
-    return value;
-  };
-  return Object.fromEntries(Object.entries(meta).map(([key, value]) => [key, clean(value)]));
+  return mapEntries(meta, (value) => withoutConnectionString(value, connectionUrl));
+}
+
+function withoutConnectionString(value: unknown, connectionUrl: string): unknown {
+  const clean = (nested: unknown): unknown => withoutConnectionString(nested, connectionUrl);
+  if (typeof value === 'string') return sanitizeErrorMessage(value, connectionUrl);
+  if (Array.isArray(value)) return value.map(clean);
+  return isRecord(value) ? mapEntries(value, clean) : value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function mapEntries(
+  record: Record<string, unknown>,
+  change: (value: unknown, key: string) => unknown,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key, change(value, key)]),
+  );
 }
 
 function maskPasswordAssignments(text: string): string {

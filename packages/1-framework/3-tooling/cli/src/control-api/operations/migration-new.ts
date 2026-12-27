@@ -40,7 +40,8 @@ import {
 } from '../../utils/command-helpers';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { assertFrameworkComponentsCompatible } from '../../utils/framework-components';
-import { cliCommand, cliInvocation } from '../../utils/printed-command';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
+import { CONTRACT_PLACEHOLDER, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { shellQuoted } from '../statements/statement-flag';
 import type { ControlClient } from '../types';
@@ -109,7 +110,7 @@ export async function executeMigrationNewCommand(
       return notOk(
         errorRuntime('CLI.FILE_NOT_FOUND', `Contract file not found at ${contractPathAbsolute}`, {
           why: `Contract file not found at ${contractPathAbsolute}`,
-          fix: `Run \`${emit}\` first to generate the contract`,
+          nextActions: [runCommandAction('Generate the contract first', emit)],
         }),
       );
     }
@@ -127,7 +128,7 @@ export async function executeMigrationNewCommand(
     return notOk(
       errorRuntime('MIGRATION.CONTRACT_DESERIALIZATION_FAILED', 'Contract JSON is invalid', {
         why: `Failed to deserialize ${contractPathAbsolute}: ${error instanceof Error ? error.message : String(error)}`,
-        fix: `Run \`${emit}\` to regenerate the contract`,
+        nextActions: [runCommandAction('Regenerate the contract', emit)],
         cause: error,
         ...ifDefined('meta', contractValidationMeta(error)),
       }),
@@ -139,7 +140,7 @@ export async function executeMigrationNewCommand(
     return notOk(
       errorRuntime('CONTRACT.VALIDATION_FAILED', 'Contract is missing storageHash', {
         why: `Contract at ${contractPathAbsolute} has no storageHash`,
-        fix: `Run \`${emit}\` to regenerate the contract`,
+        nextActions: [runCommandAction('Regenerate the contract', emit)],
       }),
     );
   }
@@ -179,10 +180,22 @@ export async function executeMigrationNewCommand(
       return notOk(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', '--from names no migration yet', {
           why: `--from "${from}" must name a contract a migration in ${appMigrationsRelative} records, or ${EMPTY_CONTRACT_REF}, and ${appMigrationsRelative} has no migrations yet.`,
-          fix:
+          nextActions:
             aggregate.app.refs['db'] === undefined
-              ? `Omit --from, or pass ${empty}: the first migration starts from an empty database.`
-              : `Run \`${cliCommand(invocation, 'migration plan')}\` first, which writes the baseline migration for the db ref. Pass ${empty} only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.`,
+              ? [
+                  chooseAction(
+                    `Omit --from, or pass ${empty}: the first migration starts from an empty database.`,
+                  ),
+                ]
+              : [
+                  runCommandAction(
+                    'Run this command first, which writes the baseline migration for the db ref',
+                    cliCommand(invocation, 'migration plan'),
+                  ),
+                  chooseAction(
+                    `Or pass ${empty}, but only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.`,
+                  ),
+                ],
           meta: { input: from },
         }),
       );
@@ -195,7 +208,13 @@ export async function executeMigrationNewCommand(
         if (refName === undefined) {
           return errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'Starting contract not found', {
             why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
-            fix: `Pass --from a contract a migration records; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
+            nextActions: [
+              runCommandAction(
+                'See the contracts migrations record',
+                cliCommand(invocation, 'migration list'),
+              ),
+              chooseAction('Then pass --from a contract a migration records.'),
+            ],
             meta: { input: from, storageHash: hash },
           });
         }
@@ -219,7 +238,20 @@ export async function executeMigrationNewCommand(
       return notOk(
         errorRuntime('MIGRATION.HASH_NOT_IN_GRAPH', 'The db ref is not a graph node yet', {
           why: `The db ref points at ${origin.value.fromHash}, but ${appMigrationsRelative} contains no migrations, so that contract is not a graph node and nothing can chain from it.`,
-          fix: `Run \`${cliCommand(invocation, 'migration plan')}\` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run \`migration new\` with \`--from\` the contract the new migration starts at, which \`${cliCommand(invocation, 'migration list')}\` shows: without it, \`migration new\` starts from the db ref, where a contract that did not change leaves nothing to scaffold.`,
+          nextActions: [
+            runCommandAction(
+              'Run this command first; on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed',
+              cliCommand(invocation, 'migration plan'),
+            ),
+            runCommandAction(
+              'Then see the contracts the new migration can start at',
+              cliCommand(invocation, 'migration list'),
+            ),
+            runCommandAction(
+              'Then run this command with the contract the new migration starts at; without `--from`, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold',
+              cliCommand(invocation, 'migration new', ['--from', CONTRACT_PLACEHOLDER]),
+            ),
+          ],
           meta: { ref: { name: origin.value.refName }, storageHash: origin.value.fromHash },
         }),
       );
@@ -231,7 +263,13 @@ export async function executeMigrationNewCommand(
     return notOk(
       errorRuntime('MIGRATION.NO_CHANGES', 'No changes detected', {
         why: 'The from and to contract hashes are identical — there is nothing to migrate.',
-        fix: `Change the contract and run \`${emit}\` before creating a new migration. To author a data-only migration on the current contract hash, pass \`--from <contract>\` explicitly.`,
+        nextActions: [
+          chooseAction('Change the contract'),
+          runCommandAction('Then run this command before creating a new migration', emit),
+          chooseAction(
+            'Or, to author a data-only migration on the current contract hash, pass `--from <contract>` explicitly.',
+          ),
+        ],
       }),
     );
   }

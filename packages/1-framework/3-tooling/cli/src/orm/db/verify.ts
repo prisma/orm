@@ -191,7 +191,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
   }
   return errorRuntime('CONTRACT.VERIFY_FAILED', result.summary, {
     why: 'Verification failed',
-    fix: 'Check contract and database state',
+    nextActions: [chooseAction('Check contract and database state')],
   });
 }
 
@@ -215,7 +215,6 @@ function errorStorageHashMismatch(
     'The database is signed with a different contract',
     {
       why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been brought to this contract, or this contract is older than the database's.`,
-      fix: choices.join(' '),
       nextActions: choices.map(chooseAction),
       meta: hashes,
     },

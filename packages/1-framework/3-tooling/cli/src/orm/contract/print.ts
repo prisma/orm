@@ -172,7 +172,9 @@ async function outputPathRefusal(inputs: {
         'contract print would write over its own contract source',
         {
           why: `The output path ${output} is the contract source ${source}, or sits inside it, so printing would destroy the source it reads.`,
-          fix: 'Pick another --output path, outside the source files the config names.',
+          nextActions: [
+            chooseAction('Pick another --output path, outside the source files the config names.'),
+          ],
           meta: { output, source },
         },
       );
@@ -189,7 +191,11 @@ async function outputPathRefusal(inputs: {
       'contract print would write a file its own contract source reads',
       {
         why: `The contract source reads every file that matches ${source}. Once written, ${output} would match, so contract emit would read the printed file together with the source files.`,
-        fix: 'Pick another --output path, one the source inputs in the config do not match.',
+        nextActions: [
+          chooseAction(
+            'Pick another --output path, one the source inputs in the config do not match.',
+          ),
+        ],
         meta: { output, source },
       },
     );
@@ -203,7 +209,7 @@ async function outputPathRefusal(inputs: {
       'contract print would write over the config file',
       {
         why: `The output path ${output} is ${file}, the file the CLI reads its config from unless --config names another.`,
-        fix: 'Pick another --output path.',
+        nextActions: [chooseAction('Pick another --output path.')],
         meta: { output, file },
       },
     );
@@ -221,7 +227,7 @@ async function outputPathRefusal(inputs: {
         'contract print would write over an emitted contract file',
         {
           why: `The output path ${output} is ${file}, a file contract emit writes, so the next contract emit would write over the printed PSL.`,
-          fix: 'Pick another --output path.',
+          nextActions: [chooseAction('Pick another --output path.')],
           meta: { output, file },
         },
       );

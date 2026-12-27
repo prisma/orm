@@ -739,7 +739,7 @@ describe('db sign when the policies move while it runs', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Sign again',
+          label: 'Sign again, which checks the policies anew',
           command: 'prisma-test db sign --contract production --no-advance-ref',
         },
       ],

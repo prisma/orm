@@ -10,6 +10,7 @@ import { createContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeDbVerify } from '../../src/control-api/operations/db-verify';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 
 const LEFTOVER_HASH = 'a'.repeat(64);
 const UNKNOWN_HASH = 'b'.repeat(64);
@@ -70,30 +71,40 @@ describe('db verify and signatures of spaces the project does not have', () => {
     });
   });
 
-  it('reports a signature whose contract the repository does not hold as db init and db update refuse it, with the fix once', async () => {
+  it('reports a signature whose contract the repository does not hold as db init and db update refuse it, with the advice once', async () => {
     const drift = (await verifyWith(new Map([['pgvector', rowAt(UNKNOWN_HASH)]]))).assertOk()
       .signatureDrift;
-    const fix = drift?.fix ?? '';
+    const snapshot = join(migrationsDir, 'snapshots', UNKNOWN_HASH);
 
     expect({
       code: drift?.code,
       message: drift?.message,
       why: drift?.why,
       meta: drift?.meta,
-      fixOnce: fix.split('If neither applies').length === 2,
-      labelled: fix.includes(
-        'delete the record from `prisma.signatures` yourself: the record of space "pgvector" whose storage hash is',
-      ),
-      neverCommitted: fix.includes('was never committed, so go on to the next step'),
+      nextActions: drift?.nextActions,
     }).toEqual({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
       message:
         'The database records extension "pgvector", which this project does not use, and the repository has no copy of the contract it recorded',
       why: expect.stringContaining('a record, called a signature'),
       meta: { violations: [{ kind: 'orphanSignature', spaceId: 'pgvector' }] },
-      fixOnce: true,
-      labelled: true,
-      neverCommitted: true,
+      nextActions: [
+        runCommandAction(
+          'If this project used to have the extension, find the commit that deleted the snapshot of extension "pgvector"; if this command prints nothing, that snapshot was never committed, so go on to the advice for a shared database',
+          `git log --diff-filter=D -- ${snapshot}`,
+        ),
+        runCommandAction(
+          'Then restore the snapshot of extension "pgvector" from version control',
+          `git checkout <commit>^ -- ${snapshot}`,
+        ),
+        chooseAction('Then run the command again, which then removes the record.'),
+        chooseAction(
+          'If another deployment or branch of the project that uses the extension shares this database, such as a shared development database, run the command from that version, or use a database of your own.',
+        ),
+        chooseAction(
+          `If neither applies, delete the record from \`prisma.signatures\` yourself: the record of space "pgvector" whose storage hash is "${UNKNOWN_HASH}". This is safe only when no version of the project that uses the extension runs against this database; the objects it created stay.`,
+        ),
+      ],
     });
     expect(drift?.why).not.toContain('If neither applies');
   });

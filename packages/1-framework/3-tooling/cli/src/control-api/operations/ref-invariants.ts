@@ -31,11 +31,9 @@ export interface RefInvariantsOperationOptions {
 function refuseArguments(name: string, ids: readonly string[]): ActionableCliError | undefined {
   if (name === HEAD_REF_NAME) return errorHeadRefNotEditable('invariants');
   if (ids.length > 0) return undefined;
-  const fix = 'Name at least one invariant id after the ref name.';
   return new ActionableCliError('CLI.INVALID_ARGUMENTS', 'No invariant named', {
     why: 'No invariant id was given after the ref name.',
-    fix,
-    nextActions: [chooseAction(fix)],
+    nextActions: [chooseAction('Name at least one invariant id after the ref name.')],
     meta: { ref: { name } },
   });
 }

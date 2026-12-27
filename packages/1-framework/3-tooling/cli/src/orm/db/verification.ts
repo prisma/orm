@@ -26,7 +26,7 @@ import {
   errorFileNotFound,
 } from '../../utils/cli-errors';
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
-import { chooseAction, runCommandAction } from '../../utils/next-actions';
+import { chooseAction, editFileAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { contractPathFor, displayPath } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
@@ -75,7 +75,10 @@ export async function readEmittedContract(inputs: {
         missing
           ? errorFileNotFound(path, {
               why: `Contract file not found at ${path}`,
-              fix: `Run \`{bin} contract emit\` to generate ${relativePath}, or update \`contract.output\` in prisma.config.ts`,
+              nextActions: [
+                runCommandAction(`Generate ${relativePath}`, '{bin} contract emit'),
+                editFileAction('Or update `contract.output` in prisma.config.ts'),
+              ],
             })
           : errorFromCaught(error, (message) => `Failed to read contract file: ${message}`),
       ),

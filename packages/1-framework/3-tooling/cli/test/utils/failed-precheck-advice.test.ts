@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { dbInitError, dbUpdateError, migrateError } from './runner-failure-errors';
 
 const PROJECT = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -23,9 +24,14 @@ describe('the advice for a check that fails before an operation runs', () => {
       PROJECT,
     );
 
-    expect({ why: error.why, fix: error.fix }).toEqual({
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
       why: 'Before operation index.Item.Item_state_idx runs, it checks: ensure index "Item_state_idx" does not exist. That check failed on this database.',
-      fix: 'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead.',
+      nextActions: [
+        runCommandAction(
+          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead',
+          '{bin} db sign',
+        ),
+      ],
     });
   });
 
@@ -76,9 +82,13 @@ describe('the advice for a check that fails before an operation runs', () => {
       PROJECT,
     );
 
-    expect({ why: error.why, fix: error.fix }).toEqual({
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
       why: 'Before operation index.Item.Item_state_idx runs, it checks: ensure column "x" is missing. That check failed on this database.',
-      fix: 'The database has drifted from its migration history: it is not in the state the migrations before this one leave. See how it differs from the contract with `{bin} db verify`, change the database or the migration so they agree, and run `{bin} db migrate` again.',
+      nextActions: [
+        chooseAction(
+          'The database has drifted from its migration history: it is not in the state the migrations before this one leave. See how it differs from the contract with `{bin} db verify`, change the database or the migration so they agree, and run `{bin} db migrate` again',
+        ),
+      ],
     });
   });
 
@@ -108,9 +118,12 @@ describe('the advice for a check that fails before an operation runs', () => {
       PROJECT,
     );
 
-    expect(error.fix).toBe(
-      'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead.',
-    );
+    expect(error.nextActions).toEqual([
+      runCommandAction(
+        'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead',
+        '{bin} db sign',
+      ),
+    ]);
   });
 
   it('on db update, explains the check that failed', () => {

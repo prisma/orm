@@ -6,7 +6,7 @@ import type {
   MigrationAccessChange,
   MigrationPlanOperation,
 } from '@internal/framework-components/control';
-import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
+import { createControlStack } from '@internal/framework-components/control';
 import type {
   ContractSpaceAggregate,
   DeclaredExtensionEntry,
@@ -23,6 +23,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import { join, relative } from 'pathe';
 import { CliStructuredError, errorTargetMismatch } from '../../utils/cli-errors';
 import { readContractEnvelope, resolveContractPath } from '../../utils/command-helpers';
@@ -33,7 +34,11 @@ import {
   configuredExtensionIdsOf,
   leftoverExtensionClause,
 } from '../../utils/leftover-extension';
-import { migrationTsKeepsItsHash } from '../../utils/next-actions';
+import {
+  chooseAction,
+  migrationPackageRepairActions,
+  runCommandAction,
+} from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught, formatVersionFailure } from './caught-errors';
 
@@ -43,13 +48,13 @@ function contractSpaceViolationError(
   summary: string,
   options: {
     readonly why: string;
-    readonly fix: string;
+    readonly nextActions: readonly NextAction[];
     readonly violations: readonly IntegrityViolation[];
   },
 ): CliStructuredError {
   return new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', summary, {
     why: options.why,
-    fix: options.fix,
+    nextActions: options.nextActions,
     docsUrl: CONTRACT_SPACES_DOCS_URL,
     meta: { violations: options.violations },
   });
@@ -68,7 +73,11 @@ function targetMismatchError(
 ): CliStructuredError {
   return contractSpaceViolationError(`Contract-space target mismatch for "${spaceId}"`, {
     why: `Space "${spaceId}" targets "${actual}" but the project's adapter targets "${expected}".`,
-    fix: 'Update the extension descriptor to target the configured database, or change the project adapter.',
+    nextActions: [
+      chooseAction(
+        'Update the extension descriptor to target the configured database, or change the project adapter.',
+      ),
+    ],
     violations: [{ kind: 'targetMismatch', spaceId, expected, actual }],
   });
 }
@@ -117,39 +126,72 @@ function describeIntegrityViolation(violation: IntegrityViolation): string {
  * target mismatch, then disjointness, then a contract-validation
  * failure, then any remaining structural integrity violation.
  */
-function layoutFix(
+function layoutAdvice(
   layout: readonly Extract<
     IntegrityViolation,
     { kind: 'orphanSpaceDir' | 'declaredButUnmigrated' }
   >[],
   migrationsDir: string,
   configuredExtensionIds: ReadonlySet<string>,
-): string {
+): { readonly causes: readonly string[]; readonly nextActions: readonly NextAction[] } {
   const spaceDir = `\`${migrationsDir}/<space>/\``;
   const orphans = layout.filter((v) => v.kind === 'orphanSpaceDir');
   const pinned = orphans.filter((v) => isPinnedSpaceFolder(migrationsDir, v.spaceId));
   const other = orphans.filter((v) => !isPinnedSpaceFolder(migrationsDir, v.spaceId));
   const folders = (spaces: readonly { readonly spaceId: string }[]) =>
     spaces.map(({ spaceId }) => `\`${migrationsDir}/${spaceId}/\``).join(', ');
-  return [
-    layout.some((v) => v.kind === 'declaredButUnmigrated')
-      ? `Run \`{bin} contract emit\` to write the pinned files of each declared extension pack under ${spaceDir}.`
-      : [],
-    byLeftoverExtensionKind(pinned, ({ spaceId }) => spaceId, configuredExtensionIds).map(
-      ({ kind, items }) => {
-        const one = items.length === 1;
-        const names = items.map(({ spaceId }) => `"${spaceId}"`).join(', ');
-        return kind === 'removed'
-          ? `${folders(items)} ${one ? 'belongs to an extension that is' : 'belong to extensions that are'} no longer in \`extensions\` (${names}). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back.`
-          : `${folders(items)} ${one ? 'was' : 'were'} written by \`{bin} contract emit\` for ${one ? 'extension' : 'extensions'} ${names}, ${leftoverExtensionClause(kind, one)}. Run \`{bin} contract emit\` in your project to delete ${one ? 'it' : 'them'}, and commit the deletion.`;
-      },
-    ),
-    other.length > 0
-      ? `${folders(other)} ${other.length === 1 ? 'is' : 'are'} not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move ${other.length === 1 ? 'it' : 'them'} out of \`${migrationsDir}/\`.`
-      : [],
-  ]
-    .flat()
-    .join(' ');
+  const leftover = byLeftoverExtensionKind(
+    pinned,
+    ({ spaceId }) => spaceId,
+    configuredExtensionIds,
+  ).map(({ kind, items }) => {
+    const one = items.length === 1;
+    const names = items.map(({ spaceId }) => `"${spaceId}"`).join(', ');
+    return kind === 'removed'
+      ? {
+          cause: `${folders(items)} ${one ? 'belongs to an extension that is' : 'belong to extensions that are'} no longer in \`extensions\` (${names}).`,
+          nextActions: [
+            runCommandAction(
+              `Run this command in your project, which deletes ${folders(items)}, and commit the deletion`,
+              '{bin} contract emit',
+            ),
+            chooseAction(`Or add the extension back (${names}).`),
+          ],
+        }
+      : {
+          cause: `${folders(items)} ${one ? 'was' : 'were'} written by \`{bin} contract emit\` for ${one ? 'extension' : 'extensions'} ${names}, ${leftoverExtensionClause(kind, one)}.`,
+          nextActions: [
+            runCommandAction(
+              `Run this command in your project to delete ${folders(items)}, and commit the deletion`,
+              '{bin} contract emit',
+            ),
+          ],
+        };
+  });
+  return {
+    causes: [
+      ...leftover.map(({ cause }) => cause),
+      ...(other.length > 0
+        ? [
+            `${folders(other)} ${other.length === 1 ? 'is' : 'are'} not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension.`,
+          ]
+        : []),
+    ],
+    nextActions: [
+      ...(layout.some((v) => v.kind === 'declaredButUnmigrated')
+        ? [
+            runCommandAction(
+              `Write the pinned files of each declared extension pack under ${spaceDir}`,
+              '{bin} contract emit',
+            ),
+          ]
+        : []),
+      ...leftover.flatMap(({ nextActions }) => nextActions),
+      ...(other.length > 0
+        ? [chooseAction(`Move ${folders(other)} out of \`${migrationsDir}/\`.`)]
+        : []),
+    ],
+  };
 }
 
 export function mapIntegrityViolations(
@@ -178,9 +220,10 @@ export function mapIntegrityViolations(
       layout.length === 1
         ? 'Contract-space layout violation detected'
         : `Contract-space layout violations detected (${layout.length})`;
+    const { causes, nextActions } = layoutAdvice(layout, migrationsDir, configuredExtensionIds);
     return new CliStructuredError('MIGRATION.CONTRACT_SPACE_LAYOUT_VIOLATION', summary, {
-      why: `The on-disk \`${migrationsDir}/\` directory and your \`extensions\` declaration are not in agreement.\n${lines.join('\n')}`,
-      fix: layoutFix(layout, migrationsDir, configuredExtensionIds),
+      why: `The on-disk \`${migrationsDir}/\` directory and your \`extensions\` declaration are not in agreement.\n${[...lines, ...causes].join('\n')}`,
+      nextActions,
       docsUrl: CONTRACT_SPACES_DOCS_URL,
       meta: { violations: layout },
     });
@@ -201,7 +244,11 @@ export function mapIntegrityViolations(
       `Contract-space disjointness violation: storage element "${disjointness.element}" claimed by multiple spaces`,
       {
         why: `Spaces ${disjointness.claimedBy.map((s) => `"${s}"`).join(', ')} all claim the storage element "${disjointness.element}". Each storage element must be owned by exactly one contract space.`,
-        fix: 'Update the conflicting contracts so each storage element is claimed by exactly one space.',
+        nextActions: [
+          chooseAction(
+            'Update the conflicting contracts so each storage element is claimed by exactly one space.',
+          ),
+        ],
         violations: [disjointness],
       },
     );
@@ -213,7 +260,7 @@ export function mapIntegrityViolations(
       `Contract-space contract validation failed for "${contractUnreadable.spaceId}"`,
       {
         why: contractUnreadable.detail,
-        fix: extensionHeadSnapshotFix(migrationsDir, contractUnreadable.hash),
+        nextActions: extensionHeadSnapshotActions(migrationsDir, contractUnreadable.hash),
         violations: [contractUnreadable],
       },
     );
@@ -235,35 +282,42 @@ export function mapIntegrityViolations(
   const spaceId = 'spaceId' in structural ? structural.spaceId : '*';
   return contractSpaceViolationError(`Contract-space integrity failure for "${spaceId}"`, {
     why: describeIntegrityViolation(structural),
-    fix:
+    nextActions:
       structural.kind === 'hashMismatch' ||
       structural.kind === 'providedInvariantsMismatch' ||
       structural.kind === 'packageUnloadable'
-        ? migrationPackageRepairText(migrationsDir, structural.spaceId, structural.dirName)
-        : `Restore the on-disk \`${migrationsDir}\` directory from version control.`,
+        ? migrationPackageRepairActions({
+            spaceId: structural.spaceId,
+            packageDir: join(migrationsDir, structural.spaceId, structural.dirName),
+            cwd: process.cwd(),
+          })
+        : [
+            chooseAction(
+              `Restore the on-disk \`${migrationsDir}\` directory from version control.`,
+            ),
+          ],
     violations: [structural],
   });
 }
 
-function extensionHeadSnapshotFix(migrationsDir: string, hash: string | undefined): string {
-  return hash === undefined
-    ? 'Run `{bin} contract emit`, which emits contract.json from the contract source and writes the head ref and the head snapshot of each extension from the installed extension.'
-    : `If the file was edited by hand, restore it from version control. Or delete ${relative(process.cwd(), contractSnapshotDir(migrationsDir, hash))} and run \`{bin} contract emit\`, which emits contract.json from the contract source and writes the snapshot again from the installed extension.`;
-}
-
-function migrationPackageRepairText(
+function extensionHeadSnapshotActions(
   migrationsDir: string,
-  spaceId: string,
-  dirName: string,
-): string {
-  const absolutePackageDir = join(migrationsDir, spaceId, dirName);
-  const packageDir = relative(process.cwd(), absolutePackageDir);
-  if (spaceId !== APP_SPACE_ID) {
-    return `Restore the migration package from version control, or delete the folder ${packageDir} and run \`{bin} contract emit\`, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration; otherwise install a version of the extension that ships its migrations.`;
-  }
-  return migrationTsKeepsItsHash(absolutePackageDir)
-    ? `Restore the migration package from version control, or write its migration.json and ops.json again by running \`node "${join(packageDir, 'migration.ts')}"\`.`
-    : `Restore the migration package from version control. If no database has applied this migration, you can instead delete its migration.json if there is one and run \`node "${join(packageDir, 'migration.ts')}"\`, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash.`;
+  hash: string | undefined,
+): readonly NextAction[] {
+  return hash === undefined
+    ? [
+        runCommandAction(
+          'Run this command, which emits contract.json from the contract source and writes the head ref and the head snapshot of each extension from the installed extension',
+          '{bin} contract emit',
+        ),
+      ]
+    : [
+        chooseAction('If the file was edited by hand, restore it from version control.'),
+        runCommandAction(
+          `Or delete ${relative(process.cwd(), contractSnapshotDir(migrationsDir, hash))} and run this command, which emits contract.json from the contract source and writes the snapshot again from the installed extension`,
+          '{bin} contract emit',
+        ),
+      ];
 }
 
 /** A stored file of the migrations directory the aggregate could not read: a ref, or a migration's `migration.json`. */

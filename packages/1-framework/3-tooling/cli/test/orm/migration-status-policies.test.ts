@@ -356,7 +356,7 @@ describe('migration status on a signature outside the migration graph', () => {
     const printed = stripAnsi(run.stderr);
 
     expect(printed).toContain(
-      `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${HASH_HEAD} --dry-run\n→ Reconcile the database: prisma-test db update --to ${HASH_HEAD}\n`,
+      `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${HASH_HEAD} --dry-run\n→ Then reconcile the database: prisma-test db update --to ${HASH_HEAD}\n`,
     );
     expect(printed).not.toContain('{bin}');
   });
@@ -384,7 +384,7 @@ describe('migration status on a signature outside the migration graph', () => {
       (diagnostic) => diagnostic.code === 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     );
     expect(finding?.why).toBe(
-      `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts.`,
+      `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. Every migration its ledger records is still on disk under the same name, but its contract signature and ledger record the hashes an earlier release gave those contracts. The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.`,
     );
     expect(finding?.nextActions.map((action) => action.kind)).toEqual([
       'user-choice',
@@ -415,8 +415,14 @@ describe('migration status on a signature outside the migration graph', () => {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: offGraphSummary,
-        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.`,
-        nextActions: [],
+        why: offGraphWhy,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.",
+          },
+        ],
       },
     ]);
     expect(statusHeadline(run)).toEqual(

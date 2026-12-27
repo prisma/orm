@@ -50,7 +50,7 @@ describe('the advice for a failed migration no plan can replace once it is delet
     const labels = adviceOf(facts);
 
     expect(labels.join('\n')).not.toMatch(/[Dd]elete `migrations\/app\/20261012T1041_lossy`/);
-    expect(labels).toContainEqual(
+    expect(labels.map((label) => label.replace(/^Or: /, ''))).toContainEqual(
       `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}`,
     );
   });
@@ -112,7 +112,7 @@ describe('the advice for a failed migration no plan can replace once it is delet
       }),
     ).toEqual([
       `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}`,
-      'To keep that data, add an operation to `migrations/app/20261012T1041_lossy/migration.ts` that updates the rows holding "archived" to a stored value the enum keeps, before the operation that removes it; then run `node migrations/app/20261012T1041_lossy/migration.ts`; then run `{bin} db migrate`',
+      'Or: To keep that data, add an operation to `migrations/app/20261012T1041_lossy/migration.ts` that updates the rows holding "archived" to a stored value the enum keeps, before the operation that removes it; then run `node migrations/app/20261012T1041_lossy/migration.ts`; then run `{bin} db migrate`',
     ]);
   });
 });

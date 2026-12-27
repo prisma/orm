@@ -528,12 +528,12 @@ describe('db init', () => {
       ok: false,
       error: {
         code: 'MIGRATION.PLANNING_FAILED',
-        why: 'destructive operation disallowed: Add validator on events',
+        why: 'destructive operation disallowed: Add validator on events. `db init` applies only additive changes.',
         nextActions: [
           {
             kind: 'run-command',
             label:
-              'Apply the change with db update, which asks what each operation that would lose data means',
+              'Apply the change with db update, which also applies widening and destructive changes once you answer what each operation that would lose data means, with --delete or --rename',
             command: 'prisma-test db update',
           },
         ],
@@ -562,7 +562,10 @@ describe('db init', () => {
     expect(run.envelope).toMatchObject({
       error: {
         nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
+          {
+            label: 'Apply the change with db update, which also applies widening changes',
+            command: 'prisma-test db update',
+          },
         ],
       },
     });
@@ -577,9 +580,11 @@ describe('db init', () => {
       error: {
         nextActions: [
           {
-            label: 'Plan a migration, since db update does not apply data operations',
+            label:
+              'Plan a migration, which can include data operations, since db update does not apply them',
             command: 'prisma-test migration plan --from @empty',
           },
+          { label: 'Then apply it', command: 'prisma-test db migrate' },
         ],
       },
     });

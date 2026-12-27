@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { NOT_RECORDED_REASON } from './plan-origins';
+import { chooseAction, editFileAction } from '../../src/utils/next-actions';
+import { adviceText } from '../helpers/advice';
 import { dbInitError, dbUpdateError, migrateError } from './runner-failure-errors';
 
 const runnerFailed = {
@@ -26,10 +27,16 @@ describe('the advice for rows a required field has no value for', () => {
           planFrom: DATABASE,
         },
         FROM_PROJECT,
-      ).fix,
-    ).toBe(
-      `Set a value in those 3 rows. Or: To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`. Or: Plan it with \`{bin} migration plan --from ${DATABASE} --backfill Item.note\`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`.`,
-    );
+      ).nextActions,
+    ).toEqual([
+      chooseAction('Set a value in those 3 rows'),
+      editFileAction(
+        'Or: To keep the field optional, make it optional again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+      ),
+      chooseAction(
+        'Or: Plan it with `{bin} migration plan --from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --backfill Item.note`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
+      ),
+    ]);
   });
 
   it('on db update --to a ref, re-runs db update to the emitted contract after the contract source change, and says what becomes of the ref', () => {
@@ -60,9 +67,9 @@ describe('the advice for rows a required field has no value for', () => {
       fix('newField', 'production'),
       fix('nullValues', undefined),
     ]).toEqual([
-      `To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update --advance-ref production\`. ${advances}`,
-      `Make the field optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update --advance-ref production\`. ${advances}`,
-      `To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`. ${keeps}`,
+      `Or: To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update --advance-ref production\`. ${advances}`,
+      `Or: Make the field optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update --advance-ref production\`. ${advances}`,
+      `Or: To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`. ${keeps}`,
     ]);
   });
 
@@ -81,10 +88,15 @@ describe('the advice for rows a required field has no value for', () => {
           planFrom: DATABASE,
         },
         FROM_PROJECT,
-      ).fix,
-    ).toBe(
-      `Plan it with \`{bin} migration plan --from ${DATABASE} --backfill 'My Model.code' --backfill 'My Model.role'\`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`. Or: Make the fields optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`.`,
-    );
+      ).nextActions,
+    ).toEqual([
+      chooseAction(
+        "Plan it with `{bin} migration plan --from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --backfill 'My Model.code' --backfill 'My Model.role'`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`",
+      ),
+      editFileAction(
+        'Or: Make the fields optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+      ),
+    ]);
   });
 
   it('suggests no backfill when the contract names no field', () => {
@@ -98,7 +110,7 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         FROM_PROJECT,
-      ).fix,
+      ).nextActions,
       dbUpdateError(
         {
           ...runnerFailed,
@@ -108,10 +120,19 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         FROM_PROJECT,
-      ).fix,
+      ).nextActions,
     ]).toEqual([
-      'Set a value in those 3 rows. Or: To keep the field optional, make it optional again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`.',
-      'Make the field optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`.',
+      [
+        chooseAction('Set a value in those 3 rows'),
+        editFileAction(
+          'Or: To keep the field optional, make it optional again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+        ),
+      ],
+      [
+        editFileAction(
+          'Make the field optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+        ),
+      ],
     ]);
   });
 
@@ -126,10 +147,12 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         FROM_PROJECT,
-      ).fix,
-    ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value.',
-    );
+      ).nextActions,
+    ).toEqual([
+      editFileAction(
+        'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value',
+      ),
+    ]);
   });
 
   it('on db init with --advance-ref, repeats the flag on both db init and db update', () => {
@@ -143,10 +166,12 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
-      ).fix,
-    ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
-    );
+      ).nextActions,
+    ).toEqual([
+      editFileAction(
+        'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value',
+      ),
+    ]);
   });
 
   it('when --to named a migration and not a ref, says the re-run goes to the emitted contract and not to that --to, on db update and db migrate', () => {
@@ -181,8 +206,8 @@ describe('the advice for rows a required field has no value for', () => {
       toMigration,
     ).nextActions?.at(-1)?.label;
     expect([update, migrate]).toEqual([
-      `Make the field optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`. ${notThatTo}`,
-      `To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then copy any code you wrote in the migration.ts of \`migrations/app/20261012T1200_note\`; then delete \`migrations/app/20261012T1200_note\`; then plan the migration again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned the migration with. If that plan writes a migration, add the code you copied to the migration.ts that plan writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\`. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run \`{bin} db migrate\`. If it writes none and you copied code, a migration for that code would start and end at the same contract, and \`db migrate\` runs such a migration only when the ref it goes to requires an invariant the migration provides, which a data transform on this database cannot provide. So run \`{bin} db migrate\`; then run that code's statements against the database yourself, with the database's own client. Each of these runs also applies any migration the failed run left unapplied. ${eachNotThatTo}`,
+      `Or: Make the field optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`. ${notThatTo}`,
+      `Or: To keep the field optional, make it optional again in the contract source; then run \`{bin} contract emit\`; then copy any code you wrote in the migration.ts of \`migrations/app/20261012T1200_note\`; then delete \`migrations/app/20261012T1200_note\`; then plan the migration again with \`{bin} migration plan --from ${FROM} --name note\`, adding any other statements you planned the migration with. If that plan writes a migration, add the code you copied to the migration.ts that plan writes; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\`. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run \`{bin} db migrate\`. If it writes none and you copied code, a migration for that code would start and end at the same contract, and \`db migrate\` runs such a migration only when the ref it goes to requires an invariant the migration provides, which a data transform on this database cannot provide. So run \`{bin} db migrate\`; then run that code's statements against the database yourself, with the database's own client. Each of these runs also applies any migration the failed run left unapplied. ${eachNotThatTo}`,
     ]);
   });
 
@@ -221,8 +246,15 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         { cwd: '/work', configPath: undefined, dbGiven: false },
-      ).fix,
-    ).toContain(`No migration can be planned to backfill those rows. ${NOT_RECORDED_REASON}`);
+      ).nextActions,
+    ).toEqual([
+      chooseAction(
+        'No migration can be planned to backfill those rows. No migration records contract cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, and `migration plan` starts only from a contract a migration records',
+      ),
+      editFileAction(
+        'Or: Make the field optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+      ),
+    ]);
   });
 
   it('on db update and db init with --config, repeats it in every command', () => {
@@ -238,7 +270,7 @@ describe('the advice for rows a required field has no value for', () => {
           planFrom: 'db',
         },
         withConfig,
-      ).fix,
+      ).nextActions,
       dbInitError(
         {
           ...runnerFailed,
@@ -248,10 +280,21 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         withConfig,
-      ).fix,
+      ).nextActions,
     ]).toEqual([
-      'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
+      [
+        chooseAction(
+          'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`',
+        ),
+        editFileAction(
+          'Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`',
+        ),
+      ],
+      [
+        editFileAction(
+          'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value',
+        ),
+      ],
     ]);
   });
 
@@ -266,8 +309,8 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         withDb,
-      ).fix,
-      migrateError(runnerFailed, withDb).fix,
+      ).nextActions,
+      migrateError(runnerFailed, withDb).nextActions,
       dbUpdateError(
         {
           ...runnerFailed,
@@ -278,11 +321,26 @@ describe('the advice for rows a required field has no value for', () => {
           planFrom: 'db',
         },
         withDb,
-      ).fix,
+      ).nextActions,
     ]).toEqual([
-      'The backfill step of field "Item.note" left those rows without a value. Make its run fill every row in the migration.ts of the failed migration; then run that file with node; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
-      'Do what the message says, or fix what it names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`.',
-      'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts --db <url>`.',
+      [
+        editFileAction(
+          'The backfill step of field "Item.note" left those rows without a value. Make its run fill every row in the migration.ts of the failed migration; then run that file with node; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`',
+        ),
+      ],
+      [
+        chooseAction(
+          'Do what the message says, or fix what it names, then run `{bin} db migrate --config app/prisma.config.ts --db <url>`',
+        ),
+      ],
+      [
+        chooseAction(
+          'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts --db <url>`',
+        ),
+        editFileAction(
+          'Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts --db <url>`',
+        ),
+      ],
     ]);
   });
 
@@ -310,33 +368,53 @@ describe('the advice for rows a required field has no value for', () => {
       { field: 'Task.type', reason: 'newField', rows: 3, discriminator: true },
       { field: 'Task.dueAt', reason: 'newField', rows: 3, discriminator: false },
     ] as const;
-    const replan = `copy any code you wrote in the migration.ts of \`migrations/app/20261012T1200_note\`; then delete \`migrations/app/20261012T1200_note\`; then plan the migration again with \`{bin} migration plan --from ${FROM} --name note --backfill Task.type --backfill Task.dueAt\`, adding any other statements you planned the migration with; then add the code you copied to the migration.ts that plan writes, and fill in the rest of it; then run that migration.ts with the \`node\` command \`migration plan\` prints; then run \`{bin} db migrate\``;
     expect([
       dbUpdateError(
         { ...runnerFailed, conflicts: undefined, rowsWithoutValue, planFrom: DATABASE },
         FROM_PROJECT,
-      ).fix,
-      migrateError({ ...runnerFailed, rowsWithoutValue, failedMigration }, FROM_PROJECT).fix,
-      migrateError({ ...runnerFailed, rowsWithoutValue }, FROM_PROJECT).fix,
+      ).nextActions,
+      migrateError({ ...runnerFailed, rowsWithoutValue, failedMigration }, FROM_PROJECT)
+        .nextActions,
+      migrateError({ ...runnerFailed, rowsWithoutValue }, FROM_PROJECT).nextActions,
     ]).toEqual([
-      `Plan it with \`{bin} migration plan --from ${DATABASE} --backfill Task.type --backfill Task.dueAt\`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`. Or: Make field "Task.dueAt" optional in the contract source; then run \`{bin} contract emit\`; then run \`{bin} db update\`.`,
-      `To keep the fields required, ${replan}. Or: Make field "Task.dueAt" optional in the contract source; then run \`{bin} contract emit\`; then plan the failed migration again.`,
-      'Make field "Task.dueAt" optional in the contract source; then run `{bin} contract emit`; then plan the failed migration again.',
+      [
+        chooseAction(
+          'Plan it with `{bin} migration plan --from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa --backfill Task.type --backfill Task.dueAt`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
+        ),
+        editFileAction(
+          'Or: Make field "Task.dueAt" optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+        ),
+      ],
+      [
+        chooseAction(
+          'To keep the fields required, copy any code you wrote in the migration.ts of `migrations/app/20261012T1200_note`; then delete `migrations/app/20261012T1200_note`; then plan the migration again with `{bin} migration plan --from bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --name note --backfill Task.type --backfill Task.dueAt`, adding any other statements you planned the migration with; then add the code you copied to the migration.ts that plan writes, and fill in the rest of it; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`',
+        ),
+        editFileAction(
+          'Or: Make field "Task.dueAt" optional in the contract source; then run `{bin} contract emit`; then plan the failed migration again',
+        ),
+      ],
+      [
+        editFileAction(
+          'Make field "Task.dueAt" optional in the contract source; then run `{bin} contract emit`; then plan the failed migration again',
+        ),
+      ],
     ]);
   });
 
   it('never mentions schema drift', () => {
     expect(
-      dbUpdateError(
-        {
-          ...runnerFailed,
-          conflicts: undefined,
-          rowsWithoutValue: [
-            { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
-          ],
-        },
-        FROM_PROJECT,
-      ).fix,
+      adviceText(
+        dbUpdateError(
+          {
+            ...runnerFailed,
+            conflicts: undefined,
+            rowsWithoutValue: [
+              { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
+            ],
+          },
+          FROM_PROJECT,
+        ),
+      ),
     ).not.toContain('drift');
   });
 
@@ -359,10 +437,12 @@ describe('the advice for rows a required field has no value for', () => {
     };
     expect(
       [dbInitError, dbUpdateError, migrateError].map(
-        (error) => error(withPrecheck, FROM_PROJECT).fix,
+        (error) => error(withPrecheck, FROM_PROJECT).nextActions,
       ),
     ).toEqual(
-      [dbInitError, dbUpdateError, migrateError].map((error) => error(rows, FROM_PROJECT).fix),
+      [dbInitError, dbUpdateError, migrateError].map(
+        (error) => error(rows, FROM_PROJECT).nextActions,
+      ),
     );
   });
 

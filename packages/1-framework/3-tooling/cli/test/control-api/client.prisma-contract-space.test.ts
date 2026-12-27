@@ -15,6 +15,7 @@ import {
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { notOk, ok } from '@internal/utils/result';
 import { structuredError } from '@internal/utils/structured-error';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createControlClient } from '../../src/control-api/client';
@@ -267,7 +268,14 @@ describe('bringing the Prisma contract space up to date', () => {
       return { nextActions: signed.ok ? undefined : signed.failure.nextActions, reads };
     }
     const freshAdvice = [expect.objectContaining({ kind: 'user-choice' })];
-    const upgradeAdvice = [expect.objectContaining({ label: 'Follow the upgrade instructions' })];
+    const upgradeAdvice = [
+      {
+        kind: 'open-url',
+        label:
+          'The upgrade instructions say how to meet the requirement; follow them, then run the command again',
+        url: APP_UPGRADE_GUIDES_URL,
+      },
+    ];
 
     it('gives a database with no records of an earlier release the advice for a first run', async () => {
       expect((await adviceOn(async () => new Map())).nextActions).toEqual(freshAdvice);

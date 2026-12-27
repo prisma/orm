@@ -82,13 +82,12 @@ type Edit = (declared: DeclaredSettings) => DeclaredSettings;
 function invalidArguments(
   summary: string,
   why: string,
-  fix: string,
+  advice: string,
   meta: Record<string, unknown>,
 ): ActionableCliError {
   return new ActionableCliError('CLI.INVALID_ARGUMENTS', summary, {
     why,
-    fix,
-    nextActions: [chooseAction(fix)],
+    nextActions: [chooseAction(advice)],
     meta,
   });
 }

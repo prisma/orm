@@ -11,7 +11,7 @@ import {
 import { CliStructuredError, errorUnexpected } from '../../utils/cli-errors';
 import {
   metaWithoutConnectionString,
-  nextActionWithoutConnectionString,
+  nextActionsWithoutConnectionString,
   sanitizeErrorMessage,
 } from '../../utils/command-helpers';
 
@@ -104,7 +104,9 @@ function withoutConnectionString(
     ...ifDefined('fix', error.fix === undefined ? undefined : clean(error.fix)),
     ...ifDefined(
       'nextActions',
-      error.nextActions?.map((action) => nextActionWithoutConnectionString(action, connection)),
+      error.nextActions === undefined
+        ? undefined
+        : nextActionsWithoutConnectionString(error.nextActions, connection),
     ),
     ...ifDefined(
       'diagnostics',
@@ -128,9 +130,7 @@ function diagnosticWithoutConnectionString(diagnostic: Diagnostic, connection: s
     ...diagnostic,
     summary: clean(diagnostic.summary),
     ...ifDefined('why', diagnostic.why === undefined ? undefined : clean(diagnostic.why)),
-    nextActions: diagnostic.nextActions.map((action) =>
-      nextActionWithoutConnectionString(action, connection),
-    ),
+    nextActions: nextActionsWithoutConnectionString(diagnostic.nextActions, connection),
     ...ifDefined(
       'meta',
       diagnostic.meta === undefined

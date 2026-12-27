@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeContractEmit } from '../../src/control-api/operations/contract-emit';
 import type { ContractEmitOptions } from '../../src/control-api/types';
 import { disposeEmitQueue } from '../../src/utils/emit-queue';
+import { chooseAction } from '../../src/utils/next-actions';
 
 const mockedEmit = vi.fn<typeof import('@internal/emitter')['emit']>();
 
@@ -265,7 +266,9 @@ describe('executeContractEmit', () => {
       expect(await emitFailure()).toMatchObject({
         code: 'CONTRACT.SOURCE_LOAD_FAILED',
         why: 'Source interpretation failed',
-        fix: 'Edit the source where each finding points, then run the command again.',
+        nextActions: [
+          chooseAction('Edit the source where each finding points, then run the command again.'),
+        ],
       });
     });
 

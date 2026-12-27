@@ -9,6 +9,7 @@ import {
   type PolicySource,
 } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { adviceText } from '../helpers/advice';
 import { NOT_RECORDED, reference } from './plan-origins';
 
 const TARGET = 'b'.repeat(64);
@@ -156,7 +157,7 @@ const ALLOWED_SENTENCES: readonly RegExp[] = [
   /^Pass (the ref|a target of kind ref) whose policies to write, or leave out permitPolicyChange\.$/,
   /^The database's policies changed while db sign ran$/,
   /^The database's policies changed after db sign checked them: .+\.$/,
-  /^Sign again, which checks the policies anew: .+$/,
+  /^Sign again, which checks the policies anew$/,
 ];
 
 /** The `--to <ref> --permit-policy-change` a ref-sourced change-policy refusal repeats from the user's own command. */
@@ -182,7 +183,6 @@ function textsOf(error: CliStructuredError): readonly string[] {
   return [
     envelope.summary,
     envelope.why ?? '',
-    envelope.fix ?? '',
     ...envelope.nextActions.flatMap((action) => [action.label, action.command ?? '']),
   ];
 }
@@ -225,7 +225,7 @@ describe('policy errors', () => {
     }).toEnvelope();
 
     expect(
-      unknownPolicySentences([mismatch.fix ?? '', sentence], { repeatsTheUsersConsent: false }),
+      unknownPolicySentences([adviceText(mismatch), sentence], { repeatsTheUsersConsent: false }),
     ).toEqual([sentence]);
   });
 

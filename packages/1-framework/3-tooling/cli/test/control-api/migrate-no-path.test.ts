@@ -166,11 +166,6 @@ describe('executeMigrate with no path to the target', () => {
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
-      fix: [
-        'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:',
-        `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
-        `  {bin} db update --to ${APP_HEAD} --db <url>`,
-      ].join('\n'),
       nextActions: [
         {
           kind: 'run-command',
@@ -180,7 +175,7 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Reconcile the database',
+          label: 'Then reconcile the database',
           command: `{bin} db update --to ${APP_HEAD} --db <url>`,
         },
       ],
@@ -199,8 +194,6 @@ describe('executeMigrate with no path to the target', () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
-    const choice =
-      'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
 
     const result = await migrate({
       projectDir,
@@ -214,9 +207,6 @@ describe('executeMigrate with no path to the target', () => {
       severity: 'error',
       summary: 'The database is at a contract that is not in the migration graph',
       why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,
-      fix: [choice, '  {bin} db update --dry-run --db <url>', '  {bin} db update --db <url>'].join(
-        '\n',
-      ),
       nextActions: [
         {
           kind: 'run-command',
@@ -226,7 +216,7 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Reconcile the database',
+          label: 'Then reconcile the database',
           command: '{bin} db update --db <url>',
         },
       ],

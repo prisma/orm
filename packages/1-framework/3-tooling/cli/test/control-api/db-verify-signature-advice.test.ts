@@ -2,6 +2,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { ExecuteDbVerifyOptions } from '../../src/control-api/operations/db-verify';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 
 const SIGNATURE = 'a'.repeat(64);
 const EXPECTED = 'b'.repeat(64);
@@ -79,7 +80,10 @@ describe('executeDbVerify signature advice', () => {
         ok: true,
         value: {
           signatureDrift: {
-            fix: `Run \`${update}\` to advance the contract signature, or roll the database back to the recorded hash.`,
+            nextActions: [
+              runCommandAction('Advance the contract signature', update),
+              chooseAction('Or roll the database back to the recorded hash.'),
+            ],
           },
         },
       });

@@ -18,6 +18,7 @@ import {
   errorTargetMigrationNotSupported,
 } from '../../utils/cli-errors';
 import { maskConnectionUrl, targetSupportsMigrations } from '../../utils/command-helpers';
+import { editFileAction, runCommandAction } from '../../utils/next-actions';
 import { appRefsDirFor, contractPathFor, displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 
@@ -51,7 +52,10 @@ export async function readContractDocument(
         missing
           ? errorFileNotFound(contractPath, {
               why: `Contract file not found at ${contractPath}`,
-              fix: 'Run `{bin} contract emit` to generate contract.json, or update `contract.output` in prisma.config.ts',
+              nextActions: [
+                runCommandAction('Generate contract.json', '{bin} contract emit'),
+                editFileAction('Or update `contract.output` in prisma.config.ts'),
+              ],
             })
           : errorFromCaught(error, (message) => `Failed to read contract file: ${message}`),
       ),
