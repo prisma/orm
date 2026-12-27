@@ -8,7 +8,7 @@ import type {
 } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { errorInvalidManifest, errorInvalidRefFile } from './errors';
+import { errorInvalidBundledManifest, errorInvalidRefFile } from './errors';
 import { notContractHashText } from './formats/contract-hash';
 import { parseMigrationMetadataDocument } from './formats/migration-metadata/versions';
 import { parseRefDocument } from './formats/ref/versions';
@@ -96,7 +96,8 @@ function bundledFileLabel(spaceId: string, file: string): string {
 function bundledMigrationMetadata(spaceId: string, dirName: string, document: unknown) {
   const file = `${dirName}/migration.json`;
   const metadata = parseMigrationMetadataDocument(document, file, spaceId);
-  if (!metadata.ok) throw errorInvalidManifest(bundledFileLabel(spaceId, file), metadata.failure);
+  if (!metadata.ok)
+    throw errorInvalidBundledManifest(bundledFileLabel(spaceId, file), metadata.failure);
   return metadata.value;
 }
 
@@ -116,7 +117,7 @@ function bundledEndContract(
     'only storage.storageHash of the converted contract is read'
   >(contract).storage?.storageHash;
   if (storageHash !== to) {
-    throw errorInvalidManifest(
+    throw errorInvalidBundledManifest(
       bundledFileLabel(spaceId, file),
       `the contract shipped as the one it ends at has the storage hash "${String(storageHash)}", not its \`to\` hash "${to}"`,
     );

@@ -213,7 +213,13 @@ describe('readContractSnapshotJson', () => {
     await writeFile(join(dir, 'contract.json'), 'not json');
 
     await expect(readContractSnapshotJson(migrationsDir, STORAGE_HASH)).rejects.toThrow(
-      expect.objectContaining({ code: 'MIGRATION.INVALID_JSON' }),
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_JSON',
+        nextActions: expect.arrayContaining([
+          { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+          expect.objectContaining({ command: '{bin} db migrate --advance-ref db' }),
+        ]),
+      }),
     );
   });
 });

@@ -493,7 +493,7 @@ describe('Config Errors', () => {
     expect(error.message).toBe('Config is not a definePrismaConfig result');
     expect(error.nextActions).toEqual([
       {
-        kind: 'edit-file',
+        kind: 'user-choice',
         label:
           "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
       },

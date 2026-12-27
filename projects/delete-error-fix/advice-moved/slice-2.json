@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "5104c8b1c30c2e0c2a362d006634c4c229237820",
+  "after": "644d8c05f092a29577175e2ea2a15912d6e17ac7",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -80,9 +80,9 @@
       "sentence": "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do.",
       "now": [
         "See whether migrations on disk lead to this contract: {bin} migration status",
-        "If migrations on disk lead to this contract and the database's change policy permits migrate, run this command: {bin} db migrate"
+        "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`"
       ],
-      "reason": "the command that shows whether the condition holds is an action of its own, and comes first"
+      "reason": "the command that shows whether the condition holds is an action of its own, and comes first; the other depends on the change policy, so it stands in the label of a choice"
     },
     {
       "where": "packages/3-targets/mongo/2-adapter/src/core/migrations/mongo-control-adapter.ts#MongoControlAdapterImpl.readDatabaseConfig",
@@ -124,6 +124,34 @@
       "reason": "the action that the error already had says it in better words"
     },
     {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorMissingFile",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dir)}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or delete the directory if the migration is unwanted and the source TypeScript is gone.",
+      "now": [
+        "Restore the migration package from version control",
+        "Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any",
+        "Or delete the directory if the migration is unwanted and the source TypeScript is gone."
+      ],
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorInvalidJson",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dirname(filePath))}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or restore the directory from version control.",
+      "now": [
+        "Restore the snapshot from version control",
+        "Restore refs/head.json from version control"
+      ],
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash; migration.ts fails on a migration.json that is not JSON, and a contract snapshot and a head ref have no migration.ts. The package's own advice is in packageRepairActions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorInvalidManifest",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dirname(filePath))}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or restore the directory from version control.",
+      "now": [
+        "Restore the migration package from version control",
+        "Or, if no database has applied the migration, delete its migration.json and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash"
+      ],
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash; a migration in the package of an extension has no migration.ts in the project"
+    },
+    {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorDescriptorHeadHashMismatch",
       "sentence": "Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/extension), or, if it was built for this release, runs its build again, and publishes a new version.",
       "now": [
@@ -142,6 +170,24 @@
       "reason": "the action that the error already had says it in better words"
     },
     {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorProvidedInvariantsMismatch",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dirname(filePath))}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or restore the directory from version control.",
+      "now": [
+        "Restore the migration package from version control",
+        "Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any"
+      ],
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorMigrationHashMismatch",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dir)}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or restore the directory from version control.",
+      "now": [
+        "Restore the migration package from version control",
+        "Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any"
+      ],
+      "reason": "corrected: it came first and did not say that it can give a migration that a database applied another hash"
+    },
+    {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorRefNotResolvable",
       "sentence": "Create the ref with \"{bin} migration ref set ${refName} <hash>\" (or advance it via \"{bin} db update --advance-ref ${refName}\"), or pass a hash that is a node in the migration graph.",
       "now": [
@@ -150,6 +196,16 @@
         "Or pass a hash that is already a node in the migration graph"
       ],
       "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractDeserializationFailed",
+      "sentence": "Re-emit the package by running `node \"${relative(process.cwd(), dirname(filePath))}/migration.ts\"`, adding the `--config <path>` you gave this command, if any, or restore the directory from version control.",
+      "now": [
+        "If the file was edited by hand, restore it from version control",
+        "Emit the contract again: {bin} contract emit",
+        "Or restore the file from version control"
+      ],
+      "reason": "corrected: the folder of a contract has no migration.ts"
     },
     {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorHashNotInGraph",

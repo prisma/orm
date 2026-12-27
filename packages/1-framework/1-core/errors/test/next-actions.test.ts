@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { errorConfigFileNotFound, errorContractValidationFailed } from '../src/control';
-import { errorSignatureMissing, errorSignatureRowCorrupt } from '../src/execution';
+import {
+  errorSignatureMismatch,
+  errorSignatureMissing,
+  errorSignatureRowCorrupt,
+} from '../src/execution';
 import { errorMigrationFileMissing } from '../src/migration';
 
 describe('converted factories carry typed nextActions', () => {
@@ -91,6 +95,30 @@ describe('converted factories carry typed nextActions', () => {
     ]);
   });
 
+  it('errorSignatureMismatch gives only the command that reads as a run-command, since it has not read the change policy', () => {
+    expect(errorSignatureMismatch().nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'See whether migrations on disk lead to this contract',
+        command: '{bin} migration status',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`",
+      },
+      {
+        kind: 'user-choice',
+        label:
+          "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`",
+      },
+      {
+        kind: 'user-choice',
+        label: "If this contract is older than the database's, deploy the newer contract instead.",
+      },
+    ]);
+  });
+
   it('errorSignatureRowCorrupt says to delete the row before it signs again', () => {
     const error = errorSignatureRowCorrupt({
       why: 'core_hash must be a string',
@@ -100,10 +128,9 @@ describe('converted factories carry typed nextActions', () => {
 
     expect(error.nextActions).toEqual([
       {
-        kind: 'run-command',
+        kind: 'user-choice',
         label:
-          "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-        command: '{bin} db sign --db <url>',
+          "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
       },
       {
         kind: 'user-choice',

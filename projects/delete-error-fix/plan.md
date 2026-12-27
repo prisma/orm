@@ -9,16 +9,13 @@ This plan divides [the spec](spec.md) into pull requests.
 - **A release can be cut between two of our pull requests.** The first conversion that merges therefore brings the upgrade instructions for applications with it, and each description says what is true for users after that pull request.
 - **The field itself goes last.** Then a forgotten place no longer compiles.
 
-## What waits for Will
+## What is open
 
-- **An old `fix` from an already published extension:** is it turned into a next action until version 9? He is being asked. Slice 6 waits for the answer, because it removes the option `fix` and brings the upgrade instructions for extension authors.
-- **An issue for the maintainers of `@cipherstash/stack-prisma` and prisma-idb** that says what to change. He is asked when slice 6 is close. The release that contains slice 6 waits for the answer.
-
-Slices 1 to 5 are right whichever way he answers.
+Whether an old `fix` from an already published extension is turned into a next action until version 9 ([spec](spec.md#extensions-that-are-already-published)). Slice 6 depends on it, because it removes the option `fix` and brings the upgrade instructions for extension authors. Slices 1 to 5 are right either way.
 
 ## Slices
 
-Each slice is one pull request. Will approves each one, and those that are ready together go to him together, so that he is asked once.
+Each slice is one pull request.
 
 | Slice | Outcome when it has merged | Depends on |
 | --- | --- | --- |
@@ -27,7 +24,8 @@ Each slice is one pull request. Will approves each one, and those that are ready
 | 3. CLI | The same for `packages/1-framework/3-tooling/cli`. | 1; merges after 2 |
 | 4. SQL | The same for the SQL family, the PostgreSQL, SQLite, MySQL and MariaDB targets, and the SQL ORM client. | 1; merges after 2 |
 | 5. MongoDB and extensions | The same for the MongoDB family and target, and for pgvector, PostGIS, Supabase and the query cache. | 1; merges after 2 |
-| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5, and Will's answer |
+| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5, and the open question |
+| 7. Wrong advice | Advice that was wrong before this work, and that the conversions found, is right. | 6 |
 
 Slices 2 to 5 touch different packages, so they are built two at a time. Each starts from `main` once slice 1 has merged, or from slice 1's branch until then.
 
@@ -55,19 +53,25 @@ Slices 2 to 5 touch different packages, so they are built two at a time. Each st
 
 ### Slice 6: the field goes
 
-- **Acceptance:** the spec's acceptance criteria that don't concern the hosted page. Will's answer is built, with a test that calls the published functions as an extension released with 8.0.1 does.
-- **If Will chooses the translation,** each of the eight published ways to raise an error reads its actions through one internal function in `@internal/utils`, `nextActionsOf(options)`. Only that function knows the word `fix`, so version 9 deletes one branch. A translated `fix` replaces the advice that a factory has of its own, as `fix` does today. If he chooses against it, all eight read `options.nextActions`.
+- **Acceptance:** the spec's acceptance criteria that don't concern the hosted page. The chosen design for extensions that are already published is built, with a test that calls the published functions as an extension released with 8.0.1 does.
+- **If an old `fix` is translated,** each of the eight published ways to raise an error reads its actions through one internal function in `@internal/utils`, `nextActionsOf(options)`. Only that function knows the word `fix`, so version 9 deletes one branch. A translated `fix` replaces the advice that a factory has of its own, as `fix` does today. If it is ignored, all eight read `options.nextActions`.
 - **The pull request says** which published ways to raise an error accept an old `fix`, and until when, and why the removal is a bug fix. It holds the final text for the release notes, and names the change in ADR 239 that keeps `nextActions` optional on a raised error in version 8.
+- **`unboundMisplacement`** in `postgres-extension-schema-node.ts` has a property `fix` that isn't part of an error. It gets another name, so that `--final` finds nothing.
 - **Contents:** the types and options, the code that still shows `fix`, the records in `api-breaks.json`, the instructions for extension authors, the final instructions for applications, ADR 239 and the other docs in the spec. New errors that arrived with `fix` from other pull requests are converted here.
 - **Validation:** the script with `--final`, `pnpm build`, and CI's API compatibility job. The pull request links the passing run and the list that the reviewer read of each earlier slice.
 
-## After slice 6
+### Slice 7: advice that was wrong before
 
-The coordinator does these.
+The conversions move text and don't judge it. What they find wrong on the way is corrected here, in one pull request after slice 6, with a test for each. The exception is a wrong text that the conversion would turn into a `run-command`, because a program may run it: that is corrected with its conversion. Slice 2 does so for the errors that advise emitting a migration again.
 
-- [ ] Before the release that contains slice 6, and only if Will agrees: tell the maintainers of the two public extensions what to change.
+- `CONTRACT.SIGNATURE_ROW_CORRUPT` in the SQL family's `verify.ts` advises `db sign`, which fails the same way until the row is deleted. Users see this text only where a log prints the `cause`.
+- `MIGRATION.INVALID_OPERATION_ENTRY` advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
+
+## After slice 7
+
 - [ ] Manual check of the built CLI, a `migration.ts` run and the editor.
 - [ ] Delete `projects/delete-error-fix/` with the script, in a small pull request of its own after the manual check.
+- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3.
 - [ ] After the release, check that the hosted error reference describes `nextActions` and not `fix`, and close TML-4613 and TML-4069.
 
 ## Status
@@ -76,4 +80,5 @@ The coordinator does these.
 | --- | --- |
 | 1 | done |
 | 2 | in progress |
-| 3 to 6 | not started |
+| 3 to 5 | in progress |
+| 6, 7 | not started |

@@ -135,10 +135,9 @@ describe('runtime Postgres adapter readSignature', () => {
         why: 'Invalid contract signature row: expected raw text for a Postgres array, got number. The prisma.signatures row for space "app" contains invalid data.',
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',
@@ -164,10 +163,9 @@ describe('runtime Postgres adapter readSignature', () => {
         ),
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',
