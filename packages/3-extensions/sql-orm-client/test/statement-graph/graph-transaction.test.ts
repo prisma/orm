@@ -108,7 +108,7 @@ describe('the transaction a graph runs in', () => {
     const rows = [[{ email: 'a' }], [{ name: 'Bea' }]].map((group) =>
       insertInto('users', group, ['id']),
     );
-    const id = graph.addLone(new Insert(rows, insertOwner));
+    const id = graph.addLone(new Insert(rows, insertOwner), {});
     if (id !== undefined) graph.setResult(id);
     runtime.setNextResults([[{ id: 1 }], [{ id: 2 }]]);
 

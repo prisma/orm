@@ -11,6 +11,7 @@ import { Find } from './find';
 import { FindByKeys } from './find-by-keys';
 import type { JunctionFilterData } from './junction-filter-data';
 import type { InputEdges, Node, Slot, Slots, StatementAst } from './node';
+import type { Write } from './read-back-rule';
 import { type Replacement, type Rule, rulesFor } from './rules';
 import { State, StateEdge } from './state';
 import { StatementNode } from './statement-node';
@@ -62,26 +63,19 @@ export class Graph {
     );
   }
 
-  /** The write that is the only step so far and gives the result. */
-  get loneResult(): NodeId | undefined {
-    return this.#result === this.#lone?.id ? this.#result : undefined;
-  }
-
-  /** Whether `id` is a write that no other step has joined. */
-  isLone(id: NodeId): boolean {
-    return this.#lone?.id === id;
-  }
-
   setResult(node: NodeId): void {
     this.#result = this.#present(node);
   }
 
-  /** Adds a write when it is the first step. It then takes nothing from another one, so no rule can change it: each looks at what a step takes. */
-  addLone(node: StatementNode): NodeId | undefined {
+  /** Adds a write when it is the first step, and otherwise does nothing. No rule runs for it: a rule changes a step because of what the step takes from others, and the first step takes nothing. */
+  addLone(node: Write, inputs: InputEdges<Slots>): NodeId | undefined {
     if (this.#nodes.length > 0) return undefined;
+    if (edgesIn(inputs).length > 0) {
+      throw new InvariantError('the first step of a graph cannot take rows from another one');
+    }
     const reads = uniqueTables(tablesReadBy(node.statements));
     for (const _table of reads) this.#reserve();
-    const id = this.#append(node);
+    const id = this.#append<Slots>(node);
     this.#lone = { id, reads };
     return id;
   }
@@ -91,15 +85,16 @@ export class Graph {
     const lone = this.#lone;
     if (lone === undefined) return;
     this.#lone = undefined;
-    const node = this.#nodes[lone.id];
+    const write = this.#nodes[lone.id];
     lone.reads.forEach((table, place) => {
       const state = idAt(place);
-      this.#nodes[place] = new State(table);
-      this.#inputs[place] = { write: [] };
+      const node = new State(table);
+      this.#nodes[place] = node;
+      this.#inputs[place] = noInputs(node);
       this.#states.set(tableKey(table), state);
       this.#connect(lone.id, 'state', new StateEdge(state, table));
     });
-    if (node instanceof StatementNode) this.#addStatesAfter(lone.id, node);
+    if (write instanceof StatementNode) this.#addStatesAfter(lone.id, write);
   }
 
   add<Inputs extends Slots>(node: Node<Inputs>, inputs: NoInfer<InputEdges<Inputs>>): NodeId {
@@ -163,9 +158,12 @@ export class Graph {
     ).map((table) => new StateEdge(this.#stateOf(table), table));
   }
 
-  latestStateOf(table: TableStorageCoordinate): NodeId | undefined {
+  /** Whether `id` is the last step that can have changed the rows of `table`. */
+  wroteLast(id: NodeId, table: TableStorageCoordinate): boolean {
+    if (this.#lone?.id === id && this.#targets(id, table)) return true;
     this.#joinLone();
-    return this.#states.get(tableKey(table));
+    const state = this.#states.get(tableKey(table));
+    return state !== undefined && edgesIn(this.#inputsAt(state)).some(({ from }) => from === id);
   }
 
   nodeAt(id: NodeId): Node | undefined {
@@ -183,6 +181,7 @@ export class Graph {
   }
 
   removeUnreadFinds(): void {
+    if (this.#lone !== undefined) return;
     const unread = this.nodes().filter(
       ([id, node]) =>
         (node instanceof Find || node instanceof FindByKeys) &&
@@ -210,6 +209,15 @@ export class Graph {
     return this.nodes().map(([id, node]) => ({ id, node, inputs: this.#inputsAt(id) }));
   }
 
+  /** The entries a runner goes through. A write that is the only step is run without the states of its tables. */
+  entriesToRun(): readonly Entry[] {
+    const id = this.#lone?.id;
+    const node = id === undefined ? undefined : this.#nodes[id];
+    return id === undefined || node === undefined
+      ? this.entries()
+      : [{ id, node, inputs: this.#inputsAt(id) }];
+  }
+
   inputsOf(id: NodeId): Slots {
     this.#joinLone();
     return this.#inputsAt(this.#present(id));
@@ -218,6 +226,17 @@ export class Graph {
   readersOf(id: NodeId): readonly Reader[] {
     this.#joinLone();
     return this.#readersAt(this.#present(id));
+  }
+
+  #targets(id: NodeId, table: TableStorageCoordinate): boolean {
+    const node = this.#nodes[id];
+    return (
+      node instanceof StatementNode &&
+      node.statements.some((ast) => {
+        const target = writeOf(ast)?.target;
+        return target !== undefined && tableKey(storageOf(target)) === tableKey(table);
+      })
+    );
   }
 
   #present(id: NodeId): NodeId {
@@ -267,11 +286,7 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    const inputs: Record<string, Slot> = {};
-    for (const [name, kind] of Object.entries(node.slots)) {
-      if (kind === 'list') inputs[name] = [];
-    }
-    this.#inputs.push(inputs);
+    this.#inputs.push(noInputs(node));
     this.#readers.push([]);
     return id;
   }
@@ -325,8 +340,17 @@ function idAt<Inputs extends Slots>(position: number): NodeId<Inputs> {
   return blindCast<NodeId<Inputs>, 'the position a node is added at is its id'>(position);
 }
 
-function edgesIn(slots: Slots): readonly Edge<unknown>[] {
-  return Object.values(slots).flat();
+function edgesIn(slots: InputEdges<Slots>): readonly Edge<unknown>[] {
+  return Object.values(slots).flatMap((slot) => slot ?? []);
+}
+
+/** The inputs of a node before any edge is added: an empty list for each slot that holds a list. */
+function noInputs<Inputs extends Slots>(node: Node<Inputs>): Record<string, Slot> {
+  const inputs: Record<string, Slot> = {};
+  for (const [name, kind] of Object.entries(node.slots)) {
+    if (kind === 'list') inputs[name] = [];
+  }
+  return inputs;
 }
 
 function tablesReadBy(statements: readonly StatementAst[]): readonly TableStorageCoordinate[] {
