@@ -35,7 +35,7 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 
 ### Read the plan before you apply it
 
-The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the migration has no operations, and the command says so. The exception is an index whose filter holds an object such as `{ "$oid": "…" }` or `{ "$date": "…" }`: the plan drops it and creates it again, because the filter now means the value it names. Follow `mongo-index-filter-values` before you apply such a plan.
+The plan lists every collection under "What changed", because each one now has its list of documents. That is expected. When nothing else in the schema changed, the migration has no operations, and the command says so. The exception is an index whose filter holds an object such as `{ "$oid": "…" }` or `{ "$date": "…" }`: the plan drops it and creates it again, because the filter now means the value it names. Follow `mongo-index-filter-values` before you apply such a plan. The same plan also replaces the indexes that `mongo-default-collation` describes, so if a collection has a default collation, begin with "The order of the steps" in `mongo-index-filter-values`.
 
 Other operations in the plan come from a change to the schema that was not noticed when it was made: in a collection whose control policy is not `managed`, or while the project used a Prisma 6 schema. The plan does not always ask about such a change. For a field that got another stored name, it renames the field in the documents of a collection that is `managed`. Check what the documents hold before you apply it or answer a question.
 
