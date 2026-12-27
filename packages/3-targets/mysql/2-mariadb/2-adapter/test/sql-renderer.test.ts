@@ -9,6 +9,7 @@ import {
   InsertOnConflict,
   JsonArrayAggExpr,
   ListExpression,
+  LockingClause,
   NativeJsonValueProjection,
   OrderByItem,
   ParamRef,
@@ -86,6 +87,16 @@ describe('MariaDB lowering of an upsert', () => {
 });
 
 describe('MariaDB lowering of other statements', () => {
+  it('renders a bare FOR UPDATE locking clause', () => {
+    expect(
+      sqlOf(
+        SelectAst.from(TableSource.named('user'))
+          .withProjection([ProjectionItem.of('id', ColumnRef.of('user', 'id'))])
+          .withLocking([LockingClause.of('forUpdate')]),
+      ),
+    ).toBe('SELECT `user`.`id` AS `id` FROM `user` FOR UPDATE');
+  });
+
   it('renders them as MySQL does', () => {
     const select = SelectAst.from(TableSource.named('user'))
       .withProjection([ProjectionItem.of('id', ColumnRef.of('user', 'id'))])

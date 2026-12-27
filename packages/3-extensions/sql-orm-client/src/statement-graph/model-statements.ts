@@ -1,6 +1,7 @@
 import {
   type AnyExpression,
   type JoinAst,
+  LockingClause,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
@@ -223,7 +224,7 @@ export function readBack(
   const perRelation = loadsIncludesPerRelation(contract, shape.includes);
   const includes = perRelation ? [] : shape.includes;
   const variantJoins = variantValue === undefined ? variants.size > 0 : variants.has(variantValue);
-  const ast =
+  const read =
     includes.length === 0 && !variantJoins
       ? SelectAst.from(root.tableSource(contract)).withProjection(
           returningProjection(contract, model.modelName, root, selectedFields),
@@ -234,6 +235,13 @@ export function readBack(
           { ...emptyState(model.tables), selectedFields, includes, variantValue },
           'selection',
         );
+  // After an upsert, a plain consistent read on MySQL or MariaDB under REPEATABLE READ can see
+  // the transaction's older snapshot instead of the row ON DUPLICATE KEY UPDATE just wrote.
+  // Lock the read-back so it reads the current row.
+  const ast =
+    owner.operation === 'upsert' && (contract.target === 'mysql' || contract.target === 'mariadb')
+      ? read.withLocking([LockingClause.of('forUpdate')])
+      : read;
   const mappings = projectTableColumns(contract, root, keyColumns).map(
     (column): ColumnMapping => [column, column],
   );

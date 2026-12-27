@@ -23,6 +23,7 @@ import type {
   JsonValueProjectionVisitor,
   ListExpression,
   LiteralExpr,
+  LockingClause,
   LoweredParam,
   LoweredStatement,
   NullCheckExpr,
@@ -379,12 +380,6 @@ export class MysqlSqlRenderer {
   }
 
   private renderSelect(ast: SelectAst, ctx: RenderContext): string {
-    if (ast.locking !== undefined && ast.locking.length > 0) {
-      throw this.unsupported(
-        'locking-clause',
-        `Row locks are not supported on ${this.target.displayName} yet, so a select cannot carry a locking clause such as FOR UPDATE`,
-      );
-    }
     if (ast.distinctOn !== undefined && ast.distinctOn.length > 0) {
       throw this.unsupported('distinct-on', `${this.target.displayName} has no DISTINCT ON`);
     }
@@ -402,9 +397,29 @@ export class MysqlSqlRenderer {
         ? `LIMIT ${NO_LIMIT}`
         : this.renderLimitOffset('LIMIT', ast.limit, ctx),
       this.renderLimitOffset('OFFSET', ast.offset, ctx),
+      this.renderLocking(ast.locking),
     ]
       .filter((part) => part.length > 0)
       .join(' ');
+  }
+
+  /** `FOR UPDATE` without options is the locking read the ORM uses for MySQL/MariaDB read-backs; other lock forms are not supported yet. */
+  private renderLocking(locking: ReadonlyArray<LockingClause> | undefined): string {
+    if (locking === undefined || locking.length === 0) return '';
+    const [clause, ...extra] = locking;
+    if (
+      clause === undefined ||
+      extra.length > 0 ||
+      clause.strength !== 'forUpdate' ||
+      clause.of !== undefined ||
+      clause.waitPolicy !== undefined
+    ) {
+      throw this.unsupported(
+        'locking-clause',
+        `Row locks other than one bare FOR UPDATE are not supported on ${this.target.displayName} yet`,
+      );
+    }
+    return 'FOR UPDATE';
   }
 
   private renderProjection(projection: ReadonlyArray<ProjectionItem>, ctx: RenderContext): string {

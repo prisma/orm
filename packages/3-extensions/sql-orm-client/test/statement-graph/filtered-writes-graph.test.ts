@@ -125,6 +125,27 @@ describe('a write through a filtered collection checks the rows it wrote against
     );
   });
 
+  it('upsert() locks its read-back on MySQL and MariaDB', () => {
+    const base = getTestContext();
+    for (const target of ['mysql', 'mariadb'] as const) {
+      const context = {
+        ...base,
+        contract: {
+          ...base.contract,
+          target,
+          requiredCapabilities: statedCapabilities.withoutReturning,
+        },
+      } as unknown as ReturnType<typeof getTestContext>;
+      expect(asRun(upsertGraph(usersWhere(context, false), ada, { name: 'Ada' }, ['email']))).toBe(
+        lines(
+          'n1 Insert users on conflict (email) do update',
+          'n2 FindByKeys users for update by (email) for upsert <- Rows n1',
+          'result: n2',
+        ),
+      );
+    }
+  });
+
   it('upsert() without insertOnConflictTarget checks the row it read back', () => {
     const counters = createCollectionFor('Counter' as never, generatedContext.contract).collection;
     const filtered = (

@@ -761,7 +761,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "a@example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1 FOR UPDATE",
       },
     ],
   },
@@ -848,7 +848,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "a@example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1 FOR UPDATE",
       },
       {
         "params": [
@@ -861,7 +861,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "b@example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1 FOR UPDATE",
       },
       {
         "params": [
@@ -904,7 +904,7 @@ exports[`the statements MySQL live tests send > writes through the ORM 1`] = `
         "params": [
           "B@Example.com",
         ],
-        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1",
+        "sql": "SELECT \`User\`.\`email\` AS \`email\`, \`User\`.\`id\` AS \`id\`, \`User\`.\`role\` AS \`role\` FROM \`User\` WHERE \`User\`.\`email\` = ?1 FOR UPDATE",
       },
     ],
   },

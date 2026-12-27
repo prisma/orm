@@ -82,6 +82,13 @@ describe('MySQL lowering of a select', () => {
     });
   });
 
+  it('locks selected rows with a bare FOR UPDATE', () => {
+    expect(lower(selectId.withLocking([LockingClause.of('forUpdate')]))).toEqual({
+      sql: 'SELECT `user`.`id` AS `id` FROM `user` FOR UPDATE',
+      params: [],
+    });
+  });
+
   it('binds a prepared param by name', () => {
     expect(
       lower(
@@ -788,7 +795,18 @@ describe('MySQL lowering refusals', () => {
         ProjectionItem.of('v', LiteralExpr.of(1)),
       ]),
     ],
-    ['a locking clause', selectId.withLocking([LockingClause.of('forUpdate')])],
+    [
+      'a locking clause other than FOR UPDATE',
+      selectId.withLocking([LockingClause.of('forShare')]),
+    ],
+    [
+      'a locking clause with OF',
+      selectId.withLocking([LockingClause.of('forUpdate', { of: ['user'] })]),
+    ],
+    [
+      'a locking clause with a wait policy',
+      selectId.withLocking([LockingClause.of('forUpdate', { waitPolicy: 'nowait' })]),
+    ],
     ['DISTINCT ON', selectId.withDistinctOn([email])],
     ['an insert returning rows', insertUser.withReturning([ProjectionItem.of('id', id)])],
     [
