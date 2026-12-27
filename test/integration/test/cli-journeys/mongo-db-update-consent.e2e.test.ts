@@ -142,7 +142,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(collections).toEqual([]);
   });
 
-  it('points db init at db update when a collection with data needs a validator', async () => {
+  it('says on db init to change the contract when a collection with data needs a validator, and changes nothing', async () => {
     const dbName = 'mongo_init_journey';
     const connectionString = withDatabase(replSet.getUri(), dbName);
     await client.db(dbName).collection('events').insertOne({ name: 'launch' });
@@ -156,16 +156,17 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     expect(init.exitCode).toBe(2);
     expect(engineError(init)).toMatchObject({
       code: 'MIGRATION.PLANNING_FAILED',
+      why: expect.stringContaining('on events'),
       nextActions: [
-        expect.objectContaining({ kind: 'run-command', command: 'prisma-test db update' }),
+        {
+          kind: 'edit-file',
+          label:
+            '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows for each conflict listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+        },
       ],
     });
-
-    const update = await runDbUpdate(ctx, ['--no-interactive']);
-    expect(update.exitCode, stripAnsi(update.stderr)).toBe(0);
     const [collection] = await client.db(dbName).listCollections({ name: 'events' }).toArray();
-    expect(collection).toMatchObject({
-      options: { validator: { $jsonSchema: expect.any(Object) } },
-    });
+    expect(collection).toMatchObject({ options: {} });
+    expect(await client.db(dbName).collection('events').countDocuments()).toBe(1);
   });
 });

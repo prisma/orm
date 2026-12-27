@@ -152,10 +152,33 @@ Consequences:
 
 Two distinct entry points for bringing a database under contract control:
 
-- **`db init`** — bootstrap. The DB is empty (greenfield) or being adopted by *executing* an initial migration (brownfield-incremental). Lays down structure. Live, may mutate.
+- **`db init`** — create what the contract declares and the database lacks, then write the [contract signature](../../../glossary.md#contract-signature). It serves a new, empty database (greenfield) and an existing one that is brought under Prisma. Your own contract's part is planned from the difference between the contract and the database, not from the migration graph. An extension's [contract space](#contract-spaces) runs the extension's own migrations, and an apply refuses one that does more than add. It advances the `db` ref by the [same rule as `db update`](../../../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md).
 - **`db sign`** — declare that an existing live database satisfies a contract. Verifies live schema satisfies the contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural changes. The adoption path when the DB already happens to match.
 
 `db sign` is a sibling of `db verify` (both verify the live DB against a contract), not a sibling of `migrate` (no structural mutation).
+
+#### When the contract and the database conflict, `db init` keeps the database
+
+Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a **conflict**: the contract asks for something that the database can't have unless something already in it changes. Here that is the column's type. It can also be the rows: they have no value for a new required enum field, or a new unique constraint meets duplicates. On the SQL databases, a table or column that only the database has is no conflict: `db init` leaves it alone. On MongoDB, `db init` refuses a collection or index that the contract doesn't declare.
+
+On a conflict `db init` stops. What it says next follows from why people run it:
+
+1. **Who runs `db init`:** somebody who sets up a new database, or who brings an existing one under Prisma.
+2. **What it does:** it runs only additive operations. They create what is missing, and they can add to something that exists: a column or an index to a table, a default to a column that has none, a value to an enum, or row-level security to a table. They never drop, rename or convert anything, and never rewrite a row's stored values. A new required column of a simple type, such as text or a number, gets a temporary value in the rows that exist, for example an empty string.
+3. **What we take them to have decided by running it:** that Prisma must not change what their database already has.
+4. **What follows from that:** on a conflict, the contract gives way.
+
+So the advice is to change the contract until it asks for nothing that conflicts, then to run [`contract emit`](#authoring-offline--filesystem-only) and `db init` again. The user edits the contract by hand. On PostgreSQL, [`contract infer`](#reading--offline-filesystem-only) shows them what the tables in the schema `public` look like. For the three conflicts above:
+
+- **Another type:** declare `age` as text in the contract.
+- **Rows without a value for the enum field:** make the field optional.
+- **Duplicates:** leave the unique constraint out.
+
+The wrong advice would be to run `db update`, which would convert the column. Adding a warning to that advice, or a dry run, doesn't make it right.
+
+The advice never points to a command that would change or delete what is there. Somebody can still want the database to change, and [other commands](#mutating-a-live-database) do that, but it is a decision of its own, and `db init` doesn't suggest it.
+
+Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
 
 ### Anti-patterns (rejected by name)
 
@@ -252,7 +275,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 
 - **Adoption** — bringing an existing database under contract control. Three paths: **greenfield**, **brownfield-conservative**, **brownfield-incremental**.
 - **Introspection** — read-only schema discovery of a live database.
-- **Initialization** — `db init`. Bootstraps an empty database (greenfield) or applies initial migrations to an existing one. Lays down structure.
+- **Initialization** — `db init`. Creates what the contract declares and the database lacks, in an empty database (greenfield) or an existing one, and signs it. Only adds; see [the rule for conflicts](#when-the-contract-and-the-database-conflict-db-init-keeps-the-database).
 - **Signing** — `db sign`. Verifies a live DB satisfies a contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). The adoption path for an already-matching database. No structural changes.
 - **Reconciliation** — `db update`. Live-introspect, diff against a target contract, execute the difference. Off-graph; for databases whose migration history does not need to be kept.
 - **Squash** — collapsing a range of migrations into a single equivalent migration.
@@ -277,7 +300,7 @@ Grouped by intent.
 ### Mutating a live database
 
 - **`migrate --to <contract>`** — *the* migration verb. Walks the graph from the contract signature's current contract to the target. Forward-only. Same verb everywhere (dev, staging, production); only the DB URL changes.
-- **`db init`** — bootstrap an empty database, or adopt an existing one by executing initial migrations from `∅`. Lays down structure. Live, may mutate.
+- **`db init`** — create what the contract declares and the database lacks, in an empty database or an existing one, and sign it. Live. Only adds.
 - **`db update`** — off-graph reconciliation. `db update` reconciles to the current contract; `db update --to <hash>` reconciles to any contract we can name on disk. For databases whose migration history does not need to be kept. Does not produce a migration and does not consult the graph; against the configured URL outside CI it advances the `db` ref (`--advance-ref <name>` overrides; `--db <url>`, CI and `--no-advance-ref` opt out — see [ADR 343](../../../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md), [ADR 327](../../../architecture%20docs/adrs/ADR%20327%20-%20db%20migrate%20advances%20the%20db%20ref%20when%20the%20connection%20comes%20from%20the%20config.md) and [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)).
 - **`db sign [<contract>]`** *(explicit form: `db sign --contract <contract>`)* — verify the live DB satisfies a contract, then write the contract hash into the signature and advance the `db` ref to the signed hash (`--advance-ref <name>` overrides; unlike `db init` / `db update`, `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural mutation. The adoption path for an already-matching DB. Without an argument, defaults to the current `contract.json`. The argument names *the thing being signed* — distinct from `--to` (movement) used by `migrate` and `db update`.
 

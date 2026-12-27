@@ -103,6 +103,7 @@ import {
   changedStorageEntities,
   whatChangedSentence,
 } from './changed-storage-entities';
+import { contractInferSucceeds } from './contract-infer-succeeds';
 import {
   type BuildAggregateInputs,
   buildContractSpaceAggregate,
@@ -387,6 +388,9 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
   });
   onProgress?.({ action, kind: 'spanEnd', spanId: SPAN_IDS.introspect, outcome: 'ok' });
 
+  const canInferContract = async () =>
+    action === 'dbInit' && (await contractInferSucceeds(familyInstance, schemaIR));
+
   // Every plan is checked as it is made: a `forbidden` data protection setting refuses what it
   // still loses or changes after the renames it was given, before anyone is asked about it.
   const refuseForbidden = (
@@ -450,6 +454,7 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
           statements: texts,
           resolved,
           targetId,
+          canInferContract: await canInferContract(),
         }),
       });
     }
@@ -677,7 +682,10 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
     );
     return notOk(
       action === 'dbInit'
-        ? dbInitRunnerFailureError(applied.failure, facts, options.invocation)
+        ? dbInitRunnerFailureError(applied.failure, facts, {
+            invocation: options.invocation,
+            canInferContract: await canInferContract(),
+          })
         : dbUpdateRunnerFailureError(applied.failure, facts, {
             migrationPlan,
             invocation: options.invocation,

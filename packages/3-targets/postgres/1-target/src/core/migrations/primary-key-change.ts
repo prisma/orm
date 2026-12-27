@@ -176,13 +176,17 @@ function otherSpaceRefusal(change: KeyChange, at: ForeignKeyAt) {
   );
 }
 
+function keepsDatabaseKey({ ddlSchemaName, tableName }: KeyChange): string {
+  return `${thenEmit(`In the contract source, give "${ddlSchemaName}"."${tableName}" the primary key it has in the database`)}; then run the command again.`;
+}
+
 function undeclaredTableRefusal(change: KeyChange, at: ForeignKeyAt) {
   const table = quotedTable(at);
   return blockedKeyChange(
     change,
     at,
     `the contract does not declare ${table}`,
-    `This plan allows only additive changes, as \`prisma db init\` does, so it cannot change a primary key. Run \`prisma db update\` instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}; then run \`prisma db update\`.`,
+    `This plan allows only additive changes, as \`prisma db init\` does, so it cannot change a primary key. ${keepsDatabaseKey(change)}`,
     'destructive',
   );
 }
@@ -192,7 +196,7 @@ function removedForeignKeyRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract leaves that foreign key out of ${quotedTable(at)}`,
-    'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
+    `This plan allows only additive changes, as \`prisma db init\` does, so it can neither drop that foreign key nor change a primary key. ${keepsDatabaseKey(change)}`,
     'widening',
   );
 }

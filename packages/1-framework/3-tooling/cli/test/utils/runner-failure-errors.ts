@@ -87,5 +87,8 @@ export function dbUpdateError(input: AdviceInput, invocation: CliInvocation) {
 }
 
 export function dbInitError(input: AdviceInput, invocation: CliInvocation) {
-  return dbInitRunnerFailureError(runnerFailureOf(input), factsOf(input), invocation);
+  return dbInitRunnerFailureError(runnerFailureOf(input), factsOf(input), {
+    invocation,
+    canInferContract: false,
+  });
 }

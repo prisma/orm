@@ -22,12 +22,11 @@ import {
 import { stdoutEnvelope, stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
-import { reference } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
 const PLAN_CONTEXT = {
-  migrationPlanOrigin: reference('@empty'),
-  invocation: undefined,
+  invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
+  canInferContract: false,
   targetId: 'postgres',
 };
 
@@ -502,7 +501,7 @@ describe('db init', () => {
     });
   });
 
-  it('points a planning failure the additive policy caused at db update', async () => {
+  it('says to change the contract when the additive policy refuses the plan', async () => {
     mocks.dbInit.mockResolvedValue(
       notOk(
         dbInitPlanningFailedError(
@@ -531,54 +530,9 @@ describe('db init', () => {
         why: 'destructive operation disallowed: Add validator on events',
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'edit-file',
             label:
-              'Apply the change with db update, which asks what each operation that would lose data means',
-            command: 'prisma-test db update',
-          },
-        ],
-      },
-    });
-  });
-
-  function refusedClass(refusedOperationClass: 'widening' | 'destructive' | 'data') {
-    return {
-      kind: 'MIGRATION.POLICY_VIOLATION',
-      summary: `${refusedOperationClass} operation disallowed`,
-      why: `Policy does not allow '${refusedOperationClass}' operations`,
-      refusedOperationClass,
-    };
-  }
-
-  function refusePlanning(...conflicts: ReturnType<typeof refusedClass>[]) {
-    mocks.dbInit.mockResolvedValue(notOk(dbInitPlanningFailedError(conflicts, PLAN_CONTEXT)));
-  }
-
-  it('points a widening refusal at db update without mentioning confirmation', async () => {
-    refusePlanning(refusedClass('widening'));
-
-    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
-
-    expect(run.envelope).toMatchObject({
-      error: {
-        nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
-        ],
-      },
-    });
-  });
-
-  it('points a data refusal at a planned migration, since db update does not apply data operations', async () => {
-    refusePlanning(refusedClass('destructive'), refusedClass('data'));
-
-    const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
-
-    expect(run.envelope).toMatchObject({
-      error: {
-        nextActions: [
-          {
-            label: 'Plan a migration, since db update does not apply data operations',
-            command: 'prisma-test migration plan --from @empty',
+              '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows for each conflict listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
           },
         ],
       },
@@ -624,7 +578,10 @@ describe('db init', () => {
         dbInitRunnerFailureError(
           migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'runner failed'),
           {},
-          { cwd: projectDir, configPath: undefined, dbGiven: false },
+          {
+            invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+            canInferContract: false,
+          },
         ),
       );
     });
@@ -716,9 +673,8 @@ describe('db init', () => {
     mocks.dbInit.mockResolvedValue(
       notOk(
         dbInitRunnerFailureError(runnerFailure, runnerFailureFacts(runnerFailure, []), {
-          cwd: projectDir,
-          configPath: undefined,
-          dbGiven: false,
+          invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+          canInferContract: false,
         }),
       ),
     );
@@ -736,7 +692,7 @@ describe('db init', () => {
           {
             kind: 'edit-file',
             label:
-              'Change the contract source to resolve the issues listed, re-run `prisma-test contract emit`, then re-run `prisma-test db init`',
+              'Change the contract source to match what the database has or allows for each issue listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
           },
         ],
         meta: { schemaIssues: [{ path: ['public', 'event', 'id'] }], failingSpace: 'app' },

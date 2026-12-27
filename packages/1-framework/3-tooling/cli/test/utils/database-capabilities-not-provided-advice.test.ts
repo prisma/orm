@@ -33,7 +33,11 @@ const refusalOnly = { message: text, fix: undefined, nextActions: [] };
 
 describe('a runner that refuses a database that does not provide what the contract requires', () => {
   it('on db init, prints the refusal and no advice', () => {
-    expect(reported(dbInitRunnerFailureError(refused, {}, PROJECT))).toEqual(refusalOnly);
+    expect(
+      reported(
+        dbInitRunnerFailureError(refused, {}, { invocation: PROJECT, canInferContract: true }),
+      ),
+    ).toEqual(refusalOnly);
   });
 
   it('on db update, prints the refusal and no advice', () => {

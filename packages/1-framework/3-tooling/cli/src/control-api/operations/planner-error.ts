@@ -30,13 +30,15 @@ export function mapPlannerError(
     readonly resolved: readonly ResolvedMigrationStatement[];
     /** The target whose planner refused, as the config names it. */
     readonly targetId: string;
+    /** Whether `contract infer` can write a contract from this database, for the advice of `db init`. */
+    readonly canInferContract: boolean;
   },
 ): CliStructuredError {
   if (error.kind === 'planFromDiffFailed') {
     return context.action === 'dbInit'
       ? dbInitPlanningFailedError(error.conflicts, {
-          migrationPlanOrigin: context.migrationPlan.from,
           invocation: context.invocation,
+          canInferContract: context.canInferContract,
           targetId: context.targetId,
         })
       : planningRefusedError(error.conflicts, {

@@ -1,25 +1,19 @@
-import type {
-  MigrationOperationClass,
-  MigrationPlannerConflict,
-  MigrationRunnerFailure,
+import { existsSync } from 'node:fs';
+import {
+  APP_SPACE_ID,
+  type MigrationPlannerConflict,
+  type MigrationRunnerFailure,
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
-import type { NextAction } from '@prisma/cli-engine/protocol';
-import { DB_UPDATE_POLICY } from '../control-api/operations/db-update-policy';
-import type { MigrationPlanArgument } from '../control-api/operations/plan-arguments';
+import { join } from 'pathe';
 import type { RunnerFailureFacts } from '../control-api/types';
 import type { CliStructuredError } from './cli-errors';
 import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import {
-  type CliInvocation,
-  cliCommand,
-  planAction,
-  printedPlan,
-  quotedPlan,
-} from './printed-command';
+import { type CliInvocation, cliCommand } from './printed-command';
+import { adviceText, type RunnerAdvice } from './runner-advice';
 import {
   dbInitRowsWithoutValueAdvice,
   refusedForDatabaseCapabilities,
@@ -27,115 +21,121 @@ import {
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-function dbInitAdditiveOnlyFix(dbUpdate: string): string {
-  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
-}
-
-const DB_INIT_NEEDS_MIGRATION =
-  '`db init` applies only additive changes, and `db update` does not apply data operations.';
-
-/** Where the refused `db init` would plan its migration from, and how the CLI was run. */
-interface DbInitPlanContext {
-  readonly migrationPlanOrigin: MigrationPlanArgument;
-  readonly invocation: CliInvocation | undefined;
-  /** The target whose planner refused, as the config names it. */
-  readonly targetId: string;
-}
-
 /**
- * What to do instead of `db init` when its additive-only policy refused operations of the given classes: `db update` when its policy allows all of them, otherwise a planned migration.
+ * A file in `cwd` that does not exist, for the printed `contract infer` to write, so it replaces nothing. It does not end in `.prisma`, so a contract source that is a pattern of `.prisma` files does not take it in.
  */
-function adviceForRefusedClasses(
-  refused: ReadonlySet<MigrationOperationClass>,
-  context: DbInitPlanContext,
-): {
-  readonly fix: string;
-  readonly nextAction: NextAction;
-} {
-  const allowedByDbUpdate: ReadonlySet<MigrationOperationClass> = new Set(
-    DB_UPDATE_POLICY.allowedOperationClasses,
-  );
-  if (![...refused].every((operationClass) => allowedByDbUpdate.has(operationClass))) {
-    const plan = printedPlan(context.invocation, { from: context.migrationPlanOrigin }, []);
-    if (plan.kind === 'none') {
-      return {
-        fix: `${DB_INIT_NEEDS_MIGRATION} No migration can be planned for them. ${plan.reason}.`,
-        nextAction: planAction('Plan a migration', plan),
-      };
-    }
-    return {
-      fix: `${DB_INIT_NEEDS_MIGRATION} Plan a migration with ${quotedPlan(plan)}, which can include them, and apply it with \`${cliCommand(context.invocation, 'db migrate')}\`.`,
-      nextAction: planAction(
-        'Plan a migration, since db update does not apply data operations',
-        plan,
-      ),
-    };
+function newInferredContractFile(cwd: string): string {
+  let file = 'database-contract.psl';
+  for (let next = 2; existsSync(join(cwd, file)); next += 1) {
+    file = `database-contract-${next}.psl`;
   }
-  const dbUpdate = cliCommand(context.invocation, 'db update');
-  return {
-    fix: dbInitAdditiveOnlyFix(dbUpdate),
-    nextAction: runCommandAction(
-      refused.has('destructive')
-        ? 'Apply the change with db update, which asks what each operation that would lose data means'
-        : 'Apply the change with db update',
-      dbUpdate,
-    ),
-  };
+  return file;
+}
+
+/** What the advice of a failed `db init` depends on. */
+export interface DbInitFailureContext {
+  readonly invocation: CliInvocation;
+  /** Whether `contract infer` can write a contract from this database. */
+  readonly canInferContract: boolean;
 }
 
 /**
- * `db init`'s planning failure: when its additive-only policy refused operations, it says to use
- * `db update` or a planned migration instead.
+ * The way out when the contract and the database conflict: `db init` sets up a new database or adopts an existing one, and changes nothing that is there, so the contract is what gives way.
  */
+function matchDatabaseAdvice(changeContract: string, context: DbInitFailureContext): RunnerAdvice {
+  const { invocation, canInferContract } = context;
+  const emit = cliCommand(invocation, 'contract emit');
+  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
+  const inferredFile = newInferredContractFile(invocation.cwd);
+  return [
+    editFileAction(`${changeContract}; then run \`${emit}\`; then run \`${rerun}\` again`),
+    ...(canInferContract
+      ? [
+          runCommandAction(
+            `To see what the database has, write a contract from it to ${inferredFile}, and copy from there what your contract source needs to match`,
+            cliCommand(invocation, 'contract infer', ['--output', inferredFile]),
+          ),
+        ]
+      : []),
+  ];
+}
+
+/** Whether the planner refused because the database holds something the contract does not match. */
+function isDatabaseConflict(conflict: MigrationPlannerConflict): boolean {
+  return (
+    conflict.refusedOperationClass !== undefined ||
+    conflict.kind === 'MIGRATION.CHANGE_CANNOT_BE_PLANNED'
+  );
+}
+
+/** `db init`'s planning failure: when the contract conflicts with the database, it says to change the contract. */
 export function dbInitPlanningFailedError(
   conflicts: readonly MigrationPlannerConflict[],
-  context: DbInitPlanContext,
+  context: DbInitFailureContext & {
+    /** The target whose planner refused, as the config names it. */
+    readonly targetId: string;
+  },
 ): CliStructuredError {
   for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const planningFailed = errorMigrationPlanningFailed({ conflicts });
-  const refused = new Set(
-    conflicts.flatMap((conflict) =>
-      conflict.refusedOperationClass === undefined ? [] : [conflict.refusedOperationClass],
-    ),
-  );
-  if (refused.size === 0) {
+  if (!conflicts.some(isDatabaseConflict)) {
     return planningFailed;
   }
-  const { fix, nextAction } = adviceForRefusedClasses(refused, context);
+  const ownAdvice = conflicts
+    .filter((conflict) => !isDatabaseConflict(conflict))
+    .flatMap(({ why }) => (why === undefined ? [] : [why]))
+    .join('\n');
+  const advice = matchDatabaseAdvice(
+    `\`db init\` only adds what the database lacks. Change the contract source to match what the database has or allows for each ${ownAdvice === '' ? '' : 'other '}conflict listed`,
+    context,
+  );
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
     why: planningFailed.why,
-    fix,
-    nextActions: [nextAction],
+    fix: ownAdvice === '' ? adviceText(advice) : `${ownAdvice}\n${adviceText(advice)}`,
+    nextActions: ownAdvice === '' ? advice : [chooseAction(ownAdvice), ...advice],
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
   });
+}
+
+/** The way out when the run stops in an extension's contract space, whose contract is not the user's to change. */
+function extensionSpaceAdvice(spaceId: string, invocation: CliInvocation): RunnerAdvice {
+  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
+  return [
+    chooseAction(
+      `Contract space "${spaceId}" comes with an extension, so a change to your own contract does not help. Resolve what the message names; then run \`${rerun}\` again. If the extension's contract conflicts with the database, or its migrations do more than add, install another version of the extension; then run \`${cliCommand(invocation, 'contract emit')}\` before that`,
+    ),
+  ];
 }
 
 /** A failed `db init` apply as the CLI reports it. */
 export function dbInitRunnerFailureError(
   failure: MigrationRunnerFailure,
   facts: RunnerFailureFacts,
-  invocation: CliInvocation,
+  context: DbInitFailureContext,
 ): CliStructuredError {
+  const { invocation } = context;
+  const { failingSpace = APP_SPACE_ID } = failure.meta;
   const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   const advice = refusedForDatabaseCapabilities(failure)
     ? []
     : failure.code === 'MIGRATION.CONCURRENT_CHANGE'
       ? [runCommandAction(`Run \`${rerun}\` again, which checks the database anew`, rerun)]
-      : facts.rowsWithoutValue !== undefined
-        ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
-        : schemaCheckIssues(failure) !== undefined
-          ? [
-              editFileAction(
-                `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${rerun}\``,
-              ),
-            ]
-          : facts.failedPrecheck !== undefined
-            ? dbInitFailedPrecheckAdvice(invocation)
-            : [
-                chooseAction(
-                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset, and asks before losing data unless the database permits it`,
-                ),
-              ];
+      : failingSpace !== APP_SPACE_ID &&
+          (facts.rowsWithoutValue !== undefined || facts.failedPrecheck === undefined)
+        ? extensionSpaceAdvice(failingSpace, invocation)
+        : facts.rowsWithoutValue !== undefined
+          ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
+          : schemaCheckIssues(failure) !== undefined
+            ? matchDatabaseAdvice(
+                'Change the contract source to match what the database has or allows for each issue listed',
+                context,
+              )
+            : facts.failedPrecheck !== undefined
+              ? dbInitFailedPrecheckAdvice(invocation)
+              : matchDatabaseAdvice(
+                  'If the contract conflicts with what the database has, change the contract source to match the database',
+                  context,
+                );
   return runnerFailureError(failure, advice, facts);
 }

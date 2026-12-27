@@ -94,7 +94,10 @@ function dbUpdateError(failure: MigrationRunnerFailure) {
 }
 
 function dbInitError(failure: MigrationRunnerFailure) {
-  return dbInitRunnerFailureError(failure, runnerFailureFacts(failure, []), invocation);
+  return dbInitRunnerFailureError(failure, runnerFailureFacts(failure, []), {
+    invocation,
+    canInferContract: false,
+  });
 }
 
 describe('a failed schema check after apply', () => {
@@ -259,15 +262,27 @@ describe('a failed schema check after apply', () => {
       const error = dbInitError(schemaCheckFailure([explained, plain]));
       expect({ why: error.why, fix: error.fix }).toEqual({
         why: LISTED,
-        fix: 'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`.',
+        fix: 'Change the contract source to match what the database has or allows for each issue listed; then run `{bin} contract emit`; then run `{bin} db init` again.',
       });
     });
 
-    it('keeps the runner why for a failure that carries no issues, and says to bring the database to the contract with db update', () => {
+    it("does not say to change the contract when the run stops in an extension's contract space", () => {
+      const failure = migrationRunnerFailure(
+        'MIGRATION.POLICY_VIOLATION',
+        'Operation drop.old has class "destructive" which is not allowed by policy.',
+        { meta: { failingSpace: 'audit' } },
+      );
+
+      expect(dbInitError(failure).fix).toBe(
+        'Contract space "audit" comes with an extension, so a change to your own contract does not help. Resolve what the message names; then run `{bin} db init` again. If the extension\'s contract conflicts with the database, or its migrations do more than add, install another version of the extension; then run `{bin} contract emit` before that.',
+      );
+    });
+
+    it('keeps the runner why for a failure that carries no issues, and says to change the contract to match the database', () => {
       const error = dbInitError(withoutIssues);
       expect({ why: error.why, fix: error.fix }).toEqual({
         why: RUNNER_WHY,
-        fix: 'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset, and asks before losing data unless the database permits it.',
+        fix: 'If the contract conflicts with what the database has, change the contract source to match the database; then run `{bin} contract emit`; then run `{bin} db init` again.',
       });
     });
   });

@@ -5,8 +5,8 @@
  * Under `db migrate`, a migration that adds two required enum fields to a table with rows fails;
  * the advice names a backfill for both, and planning again with it applies. `db update`, after the
  * project applied its migrations with `db migrate` (so the `db` ref is stale), plans the backfill
- * from the contract the database is at. `db init` on a table with rows says to initialize with the
- * field optional and make it required with `db update`.
+ * from the contract the database is at. `db init` on a table with rows says to make the field
+ * optional and run it again.
  */
 
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -219,7 +219,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase();
 
     it(
-      'says to initialize with the field optional, then db update says how to fill it',
+      'says to make the field optional, and then succeeds and keeps the rows',
       async () => {
         const ctx = setupJourney({
           connectionString: db.connectionString,
@@ -235,25 +235,21 @@ withTempDir(({ createTempDir }) => {
         await emit(ctx, contractWith('  role  Role\n', ENUMS));
         const failed = await runDbInit(ctx, ['--json']);
         expect(failed.exitCode).not.toBe(0);
-        expect(adviceOf(failed)).toContain(
-          'Make field "User.role" optional in the contract source; then run `prisma-test contract emit` and `prisma-test db init`; then make it required again',
+        expect(adviceOf(failed)).toBe(
+          'Make field "User.role" optional in the contract source; then run `prisma-test contract emit`; then run `prisma-test db init` again',
         );
 
         await emit(ctx, contractWith('  role  Role?\n', ENUMS));
         const initialized = await runDbInit(ctx);
         expect(initialized.exitCode, `db init: ${initialized.stderr}`).toBe(0);
 
-        await emit(ctx, contractWith('  role  Role\n', ENUMS));
-        const update = await runDbUpdate(ctx, ['--json']);
-        expect(update.exitCode).not.toBe(0);
-        const replanned = await runMigrationPlan(ctx, printedPlan(adviceOf(update)));
-        expect(replanned.exitCode, `plan as printed: ${replanned.stderr}`).toBe(0);
-        await fillBackfillsAndApply(ctx, { role: 'admin' });
-
-        const rows = await sql(db.connectionString, `SELECT id, role FROM "user" ORDER BY id`);
+        const rows = await sql(
+          db.connectionString,
+          `SELECT id, email, role FROM "user" ORDER BY id`,
+        );
         expect(rows.rows).toEqual([
-          { id: 1, role: 'admin' },
-          { id: 2, role: 'admin' },
+          { id: 1, email: 'a', role: null },
+          { id: 2, email: 'b', role: null },
         ]);
       },
       timeouts.spinUpPpgDev,

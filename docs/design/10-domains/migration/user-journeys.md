@@ -26,7 +26,7 @@ The CLI verb taxonomy ([namespacing rule](./README.md#namespacing-rule-subject-n
 ```bash
 prisma orm init        # scaffold project (schema.psl, config, etc.)
 contract emit           # produce contract.json + contract.d.ts
-db init                 # lay down contract signature + ledger tables in an empty DB
+db init                 # create what the contract declares in the empty DB, and sign it
 ```
 
 After `db init` the database is signed against the initial contract and ready for either dev iteration (`db update`) or first-migration authoring.
@@ -194,12 +194,15 @@ The two are deliberately separately named — sharing `verify` across both would
 ```bash
 # point the CLI at the existing DB
 contract infer            # introspect -> derive a contract that matches the DB
-# review/edit the inferred contract.json
+# review/edit the inferred contract.prisma
+contract emit             # produce contract.json + contract.d.ts
 db sign                   # write the contract signature ('this DB satisfies <contract>') and set the db ref
 # from here, the normal author + migrate flow applies
 ```
 
 `db sign` sets the `db` ref to the signed contract's hash, and the first `migration plan` after it auto-emits the baseline `null → signed-hash`, so the signed contract becomes the graph's root node; once the contract has moved on from the signed one, the plan also emits the delta `signed-hash → contract`. Subsequent contract changes go through the normal `migration plan` / `migrate --to <ref>` flow.
+
+When the contract also declares something that the database doesn't have yet, run `db init` in place of `db sign`: it creates what is missing and then signs. When the two conflict, for example over the type of a column, `db init` stops and says to change the contract and run it again, because it never changes what the database has. The reasoning is in [the domain model](./README.md#when-the-contract-and-the-database-conflict-db-init-keeps-the-database).
 
 Step-count ergonomics for this path are a tracked concern — the underlying steps are correct but the user-facing sequence is currently more verbs than it should be. Follow-up: [TML-2561](https://linear.app/prisma-company/issue/TML-2561) (brownfield adoption ergonomics).
 
