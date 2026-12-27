@@ -24,7 +24,7 @@ const correctStoredAmountsFirst = [
   },
   {
     kind: 'user-choice',
-    label: `Then, for every role that writes to these columns, set ${setToC}`,
+    label: `Then, for every role that uses these columns, set ${setToC}`,
   },
   {
     kind: 'user-choice',

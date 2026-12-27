@@ -1800,7 +1800,7 @@ The PostgreSQL `money` codec (`pg/money@1`) read a value in a form other than th
 SELECT 1::numeric::money;
 ```
 
-- **Two fraction digits,** such as `1,00 €`: the stored amounts stay right. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done.
+- **Two fraction digits,** such as `1,00 €`: the switch changes no amount. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done, unless the database had a locale with none or three digits before: then see [If you have already changed the setting](#if-you-have-already-changed-the-setting).
 - **None,** such as `￥1` under `ja_JP`: once you switch, the amounts read 100 times too small, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
 - **Three,** such as `د.ك. 1.000` under `ar_KW`: once you switch, they read 10 times too large, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
 
