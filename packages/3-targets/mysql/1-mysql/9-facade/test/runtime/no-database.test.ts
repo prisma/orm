@@ -90,7 +90,13 @@ describe('a MySQL client with no database', () => {
         expect.objectContaining({
           code: 'RUNTIME.ARGUMENT_INVALID',
           message: 'Invalid stream option',
-          fix: expect.stringContaining('leave stream unset'),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Pass stream: true to stream rows as they arrive, or leave stream unset to read each whole result first.',
+            },
+          ],
           meta: { extension: 'mysql', helper: 'mysql', argument: 'stream', received },
         }),
       );

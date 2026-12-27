@@ -122,7 +122,13 @@ export const mysqlSqlRawDescriptor = mysqlCodec(sqlRawDescriptor, {
       'Reading a raw column inside an include is not yet supported on MySQL and MariaDB.',
       {
         why: "An include reads its rows as JSON, and Prisma cannot yet write a raw column's value into that JSON on MySQL and MariaDB.",
-        fix: "Leave the raw column out of the include's select, and read it with its own query.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Leave the raw column out of the include's select, and read it with its own query.",
+          },
+        ],
         meta: { feature: 'Reading a raw column inside an include' },
       },
     );
@@ -267,12 +273,12 @@ export class MysqlBigintDescriptor extends MysqlCodecDescriptor<void> {
 
 export const mysqlBigintDescriptor = new MysqlBigintDescriptor();
 
-const SAFE_INTEGER_FIX =
+const SAFE_INTEGER_ADVICE =
   'Read the column as BigInt, which reads a JavaScript bigint, or keep its values within ±(2^53 − 1).';
 
-/** A value read without a column is an aggregate's result, an aggregate in an include, a computed projection or a raw query's column; the codec cannot tell which, so the fix names each. */
-const SAFE_INTEGER_RESULT_FIX =
-  "The value does not fit a JavaScript number. Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.";
+/** A value read without a column is an aggregate's result, an aggregate in an include, a computed projection or a raw query's column; the codec cannot tell which, so the advice names each. */
+const SAFE_INTEGER_RESULT_ADVICE =
+  "Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.";
 
 function safeIntegerToWrite(value: number, ctx: SqlCodecCallContext): number {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
@@ -281,7 +287,7 @@ function safeIntegerToWrite(value: number, ctx: SqlCodecCallContext): number {
     received: String(value),
     column: ctx.column,
     holds: 'integers read as JavaScript numbers, within ±(2^53 − 1)',
-    fix: SAFE_INTEGER_FIX,
+    nextActions: [{ kind: 'user-choice', label: SAFE_INTEGER_ADVICE }],
   });
 }
 
@@ -292,7 +298,12 @@ function unreadableSafeInteger(wire: string | number, ctx: SqlCodecCallContext):
     column: ctx.column,
     notA: 'an integer within the safe integer range',
     reads: 'a JavaScript number, an integer within ±(2^53 − 1)',
-    fix: ctx.column === undefined ? SAFE_INTEGER_RESULT_FIX : SAFE_INTEGER_FIX,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: ctx.column === undefined ? SAFE_INTEGER_RESULT_ADVICE : SAFE_INTEGER_ADVICE,
+      },
+    ],
   });
 }
 
@@ -353,7 +364,13 @@ function finiteDoubleToWrite(value: number, ctx: SqlCodecCallContext): number {
     received: String(value),
     column: ctx.column,
     holds: 'finite numbers only: MySQL and MariaDB store no NaN or infinity',
-    fix: 'Write a finite number, or store NaN and infinity in another column, such as a nullable one left NULL.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Write a finite number, or store NaN and infinity in another column, such as a nullable one left NULL.',
+      },
+    ],
   });
 }
 
@@ -378,7 +395,9 @@ export class MysqlDoubleCodec extends SyncCodecImpl<
       column: ctx.column,
       notA: 'a finite number',
       reads: 'the text MySQL and MariaDB print for a double, such as 1.5 or 9.007199254740992e15',
-      fix: 'Read the column with a type that holds its value.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Read the column with a type that holds its value.' },
+      ],
     });
   }
   fromDataTypeValue(value: DataTypeValue<number>): number {

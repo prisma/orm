@@ -29,8 +29,8 @@ const refusalOf = (ast: AnyQueryAst, contract?: MysqlContract) => {
     sqlOf(ast, contract);
     return undefined;
   } catch (error) {
-    const { code, message, why, fix, meta } = Object(error);
-    return { code, message, why, fix, meta };
+    const { code, message, why, nextActions, meta } = Object(error);
+    return { code, message, why, nextActions, meta };
   }
 };
 
@@ -47,7 +47,13 @@ describe('MySQL lowering of an update or delete whose statement reads the writte
     message:
       'MySQL cannot run an UPDATE or DELETE whose filter or values read the table being written, `task`',
     why: 'MySQL refuses such a statement with its error 1093.',
-    fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
+      },
+    ],
     meta: { target: 'mysql', feature: 'write-reads-written-table' },
   };
 

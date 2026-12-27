@@ -51,8 +51,10 @@ const ledgerDatabase = [
 
 const WIDEST = '9'.repeat(65);
 
-const SAFE_INTEGER_RESULT_FIX =
-  "The value does not fit a JavaScript number. Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.";
+const SAFE_INTEGER_RESULT_ADVICE =
+  "Use an aggregate's BigInt form, such as sumBigInt or countBigInt; for a column's value, such as its min or max, declare the field BigInt, or read it as mysql/bigint@1 in a raw query.";
+
+const UNDECLARED_DECIMAL_ADVICE = `Round the value to at most 30 digits after the point and keep at most 35 digits before it. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: 'mysql/decimal@1', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`;
 
 const itemsDatabase = [
   'CREATE TABLE `Drawer` (`id` int NOT NULL, PRIMARY KEY (`id`))',
@@ -262,7 +264,10 @@ export function describeOrmScalarTypes(server: LiveServer): void {
         async (url) => {
           await using db = server.client({ url, verifyContractSignature: false });
           await db.orm.Measure.createAll([measure, { ...measure, id: 2 }]);
-          const refusal = { code: 'RUNTIME.DECODE_FAILED', fix: SAFE_INTEGER_RESULT_FIX };
+          const refusal = {
+            code: 'RUNTIME.DECODE_FAILED',
+            nextActions: [{ kind: 'user-choice', label: SAFE_INTEGER_RESULT_ADVICE }],
+          };
           await expect(
             db.orm.Measure.aggregate((a) => ({ count: a.sum('count') })),
           ).rejects.toMatchObject(refusal);
@@ -385,9 +390,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
         await expect(undeclared.query(runtime, { v: forty }).toArray()).rejects.toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
           message: `Cannot write "${forty}" to a mysql/decimal@1 value declared without a precision: a value sent for it can have at most 35 digits before the point and 30 after it.`,
-          fix: expect.stringContaining(
-            'In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to',
-          ),
+          nextActions: [{ kind: 'user-choice', label: UNDECLARED_DECIMAL_ADVICE }],
         });
         expect(await declared.query(runtime, { v: forty }).toArray()).toEqual([{ id: 1 }]);
       });
@@ -407,9 +410,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           ),
         ).rejects.toMatchObject({
           code: 'RUNTIME.ENCODE_FAILED',
-          fix: expect.stringContaining(
-            'In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column',
-          ),
+          nextActions: [{ kind: 'user-choice', label: UNDECLARED_DECIMAL_ADVICE }],
         });
         expect(
           await db.query(

@@ -12,7 +12,13 @@ function placeholderMismatch(
     `The ${displayName} statement writes placeholders ${JSON.stringify(placeholders)} for ${values} parameter value(s); write each value as a numbered ?N, or every value as a bare ? in order, and no other placeholder.`,
     {
       why: 'A placeholder that does not match a value binds a value to the wrong place in the statement, or leaves a value unbound.',
-      fix: 'Pass values into raw SQL through interpolation rather than writing a `?` in the SQL text.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass values into raw SQL through interpolation rather than writing a `?` in the SQL text.',
+        },
+      ],
       meta: { placeholders, params: values },
     },
   );

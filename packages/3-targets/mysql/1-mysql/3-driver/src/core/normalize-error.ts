@@ -99,19 +99,19 @@ function constraintSqlState(errno: number, server: MysqlServer): string | undefi
     : CONSTRAINT_SQLSTATES.get(errno);
 }
 
-const PUBLIC_KEY_FIX =
+const PUBLIC_KEY_ADVICE =
   'Add allowPublicKeyRetrieval=true to the URL, or connect over TLS with sslmode or ssl=true in the URL. Fetching the key over plain TCP lets a machine between the client and the server pose as the server and read the password; TLS does not.';
 
-/** The fix for a failed connection when the package's error names its cause, such as a sign-in that needs the server's public key. */
-export function connectionFix(error: unknown): string | undefined {
+/** The advice for a failed connection when the package's error names its cause, such as a sign-in that needs the server's public key. */
+export function connectionAdvice(error: unknown): string | undefined {
   return isMariadbError(error) && error.errno === ER_CANNOT_RETRIEVE_RSA_KEY
-    ? PUBLIC_KEY_FIX
+    ? PUBLIC_KEY_ADVICE
     : undefined;
 }
 
 function publicKeyNeeded(error: MariadbError, displayName: string): SqlConnectionError {
   return new SqlConnectionError(
-    `${displayName} sign-in needs the server's public key: the account signs in with caching_sha2_password or sha256_password over a connection without TLS. ${PUBLIC_KEY_FIX}`,
+    `${displayName} sign-in needs the server's public key: the account signs in with caching_sha2_password or sha256_password over a connection without TLS. ${PUBLIC_KEY_ADVICE}`,
     { cause: error, transient: false },
   );
 }
