@@ -1,6 +1,6 @@
 {
   "before": "be16b2f8bfdea87cc7a2444fe0e3e42c0f73e9c1",
-  "after": "ca69408f81027be80527f895aee36c1e1d92f759",
+  "after": "57fca4696651c3e9f053342aaf93c8ed75a95557",
   "moved": [
     {
       "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
@@ -24,9 +24,9 @@
       "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
       "sentence": "Check or correct the money rows written while this locale was in effect before you change the setting.",
       "now": [
-        "stop every write to them",
+        "Stop every program that writes to the money columns",
         "Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary",
-        "the error reference says which, and has the statements"
+        "Correct only amounts that read right today"
       ],
       "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; it is now a step before the change, and says how to correct the amounts"
     }
