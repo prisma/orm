@@ -13,11 +13,11 @@ import {
 } from './cli-errors';
 import { chooseAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
+import { type CliInvocation, cliCommand, printedWayToTarget, quotedPlan } from './printed-command';
 
 /** The general advice that `errorMigrationPlanningFailed` in `control.ts` of the errors package gives, as alternatives to the plan. Change both together. */
-const GENERAL_ADVICE = [
-  runCommandAction('Or inspect conflicts', '{bin} db verify --schema-only'),
+const generalAdvice = (invocation: CliInvocation) => [
+  runCommandAction('Or inspect conflicts', cliCommand(invocation, 'db verify', ['--schema-only'])),
   chooseAction('Or ensure the database is empty'),
 ];
 
@@ -72,7 +72,7 @@ export function planningRefusedError(
     why: refused.why,
     nextActions: hasOwnAdvice
       ? [...(refused.nextActions ?? []), action]
-      : [action, ...GENERAL_ADVICE],
+      : [action, ...generalAdvice(context.invocation)],
     ...ifDefined('meta', refused.meta),
     ...ifDefined('docsUrl', refused.docsUrl),
   });
