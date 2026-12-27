@@ -1,7 +1,9 @@
 import { int4Column } from '@internal/adapter-postgres/column-types';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
+import { deriveParamsFromAst } from '../../src/query-plan-meta';
 import { parseMutationInput } from '../../src/relation-mutations';
 import {
   createAllGraph,
@@ -123,6 +125,41 @@ describe('a write through a filtered collection checks the rows it wrote against
         'result: n2',
       ),
     );
+  });
+
+  it('upsert() applies a partial index predicate in the existing-row check queries', () => {
+    const contract = withCapabilities(generatedContext.contract, [
+      ...generatedContext.contract.requiredCapabilities,
+      ...statedCapabilities.perRelation,
+      'db.insertOnConflictTarget',
+    ]);
+    const context = buildTestContextFromContract(contract);
+    const collection = createCollectionFor('PartlyCodedCounter' as never, contract).collection;
+    const state = (
+      collection as never as { where(f: Record<string, unknown>): typeof collection }
+    ).where({ code: 'x' } as never).state;
+    const graph = upsertGraph(
+      { context, state, modelName: 'PartlyCodedCounter', namespaceId: 'public' },
+      { slug: 's', code: 'x' },
+      { slug: 't' },
+      ['code'],
+    );
+    const check = graph.nodes().find(([, node]) => node instanceof ExistingRowCheck)?.[1];
+    if (!(check instanceof ExistingRowCheck)) throw new Error('upsert has an existing-row check');
+    const adapter = createPostgresAdapter();
+    const postgresContract = contract as never;
+    const existingSql = adapter.lower(check.existing, {
+      contract: postgresContract,
+      params: deriveParamsFromAst(check.existing).params,
+    }).sql;
+    const insideSql = adapter.lower(check.inside, {
+      contract: postgresContract,
+      params: deriveParamsFromAst(check.inside).params,
+    }).sql;
+
+    expect(existingSql).toContain('"partly_coded_counters"."code" = $1 AND ((code <> \'\'))');
+    expect(insideSql).toContain("(code <> '')");
+    expect(insideSql).toContain('FOR UPDATE OF "partly_coded_counters"');
   });
 
   it('upsert() without insertOnConflictTarget checks the row it read back', () => {

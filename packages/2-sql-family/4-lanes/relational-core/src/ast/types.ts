@@ -2052,6 +2052,13 @@ export class InsertOnConflict extends AstNode {
     action: AnyInsertOnConflictAction,
     where?: string,
   ) {
+    if (columns.length === 0 && where !== undefined) {
+      throw structuredError(
+        'RUNTIME.AST_INVALID',
+        'INSERT onConflict requires conflict columns when a predicate is given',
+        { meta: { node: 'insert-on-conflict' } },
+      );
+    }
     super();
     this.columns = frozenArrayCopy(columns);
     this.action = action;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ColumnRef,
   DefaultValueExpr,
+  DoNothingConflictAction,
   type DoUpdateSetConflictAction,
   InsertAst,
   InsertOnConflict,
@@ -93,6 +94,19 @@ describe('ast/insert', () => {
     expect(onConflict.doNothing().where).toBe('email IS NOT NULL');
     expect(rewritten.onConflict?.where).toBe('email IS NOT NULL');
     expect(InsertOnConflict.on([col('user', 'email')]).where).toBeUndefined();
+  });
+
+  it('refuses a conflict target predicate without conflict columns', () => {
+    const refusal = expect.objectContaining({
+      code: 'RUNTIME.AST_INVALID',
+      message: 'INSERT onConflict requires conflict columns when a predicate is given',
+    });
+
+    expect(() => InsertOnConflict.on([], 'email IS NOT NULL')).toThrow(refusal);
+    expect(
+      () => new InsertOnConflict([], new DoNothingConflictAction(), 'email IS NOT NULL'),
+    ).toThrow(refusal);
+    expect(() => InsertOnConflict.on([])).not.toThrow();
   });
 
   it('stores on-conflict do-nothing actions', () => {

@@ -6,17 +6,22 @@ import {
   type AnyExpression,
   ColumnRef,
   LockingClause,
+  opaqueSql,
   type ProjectionItem,
+  RawExpr,
+  renderOpaqueSql,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { checkLimitOffset } from '@internal/sql-relational-core/family-wiring';
+import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import { interactiveTransactionsAvailable } from '@internal/sql-runtime';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   addressedName,
   hasContractCapability,
   isAutoIncrementColumn,
+  resolveConflictTargetWhere,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
@@ -1156,10 +1161,26 @@ function addExistingRowCheck(
   const model = modelOf(collection);
   const { root } = model.tables;
   const columns = projectTableColumns(contract, root, conflictColumns);
-  const condition = keyCondition(
+  const partialIndexWhere = resolveConflictTargetWhere(
+    contract,
+    root.storage.namespaceId,
+    root.storage.tableName,
+    conflictColumns,
+  );
+  const keyMatch = keyCondition(
     columns.map((column): ColumnMapping => [column, column]),
     create,
   );
+  const condition =
+    partialIndexWhere === undefined
+      ? keyMatch
+      : AndExpr.of([
+          keyMatch,
+          new RawExpr({
+            parts: ['(', renderOpaqueSql(opaqueSql(partialIndexWhere)), ')'],
+            returns: { codecId: booleanCodecIdOf(context), nullable: false },
+          }),
+        ]);
   const locked = (ast: SelectAst) =>
     hasContractCapability(contract, 'db.forUpdate')
       ? ast.withLocking([LockingClause.of('forUpdate', { of: [root.alias] })])
