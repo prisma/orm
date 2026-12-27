@@ -334,6 +334,8 @@ export function plan(input: {
   readonly from: MongoContract | null;
   readonly to: MongoContract;
   readonly schema: readonly MongoSchemaCollection[];
+  /** Whether `schema` was read from a database, as `db update` reads it. */
+  readonly fromDatabase?: boolean;
   readonly statements?: readonly ResolvedMigrationStatement[];
   readonly policy?: MigrationOperationPolicy;
   /** The origin a migration package asserts; `db update` plans without one. */
@@ -346,7 +348,7 @@ export function plan(input: {
   return new MongoMigrationPlanner().plan({
     spaceId: 'app',
     contract: input.to,
-    schema: new MongoSchemaIR(input.schema, { fromDatabase: false }),
+    schema: new MongoSchemaIR(input.schema, { fromDatabase: input.fromDatabase ?? false }),
     policy: input.policy ?? ALL_CLASSES_POLICY,
     fromContract: input.from,
     origin: input.origin ?? null,
