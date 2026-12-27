@@ -1,7 +1,7 @@
 /**
  * Indexes on fields inside embedded documents, on MongoDB collections that hold documents.
  *
- * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant.
+ * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant. N8 applies them in a collection with a default collation, which an index without a collation gets.
  */
 
 import { timeouts } from '@repo/test-utils';
@@ -263,5 +263,38 @@ model Office {
       places.insertOne({ kind: 'kiosk', sp: { city: 'Oslo', code: 'a' } }),
     ).rejects.toMatchObject({ code: 11000 });
     await expectVerified(journey, 'N7');
+  });
+
+  it('N8: creates indexes on paths in a collection with a default collation', async () => {
+    const journey = start('nested_indexes_n8');
+    await useFixture(journey, 'contract-nested-default-collation.ts', 'N8');
+    await apply(journey, 'migration plan', [], 'N8');
+
+    const people = journey.db.collection('people');
+    const indexes = await people.listIndexes().toArray();
+    expect(
+      Object.fromEntries(
+        indexes.map(({ name, collation }) => [
+          name,
+          collation === undefined ? 'simple' : `${collation.locale} ${collation.strength}`,
+        ]),
+      ),
+    ).toEqual({
+      _id_: 'en 2',
+      'addr.city_1': 'en 2',
+      'addr.code_hashed': 'en 2',
+      'addr.meta.$**_1': 'en 2',
+      'addr.note_text': 'simple',
+      'addr.street_-1': 'en 2',
+      'addr.zip_1': 'fr 3',
+      city_exact: 'simple',
+    });
+    const person = (city: string) => ({
+      _id: new ObjectId(),
+      addr: { city, street: 's', zip: 'z', code: 'c', note: 'n', meta: { floor: 2 } },
+    });
+    await people.insertOne(person('Rome'));
+    await expect(people.insertOne(person('ROME'))).rejects.toMatchObject({ code: 11000 });
+    await expectVerified(journey, 'N8');
   });
 });

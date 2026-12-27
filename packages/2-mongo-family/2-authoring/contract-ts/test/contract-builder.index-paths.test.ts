@@ -434,3 +434,91 @@ describe('an index on the id alone', () => {
     });
   });
 });
+
+describe('an index on a path in a collection with a default collation', () => {
+  const en = { locale: 'en', strength: 2 } as const;
+  const simple = { locale: 'simple' } as const;
+
+  function people(indexes: Indexes) {
+    return defineContract({
+      family: mongoFamilyPack,
+      target: mongoTargetPack,
+      models: {
+        Person: model('Person', {
+          collection: 'people',
+          collectionOptions: { collation: en },
+          fields: { _id: id(), address: field.valueObject(Address).mongo({ field: 'addr' }) },
+          indexes,
+        }),
+      },
+      valueObjects: { Address, Geo },
+    });
+  }
+
+  it('keeps one without a collation and a simple one, which are two indexes', () => {
+    const indexes = [
+      index({ 'address.city': 1 }),
+      index({ 'address.city': 1 }, { name: 'exact', collation: simple }),
+    ];
+    expect(storedIndexes('people', people(indexes))).toMatchObject([
+      { name: 'addr.city_1', keys: [{ field: 'addr.city', direction: 1 }] },
+      { name: 'exact', keys: [{ field: 'addr.city', direction: 1 }], collation: simple },
+    ]);
+  });
+
+  it('refuses one without a collation beside one that writes out the default', () => {
+    const indexes = [
+      index({ 'address.city': 1 }),
+      index({ 'address.city': 1 }, { name: 'written', collation: en }),
+    ];
+    expect(() => people(indexes)).toThrow(
+      "An index without a collation gets the collection's default collation",
+    );
+  });
+
+  it('merges a plain one into a unique one that writes out the default', () => {
+    const indexes = [
+      index({ 'address.city': 1 }),
+      index({ 'address.city': 1 }, { unique: true, collation: en }),
+    ];
+    expect(storedIndexes('people', people(indexes))).toEqual([
+      {
+        kind: 'mongo-index',
+        name: 'addr.city_1',
+        keys: [{ field: 'addr.city', direction: 1 }],
+        unique: true,
+        collation: en,
+      },
+    ]);
+  });
+
+  it('refuses a text index that is not simple, and accepts a simple one', () => {
+    expect(() => people([index({ 'address.city': 'text' })])).toThrow(
+      'which MongoDB indexes only with the simple collation',
+    );
+    const accepted = people([index({ 'address.city': 'text' }, { collation: simple })]);
+    expect(storedIndexes('people', accepted)).toMatchObject([{ name: 'addr.city_text' }]);
+  });
+});
+
+describe('an index on a path through a relation that may not embed its model', () => {
+  it('refuses the relation', () => {
+    const Author = model('Author', {
+      collection: 'authors',
+      fields: { _id: id(), name: string() },
+    });
+    const Book = model('Book', {
+      collection: 'books',
+      fields: { _id: id() },
+      relations: { author: rel.hasOne('Author') },
+      indexes: [index({ 'author.name': 1 })],
+    });
+    expect(() =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: { Author, Book },
+      }),
+    ).toThrow('Relation "Book.author" embeds model "Author"');
+  });
+});
