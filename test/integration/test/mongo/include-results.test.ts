@@ -229,44 +229,65 @@ describe('include() over keys that are null, missing or lists', () => {
     timeouts.spinUpMongoMemoryServer,
   );
 
-  it(
-    'reads a stored value that is not a list as a list of one, when both keys are lists',
-    () =>
-      withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const unchecked = { bypassDocumentValidation: true };
-        await mongoDb.collection<Document>('owners').insertMany(
-          [
-            { _id: 'list', emails: ['d'] },
-            { _id: 'single', emails: 'd' },
-          ],
-          unchecked,
-        );
-        await mongoDb
-          .collection<Document>('pets')
-          .insertMany(
+  describe('when both keys are lists and a document stores a single value', () => {
+    const unchecked = { bypassDocumentValidation: true };
+
+    it(
+      'joins by the single value of a root as by a list of one',
+      () =>
+        withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+          await mongoDb.collection<Document>('owners').insertMany(
             [
-              { _id: 'list', sitterEmails: [null, 'd'] },
-              { _id: 'missing' },
-              { _id: 'other', sitterEmails: 'e' },
-              { _id: 'single', sitterEmails: 'd' },
+              { _id: 'list', emails: ['d'] },
+              { _id: 'single', emails: 'd' },
             ],
             unchecked,
           );
+          await mongoDb
+            .collection<Document>('pets')
+            .insertMany(
+              [
+                { _id: 'list', sitterEmails: [null, 'd'] },
+                { _id: 'missing' },
+                { _id: 'other', sitterEmails: 'e' },
+              ],
+              unchecked,
+            );
 
-        const rows = await db.owners
-          .select('id')
-          .orderBy({ id: 1 })
-          .include('sittingForEmails')
-          .all()
-          .toArray();
+          const rows = await db.owners
+            .select('id')
+            .orderBy({ id: 1 })
+            .include('sittingForEmails')
+            .all()
+            .toArray();
 
-        expect(rows.map((row) => [row.id, ids(row.sittingForEmails)])).toEqual([
-          ['list', ['list', 'single']],
-          ['single', ['list', 'single']],
-        ]);
-      }),
-    timeouts.spinUpMongoMemoryServer,
-  );
+          expect(rows.map((row) => [row.id, ids(row.sittingForEmails)])).toEqual([
+            ['list', ['list']],
+            ['single', ['list']],
+          ]);
+        }),
+      timeouts.spinUpMongoMemoryServer,
+    );
+
+    it(
+      'joins a related document by its single value, which the read then refuses',
+      () =>
+        withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+          await insert(mongoDb, 'owners', [{ _id: 'list', emails: ['d'] }]);
+          await mongoDb
+            .collection<Document>('pets')
+            .insertMany([{ _id: 'single', sitterEmails: 'd' }], unchecked);
+
+          await expect(
+            db.owners.select('id').include('sittingForEmails').all().toArray(),
+          ).rejects.toMatchObject({
+            code: 'RUNTIME.DECODE_FAILED',
+            details: { collection: 'owners', path: 'sittingForEmails.0.sitterEmails' },
+          });
+        }),
+      timeouts.spinUpMongoMemoryServer,
+    );
+  });
 });
 
 const Task = model('Task', {
