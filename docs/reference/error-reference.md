@@ -2,19 +2,36 @@
 
 Every user-facing Prisma 8 error is a structured envelope identified by a dotted `NAMESPACE.SUBCODE` code (see [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) and [Error Handling](../Error%20Handling.md)). This page lists every published code. It is the canonical source for the hosted reference at `https://www.prisma.io/docs/orm/reference/error-reference` (each code has the address `<base>/<CODE>`, which the docs site redirects to the code's `#<CODE>` anchor), and CI verifies completeness on every PR: `pnpm check:error-reference` fails if any code in production source is missing from this page.
 
-Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `nextActions`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
+Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `nextActions`, `fix`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
 
-`nextActions` lists what to do about the error. The actions are steps in order, or a choice, and their labels show which, so read all labels first. "Then ..." continues the action before it. "Or ..." and "Otherwise ..." are alternatives to it: do one of them. A label with a condition applies only when the condition holds. Labels that name different ways to the same goal, such as "Plan from staging" and "Plan from production", are alternatives too. Each action has a `label`, and a `kind` that says how to carry it out:
+`nextActions` is a list of actions that says what to do about the error. The list has no field for order or choice, so the labels say it. Read them all before you act:
+
+- Actions follow each other as steps. "Then ..." says so outright.
+- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps.
+- Labels that name the same step for different things, such as "Plan from staging" and "Plan from production", are a choice too.
+- An action whose label has a condition applies only when the condition holds.
+
+For example, the actions "Edit migration.ts", "Then apply the migrations" and "Or run db update without these statements" are two ways: the first two together, or the third alone.
+
+Each action has a `label`, and a `kind` that says how to carry it out:
 
 | `kind` | What to do |
 | --- | --- |
-| `run-command` | Do first what the label says to do before the command, then run `command`, or each of `commands` in order. The label also says what the command changes. `<angle brackets>` mark a value that only you know. On an error that your code catches, `{bin}` in a label, a command or `fix` stands for the name of the command-line tool, `prisma`. |
+| `run-command` | Do first what the label says to do before the command, then run `command`, or each of `commands` in order. The label also says what the command changes. |
 | `open-url` | Read the page at `url`. |
 | `edit-file` | Change the file that the label names. |
 | `user-choice` | Do what the label says, or decide between what it offers. |
 | `done` | Nothing more. |
 
-An action can also have a `reason`. Read `nextActions` first, then `fix` if the error has one: it is advice as text, and can stand alone or say more than the actions. The output of a `prisma` command, `--json` included, has no `fix`: an error that has only `fix` shows that text as next actions there. The list is empty when there is no advice. `node migration.ts` prints the text of `fix` as it is when the error has one. Where an entry below speaks of the fix text, it means the advice of the error, in whichever of the two it stands.
+`<angle brackets>` mark a value that only you know. `{bin}` stands for the name of the command-line tool, `prisma`. An action can also have a `reason`.
+
+Some errors have their advice as text in `fix`. Where you meet the error decides what you see:
+
+- **An error that your code catches** can have `nextActions`, `fix`, both or neither. When it has both, they describe the same way out: carry out the actions, and use `fix` for a detail that they leave out.
+- **The output of a `prisma` command,** `--json` included, always has a list of actions, which is empty when there is no advice. It shows the text of a `fix` as actions when the error has nothing else, and it replaces `{bin}`.
+- **`node migration.ts`** prints the text of `fix`, with any `{bin}` in it, or the actions when the error has no `fix`.
+
+Where an entry below speaks of the fix text, it means the advice of the error, whether it is in `nextActions` or in `fix`.
 
 This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
