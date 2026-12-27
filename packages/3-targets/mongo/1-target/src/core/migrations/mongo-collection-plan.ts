@@ -5,13 +5,13 @@ import {
 } from '@internal/family-mongo/control';
 import {
   isDisabledChangeStream,
-  isSimpleCollation,
   reportedCappedMax,
   reportedCappedSize,
 } from '@internal/family-mongo/schema-verify';
 import {
   canonicalize,
   indexLookupKey,
+  isSimpleCollation,
   type MongoContract,
   validatorDocumentShapesOf,
 } from '@internal/mongo-contract';
