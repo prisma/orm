@@ -1,0 +1,237 @@
+import { type AddressInfo, connect, createServer } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { SqlConnection, SqlDriver, SqlQueryable } from '@internal/sql-relational-core/ast';
+import { timeouts } from '@repo/test-utils';
+import { inCi } from '@repo/test-utils/ci';
+import pg from 'pg';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBoundDriverFromBinding, type PostgresBinding } from '../src/postgres-driver';
+
+const serverUrl =
+  process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
+const QUERY_TIMEOUT_MILLIS = 300;
+const HELD_BACK_MILLIS = 450;
+const TIMED_OUT = 'Query read timeout';
+
+async function connectAdmin(): Promise<pg.Client | undefined> {
+  const client = new pg.Client({
+    connectionString: serverUrl,
+    connectionTimeoutMillis: timeouts.databaseOperation,
+  });
+  try {
+    await client.connect();
+    return client;
+  } catch {
+    return undefined;
+  }
+}
+
+const admin = await connectAdmin();
+
+it.runIf(inCi)('has a PostgreSQL server to run against when it runs in CI', () => {
+  expect(
+    admin,
+    'No PostgreSQL server answers at DATABASE_URL, or at localhost:5432 when it is unset, so the tests of unanswered transactions were skipped',
+  ).toBeDefined();
+});
+
+type Driver = SqlDriver<PostgresBinding>;
+
+describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
+  let tables = 0;
+  let table = '';
+  const cleanups: (() => Promise<unknown>)[] = [];
+
+  const ask = async (sql: string) => {
+    if (admin === undefined) throw new Error('No PostgreSQL server');
+    return (await admin.query(sql)).rows;
+  };
+  const stored = async () =>
+    (await ask(`SELECT value FROM ${table} ORDER BY id`)).map((row) => row.value);
+  const openTransactions = () =>
+    ask(
+      `SELECT state FROM pg_stat_activity WHERE application_name = '${table}' AND state LIKE 'idle in transaction%'`,
+    );
+
+  beforeEach(async () => {
+    table = `unanswered_${process.pid}_${tables++}`;
+    await ask(`CREATE TABLE ${table} (id serial PRIMARY KEY, value text)`);
+  }, timeouts.databaseOperation);
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+    await ask(`DROP TABLE ${table}`);
+  }, timeouts.databaseOperation);
+
+  afterAll(async () => {
+    await admin?.end();
+  }, timeouts.databaseOperation);
+
+  /** The server's URL through a proxy that holds back the first message with `text` for longer than `query_timeout`. */
+  async function holdingBack(text: string): Promise<string> {
+    const url = new URL(serverUrl);
+    const server = { port: Number(url.port || 5432), host: url.hostname };
+    let holds = true;
+    const proxy = createServer((client) => {
+      const upstream = connect(server);
+      let sent = Promise.resolve();
+      client.on('data', (data) => {
+        if (holds && data.includes(text)) {
+          holds = false;
+          sent = sent.then(() => sleep(HELD_BACK_MILLIS));
+        }
+        sent = sent.then(() => void upstream.write(data));
+      });
+      upstream.on('data', (data) => client.write(data));
+      client.on('error', () => undefined);
+      upstream.on('error', () => undefined);
+      // What the client had sent still reaches the server, as on a real network.
+      client.on('close', () => void sent.then(() => upstream.end()));
+      upstream.on('close', () => client.destroy());
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    cleanups.push(async () => void proxy.close());
+    url.hostname = '127.0.0.1';
+    url.port = String((proxy.address() as AddressInfo).port);
+    return url.href;
+  }
+
+  async function config(text: string) {
+    return {
+      connectionString: await holdingBack(text),
+      application_name: table,
+      query_timeout: QUERY_TIMEOUT_MILLIS,
+    };
+  }
+
+  async function openPool(text: string): Promise<Driver> {
+    const pool = new pg.Pool({ ...(await config(text)), max: 1 });
+    const driver = createBoundDriverFromBinding(
+      { kind: 'pgPool', pool, ownedByDriver: true },
+      { batchSize: 1 },
+    );
+    cleanups.push(() => driver.close());
+    return driver;
+  }
+
+  const write = (on: SqlQueryable, value: string) =>
+    on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
+  const readWithCursor = async (on: SqlQueryable) => {
+    for await (const _row of on.query({ sql: 'SELECT 1 AS n' })) {
+      // read to the end
+    }
+  };
+
+  const waits: Record<
+    string,
+    { readonly text: string; readonly run: (driver: Driver) => Promise<unknown> }
+  > = {
+    'the BEGIN before a cursor': { text: 'BEGIN', run: readWithCursor },
+    'the COMMIT after a cursor': { text: 'COMMIT', run: readWithCursor },
+    'the BEGIN before a cursor on a held connection': {
+      text: 'BEGIN',
+      run: (driver) =>
+        releasing(driver, async (connection) => {
+          await expect(readWithCursor(connection)).rejects.toThrow(TIMED_OUT);
+          await expect(write(connection, 'refused')).rejects.toMatchObject({
+            code: 'DRIVER.NOT_CONNECTED',
+          });
+          throw new Error(TIMED_OUT);
+        }),
+    },
+    'the BEGIN of a transaction': {
+      text: 'BEGIN',
+      run: (driver) => releasing(driver, (connection) => connection.beginTransaction()),
+    },
+    'the COMMIT of a transaction': {
+      text: 'COMMIT',
+      run: (driver) =>
+        releasing(driver, async (connection) => (await connection.beginTransaction()).commit()),
+    },
+    'the ROLLBACK of a transaction': {
+      text: 'ROLLBACK',
+      run: (driver) =>
+        releasing(driver, async (connection) => (await connection.beginTransaction()).rollback()),
+    },
+    'a ROLLBACK that was never sent, behind a statement that still runs': {
+      text: 'no message is held back',
+      run: (driver) =>
+        releasing(driver, async (connection) => {
+          const tx = await connection.beginTransaction();
+          const slow = `SELECT pg_sleep(${(3 * QUERY_TIMEOUT_MILLIS) / 1000})`;
+          await expect(tx.execute({ sql: slow })).rejects.toThrow(TIMED_OUT);
+          return tx.rollback();
+        }),
+    },
+    'a SAVEPOINT, and the transaction is rolled back': {
+      text: 'SAVEPOINT',
+      run: (driver) =>
+        releasing(driver, async (connection) => {
+          const tx = await connection.beginTransaction();
+          try {
+            await tx.savepoint('sp_1');
+          } finally {
+            await tx.rollback();
+          }
+        }),
+    },
+  };
+
+  async function releasing(
+    driver: Driver,
+    work: (connection: SqlConnection) => Promise<unknown>,
+  ): Promise<unknown> {
+    const connection = await driver.acquireConnection();
+    try {
+      return await work(connection);
+    } finally {
+      await connection.release();
+    }
+  }
+
+  describe.each(Object.entries(waits))('for %s', (_, { text, run }) => {
+    it.each([
+      ['at once', 0],
+      ['after the server has got it', 2 * HELD_BACK_MILLIS],
+    ])(
+      'the next caller of the pool gets a connection without a transaction, %s',
+      async (_, pause) => {
+        const driver = await openPool(text);
+        await expect(run(driver)).rejects.toThrow(TIMED_OUT);
+        await sleep(pause);
+
+        await expect(write(driver, 'later')).resolves.toMatchObject({ affectedRows: 1 });
+
+        expect(await stored()).toEqual(['later']);
+        await vi.waitFor(async () => expect(await openTransactions()).toEqual([]), {
+          timeout: 3 * HELD_BACK_MILLIS,
+        });
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  it.each([true, false])(
+    'for the BEGIN before a cursor, a direct client is given up, owned by the driver: %s',
+    async (ownedByDriver) => {
+      const client = new pg.Client(await config('BEGIN'));
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver },
+        { batchSize: 1 },
+      );
+      cleanups.push(async () => {
+        await driver.close();
+        if (!ownedByDriver) await client.end();
+      });
+
+      await expect(readWithCursor(driver)).rejects.toThrow(TIMED_OUT);
+
+      expect(driver.state).toBe('closed');
+      await expect(write(driver, 'later')).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+      await sleep(2 * HELD_BACK_MILLIS);
+      expect(await openTransactions()).toEqual([]);
+      expect(await stored()).toEqual([]);
+    },
+    timeouts.databaseOperation,
+  );
+});
