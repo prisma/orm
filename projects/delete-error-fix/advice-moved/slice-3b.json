@@ -1,6 +1,6 @@
 {
-  "before": "5c42417482d930014feb84cea8b9b07bfa319427",
-  "after": "0bae7c7704a2228f228856f1b1b168d7b603093b",
+  "before": "dfaa4efe413b373f2f2aab7e77abd85b48d587dd",
+  "after": "57db118f95e50f07c6c89a9dbac038550df43634",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
@@ -153,6 +153,36 @@
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
       "sentence": "… give the existing rows a value for … the migration itself, …",
       "now": "in the migration itself",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "For a type change, plan the conversion with …",
+      "now": "For a type change, plan the conversion with",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "… then write it in the migration.ts that plan writes; …",
+      "now": "then write it in the migration.ts that plan writes",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Write a migration from … to itself that provides …",
+      "now": "to itself that provides",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Apply them first with … db migrate …",
+      "now": "pply them first with",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Run … migration new …",
+      "now": "migration new --from",
       "reason": "unchanged; the script pairs the names in it with others"
     }
   ]
