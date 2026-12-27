@@ -1,0 +1,11 @@
+// use prisma-8
+
+type Key {
+  day String
+}
+
+model Total {
+  key Key? @map("_id")
+
+  @@map("totals")
+}

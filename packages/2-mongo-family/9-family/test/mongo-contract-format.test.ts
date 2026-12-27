@@ -64,4 +64,62 @@ describe('MongoDB contract file format version 1', () => {
       code: 'CONTRACT.VALIDATION_FAILED',
     });
   });
+
+  describe('the filter of an index', () => {
+    const documentShapes = [
+      {
+        fields: {
+          _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+        },
+      },
+    ];
+    const contractWith = (
+      partialFilterExpression: Record<string, unknown>,
+      shapes: { readonly items?: object; readonly posts?: object },
+    ) =>
+      mongoContractJson({
+        storageCollections: {
+          items: { kind: 'mongo-collection', ...shapes.items },
+          posts: {
+            kind: 'mongo-collection',
+            ...shapes.posts,
+            indexes: [
+              {
+                kind: 'mongo-index',
+                name: 'by_1',
+                keys: [{ field: 'by', direction: 1 }],
+                partialFilterExpression,
+              },
+            ],
+          },
+        },
+      });
+    const withFilter = (filter: Record<string, unknown>) =>
+      contractWith(filter, { items: { documentShapes }, posts: { documentShapes: [] } });
+
+    it('is read as it is from a contract that 8.0.1 wrote, whatever its spelling', () => {
+      const filter = { by: { $gte: { $date: 1577836800000 } } };
+      const written = serializer.serializeContract(
+        serializer.deserializeContract(contractWith(filter, {})),
+      );
+      expect(JSON.stringify(written)).toContain(JSON.stringify(filter));
+    });
+
+    it('is read and written as it is', () => {
+      const filter = { by: { $gte: { $oid: '64b000000000000000000001' } } };
+      const written = serializer.serializeContract(
+        serializer.deserializeContract(withFilter(filter)),
+      );
+      expect(JSON.stringify(written)).toContain(JSON.stringify(filter));
+    });
+
+    it('is refused when it spells a value in another way', () => {
+      expect(refusal(withFilter({ by: { $gte: { $date: 1577836800000 } } }))).toMatchObject({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Collection "posts" index "by_1": its filter holds a value in a form Prisma does not write, at by.$gte. Run prisma contract emit again',
+        ),
+      });
+    });
+  });
 });

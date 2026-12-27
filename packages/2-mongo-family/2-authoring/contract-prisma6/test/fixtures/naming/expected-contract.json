@@ -85,7 +85,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "120f274b76cdf9dea61284ae6c28721c32bede7cdc07fe320989699174325f69",
+    "storageHash": "2adcc3fdc3faa291735e0f84f59fc49c1ef4d19739ebb3a7953b92babbb52b5b",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -93,10 +93,50 @@
         "entries": {
           "collection": {
             "posts": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "post_title": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             },
             "BlogTag": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "name": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             }
           }
         }

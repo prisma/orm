@@ -91,7 +91,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "73d510173d6feb1afaed6c70f2c4742cb6c7fc1d62b30d5d54771b7da2aa0330",
+    "storageHash": "e7614ab2e0fdea39bbcbea8fb62a32fbd1e9a19ba0db8f2bdcf34a7b31ea2a18",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -100,6 +100,54 @@
           "collection": {
             "Post": {
               "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "slug": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    },
+                    "rank": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int64Number@1"
+                      },
+                      "nullable": false
+                    },
+                    "post_title": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false
+                    },
+                    "authorId": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "createdAt": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "kind": "mongo-index",

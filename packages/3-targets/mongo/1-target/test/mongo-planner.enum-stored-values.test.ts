@@ -255,7 +255,7 @@ describe('the MongoDB storage hash of an enum whose stored values trade places',
     const hashOf = (members: Readonly<Record<string, string>>) =>
       buildMongoStorage({
         namespaceId: 'unbound',
-        collections: { users: {} },
+        collections: { users: { documentShapes: [] } },
         valueSets: mongoValueSetsOf({
           Status: {
             codecId: 'mongo/string@1',

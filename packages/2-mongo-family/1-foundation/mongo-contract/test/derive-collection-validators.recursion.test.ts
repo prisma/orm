@@ -1,7 +1,14 @@
 import type { ContractField, ContractValueObject } from '@internal/contract/types';
 import { crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
-import { derive, embedOne, jsonSchemas, model, objectId } from './collection-validator-helpers';
+import {
+  derive,
+  embedMany,
+  embedOne,
+  jsonSchemas,
+  model,
+  objectId,
+} from './collection-validator-helpers';
 import { scalarField, voArrayField, voField } from './derive-json-schema-helpers';
 
 const label = () => scalarField('mongo/string@1');
@@ -268,5 +275,14 @@ describe('deriveCollectionValidators for types that contain themselves', () => {
         },
       ],
     });
+  });
+
+  it('refuses a model embedded inside itself', () => {
+    expect(() =>
+      derive({
+        roots: { nodes: crossRef('Node') },
+        models: { Node: model({ label: label() }, { relations: { children: embedMany('Node') } }) },
+      }),
+    ).toThrow('Model "Node" is embedded inside itself');
   });
 });

@@ -83,7 +83,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "876126ae1fdc90c35f97b3b5df757d3e020db32d03d431259a01f88cdfa302d9",
+    "storageHash": "8e228f73eb49838eea7f8fe5850a76878664ffc8cbb753f3a1ced711e90bfbd1",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -91,7 +91,53 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "address": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": false
+                    },
+                    "history": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "backup": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": true
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueObject": {

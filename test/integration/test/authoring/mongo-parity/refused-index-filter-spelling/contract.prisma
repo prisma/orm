@@ -1,0 +1,9 @@
+// use prisma-8
+
+model Doc {
+  id        ObjectId @id @map("_id")
+  createdAt DateTime
+
+  @@index([createdAt], filter: "{\"createdAt\": {\"$gte\": {\"$date\": 1577836800000}}}")
+  @@map("docs")
+}

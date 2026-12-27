@@ -66,6 +66,36 @@
         "entries": {
           "collection": {
             "user": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "ids": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -104,7 +134,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "483e56e7c2ef4b1e075d7d58438c5758718a4200b2a34dccb2917bf670be86e9"
+    "storageHash": "fa24021754bec3ddc1d6c66472b3dce116164de0e8d6dddd5c711b48dd62f4dd"
   },
   "requiredCapabilities": [],
   "extensions": {},

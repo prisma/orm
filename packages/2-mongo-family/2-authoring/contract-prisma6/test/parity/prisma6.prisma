@@ -27,6 +27,30 @@ model Post {
   author    User     @relation(fields: [authorId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  status    Status
+  previous  Status?
+  tags      String[]
+  address   Address
+  history   Address[]
+  backup    Address?
 
   @@index([authorId])
+}
+
+enum Status {
+  Draft     @map("draft")
+  Published @map("published")
+}
+
+type Address {
+  street String
+  zip    String?
+  lines  String[]
+  status Status
+  geo    Geo
+}
+
+type Geo {
+  lat Float
+  lng Float
 }

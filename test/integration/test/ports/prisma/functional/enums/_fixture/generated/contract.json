@@ -78,6 +78,32 @@
         "entries": {
           "collection": {
             "User": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "plan": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Plan",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -122,7 +148,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "abf3e144511c086b22d55a92b67dd08e2b54bbb1027c045b7b131b0d59bb3528"
+    "storageHash": "21f3c3b9b9069b5605f4fb3bed42e6f8e2fe264b89eac3142fd1ba2395f9d60b"
   },
   "requiredCapabilities": [],
   "extensions": {},

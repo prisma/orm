@@ -17,6 +17,18 @@ export interface ExtendedJsonRefusal {
   readonly kind: ExtendedJsonRefusalKind;
 }
 
+/** The refusal of a value in Extended JSON that is spelled in another way. The published functions declare only `ExtendedJsonRefusal`. */
+interface MisspelledRefusal extends ExtendedJsonRefusal {
+  readonly misspelled: object;
+}
+
+/** The value in Extended JSON that a refusal is about, when it is spelled in another way. A path does not name one place: `a.b` is both a key and a key inside `a`. */
+export function misspelledValueOf(
+  refusal: ExtendedJsonRefusal & Partial<MisspelledRefusal>,
+): object | undefined {
+  return refusal.misspelled;
+}
+
 class Refused extends Error {
   constructor(readonly refusal: ExtendedJsonRefusal) {
     super(refusal.found);
@@ -30,6 +42,16 @@ export function refuse(
   kind: ExtendedJsonRefusalKind = 'other',
 ): never {
   throw new Refused({ path, found, fix, kind });
+}
+
+export function refuseMisspelled(
+  path: string,
+  found: string,
+  fix: string,
+  misspelled: object,
+): never {
+  const refusal: MisspelledRefusal = { path, found, fix, kind: 'extendedJsonKey', misspelled };
+  throw new Refused(refusal);
 }
 
 export function resultOf<T>(run: () => T): Result<T, ExtendedJsonRefusal> {

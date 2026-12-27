@@ -15,7 +15,7 @@ import {
   type MigrationRunnerPerSpaceOptions,
   planOriginOf,
 } from '@internal/framework-components/control';
-import type { MongoContract } from '@internal/mongo-contract';
+import type { MongoCollectionInput, MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/control';
 import {
   MongoMigrationPlanner,
@@ -70,7 +70,18 @@ function withSynthEdges(entry: Omit<PerSpaceOptions, 'migrationEdges'>): PerSpac
 const extContract: MongoContract =
   mongoTestContractSpaceExtensionDescriptor.contractSpace!.contractJson;
 
-function buildAppContract(): MongoContract {
+const usersDocumentShapes = {
+  documentShapes: [
+    {
+      fields: {
+        _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+        email: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+      },
+    },
+  ],
+} as const satisfies MongoCollectionInput;
+
+function buildAppContract(users: Pick<MongoCollectionInput, 'documentShapes'> = {}): MongoContract {
   return {
     target: 'mongo',
     targetFamily: 'mongo',
@@ -107,6 +118,7 @@ function buildAppContract(): MongoContract {
             collection: {
               users: {
                 kind: 'mongo-collection' as const,
+                ...users,
                 indexes: [
                   {
                     kind: 'mongo-index' as const,
@@ -200,71 +212,86 @@ describe('Mongo contract-space aggregate e2e', {
     await createPrismaCollections(db);
   });
 
-  it('applies app + extension across spaces, advances both signatures, and strict per-space verify passes', async () => {
-    const appContract = buildAppContract();
-    const appOps = planFor(appContract, null);
-    const extOps = planFor(extContract, null);
-    const runner = makeRunner();
+  it.each([
+    ['that records no documentShapes either', {}],
+    ['that records documentShapes', usersDocumentShapes],
+  ])(
+    'applies an extension whose contract records no documentShapes beside an app contract %s, advances both signatures, and strict per-space verify passes',
+    async (_label, users) => {
+      const instance = createInstance();
+      const [appContract] = [buildAppContract(users), extContract].map(
+        (contract) =>
+          instance.deserializeContract({
+            formatVersion: 1,
+            ...JSON.parse(JSON.stringify(contract)),
+          }) as MongoContract,
+      ) as [MongoContract, MongoContract];
+      const appOps = planFor(appContract, null);
+      const extOps = planFor(extContract, null);
+      const runner = makeRunner();
 
-    const driver = await mongoControlDriver.create(replSet.getUri(dbName));
-    try {
-      const perSpaceOptions: readonly PerSpaceOptions[] = [
-        withSynthEdges({
-          space: APP_SPACE_ID,
-          plan: {
-            targetId: 'mongo',
-            spaceId: APP_SPACE_ID,
-            destination: { storageHash: appContract.storage.storageHash },
-            operations: appOps,
-          },
-          driver,
-          destinationContract: appContract,
-          policy: ALL_POLICY,
-          frameworkComponents: [],
-        }),
-        withSynthEdges({
-          space: MONGO_TEST_SPACE_ID,
-          plan: {
-            targetId: 'mongo',
-            spaceId: MONGO_TEST_SPACE_ID,
-            destination: { storageHash: extContract.storage.storageHash },
-            operations: extOps,
-          },
-          driver,
-          destinationContract: extContract,
-          policy: ALL_POLICY,
-          frameworkComponents: [],
-        }),
-      ];
+      const driver = await mongoControlDriver.create(replSet.getUri(dbName));
+      try {
+        const perSpaceOptions: readonly PerSpaceOptions[] = [
+          withSynthEdges({
+            space: APP_SPACE_ID,
+            plan: {
+              targetId: 'mongo',
+              spaceId: APP_SPACE_ID,
+              destination: { storageHash: appContract.storage.storageHash },
+              operations: appOps,
+            },
+            driver,
+            destinationContract: appContract,
+            policy: ALL_POLICY,
+            frameworkComponents: [],
+          }),
+          withSynthEdges({
+            space: MONGO_TEST_SPACE_ID,
+            plan: {
+              targetId: 'mongo',
+              spaceId: MONGO_TEST_SPACE_ID,
+              destination: { storageHash: extContract.storage.storageHash },
+              operations: extOps,
+            },
+            driver,
+            destinationContract: extContract,
+            policy: ALL_POLICY,
+            frameworkComponents: [],
+          }),
+        ];
 
-      const result = await runner.execute({ driver, perSpaceOptions });
+        const result = await runner.execute({ driver, perSpaceOptions });
 
-      expect(result.ok).toBe(true);
-      if (!result.ok) throw new Error('unreachable');
-      expect(result.value.perSpaceResults.map((r) => r.space)).toEqual([
-        APP_SPACE_ID,
-        MONGO_TEST_SPACE_ID,
-      ]);
+        expect(result.ok).toBe(true);
+        if (!result.ok) throw new Error('unreachable');
+        expect(result.value.perSpaceResults.map((r) => r.space)).toEqual([
+          APP_SPACE_ID,
+          MONGO_TEST_SPACE_ID,
+        ]);
 
-      // Both signatures advanced — per-space signature-level atomicity gated on
-      // post-apply strict verify (option C, recorded in spec § Atomicity).
-      const signatures = await controlAdapter.readAllSignatures(new MongoControlDriver(db, client));
-      expect(signatures.size).toBe(2);
-      expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
-      expect(signatures.get(MONGO_TEST_SPACE_ID)?.storageHash).toBe(
-        extContract.storage.storageHash,
-      );
+        // Both signatures advanced — per-space signature-level atomicity gated on
+        // post-apply strict verify (option C, recorded in spec § Atomicity).
+        const signatures = await controlAdapter.readAllSignatures(
+          new MongoControlDriver(db, client),
+        );
+        expect(signatures.size).toBe(2);
+        expect(signatures.get(APP_SPACE_ID)?.storageHash).toBe(appContract.storage.storageHash);
+        expect(signatures.get(MONGO_TEST_SPACE_ID)?.storageHash).toBe(
+          extContract.storage.storageHash,
+        );
 
-      // Sanity: the fixture's collection landed with its unique index
-      // and validator from the planner-derived ops.
-      const collInfo = await db.listCollections({ name: MONGO_TEST_COLLECTION }).toArray();
-      expect(collInfo).toHaveLength(1);
-      const indexes = await db.collection(MONGO_TEST_COLLECTION).indexes();
-      expect(indexes.some((ix) => ix.unique && ix.key?.['tenantId'] === 1)).toBe(true);
-    } finally {
-      await driver.close();
-    }
-  });
+        // Sanity: the fixture's collection landed with its unique index
+        // and validator from the planner-derived ops.
+        const collInfo = await db.listCollections({ name: MONGO_TEST_COLLECTION }).toArray();
+        expect(collInfo).toHaveLength(1);
+        const indexes = await db.collection(MONGO_TEST_COLLECTION).indexes();
+        expect(indexes.some((ix) => ix.unique && ix.key?.['tenantId'] === 1)).toBe(true);
+      } finally {
+        await driver.close();
+      }
+    },
+  );
 
   it('per-space verify isolates extension drift: dropping the fixture index fails ext-space verify but app-space verify still passes', async () => {
     const appContract = buildAppContract();

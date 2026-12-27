@@ -28,8 +28,9 @@ const storageBody = {
               kind: 'mongo-validator' as const,
               jsonSchema: {
                 bsonType: 'object',
-                required: ['tenantId', 'event'],
+                required: ['_id', 'tenantId', 'event'],
                 properties: {
+                  _id: { bsonType: 'objectId' },
                   tenantId: { bsonType: 'string' },
                   event: { bsonType: 'string' },
                 },

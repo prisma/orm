@@ -33,6 +33,8 @@ Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside 
 
 (A `bigint` never got this far: 8.0.1 could not write an `ops.json` that holds one.)
 
+This is about a value written in `migration.ts`. A date in the filter of an index in the contract is another case: 8.0.1 stored it as text and created the index with that text. It also stored a `Buffer`, another `Uint8Array`, `NaN`, `Infinity` or `undefined` there as something else. Follow `mongo-index-filter-values` in this upgrade.
+
 **Group 2: 8.0.1 applied the migration with another value.**
 
 | In `migration.ts` | What 8.0.1 stored | Effect in a filter | Effect in an update |

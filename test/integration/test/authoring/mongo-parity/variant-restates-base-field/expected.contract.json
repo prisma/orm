@@ -116,6 +116,47 @@
         "entries": {
           "collection": {
             "tasks": {
+              "documentShapes": [
+                {
+                  "discriminator": "type",
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "t": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "type": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  },
+                  "variants": {
+                    "bug": {
+                      "fields": {
+                        "sev": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/string@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -164,7 +205,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "cfc71c7e09f26e055d563afe35ecd6b51549d7df50846ccacc153183ce098264"
+    "storageHash": "fc1400344e086314585e59012cb83d4a38b7f0abc8a8c1058d716f747abab565"
   },
   "requiredCapabilities": [],
   "extensions": {},

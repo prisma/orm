@@ -47,6 +47,7 @@ import {
   type RemovedIndex,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
+import { type RoundedNumber, roundedNumberOf } from '@internal/mongo-value/stored-values';
 import type {
   AttributeSpecContext,
   Binder,
@@ -88,10 +89,12 @@ import {
 import {
   ArrayLiteralAst,
   type DocumentAst,
+  type ExpressionAst,
   FunctionCallAst,
   type ModelAttributeAst,
   PathExprAst,
   type PslSources,
+  StringLiteralExprAst,
   type SyntaxNode,
 } from '@internal/psl-parser/syntax';
 import { assertDefined, invariant } from '@internal/utils/assertions';
@@ -666,6 +669,15 @@ function collectIndexes(
       index = buildNormalIndex(parsed, unique, ctx);
     }
     if (index === undefined) continue;
+    const rounded = roundedNumberIn(argumentValue(node, 'filter'));
+    if (rounded !== undefined) {
+      diagnostics.push({
+        code: 'PSL_INVALID_INDEX',
+        message: `The filter of an index on model "${pslModel.name}" holds the number ${rounded.text}, which would be rounded to ${rounded.rounded}. In the filter, ${roundedNumberFix(rounded.form)}.`,
+        ...source.at(nodePslSpan(rounded.syntax, sources)),
+      });
+      continue;
+    }
     if (index.options?.name === '') {
       reportEmptyIndexMap(diagnostics, source, attr.span);
       continue;
@@ -675,9 +687,53 @@ function collectIndexes(
       source,
       span: attr.span,
       label: `${attributeText('@@', attr)} on model "${pslModel.name}"`,
+      ...ifDefined('filterSpan', argumentSpan(node, 'filter', sources)),
     });
   }
   return indexes;
+}
+
+function argumentValue(node: ModelAttributeAst, name: string): ExpressionAst | undefined {
+  return [...(node.argList()?.args() ?? [])].find((arg) => arg.name()?.name() === name)?.value();
+}
+
+/** Where the value of an attribute's named argument is written. */
+function argumentSpan(
+  node: ModelAttributeAst,
+  name: string,
+  sources: PslSources,
+): PslSpan | undefined {
+  const value = argumentValue(node, name);
+  return value === undefined ? undefined : nodePslSpan(value.syntax, sources);
+}
+
+interface RoundedNumberInFilter extends RoundedNumber {
+  readonly text: string;
+  readonly syntax: SyntaxNode;
+}
+
+/** The first number in a filter's JSON that a JavaScript number does not hold as written. */
+function roundedNumberIn(value: ExpressionAst | undefined): RoundedNumberInFilter | undefined {
+  const json = value && StringLiteralExprAst.cast(value.syntax)?.value();
+  if (value === undefined || json === undefined) return undefined;
+  let rounded: RoundedNumberInFilter | undefined;
+  // The third argument, which TypeScript's types leave out, holds the text of each number.
+  JSON.parse(json, (_key, entry: unknown, ...[context]: readonly unknown[]) => {
+    const text: unknown =
+      typeof context === 'object' && context !== null ? Reflect.get(context, 'source') : undefined;
+    if (rounded === undefined && typeof entry === 'number' && typeof text === 'string') {
+      const found = roundedNumberOf(text);
+      if (found !== undefined) rounded = { ...found, text, syntax: value.syntax };
+    }
+    return entry;
+  });
+  return rounded;
+}
+
+function roundedNumberFix(form: object | undefined): string {
+  return form === undefined
+    ? 'write a number that a BSON type holds instead'
+    : `write ${JSON.stringify(JSON.stringify(form)).slice(1, -1)} instead`;
 }
 
 /** An attribute as the schema writes it, with its arguments as written. */

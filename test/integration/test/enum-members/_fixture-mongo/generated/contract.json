@@ -132,6 +132,58 @@
         "entries": {
           "collection": {
             "readings": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "double": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/double@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "DoubleLevel",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "int32": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int32@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Int32Level",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "text": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "TextLevel",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -204,7 +256,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "f956e68d8e2c340ab9a91633a3d3ae4484b3bfe41569078cb818e0936b23a7c2"
+    "storageHash": "bab5b6ed3535d7fc0c5127617730088f89e0b1455f565fede35f9c72b3e28819"
   },
   "requiredCapabilities": [],
   "extensions": {},

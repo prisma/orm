@@ -136,8 +136,8 @@ Each model's domain section should give a reader a complete picture of the field
 The contract has three levels, each serving a different consumer:
 
 1. **Domain level** (`roots`, `model.fields`, `model.relations`, `model.owner`, `model.discriminator`/`variants`) — what the application models. Family-agnostic structure. Consumed by the ORM for type inference, by agents for understanding the data model, by any tool that doesn't need to know about storage.
-2. **Model storage bridge** (`model.storage`) — how domain fields connect to persistence. Sits on the model to preserve co-location. SQL carries field-to-column mappings because field names and column names can differ; Mongo carries the collection name and, in `model.storage.fields`, the key each field is stored under (`{ "field": "<stored name>" }`, an entry for every field), because field names and stored names can differ too (`id` → `_id`, `createdAt` → `_created_at`).
-3. **Top-level storage** (`storage`) — the database schema itself. SQL: every table, every column with its native type, nullability constraint, default, plus indexes and foreign keys. Mongo: collection metadata (indexes, validators). Consumed by migration tooling, schema introspection, and DDL generation.
+2. **Model storage bridge** (`model.storage`) — how domain fields connect to persistence. Sits on the model to preserve co-location. SQL carries field-to-column mappings because field names and column names can differ; Mongo carries the collection name and, in `model.storage.fields`, the key each field is stored under (`{ "field": "<stored name>" }`, an entry for every field), because field names and stored names can differ too (`id` → `_id`, `createdAt` → `_created_at`). Mongo's `unmappedFields` lists the stored names that the model's documents hold and no field of the model maps ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md#mongodb)). It is left out when there are none.
+3. **Top-level storage** (`storage`) — the database schema itself. SQL: every table, every column with its native type, nullability constraint, default, plus indexes and foreign keys. Mongo: each collection's indexes, options and validator, and `documentShapes`, the stored name, codec and nullability of every field its documents hold ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)). Consumed by migration tooling, schema introspection, and DDL generation.
 
 **Note:** value objects are not at the domain level. They live in storage, at `storage.namespaces.<ns>.entries.valueObject`, and a domain field that holds one refers to it by its storage coordinate, because their fields are the keys every row stores ([ADR 309](ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)).
 
@@ -161,7 +161,7 @@ These look redundant, but they answer different questions and serve different co
 
 The contract is emitted, not hand-written — redundancy doesn't create a maintenance burden. The cost is JSON size. The payoff is that each level is self-contained: a domain consumer never needs to reach into `storage.tables` to understand a field's type, and a migration tool never needs to parse `model.fields` to generate DDL.
 
-For Mongo, the redundancy is much smaller. `model.storage` is a collection name and a stored name per field, with no column types. The top-level `storage.collections` section is sparse — typically just indexes — because MongoDB doesn't enforce a column schema.
+Mongo has the same redundancy, for the same reason. `model.storage` is a collection name, a stored name per field, and the names of stored fields that no field maps. The top-level `storage` section lists each collection's documents, with every field under its stored name, although MongoDB enforces no column schema: the storage hash covers only `storage`, so a stored field that changes has to be recorded there for the migration system to see it.
 
 ### Other domain-level properties
 
@@ -178,7 +178,7 @@ For Mongo, the redundancy is much smaller. `model.storage` is a collection name 
 - **Shared contract base is viable.** The domain level (`roots`, `models` with `fields`/`discriminator`/`variants`/`owner`, `relations`) is structurally identical between families. A `ContractBase` type can capture this, with `model.storage` as a generic/family-specific extension point.
 - **Consumer libraries can be family-agnostic** for domain-level operations (listing models, traversing relations, finding aggregate roots).
 - **Each family controls its own storage representation** without compromising the other.
-- **The storage divergence is narrower.** Moving `codecId` to the domain level means Mongo's `model.storage` is a collection name and a stored name per field. The remaining divergence (SQL's columns, with their types and defaults) reflects a genuine structural difference.
+- **The storage divergence is narrower.** Moving `codecId` to the domain level means Mongo's `model.storage` is a collection name, a stored name per field, and the names of stored fields that no field maps. The remaining divergence (SQL's columns, with their types and defaults) reflects a genuine structural difference.
 
 ### Costs
 

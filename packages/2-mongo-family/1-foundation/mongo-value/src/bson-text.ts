@@ -187,6 +187,11 @@ export function mongoshText(value: unknown, options?: { readonly stored?: boolea
   return bsonText(value, { language: 'mongosh', stored: options?.stored === true });
 }
 
+/** A value in the form `toExtendedJson` writes, as the TypeScript that builds it, such as `new ObjectId("…")`. */
+export function typescriptText(stored: unknown): string {
+  return bsonText(stored, { language: 'typescript', stored: true });
+}
+
 /** A value JSON cannot hold, as the TypeScript that builds it, such as `new ObjectId("…")`, or `undefined` for a value JSON holds and for a document or an array. */
 export function typescriptScalarText(value: unknown): string | undefined {
   return scalarText(value, 'typescript');

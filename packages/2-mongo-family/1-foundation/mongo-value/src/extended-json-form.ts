@@ -3,7 +3,12 @@ import { isInt32 } from './bits';
 import { child, hasToJson, isPlainObject } from './bson-walk';
 import { bytesOfBase64 } from './bytes';
 import { isDecimal128Text } from './decimal128-form';
-import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
+import {
+  type ExtendedJsonRefusal,
+  refuse,
+  refuseMisspelled,
+  resultOf,
+} from './extended-json-refusal';
 
 interface KeyMeaning {
   readonly value: string;
@@ -32,6 +37,8 @@ export const KEY_MEANINGS: ReadonlyMap<string, KeyMeaning> = new Map([
   ['$uuid', { value: 'a UUID', code: 'new UUID("…")' }],
 ]);
 
+export const EXTENDED_JSON_KEYS: readonly string[] = [...KEY_MEANINGS.keys()];
+
 /** The code to write in place of the Extended JSON `document` with the key `key`. */
 export function codeInsteadOf(document: object, key: string): string | undefined {
   return key === '$date' && typeof Reflect.get(document, key) !== 'string'
@@ -39,6 +46,7 @@ export function codeInsteadOf(document: object, key: string): string | undefined
     : KEY_MEANINGS.get(key)?.code;
 }
 
+/** The first key of `document` that Extended JSON gives a meaning, if it has one. */
 export function extendedJsonKeyOf(document: object): string | undefined {
   return Object.keys(document).find((key) => KEY_MEANINGS.has(key));
 }
@@ -233,11 +241,11 @@ export function isLeafForm(json: object, key: string): boolean {
 /** Refuses a document with an Extended JSON key that the writer does not write in this form. */
 export function checkLeaf(json: object, key: string, path: string): void {
   if (!isLeafForm(json, key)) {
-    refuse(
+    refuseMisspelled(
       path,
       `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
       `write ${codeInsteadOf(json, key)} instead`,
-      'extendedJsonKey',
+      json,
     );
   }
   if (Object.hasOwn(json, '$scope')) check(Reflect.get(json, '$scope'), child(path, '$scope'));

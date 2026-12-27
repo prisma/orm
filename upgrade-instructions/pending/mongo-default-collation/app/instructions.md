@@ -90,7 +90,7 @@ Most projects have nothing to do here: see [Find the indexes](#find-the-indexes)
 
 This holds for every step of this note, by hand, with `db update` or with `db migrate`. The two commands drop the old index before they build the new one, without a warning. If two values are equal under the new index's collation, such as `A@x.com` and `a@x.com` with `{ locale: 'en', strength: 2 }`, the build fails and the collection is left without the index.
 
-1. Go through all indexes of this note first, in every database, and decide for each one. Run no `db update` or `db migrate` until step 4, also when `db verify` suggests it.
+1. Go through all indexes of this note first, in every database, and decide for each one. Run no `db update` or `db migrate` until step 4, also when `db verify` suggests it. That command also replaces every index whose filter means something else since this upgrade. So if an index in the contract has a filter, begin with "The order of the steps" in `mongo-index-filter-values`.
 2. Stop writes to the collection until the new index is there.
 3. Look for equal values in every database where the index is rebuilt, under the collation the new index will have. The owner of the application has to decide what to do with those documents. Resolve them first.
 4. Replace by hand the indexes that get the collection's collation, and change the contract for the others. Only then run the command.

@@ -1,0 +1,253 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "storage": {
+    "namespaces": {
+      "app": {
+        "id": "app",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "posts": {
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      }
+                    },
+                    "kind": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      }
+                    },
+                    "2": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      }
+                    },
+                    "10": {
+                      "nullable": true,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      }
+                    },
+                    "embedding": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/vector@1",
+                        "typeParams": {
+                          "length": 3
+                        }
+                      },
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "tags": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "many": {
+                        "elementNullable": true
+                      }
+                    },
+                    "labels": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "dict": true
+                    },
+                    "role": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "valueSet": {
+                        "plane": "storage",
+                        "namespaceId": "app",
+                        "entityKind": "valueSet",
+                        "entityName": "Role"
+                      }
+                    },
+                    "theirRole": {
+                      "nullable": true,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "valueSet": {
+                        "plane": "storage",
+                        "namespaceId": "app",
+                        "entityKind": "valueSet",
+                        "entityName": "Role",
+                        "spaceId": "auth"
+                      }
+                    },
+                    "home": {
+                      "nullable": true,
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "app",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      }
+                    },
+                    "author": {
+                      "nullable": true,
+                      "type": {
+                        "kind": "document",
+                        "fields": {
+                          "name": {
+                            "nullable": false,
+                            "type": {
+                              "kind": "scalar",
+                              "codecId": "mongo/string@1"
+                            }
+                          },
+                          "devices": {
+                            "nullable": true,
+                            "many": {
+                              "elementNullable": false
+                            },
+                            "type": {
+                              "kind": "document",
+                              "fields": {
+                                "id": {
+                                  "nullable": false,
+                                  "type": {
+                                    "kind": "scalar",
+                                    "codecId": "mongo/string@1"
+                                  }
+                                },
+                                "os": {
+                                  "nullable": false,
+                                  "type": {
+                                    "kind": "scalar",
+                                    "codecId": "mongo/string@1"
+                                  }
+                                }
+                              },
+                              "discriminator": "os",
+                              "variants": {
+                                "ios": {
+                                  "fields": {
+                                    "model": {
+                                      "nullable": false,
+                                      "type": {
+                                        "kind": "scalar",
+                                        "codecId": "mongo/string@1"
+                                      }
+                                    }
+                                  }
+                                },
+                                "other": {
+                                  "fields": {}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "discriminator": "kind",
+                  "variants": {
+                    "article": {
+                      "fields": {
+                        "summary": {
+                          "nullable": true,
+                          "type": {
+                            "kind": "scalar",
+                            "codecId": "mongo/string@1"
+                          }
+                        },
+                        "source": {
+                          "nullable": true,
+                          "type": {
+                            "kind": "document",
+                            "fields": {
+                              "url": {
+                                "nullable": false,
+                                "type": {
+                                  "kind": "scalar",
+                                  "codecId": "mongo/string@1"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "note": {
+                      "fields": {}
+                    }
+                  }
+                },
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      }
+                    },
+                    "body": {
+                      "nullable": false,
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "logs": {
+              "kind": "mongo-collection",
+              "documentShapes": []
+            }
+          },
+          "valueObject": {
+            "Address": {
+              "fields": {
+                "city": {
+                  "nullable": false,
+                  "type": {
+                    "kind": "scalar",
+                    "codecId": "mongo/string@1"
+                  }
+                }
+              }
+            }
+          },
+          "valueSet": {
+            "Role": {
+              "kind": "valueSet",
+              "values": ["admin"]
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": []
+}

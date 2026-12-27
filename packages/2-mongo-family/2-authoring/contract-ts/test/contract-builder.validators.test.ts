@@ -11,6 +11,7 @@ import {
   mongoTargetPack,
   type,
 } from './mongo-test-packs';
+import { withoutDocumentShapes } from './without-document-shapes';
 
 const geoPoint = mongoDataType('geo/point', { read: (json) => json, bsonTypes: ['object'] });
 
@@ -57,7 +58,7 @@ describe('mongo defineContract collection validators', () => {
       valueObjects: { Address },
     });
 
-    expect(collectionsOf(contract)).toEqual({
+    expect(withoutDocumentShapes(collectionsOf(contract))).toEqual({
       users: {
         kind: 'mongo-collection',
         validator: {
@@ -220,7 +221,19 @@ describe('mongo defineContract collection validators', () => {
     expect(contract.storage.storageHash).toBe(
       buildMongoStorage({
         namespaceId: UNBOUND_NAMESPACE_ID,
-        collections: { users: { validator } },
+        collections: {
+          users: {
+            documentShapes: [
+              {
+                fields: {
+                  _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+                  email: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+                },
+              },
+            ],
+            validator,
+          },
+        },
         valueSets: {},
       }).storageHash,
     );

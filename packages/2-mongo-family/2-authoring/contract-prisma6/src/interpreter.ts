@@ -35,6 +35,7 @@ import {
   type IndexNode,
   type ModelNode,
   type RelationNode,
+  type UnmappedFieldNode,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
 import {
@@ -122,6 +123,8 @@ interface ModelBuild {
   /** Prisma 6 field name to stored name, for every field that is not a relation field. */
   readonly storedNames: Map<string, string>;
   readonly ignoredFields: Set<string>;
+  /** Each `@ignore` field that is not a relation field, by its name: documents store it, and the contract's models leave it out. */
+  readonly unmappedFields: Map<string, UnmappedFieldNode>;
   readonly rejectedFields: Set<string>;
   readonly fields: Map<string, ContractField>;
   readonly relations: Map<string, ContractReferenceRelation>;
@@ -162,6 +165,23 @@ function requireString(
     });
   }
   return value;
+}
+
+function readCollectionName(
+  attribute: ResolvedAttribute,
+  modelLabel: string,
+  sourceId: string,
+  diagnostics: Diagnostics,
+): string | undefined {
+  const name = requireString(attribute, modelLabel, sourceId, diagnostics);
+  if (name !== '') return name;
+  diagnostics.push({
+    code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+    message: `${modelLabel}: @@map("") names no collection. Write the name of the collection that holds the model's documents.`,
+    sourceId,
+    span: attribute.span,
+  });
+  return undefined;
 }
 
 function attributeText(attribute: ResolvedAttribute): string {
@@ -422,6 +442,12 @@ export function interpretPrisma6Documents(
         storedName: build.storedNames.get(fieldName) ?? fieldName,
       });
     }
+    for (const [fieldName, { storedName }] of build.unmappedFields) {
+      const symbol = build.located.symbol.fields[fieldName];
+      const key = fieldSiteKey(modelName, storedName);
+      if (symbol === undefined || sites.fields.has(key)) continue;
+      sites.fields.set(key, { sourceId, span: symbol.span, storedName });
+    }
     modelNodes.push({
       modelName,
       collection: build.collection,
@@ -430,6 +456,7 @@ export function interpretPrisma6Documents(
         ...storedNameOf(fieldName, build.storedNames),
         ...ifDefined('generatedValues', build.generatedValues.get(fieldName)),
       })),
+      unmappedFields: [...build.unmappedFields.values()],
       relations: [...build.relations].map(([fieldName, relation]) =>
         relationNodeOf(fieldName, relation),
       ),
@@ -480,6 +507,36 @@ function fieldNodeOf(fieldName: string, field: ContractField): FieldNode {
       field.valueSet?.entityKind === 'enum' ? field.valueSet.entityName : undefined,
     ),
   };
+}
+
+/** The codec of a type that Prisma 8 has no codec for: it holds any value. */
+const ANY_VALUE_CODEC_ID = 'mongo/bson@1';
+
+/**
+ * An `@ignore` field as documents store it. Its type is read as for any other field, so removing `@ignore` changes nothing in storage. A type Prisma 8 cannot read is no reason to refuse a field the application never sees, so it is recorded as any value. Its default and `@updatedAt` say nothing about storage.
+ */
+function unmappedFieldNodeOf(
+  field: FieldSymbol,
+  modelName: string,
+  sourceId: string,
+  ctx: TypeContext,
+): UnmappedFieldNode {
+  const map = field.attributes.find((attribute) => attribute.name === 'map');
+  const nativeType = field.attributes.find((attribute) => attribute.name.startsWith('db.'));
+  const owner: FieldOwner = { kind: 'model', name: modelName };
+  const readable = resolveFieldType(field, owner, nativeType, sourceId, {
+    ...ctx,
+    diagnostics: [],
+  });
+  const { fieldName: _, ...stored } = fieldNodeOf(
+    field.name,
+    readable ?? {
+      type: { kind: 'scalar', codecId: ANY_VALUE_CODEC_ID },
+      nullable: field.optional,
+      many: field.list ? { elementNullable: false } : false,
+    },
+  );
+  return { ...stored, storedName: (map && stringArgument(map)) ?? field.name };
 }
 
 function storedNameOf(
@@ -976,6 +1033,7 @@ function readModel(
     collection: symbol.name,
     storedNames: new Map(),
     ignoredFields: new Set(),
+    unmappedFields: new Map(),
     rejectedFields: new Set(),
     fields: new Map(),
     relations: new Map(),
@@ -1001,7 +1059,7 @@ function readModel(
   for (const attribute of symbol.attributes) {
     switch (attribute.name) {
       case 'map':
-        collection = requireString(attribute, modelLabel, sourceId, diagnostics) ?? collection;
+        collection = readCollectionName(attribute, modelLabel, sourceId, diagnostics) ?? collection;
         break;
       case 'index':
       case 'unique':
@@ -1063,6 +1121,11 @@ function readModelField(
           unique.span,
         ),
       );
+    }
+    if (!isRelationField && !field.malformedType) {
+      const unmapped = unmappedFieldNodeOf(field, symbol.name, sourceId, ctx);
+      const noDocumentCanHoldIt = unmapped.storedName === '_id' && unmapped.many !== false;
+      if (!noDocumentCanHoldIt) build.unmappedFields.set(field.name, unmapped);
     }
     return;
   }

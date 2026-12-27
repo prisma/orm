@@ -75,6 +75,40 @@ function normalValueObjectField(field: JsonRecord): JsonRecord {
   return isPlainRecord(kept['type']) ? { ...kept, type: normalFieldType(kept['type']) } : kept;
 }
 
+function normalDocumentField(field: JsonRecord): JsonRecord {
+  const kept = normalValueObjectField(field);
+  return isPlainRecord(kept['type']) && kept['type']['kind'] === 'document'
+    ? { ...kept, type: normalDocumentShape(kept['type']) }
+    : kept;
+}
+
+function normalDocumentShape(document: JsonRecord): JsonRecord {
+  return {
+    ...document,
+    ...(document['fields'] !== undefined
+      ? { fields: mapValues(document['fields'], normalDocumentField) }
+      : {}),
+    ...(document['variants'] !== undefined
+      ? { variants: mapValues(document['variants'], normalDocumentShape) }
+      : {}),
+  };
+}
+
+/** Whether two fields of a stored document have the same normal form. */
+export function isSameStoredField(a: JsonRecord, b: JsonRecord): boolean {
+  return contentOf(normalDocumentField(a)) === contentOf(normalDocumentField(b));
+}
+
+/**
+ * The normal form of the shapes of the documents a collection holds, which are a set: `many: false` and an empty `typeParams` are left out at every depth, equal entries are written once, and the entries are ordered by content.
+ */
+export function normalMongoDocumentShapes(documents: readonly JsonRecord[]): readonly JsonRecord[] {
+  const byContent = new Map(
+    documents.map(normalDocumentShape).map((document) => [contentOf(document), document]),
+  );
+  return [...byContent].sort(([a], [b]) => compareCodeUnits(a, b)).map(([, document]) => document);
+}
+
 const normalCollation = (collation: JsonRecord): JsonRecord =>
   without(collation, (key, value) => FALSE_BY_DEFAULT_COLLATION_FLAGS.has(key) && value === false);
 
@@ -120,8 +154,12 @@ function normalOptions(options: JsonRecord): JsonRecord {
 
 function normalCollection(collection: JsonRecord): JsonRecord {
   const kept = without(collection, (key, value) => key === 'indexes' && isEmptyList(value));
+  const documentShapes: unknown = kept['documentShapes'];
   return {
     ...kept,
+    ...(Array.isArray(documentShapes)
+      ? { documentShapes: normalMongoDocumentShapes(documentShapes) }
+      : {}),
     ...(kept['indexes'] !== undefined ? { indexes: mapList(kept['indexes'], normalIndex) } : {}),
     ...(isPlainRecord(kept['validator']) ? { validator: normalValidator(kept['validator']) } : {}),
     ...(isPlainRecord(kept['options']) ? { options: normalOptions(kept['options']) } : {}),
@@ -154,7 +192,7 @@ function normalNamespace(namespace: JsonRecord): JsonRecord {
 }
 
 /**
- * The MongoDB family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: a collection's empty `indexes`, an index's `unique` and `sparse` of `false`, the collation flags `caseLevel` and `numericOrdering` of `false` (on an index and in a collection's options; `false` is their default for every locale), the empty `required` and `properties` of a validator's schema at any level, `many: false` on a value-object field, an empty `typeParams` on a value-object field's type, and a namespace's empty entity-kind slot other than `collection`. Every other value, including the collation flags `backwards` and `normalization` (whose default depends on the locale), partial filter expressions, clustered index, storage engine and change stream options, and the values of a value set, is kept as given. It then orders each collection's `indexes` by name, then by content.
+ * The MongoDB family's normal form of `storage`. It leaves out the fields the family defines as equal to their absence, each named here: a collection's empty `indexes`, an index's `unique` and `sparse` of `false`, the collation flags `caseLevel` and `numericOrdering` of `false` (on an index and in a collection's options; `false` is their default for every locale), the empty `required` and `properties` of a validator's schema at any level, `many: false` on a value-object field, an empty `typeParams` on a value-object field's type, both of these on a field of a collection's `documentShapes` at any depth, and a namespace's empty entity-kind slot other than `collection`. Every other value, including the collation flags `backwards` and `normalization` (whose default depends on the locale), partial filter expressions, clustered index, storage engine and change stream options, and the values of a value set, is kept as given. A collection's empty `documentShapes` is kept, because an absent one means that the contract was written before collections recorded them. It then writes equal entries of `documentShapes` once and orders them by content, and orders each collection's `indexes` by name, then by content.
  */
 export const normalizeMongoStorage: NormalizeStorage = (storage) => {
   const plain: unknown = storage === undefined ? storage : JSON.parse(JSON.stringify(storage));
@@ -162,8 +200,25 @@ export const normalizeMongoStorage: NormalizeStorage = (storage) => {
   return sortIndexes({ ...plain, namespaces: mapValues(plain['namespaces'], normalNamespace) });
 };
 
+function normalModelStorage(storage: JsonRecord): JsonRecord {
+  const { unmappedFields, ...others } = storage;
+  if (!Array.isArray(unmappedFields)) return storage;
+  const names = [...new Set<string>(unmappedFields)].sort(compareCodeUnits);
+  return names.length === 0 ? others : { ...others, unmappedFields: names };
+}
+
+function normalModel(model: JsonRecord): JsonRecord {
+  return {
+    ...model,
+    ...(model['fields'] !== undefined
+      ? { fields: mapValues(model['fields'], withoutManyFalse) }
+      : {}),
+    ...(isPlainRecord(model['storage']) ? { storage: normalModelStorage(model['storage']) } : {}),
+  };
+}
+
 /**
- * The MongoDB family's normal form of the domain section: a model field's `many: false` is left out, as the family's readers restore it.
+ * The MongoDB family's normal form of the domain section: a model field's `many: false` is left out, as the family's readers restore it, and a model's `unmappedFields` are sorted, written once each, and left out when there are none.
  */
 export function normalizeMongoDomain(domain: unknown): unknown {
   if (!isPlainRecord(domain)) return domain;
@@ -172,14 +227,7 @@ export function normalizeMongoDomain(domain: unknown): unknown {
     namespaces: mapValues(domain['namespaces'], (namespace) =>
       namespace['models'] === undefined
         ? namespace
-        : {
-            ...namespace,
-            models: mapValues(namespace['models'], (model) =>
-              model['fields'] === undefined
-                ? model
-                : { ...model, fields: mapValues(model['fields'], withoutManyFalse) },
-            ),
-          },
+        : { ...namespace, models: mapValues(namespace['models'], normalModel) },
     ),
   };
 }

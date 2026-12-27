@@ -147,6 +147,99 @@
         "entries": {
           "collection": {
             "lists": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "nickname": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "nullableStrings": {
+                      "many": {
+                        "elementNullable": true
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "optionalEntries": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Entry",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "optionalNullableEntries": {
+                      "many": {
+                        "elementNullable": true
+                      },
+                      "nullable": true,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Entry",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "optionalNullableStrings": {
+                      "many": {
+                        "elementNullable": true
+                      },
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "optionalStrings": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "strings": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -276,7 +369,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "e362f5d54b614409163ac0ddfb1793461394a58bfe8775f94112259bb1fdcba9"
+    "storageHash": "1f98b4634c3ceb6a372e1b5dd9f7c001c581469016e7a8e80b494a3e5348c0dc"
   },
   "requiredCapabilities": [],
   "extensions": {},

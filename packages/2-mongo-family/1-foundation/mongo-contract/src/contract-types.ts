@@ -1,5 +1,6 @@
 import type { Contract, StorageBase, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { Namespace } from '@internal/framework-components/ir';
+import type { BsonInputValue } from '@internal/mongo-value';
 import type { MongoIndexOptionsInput } from './ir/mongo-index-options';
 
 export type MongoIndexFieldValue = 1 | -1 | 'text' | '2dsphere' | '2d' | 'hashed';
@@ -13,6 +14,9 @@ export type MongoJsonValue = MongoJsonPrimitive | readonly MongoJsonValue[] | Mo
 export type MongoJsonObject = {
   readonly [key: string]: MongoJsonValue;
 };
+
+/** An index's filter as an author writes it, which may hold any BSON value. */
+export type MongoIndexFilter = { readonly [key: string]: BsonInputValue };
 
 export type MongoWildcardProjection = Readonly<Record<string, 0 | 1>>;
 
@@ -40,6 +44,8 @@ export type MongoModelStorage = {
   readonly collection?: string;
   readonly fields: Readonly<Record<string, MongoModelFieldStorage>>;
   readonly relations?: Record<string, { readonly field: string }>;
+  /** The stored names of the fields the model's documents hold and no field of the model maps, sorted. A variant's leave out its base's. */
+  readonly unmappedFields?: readonly string[];
 };
 
 /**

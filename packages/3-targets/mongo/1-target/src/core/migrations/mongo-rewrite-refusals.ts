@@ -18,6 +18,7 @@ import {
 } from './mongo-plan-text';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { renameRefused } from './mongo-storage-renames';
+import { unmappedNamesIn } from './mongo-unmapped-fields';
 
 export const SEPARATE_THE_MODELS =
   'move the models to separate collections, or carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh';
@@ -283,6 +284,7 @@ function sharedCollectionRefusal(
     collection,
     rewrite.variant,
     words.reaches === 'holding' ? field : undefined,
+    unmappedNamesIn(contract),
   ).filter((name) => !(rewrite.storedKey?.together.includes(name) ?? false));
   if (others.length === 0) return undefined;
   const named = quotedList(others);

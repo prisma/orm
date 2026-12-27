@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "The filter of model \"Doc\" index {\"fields\":{\"createdAt\":1}} holds, at createdAt.$gte, {\"$date\":1577836800000}, which is not Extended JSON in the form Prisma writes."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "The filter of an index on model \"Doc\" holds at createdAt.$gte {\"$date\":1577836800000}, which is not Extended JSON in the form Prisma writes. In the filter, write {\\\"$date\\\":\\\"2020-01-01T00:00:00Z\\\"} instead.",
+      "spanText": "\"{\\\"createdAt\\\": {\\\"$gte\\\": {\\\"$date\\\": 1577836800000}}}\""
+    }
+  ]
+}

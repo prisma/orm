@@ -203,6 +203,131 @@
         "entries": {
           "collection": {
             "orders": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "closesAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-temporal@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAtS": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAtT": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAtTime": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAtTimeT": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-temporal@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdOn": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdOnT": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-temporal@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "deliverBy": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-temporal@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "label": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "lasts": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/duration-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "opensAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/time-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "paidAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "settledAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "shipBy": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "shippedAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date-instant-string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -292,7 +417,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "57609209acc317784c5460b8f8ec8b8f78079cdb4c22052338bcc4841742a36b"
+    "storageHash": "713dc86a1f39ba6d976175c6231a16665dee6de4fec1ea19d492da1d6902d7cc"
   },
   "execution": {
     "executionHash": "49b17a8997b247e62af7473a68657ce5afc00086da229149a6119a02b1a63c67",

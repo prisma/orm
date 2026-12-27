@@ -48,4 +48,4 @@ On MongoDB 8.0, with the published packages and a contract whose validator was w
 
 ## Not run
 
-A wrong cast from pairing root models by position. Slice A2 starts with a failing test for it.
+What pairing root models by position does. Slice A3 ran it later: a rename that only reorders two models made `db update` refuse the plan, "Cannot cast field level in collection items: the collection stores several root models". No wrong cast was carried out.

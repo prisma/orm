@@ -343,6 +343,49 @@ describe('defineContract — indexes that differ only in how they write their co
     expect(build(docs(en, simple))).not.toThrow();
   });
 
+  describe('and in the type of a number in their filter', () => {
+    const from = { $oid: '64b000000000000000000001' };
+    const twoIndexes = (name: string) => ({
+      Doc: model('Doc', {
+        collection: 'docs',
+        fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+        collectionOptions: { collation: en },
+        indexes: [
+          index(
+            { a: 1 },
+            { name: 'a1', partialFilterExpression: { _id: { $gte: from }, a: { $gte: 5 } } },
+          ),
+          index(
+            { a: 1 },
+            {
+              name,
+              collation: en,
+              partialFilterExpression: { _id: { $gte: from }, a: { $gte: { $numberLong: '5' } } },
+            },
+          ),
+        ],
+      }),
+    });
+
+    it('refuses two of different names, and shows both as the contract holds them', () => {
+      expect(build({ models: twoIndexes('a2') })).toThrow(
+        `Collection "docs" has two equal indexes, and MongoDB cannot hold both: {"fields":{"a":1},"options":{"name":"a1","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":5}}}} on model "Doc" and {"fields":{"a":1},"options":{"collation":{"locale":"en","strength":2},"name":"a2","partialFilterExpression":{"_id":{"$gte":{"$oid":"64b000000000000000000001"}},"a":{"$gte":{"$numberLong":"5"}}}}} on model "Doc". An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same. MongoDB compares the numbers in a filter by value, whatever their type, so their filters are the same. Remove one of them.`,
+      );
+    });
+
+    it('merges two of one name into the first', () => {
+      const contract = build({ models: twoIndexes('a1') })();
+
+      expect(contract.storage.namespaces['unbound']?.entries.collection).toMatchObject({
+        docs: {
+          indexes: [
+            { name: 'a1', partialFilterExpression: { _id: { $gte: from }, a: { $gte: 5 } } },
+          ],
+        },
+      });
+    });
+  });
+
   it('merges two of one name into the first', () => {
     const contract = build(docs(undefined, simple, 'a1'))();
 

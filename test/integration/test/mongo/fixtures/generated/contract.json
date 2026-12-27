@@ -310,6 +310,104 @@
         "entries": {
           "collection": {
             "tasks": {
+              "documentShapes": [
+                {
+                  "discriminator": "type",
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "assigneeId": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "comments": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "fields": {
+                          "_id": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/objectId@1",
+                              "kind": "scalar"
+                            }
+                          },
+                          "createdAt": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/date@1",
+                              "kind": "scalar"
+                            }
+                          },
+                          "text": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/string@1",
+                              "kind": "scalar"
+                            }
+                          }
+                        },
+                        "kind": "document"
+                      }
+                    },
+                    "title": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "type": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  },
+                  "variants": {
+                    "bug": {
+                      "fields": {
+                        "severity": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/string@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    },
+                    "feature": {
+                      "fields": {
+                        "priority": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/string@1",
+                            "kind": "scalar"
+                          }
+                        },
+                        "targetRelease": {
+                          "nullable": false,
+                          "type": {
+                            "codecId": "mongo/string@1",
+                            "kind": "scalar"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -468,6 +566,65 @@
               }
             },
             "users": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "addresses": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "fields": {
+                          "city": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/string@1",
+                              "kind": "scalar"
+                            }
+                          },
+                          "street": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/string@1",
+                              "kind": "scalar"
+                            }
+                          },
+                          "zip": {
+                            "nullable": false,
+                            "type": {
+                              "codecId": "mongo/string@1",
+                              "kind": "scalar"
+                            }
+                          }
+                        },
+                        "kind": "document"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -545,7 +702,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966"
+    "storageHash": "cd6ebb525e14f31bae2273d88fd279ae244eed5d9841dda37016a45c3a9d585f"
   },
   "requiredCapabilities": [],
   "extensions": {},

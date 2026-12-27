@@ -208,6 +208,7 @@
 ./target/control: class CreateIndexCall, readonly required property label: string
 ./target/control: class CreateIndexCall, readonly required property operationClass: "additive"
 ./target/control: class CreateIndexCall, readonly required property options: IndexCallOptions
+./target/control: class CreateIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/control: class CreateIndexCall, required method renderTypeScript(): string
 ./target/control: class CreateIndexCall, required method toOp(): MongoMigrationPlanOperation
 ./target/control: class DropCollectionCall extends OpFactoryCallNode
@@ -226,6 +227,7 @@
 ./target/control: class DropIndexCall, readonly required property label: string
 ./target/control: class DropIndexCall, readonly required property operationClass: "widening"
 ./target/control: class DropIndexCall, readonly required property options: IndexCallOptions
+./target/control: class DropIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target/control: class DropIndexCall, required method renderTypeScript(): string
 ./target/control: class DropIndexCall, required method toOp(): MongoMigrationPlanOperation
 ./target/control: class FilterEvaluator implements MongoFilterVisitor<boolean>
@@ -443,6 +445,7 @@
 ./target: class CreateIndexCall, readonly required property label: string
 ./target: class CreateIndexCall, readonly required property operationClass: "additive"
 ./target: class CreateIndexCall, readonly required property options: IndexCallOptions
+./target: class CreateIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target: class CreateIndexCall, required method renderTypeScript(): string
 ./target: class CreateIndexCall, required method toOp(): MongoMigrationPlanOperation
 ./target: class DropCollectionCall extends OpFactoryCallNode
@@ -461,6 +464,7 @@
 ./target: class DropIndexCall, readonly required property label: string
 ./target: class DropIndexCall, readonly required property operationClass: "widening"
 ./target: class DropIndexCall, readonly required property options: IndexCallOptions
+./target: class DropIndexCall, required method importRequirements(): readonly ImportRequirement[]
 ./target: class DropIndexCall, required method renderTypeScript(): string
 ./target: class DropIndexCall, required method toOp(): MongoMigrationPlanOperation
 ./target: class FilterEvaluator implements MongoFilterVisitor<boolean>

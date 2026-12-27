@@ -1,0 +1,15 @@
+// use prisma-8
+
+model Order {
+  id        ObjectId @id @map("_id")
+  createdBy ObjectId
+  createdAt DateTime
+  total     BigInt
+  status    String
+
+  @@index([createdBy], filter: "{\"createdBy\": {\"$gte\": {\"$oid\": \"000000000000000000000000\"}}}")
+  @@index([createdAt], filter: "{\"createdAt\": {\"$gte\": {\"$date\": \"2020-01-01T00:00:00Z\"}}, \"status\": \"open\"}")
+  @@index([total], filter: "{\"total\": {\"$gt\": {\"$numberLong\": \"9007199254740993\"}}}")
+  @@index([status], filter: "{\"changedAt\": {\"$gte\": {\"$timestamp\": {\"t\": 1, \"i\": 2}}}, \"status\": {\"$eq\": {\"$regularExpression\": {\"pattern\": \"^o\", \"options\": \"i\"}}}}")
+  @@map("orders")
+}

@@ -69,6 +69,39 @@
         "entries": {
           "collection": {
             "menus": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "items": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "NavItem",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -147,7 +180,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "b2e92b884726422541af1762cccb72baf4e34f9b2f0a368027d88036f3d0322d"
+    "storageHash": "5c4d2b074e1a6ef23b580313ef6b2caa9701294ecbd68a557b1b8fabbd32a5d1"
   },
   "requiredCapabilities": [],
   "extensions": {},

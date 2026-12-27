@@ -48,7 +48,10 @@ The family descriptor contributes `describeUnresolvedMongoType` as its `pslDiagn
 
 `@internal/mongo-contract-psl/test` exports `mongoContextInput(context)`, which maps a `ContractSourceContext` to the context fields of `interpretPslDocumentToMongoContract`'s input. Tests combine it with `bindPslSchema` from `@internal/psl-parser/test`.
 
+## The filter of an index
+
+`filter` on `@@index`, `@@unique` and `@@textIndex` takes the partial filter as JSON in a string, with field names as MongoDB stores them. The schema's name of a field that is stored under another is refused, with the stored one. A date, an ObjectId or another value JSON has no type for is written as MongoDB Extended JSON, in the form `toExtendedJson` writes: `filter: "{\"createdAt\": {\"$gte\": {\"$date\": \"2020-01-01T00:00:00Z\"}}}"`. Another spelling of the value is refused at the argument, with the right one.
+
 ## Known limitations
 
 - **A collection's default collation**: PSL has no syntax for collection options, so only the TypeScript contract builder (`@internal/mongo-contract-ts`) can set one. An index's own collation is set with `collationLocale` and the other `collation…` arguments.
-- **`partialFilterExpression` / `wildcardProjection`**: These object-valued index options are not supported in PSL and require the TypeScript contract builder.

@@ -7,7 +7,7 @@ import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/cont
 import { MongoMigrationRunner } from '@internal/target-mongo/control';
 import { createIndex, dropIndex } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, Long, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
@@ -42,6 +42,7 @@ beforeEach(async () => {
 function contractWith(
   indexes: readonly unknown[],
   options: Record<string, unknown> = { collation },
+  documentShapes?: readonly unknown[],
 ): MongoContract {
   return {
     storage: {
@@ -50,7 +51,7 @@ function contractWith(
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { people: { indexes, options } } },
+          entries: { collection: { people: { indexes, options, documentShapes } } },
         },
       },
     },
@@ -276,6 +277,43 @@ describe('indexes of a collection with a default collation', {
     await db.collection('people').createIndex({ email: 1 }, { name: 'email_1' });
 
     expect(await run(storedBy801, contractWith([inherited]))).toEqual({ ok: true, executed: 0 });
+  });
+
+  it('creates, verifies and drops an index whose filter holds BSON values', async () => {
+    const options = {
+      name: 'email_1',
+      unique: true,
+      partialFilterExpression: {
+        at: { $gte: new Date('2020-01-01T00:00:00Z') },
+        by: { $gte: new ObjectId('64b000000000000000000001') },
+        n: { $gte: Long.fromString('5') },
+      },
+    };
+    const stored = {
+      ...inherited,
+      unique: true,
+      partialFilterExpression: {
+        at: { $gte: { $date: '2020-01-01T00:00:00Z' } },
+        by: { $gte: { $oid: '64b000000000000000000001' } },
+        n: { $gte: { $numberLong: '5' } },
+      },
+    };
+    const create = createIndex('people', email, options);
+    const contract = contractWith([stored], { collation }, []);
+
+    expect(create.postcheck).toHaveLength(1);
+    expect(await run([create], contract)).toEqual({ ok: true, executed: 1 });
+    const inDatabase = await db.collection('people').listIndexes().toArray();
+    expect(inDatabase).toContainEqual(
+      expect.objectContaining({
+        name: 'email_1',
+        collation: expect.objectContaining(collation),
+        partialFilterExpression: { ...options.partialFilterExpression, n: { $gte: 5 } },
+      }),
+    );
+    expect(
+      await run([dropIndex('people', email, options)], contractWith([], { collation }, [])),
+    ).toEqual({ ok: true, executed: 1 });
   });
 
   it('does not take an index with another collation for the one it creates', async () => {

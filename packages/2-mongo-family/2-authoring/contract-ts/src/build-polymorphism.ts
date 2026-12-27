@@ -10,7 +10,7 @@ import type { BuildRefusal } from './build-refusals';
 import type { ModelNode } from './contract-definition';
 
 /**
- * The models with each variant stored in its base's collection: a variant that names no collection takes its base's, and one that names another is refused.
+ * The models with each variant stored in its base's collection: a variant that names no collection takes its base's, and one that names another is refused, as is one whose base has none.
  */
 export function inheritVariantCollections(
   models: readonly ModelNode[],
@@ -19,8 +19,19 @@ export function inheritVariantCollections(
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
   return models.map((model) => {
     if (model.base === undefined) return model;
-    const baseCollection = modelsByName.get(model.base.model)?.collection;
-    if (baseCollection === undefined) return model;
+    const base = modelsByName.get(model.base.model);
+    const baseCollection = base?.collection;
+    if (baseCollection === undefined) {
+      if (model.collection !== undefined && base !== undefined && base.base === undefined) {
+        refusals.push({
+          kind: 'variantCollectionWithoutBaseCollection',
+          key: { kind: 'collectionSettings', model: model.modelName },
+          collection: model.collection,
+          baseModel: base.modelName,
+        });
+      }
+      return model;
+    }
     if (model.collection === undefined) return { ...model, collection: baseCollection };
     if (model.collection !== baseCollection) {
       refusals.push({

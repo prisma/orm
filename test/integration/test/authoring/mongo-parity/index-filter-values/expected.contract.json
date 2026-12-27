@@ -1,0 +1,254 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "orders": {
+      "model": "Order",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Order": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdBy": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "total": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "orders",
+              "fields": {
+                "createdAt": {
+                  "field": "createdAt"
+                },
+                "createdBy": {
+                  "field": "createdBy"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "status": {
+                  "field": "status"
+                },
+                "total": {
+                  "field": "total"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "orders": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdBy": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "status": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "total": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int64@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "createdAt"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "createdAt_1",
+                  "partialFilterExpression": {
+                    "createdAt": {
+                      "$gte": {
+                        "$date": "2020-01-01T00:00:00Z"
+                      }
+                    },
+                    "status": "open"
+                  }
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "createdBy"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "createdBy_1",
+                  "partialFilterExpression": {
+                    "createdBy": {
+                      "$gte": {
+                        "$oid": "000000000000000000000000"
+                      }
+                    }
+                  }
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "status"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "status_1",
+                  "partialFilterExpression": {
+                    "changedAt": {
+                      "$gte": {
+                        "$timestamp": {
+                          "i": 2,
+                          "t": 1
+                        }
+                      }
+                    },
+                    "status": {
+                      "$eq": {
+                        "$regularExpression": {
+                          "options": "i",
+                          "pattern": "^o"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "total"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "total_1",
+                  "partialFilterExpression": {
+                    "total": {
+                      "$gt": {
+                        "$numberLong": "9007199254740993"
+                      }
+                    }
+                  }
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "createdAt": {
+                      "bsonType": "date"
+                    },
+                    "createdBy": {
+                      "bsonType": "objectId"
+                    },
+                    "status": {
+                      "bsonType": "string"
+                    },
+                    "total": {
+                      "bsonType": "long"
+                    }
+                  },
+                  "required": ["_id", "createdAt", "createdBy", "status", "total"]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "bd5480f4241245da4b33f5b7b5de67b6209743f7add18ff59a3cdea0ee48fffa"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

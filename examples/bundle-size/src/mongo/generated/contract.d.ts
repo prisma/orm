@@ -17,7 +17,7 @@ import type {
 } from '@prisma/orm-mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d87f0b6fe5e85ab8704b42656d1636da587d836cb8745b6b5f6dd1c78bada10c'>;
+  StorageHashBase<'5016bc37d515f870bf8d21d0a505d7fcd7a448fb54d02a95def93e9721e6220f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;

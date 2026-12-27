@@ -53,6 +53,26 @@
         "entries": {
           "collection": {
             "users": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "firstName": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -95,7 +115,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "4a294605ea986041578e669b55a2b30fa95cc92e0a8a43a1ae09dc24d8fdb9bc"
+    "storageHash": "8c8a0c338ee93a4acaca379289e021c32157c5527c5f812665d685e4da129af6"
   },
   "requiredCapabilities": [],
   "extensions": {},

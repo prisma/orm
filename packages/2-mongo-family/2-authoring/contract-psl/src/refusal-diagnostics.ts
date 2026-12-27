@@ -40,6 +40,8 @@ export interface FieldSite {
 export interface IndexSite extends Site {
   readonly index: IndexNode;
   readonly label: string;
+  /** The value of its `filter` argument. */
+  readonly filterSpan?: PslSpan;
 }
 
 /** Where a model's polymorphism and indexes are written. */
@@ -343,6 +345,14 @@ export function refusalDiagnostic(
         'PSL_MONGO_ID_INVALID',
         `Field "${refusal.key.owner.name}.${refusal.key.field}" is stored as _id, but the base model "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
       );
+    case 'valueObjectAsDocumentId': {
+      const { key, problem } = refusal;
+      return atField(
+        fieldSiteOf(sites, key),
+        'PSL_MONGO_ID_INVALID',
+        `Field "${key.owner.name}.${key.field}" is stored as "_id", ${problem === 'list' ? 'but MongoDB does not allow a list there. Remove the "[]"' : 'but every document has an _id. Remove the "?"'}, or give the field another stored name with @map.`,
+      );
+    }
     case 'valueObjectFieldStoredName': {
       const field = fieldSiteOf(sites, refusal.key);
       const site = field.map ?? { source: field.source, span: field.symbol.span };
@@ -385,6 +395,20 @@ export function refusalDiagnostic(
         `Mongo variant "${refusal.key.model}" cannot use a different collection than its base "${refusal.baseModel}". Mongo only supports single-collection polymorphism.`,
       );
     }
+    case 'indexFilter': {
+      const site = indexSiteOf(sites, refusal.key.model, refusal.key.position);
+      const { path, found, fix, spelling } = refusal.refusal;
+      // The filter is a string in the schema, so the quotes of the JSON in it are escaped.
+      const instead =
+        spelling === undefined
+          ? fix
+          : `write ${JSON.stringify(spelling.json).slice(1, -1)} instead${spelling.isExample ? ', with your own value' : ''}`;
+      return at(
+        { source: site.source, span: site.filterSpan ?? site.span },
+        'PSL_INVALID_INDEX',
+        `The filter of an index on model "${refusal.key.model}" holds ${path === '' ? '' : `at ${path} `}${found}. In the filter, ${instead}.`,
+      );
+    }
     case 'indexFieldUnknown':
     case 'indexShape':
     case 'indexScopeConflict':
@@ -421,7 +445,7 @@ export function refusalDiagnostic(
           return at(
             site,
             'PSL_INVALID_INDEX',
-            `${site.label} has the same keys and options as ${indexSiteOf(sites, refusal.firstModel, refusal.firstPosition).label}, in collection "${refusal.collection}", but another name. MongoDB cannot hold both.${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''} Remove one of them, or give them the same \`map\`.`,
+            `${site.label} has the same keys and options as ${indexSiteOf(sites, refusal.firstModel, refusal.firstPosition).label}, in collection "${refusal.collection}", but another name. MongoDB cannot hold both.${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''}${refusal.equalByNumberValue ? ' MongoDB compares the numbers in a filter by value, whatever their type, so their filters are the same.' : ''} Remove one of them, or give them the same \`map\`.`,
           );
       }
       break;
@@ -585,6 +609,10 @@ export function refusalDiagnostic(
     case 'embeddedModelContainsItself':
     case 'embeddedModelIsVariant':
     case 'embedRelationOnVariant':
+    case 'storedNameSharedWithEmbed':
+    case 'storedNameSharedWithUnmapped':
+    case 'embeddedListAsDocumentId':
+    case 'variantCollectionWithoutBaseCollection':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

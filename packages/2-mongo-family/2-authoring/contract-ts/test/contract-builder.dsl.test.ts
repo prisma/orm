@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, index, model, rel, valueObject } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
+import { withoutDocumentShapes } from './without-document-shapes';
 
 function strictValidator(jsonSchema: Record<string, unknown>) {
   return {
@@ -80,7 +81,9 @@ describe('mongo contract builder', () => {
       users: crossRef('User'),
       posts: crossRef('Post'),
     });
-    expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
+    expect(
+      withoutDocumentShapes(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection),
+    ).toEqual({
       users: {
         kind: 'mongo-collection',
         validator: strictValidator({
@@ -354,7 +357,9 @@ describe('mongo contract builder', () => {
         },
       },
     };
-    expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
+    expect(
+      withoutDocumentShapes(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection),
+    ).toEqual({
       tasks: {
         kind: 'mongo-collection',
         validator: strictValidator({
@@ -439,7 +444,9 @@ describe('mongo contract builder', () => {
       models: { User },
     });
 
-    expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
+    expect(
+      withoutDocumentShapes(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection),
+    ).toEqual({
       users: {
         kind: 'mongo-collection',
         indexes: [
@@ -585,7 +592,9 @@ describe('mongo contract builder', () => {
       type: { bsonType: 'string' },
       title: { bsonType: 'string' },
     };
-    expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
+    expect(
+      withoutDocumentShapes(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection),
+    ).toEqual({
       tasks: {
         kind: 'mongo-collection',
         indexes: [
@@ -839,7 +848,9 @@ describe('mongo contract builder', () => {
       models: { User },
     });
 
-    expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
+    expect(
+      withoutDocumentShapes(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection),
+    ).toEqual({
       users: {
         kind: 'mongo-collection',
         options: {

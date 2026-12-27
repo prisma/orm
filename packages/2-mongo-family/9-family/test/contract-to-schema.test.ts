@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { contractToMongoSchemaIR } from '../src/core/contract-to-schema';
 
 type MongoCollectionData = {
+  readonly documentShapes?: MongoCollection['documentShapes'] & {};
   readonly indexes?: readonly (MongoIndex | MongoIndexInput)[];
   readonly validator?: MongoValidator | MongoValidatorInput;
   readonly options?: MongoCollectionOptions | MongoCollectionOptionsInput;
@@ -145,6 +146,29 @@ describe('contractToMongoSchemaIR', () => {
       }),
     );
     expect(ir.collection('users')!.indexes[0]!.partialFilterExpression).toEqual(pfe);
+  });
+
+  it.each([
+    ['a value in a contract with document shapes', { documentShapes: [] }, { $oid: 'x' }],
+    ['the object 8.0.1 sent in a contract without them', {}, { $literal: { $oid: 'x' } }],
+  ])('reads an object with a key of Extended JSON in a filter as %s', (_, shapes, expected) => {
+    const ir = contractToMongoSchemaIR(
+      makeContract({
+        users: {
+          ...shapes,
+          indexes: [
+            {
+              name: 'by_1',
+              keys: [{ field: 'by', direction: 1 }],
+              partialFilterExpression: { by: { $gte: { $oid: 'x' } } },
+            },
+          ],
+        },
+      }),
+    );
+    expect(ir.collection('users')!.indexes[0]!.partialFilterExpression).toEqual({
+      by: { $gte: expected },
+    });
   });
 
   it('converts compound index', () => {

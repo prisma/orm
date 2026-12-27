@@ -103,6 +103,61 @@
         "entries": {
           "collection": {
             "posts": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "createdAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "seenAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "stamp": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "t": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "touchedAt": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "updated_at": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/date@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -152,7 +207,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "6e2ee4e7fde9809b2a7b5481acf75be59f5d5e872a38656ada558d3c7853a2f7"
+    "storageHash": "c3957da9ebdf6cfeb1e223f0627a73d7d567cad05b6a8a58aacb73c047cf150b"
   },
   "execution": {
     "executionHash": "845a192e37aac0f76f7fe8ad0041b3b8eb48f2ddcc996bf5da57290b64ef9660",
