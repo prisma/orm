@@ -116,7 +116,9 @@ const CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF: Record<string, StudioStuff | n
   file: {
     adapter: 'sqlite',
     async createExecutor(uri, relativeTo) {
-      const path = uri.replace('file:', '')
+      // Strip the scheme case-insensitively (e.g. `FILE:dev.db` is also recognized
+      // as SQLite), preserving the case of the database path.
+      const path = uri.replace(/^file:/i, '')
 
       const isInMemory = path === ':memory:'
 
@@ -260,7 +262,11 @@ export class Studio implements Command {
       )
     }
 
-    const protocol = connectionString.split('://')[0].toLowerCase()
+    // The protocol is everything before the first `:`, not `://`. SQLite connection strings like
+    // `file:./dev.db` contain no `://`, and `sqlserver://host;database=...` strings are not valid
+    // WHATWG URLs, so splitting on `://` fails to identify either protocol.
+    // https://github.com/prisma/studio/issues/1578
+    const protocol = connectionString.split(':')[0].toLowerCase()
 
     if (!PROTOCOLS_SKIPPING_URL_VALIDATION.has(protocol) && !URL.canParse(connectionString)) {
       return new UserFacingError('The provided database URL is not valid.')
@@ -270,7 +276,12 @@ export class Studio implements Command {
       return new UserFacingError(ACCELERATE_UNSUPPORTED_MESSAGE)
     }
 
-    const studioStuff = CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF[protocol]
+    // Guard against inherited property names like `constructor`, which would otherwise
+    // resolve to a truthy value and crash with a TypeError instead of the
+    // unsupported-protocol error below.
+    const studioStuff = Object.hasOwn(CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF, protocol)
+      ? CONNECTION_STRING_PROTOCOL_TO_STUDIO_STUFF[protocol]
+      : undefined
 
     if (!studioStuff) {
       return new UserFacingError(`Prisma Studio is not supported for the "${protocol}" protocol.`)
