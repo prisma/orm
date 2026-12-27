@@ -5,8 +5,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "90a198880fcbd889",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+    "fingerprint": "9294ed6d3d92fb4b",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field."
   },
   {
     "path": "./contract",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "726b8f2519f09675",
-    "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "6497874889cca56b",
+    "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "709a522532966ad2",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "17276644cba1b3d9",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts",
@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e693dd588e25ec32",
-    "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "190fc1cba74e6241",
+    "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "726b8f2519f09675",
-    "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "6497874889cca56b",
+    "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,8 +59,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "709a522532966ad2",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "17276644cba1b3d9",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e693dd588e25ec32",
-    "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
+    "fingerprint": "190fc1cba74e6241",
+    "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./value/mongodb-types",

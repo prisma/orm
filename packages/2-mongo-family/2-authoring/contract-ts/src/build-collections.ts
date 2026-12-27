@@ -10,9 +10,11 @@ import {
   MongoIndex,
   type MongoIndexFilter,
   type MongoIndexInput,
+  type MongoIndexLookupInput,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
 import { storedIndexFilter } from '@internal/mongo-contract/index-filter';
+import type { MongoCollation } from '@internal/mongo-value';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -133,6 +135,42 @@ function isWildcardKey(key: string): boolean {
 
 function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
+}
+
+/** The default collation the models give each collection that has one. */
+export function collationsByCollection(
+  models: readonly ModelNode[],
+): ReadonlyMap<string, MongoCollation> {
+  return new Map(
+    models.flatMap(({ collection, collectionOptions }) =>
+      collection && collectionOptions?.collation
+        ? [[collection, collectionOptions.collation] as const]
+        : [],
+    ),
+  );
+}
+
+/** The `indexLookupKey` of the index as MongoDB ends up with it, not as written: an index without a collation has its collection's default one, and `simple` is the same as no collation. */
+export function effectiveIndexLookupKey(
+  index: MongoIndexLookupInput,
+  collectionCollation: MongoCollation | undefined,
+): string {
+  const collation = index.collation ?? collectionCollation;
+  return indexLookupKey({
+    ...index,
+    collation: collation?.locale === 'simple' ? undefined : collation,
+  });
+}
+
+/** Whether the index has a key MongoDB indexes only with the `simple` collation, and has another: the one it names, or else its collection's default. */
+function hasUnsupportedCollation(
+  index: IndexNode,
+  collectionCollation: MongoCollation | undefined,
+): boolean {
+  const collation = index.options?.collation ?? collectionCollation;
+  if (collation === undefined || collation.locale === 'simple') return false;
+  const directions = Object.values(index.fields);
+  return directions.includes('text') || directions.includes('2d');
 }
 
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
@@ -262,6 +300,12 @@ function checkNoCollectionSettings(model: ModelNode, refusals: BuildRefusal[]): 
   }
 }
 
+interface IndexOwner {
+  readonly key: IndexKey;
+  readonly signature: string;
+  readonly namesCollation: boolean;
+}
+
 /** Each collection the models are stored in, with its indexes, options and control policy. Validators are added later. */
 export function buildCollections(input: {
   readonly models: readonly ModelNode[];
@@ -270,10 +314,11 @@ export function buildCollections(input: {
 }): Record<string, MongoCollectionInput> {
   const { models, variantValues, refusals } = input;
   const intermediate: Record<string, MongoCollectionInput> = {};
-  const indexOwnersByCollection = new Map<string, Map<string, IndexKey>>();
+  const indexOwnersByCollection = new Map<string, Map<string, IndexOwner>>();
   const indexNameOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const textIndexCollections = new Set<string>();
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const collationByCollection = collationsByCollection(models);
 
   for (const model of models) {
     const { modelName, collection } = model;
@@ -284,7 +329,7 @@ export function buildCollections(input: {
     const collectionKey = { kind: 'collectionSettings', model: modelName } as const;
     const existingCollection: MongoCollectionInput = ownEntry(intermediate, collection) ?? {};
     const existingIndexes = existingCollection.indexes ?? [];
-    const indexOwners = indexOwnersByCollection.get(collection) ?? new Map<string, IndexKey>();
+    const indexOwners = indexOwnersByCollection.get(collection) ?? new Map<string, IndexOwner>();
     indexOwnersByCollection.set(collection, indexOwners);
     const nameOwners = indexNameOwnersByCollection.get(collection) ?? new Map<string, IndexKey>();
     indexNameOwnersByCollection.set(collection, nameOwners);
@@ -314,6 +359,15 @@ export function buildCollections(input: {
       }
       const key: IndexKey = { kind: 'index', model: modelName, position };
       const signature = indexSignature(checked.written, model.fields);
+      if (hasUnsupportedCollation(checked.written, collationByCollection.get(collection))) {
+        refusals.push({
+          kind: 'indexShape',
+          key,
+          rule: 'text-or-2d-with-collation',
+          signature,
+        });
+        return;
+      }
       if (isTextIndex(checked.written)) {
         if (textIndexCollections.has(collection)) {
           refusals.push({ kind: 'indexShape', key, rule: 'second-text-index', signature });
@@ -321,16 +375,22 @@ export function buildCollections(input: {
         }
         textIndexCollections.add(collection);
       }
-      const lookupKey = indexLookupKey(checked.index);
+      const lookupKey = effectiveIndexLookupKey(
+        checked.index,
+        collationByCollection.get(collection),
+      );
+      const namesCollation = checked.index.collation !== undefined;
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({
           kind: 'indexDuplicate',
           key,
           collection,
-          firstModel: first.model,
-          firstPosition: first.position,
+          firstModel: first.key.model,
+          firstPosition: first.key.position,
+          firstSignature: first.signature,
           signature,
+          equalByDefaultCollation: first.namesCollation !== namesCollation,
         });
         return;
       }
@@ -346,7 +406,7 @@ export function buildCollections(input: {
         });
         return;
       }
-      indexOwners.set(lookupKey, key);
+      indexOwners.set(lookupKey, { key, signature, namesCollation });
       nameOwners.set(checked.index.name, key);
       storageIndexes.push(checked.index);
     });
