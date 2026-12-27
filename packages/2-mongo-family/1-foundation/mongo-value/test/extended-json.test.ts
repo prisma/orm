@@ -199,7 +199,7 @@ describe('toExtendedJson', () => {
       { a: new DBRef('b', new ObjectId(id)) },
       /a DBRef/,
       'a',
-      /\{ \$ref: "…", \$id: … \}/,
+      /\{ \$ref: "…", \$id: … \} instead, with its \$db and other fields/,
     ],
     ['the flag g', { a: /a/g }, /the flag "g"/, 'a', /only the flags i, m and s/],
     ['the flag u', { a: /a/u }, /the flag "u"/, 'a', /only the flags i, m and s/],

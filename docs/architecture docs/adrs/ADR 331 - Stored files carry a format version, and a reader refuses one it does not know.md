@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-24
+**Amended:** 2026-12-27. For a family or target below GA, the format may change within a version, and advice may change a migration that a database has applied. See [What a family below GA writes](#what-a-family-below-ga-writes).
 **Domain:** Contract & Schema, Migration System
 **Amends:** [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md) and [ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md): `migration.json` and ref files carry `formatVersion`
 
@@ -237,7 +238,7 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 
 The second is a change that an earlier release reads with the same meaning. The later release no longer stores the `resultShape` of a query plan, which no migration reads. That field was optional, so `8.0.1` reads and applies a file without it as before.
 
-The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. The later release follows MongoDB there: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
+The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. The later release follows MongoDB there: a missing field equals `null`, values of different types have no order, except that two numbers of different types are compared by value, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
 
 - A later release can run an operation that `8.0.1` skipped, skip one that it ran, or stop. For a check that stops, someone has to change the `migration.ts` and run it again, also when another database has applied the migration (see below).
 - `8.0.1` accepts a check of this kind that was written with a later release, because nothing in the file marks it, and still answers the old way. It can then skip an operation without saying so.

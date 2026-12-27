@@ -369,7 +369,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
 | A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
 | A document or an array with a `toJSON` method | `JSON.stringify` would write what the method returns, and not the members |
-| A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
+| A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, with `$db` and other fields if it has them, so the message says to write that |
 | A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB does not read it as an ObjectId: in an update it stores a subdocument, and in a filter it refuses the key. The message says to write `new ObjectId("…")`. `dropIndex` accepts one in the filter of the index it drops ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#the-operations)) |
 
 A collection cannot have a field with one of these 14 names, because the field would be such a key in the `properties` of the collection's validator. `migration plan`, `db init` and `db update` build that validator, so they stop on such a field too. The error says to give the field another stored name in the contract. Allowing it would need a way to write such a key literally in the stored form.
