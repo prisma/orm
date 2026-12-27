@@ -67,16 +67,14 @@ const rerunWithoutManifest = (dir: string) => ({
 });
 const REWRITE_SNAPSHOT = [
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this first applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot from it',
-    command: '{bin} db migrate --advance-ref db',
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this first applies any pending migrations to the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
   },
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this first checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot from it',
-    command: '{bin} db sign',
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this first checks that the database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db sign`, and the --db and --config that you gave, if any',
   },
   {
     kind: 'run-command',
