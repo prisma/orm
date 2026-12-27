@@ -29,7 +29,6 @@ import {
 import { canonicalizeJson } from '@internal/framework-components/utils';
 import { sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
 import {
-  ordinaryDateTimeText,
   withoutZerosBelowAMillisecond,
   withThreeFractionDigits,
 } from '@internal/type-implementations/date';
@@ -171,14 +170,11 @@ const SQLITE_DATE_RANGE = { earliest: '0000-01-01', latest: '9999-12-31' } as co
  * The value of `sqlite/date`: a calendar date as ISO 8601 text, `2024-02-29`, in the years `0000` to `9999` that SQLite's `date()` reads. Throws `CONTRACT.CAST_REFUSED` for text that names no such date.
  */
 export function sqliteDateText(text: string): string {
-  return (
-    ordinaryDateTimeText(text, 'date') ??
-    dateTimeStoredText(text, {
-      shape: 'date',
-      ownerId: 'sqlite/date',
-      range: SQLITE_DATE_RANGE,
-    })
-  );
+  return dateTimeStoredText(text, {
+    shape: 'date',
+    ownerId: 'sqlite/date',
+    range: SQLITE_DATE_RANGE,
+  });
 }
 
 /**

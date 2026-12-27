@@ -39,7 +39,6 @@ import {
 } from '@internal/framework-components/codec';
 import { type SqlTypeText, sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
 import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
-import { ordinaryDateTimeText } from '@internal/type-implementations/date';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { counted, withoutTrailing } from '@internal/utils/text';
@@ -686,8 +685,7 @@ function postgresDateTime(
   return (text) =>
     holdsInfinity && INFINITIES.has(text)
       ? text
-      : (ordinaryDateTimeText(text, options.shape) ??
-        dateTimeStoredText(isoYearText(text), options, text));
+      : dateTimeStoredText(isoYearText(text), options, text);
 }
 
 /**

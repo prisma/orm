@@ -5303,12 +5303,9 @@
 ./type-implementations/date: function hasDigitsBelowAMillisecond(text: string): boolean
 ./type-implementations/date: function isDate(value: unknown): value is Date
 ./type-implementations/date: function isValidDate(value: unknown): value is Date
-./type-implementations/date: function ordinaryDateTimeText(text: unknown, shape: OrdinaryShape): string | undefined
-./type-implementations/date: function ordinaryInstant(text: unknown, offset: 'with offset' | 'without offset'): number | undefined
 ./type-implementations/date: function utcIsoTextOf(value: Date, earliestMilliseconds: number): string | undefined
 ./type-implementations/date: function withThreeFractionDigits(text: string): string
 ./type-implementations/date: function withoutZerosBelowAMillisecond(text: string): string
-./type-implementations/date: type OrdinaryShape = 'date' | 'dateTime' | 'instant' | 'time' | 'timeWithOffset'
 ./type-implementations/decimal: function decimalTextWithoutExponent(text: string): string | undefined
 ./type-implementations/decimal: function decimalTextWithoutLeadingZeros(text: string): string
 ./type-implementations/decimal: function isDecimalText(text: string): boolean

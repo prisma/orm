@@ -29,7 +29,6 @@ import {
   refuseWrongShape,
 } from '@internal/framework-components/codec';
 import { sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
-import { ordinaryDateTimeText } from '@internal/type-implementations/date';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { ISO_DURATION_AS_WRITTEN } from '@internal/type-implementations/duration';
 import { ifDefined } from '@internal/utils/defined';
@@ -357,14 +356,11 @@ const MYSQL_DATE_RANGE = { earliest: '1000-01-01', latest: '9999-12-31' } as con
  * The value of `mysql/datetime`: a date and time without a time zone, ISO 8601 text with a `T` and no trailing zeros in the fraction, within MySQL's range. Throws `CONTRACT.CAST_REFUSED` for text that names no such date and time.
  */
 export function mysqlDatetimeText(text: string): string {
-  return (
-    ordinaryDateTimeText(text, 'dateTime') ??
-    dateTimeStoredText(text, {
-      shape: 'dateTime',
-      ownerId: 'mysql/datetime',
-      range: MYSQL_DATETIME_RANGE,
-    })
-  );
+  return dateTimeStoredText(text, {
+    shape: 'dateTime',
+    ownerId: 'mysql/datetime',
+    range: MYSQL_DATETIME_RANGE,
+  });
 }
 
 /**
@@ -380,24 +376,18 @@ export function mysqlTimestampText(text: string): string {
 
 /** The value of `mysql/date`: a calendar date as ISO 8601 text, `2024-02-29`, in the years 1000 to 9999. Throws `CONTRACT.CAST_REFUSED` for other text. */
 export function mysqlDateText(text: string): string {
-  return (
-    ordinaryDateTimeText(text, 'date') ??
-    dateTimeStoredText(text, {
-      shape: 'date',
-      ownerId: 'mysql/date',
-      range: MYSQL_DATE_RANGE,
-    })
-  );
+  return dateTimeStoredText(text, {
+    shape: 'date',
+    ownerId: 'mysql/date',
+    range: MYSQL_DATE_RANGE,
+  });
 }
 
 /**
  * The value of `mysql/time`: a time of day from 00:00:00 to 23:59:59.999999, ISO 8601 text with no trailing zeros in the fraction. MySQL's `time` also holds a negative time and hours past 23, which name no time of day, so they are refused. Throws `CONTRACT.CAST_REFUSED` for other text.
  */
 export function mysqlTimeText(text: string): string {
-  return (
-    ordinaryDateTimeText(text, 'time') ??
-    dateTimeStoredText(text, { shape: 'time', ownerId: 'mysql/time' })
-  );
+  return dateTimeStoredText(text, { shape: 'time', ownerId: 'mysql/time' });
 }
 
 /** The value of `mysql/duration`: an ISO 8601 duration, stored as written. Throws `CONTRACT.CAST_REFUSED` for other text. */

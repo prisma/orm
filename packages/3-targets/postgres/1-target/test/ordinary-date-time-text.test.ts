@@ -10,6 +10,7 @@ import {
   pgTimestamptzStoredText,
 } from '../src/core/data-types';
 import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from '../src/core/date-codecs';
+import { ordinaryDate } from '../src/core/date-time-wire-text';
 import { isoYearText } from '../src/core/postgres-year-text';
 import {
   pgDateStringDescriptor,
@@ -53,73 +54,129 @@ function textsOf(shape: DateTimeStoredTextOptions['shape']): string[] {
   return Array.from({ length: TEXTS_OF_EACH_TYPE }, () => `${text()}${suffix()}`);
 }
 
-function outcome(read: () => string): string {
+const START_OF_AN_ISO_DATE = /^[+-]?\d{4,}-\d{2}-\d{2}/;
+
+const TYPES = {
+  timestamptz: {
+    codec: pgTimestamptzDateDescriptor.factory({})(CONTEXT),
+    options: {
+      shape: 'instant',
+      ownerId: 'pg/timestamptz',
+      range: { earliest: '-004713-11-24T00:00:00Z', latest: '+275760-09-13T00:00:00Z' },
+    },
+    utc: '',
+    refusal:
+      'pg/timestamptz-date@1 requires a valid Date or a representable ISO PostgreSQL timestamp with time zone; use TimestamptzString for unsupported values',
+  },
+  timestamp: {
+    codec: pgTimestampDateDescriptor.factory({})(CONTEXT),
+    options: {
+      shape: 'dateTime',
+      ownerId: 'pg/timestamp',
+      range: { earliest: '-004713-11-24T00:00:00', latest: '+275760-09-13T23:59:59.999999' },
+    },
+    utc: 'Z',
+    refusal:
+      'pg/timestamp-date@1 requires a valid Date or a representable ISO PostgreSQL timestamp, read as UTC; use TimestampString for unsupported values',
+  },
+} as const;
+
+type Outcome = string | { readonly code: unknown; readonly message: string };
+
+function outcome(read: () => string): Outcome {
   try {
     return read();
   } catch (error) {
-    return String(error);
+    if (!(error instanceof Error)) throw error;
+    return { code: 'code' in error ? error.code : error.name, message: error.message };
   }
 }
 
-function fullReading(options: DateTimeStoredTextOptions, text: string): string {
+function fullReading(options: DateTimeStoredTextOptions, text: string): Outcome {
   return outcome(() => dateTimeStoredText(isoYearText(text), options, text));
 }
 
-describe('the quick reading of ordinary text gives what the full reading gives', () => {
-  const timestamptz = {
-    shape: 'instant',
-    ownerId: 'pg/timestamptz',
-    range: { earliest: '-004713-11-24T00:00:00Z', latest: '+275760-09-13T00:00:00Z' },
-  } as const;
-  const timestamp = {
-    shape: 'dateTime',
-    ownerId: 'pg/timestamp',
-    range: { earliest: '-004713-11-24T00:00:00', latest: '+275760-09-13T23:59:59.999999' },
-  } as const;
-
-  it.each<[DateTimeStoredTextOptions, (text: string) => string]>([
-    [
-      {
-        shape: 'date',
-        ownerId: 'pg/date',
-        range: { earliest: '-004713-11-24', latest: '+275760-09-13' },
-      },
-      pgDateStoredText,
-    ],
-    [{ shape: 'time', ownerId: 'pg/time' }, pgTimeStoredText],
-    [timestamp, pgTimestampStoredText],
-    [timestamptz, pgTimestamptzStoredText],
-  ])('for the data type of $0.shape text', (options, storedText) => {
-    const texts = textsOf(options.shape);
-    const full = texts.map((text) => fullReading(options, text));
-    expect(full.filter((text) => !text.includes('Error')).length).toBeGreaterThan(300);
-    expect(texts.map((text) => outcome(() => storedText(text)))).toEqual(full);
-  });
-
+describe('a codec gives for any text what the full reading gives', () => {
   it.each([
     [pgDateStringDescriptor.factory()(CONTEXT), 'date'],
     [pgTimeStringDescriptor.factory({})(CONTEXT), 'time'],
     [pgTimestampStringDescriptor.factory({})(CONTEXT), 'dateTime'],
     [pgTimestamptzStringDescriptor.factory({})(CONTEXT), 'instant'],
-  ] as const)('for the text codec of $1 text', (codec, shape) => {
-    const texts = textsOf(shape).filter((text) => !/^\d{2}:.*24:00:00|^24:00:00/.test(text));
+  ] as const)('as text of the shape $1', (codec, shape) => {
+    const endOfDay = '24:00:00';
+    const texts = textsOf(shape).filter((text) => !text.startsWith(endOfDay));
     const full = texts.map((text) => fullReading({ shape, ownerId: codec.id }, text));
+    expect(full.filter((read) => typeof read === 'string').length).toBeGreaterThan(300);
     expect(texts.map((text) => outcome(() => codec.fromWireSync(text, {})))).toEqual(full);
   });
 
-  it.each([
-    [pgTimestamptzDateDescriptor.factory({})(CONTEXT), timestamptz, ''],
-    [pgTimestampDateDescriptor.factory({})(CONTEXT), timestamp, 'Z'],
-  ] as const)('for the Date codec of $1.shape text', (codec, options, utc) => {
+  it.each(['timestamptz', 'timestamp'] as const)('as the Date of a %s', (type) => {
+    const { codec, options, utc, refusal } = TYPES[type];
     const texts = textsOf(options.shape);
-    const full = texts.map((text) => {
+    const full = texts.map((text): Outcome => {
+      if (!START_OF_AN_ISO_DATE.test(text)) {
+        return { code: 'RUNTIME.DATE_STYLE_NOT_ISO', message: expect.any(String) };
+      }
       const stored = fullReading(options, text);
-      return stored.includes('Error') ? 'refused' : new Date(`${stored}${utc}`).toISOString();
+      return typeof stored === 'string'
+        ? new Date(`${stored}${utc}`).toISOString()
+        : { code: 'RangeError', message: refusal };
     });
-    const read = texts.map((text) => {
-      const date = outcome(() => codec.fromWireSync(text, {}).toISOString());
-      return date.includes('Error') ? 'refused' : date;
-    });
-    expect(read).toEqual(full);
+    expect(full.filter((read) => typeof read === 'string').length).toBeGreaterThan(300);
+    expect(texts.map((text) => outcome(() => codec.fromWireSync(text, {}).toISOString()))).toEqual(
+      full,
+    );
   });
+});
+
+describe('ordinaryDate', () => {
+  it.each([
+    ['instant', '2024-02-28 12:34:56+00', '2024-02-28T12:34:56.000Z'],
+    ['instant', '2024-12-31 23:59:59.123456+00', '2024-12-31T23:59:59.123Z'],
+    ['instant', '2024-01-01T00:30:00.5+01:00', '2023-12-31T23:30:00.500Z'],
+    ['instant', '2024-12-31 20:30:00-03:30', '2025-01-01T00:00:00.000Z'],
+    ['dateTime', '2024-04-30 12:34:56.05', '2024-04-30T12:34:56.050Z'],
+  ] as const)('reads the %s %s without the full reading', (shape, text, iso) => {
+    expect(ordinaryDate(shape, text)?.toISOString()).toBe(iso);
+  });
+
+  it.each([
+    ['instant', '2024-02-29 12:34:56+00'],
+    ['instant', '2023-02-30 12:34:56+00'],
+    ['instant', '2024-04-31 12:34:56+00'],
+    ['instant', '2024-01-01 24:00:00+00'],
+    ['instant', '2024-01-01 12:34:56'],
+    ['instant', '2024-01-01 12:34:56+24'],
+    ['instant', '2024-01-01 12:34:56+00:00:30'],
+    ['instant', '2024-01-01 12:34:56+00 BC'],
+    ['dateTime', '2024-01-01 12:34:56+00'],
+    ['dateTime', '2024-01-01 12:34:56.1234567'],
+    ['dateTime', 'infinity'],
+    ['dateTime', null],
+    ['dateTime', ['2024-01-01 12:34:56']],
+  ] as const)('leaves the %s %o to the full reading', (shape, wire) => {
+    expect(ordinaryDate(shape, wire)).toBeUndefined();
+  });
+});
+
+it('every type of a shape holds the first and the last value that the quick reading takes', () => {
+  expect([
+    pgDateStoredText('0000-01-01'),
+    pgDateStoredText('9999-12-31'),
+    pgTimeStoredText('00:00:00'),
+    pgTimeStoredText('23:59:59.999999'),
+    pgTimestampStoredText('0000-01-01T00:00:00'),
+    pgTimestampStoredText('9999-12-31T23:59:59.999999'),
+    pgTimestamptzStoredText('0000-01-01T00:00:00+23:59'),
+    pgTimestamptzStoredText('9999-12-31T23:59:59.999999-23:59'),
+  ]).toEqual([
+    '0000-01-01',
+    '9999-12-31',
+    '00:00:00',
+    '23:59:59.999999',
+    '0000-01-01T00:00:00',
+    '9999-12-31T23:59:59.999999',
+    '-000001-12-31T00:01:00Z',
+    '+010000-01-01T23:58:59.999999Z',
+  ]);
 });

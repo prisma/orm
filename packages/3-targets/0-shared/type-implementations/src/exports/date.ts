@@ -8,4 +8,3 @@ export {
   withoutZerosBelowAMillisecond,
   withThreeFractionDigits,
 } from '../date';
-export { type OrdinaryShape, ordinaryDateTimeText, ordinaryInstant } from '../ordinary-date-time';
