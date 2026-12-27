@@ -73,20 +73,19 @@ The conversions move text and don't judge it. What they find wrong on the way is
 - `MIGRATION.SNAPSHOT_MISSING` advises `db update` to fill the migration graph, which adds no migration to it.
 - `planThenApply` in the CLI tells the reader to review renames and data steps only after the action that applies the migration.
 - `MIGRATION.NOTHING_TO_CREATE` has its advice only in `why`.
+- `db verify` says that running it again removes the record of an unused extension. The next `db update` does that.
 - The CLI advises running `migration.ts` without the condition when `createdAt` is a string (`migrationTsKeepsItsHash`), although an edited `createdAt` or `migration.ts` gives another hash. The three `MIGRATION.CHECK_*` entries of the error reference that repeat this advice change with it.
 
 ## After slice 7
 
 - [ ] Manual check of the built CLI, a `migration.ts` run and the editor.
 - [ ] Delete `projects/delete-error-fix/` with the script, in a small pull request of its own after the manual check.
-- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3, and for the SQL errors that say "emit the contract again" without naming the command. The same ticket names errors that raise a new error from a caught one and leave its advice only on the `cause`, such as `wrapEncodeFailure` in the MongoDB adapter.
+- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3, and for the SQL errors that say "emit the contract again" without naming the command. It also names the upgrade addresses that `signAsTheUpgradeGuideSaysAdvice` holds in labels. The same ticket names errors that raise a new error from a caught one and leave its advice only on the `cause`, such as `wrapEncodeFailure` in the MongoDB adapter.
 - [ ] After the release, check that the hosted error reference describes `nextActions` and not `fix`, and close TML-4613 and TML-4069.
 
 ## Status
 
 | Slice | State |
 | --- | --- |
-| 1 | done |
-| 2 | in progress |
-| 3 to 5 | in progress |
+| 1 to 5, with 3b | done |
 | 6, 7 | not started |
