@@ -63,7 +63,7 @@ The user is filing a GitHub issue. Is it a bug or a feature request?
 **Bug** if any of:
 
 - A documented CLI command exited with the wrong code.
-- The `fix` field of an error envelope was misleading or wrong.
+- The advice of an error (its `nextActions`, or its `fix` when it has none) was misleading or wrong.
 - A published TypeScript signature doesn't match runtime behaviour.
 - The planner refused a migration that should have been valid (or accepted one that shouldn't have been).
 - The contract emit produced an artifact that doesn't load at runtime.

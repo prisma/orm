@@ -369,7 +369,7 @@ A vector index (`hnsw` or `ivfflat`) names an operator class, which an index col
 
 Never write `@@index([embedding], type: "hnsw")`: it passes the build and the migration fails. The operator class picks the distance the index serves: `vector_cosine_ops`, `vector_l2_ops`, `vector_ip_ops`, `vector_l1_ops` (`hnsw` only). Use `name:`, not `map:`. Read the `Indexes` section of `node_modules/@prisma/orm-extension-pgvector/README.md` for options, half precision and adopting an existing index, and its `Prisma 7 projects` section for an `Unsupported("vector(...)")` column.
 
-If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. The envelope's `fix` text says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
+If you reference `pgvector.*` without registering the descriptor in the config, emit fails with `CONFIG.MISSING_EXTENSION_PACKS` and `meta.missingExtensionPacks: ['pgvector']`. Its next action says *"Add the missing extension descriptors to `extensions` in prisma.config.ts"* — that field name matches `ormConfig`.
 
 For canonical worked examples covering single and multi-extension setups, read `examples/prisma-8-demo/prisma.config.ts`, `examples/multi-extension-monorepo/app/prisma.config.ts` and `examples/prisma-8-postgis-demo/prisma.config.ts`.
 

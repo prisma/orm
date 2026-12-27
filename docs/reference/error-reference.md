@@ -2,7 +2,19 @@
 
 Every user-facing Prisma 8 error is a structured envelope identified by a dotted `NAMESPACE.SUBCODE` code (see [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) and [Error Handling](../Error%20Handling.md)). This page lists every published code. It is the canonical source for the hosted reference at `https://www.prisma.io/docs/orm/reference/error-reference` (each code has the address `<base>/<CODE>`, which the docs site redirects to the code's `#<CODE>` anchor), and CI verifies completeness on every PR: `pnpm check:error-reference` fails if any code in production source is missing from this page.
 
-Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `fix`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
+Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `nextActions`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
+
+`nextActions` lists what to do about the error, in order. A label can name a condition or start with "Or", and then only the actions that fit apply. Each action has a `label`, and a `kind` that says how to carry it out:
+
+| `kind` | What to do |
+| --- | --- |
+| `run-command` | Run `command`, or each of `commands` in order. `<angle brackets>` mark a value that only you know. On an error that your code catches, `{bin}` in a label or command stands for the name of the command-line tool, `prisma`. |
+| `open-url` | Read the page at `url`. |
+| `edit-file` | Change the file that the label names. |
+| `user-choice` | Do what the label says, or decide between what it offers. |
+| `done` | Nothing more. |
+
+An action can also have a `reason`. An error without `nextActions` can still have its advice as text in `fix`, so read `nextActions` first and `fix` when there are none. The command line and its `--json` output always show next actions, also for such an error. Where an entry below speaks of the fix text, it means the advice of the error, in whichever of the two it stands.
 
 This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
