@@ -297,6 +297,17 @@ export interface ActivityRoute {
   readonly runtimeWork: boolean;
 }
 
+/** The member of a route that this file makes, with the route's own `query`. Only our own code handles the rows of such a route, so they may come under other names than their columns. A route by somebody else lacks it, and one made from ours has another `query`: its author may drop options that they don't know, or read and keep rows by column. */
+const ownRouteQuery = Symbol('ownRouteQuery');
+
+interface OwnRoute extends ActivityRoute {
+  readonly [ownRouteQuery]?: ActivityRoute['query'];
+}
+
+function isOwnRoute(route: OwnRoute): boolean {
+  return route[ownRouteQuery] === route.query;
+}
+
 function isExecutionPlan(plan: SqlExecutionPlan | SqlQueryPlan): plan is SqlExecutionPlan {
   return 'sql' in plan;
 }
@@ -666,13 +677,18 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     scope: ActivityRoute['scope'],
     parent: () => ActivityParent | undefined,
     options: Pick<ActivityRoute, 'transaction' | 'runtimeWork'>,
-  ): ActivityRoute {
+  ): OwnRoute {
+    const query = <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
+      this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope });
+    const { ea_queryAgainstQueryable } = SqlRuntimeBase.prototype;
     return {
       scope,
       parent,
       ...options,
-      query: <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
-        this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope }),
+      query,
+      ...(this.ea_queryAgainstQueryable === ea_queryAgainstQueryable
+        ? { [ownRouteQuery]: query }
+        : {}),
       execute: (plan, executeOptions) =>
         this.ea_executeStatisticsAgainstQueryable(plan, queryable, { ...executeOptions, scope }),
       preparedQuery: <Params, Row>(
@@ -859,14 +875,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     const handle = blindCast<
       Writable<
         ActivityHandle<K> &
-          OwnQueryTarget &
+          Partial<OwnQueryTarget> &
           PreparedStatementQueryTarget &
           PreparedStatementExecuteTarget
       >,
-      'the four members it lacks are assigned next'
+      'the members it lacks are assigned next'
     >(members);
     handle[activitySource] = { startActivity, planContentHash };
-    handle[ownQuery] = members.query;
+    if (isOwnRoute(route)) handle[ownQuery] = members.query;
     handle[preparedStatementQuery] = queryPrepared;
     handle[preparedStatementExecute] = executePrepared;
     return handle;
