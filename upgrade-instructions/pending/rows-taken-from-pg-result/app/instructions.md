@@ -6,10 +6,9 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\bClient\\.prototype\\.query\\b"
-        - "\\b[cC]lient\\.query\\s*=(?![=>])"
+        - "[cC]lient(?:\\.prototype)?\\.query\\s*=(?![=>])"
         - "spyOn\\([^)]*['\"]query['\"]"
-        - "Object\\.assign\\(\\s*\\w*[cC]lient\\s*,\\s*\\{[^}]*\\bquery\\b"
+        - "(?<![\\s\\S])(?=[\\s\\S]*['\"]pg(?:-pool)?['\"])[\\s\\S]*(?:\\.query\\s*=(?![=>])|\\bquery\\s*:\\s*(?:async\\b|function\\b|\\(|\\w+\\s*=>|(?:vi|jest|mock)\\.fn\\b))"
 ---
 
 ## `rows-taken-from-pg-result`
@@ -47,6 +46,8 @@ return cache.get(key);
 cache.set(key, { ...result });
 return { ...cache.get(key) };
 ```
+
+  If the cache holds the promise of a result, copy the result when the promise settles, before Prisma gets it: `cache.set(key, query(config).then((result) => ({ ...result })))`, and answer with `{ ...(await cache.get(key)) }`.
 
 - **A stand-in for a `pg` client in a test** that gives the same object for every statement, such as `mockResolvedValue({ rows: [user] })`. Make a new object each time: `mockImplementation(async () => ({ rows: [user] }))`.
 

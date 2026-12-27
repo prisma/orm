@@ -194,16 +194,30 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       },
     );
 
-    it('gives the rows of a result that cannot be changed', async () => {
-      const answer = await withWrappedQuery(
-        (query) => async (config) => Object.freeze(await query(config)),
-        (driver) => all(driver, request),
-      );
+    it.each([
+      [
+        'queryAll()',
+        (driver: SqlQueryable) => all(driver, request),
+        { columns: ['id'], rows: [['7']] },
+      ],
+      [
+        'query()',
+        (driver: SqlQueryable) => queryRows(driver, request.sql, request.params),
+        [{ id: '7' }],
+      ],
+      ['execute()', (driver: SqlQueryable) => driver.execute(request), { affectedRows: 1 }],
+    ])('answers %s from a result that cannot be changed', async (_name, read, answer) => {
+      const freeze =
+        (query: (config: unknown) => Promise<pg.QueryResult>) => async (config: unknown) =>
+          Object.freeze(await query(config));
 
-      expect(answer).toEqual({ columns: ['id'], rows: [['7']] });
+      expect(await withWrappedQuery<unknown>(freeze, read)).toEqual(answer);
     });
 
-    it('refuses a result object that it was given before', async () => {
+    it.each([
+      ['queryAll()', (driver: SqlQueryable) => all(driver, request)],
+      ['query()', (driver: SqlQueryable) => queryRows(driver, request.sql, request.params)],
+    ])('refuses in %s a result object that it was given before', async (_name, read) => {
       const results = new Map<string, Promise<pg.QueryResult>>();
 
       await withWrappedQuery(
@@ -214,8 +228,8 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           return result;
         },
         async (driver) => {
-          expect(await all(driver, request)).toEqual({ columns: ['id'], rows: [['7']] });
-          await expect(all(driver, request)).rejects.toThrow(
+          expect(await read(driver)).not.toEqual([]);
+          await expect(read(driver)).rejects.toThrow(
             'answered with a result object that it had given before',
           );
         },
