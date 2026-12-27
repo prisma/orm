@@ -1,3 +1,4 @@
+import type { PrismaCollectionOperations } from '@internal/family-mongo/control-adapter';
 import {
   type DatabasePolicies,
   DEFAULT_DATABASE_POLICIES,
@@ -105,6 +106,47 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(why).toContain('operations that already ran are skipped');
     expect(why).not.toContain('an operation with no check');
   });
+
+  it.each([
+    { database: 'with a signature', written: [EMPTY_CONTRACT_HASH] },
+    { database: 'without a signature', written: [] },
+  ])(
+    'records nothing when the first migration waits for an index build that fails, on a database $database',
+    async ({ written: before }) => {
+      const duplicate = Object.assign(new Error('E11000 duplicate key'), {
+        name: 'MongoServerError',
+        code: 11000,
+      });
+      const { harness, written } = harnessWithSignature(duplicate);
+      written.push(...before);
+      const ledger: string[] = [];
+      Object.assign(harness.deps.prismaCollectionOps, {
+        writeLedgerEntries: async (
+          ...[, , entries]: Parameters<PrismaCollectionOperations['writeLedgerEntries']>
+        ) => {
+          ledger.push(...entries.map(({ migrationName }) => migrationName));
+        },
+      });
+      harness.inspectionExecutor.indexes = [{ name: 'n_1', key: { n: 1 }, unique: true }];
+
+      const result = await runMigrations(harness, [
+        [createIndex('users', [{ field: 'n', direction: 1 }], { unique: true })],
+        [unchecked('second')],
+      ]);
+
+      expect({
+        message: result.assertNotOk().message,
+        ddl: harness.ddlCalls,
+        ledger,
+        written,
+      }).toEqual({
+        message: expect.stringContaining('the unique index n_1 cannot be built'),
+        ddl: ['ddl:createIndex:users'],
+        ledger: [],
+        written: before,
+      });
+    },
+  );
 
   it('reports an error it does not recognise as a failure that names the recorded migrations', async () => {
     const { harness } = harnessWithSignature();

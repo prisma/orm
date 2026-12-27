@@ -119,15 +119,10 @@ describe('a run killed while MongoDB builds an index', {
       const signedOrWaiting = new Promise<void>((resolve) => {
         endWait = resolve;
       });
-      let inspections = 0;
-      const second = run(client, ({ inspectionExecutor, prismaCollectionOps }) => ({
-        inspectionExecutor: {
-          listCollections: (command) => inspectionExecutor.listCollections(command),
-          listIndexes: (command) => {
-            inspections += 1;
-            if (inspections > 1) endWait();
-            return inspectionExecutor.listIndexes(command);
-          },
+      const second = run(client, ({ executeDdl, prismaCollectionOps }) => ({
+        executeDdl: (command) => {
+          endWait();
+          return executeDdl(command);
         },
         prismaCollectionOps: {
           ...prismaCollectionOps,
@@ -147,8 +142,7 @@ describe('a run killed while MongoDB builds an index', {
     }
   }, timeouts.spinUpMongoMemoryServer);
 
-  // TML-4483: the runner takes an index that MongoDB is still building as done. Its fix makes this pass.
-  it.fails('is not recorded by the next run while the build goes on', () => {
-    expect(signedWhileBuilding).not.toBe(true);
+  it('is recorded by the next run only after the build', () => {
+    expect(signedWhileBuilding).toBe(false);
   });
 });

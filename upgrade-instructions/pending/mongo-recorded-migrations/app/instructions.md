@@ -15,9 +15,9 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 
 **Before `prisma db migrate` runs on any database, with 8.0.1 or a later release, ask the user** for each database: has a `prisma db migrate` of 8.0.1 ever stopped on it?
 
-- **No:** there is nothing to do.
+- **No:** there is nothing to do here. Still check the database as `mongo-missing-indexes` in this upgrade says: two deploys at the same time can leave out an index without any stop.
 - **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on it, and correct it as below. Running it again can delete documents, and no message says so.
-- **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
+- **Yes, but a later run finished:** the database's signature needs no correction. But an index may be missing: check the database as `mongo-missing-indexes` in this upgrade says. And that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
 
 The new release stops by itself, with an error that starts with `Nothing was dropped:`, when a rename has already run and `b` is missing, or looks as if MongoDB made it for a write since: without a validator or an index, while `a` has a validator. Ask anyway, because it goes on and deletes the documents when `b` has got a validator or an index since, when `b` exists again and `a` has no validator, as with a contract read from a Prisma 6 schema, when a pending migration makes `b` before the rename, for which adding an index to it is enough, or when a later migration has created `a` anew instead of renaming `b` to it. 8.0.1 never stops by itself.
 
@@ -44,19 +44,33 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    | --- | --- | --- |
    | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. |
    | are in `a`, and `b` exists too, with only a few, recent documents | Something has made `b` again since: a write of the old version of the application, or a pending migration. | If a pending migration names `b` after the rename, stop and ask the user. Otherwise ask which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
-   | were copied from `a` into `b` by an applied migration or a script, and `b` holds about as many as `a` | `b` is a copy made on purpose, and the rename hasn't run. Nothing is lost. | Keep `b`. **Before any `prisma db migrate` runs again,** bring into `b` what changed in `a` since the copy, because the run can drop `a` without stopping, for example when `b` has an index. The application must not write to `a` from then on. Compare the two: new documents, changes and deletions. The number of documents doesn't show them. A document that is only in `b` was deleted from `a`, or written to `b` itself. If you can't tell which, or what is newer, stop and ask the user. Then correct the signature with steps 3 to 6, because each run repeats finished migrations until then. If the new release stops with `Nothing was dropped:` after that, rename `a` to an unused name. But if a pending migration reads or changes `a` before the drop, leave `a` where it is, and follow `MIGRATION.PRECHECK_FAILED` in the error reference. |
+   | were copied from `a` into `b` by an applied migration or a script, and `b` holds about as many as `a` | `b` is a copy made on purpose, and the rename hasn't run. Nothing is lost. | Keep `b`. **Before any `prisma db migrate` runs again,** bring into `b` what changed in `a` since the copy, because the run can drop `a` without stopping, for example when `b` has an index. The application must not write to `a` from then on. Compare the two: new documents, changes and deletions. The number of documents doesn't show them. A document that is only in `b` was deleted from `a`, or written to `b` itself. If you can't tell which, or what is newer, stop and ask the user. Then correct the signature with steps 3 to 7, because each run repeats finished migrations until then. If the new release stops with `Nothing was dropped:` after that, rename `a` to an unused name. But if a pending migration reads or changes `a` before the drop, leave `a` where it is, and follow `MIGRATION.PRECHECK_FAILED` in the error reference. |
    | are still in `b` | The rename hasn't run. Nothing is lost. | If `a` exists although the migration that drops it has finished, rename it to an unused name, because the rename needs the name. Then go on. |
    | are in neither | A second run has dropped them. | Rename `a` and `b`, if they exist, to unused names. Have `b` restored from a backup made before the rename. Ask the user which newer documents of the two to copy into it. What stopped the migration, such as a duplicate, is then back too. |
 
    Don't leave `a` and `b` both there after the rename ran: `prisma db migrate` doesn't always stop then, and can drop `a`. Documents that you copy or restore lack what the finished migrations changed in them, and no run makes those changes again, so make them by hand.
 
-   Restoring the whole database instead loses every write since the backup. Take a backup from before the first run that stopped, because only there does the signature fit the data. Then go on at step 7.
-3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 7.
+   Restoring the whole database instead loses every write since the backup. Take a backup from before the first run that stopped, because only there does the signature fit the data. Then go on at step 8.
+3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 8.
 4. **Collect three values:**
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
    - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
    - `invariants`: every entry of `providedInvariants` in the `migration.json` of each pending migration before the one that stopped. Often there are none.
-5. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database, look at the present signature:
+5. **Check the indexes of the finished migrations.** 8.0.1 took an index as finished while MongoDB was still building it. If that build failed later, MongoDB removed the index, and once the migration is recorded no run creates it again. So look at each collection for which a migration before the one that stopped has a `createIndex` in its `ops.json`, under the name it has now if a later operation renamed it. In `mongosh`, for a collection `users`:
+
+   ```js
+   db.users
+     .aggregate([{ $collStats: { storageStats: {} } }])
+     .toArray()
+     .map(({ shard, storageStats }) => ({
+       shard,
+       building: storageStats.indexBuilds,
+       finished: Object.keys(storageStats.indexSizes).filter((name) => !storageStats.indexBuilds.includes(name)),
+     }));
+   ```
+
+   While `building` names an index, wait and run it again. Then `finished` has to list every index these migrations create and no later operation drops, on a sharded cluster in the answer of each shard. If one is missing, its build failed, for a unique index usually because documents hold the same value. Ask the user how to repair the documents, and create the index with the name, keys and options in the `ops.json`, such as `db.users.createIndex({ email: 1 }, { name: 'email_1', unique: true })`. Use the collection's present name there too. If `db.users` doesn't exist, the command above fails: find out what the collection is called now, and create no index under the old name, because MongoDB would make a new, empty collection for it.
+6. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database, look at the present signature:
 
    ```js
    db.prisma_signatures.findOne({ _id: 'app' });
@@ -92,12 +106,14 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    });
    ```
 
-6. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. Every one of your list has to be there, and it can hold others from earlier migrations, which stay. If one is missing, add it before you go on.
-7. **Finish the migration that stopped.** Two kinds of operation in it run again although they had finished, so look for them first:
+7. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. Every one of your list has to be there, and it can hold others from earlier migrations, which stay. If one is missing, add it before you go on.
+8. **Finish the migration that stopped.** First check the indexes of all recorded migrations, as `mongo-missing-indexes` in this upgrade says for a pending migration, counting those you recorded in step 6 as applied. Create a missing index under the name the collection has now, as in step 5, not under the one in the `ops.json`: a new, empty collection under the old name would let the next run drop the documents. Two kinds of operation in the migration that stopped run again although they had finished, so look for them next:
    - **`dropCollection`,** when the same migration uses the name again. If the migration also fills `b` from `a`, as a copy with `$out` does, that copy runs again too, and from a missing `a` it empties `b`: before anything else, give it a `check` that finds the documents of `a` missing in `b`, and run its `migration.ts` with `node`. If it drops `a` and has already renamed `b` to `a`, rename the collection back, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If it has made further renames since, such as `c` to `b`, undo those first, the last one first. If it has created `a` anew, stop and ask the user: running it deletes what is in `a`.
    - **A data transform without a `check`.** If running it twice would change the data twice, or overwrite newer values, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`. If nothing in a document shows whether the transform has changed it, as after `$inc` on a field that was there before, stop and ask the user.
 
-   Then fix what stopped it: the documents the output names, or the migration itself. After `MIGRATION.SCHEMA_VERIFY_FAILED`, its operations don't lead to the contract it ends at: change them in its `migration.ts`, so that they make what the output lists as missing or different, and run the file with `node`. Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran, such as a rename, are skipped. At the end, count the documents: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
+   Before you run `prisma db migrate`, settle the collations of indexes, if one of these entries of this upgrade applies to the project: `mongo-text-and-2d-index-collation`, `mongo-equal-indexes-by-collation` or `mongo-default-collation-indexes`. Where they tell you to run `db migrate` on this database, that is the run at the end of this step. Don't change a `migration.ts` to fit an index made by hand.
+
+   Then fix whatever else stopped it: the documents the output names, or the migration itself. After `MIGRATION.SCHEMA_VERIFY_FAILED` for another reason than such an index, its operations don't lead to the contract it ends at: change them in its `migration.ts`, so that they make what the output lists as missing or different, and run the file with `node`. Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran, such as a rename, are skipped. At the end, count the documents: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
 
 The collections you renamed to unused names stay, and `prisma db verify` lists them. When the user has checked the documents and no longer needs them, drop them. Until then, don't run `prisma db update` on this database: no contract has these collections, so it drops them, and under the policy `data-loss-permitted` without a question.
 

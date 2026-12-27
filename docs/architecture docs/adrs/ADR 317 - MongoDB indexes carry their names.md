@@ -115,7 +115,7 @@ The rewritten forms are used for pairing only. Each create is built from the con
 
 ## The operations
 
-`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options.
+`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options. When the second precheck finds the index under another name, the failure names it. If the contract has the same index under that name, and no later operation of the run creates it, only the call is wrong: the failure says to correct it in the `migration.ts`, or, in an extension's migration, that only a new version of the extension can. Otherwise it says to drop the index, so that the run creates it under the new name, or how to keep it: write that name in the schema. The name is part of the storage hash, so an application migration that stopped there cannot keep the contract it ends at: it and the later ones are planned again as one migration, which replaces them. An extension's migration cannot be changed that way, so there the failure says only to drop the index.
 
 `dropIndex(collection, keys, options)` drops the index named `options.name`. `options` lists every option the index has. Its precheck requires an index with that name, those keys and exactly those options. Of a collation, both operations compare the fields that are written, and read a missing one as [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#checks) describes. Its postcheck requires that no index with that name is left.
 
@@ -126,6 +126,8 @@ Both factories accept a call without a name. Then the index is named after its k
 ## `db verify`
 
 `db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`.
+
+An index under the contract's name that MongoDB is still building is a failure too, because the build can still fail. So is one that some shards of a sharded cluster lack, for example because its build failed only there. Either failure carries both nodes and an explanation that says so. [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built) describes how both are recognised.
 
 ## Consequences
 
@@ -140,7 +142,7 @@ Both factories accept a call without a name. Then the index is named after its k
   index({ email: 1 }, { name: 'exact', collation: { locale: 'en' } }) // write strength: 3 too
   ```
 
-  MongoDB gives the second one strength 3, so it holds both. But the check before `createIndex` compares only the written `locale`. When `any_case` exists, the check finds it and stops the create of `exact` with `MIGRATION.PRECHECK_FAILED`. When one plan creates both, that depends on their names, because a contract lists indexes by name. With `strength: 3` written, both are always created.
+  MongoDB gives the second one strength 3, so it holds both. But the check before `createIndex` compares only the written `locale`. When `any_case` exists, the check finds it and stops the create of `exact` with `MIGRATION.PRECHECK_FAILED`, which names the field to write. When one plan creates both, that depends on their names, because a contract lists indexes by name. With `strength: 3` written, both are always created.
 - A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because contract signatures, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
 
 ## Alternatives considered

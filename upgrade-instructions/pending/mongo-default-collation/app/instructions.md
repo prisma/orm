@@ -54,7 +54,7 @@ Then run `contract emit`. Before you run `db update` or `db migrate`, follow [th
 
 **Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
 
-**With migrations,** first run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
+**With migrations,** first follow `mongo-recorded-migrations` in this upgrade for every database on which a `db migrate` of 8.0.1 or a release candidate stopped and none has finished since. Follow it only up to its last `db migrate`, which comes after the indexes of this note are settled. Then run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
 
 - **Pending in every database,** because MongoDB refuses the index. Replace that migration, and all migrations after it, which cannot have applied either. First copy any code you wrote in the `migration.ts` of each. A migration that stopped at the index may already have run the operations before it, although it is still pending. So check in every database whether your code's data changes were made. Code that is not safe to run again there needs a check that skips it, or has to stay out. Run `migration plan --from <value>` with the value of `from` in the `migration.json` of the migration that creates the index, or with `@empty` if that is `null`. It writes one migration for all their changes. Only then delete the folders of the old ones. Put your code back into the new one. Then run that file with `node migrations/app/<folder>/migration.ts`, because `db migrate` applies the `ops.json` beside it, which only that run writes. Changing only the collation in the old `migration.ts` is not enough, because that migration still leads to the old contract.
 - **Applied in at least one,** because somebody created the index there by hand. Do not delete a migration. Run `migration plan` and then `db migrate`. Where that stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand in that database and run `db migrate` again. A new database still cannot run the old migration, as before the upgrade.
@@ -153,8 +153,21 @@ If Prisma does not manage the collection (its control policy is not `managed`), 
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
 2. Run `contract emit`.
 3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
-4. With migrations, run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
+4. With migrations, first run `migration status --db <url>` for every database. If the migration that creates the index is pending in a database where the index is `simple`, go on with [the next section](#the-migration-that-creates-the-index-is-still-pending). Otherwise run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
 5. Run `db migrate` on each database. Where it stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand, for example `db.people.dropIndex('email_1')`, and run `db migrate` again at once: it creates the index. Do not drop the index where `db migrate` does not stop at it, because then nothing creates it again.
+
+### The migration that creates the index is still pending
+
+8.0.1 stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index without a collation in such a collection. If somebody then replaced the index by hand with a `simple` one of the same name, the migration is still pending, and `db migrate` now stops with `MIGRATION.PRECHECK_FAILED` at its `createIndex`, because an index of that name exists.
+
+Do not simply drop the index and run `db migrate` again. That builds the index with the collection's collation first. If it is unique and the collection holds both `A@x.com` and `a@x.com`, the build fails, and the collection is left without the index.
+
+To keep `simple`, name the collation and run `contract emit`, as steps 1 and 2 above say. Then:
+
+- **The migration is pending in every database.** Replace it, and all migrations after it, as the case "Pending in every database" under [`mongo-text-and-2d-index-collation`](#mongo-text-and-2d-index-collation) describes. The new migration creates the index as `simple`. Run `db migrate` on each database: it leaves an index alone that already is `simple`.
+- **It is applied in at least one.** Do not delete it. Run `migration plan`. Then do this in each database where the migration is pending and the index is `simple`:
+  1. Look for equal values under the collection's collation, with the query of [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index). `db migrate` has to build the index with that collation once, before the new migration replaces it. The owner of the application has to resolve equal values first, also those that the `simple` index allows.
+  2. Only then drop the index by hand and run `db migrate` at once.
 
 ### Use the collection's collation, if the owner wants it
 
@@ -186,4 +199,4 @@ With migrations, an old migration that creates this index now stops with `MIGRAT
 
 ### A run that stopped before the upgrade
 
-A command that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in a collection with a default collation needs no change. When the indexes above are settled, run it again: the check now accepts the index, and the run goes on from there.
+A command that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in a collection with a default collation needs no change to the migration or the contract. If it was a `db migrate`, first follow `mongo-recorded-migrations` in this upgrade up to its last `db migrate`, because running the command again before that can delete documents. Then settle the indexes above. Run the command again last: the check now accepts the index that the command created, and the run goes on from there. If somebody has replaced that index with a `simple` one since, see [The migration that creates the index is still pending](#the-migration-that-creates-the-index-is-still-pending).

@@ -12,7 +12,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks).
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically. There are two exceptions, both because of how MongoDB lists indexes: [how it reports their collation](#checks), and that it [lists an index before it is finished](#an-index-that-is-still-being-built).
 
 Here is what the operation looks like:
 
@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation; only a check on `listIndexes` gets [a reading of its own](#checks). It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. When an operation's postchecks already hold before the loop starts, the operation ran earlier, and the runner skips it. The two exceptions fit around this loop. Wherever the runner evaluates a check on `listIndexes`, it reads the collation of an index [by what it means](#checks). And before it skips an operation, it sends the `createIndex` steps again whose index is in the list of indexes, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
 
 ## Decision
 
@@ -158,6 +158,47 @@ It passes when nothing matches. When a document matches, the runner counts them 
 `createCollection` has a precheck that the collection does not exist and a postcheck that it exists with the options the call sets: the whole validator, so one that adds a predicate to the `$jsonSchema` is not taken as created, validation level and action, cap, size and maximum, and the fields the call gives of its time-series spec, collation, clustered index and change stream images, since MongoDB completes those with defaults. The entry's `type` must be `collection`, or `timeseries` for a time-series create, so a view of that name is not taken as created. An option the call does not set, or sets to a default MongoDB does not report (`capped: false`, the `simple` collation, change stream images turned off, an empty validator), must be absent, and so must the options a create never sets, such as `viewOn` and `expireAfterSeconds`. Values MongoDB rewrites are compared as it reports them: a `max` of zero or less as its own limit, and a fractional `size` as the whole number. That rule lives in the MongoDB family (`reported-collection-options.ts`), and the schema verifier reads the contract's options through it too. When the precheck stops a create, the failure says to drop the collection if it holds nothing to keep, or to give it the create's options so the creation is skipped. The runner reads the postcheck first, so a re-run after a later operation stops skips the creation it made, while a collection made another way, such as one with no validator, still stops at the precheck instead of being taken as created. The postcheck compares the collection's current options, not a record that the create ran, so a migration that changes those options after creating the collection cannot skip the create on a re-run. Planned migrations never do this; a hand-written `migration.ts` should give the final options in the `createCollection` call.
 
 Each operation of a migration is self-contained: its precheck, execute and postcheck are about that operation only. The document check belongs to the operation that adds or changes the validator, and no other operation carries it. It runs after the plan's rewrites, so it checks the documents those rewrites produced. A migration that stops at it leaves its earlier operations applied, as any MongoDB migration that stops part way does: an index drop stays dropped, and documents a rewrite changed stay changed, so they may fail their updates under the validator still in place until the migration finishes. Their postchecks let a re-run skip them, and the re-run finishes the migration once the documents fit. To apply a validator over documents that do not fit, under `db migrate`, set `checkDocuments: false` on its validator change in `migration.ts`.
+
+### An index that is still being built
+
+Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would record the migration as finished, with an index that may never exist. In a hand-written migration that creates the new index before it drops the one it replaces, the next run would also drop the old index, and the collection could end up with neither. (Planned migrations drop first.)
+
+So `createIndex` steps are an exception to the runner's generic loop:
+
+1. The runner evaluates an operation's postchecks, with the collation of an index read as [Checks](#checks) describes. When they do not hold, the loop runs as usual.
+2. When they hold, the runner looks at `listIndexes` for each `createIndex` step of the operation. If the index is in the list, whether or not a postcheck names it, the runner sends the step again, and no other step. An index that is not in the list is left alone, because an operation can create an index and drop it again, and that one must not come back. The runner looks for the index by its name, which is unique in a collection. In the grounding example, `email_1` is in the list, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
+3. Then it evaluates the postchecks of an operation with a `createIndex` step once more. When they still hold, it skips the operation, as it skips every operation whose postchecks hold. When they do not, an index is gone, because its build failed or somebody dropped it, and the loop runs as usual. So the migration is recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)) only after the wait.
+
+The postcheck of a hand-written operation should name every index that the operation keeps. Suppose an operation creates two indexes, its postcheck names only the first, and the build of the second has failed. The runner cannot tell the second one from an index that the operation dropped again, so it skips the operation without it. Only the schema check at the end of the run notices that it is missing.
+
+A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
+
+- **The index is finished.** The command changes nothing.
+- **The index is still being built.** The command waits for that build, on a sharded cluster for the build on every shard, and succeeds with it. If the build fails, the server tries it a second time for the caller that waits. If that fails too, the run stops with the error, as a first run would. The user repairs the data and runs the command again.
+- **The server refuses the command.** The user may lack the `createIndex` right (error 13), or the index has other options than the step gives it (85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`). The postcheck does not compare every option: someone who hid `email_1` with `hideIndex` gets error 85. A hand-written postcheck may compare nothing but the name, and then an index of that name with another collation gets error 86. The runner then reads the state of the index from the schema, as the next section describes. When the index is finished, hidden or not, it skips the operation, and the run goes on. Otherwise it stops, before a later operation can drop the old index.
+
+The checks in `ops.json` are unchanged, so migrations written earlier are covered too. The runner does not look first whether a build is running: sending the command both asks and waits. It waits and does not stop with a message, because the user could only wait and run the command again. A waiting run can be killed too: the build goes on.
+
+#### Commands that read the schema
+
+`db verify`, `db sign`, `db schema`, the check after a migration, and the planning of `db init` and `db update` read the whole schema, and create no index while they read. So for each collection with more than the index on `_id`, introspection reads `listIndexes`, then the aggregation stage `$collStats` with `storageStats`. Each shard that holds chunks of the collection answers with `indexBuilds`, the indexes it is building, and `indexSizes`, every index it has, finished or not. An index is finished when every one of them has it and none is building it. Otherwise:
+
+| Answer | In the schema | Example |
+| --- | --- | --- |
+| A shard is building it | `building: true` | The build ended on `s1` and goes on on `s2` |
+| No shard has it | left out, so it is missing | Its build failed after `listIndexes` was read |
+| Some shards lack it, none is building it | `missingOnShards: ['s2']` | A unique index was built on `s1` and failed on `s2`, which has repeated values |
+
+The last state does not pass by itself. Introspection sees it when the shard that answers `listIndexes` through `mongos` has the index. When that shard lacks it, the index is not listed: it is reported as missing if the contract has it, and is not seen at all if the contract does not.
+
+What the commands do with an index that is `building` or has `missingOnShards`:
+
+- **The contract has it.** A schema check reports it and says why, so `db sign` does not sign. `db init` and `db update` plan a `createIndex`. When the index has the contract's name, its postcheck already holds, so the runner sends the step again, which waits for the build or creates the index on the shards that lack it. The general advice for a schema that differs still follows the report. Running `db update` is right, but changing the contract is not. An index under another name is not waited for: `db update` drops it, which ends the build, and creates it under the contract's name, and `db init` refuses that drop.
+- **The contract does not have it.** It is an extra index like any other: a failure only with `--strict`. `db update` drops it from a collection Prisma manages, which ends a build, and `db init` refuses that, as it refuses every drop.
+
+This read needs the `collStats` right. Without it every command that reads the schema stops with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because it cannot know that. `db migrate` asks before it applies any of the user's migrations, on the collection of the signatures only, so a right given for single collections can still fail a later read. The built-in roles `read` and `readWrite` include the right.
+
+**Rejected: `listIndexes` with `includeBuildUUIDs`.** It marks an unfinished index in the list itself and needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
 
 ### DML operations and unified check shape
 
@@ -400,7 +441,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 - **The commands already carry the semantics.** A `CreateIndexCommand` fully describes what to do. Wrapping it in a `CreateIndexOp` duplicates the structure.
 - **Checks become inspectable data.** In the behavioral design, pre/postchecks were runtime logic inside the visitor — invisible in the plan file and untestable in isolation. The data-driven design makes them part of the serialized plan.
-- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch.
+- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch. The two exceptions are about indexes: [the collation MongoDB reports](#checks) and [an index that is still being built](#an-index-that-is-still-being-built).
 - **Adding a new DDL command is cheap.** One new class and one new case in the command executor — not a new operation class, visitor method, union member, and deserializer branch.
 
 ### Purpose-built check vocabulary
