@@ -24,7 +24,8 @@ class ClientRuntime extends SqlRuntimeBase {}
 function setup(options: QueryRowsOptions = {}, middleware: readonly SqlMiddleware[] = []) {
   const { runtimeOptions, plan, trace } = queryRowsSetup(options);
   const runtime = new ClientRuntime({ ...runtimeOptions, middleware, closeRefusal: 'at-once' });
-  return { runtime, plan, trace };
+  const acquireConnection = vi.mocked(runtimeOptions.driver.acquireConnection);
+  return { runtime, plan, trace, acquireConnection };
 }
 
 function sourceOf(target: Parameters<typeof findActivitySource>[0]): ActivitySource {
@@ -131,35 +132,47 @@ describe.each(Object.entries(forms))('%s', (_form, start) => {
     },
   );
 
-  it('refuses everything beneath it once it has ended, before anything reaches the driver', async () => {
-    const { runtime, plan, trace } = context;
-    const statement = await runtime.prepare({}, () => plan);
-    const execution = await runtime.prepare({}, () => affectedCountPlan());
-    const handle = await start(runtime);
-    const unread = handle.query(plan);
-    await handle.end({ outcome: 'succeeded' });
-    trace.length = 0;
+  it.each([
+    ['open', false],
+    ['closing', true],
+  ])(
+    'refuses everything beneath it once it has ended, before it takes a connection, on a runtime that is %s',
+    async (_state, closes) => {
+      const { runtime, plan, trace, acquireConnection } = context;
+      const statement = await runtime.prepare({}, () => plan);
+      const execution = await runtime.prepare({}, () => affectedCountPlan());
+      const handle = await start(runtime);
+      const unread = handle.query(plan);
+      await handle.end({ outcome: 'succeeded' });
+      const other = await start(runtime);
+      const closing = closes ? runtime.close() : undefined;
+      trace.length = 0;
+      acquireConnection.mockClear();
 
-    const refused = [
-      unread.toArray(),
-      handle.query(plan).toArray(),
-      loop(handle.query(plan)),
-      handle.execute(plan),
-      runPreparedQuery(handle, statement, {}, undefined).toArray(),
-      runPreparedExecute(handle, execution, {}),
-      handle.transaction(async () => expect.fail('the transaction has begun')),
-      handle.startActivity(testCall),
-    ];
+      const refused = [
+        unread.toArray(),
+        handle.query(plan).toArray(),
+        loop(handle.query(plan)),
+        handle.execute(plan),
+        runPreparedQuery(handle, statement, {}, undefined).toArray(),
+        runPreparedExecute(handle, execution, {}),
+        handle.transaction(async () => expect.fail('the transaction has begun')),
+        handle.startActivity(testCall),
+      ];
 
-    for (const work of refused) {
-      expect(await errorOf(work)).toEqual({
-        code: 'RUNTIME.ACTIVITY_NOT_ACCEPTING_CHILDREN',
-        message: "An activity was started beneath a 'test-call' activity that has ended",
-        details: { parentKind: 'test-call', parentId: handle.activity.id },
-      });
-    }
-    expect(trace).toEqual([]);
-  });
+      for (const work of refused) {
+        expect(await errorOf(work)).toEqual({
+          code: 'RUNTIME.ACTIVITY_NOT_ACCEPTING_CHILDREN',
+          message: "An activity was started beneath a 'test-call' activity that has ended",
+          details: { parentKind: 'test-call', parentId: handle.activity.id },
+        });
+      }
+      expect(trace).toEqual([]);
+      expect(acquireConnection).not.toHaveBeenCalled();
+      await other.end({ outcome: 'succeeded' });
+      await closing;
+    },
+  );
 
   it('refuses to end twice', async () => {
     const { runtime } = context;
