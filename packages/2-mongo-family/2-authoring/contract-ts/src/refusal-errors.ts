@@ -25,13 +25,18 @@ function codecRefusalError(
 ): StructuredError {
   if (refusal.kind === 'unknownCodec') {
     return contractError('CONTRACT.CODEC_DESCRIPTOR_MISSING', `${subject} ${refusal.reason}`, {
-      fix: LIST_THE_CODEC_PACK,
+      nextActions: [{ kind: 'user-choice', label: LIST_THE_CODEC_PACK }],
       meta: { ...meta, codecId },
     });
   }
   if (refusal.kind === 'notMongoDataType') {
     return contractError('CONTRACT.PACK_CONTRIBUTION_INVALID', `${subject} ${refusal.reason}`, {
-      fix: 'Use a codec whose data type is a MongoDB data type, declared with mongoDataType.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Use a codec whose data type is a MongoDB data type, declared with mongoDataType.',
+        },
+      ],
       meta: { ...meta, codecId, dataType: refusal.dataType, reason: 'data-type-not-mongo' },
     });
   }

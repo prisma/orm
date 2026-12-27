@@ -96,10 +96,9 @@ describe('runtime SQLite adapter readSignature', () => {
         ),
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',
@@ -126,10 +125,9 @@ describe('runtime SQLite adapter readSignature', () => {
         ),
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',

@@ -13,10 +13,11 @@ import {
 } from './cli-errors';
 import { chooseAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
+import { type CliInvocation, cliCommand, printedWayToTarget, quotedPlan } from './printed-command';
 
-const GENERAL_ADVICE = [
-  runCommandAction('Or inspect conflicts', '{bin} db verify --schema-only'),
+/** The general advice that `errorMigrationPlanningFailed` in `control.ts` of the errors package gives, as alternatives to the plan. Change both together. */
+const generalAdvice = (invocation: CliInvocation) => [
+  runCommandAction('Or inspect conflicts', cliCommand(invocation, 'db verify', ['--schema-only'])),
   chooseAction('Or ensure the database is empty'),
 ];
 
@@ -66,12 +67,12 @@ export function planningRefusedError(
         ? `The rewrites cannot be written by hand in a migration. ${plan.reason}`
         : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}; then add the rewrites the message describes to the migration.ts that plan writes; then ${plan.afterPlan}`,
   );
-  const hasOwnAdvice = conflicts.some(({ why }) => why !== undefined);
+  const hasOwnAdvice = conflicts.some(({ why }) => (why ?? '').trim() !== '');
   return new ActionableCliError(refused.code, refused.message, {
     why: refused.why,
     nextActions: hasOwnAdvice
       ? [...(refused.nextActions ?? []), action]
-      : [action, ...GENERAL_ADVICE],
+      : [action, ...generalAdvice(context.invocation)],
     ...ifDefined('meta', refused.meta),
     ...ifDefined('docsUrl', refused.docsUrl),
   });

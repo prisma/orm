@@ -88,7 +88,36 @@ export function errorPrismaTablesMissing(options: PrismaTablesMissing): CliStruc
     prismaTablesMissingSummary(options.missing),
     {
       why: prismaTablesMissingWhy(options.locations),
-      fix: "Run `{bin} db sign`, `{bin} db migrate`, `{bin} db init` or `{bin} db update`, which bring Prisma's own tables up to date first, or call bringPrismaContractSpaceUpToDate on the control client before signing.",
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Run this command, which brings Prisma's own tables up to date before it does its usual work",
+          command: '{bin} db sign',
+        },
+        {
+          kind: 'run-command',
+          label:
+            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
+          command: '{bin} db migrate',
+        },
+        {
+          kind: 'run-command',
+          label:
+            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
+          command: '{bin} db init',
+        },
+        {
+          kind: 'run-command',
+          label:
+            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
+          command: '{bin} db update',
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or call bringPrismaContractSpaceUpToDate on the control client before signing.',
+        },
+      ],
       meta: { signatureLocation: options.signatureLocation },
     },
   );

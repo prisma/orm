@@ -53,7 +53,9 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post by "nope"',
           why: 'Post has no field "nope".',
-          fix: 'Order by one of: id, title, userId, views.',
+          nextActions: [
+            { kind: 'user-choice', label: 'Order by one of: id, title, userId, views.' },
+          ],
           meta: { model: 'Post', field: 'nope' },
         }),
       );
@@ -97,7 +99,7 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post by "views"',
           why: '"views" is not one of the fields allowed for ordering.',
-          fix: 'Order by one of: title, id.',
+          nextActions: [{ kind: 'user-choice', label: 'Order by one of: title, id.' }],
         }),
       );
     });
@@ -110,7 +112,7 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post in direction "up"',
           why: 'An order direction is "asc" or "desc".',
-          fix: 'Pass "asc" or "desc".',
+          nextActions: [{ kind: 'user-choice', label: 'Pass "asc" or "desc".' }],
           meta: { model: 'Post', direction: 'up' },
         }),
       );
@@ -137,8 +139,13 @@ describe('orderByField', () => {
       expect(() => orderByField(db.Post, name, undefined, POST_FIELDS)).toThrow(
         expect.objectContaining({
           message: `Cannot order Post by ${shown}`,
-          why: `Post has no field ${shown}.`,
-          fix: 'Order by one of: id, title, userId, views. The name above is cut to its first 64 characters.',
+          why: `Post has no field ${shown}. The name above is cut to its first 64 characters.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Order by one of: id, title, userId, views.',
+            },
+          ],
           meta: { model: 'Post', field: name },
         }),
       );
@@ -150,7 +157,13 @@ describe('orderByField', () => {
       expect(() => orderByField(db.Post, 'title', direction, POST_FIELDS)).toThrow(
         expect.objectContaining({
           message: `Cannot order Post in direction "${'d'.repeat(64)}…"`,
-          fix: 'Pass "asc" or "desc". The direction above is cut to its first 64 characters.',
+          why: 'An order direction is "asc" or "desc". The direction above is cut to its first 64 characters.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Pass "asc" or "desc".',
+            },
+          ],
           meta: { model: 'Post', direction },
         }),
       );
@@ -173,7 +186,9 @@ describe('orderByField', () => {
       expect(() => orderByField(db.Post, name, undefined, POST_FIELDS)).toThrow(
         expect.objectContaining({
           message: `Cannot order Post by "${name}"`,
-          fix: 'Order by one of: id, title, userId, views.',
+          nextActions: [
+            { kind: 'user-choice', label: 'Order by one of: id, title, userId, views.' },
+          ],
         }),
       );
     });
@@ -197,7 +212,9 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post: the field name is not a string',
           why: `An order field name is a string; received ${description}.`,
-          fix: 'Order by one of: id, title, userId, views.',
+          nextActions: [
+            { kind: 'user-choice', label: 'Order by one of: id, title, userId, views.' },
+          ],
           meta: { model: 'Post', field: value },
         }),
       );
@@ -210,7 +227,7 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post: the direction is not a string',
           why: `An order direction is "asc" or "desc"; received ${description}.`,
-          fix: 'Pass "asc" or "desc".',
+          nextActions: [{ kind: 'user-choice', label: 'Pass "asc" or "desc".' }],
           meta: { model: 'Post', direction: value },
         }),
       );
@@ -236,7 +253,13 @@ describe('orderByField', () => {
           code: 'ORM.ARGUMENT_INVALID',
           message: 'Cannot order Post by "title"',
           why: '"title" is not one of the fields allowed for ordering.',
-          fix: 'Pass an allowed list that names at least one field of Post that can be ordered.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Pass an allowed list that names at least one field of Post that can be ordered.',
+            },
+          ],
         }),
       );
     });

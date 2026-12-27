@@ -89,7 +89,12 @@ export function errorDecimalUnsendable(
       'RUNTIME.ENCODE_FAILED',
       `Cannot write ${received} to ${target} declared without a precision: a value sent for it can have ${sendable}.`,
       {
-        fix: `${round}. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: '${codecId}', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `${round}. In a prepared statement, declare the parameter with the precision and scale of the column it is compared with or written to, as in { codecId: '${codecId}', typeParams: { precision: 65, scale: 0 } }. In raw SQL, pass the value as text without param() and cast it in the SQL to the type of the column it is compared with or written to, as in CAST(\${value} AS DECIMAL(65,0)) for a decimal(65,0) column.`,
+          },
+        ],
         meta,
       },
     );
@@ -97,7 +102,7 @@ export function errorDecimalUnsendable(
   return mysqlError(
     'RUNTIME.ENCODE_FAILED',
     `Cannot write ${received} to ${target}: a decimal(${column.precision},${column.scale}) column holds ${decimalColumnHolds(column)}, and a value sent for it can have ${sendable}.`,
-    { fix: `${round}.`, meta },
+    { nextActions: [{ kind: 'user-choice', label: `${round}.` }], meta },
   );
 }
 
@@ -109,7 +114,13 @@ function parameterText(value: unknown, params: DataTypeParams, ctx: SqlCodecCall
       received: describeReceived(value),
       column: ctx.column,
       holds: EXAMPLE,
-      fix: 'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass the value as decimal text: an optional minus sign, digits, and an optional point and digits after it, with no exponent.',
+        },
+      ],
     });
   }
   const printed = printedDecimalText(value);
@@ -138,7 +149,13 @@ export class MysqlDecimalCodec extends SyncCodecImpl<
       column: ctx.column,
       notA: 'decimal text',
       reads: EXAMPLE,
-      fix: 'Read the column with a type that holds its value, or rewrite the row with a decimal number.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Read the column with a type that holds its value, or rewrite the row with a decimal number.',
+        },
+      ],
     });
   }
   /** The value, refused unless the column holds it. A default is checked before the target writes the parameters the server gives a column written without them, so parameters without a precision are checked as the `decimal(10,0)` the server makes. */

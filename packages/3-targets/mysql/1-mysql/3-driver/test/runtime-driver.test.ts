@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mysqlRuntimeDriver from '../src/core/runtime/runtime-driver';
-import { SESSION_SETUP } from '../src/core/session-setup';
+import { SESSION_SETUP, SET_SQL_MODE } from '../src/core/session-setup';
 
 /** How a fake result arrives: row by row as the caller reads (`rows`), all at once with its end before the caller reads (`received`), or as an error on the stream (`fails`) or thrown by `queryStream` itself (`throws`). `hidesState` hides Node's internal `_readableState` from the driver. */
 type StreamBehaviour = (
@@ -496,6 +496,13 @@ describe('MySQL runtime driver and its pool', () => {
     const refusal = {
       code: 'RUNTIME.SQL_MODE_UNSUPPORTED',
       message: expect.stringContaining('NO_BACKSLASH_ESCAPES'),
+      why: expect.stringMatching(/A statement without values still runs\.$/),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Do not set NO_BACKSLASH_ESCAPES on a connection Prisma uses, in raw SQL, a stored procedure or a trigger. A raw SET run outside a transaction stays on whichever pooled connection ran it; restart the client to close that connection. A statement that needs the mode must run in a transaction or on a connection you hold, which must set the mode back before it is released, with ${SET_SQL_MODE}.`,
+        },
+      ],
       meta: { sqlMode: 'NO_BACKSLASH_ESCAPES', params: 1 },
     };
     await expect(driver.execute(valued)).rejects.toMatchObject(refusal);

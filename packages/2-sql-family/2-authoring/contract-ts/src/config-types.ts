@@ -6,6 +6,7 @@ import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { ok } from '@internal/utils/result';
+import type { NextAction } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import { extname } from 'pathe';
 import { buildSqlContractFromDefinition } from './build-contract';
@@ -60,12 +61,17 @@ function otherTargetGuidance(
   { format, inputs }: ContractOrigin,
   actual: string,
   expected: ConfigTarget,
-): { readonly why: string; readonly fix: string } {
+): { readonly why: string; readonly nextActions: readonly NextAction[] } {
   switch (format) {
     case 'psl':
       return {
         why: `The contract config read the schema for target "${actual}".`,
-        fix: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Pass the schema's path as \`contract\`, so the config reads it for target "${expected.target.targetId}".`,
+          },
+        ],
       };
     case 'typescript':
       break;
@@ -73,19 +79,34 @@ function otherTargetGuidance(
       const later: FutureCase = format;
       return {
         why: `The contract source, of format "${later}", was built for target "${actual}".`,
-        fix: `Build the contract for target "${expected.target.targetId}".`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Build the contract for target "${expected.target.targetId}".`,
+          },
+        ],
       };
     }
   }
   if (inputs?.[0] === undefined) {
     return {
       why: `The contract was built for target "${actual}".`,
-      fix: `Pass a contract built with defineContract imported from ${expected.contractBuilderModule}.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Pass a contract built with defineContract imported from ${expected.contractBuilderModule}.`,
+        },
+      ],
     };
   }
   return {
     why: `The contract file imports defineContract from the package for target "${actual}".`,
-    fix: `Import defineContract from ${expected.contractBuilderModule}.`,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: `Import defineContract from ${expected.contractBuilderModule}.`,
+      },
+    ],
   };
 }
 
@@ -231,7 +252,13 @@ export function typescriptContractFromPath(
             'CONTRACT.MODULE_EXPORT_MISSING',
             `The contract file "${contractPath}" has no default export or named export \`contract\`.`,
             {
-              fix: 'Export the contract that defineContract returns as the default export or as `export const contract`.',
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label:
+                    'Export the contract that defineContract returns as the default export or as `export const contract`.',
+                },
+              ],
               meta: { path: absolutePath },
             },
           );
@@ -245,7 +272,12 @@ export function typescriptContractFromPath(
             `The TypeScript contract "${contractPath}" exports a value that is not a SQL contract.`,
             {
               why: 'A contract file must export the contract that defineContract returns, and this export is something else.',
-              fix: `Import defineContract from ${options.contractBuilderModule} and export the contract it returns as the default export or as \`export const contract\`.`,
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label: `Import defineContract from ${options.contractBuilderModule} and export the contract it returns as the default export or as \`export const contract\`.`,
+                },
+              ],
               meta: { path: absolutePath, reason: 'not-a-contract' },
             },
           );

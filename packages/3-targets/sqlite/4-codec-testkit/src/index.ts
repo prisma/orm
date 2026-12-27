@@ -222,7 +222,9 @@ function descriptorFor(conformanceCase: SqliteCodecConformanceCase) {
       `No SQLite codec descriptor for '${conformanceCase.codecId}'.`,
       {
         why: 'The harness projects and decodes through the codec descriptor under test.',
-        fix: 'Supply the extension codec descriptor on the case.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Supply the extension codec descriptor on the case.' },
+        ],
         meta: { codecId: conformanceCase.codecId },
       },
     );

@@ -109,7 +109,7 @@ describe('collection-column-mapping', () => {
     });
   });
 
-  it('mapCursorValuesToColumns() refuses an undefined value, and its fix keeps the other fields', () => {
+  it('mapCursorValuesToColumns() refuses an undefined value, and its advice keeps the other fields', () => {
     expect(() =>
       mapCursorValuesToColumns(
         contract,
@@ -124,7 +124,13 @@ describe('collection-column-mapping', () => {
         code: 'ORM.CURSOR_VALUE_MISSING',
         message: 'Cannot page Post from a cursor whose id is undefined',
         why: 'Leaving the field out would return the first page again.',
-        fix: 'If the cursor is required, check id before the query. If it is optional, write .with((q) => id !== undefined && q.cursor({ userId, id })), which returns the first page when there is no value.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'If the cursor is required, check id before the query. If it is optional, write .with((q) => id !== undefined && q.cursor({ userId, id })), which returns the first page when there is no value.',
+          },
+        ],
         meta: { model: 'Post', field: 'id', column: 'id', method: 'cursor' },
       }),
     );

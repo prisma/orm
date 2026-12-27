@@ -307,7 +307,7 @@ function multiplicity(many: unknown): FieldMultiplicity {
   return isListMultiplicity(many) ? { elementNullable: many.elementNullable } : false;
 }
 
-const FIELD_DECLARATION_FIX =
+const FIELD_DECLARATION_ADVICE =
   'Declare each field with a field builder, such as field.column(type.TimestamptzTemporal()).optional(), or with { codecId, nullable }. Declare a list with .many() or many: { elementNullable: false }, or, when its elements may be null, with .many({ elementsNullable: true }) or many: { elementNullable: true }.';
 
 function declaredFieldSpec(name: string, declaration: unknown): FieldSpec {
@@ -333,7 +333,13 @@ function declaredFieldSpec(name: string, declaration: unknown): FieldSpec {
         `Cannot define the fragment: the field builder for ${name} names no column type`,
         {
           why: 'A fragment for any model matches each declared field by its codec and nullability, and this builder refers to a named type instead of a column type.',
-          fix: 'Declare the field with a builder that has a column type, such as field.column(type.String()) or field.column(textColumn), or with { codecId, nullable }.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare the field with a builder that has a column type, such as field.column(type.String()) or field.column(textColumn), or with { codecId, nullable }.',
+            },
+          ],
           meta: { field: name },
         },
       );
@@ -345,7 +351,7 @@ function declaredFieldSpec(name: string, declaration: unknown): FieldSpec {
         `Cannot define the fragment: the field builder for ${name} builds a many that is not false or { elementNullable }`,
         {
           why: `A field builder's build() returns many as false or undefined for one value, or as { elementNullable } with a boolean elementNullable for a list; received ${describeReceived(many)} for ${name}.`,
-          fix: FIELD_DECLARATION_FIX,
+          nextActions: [{ kind: 'user-choice', label: FIELD_DECLARATION_ADVICE }],
           meta: { field: name },
         },
       );
@@ -364,7 +370,7 @@ function declaredFieldSpec(name: string, declaration: unknown): FieldSpec {
     `Cannot define the fragment: the declaration of field ${name} is not a field builder or { codecId, nullable }`,
     {
       why: `Each field of a fragment is declared with a field builder or with an object that has a string codecId, a boolean nullable and, for a list, many: { elementNullable } with a boolean elementNullable; received ${describeReceived(declaration)} for ${name}.`,
-      fix: FIELD_DECLARATION_FIX,
+      nextActions: [{ kind: 'user-choice', label: FIELD_DECLARATION_ADVICE }],
       meta: { field: name },
     },
   );
@@ -377,7 +383,7 @@ function declaredFieldSpecs(declarations: unknown): ReadonlyArray<readonly [stri
       'Cannot define the fragment: the fields are not an object',
       {
         why: `The first argument of fragment maps the name of each field the fragment needs to its declaration; received ${describeReceived(declarations)}.`,
-        fix: FIELD_DECLARATION_FIX,
+        nextActions: [{ kind: 'user-choice', label: FIELD_DECLARATION_ADVICE }],
         meta: { argument: 'fields' },
       },
     );
@@ -396,7 +402,9 @@ export function assertFragmentBody(body: unknown): void {
       'Cannot define the fragment: the body is not a function',
       {
         why: `The body of a fragment is a function that receives a collection and returns one; received ${describeReceived(body)}.`,
-        fix: 'Pass a function, such as (rows) => rows.where(...).',
+        nextActions: [
+          { kind: 'user-choice', label: 'Pass a function, such as (rows) => rows.where(...).' },
+        ],
         meta: { argument: 'body' },
       },
     );
@@ -438,7 +446,12 @@ export function assertFragmentReceiver(value: unknown): asserts value is Runtime
       'Cannot apply the fragment: it was not given a collection',
       {
         why: `A fragment is applied to a collection, such as db.orm.public.Post; received ${describeReceived(value)}.`,
-        fix: 'Pass the fragment to with on a collection: collection.with(fragment).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass the fragment to with on a collection: collection.with(fragment).',
+          },
+        ],
         meta: { argument: 'collection' },
       },
     );
@@ -468,7 +481,12 @@ export function assertModelFragmentReceiver(
       `Cannot apply a fragment for ${made} to a collection of ${given}`,
       {
         why: `The fragment was made with ${made}.fragment(...), and its body was written for that model.`,
-        fix: `Apply the fragment to a collection of ${made}, or make a fragment from ${given}.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Apply the fragment to a collection of ${made}, or make a fragment from ${given}.`,
+          },
+        ],
         meta: {
           model: source.modelName,
           namespace: source.namespaceId,
@@ -530,7 +548,12 @@ export function assertModelFragmentSource(source: {
     `Cannot define a fragment from a collection of ${model} that has ${state}`,
     {
       why: 'A fragment for one model is built from the model alone, so the calls before .fragment(...) would be ignored.',
-      fix: `Call fragment on the model's root collection, such as db.orm.${namespaceId}.${model}.fragment(...), and apply the other calls where the fragment is used.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Call fragment on the model's root collection, such as db.orm.${namespaceId}.${model}.fragment(...), and apply the other calls where the fragment is used.`,
+        },
+      ],
       meta: { method: 'fragment', model, state },
     },
   );
@@ -574,7 +597,13 @@ export function assertDeclaredFieldsFragmentResult(
       `Cannot apply the fragment to ${label}: its body did not return a collection of ${label}`,
       {
         why: `The body of a fragment for any model returns the collection it received, after where, orderBy, limit or offset; it returned ${isModelCollection(result) ? `a collection of ${modelLabel(result)}` : describeReceived(result)}.`,
-        fix: 'Return the collection the body receives, or one made from it by calling its methods.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Return the collection the body receives, or one made from it by calling its methods.',
+          },
+        ],
         meta: {
           model,
           namespace,
@@ -642,7 +671,12 @@ function assertDeclaredFieldsFragmentFields(
         `Cannot apply a fragment to ${label}: it has no field ${name}`,
         {
           why: declared,
-          fix: `Apply the fragment to a model that has a field ${name}, or remove ${name} from the declaration in the fragment.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Apply the fragment to a model that has a field ${name}, or remove ${name} from the declaration in the fragment.`,
+            },
+          ],
           meta,
         },
       );
@@ -676,9 +710,14 @@ function assertDeclaredFieldsFragmentFields(
         `Cannot apply a fragment to ${label}: its field ${name} does not match the declaration`,
         {
           why: `${declared} ${actual}`,
-          fix: sameCodecAndNullability
-            ? `Apply the fragment to a model whose ${name} field ${fieldShape(spec.many)}, or declare ${name} ${declarationFor(fieldMany)}.`
-            : `Apply the fragment to a model whose ${name} field has that codec and nullability, or change the declaration in the fragment.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: sameCodecAndNullability
+                ? `Apply the fragment to a model whose ${name} field ${fieldShape(spec.many)}, or declare ${name} ${declarationFor(fieldMany)}.`
+                : `Apply the fragment to a model whose ${name} field has that codec and nullability, or change the declaration in the fragment.`,
+            },
+          ],
           meta,
         },
       );
@@ -929,7 +968,12 @@ export function orderByField<
       'Cannot order: orderByField was not given a collection',
       {
         why: `orderByField takes the collection it orders, such as db.orm.public.Post; received ${describeReceived(receiver)}.`,
-        fix: 'Pass the collection the selector is for as the first argument.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass the collection the selector is for as the first argument.',
+          },
+        ],
         meta: { argument: 'collection' },
       },
     );
@@ -949,7 +993,12 @@ export function orderByField<
       `Cannot order ${modelName}: the allowed fields are not a list of names`,
       {
         why: `orderByField takes the list of fields a request may order by; received ${describeReceived(allowedList)}.`,
-        fix: `Pass an array of field names of ${modelName}, such as ['title', 'createdAt'].`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Pass an array of field names of ${modelName}, such as ['title', 'createdAt'].`,
+          },
+        ],
         meta: { model: modelName, argument: 'allowed' },
       },
     );
@@ -960,7 +1009,7 @@ export function orderByField<
       `Cannot order ${modelName}: the direction is not a string`,
       {
         why: `An order direction is "asc" or "desc"; received ${describeReceived(requestedDirection)}.`,
-        fix: 'Pass "asc" or "desc".',
+        nextActions: [{ kind: 'user-choice', label: 'Pass "asc" or "desc".' }],
         meta: { model: modelName, direction: requestedDirection },
       },
     );
@@ -971,8 +1020,8 @@ export function orderByField<
       'ORM.ARGUMENT_INVALID',
       `Cannot order ${modelName} in direction ${shownDirection.text}`,
       {
-        why: 'An order direction is "asc" or "desc".',
-        fix: `Pass "asc" or "desc".${cutNote('direction', shownDirection)}`,
+        why: `An order direction is "asc" or "desc".${cutNote('direction', shownDirection)}`,
+        nextActions: [{ kind: 'user-choice', label: 'Pass "asc" or "desc".' }],
         meta: { model: modelName, direction: requestedDirection },
       },
     );
@@ -990,7 +1039,7 @@ export function orderByField<
       `Cannot order ${modelName}: the field name is not a string`,
       {
         why: `An order field name is a string; received ${describeReceived(requestedName)}.`,
-        fix: orderByOneOf,
+        nextActions: [{ kind: 'user-choice', label: orderByOneOf }],
         meta: { model: modelName, field: requestedName },
       },
     );
@@ -998,8 +1047,8 @@ export function orderByField<
   if (!names.includes(requestedName)) {
     const shownName = shown(requestedName);
     throw ormError('ORM.ARGUMENT_INVALID', `Cannot order ${modelName} by ${shownName.text}`, {
-      why: whyNotOrderable(collection, requestedName),
-      fix: `${orderByOneOf}${cutNote('name', shownName)}`,
+      why: `${whyNotOrderable(collection, requestedName)}${cutNote('name', shownName)}`,
+      nextActions: [{ kind: 'user-choice', label: orderByOneOf }],
       meta: { model: modelName, field: requestedName },
     });
   }

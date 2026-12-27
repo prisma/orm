@@ -50,7 +50,7 @@ function readBoolean(text: string): JsonValue {
   if (text === 'true' || text === 'false') return text === 'true';
   throw structuredError('CONTRACT.CAST_REFUSED', `"${text}" is not a boolean.`, {
     why: 'The only text a boolean reads is true or false.',
-    fix: 'Use true or false.',
+    nextActions: [{ kind: 'user-choice', label: 'Use true or false.' }],
   });
 }
 

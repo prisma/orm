@@ -98,7 +98,12 @@ function missingDescriptorOperationError(targetId: string, operation: string): S
     `SQL target "${targetId}" is missing the required ${operation} descriptor operation`,
     {
       why: `The target descriptor does not contribute the ${operation} operation the SQL family requires for this call.`,
-      fix: `Use a target package whose control descriptor implements ${operation}.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Use a target package whose control descriptor implements ${operation}.`,
+        },
+      ],
       meta: { targetId, operation },
     },
   );
@@ -469,7 +474,13 @@ export function assertNoCrossSpaceFkReverseReferences(
                 `Cross-space FK reverse-reference detected: extension "${ext.id}" has a cross-space FK targeting space "${targetSpaceId}", but "${targetSpaceId}" depends on "${ext.id}". Cross-space FKs must follow the dependency direction (a space can only reference spaces it depends on, not spaces that depend on it).`,
                 {
                   why: 'The foreign key points against the contract-space dependency direction.',
-                  fix: 'Move the foreign key to the depending space, or restructure the extension dependencies so the referencing space depends on the referenced one.',
+                  nextActions: [
+                    {
+                      kind: 'user-choice',
+                      label:
+                        'Move the foreign key to the depending space, or restructure the extension dependencies so the referencing space depends on the referenced one.',
+                    },
+                  ],
                   meta: { extensionId: ext.id, targetSpaceId },
                 },
               );
@@ -1140,7 +1151,13 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           `Target "${target.targetId}" does not support contract infer (no inferPslContract on its descriptor).`,
           {
             why: 'The target descriptor does not provide the inferPslContract hook, so a PSL contract cannot be inferred from the database schema.',
-            fix: 'Use a target package that supports contract infer, or author the contract instead of inferring it.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Use a target package that supports contract infer, or author the contract instead of inferring it.',
+              },
+            ],
             meta: { targetId: target.targetId },
           },
         );
@@ -1155,7 +1172,13 @@ export function createSqlFamilyInstance<TTargetId extends string>(
           `Target "${target.targetId}" does not support contract print (no buildPslContract on its descriptor).`,
           {
             why: 'The target descriptor does not provide the buildPslContract hook, so the contract cannot be printed as a Prisma 8 PSL file.',
-            fix: 'Use a target whose descriptor provides buildPslContract, or write the Prisma 8 PSL file by hand.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Use a target whose descriptor provides buildPslContract, or write the Prisma 8 PSL file by hand.',
+              },
+            ],
             meta: { targetId: target.targetId },
           },
         );

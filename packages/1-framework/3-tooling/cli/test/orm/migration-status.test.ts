@@ -818,7 +818,7 @@ describe('migration status', () => {
     const output = stripAnsi(run.stdout + run.stderr);
     expect(output).toContain('The prisma.signatures row for space "app" contains invalid data.');
     expect(output).toContain(
-      "→ Where the database's change policy permits reconcile, delete the row, then write a fresh signature: prisma-test db sign --db <url>",
+      "→ Where the database's change policy permits reconcile, delete the row, then run `prisma-test db sign --db <url>` to write a fresh signature",
     );
     expect(output).toContain(
       "→ Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",

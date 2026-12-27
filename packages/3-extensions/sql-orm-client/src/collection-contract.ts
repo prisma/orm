@@ -899,7 +899,12 @@ export function assertRelationInThisSpace(
     `Relation "${relationName}" on model "${modelName}" points to a model in contract space "${relation.toSpace}", so a query cannot follow it.`,
     {
       why: 'Querying across contract spaces is not supported. A relation into another contract space exists so the database enforces its foreign key.',
-      fix: `Remove "${relationName}" from the include, filter or nested write, and use ${listedFields(relation.on.localFields)} of ${modelName} directly, by value.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Remove "${relationName}" from the include, filter or nested write, and use ${listedFields(relation.on.localFields)} of ${modelName} directly, by value.`,
+        },
+      ],
       meta: { model: modelName, relation: relationName, space: relation.toSpace },
     },
   );

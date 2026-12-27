@@ -103,7 +103,17 @@ function refusedDefault(
     `Column "${where.table}"."${where.column}" has a ${subject} its codec ${codecId} refuses: ${reason}`,
     {
       why: "A contract.json that an earlier version emitted, or a migration.ts it planned, can hold a default that this version's codec refuses, and so can either file after a hand edit.",
-      fix: 'If contract.json holds the default, emit the contract again with this version, and correct the default in the contract source if emit refuses it. If a migration.ts sets it, correct it in that file.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If contract.json holds the default, emit the contract again with this version, and correct the default in the contract source if emit refuses it.',
+        },
+        {
+          kind: 'edit-file',
+          label: 'If a migration.ts sets the default, correct it in that file.',
+        },
+      ],
       cause,
       meta: {
         table: where.table,

@@ -827,7 +827,12 @@ describe('updateAll and deleteAll on a variant', () => {
     expect(thrownBy(() => updateOf('Project', { tasks: write }))).toMatchObject({
       code: 'ORM.WHERE_MISSING',
       message: `Cannot ${method} Task through the relation tasks: its where has no conditions`,
-      fix: 'Add a condition to the where. To change every related row, remove the where.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Add a condition to the where. To change every related row, remove the where.',
+        },
+      ],
       meta: { model: 'Task', method, relation: 'tasks' },
     });
   });

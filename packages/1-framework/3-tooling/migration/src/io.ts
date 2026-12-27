@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { isFormatVersionError } from '@internal/contract/format-version';
 import type { MigrationMetadata, MigrationPackage } from '@internal/framework-components/control';
@@ -10,8 +11,8 @@ import { readContractSnapshotJsonTolerant } from './contract-snapshot-store';
 import {
   errorDirectoryExists,
   errorInvalidDestName,
-  errorInvalidJson,
   errorInvalidManifest,
+  errorInvalidPackageJson,
   errorInvalidSlug,
   errorMigrationHashMismatch,
   errorMissingFile,
@@ -190,13 +191,14 @@ export async function readMigrationPackage(
   const absoluteDir = resolve(dir);
   const manifestPath = join(absoluteDir, MANIFEST_FILE);
   const opsPath = join(absoluteDir, OPS_FILE);
+  const hasMigrationTs = existsSync(join(absoluteDir, 'migration.ts'));
 
   let manifestRaw: string;
   try {
     manifestRaw = await readFile(manifestPath, 'utf-8');
   } catch (error) {
     if (hasErrnoCode(error, 'ENOENT')) {
-      throw errorMissingFile(MANIFEST_FILE, absoluteDir);
+      throw errorMissingFile(MANIFEST_FILE, absoluteDir, hasMigrationTs);
     }
     throw error;
   }
@@ -206,7 +208,7 @@ export async function readMigrationPackage(
     opsRaw = await readFile(opsPath, 'utf-8');
   } catch (error) {
     if (hasErrnoCode(error, 'ENOENT')) {
-      throw errorMissingFile(OPS_FILE, absoluteDir);
+      throw errorMissingFile(OPS_FILE, absoluteDir, hasMigrationTs);
     }
     throw error;
   }
@@ -215,11 +217,15 @@ export async function readMigrationPackage(
   try {
     manifest = JSON.parse(manifestRaw);
   } catch (e) {
-    throw errorInvalidJson(manifestPath, e instanceof Error ? e.message : String(e));
+    throw errorInvalidPackageJson(
+      manifestPath,
+      e instanceof Error ? e.message : String(e),
+      hasMigrationTs,
+    );
   }
   const parsedMetadata = parseMigrationMetadataDocument(manifest, manifestPath);
   if (!parsedMetadata.ok) {
-    throw errorInvalidManifest(manifestPath, parsedMetadata.failure);
+    throw errorInvalidManifest(manifestPath, parsedMetadata.failure, hasMigrationTs);
   }
   const metadata = parsedMetadata.value;
 
@@ -227,9 +233,13 @@ export async function readMigrationPackage(
   try {
     ops = JSON.parse(opsRaw);
   } catch (e) {
-    throw errorInvalidJson(opsPath, e instanceof Error ? e.message : String(e));
+    throw errorInvalidPackageJson(
+      opsPath,
+      e instanceof Error ? e.message : String(e),
+      hasMigrationTs,
+    );
   }
-  validateOps(ops, opsPath);
+  validateOps(ops, opsPath, hasMigrationTs);
 
   // Re-derive before the hash check so format/duplicate diagnostics
   // fire with their dedicated codes rather than as a generic hash mismatch.
@@ -239,6 +249,7 @@ export async function readMigrationPackage(
       manifestPath,
       metadata.providedInvariants,
       derivedInvariants,
+      hasMigrationTs,
     );
   }
 
@@ -261,6 +272,7 @@ export async function readMigrationPackage(
       absoluteDir,
       verification.storedHash,
       verification.computedHash,
+      hasMigrationTs,
     );
   }
 
@@ -333,10 +345,14 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
   return true;
 }
 
-function validateOps(ops: unknown, filePath: string): asserts ops is MigrationOps {
+function validateOps(
+  ops: unknown,
+  filePath: string,
+  hasMigrationTs: boolean,
+): asserts ops is MigrationOps {
   const result = MigrationOpsSchema(ops);
   if (result instanceof type.errors) {
-    throw errorInvalidManifest(filePath, result.summary);
+    throw errorInvalidManifest(filePath, result.summary, hasMigrationTs);
   }
 }
 

@@ -448,7 +448,12 @@ export function contractNamespaceToSchemaIR(
       'annotationNamespace must be a non-empty string',
       {
         why: 'The calling target pack passed an empty annotationNamespace to the contract-to-schema-IR projection.',
-        fix: 'Fix the target pack to pass its non-empty annotation namespace (e.g. "pg").',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Fix the target pack to pass its non-empty annotation namespace (e.g. "pg").',
+          },
+        ],
         meta: { option: 'annotationNamespace' },
       },
     );
@@ -492,7 +497,12 @@ export function contractToSchemaIR(
       'annotationNamespace must be a non-empty string',
       {
         why: 'The calling target pack passed an empty annotationNamespace to the contract-to-schema-IR projection.',
-        fix: 'Fix the target pack to pass its non-empty annotation namespace (e.g. "pg").',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Fix the target pack to pass its non-empty annotation namespace (e.g. "pg").',
+          },
+        ],
         meta: { option: 'annotationNamespace' },
       },
     );
@@ -514,7 +524,12 @@ export function contractToSchemaIR(
           `contractToSchemaIR: duplicate SQL table name "${tableName}" across namespaces (ambiguous for flat SqlSchemaIR.tables).`,
           {
             why: 'Two namespaces declare a table with the same name, which is ambiguous for the flat schema-IR table map.',
-            fix: 'Rename one of the tables so every table name is unique across namespaces.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label: 'Rename one of the tables so every table name is unique across namespaces.',
+              },
+            ],
             meta: { table: tableName },
           },
         );

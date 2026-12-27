@@ -196,16 +196,24 @@ describe('supabase() binding option', () => {
   });
 
   it.each([
-    ['pg', { pg: null }],
-    ['url', { url: null }],
-    ['binding', { binding: null }],
-  ])('rejects %s: null with RUNTIME.BINDING_INVALID', async (_name, input) => {
+    ['pg', { pg: null }, 'Pass a pg.Pool as pg, or pass a connection string as url.'],
+    [
+      'url',
+      { url: null },
+      'Pass a postgres:// or postgresql:// connection string as url, and check that the variable it comes from is set.',
+    ],
+    [
+      'binding',
+      { binding: null },
+      "Pass binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+    ],
+  ])('rejects %s: null with RUNTIME.BINDING_INVALID', async (_name, input, advice) => {
     await expect(
       supabase({ contract, jwtSecret, ...(input as unknown as ReadOptions) }),
     ).rejects.toMatchObject({
       code: 'RUNTIME.BINDING_INVALID',
       why: expect.any(String),
-      fix: expect.any(String),
+      nextActions: [{ kind: 'user-choice', label: advice }],
       meta: { receivedType: 'null' },
     });
   });
@@ -226,7 +234,12 @@ describe('supabase() binding option', () => {
       expect(error).toMatchObject({
         code: 'RUNTIME.BINDING_INVALID',
         message: "The binding option must have kind 'url' or 'pgPool'",
-        fix: "Pass binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: "Pass binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+          },
+        ],
         meta: { extension: 'supabase' },
       });
     },

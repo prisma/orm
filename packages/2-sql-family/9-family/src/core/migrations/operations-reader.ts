@@ -224,7 +224,22 @@ export function createSqlOperationsReader<TTargetDetails>(
         'Migration operation entry is malformed',
         {
           why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${result.summary}.`,
-          fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+          nextActions: [
+            {
+              kind: 'edit-file',
+              label:
+                "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again.",
+            },
+            {
+              kind: 'user-choice',
+              label: 'If ops.json was edited by hand, restore it from version control.',
+            },
+            {
+              kind: 'user-choice',
+              label:
+                'Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.',
+            },
+          ],
           meta: {
             index: position,
             ...(operationId === undefined ? {} : { operationId }),

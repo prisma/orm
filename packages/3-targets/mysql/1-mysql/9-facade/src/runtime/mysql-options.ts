@@ -24,7 +24,13 @@ export function validateTransactionOptions(
   if (result instanceof type.errors) {
     throw mysqlClientError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction options', {
       why: result.summary,
-      fix: 'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+        },
+      ],
       meta: { extension: targetId, argument: 'transactionOptions', received: options },
     });
   }
@@ -39,7 +45,13 @@ export function validateStreamOption(stream: boolean | undefined, targetId: stri
   if (result instanceof type.errors) {
     throw mysqlClientError('RUNTIME.ARGUMENT_INVALID', 'Invalid stream option', {
       why: result.summary,
-      fix: 'Pass stream: true to stream rows as they arrive, or leave stream unset to read each whole result first.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass stream: true to stream rows as they arrive, or leave stream unset to read each whole result first.',
+        },
+      ],
       meta: { extension: targetId, helper: targetId, argument: 'stream', received: stream },
     });
   }

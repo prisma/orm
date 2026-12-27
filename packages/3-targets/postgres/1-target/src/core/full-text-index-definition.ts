@@ -182,7 +182,13 @@ export function assertFullTextIndexes(
       `The foreign key on columns (${foreignKey.source.columns.join(', ')}) is backed by full-text index "${index.name}".`,
       {
         why: "A full-text index is a gin index over a search document rendered from its weight groups, not over its columns, so it does not serve the foreign key's lookups.",
-        fix: 'Re-emit the contract from its source, where a relation cannot name a full-text index as its index.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Re-emit the contract from its source, where a relation cannot name a full-text index as its index.',
+          },
+        ],
         meta: { index: index.name, columns: foreignKey.source.columns },
       },
     );
@@ -240,7 +246,13 @@ function invalidFullTextIndex(
 ) {
   return postgresError('CONTRACT.INDEX_INVALID', message, {
     why,
-    fix: 'Re-emit the contract from its `@@fullTextIndex` or `fullTextIndex` source rather than editing the index by hand.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Re-emit the contract from its `@@fullTextIndex` or `fullTextIndex` source rather than editing the index by hand.',
+      },
+    ],
     meta: { index: index.name, columns: index.columns, options: index.options },
   });
 }

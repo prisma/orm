@@ -205,7 +205,12 @@ describe('connect() on a sqlite() client that is connected', () => {
       code: 'DRIVER.ALREADY_CONNECTED',
       message: 'SQLite client is already bound',
       why: 'connect() was given options after the client was bound to a database.',
-      fix: 'Call connect() without options, or create a new client for another database.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Call connect() without options, or create a new client for another database.',
+        },
+      ],
       meta: { extension: 'sqlite' },
     });
     await db.close();

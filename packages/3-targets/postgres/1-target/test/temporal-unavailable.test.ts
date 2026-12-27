@@ -109,13 +109,15 @@ describe('Temporal-backed codecs in a runtime without Temporal', () => {
         instantNow();
         return { threw: false };
       } catch (error) {
-        const structured = error as { code?: string; fix?: string; meta?: Record<string, unknown> };
+        const structured = error as {
+          code?: string;
+          nextActions?: unknown;
+          meta?: Record<string, unknown>;
+        };
         return {
           threw: true,
           code: structured.code,
-          namesTheConvenienceDefault: (structured.fix ?? '').includes(
-            '`DateTime` reads a JavaScript `Date`',
-          ),
+          nextActions: structured.nextActions,
           meta: structured.meta,
         };
       }
@@ -124,7 +126,13 @@ describe('Temporal-backed codecs in a runtime without Temporal', () => {
     expect(outcome).toEqual({
       threw: true,
       code: 'RUNTIME.TEMPORAL_UNAVAILABLE',
-      namesTheConvenienceDefault: true,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Run on a runtime with Temporal available, install a Temporal polyfill before creating the client, or write the column as a convenience type at its default, which needs no Temporal: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings.',
+        },
+      ],
       meta: { generatorId: 'instantNow' },
     });
   });

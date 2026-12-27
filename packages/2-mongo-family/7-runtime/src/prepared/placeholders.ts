@@ -106,7 +106,12 @@ export function bindPlaceholders(
       'Prepared statement parameters must be an object',
       {
         why: 'A prepared statement looks its parameters up by name.',
-        fix: 'Pass an object with a value for each declared parameter.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass an object with a value for each declared parameter.',
+          },
+        ],
       },
     );
   }
@@ -120,7 +125,12 @@ export function bindPlaceholders(
         `Prepared statement is missing parameter '${name}'`,
         {
           why: 'Every declared parameter needs a value when the statement runs.',
-          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+            },
+          ],
           meta: { name },
         },
       );
@@ -132,7 +142,12 @@ export function bindPlaceholders(
         `Prepared statement parameter '${name}' is undefined`,
         {
           why: 'A parameter bound to undefined has no value to send: the driver would send null, so a write would store null without being asked to, and a filter would also match documents that do not have the field.',
-          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+            },
+          ],
           meta: { name, problem: 'undefined-param-value' },
         },
       );

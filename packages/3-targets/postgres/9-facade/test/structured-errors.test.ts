@@ -168,17 +168,32 @@ describe('postgres() given null as its database input', () => {
   type Options = Parameters<typeof postgres<typeof contract>>[0];
 
   it.each([
-    ['pg', { pg: null }, 'The pg option must be a pg.Pool or a pg.Client'],
-    ['url', { url: null }, 'The url option must be a string'],
-    ['binding', { binding: null }, 'The binding option must be an object with a kind'],
-  ])('raises RUNTIME.BINDING_INVALID for %s: null', (_name, input, message) => {
+    [
+      'pg',
+      { pg: null },
+      'The pg option must be a pg.Pool or a pg.Client',
+      'Pass a pg.Pool or pg.Client as pg, or pass a connection string as url.',
+    ],
+    [
+      'url',
+      { url: null },
+      'The url option must be a string',
+      'Pass a postgres:// or postgresql:// connection string as url, and check that the variable it comes from is set.',
+    ],
+    [
+      'binding',
+      { binding: null },
+      'The binding option must be an object with a kind',
+      "Pass binding: { kind: 'url', url }, { kind: 'pgPool', pool } or { kind: 'pgClient', client }.",
+    ],
+  ])('raises RUNTIME.BINDING_INVALID for %s: null', (_name, input, message, advice) => {
     const error = capture(() => postgres({ contract, ...input } as unknown as Options));
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'RUNTIME.BINDING_INVALID',
       message,
       why: expect.any(String),
-      fix: expect.any(String),
+      nextActions: [{ kind: 'user-choice', label: advice }],
       meta: { extension: 'postgres', receivedType: 'null' },
     });
   });
@@ -193,7 +208,13 @@ describe('postgres() given null as its database input', () => {
       code: 'RUNTIME.BINDING_INVALID',
       message: "The binding option must have kind 'url', 'pgPool' or 'pgClient'",
       why: expect.any(String),
-      fix: expect.any(String),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Pass binding: { kind: 'url', url }, { kind: 'pgPool', pool } or { kind: 'pgClient', client }.",
+        },
+      ],
       meta: { extension: 'postgres', receivedKind },
     });
   });

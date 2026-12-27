@@ -11,7 +11,8 @@ import {
 const runtimeClosed = {
   code: 'DRIVER.NOT_CONNECTED',
   message: 'Runtime is closed',
-  why: 'close() was called on this runtime, or on the client or connection that owns it. An await using scope calls close() when it ends.',
+  why: 'close() was called on this runtime, or on the client or connection that owns it. An await using scope calls close() when it ends. The usual cause is a query returned without await from an await using scope.',
+  nextActions: [{ kind: 'user-choice', label: 'Await every query before close().' }],
 };
 
 describe('a closed Mongo runtime', () => {

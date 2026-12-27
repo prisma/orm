@@ -17,7 +17,6 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
-import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -68,6 +67,16 @@ const family = {
 } as unknown as ControlFamilyInstance<'sql', unknown>;
 
 const app = asNamespaceId('app');
+
+/** Follows the plan as an alternative, because the refused conflict has no advice of its own. */
+const GENERAL_ADVICE = [
+  {
+    kind: 'run-command',
+    label: 'Or inspect conflicts',
+    command: '{bin} db verify --schema-only',
+  },
+  { kind: 'user-choice', label: 'Or ensure the database is empty' },
+];
 
 /** Without statements, the plan drops `Profile` and its `nickname`; with a rename, it refuses it, to be written by hand. */
 const migrations = {
@@ -129,11 +138,6 @@ afterEach(() => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const OR_GENERAL_ADVICE = [
-  runCommandAction('Or inspect conflicts', '{bin} db verify --schema-only'),
-  chooseAction('Or ensure the database is empty'),
-];
-
 describe('executeDbUpdate when the plan with an answered rename is refused', () => {
   async function refusedRun(options: { readonly dbRef: boolean; readonly toRef?: string }) {
     const dir = createTestProjectDir('db-update-refused-replan');
@@ -180,7 +184,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         label:
           'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`',
       },
-      ...OR_GENERAL_ADVICE,
+      ...GENERAL_ADVICE,
     ]);
   });
 
@@ -193,7 +197,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         label:
           'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
       },
-      ...OR_GENERAL_ADVICE,
+      ...GENERAL_ADVICE,
     ]);
   });
 
@@ -205,7 +209,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         kind: 'user-choice',
         label: `The rewrites cannot be written by hand in a migration. No ref names contract ${ORIGIN_HASH}, and with no migrations \`migration plan\` starts only from \`@empty\` or a ref`,
       },
-      ...OR_GENERAL_ADVICE,
+      ...GENERAL_ADVICE,
     ]);
   });
 });

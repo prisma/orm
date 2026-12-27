@@ -73,7 +73,13 @@ describe('runtime Postgres adapter readSignature', () => {
     await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
       code: 'CONTRACT.SIGNATURE_READ_FAILED',
       why: 'The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures',
-      fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+        },
+      ],
       meta: { spaceId: 'app' },
       cause: denied,
     });
@@ -129,10 +135,9 @@ describe('runtime Postgres adapter readSignature', () => {
         why: 'Invalid contract signature row: expected raw text for a Postgres array, got number. The prisma.signatures row for space "app" contains invalid data.',
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',
@@ -158,10 +163,9 @@ describe('runtime Postgres adapter readSignature', () => {
         ),
         nextActions: [
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-            command: '{bin} db sign --db <url>',
+              "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
           },
           {
             kind: 'user-choice',

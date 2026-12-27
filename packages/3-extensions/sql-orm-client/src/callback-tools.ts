@@ -47,7 +47,13 @@ const rawCodecInfererUnavailable: RawCodecInferer = {
       'fns.raw cannot infer the codec of an interpolated value: the execution context has no raw codec inferer.',
       {
         why: 'A value interpolated into fns.raw is bound as a parameter, and its codec comes from the adapter.',
-        fix: "Wrap the value with param(value, { codecId }), or pass orm() an execution context built from an execution stack, such as the client's db.context.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Wrap the value with param(value, { codecId }), or pass orm() an execution context built from an execution stack, such as the client's db.context.",
+          },
+        ],
         meta: { argument: typeof value },
       },
     );

@@ -39,7 +39,12 @@ function refuseNamesFromTwoModules(specs: readonly TypesImportSpec[], module: st
         'CONFIG.VALIDATION_FAILED',
         `Two type declarations import ${spec.named}, from '${earlier}' and from '${spec.package}'; restated to name '${module}', both would import the same type`,
         {
-          fix: `Export the two types from '${module}' under different names, and name each declaration's type by its own name.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Export the two types from '${module}' under different names, and name each declaration's type by its own name.`,
+            },
+          ],
         },
       );
     }

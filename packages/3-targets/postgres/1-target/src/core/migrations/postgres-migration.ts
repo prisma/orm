@@ -911,7 +911,13 @@ export abstract class PostgresMigration<
       `${where}: the start contract, after the earlier renames in this migration, already gives the column the type ${JSON.stringify(call.type)}, so the conversion in using would never run`,
       {
         why: 'The runner skips an operation whose postchecks already hold. alterColumnType checks only that the column has the new type, which holds before it runs, so the values would never be converted.',
-        fix: 'Write the conversion as a dataTransform, which checks the rows themselves, or change the column to another type.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Write the conversion as a dataTransform, which checks the rows themselves, or change the column to another type.',
+          },
+        ],
         meta: { where, type: call.type },
       },
     );
@@ -1174,7 +1180,13 @@ function refuseInvalidAlterColumnTypeOptions(options: {
   const where = alterColumnTypeCallText(options.schema, options.table, options.column);
   throw postgresError('MIGRATION.COLUMN_TYPE_UNREADABLE', `${where}: it has no \`type\``, {
     why: 'A column type change needs the new type, and node migration.ts does not check the types of the options it is given.',
-    fix: 'Pass `{ schema, table, column, type, using? }`, with `type` written as a migration writes it, such as int4 or varchar(20).',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Pass `{ schema, table, column, type, using? }`, with `type` written as a migration writes it, such as int4 or varchar(20).',
+      },
+    ],
     meta: { type: String(type), where },
   });
 }

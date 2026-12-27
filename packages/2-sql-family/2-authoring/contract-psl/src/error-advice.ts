@@ -9,7 +9,7 @@ export function errorAdvice(
   return texts.length === 0 ? undefined : texts.join('; ');
 }
 
-/** A copy of `nextActionTexts` in `@internal/config-loader`. This package can't import that one, because it is built into a different published package, which doesn't export it. */
+/** A copy of `nextActionTexts` in the config loader. This package can't import that one, because it is built into a different published package, which doesn't export it. */
 function nextActionTexts(nextActions: unknown): readonly string[] {
   return Array.isArray(nextActions) ? nextActions.flatMap(nextActionText) : [];
 }

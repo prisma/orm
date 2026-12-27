@@ -1,0 +1,12 @@
+{
+  "before": "9fd7d90a7d604e6ee51895facf757ccb3d3814a4",
+  "after": "aec6c5a2e52d0b6bd9f460d60acb097273d5e5d7",
+  "moved": [
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
+      "sentence": "${fix}",
+      "now": "${advice}",
+      "reason": "the parameter that hands the text on has a new name; every text that a caller passes is the same"
+    }
+  ]
+}

@@ -40,7 +40,13 @@ export function mysqlMigrationStackMissing(operation: string) {
     `MysqlMigration.${operation} requires a control adapter`,
     {
       why: `MysqlMigration.${operation} was invoked on an instance constructed without a ControlStack, so it cannot render its DDL.`,
-      fix: 'Construct the migration via the migration CLI entrypoint, which assembles a ControlStack from prisma.config.ts, or pass a ControlStack with a MySQL or MariaDB adapter to the migration constructor in test fixtures.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Construct the migration via the migration CLI entrypoint, which assembles a ControlStack from prisma.config.ts, or pass a ControlStack with a MySQL or MariaDB adapter to the migration constructor in test fixtures.',
+        },
+      ],
       meta: { operation },
     },
   );

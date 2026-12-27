@@ -279,7 +279,13 @@ describe('materializeForeignKeysAndIndexes', () => {
           code: 'CONTRACT.ARGUMENT_INVALID',
           message:
             'The foreign key on table "post" columns (author_id) names "post_author_search" as its index, but it is a "search" index, a "gin" index whose key is rendered from its options rather than its columns, so it does not serve the foreign key\'s lookups.',
-          fix: expect.stringContaining('drop the index argument'),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Name an index, unique constraint or primary key whose first columns are (author_id), or drop the index argument so the foreign key gets its own backing index beside the "search" index.',
+            },
+          ],
           meta: expect.objectContaining({
             reason: 'foreign-key-index-unresolved',
             index: 'post_author_search',
