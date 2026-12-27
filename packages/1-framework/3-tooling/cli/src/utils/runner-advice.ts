@@ -6,7 +6,7 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
  */
 export type RunnerAdvice = readonly NextAction[];
 
-/** Ways out of which the user takes one: every label after the first begins with "Or:", because a reader takes the actions of a list as steps in order. A warning that holds for each of them is no way out, so it belongs into the first label. */
+/** Marks `advice` as alternatives, of which the user takes one: every label after the first begins with "Or:", because a reader takes the actions of a list as steps in order. A warning that applies to all of them stands at the start of the first label, since on its own it would look like an alternative. */
 export function asAlternatives(advice: RunnerAdvice): RunnerAdvice {
   return advice.map((action, index) =>
     index === 0 ? action : { ...action, label: `Or: ${action.label}` },

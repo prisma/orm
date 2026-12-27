@@ -301,7 +301,7 @@ export function metaWithoutConnectionString(
   return mapEntries(meta, (value) => withoutConnectionString(value, connectionUrl));
 }
 
-/** `value` with the connection string removed from each string in it. `seen` holds what each object became, so one that refers back to itself still does. */
+/** A copy of `value` with the connection string removed from each string in it. `seen` maps each object already visited to its copy, so an object that contains itself doesn't recurse forever, and its copy contains itself too. */
 function withoutConnectionString(
   value: unknown,
   connectionUrl: string,

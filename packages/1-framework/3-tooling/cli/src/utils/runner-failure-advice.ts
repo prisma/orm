@@ -530,7 +530,7 @@ function capitalized(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
-/** `action`, which works on the failed migration as it is, with the warning to keep that migration before it, because no plan can replace it, for `reason`. */
+/** `action`, which leaves the failed migration in place, with a warning at the start of its label not to delete that migration. `reason` says why no plan can replace it. */
 function keepingMigration(
   failed: FailedMigrationText,
   reason: string,
@@ -543,8 +543,8 @@ function keepingMigration(
 }
 
 /**
- * Planning the failed migration again with `plan`. `lead` is the words before its first step: empty
- * or a full sentence when the advice starts with that step, so the step starts in upper case.
+ * Planning the failed migration again with `plan`. `lead` is the text before the first step. When it
+ * is empty or ends a sentence, the step starts in upper case; otherwise it goes on with that sentence.
  */
 function replan(
   plan: ReplacingPlan,

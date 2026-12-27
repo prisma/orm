@@ -61,7 +61,7 @@ describe('dbInitPlanningFailedError', () => {
     );
     expect(error.nextActions).toEqual([
       chooseAction(
-        'Since db update does not apply data operations, plan a migration, which can include them with `{bin} migration plan --from <contract>`. The migration history has more than one end, so replace <contract> with one of `add_posts`, `add_tags`.',
+        'Since db update does not apply data operations, which a migration can include, plan a migration with `{bin} migration plan --from <contract>`. The migration history has more than one end, so replace <contract> with one of `add_posts`, `add_tags`.',
       ),
       runCommandAction('Then apply it', '{bin} db migrate'),
     ]);
