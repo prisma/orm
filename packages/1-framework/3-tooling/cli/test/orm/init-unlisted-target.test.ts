@@ -141,7 +141,10 @@ const LISTED_INSTEAD = chooseAction(
   'To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.',
 );
 const CHECK_THE_NAME = chooseAction('Check the package name.');
-const INIT_AGAIN = runCommandAction('Then run this command again', 'prisma-test orm init');
+const INIT_AGAIN = runCommandAction(
+  'Then run this command again, with the flags you gave',
+  'prisma-test orm init',
+);
 
 describe('init with a facade that is in no list', () => {
   it(
@@ -356,7 +359,7 @@ describe('an unlisted package that cannot be used', () => {
           ),
           nextActions: [
             runCommandAction(
-              `Run this command again without \`--skip-install\`; it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it`,
+              `Run this command again with the other flags you gave, but without \`--skip-install\`; it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it`,
               'prisma-test orm init',
             ),
             LISTED_INSTEAD,
@@ -488,7 +491,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
               'pnpm add acmedb',
             ),
             runCommandAction(
-              'Then run this command again, and init reads it from disk',
+              'Then run this command again, with the flags you gave, and init reads it from disk',
               'prisma-test orm init',
             ),
             LISTED_INSTEAD,
@@ -533,7 +536,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
               'pnpm add acmedb',
             ),
             runCommandAction(
-              'Then run this command again; init reads the keywords of an installed package from disk',
+              'Then run this command again, with the flags you gave; init reads the keywords of an installed package from disk',
               'prisma-test orm init',
             ),
             LISTED_INSTEAD,
@@ -615,7 +618,7 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
               'pnpm add acmedb',
             ),
             runCommandAction(
-              'Then run this command again, and init reads it from disk',
+              'Then run this command again, with the flags you gave, and init reads it from disk',
               'prisma-test orm init',
             ),
             LISTED_INSTEAD,
@@ -838,7 +841,7 @@ describe('an unlisted --target in a Prisma 7 project', () => {
           why: `${UNLISTED} is not one of the database packages in Prisma's list (postgres, mongodb), and only a package in that list can keep ${PRISMA7_SCHEMA} as the contract source. Nothing was changed.`,
           nextActions: [
             runCommandAction(
-              `To start a fresh contract on ${UNLISTED}, run this command without \`--from-prisma7-schema\``,
+              `To start a fresh contract on ${UNLISTED}, run this command with the other flags you gave, but without \`--from-prisma7-schema\``,
               'prisma-test orm init',
             ),
             chooseAction(

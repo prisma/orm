@@ -344,16 +344,13 @@ const ONE_END_SPACE = {
 };
 
 describe('errorPlanOriginUnknown', () => {
-  it('offers db update only for a database whose migration history does not need to be kept', () => {
-    expect(errorPlanOriginUnknown([], ONE_END_SPACE).nextActions.slice(0, 2)).toEqual([
-      chooseAction(
-        `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract>\`, replacing <contract> with \`${'b'.repeat(64)}\`, then plan again`,
-      ),
+  it('offers db update last, and only for a database whose migration history does not need to be kept', () => {
+    expect(errorPlanOriginUnknown([], ONE_END_SPACE).nextActions.at(-1)).toEqual(
       runCommandAction(
-        'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-        '{bin} db update',
+        'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+        '{bin} db update --advance-ref db',
       ),
-    ]);
+    );
   });
 });
 
@@ -415,12 +412,6 @@ describe('errorPlanOriginUnknown under --config', () => {
           label: `Point the db ref at the contract your database is at with \`{bin} migration ref set db <contract> --config ${CONFIG}\`, replacing <contract> with \`${END}\`, then plan again`,
         },
         {
-          kind: 'run-command',
-          label:
-            'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          command: `{bin} db update --config ${CONFIG}`,
-        },
-        {
           kind: 'user-choice',
           label: `Or plan from an explicit origin with \`{bin} migration plan --from ${END} --config ${CONFIG}\`. No \`db\` ref and no --from say where the plan starts.`,
         },
@@ -429,14 +420,14 @@ describe('errorPlanOriginUnknown under --config', () => {
           label: 'Or plan from an empty database deliberately',
           command: `{bin} migration plan --from @empty --config ${CONFIG}`,
         },
-      ],
-      withRefActions: [
         {
           kind: 'run-command',
           label:
-            'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          command: `{bin} db update --config ${CONFIG}`,
+            'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          command: `{bin} db update --advance-ref db --config ${CONFIG}`,
         },
+      ],
+      withRefActions: [
         {
           kind: 'run-command',
           label: 'Or plan from staging',
@@ -446,6 +437,12 @@ describe('errorPlanOriginUnknown under --config', () => {
           kind: 'run-command',
           label: 'Or plan from an empty database deliberately',
           command: `{bin} migration plan --from @empty --config ${CONFIG}`,
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          command: `{bin} db update --advance-ref db --config ${CONFIG}`,
         },
       ],
     });

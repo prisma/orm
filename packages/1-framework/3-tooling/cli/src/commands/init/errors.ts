@@ -16,16 +16,22 @@ import {
 
 const INIT_COMMAND = '{bin} orm init';
 
-const RUN_INIT_AGAIN = runCommandAction('Then run this command again', INIT_COMMAND);
-const RERUN_INIT = runCommandAction('Then re-run this command', INIT_COMMAND);
+const RUN_INIT_AGAIN = runCommandAction(
+  'Then run this command again, with the flags you gave',
+  INIT_COMMAND,
+);
+const RERUN_INIT = runCommandAction(
+  'Then re-run this command, with the flags you gave',
+  INIT_COMMAND,
+);
 
 const OR_START_A_FRESH_CONTRACT = runCommandAction(
-  'Or, to start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
+  'Or, to start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
   INIT_COMMAND,
 );
 
 const OR_RUN_WITHOUT_THE_PRISMA7_SCHEMA = runCommandAction(
-  'Or run this command without `--from-prisma7-schema`',
+  'Or run this command with the other flags you gave, but without `--from-prisma7-schema`',
   INIT_COMMAND,
 );
 
@@ -132,7 +138,7 @@ export function errorInitInvalidTarget(options: {
           why: `\`${options.value}\`, typed as the name of the package for your database, is not taken as a package name: ${problems}. Nothing was changed.`,
           nextActions: [
             runCommandAction(
-              `Run this command again and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\``,
+              `Run this command again, with the flags you gave, and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\``,
               INIT_COMMAND,
             ),
           ],
@@ -208,7 +214,7 @@ export function errorInitUserAborted(): CliStructuredError {
     why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
     nextActions: [
       runCommandAction(
-        'Re-run this command and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run',
+        'Re-run this command, with the flags you gave, and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run',
         INIT_COMMAND,
       ),
     ],
@@ -376,7 +382,7 @@ export function errorInitWriteFailed(options: {
         'Fix what stopped the write — a directory sitting where the file goes, permissions, a full disk',
       ),
       runCommandAction(
-        'Then run this command again; interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`), and non-interactive runs grant that consent with `--confirm <directory name>`',
+        'Then run this command again, with the flags you gave; interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`), and non-interactive runs grant that consent with `--confirm <directory name>`',
         INIT_COMMAND,
       ),
     ],
@@ -429,7 +435,7 @@ export function errorInitPrisma7ProviderUnsupported(options: {
       ? [chooseAction('Pass `--target` to name the database'), OR_START_A_FRESH_CONTRACT]
       : [
           runCommandAction(
-            'To start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
+            'To start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
             INIT_COMMAND,
           ),
         ];
@@ -613,7 +619,7 @@ export function errorInitTargetPackageNotInstalled(options: {
       : options.unlisted
         ? [
             runCommandAction(
-              `Run this command again without \`--skip-install\`; it checks that ${packageName} lists the keyword \`${PRISMA_ORM_PACKAGE_KEYWORD}\` before installing it`,
+              `Run this command again with the other flags you gave, but without \`--skip-install\`; it checks that ${packageName} lists the keyword \`${PRISMA_ORM_PACKAGE_KEYWORD}\` before installing it`,
               INIT_COMMAND,
             ),
           ]
@@ -621,7 +627,7 @@ export function errorInitTargetPackageNotInstalled(options: {
             runCommandAction('Install it', options.installCommand),
             chooseAction(IF_SOMETHING_PINS_IT),
             runCommandAction(
-              'Then run this command again, or run it without `--skip-install`',
+              'Then run this command again, with the flags you gave, or run it without `--skip-install`',
               INIT_COMMAND,
             ),
           ];
@@ -732,7 +738,7 @@ export function errorInitTargetPackageNotVerified(
               installCommand,
             ),
             runCommandAction(
-              'Then run this command again, and init reads it from disk',
+              'Then run this command again, with the flags you gave, and init reads it from disk',
               INIT_COMMAND,
             ),
           ],
@@ -756,7 +762,7 @@ export function errorInitTargetPackageNotVerified(
                     installCommand,
                   ),
                   runCommandAction(
-                    'Then run this command again; init reads the keywords of an installed package from disk',
+                    'Then run this command again, with the flags you gave; init reads the keywords of an installed package from disk',
                     INIT_COMMAND,
                   ),
                 ],
@@ -1126,7 +1132,7 @@ export function errorInitPrisma7SourceUnavailable(
               why: `${packageName} is not one of the database packages in Prisma's list (${SHORT_NAME_LIST}), and only a package in that list can keep ${schemaPath} as the contract source. Nothing was changed.`,
               nextActions: [
                 runCommandAction(
-                  `To start a fresh contract on ${packageName}, run this command without \`--from-prisma7-schema\``,
+                  `To start a fresh contract on ${packageName}, run this command with the other flags you gave, but without \`--from-prisma7-schema\``,
                   INIT_COMMAND,
                 ),
                 chooseAction(

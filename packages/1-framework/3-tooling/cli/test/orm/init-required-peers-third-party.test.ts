@@ -25,7 +25,10 @@ import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywo
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const VERSION = '8.1.0';
-const INIT_AGAIN = runCommandAction('Then run this command again', 'prisma-test orm init');
+const INIT_AGAIN = runCommandAction(
+  'Then run this command again, with the flags you gave',
+  'prisma-test orm init',
+);
 const IF_PINNED = [chooseAction(IF_SOMETHING_PINS_IT), INIT_AGAIN];
 const POSTGRES = ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', '--json'];
 

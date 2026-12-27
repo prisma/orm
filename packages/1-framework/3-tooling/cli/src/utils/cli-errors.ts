@@ -924,7 +924,9 @@ export function errorSnapshotMissing(
  * Default origin resolution for `migration plan` found nothing (no `--from`,
  * no `db` ref) while migrations already exist on disk. Planning would silently
  * produce an empty-origin migration that ignores the existing history — almost
- * always a mistake — so the command refuses and names the three exits.
+ * always a mistake — so the command refuses and names the ways out. The one that changes a
+ * database comes last, since the user asked only for a plan. It names the ref,
+ * because `db update` advances none by itself in CI or with `--db`.
  */
 export function errorPlanOriginUnknown(
   reachableRefs: ReadonlyArray<{ readonly name: string; readonly hash: string }>,
@@ -944,16 +946,16 @@ export function errorPlanOriginUnknown(
       why: 'Migrations exist on disk, but there is no `db` ref and no --from was given, so the plan origin would silently fall back to an empty database and the resulting migration would recreate everything the existing migrations already create.',
       nextActions: [
         chooseAction(`${refChoice}, then plan again`),
-        runCommandAction(
-          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          cliCommand(invocation, 'db update'),
-        ),
         ...(reachableRefs.length > 0
           ? reachableRefs.map((ref) =>
               runCommandAction(`Or plan from ${ref.name}`, planFromCommand(invocation, ref.name)),
             )
           : [planAction('Or plan from an explicit origin', explicit)]),
         runCommandAction('Or plan from an empty database deliberately', fromEmpty),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
+        ),
       ],
       meta: {
         reachableRefs: reachableRefs.map((r) => r.name),

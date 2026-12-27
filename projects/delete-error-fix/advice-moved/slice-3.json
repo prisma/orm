@@ -1,6 +1,6 @@
 {
-  "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "9d6662cc8de70088b2b5a428ff9145dcaf141bce",
+  "before": "e2db07279509aed5b297518c022b0279c9ad1a98",
+  "after": "15545be4d32e802df4ed4fbd85894f91c3d42929",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -17,7 +17,7 @@
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitInvalidTarget",
       "sentence": "Run `prisma orm init` again and type the package's name as it is published, or pass it as `--target <package>`.",
-      "now": "Run this command again and type the package's name as it is published, or pass it as `--target <package>`",
+      "now": "Run this command again, with the flags you gave, and type the package's name as it is published, or pass it as `--target <package>`",
       "reason": "unchanged; the script can't tell the two errors of this function apart"
     },
     {
@@ -33,7 +33,7 @@
         "Check the package name",
         "init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there",
         "If the package is on another registry or needs credentials, install it yourself",
-        "Then run this command again, and init reads it from disk"
+        "Then run this command again, with the flags you gave, and init reads it from disk"
       ],
       "reason": "a cause, which `why` says now, and one action for each command, with its condition"
     },
@@ -70,7 +70,7 @@
       "sentence": "Choose a database whose Prisma 8 package reads Prisma 7 schemas, or run …",
       "now": [
         "Choose a database whose Prisma 8 package reads Prisma 7 schemas",
-        "Or run this command without `--from-prisma7-schema`"
+        "Or run this command with the other flags you gave, but without `--from-prisma7-schema`"
       ],
       "reason": "two actions"
     },
@@ -144,9 +144,9 @@
       "sentence": "Point the db ref at the contract your database is at with …, or, on a database whose migration history does not need to be kept, advance it via …",
       "now": [
         "then plan again",
-        "Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again"
+        "Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration"
       ],
-      "reason": "two actions"
+      "reason": "two actions; corrected: `db update` moves the ref and writes no migration, and comes last because it changes a database"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorPlanOriginUnknown",

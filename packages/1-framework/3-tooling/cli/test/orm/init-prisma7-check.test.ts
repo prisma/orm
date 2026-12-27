@@ -210,7 +210,8 @@ describe('the Prisma 7 check before init changes the project', () => {
                 'Edit prisma/schema.prisma as each finding says (see the Prisma 7 contract source section of the @prisma/orm-postgres README)',
             }),
             expect.objectContaining({
-              label: 'Or run this command without `--from-prisma7-schema`',
+              label:
+                'Or run this command with the other flags you gave, but without `--from-prisma7-schema`',
               command: 'prisma-test orm init',
             }),
             expect.objectContaining({
