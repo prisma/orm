@@ -786,7 +786,7 @@ describe('executeDbUpdate', () => {
       rmSync(migrationsDir, { recursive: true, force: true });
 
       expect(asked[0]).toContain(
-        `The stored snapshot cannot be read. Restore migrations/snapshots/ from version control. Or, if no good copy exists, move ${snapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced, and then follow these steps:\n1. Put the contract source back`,
+        `The stored snapshot cannot be read.\n1. Restore migrations/snapshots/ from version control.\n2. Or, if no good copy exists, move ${snapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced.\n3. Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at.\n4. Then emit it: `,
       );
     });
 
