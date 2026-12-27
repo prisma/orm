@@ -2,6 +2,7 @@ import type {
   AsyncIterableResult,
   RuntimeExecuteOptions,
 } from '@internal/framework-components/runtime';
+import { blindCast } from '@internal/utils/casts';
 import type { RuntimeScope, SqlOrmPlan } from './runtime-scope';
 
 /** The names that the reader of a query wants its columns under, by alias. A column that has none is left out of the rows. */
@@ -34,14 +35,20 @@ export function hasOwnQuery(target: RuntimeScope): target is RuntimeScope & OwnQ
 }
 
 /**
- * The rows of `plan` as `target.query(plan)` gives them, with each column under the name that `names` has for its alias, and without the columns that it has none for. `undefined` when `target` is not a handle that the runtime made, or something wraps its `query`: whoever does expects rows by column, and may keep them.
+ * The rows of `plan` as `target.query(plan)` gives them, with each column under the name that `names` has for its alias, and without the columns that it has none for. `undefined`, and nothing is sent, when code that is not the runtime's stands between: `target` is not a handle that the runtime made, something wraps its `query`, or its statements take a route of a subclass. Such code expects rows by column, may keep them, and may drop an option that it doesn't know.
  */
-export function queryNamed<Row>(
+export function queryNamed(
   target: RuntimeScope,
-  plan: SqlOrmPlan<Row>,
+  plan: SqlOrmPlan<unknown>,
   names: ColumnNames,
-): AsyncIterableResult<Row> | undefined {
+): AsyncIterableResult<Record<string, unknown>> | undefined {
   if (!hasOwnQuery(target)) return undefined;
   const options: NamedQueryOptions = { columnNames: names };
-  return target.query(plan, options);
+  return target.query<Record<string, unknown>>(
+    blindCast<
+      SqlOrmPlan<Record<string, unknown>>,
+      'the row type of the plan names the columns, and these rows have other names'
+    >(plan),
+    options,
+  );
 }

@@ -1,14 +1,21 @@
+import { type AsyncIterableResult, mapRows } from '@internal/framework-components/runtime';
+import type { SqlQueryable } from '@internal/sql-relational-core/ast';
 import { queryNamed } from '@internal/sql-relational-core/family-wiring';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
-import { type ActivityHandle, startActivityOn } from '../src/activity-handle';
+import {
+  type ActivityExecuteOptions,
+  type ActivityHandle,
+  startActivityOn,
+} from '../src/activity-handle';
 import {
   type DecodeContext,
   recordDecoder,
   sqlNativeArrayListDecoder,
   valuesDecoder,
 } from '../src/codecs/decoding';
-import { withTransaction } from '../src/sql-runtime';
+import { type ActivityRoute, SqlRuntimeBase, withTransaction } from '../src/sql-runtime';
 import { answers, queryRowsSetup, readers } from './query-rows-fixtures';
 import { defineTestCodec, directTestCodec } from './test-codec';
 
@@ -177,5 +184,68 @@ describe('queryNamed()', () => {
     for (const target of [setup.runtime, ...inRuntime, ...inTransaction]) {
       expect(queryNamed(target, setup.plan, names)).toBeUndefined();
     }
+  });
+
+  describe('on a runtime that somebody else extends', () => {
+    type Plan = Parameters<RuntimeScope['query']>[0];
+
+    /** A runtime with the parts of `setup`'s and one change by its author. */
+    const extended = (change: 'drops options' | 'reads the rows' | 'overrides the query') => {
+      const setup = queryRowsSetup({ ids: [1] });
+      const seen: unknown[] = [];
+      class Extended extends SqlRuntimeBase {
+        start() {
+          const query = <Row>(plan: Plan, options: ActivityExecuteOptions) =>
+            this.ea_queryAgainstQueryable<Row>(plan, setup.runtimeOptions.driver, options);
+          const route: ActivityRoute = {
+            scope: 'connection',
+            parent: () => undefined,
+            runtimeWork: true,
+            query: <Row>(plan: Plan & { readonly _row?: Row }, options: ActivityExecuteOptions) => {
+              const { activityParent, signal } = options;
+              return change === 'reads the rows'
+                ? mapRows(query<Row>(plan, options), (row) => {
+                    seen.push(row);
+                    return row;
+                  })
+                : query<Row>(plan, { activityParent, ...ifDefined('signal', signal) });
+            },
+            execute: () => expect.fail('no statement without rows is run'),
+            preparedQuery: () => expect.fail('no prepared statement is run'),
+            preparedExecute: () => expect.fail('no prepared statement is run'),
+            transaction: () => expect.fail('no transaction is opened'),
+          };
+          return change === 'overrides the query'
+            ? startActivityOn(this, call)
+            : this.ea_startActivityOnRoute(route, call, undefined);
+        }
+
+        protected override ea_queryAgainstQueryable<Row>(
+          plan: Plan,
+          queryable: SqlQueryable,
+          options?: ActivityExecuteOptions,
+        ): AsyncIterableResult<Row> {
+          if (change !== 'overrides the query') {
+            return super.ea_queryAgainstQueryable<Row>(plan, queryable, options);
+          }
+          return super.ea_queryAgainstQueryable<Row>(plan, queryable, {
+            ...ifDefined('activityParent', options?.activityParent),
+          });
+        }
+      }
+      return { ...setup, seen, runtime: new Extended(setup.runtimeOptions) };
+    };
+
+    it.each(['drops options', 'reads the rows', 'overrides the query'] as const)(
+      'leaves it to the caller, whose query() still gives the rows by column: %s',
+      async (change) => {
+        const { runtime, plan, seen } = extended(change);
+        const handle = await runtime.start();
+
+        expect(queryNamed(handle, plan, names)).toBeUndefined();
+        expect(await handle.query(plan)).toEqual([{ id: 1 }]);
+        expect(seen).toEqual(change === 'reads the rows' ? [{ id: 1 }] : []);
+      },
+    );
   });
 });

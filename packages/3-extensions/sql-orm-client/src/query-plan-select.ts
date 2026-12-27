@@ -50,7 +50,6 @@ import {
   storageOfColumn,
   variantColumnLabel,
 } from './collection-tables';
-import { projectTableColumn } from './column-projection';
 import { combineBranchEntries } from './combine-branches';
 import { assertLockCompatible } from './lock-guards';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
@@ -126,13 +125,12 @@ function buildProjection(
       ? [...selectedFields]
       : getColumnsReadOnTable(contract, ...model, tableName, namespaceId);
 
-  if (projectedThrough === undefined) {
-    return columns.map((column) => projectTableColumn(contract, table, column));
-  }
   return columns.map((column) =>
     ProjectionItem.of(
       column,
-      ColumnRef.of(projectedThrough, column),
+      projectedThrough === undefined
+        ? table.column(column)
+        : ColumnRef.of(projectedThrough, column),
       codecRefForStorageColumn(contract.storage, namespaceId, tableName, column),
     ),
   );
