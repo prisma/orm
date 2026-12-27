@@ -532,6 +532,7 @@
 (not exported) type ColumnDefaultPresence<Descriptor> = { readonly column: boolean; readonly onCreate: AliasGeneratesIn<Descriptor, 'onCreate'>; readonly onUpdate: AliasGeneratesIn<Descriptor, 'onUpdate'>; }
 (not exported) type ColumnFieldHelper<CodecTypes extends CodecTypeMap = CodecTypesOfNoPacks> = <const Descriptor extends ColumnTypeDescriptor>(descriptor: Descriptor) => ScalarFieldBuilder<ScalarFieldState<WithCodecInput<Descriptor, CodecInput<CodecTypes, Descriptor>>, undefined, false, undefined, undefined, undefined, false, ColumnDefaultPresence<Descriptor>>>
 (not exported) type ColumnInputTypes<C extends TableProxyContract, NsId extends string, Name extends string> = StorageColumnMapAt<ExtractStorageColumnInputTypes<C>, NsId, Name>
+(not exported) type ColumnNames = Readonly<Record<string, string>>
 (not exported) type ColumnRef_2 = { table: string; column: string; }
 (not exported) type ColumnRefs<C extends TableProxyContract, NsId extends string, Name extends string, Columns = NamespaceTable<C, NsId, Name>['columns'], Resolved = ResolvedColumnTypes<C, NsId, Name>> = { readonly [K in keyof Columns & string]: ContractColumnRef<Columns[K] extends { readonly codecId: infer Id extends string; } ? Id : string, Columns[K] extends { readonly nullable: infer N extends boolean; } ? N : boolean, K extends keyof Resolved ? Resolved[K] : unknown>; }
 (not exported) type ColumnSpecCodecId<Descriptor> = Descriptor extends { readonly codecFactory: (...args: never[]) => { readonly id: infer Id extends string; }; } ? Id : string
@@ -5050,12 +5051,14 @@
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
 ./runtime: function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean
 ./runtime: function planContentHashOn(target: RuntimeScope, plan: HashablePlan): Promise<string>
+./runtime: function queryNamed<Row>(target: RuntimeScope, plan: SqlOrmPlan<Row>, names: ColumnNames): AsyncIterableResult<Row> | undefined
 ./runtime: function startActivityOn<K extends ClientActivityKind>(target: RuntimeScope, activity: StartActivity<K>): Promise<ActivityHandle<K>>
 ./runtime: function toRuntimeOptions<TTargetId extends string>(options: SqlExecutionOptions<TTargetId>): RuntimeExecutionOptions
 ./runtime: function withTransaction<R>(runtime: ConnectionProvider, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions, parent?: ActivityParent): Promise<R>
 ./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers): TransactionContext & TMembers
 ./runtime: interface ActivityExecuteOptions extends RuntimeExecuteOptions
 ./runtime: interface ActivityExecuteOptions, readonly optional property activityParent?: ActivityParent | undefined
+./runtime: interface ActivityExecuteOptions, readonly optional property columnNames?: ColumnNames | undefined
 ./runtime: interface ActivityHandle, readonly required property activity: ClientActivity<K>
 ./runtime: interface ActivityHandle, readonly required property intercepted: undefined | { readonly result: ClientActivityResult<K>; }
 ./runtime: interface ActivityHandle, readonly required property transaction: <R>(fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions) => Promise<R>

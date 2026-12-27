@@ -9,6 +9,7 @@ export {
   findActivitySource,
   type HashablePlan,
   planContentHashOn,
+  queryNamed,
   startActivityOn,
 } from '../activity-handle';
 export { createAstCodecRegistry } from '../codecs/ast-codec-registry';

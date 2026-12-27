@@ -72,6 +72,9 @@ import {
   activitySource,
   type BoundPreparedStatement,
   type HashablePlan,
+  hasOwnQuery,
+  type OwnQueryTarget,
+  ownQuery,
   planContentHashOn,
   startActivityOn,
 } from './activity-handle';
@@ -853,10 +856,16 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     };
     // Assigned and not written in the literal: V8 defines a member with a computed key at run time, which cost more than the rest of the handle.
     const handle = blindCast<
-      Writable<ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
-      'the three members it lacks are assigned next'
+      Writable<
+        ActivityHandle<K> &
+          OwnQueryTarget &
+          PreparedStatementQueryTarget &
+          PreparedStatementExecuteTarget
+      >,
+      'the four members it lacks are assigned next'
     >(members);
     handle[activitySource] = { startActivity, planContentHash };
+    handle[ownQuery] = members.query;
     handle[preparedStatementQuery] = queryPrepared;
     handle[preparedStatementExecute] = executePrepared;
     return handle;
@@ -1025,7 +1034,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         },
         open: (run) =>
           bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
-            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
+            const names = options?.columnNames;
+            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder(), names);
             transaction?.assertOpen();
             await this.setupDriverExecution(exec);
             sent = { exec, at: Date.now() };
@@ -1052,6 +1062,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                     decodeContext,
                     codecCtx,
                     this.getListDecoder(),
+                    names,
                   );
                   whole = { columns, decode };
                   return rows;
@@ -1984,11 +1995,16 @@ function guardedTransactionContext(
 
   function guardedHandle<K extends ClientActivityKind>(
     handle: ActivityHandle<K>,
-  ): ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
+  ): ActivityHandle<K> &
+    Partial<OwnQueryTarget> &
+    PreparedStatementQueryTarget &
+    PreparedStatementExecuteTarget {
     const source = guardedSource(handle);
+    const queryable = guardedQueryable(handle);
     return {
       ...source,
-      ...guardedQueryable(handle),
+      ...queryable,
+      ...(hasOwnQuery(handle) ? { [ownQuery]: queryable.query } : {}),
       [activitySource]: source,
       activity: handle.activity,
       intercepted: handle.intercepted,
