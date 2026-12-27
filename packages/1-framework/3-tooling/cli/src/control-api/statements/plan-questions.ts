@@ -446,11 +446,20 @@ function lossText(
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
  * engine does not put the CLI's name in a question's text, so the steps name `prisma`. The commands
- * repeat the `--config` and `--db` of `invocation`.
+ * repeat the `--config` and `--db` of `invocation`. `unreadableSnapshot` is the directory of a stored
+ * snapshot that cannot be read.
  */
-export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
+export function originSnapshotRecovery(
+  invocation: CliInvocation | undefined,
+  unreadableSnapshot?: string,
+): string {
   return [
     'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
+    ...(unreadableSnapshot === undefined
+      ? []
+      : [
+          `The stored snapshot cannot be read. Restore migrations/snapshots/ from version control. Or, if no good copy exists, move ${unreadableSnapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced, and then follow these steps:`,
+        ]),
     ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
   ].join('\n');
 }
@@ -1196,14 +1205,17 @@ function withRecoveryOnFirstStorageQuestion(
   );
 }
 
-/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing. */
-function originRecovery(
-  originKnown: boolean,
-  originUnsigned: boolean,
-  invocation: CliInvocation | undefined,
-): string | undefined {
-  if (originKnown) return undefined;
-  return originUnsigned ? noSignatureRecovery(invocation) : originSnapshotRecovery(invocation);
+/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing or cannot be read. */
+function originRecovery(input: {
+  readonly originKnown: boolean;
+  readonly originUnsigned?: boolean;
+  readonly unreadableSnapshot?: string;
+  readonly invocation: CliInvocation | undefined;
+}): string | undefined {
+  if (input.originKnown) return undefined;
+  return input.originUnsigned === true
+    ? noSignatureRecovery(input.invocation)
+    : originSnapshotRecovery(input.invocation, input.unreadableSnapshot);
 }
 
 /**
@@ -1228,6 +1240,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly originKnown: boolean;
   /** The origin is unknown because the database has no contract signature, not because a snapshot is missing. */
   readonly originUnsigned?: boolean;
+  /** The directory of the origin's snapshot, when the origin is unknown because that cannot be read. */
+  readonly unreadableSnapshot?: string;
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
@@ -1354,7 +1368,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
               contracts,
             ),
           })),
-          originRecovery(input.originKnown, input.originUnsigned === true, input.invocation),
+          originRecovery(input),
         ),
         plan.namespaces?.added ?? [],
       ),
