@@ -302,6 +302,86 @@ describe('PrismaPgAdapterFactory', () => {
   })
 })
 
+describe('PostgreSQL bind parameter limit', () => {
+  const MAX_POSTGRES_BIND_PARAMETERS = 65_535
+  const OVER_LIMIT = MAX_POSTGRES_BIND_PARAMETERS + 1
+  const intArgType = { scalarType: 'int', arity: 'scalar' } as const
+  const emptyResult = { rows: [], fields: [], rowCount: 0 }
+
+  function queryWithArgCount(count: number): SqlQuery {
+    return {
+      sql: 'SELECT 1',
+      args: Array(count).fill(1),
+      argTypes: Array(count).fill(intArgType),
+    }
+  }
+
+  async function connectedAdapter() {
+    const factory = new PrismaPgAdapterFactory('postgresql://test:test@localhost:5432/test')
+    return await factory.connect()
+  }
+
+  it.each(['queryRaw', 'executeRaw'] as const)(
+    'rejects %s with 65536 bind parameters before calling client.query',
+    async (method) => {
+      const adapter = await connectedAdapter()
+      const mockQuery = vi.fn().mockResolvedValue(emptyResult)
+      adapter['client'].query = mockQuery
+
+      await expect(adapter[method](queryWithArgCount(OVER_LIMIT))).rejects.toMatchObject({
+        name: 'DriverAdapterError',
+        message: `Query has ${OVER_LIMIT} bind parameters; PostgreSQL allows at most ${MAX_POSTGRES_BIND_PARAMETERS}`,
+        cause: {
+          kind: 'InvalidInputValue',
+          message: `Query has ${OVER_LIMIT} bind parameters; PostgreSQL allows at most ${MAX_POSTGRES_BIND_PARAMETERS}`,
+        },
+      })
+      expect(mockQuery).not.toHaveBeenCalled()
+
+      await adapter.dispose()
+    },
+  )
+
+  it('rejects PgTransaction queries with 65536 bind parameters before calling client.query', async () => {
+    const adapter = await connectedAdapter()
+    const mockConnection = {
+      on: vi.fn(),
+      removeListener: vi.fn(),
+      query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
+      release: vi.fn(),
+    }
+    adapter['client'].connect = vi.fn().mockResolvedValue(mockConnection)
+
+    const transaction = await adapter.startTransaction()
+    mockConnection.query.mockClear()
+
+    await expect(transaction.executeRaw(queryWithArgCount(OVER_LIMIT))).rejects.toMatchObject({
+      name: 'DriverAdapterError',
+      message: `Query has ${OVER_LIMIT} bind parameters; PostgreSQL allows at most ${MAX_POSTGRES_BIND_PARAMETERS}`,
+      cause: {
+        kind: 'InvalidInputValue',
+        message: `Query has ${OVER_LIMIT} bind parameters; PostgreSQL allows at most ${MAX_POSTGRES_BIND_PARAMETERS}`,
+      },
+    })
+    expect(mockConnection.query).not.toHaveBeenCalled()
+
+    await transaction.rollback()
+    await adapter.dispose()
+  })
+
+  it('allows queryRaw with 65535 bind parameters to reach client.query', async () => {
+    const adapter = await connectedAdapter()
+    const mockQuery = vi.fn().mockResolvedValue(emptyResult)
+    adapter['client'].query = mockQuery
+
+    await expect(adapter.queryRaw(queryWithArgCount(MAX_POSTGRES_BIND_PARAMETERS))).resolves.toBeDefined()
+    expect(mockQuery).toHaveBeenCalledTimes(1)
+    expect(mockQuery.mock.calls[0][0].values).toHaveLength(MAX_POSTGRES_BIND_PARAMETERS)
+
+    await adapter.dispose()
+  })
+})
+
 describe('query serialization', () => {
   const query = (sql: string): SqlQuery => ({ sql, args: [], argTypes: [] })
   const emptyResult = { rows: [], fields: [], rowCount: 0 }
