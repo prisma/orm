@@ -1,6 +1,6 @@
 {
-  "before": "dfaa4efe413b373f2f2aab7e77abd85b48d587dd",
-  "after": "86934c210a16f81fedd1a7d932500b95042398de",
+  "before": "af60a6bc1d0947f382b69e6639ba6cdafa36f01f",
+  "after": "00b9cf7715c5ed6af932356fc7640cc3646fde38",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
@@ -108,51 +108,11 @@
       "reason": "the action that the error already had says it in better words"
     },
     {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
       "sentence": "…opy any code you wrote in the migration.ts of …",
       "now": [
         "opy any code you wrote in the migration.ts of",
         "then plan the migration again with"
       ],
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "… then add the code you copied to the migration.ts that plan writes, …",
-      "now": "then add the code you copied to the migration.ts that plan writes",
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "… changes field … cast …",
-      "now": [
-        "with a cast the database does not have between these types: replace it with your own conversion of the values",
-        "with the database's cast"
-      ],
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "Make that change in …",
-      "now": "Make that change in",
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "Fix the conversion in …",
-      "now": "Fix the conversion in",
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "Check how … converts the values of field …",
-      "now": "converts the values of field",
-      "reason": "unchanged; the script pairs the names in it with others"
-    },
-    {
-      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
-      "sentence": "… give the existing rows a value for … the migration itself, …",
-      "now": "in the migration itself",
       "reason": "unchanged; the script pairs the names in it with others"
     },
     {
