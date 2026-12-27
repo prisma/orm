@@ -2,19 +2,36 @@
 
 Every user-facing Prisma 8 error is a structured envelope identified by a dotted `NAMESPACE.SUBCODE` code (see [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) and [Error Handling](../Error%20Handling.md)). This page lists every published code. It is the canonical source for the hosted reference at `https://www.prisma.io/docs/orm/reference/error-reference` (each code has the address `<base>/<CODE>`, which the docs site redirects to the code's `#<CODE>` anchor), and CI verifies completeness on every PR: `pnpm check:error-reference` fails if any code in production source is missing from this page.
 
-Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `nextActions`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
+Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `nextActions`, `fix`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
 
-`nextActions` lists what to do about the error, in order. A label can name a condition or start with "Or", and then only the actions that fit apply. Each action has a `label`, and a `kind` that says how to carry it out:
+`nextActions` is a list of actions that says what to do about the error. The list has no field for order or choice, so the labels say it. Read them all before you act:
+
+- Actions follow each other as steps. "Then ..." says so outright. If an action makes no sense once an earlier one is done, the two are alternatives.
+- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps. When its label says what it is for, such as "Or, for the other issues, ...", it replaces only the steps for that.
+- Labels that name the same step for different things, such as "Plan from staging" and "Plan from production", are a choice too.
+- An action whose label has a condition applies only when the condition holds.
+
+For example, the actions "Edit migration.ts", "Then apply the migrations" and "Or run db update without these statements" are two ways: the first two together, or the third alone.
+
+Each action has a `label`, and a `kind` that says how to carry it out:
 
 | `kind` | What to do |
 | --- | --- |
-| `run-command` | Run `command`, or each of `commands` in order. `<angle brackets>` mark a value that only you know. On an error that your code catches, `{bin}` in a label, a command or `fix` stands for the name of the command-line tool, `prisma`. |
+| `run-command` | Do first what the label says to do before the command, then run `command`, or each of `commands` in order. The label also says what the command changes. |
 | `open-url` | Read the page at `url`. |
 | `edit-file` | Change the file that the label names. |
 | `user-choice` | Do what the label says, or decide between what it offers. |
 | `done` | Nothing more. |
 
-An action can also have a `reason`. An error without `nextActions` can still have its advice as text in `fix`, so read `nextActions` first and `fix` when there are none. An error can also have both, and then `fix` can say more, so read it too. The command line and its `--json` output always show next actions, also for such an error. Where an entry below speaks of the fix text, it means the advice of the error, in whichever of the two it stands.
+`<angle brackets>` mark a value that only you know. `{bin}` stands for the name of the command-line tool, `prisma`. An action can also have a `reason`.
+
+Some errors have their advice as text in `fix`. Where you meet the error decides what you see:
+
+- **An error that your code catches** can have `nextActions`, `fix`, both or neither. When it has both, they describe the same way out: carry out the actions, and use `fix` for a detail or an alternative that they leave out.
+- **The output of a `prisma` command,** `--json` included, always has a list of actions, which is empty when there is no advice. It shows the text of a `fix` as actions when the error has nothing else, and it replaces `{bin}`.
+- **`node migration.ts`** prints the text of `fix`, with any `{bin}` in it, or the actions when the error has no `fix`.
+
+Where an entry below speaks of the fix text, it means the advice of the error, whether it is in `nextActions` or in `fix`. An error's own advice comes before what its entry says in general; when it has none, read the entry.
 
 This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
@@ -90,7 +107,7 @@ No `prisma.config.ts` (or the explicitly passed config path) could be found when
 
 ### CONFIG.MISSING_EXTENSION_PACKS
 
-The contract declares extension packs that the CLI config does not provide matching descriptors for; raised when resolving framework components for any command that loads the contract. The next action is to add the missing extension descriptors to `extensions` in `prisma.config.ts`. Payload: `missingExtensionPacks`, `providedComponentIds`.
+The contract declares extension packs that the CLI config does not provide matching descriptors for; raised when resolving framework components for any command that loads the contract. The next action is to add the missing extension descriptors to `extensions` in `prisma.config.ts`. Payload: `missingExtensions`, `providedComponentIds`.
 
 ### CONFIG.QUERY_RUNNER_FACTORY_REQUIRED
 

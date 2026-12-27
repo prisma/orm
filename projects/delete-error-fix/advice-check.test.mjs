@@ -211,7 +211,7 @@ describe('the list for the reader', () => {
         "'No release wrote it. Restore it.'",
         `[${action('Restore it')}], why: 'No release wrote it.'`,
       ),
-      /\+ why or message: No release wrote it\./,
+      /\+ new in the error's `why` or message: No release wrote it\./,
     );
   });
 
@@ -238,7 +238,7 @@ describe('the list for the reader', () => {
     printToRead(toRead, (line) => lines.push(line));
     assert.match(
       lines.join('\n'),
-      /- \[where x\]\n {4}- Restore the file\.\n {4}\+ \[where not \(x\)\]\n {4}\+ Restore the file/,
+      /- \[reached when x\]\n {4}- Restore the file\.\n {4}\+ \[reached when not \(x\)\]\n {4}\+ Restore the file/,
     );
   });
 });
@@ -310,7 +310,7 @@ describe('advice that reaches an error through other code', () => {
     const recursive = `
       function advice(n: number): string { return n > 0 ? advice(n - 1) : lookup('Restore it from version control'); }
       export const errorOne = (n: number) => structuredError('A.B', 'One', { fix: advice(n) });`;
-    assert.match(check(recursive, recursive).problems[0], /can't follow this advice/);
+    assert.match(check(recursive, recursive).problems[0], /can't work out the text of this advice/);
   });
 
   it('is a problem when an error that is copied loses its next actions', () => {
@@ -324,11 +324,11 @@ describe('advice that reaches an error through other code', () => {
       check(copy(both), copy("...ifDefined('nextActions', error.nextActions)")),
       NOTHING_LOST,
     );
+    assert.match(check(copy(both), copy('meta: {}')).problems[0], /drops that error's nextActions/);
     assert.match(
-      check(copy(both), copy('meta: {}')).problems[0],
-      /no longer passes its nextActions on/,
+      check(copy('fix: error.fix'), copy('meta: {}')).problems[0],
+      /drops that error's nextActions/,
     );
-    assert.match(check(copy('fix: error.fix'), copy('meta: {}')).problems[0], /no longer passes/);
   });
 });
 
@@ -348,7 +348,7 @@ describe('two errors that are copied in one function', () => {
     assert.deepEqual(problems(copies(fix, fix), copies(actions, actions)), []);
     assert.match(
       problems(copies(fix, fix), copies(actions, 'cause: error'))[0],
-      /2 places, and in 1 of them no longer passes its nextActions on/,
+      /in 2 places, but drops their nextActions in 1 of them/,
     );
     assert.equal(problems(copies(fix, fix), copies('cause: error', actions)).length, 1);
   });
@@ -409,7 +409,7 @@ describe('advice that moved to other words', () => {
     });
     assert.match(
       check(FIX, now, [{ ...entry, now: 'Or do nothing' }]).problems[0],
-      /text that isn't there/,
+      /doesn't have that text here/,
     );
   });
 

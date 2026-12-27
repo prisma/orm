@@ -114,6 +114,15 @@ class FixMigration extends FakeMigration {
   }
 }
 
+class OddActionsMigration extends FakeMigration {
+  override get operations(): never {
+    throw Object.assign(new Error('It failed'), {
+      code: 'CONTRACT.EXAMPLE',
+      nextActions: [null, { kind: 'user-choice' }, { kind: 'user-choice', label: 'Do this' }],
+    });
+  }
+}
+
 class RefusedArgumentMigration extends FakeMigration {
   override get operations(): never {
     throw structuredError(
@@ -558,6 +567,20 @@ describe('MigrationCLI.run', () => {
     });
 
     expect(stderr.text).toBe(`CONTRACT.EXAMPLE: It failed\nSomething is wrong.\n${advice}`);
+  });
+
+  it('reports an error whose next actions have another type', async () => {
+    loadConfigMock.mockResolvedValue(ok(okConfig));
+    createControlStackMock.mockReturnValue({ adapter: { create: () => ({}) } });
+    const stderr = new BufferStream();
+
+    await MigrationCLI.run(pathToFileURL(migrationFile).href, OddActionsMigration, {
+      argv: entrypointArgv(),
+      stdout: new BufferStream(),
+      stderr,
+    });
+
+    expect(stderr.text).toBe('CONTRACT.EXAMPLE: It failed\n→ Do this\n');
   });
 
   it('writes the message of an error with no why once', async () => {

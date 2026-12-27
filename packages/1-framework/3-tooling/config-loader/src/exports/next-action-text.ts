@@ -1,1 +1,1 @@
-export { nextActionText } from '../next-action-text';
+export { nextActionTexts } from '../next-action-text';

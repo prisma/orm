@@ -49,7 +49,6 @@ export class Sources {
     }
   }
 
-  /** The parsed files whose text matches `pattern`. */
   matching(pattern) {
     return [...this.#texts]
       .filter(([, text]) => pattern.test(text))
@@ -132,7 +131,6 @@ export class Sources {
   }
 }
 
-/** The declarations of a list of statements, by name. */
 export function declarationsIn(statements) {
   const names = new Map();
   const bind = (name, declaration) => {

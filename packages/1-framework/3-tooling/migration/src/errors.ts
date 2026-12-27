@@ -45,7 +45,7 @@ function reemitAction(dir: string, label: string): NextAction {
   };
 }
 
-/** What to do about a migration tools error: next actions, or prose while not every error is converted. */
+/** The advice of a migration tools error. It needs `nextActions` or `fix`; `fix` is allowed only until every error has moved to `nextActions`. */
 type MigrationToolsAdvice =
   | { readonly fix: string; readonly nextActions?: readonly NextAction[] }
   | { readonly fix?: never; readonly nextActions: readonly NextAction[] };

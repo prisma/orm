@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { nextActionText } from '@internal/config-loader/next-action-text';
+import { nextActionTexts } from '@internal/config-loader/next-action-text';
 import { EMPTY_DATA_TYPES, renameLegacyDirective } from '@internal/psl-parser';
 import { format, resolveFormatOptions } from '@internal/psl-parser/format';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -572,7 +572,7 @@ function configFailureMessage(error: unknown): string {
   }
   const advice =
     error.fix === undefined
-      ? (error.nextActions ?? []).map((action) => `→ ${nextActionText(action)}`)
+      ? nextActionTexts(error.nextActions).map((text) => `→ ${text}`)
       : [error.fix];
   return [error.why ?? error.message, ...advice].join('\n');
 }

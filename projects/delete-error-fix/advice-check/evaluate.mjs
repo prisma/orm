@@ -74,7 +74,7 @@ const union = (...values) => distinct(values.flat());
 
 export const whenText = (when) => when.join(' and ');
 
-/** The alternatives, each only under the conditions given beside its own. */
+/** Adds the conditions in `when` to those that each alternative already has. */
 export const under = (when, value) =>
   when === undefined || when.length === 0
     ? value
@@ -861,7 +861,9 @@ export class Evaluator {
 function changedText(alt, change) {
   const { said, ...rest } = alt;
   const s = change(alt.s);
-  return said === undefined ? { ...rest, s } : { ...rest, s, said: `⟦with conditions: ${s}⟧` };
+  return said === undefined
+    ? { ...rest, s }
+    : { ...rest, s, said: `⟦parts of this depend on conditions that the script can't show: ${s}⟧` };
 }
 
 /** The conditions a statement stands under, up to the function or block that declares the variable it changes. */
