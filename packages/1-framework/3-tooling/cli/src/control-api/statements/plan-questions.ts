@@ -444,7 +444,7 @@ function lossText(
   }
 }
 
-/** Next actions as the numbered steps of a question. The engine does not put the CLI's name in a question's text, so they name `prisma`. */
+/** Next actions as the numbered steps of a question. The engine replaces `{bin}` in next actions but not in a question's text, so this names `prisma`. */
 function numberedSteps(actions: readonly NextAction[]): readonly string[] {
   return actions.map(({ label, command }, index) =>
     `${index + 1}. ${label}${command === undefined ? '.' : `: \`${command}\``}`.replaceAll(
@@ -458,8 +458,9 @@ function numberedSteps(actions: readonly NextAction[]): readonly string[] {
  * How to keep the data of a storage subject that was renamed, when the origin contract is unknown:
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
- * commands repeat the `--config` and `--db` of `invocation`. `unreadableSnapshot` is the directory of a stored
- * snapshot that cannot be read.
+ * commands repeat the `--config` and `--db` of `invocation`. When the stored snapshot is
+ * there but cannot be read, `unreadableSnapshot` is its directory, and the steps begin with restoring
+ * it or moving it away.
  */
 export function originSnapshotRecovery(
   invocation: CliInvocation | undefined,
@@ -1255,7 +1256,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly originKnown: boolean;
   /** The origin is unknown because the database has no contract signature, not because a snapshot is missing. */
   readonly originUnsigned?: boolean;
-  /** The directory of the origin's snapshot, when the origin is unknown because that cannot be read. */
+  /** The directory of the origin's stored snapshot, when the origin is unknown because that snapshot cannot be read. */
   readonly unreadableSnapshot?: string;
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;

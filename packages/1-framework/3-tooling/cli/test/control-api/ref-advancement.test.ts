@@ -318,7 +318,7 @@ describe('preflightRefAdvancement', () => {
         why: expect.stringContaining('relation author must declare nullability'),
         nextActions: [
           runCommandAction('See why the contract does not emit', '{bin} contract emit'),
-          chooseAction('Then fix the contract, and run the command again.'),
+          chooseAction('Then fix the contract, and run the command that gave this error again.'),
         ],
         where: { path: contractJsonPath },
       });

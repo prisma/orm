@@ -1264,14 +1264,14 @@ const REF_NAME_ADVICE =
 
 const REPLACE_URL_PLACEHOLDER = 'Replace any <url> with the URL of the database';
 
-/** For a refused command given `--no-advance-ref`, which `--advance-ref` cannot be given with: the words that say to replace it. */
+/** The words that say to replace `--no-advance-ref` with `--advance-ref`, when the refused command had it, since the two cannot be combined. */
 function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined): string {
   return invocation?.rerunArgs?.includes('--no-advance-ref') === true
     ? ' in place of --no-advance-ref'
     : '';
 }
 
-/** A step on its own begins with a capital; after a lead it goes on in the same sentence. */
+/** The first of some steps, after `lead`, the words that say what the steps are for, or on its own with a capital letter. */
 const afterLead = (lead: string | undefined, step: string): string =>
   lead === undefined ? `${step.charAt(0).toUpperCase()}${step.slice(1)}` : `${lead}: ${step}`;
 
@@ -1290,7 +1290,7 @@ function rerunWithNewContractActions(invocation: CliInvocation | undefined): rea
 }
 
 /**
- * How to record the contract a database with no signature is at, so a rename can keep its data: `db sign` checks that the database has everything the contract declares, not that the contract declares everything the database has, so the first step asks for the models and fields to keep. The commands repeat the `--config` and `--db` of `invocation`. `lead`, if given, opens the first step and says what the steps are for.
+ * How to record the contract a database with no signature is at, so a rename can keep its data: `db sign` checks that the database has everything the contract declares, not that the contract declares everything the database has, so the first step says to declare every model and field whose data is to be kept. The commands repeat the `--config` and `--db` of `invocation`. `lead`, if given, opens the first step and says what the steps are for.
  */
 export function noSignatureActions(
   invocation: CliInvocation | undefined,
@@ -1312,7 +1312,7 @@ export function noSignatureActions(
   ];
 }
 
-/** What to do about a stored snapshot, in `directory`, that cannot be read. The steps that store it again follow. */
+/** What to do about a stored snapshot, in `directory`, that cannot be read: restore it, or move it away. {@link storeOriginSnapshotActions} come after these. */
 export function unreadableSnapshotActions(directory: string): readonly NextAction[] {
   return [
     chooseAction('Restore migrations/snapshots/ from version control'),
