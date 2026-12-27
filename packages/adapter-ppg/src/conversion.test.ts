@@ -231,6 +231,28 @@ describe('conversion', () => {
     })
   })
 
+  describe('"char" and name columns', () => {
+    it('maps "char" to Character instead of throwing', () => {
+      expect(fieldToColumnType(ScalarColumnType.CHAR)).toBe(ColumnTypeEnum.Character)
+    })
+
+    it('maps name to Text instead of throwing', () => {
+      expect(fieldToColumnType(ScalarColumnType.NAME)).toBe(ColumnTypeEnum.Text)
+    })
+
+    it('maps name[] to TextArray instead of throwing', () => {
+      expect(fieldToColumnType(ArrayColumnType.NAME_ARRAY)).toBe(ColumnTypeEnum.TextArray)
+    })
+
+    it('parses name[] into an array', () => {
+      expect(getParser(ArrayColumnType.NAME_ARRAY)('{pg_catalog,"my schema",NULL}')).toEqual([
+        'pg_catalog',
+        'my schema',
+        null,
+      ])
+    })
+  })
+
   describe('list columns', () => {
     test('every array type has a parser, so none comes back as the raw literal', () => {
       const missing = Object.entries(ArrayColumnType)
