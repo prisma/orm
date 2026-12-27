@@ -15,7 +15,7 @@ const WITHOUT_PLUG_N_PLAY = [
   {
     kind: 'edit-file',
     label:
-      "`prisma orm init` does not support Yarn Plug'n'Play: set `nodeLinker: node-modules` in `.yarnrc.yml`",
+      "If the project uses Yarn Plug'n'Play, which `prisma orm init` does not support, set `nodeLinker: node-modules` in `.yarnrc.yml`",
   },
   { kind: 'run-command', label: 'Then run this command', command: 'yarn install' },
   INIT_AGAIN,
