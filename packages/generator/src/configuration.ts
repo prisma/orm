@@ -92,4 +92,15 @@ export type GeneratorManifest = {
   requiresEngines?: EngineType[]
   version?: string
   requiresEngineVersion?: string
+  /**
+   * Whether the generator needs the `dmmf.schema` section of the DMMF in its
+   * `generate` options. Defaults to `true`.
+   *
+   * Generators that only use `dmmf.datamodel` (or re-derive the DMMF
+   * themselves) should set this to `false`: on schemas with a model with many
+   * relations `dmmf.schema` can grow to hundreds of megabytes, and sending it
+   * to an out-of-process generator as a single JSON-RPC line exceeds V8's
+   * maximum string length (`RangeError: Invalid string length`, see #31306).
+   */
+  requiresDmmfSchema?: boolean
 }
