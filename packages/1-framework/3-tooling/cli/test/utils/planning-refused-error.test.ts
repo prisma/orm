@@ -119,6 +119,23 @@ describe('a planning refusal that can be written by hand', () => {
     },
   );
 
+  it('repeats --config and --db in the command of the general advice', () => {
+    const { why: _, ...unadvised } = conflict;
+    const { nextActions } = planningRefusedError([unadvised], {
+      invocation: { ...PROJECT, configPath: 'config/prisma.config.ts', dbGiven: true },
+      migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+      statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
+      resolved: [active],
+      targetId: 'postgres',
+    });
+
+    expect(nextActions?.[1]).toEqual({
+      kind: 'run-command',
+      label: 'Or inspect conflicts',
+      command: '{bin} db verify --schema-only --config config/prisma.config.ts --db <url>',
+    });
+  });
+
   it('gives the same general advice as the planning failure itself, as an alternative', () => {
     const { why: _, ...unadvised } = conflict;
     const general = errorMigrationPlanningFailed({ conflicts: [unadvised] }).nextActions ?? [];
