@@ -1,6 +1,6 @@
 {
   "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "d2d6c0d4d81cc8b62f4130a29a2fd905cbf11593",
+  "after": "fa67205d3a722122d5d423a88083a917b14100a2",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -190,6 +190,15 @@
       "sentence": "Leave out these statements: db update then asks before it loses any data.",
       "now": "Run db update without these statements; it then asks before it loses any data",
       "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "If no good copy exists, store the snapshot again:",
+      "now": [
+        "Or, if no good copy exists, move ${origin.snapshotDirectory} out of migrations/snapshots/",
+        "Then store the snapshot again from the contract the database is at"
+      ],
+      "reason": "corrected: a snapshot that exists is never replaced, so the damaged one has to be moved away first"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
