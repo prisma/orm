@@ -20,10 +20,9 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
-import { encodeParam } from '../src/codecs/encoding';
+import { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, decodeRow, encodeParam } from './utils';
 
 const CTX: SqlCodecCallContext = {};
 

@@ -12,9 +12,9 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { describe, expect, it } from 'vitest';
-import { encodeParam, encodeParams } from '../src/codecs/encoding';
+import { encodeParams } from '../src/codecs/encoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, encodeParam } from './utils';
 
 const TEST_HASH = coreHash('test');
 
