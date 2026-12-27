@@ -40,13 +40,13 @@ describe('errorExtensionNoInvariantPath', () => {
 
   it('names the data changes no route of the extension migrations provides', () => {
     expect(failure(true).why).toBe(
-      `Extension space "audit" requires data changes its contract signature does not record: "right-y". No path through its migrations from the contract its signature names ("${FROM}") provides them.`,
+      `Extension space "audit" requires data changes its contract signature does not record: "right-y". No path through its migrations from the contract its signature names ("${FROM}") provides them. The migrations of extension space "audit" come with the extension.`,
     );
   });
 
   it('says no one route provides them all when each is on some route', () => {
     expect(failure(false).why).toBe(
-      `Extension space "audit" requires data changes its contract signature does not record: "left-x", "right-y". Each one is on some path through its migrations from the contract its signature names ("${FROM}"), but no single path has them all.`,
+      `Extension space "audit" requires data changes its contract signature does not record: "left-x", "right-y". Each one is on some path through its migrations from the contract its signature names ("${FROM}"), but no single path has them all. The migrations of extension space "audit" come with the extension.`,
     );
   });
 });
