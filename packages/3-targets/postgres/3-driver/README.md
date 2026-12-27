@@ -86,6 +86,24 @@ The control driver passes `controlTextTypes` instead. Control-plane queries read
 
 The policies are scoped to each driver query; caller-owned clients and the global `pg` type parsers keep their defaults.
 
+### A statement is sent once
+
+The driver sends a caller's statement once, whatever goes wrong with it, because it cannot tell whether the server ran it ([ADR 337](../../../../docs/architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
+
+- **A cursor that fails** passes its error to the caller. The driver does not try again without a cursor.
+- **`query_timeout`**, an option of `pg`, does not stop the statement on the server. The caller gets `pg`'s error, `Query read timeout`, and outside a transaction a write that timed out may still be stored, so check before you run it again. Without a cursor the caller gets the error when the time is over. With a cursor the caller gets it only once the server has finished the statement, and the time also runs while the caller works on the rows: a read that takes longer in all fails, and the rows not read yet are lost. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
+- **The start and the end of a transaction.** When the wait for one of them ends without an answer, the server may still hold the transaction open. The driver sends nothing more for a caller on that connection, and closes it instead of returning it to the pool. The table [below](#statements-the-driver-sends-that-the-user-did-not-write) lists each case.
+- **The one exception** is a prepared statement that the server lost, or whose plan it refuses after a schema change (SQLSTATE `26000` and `0A000`, [ADR 210](../../../../docs/architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)). The server refuses it before it runs, so the driver prepares it again and sends it. The same codes from inside a function or procedure go to the caller, because a procedure may have committed work before it failed. When the server logs parameters with its errors (`log_parameter_max_length_on_error`), the driver cannot tell the two apart for a `CALL` or a `DO`. The caller then gets the error once after such a schema change, and the next call works.
+
+### A `BEGIN` together with the first statement
+
+With the option `beginWithFirstStatement`, the driver can hold the `BEGIN` of a transaction back and send it in one message with the transaction's first statement, which saves a round trip. It does so only when the caller of `beginTransaction()` asks for it with the key `Symbol.for('@prisma/begin-with-first-statement')`.
+
+- **The rule.** No byte goes to a client that owes a `BEGIN` unless the `BEGIN` goes first. The debt belongs to the `pg` client, so it also covers a statement on the connection or on a direct driver. Every statement of the driver is sent by `src/send-statement.ts`, which settles the debt; a test fails when another file sends one.
+- **Joined or separate.** The `BEGIN` joins a statement that has parameters and no name, on a client that is an instance of the `Client` of the `pg` this package imports. Before a cursor, a prepared statement, a statement without parameters, a savepoint and `explain()`, it goes by itself.
+- **Tracing libraries.** The first `BEGIN` of each client goes by itself, as an object that notices whether `pg` got it or a copy. A client that gets copies is never given a joined message. When a library starts to copy later, the server refuses the copy, because it lacks the values. That call fails with `DRIVER.QUERY_COPIED`, nothing is stored, and the `BEGIN` goes by itself from then on.
+- **When it fails.** A transaction whose `BEGIN` was never sent ends without a word to the server. When the connection is lost, or the server refuses, before the `BEGIN` was answered, the transaction did not start: the driver transaction has `true` under the key `Symbol.for('@prisma/transaction-start-failed')`, takes no more statements, and its connection must be destroyed.
+
 ### Liveness check of a pooled connection
 
 A `pg.Pool` notices that an idle connection died only when it emits `error`, and a dead socket emits nothing until the process writes to it. The pool removes an idle connection for other reasons too, such as `idleTimeoutMillis`, but until one applies, a connection that died silently stays eligible for checkout. So after a paused process resumes, or after a NAT or load balancer drops a connection without telling the client, the pool can hand out the dead connection. The pooled driver checks it before it uses it.
@@ -110,12 +128,20 @@ There is no option to change the two numbers or to turn the check off.
 
 ### Statements the driver sends that the user did not write
 
-The runtime driver sends these on its own account:
+The runtime driver sends these on its own account. The last column says what happens when the answer never comes, for example because `query_timeout` passes. `pg` may then not even have sent the statement: it drops one that times out while an earlier one still runs.
 
-- the session-settings statement (`SELECT set_config(...)`), on a connection from a pool or client that does not start with the settings the target declares. On a pool or client the application supplied, the settings stay on that connection afterwards, so the application's own queries on it see them ([ADR 159](../../../../docs/architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md));
-- `BEGIN` and `COMMIT` around a cursor stream outside a transaction, which keep the cursor's portal alive;
-- the liveness check above: an empty statement, or the session-settings statement when it is due;
-- `ROLLBACK` on a single `pg.Client` the application supplied, when the driver gives the client up (a held connection is destroyed) while a transaction the driver began is still open on the server. It discards that transaction's uncommitted writes.
+| Statement | When | Without an answer |
+|---|---|---|
+| `SELECT set_config(...)`, the session settings | On a connection from a pool or client that does not start with the settings the target declares. On a pool or client the application supplied, the settings stay on that connection afterwards, so the application's own queries on it see them ([ADR 159](../../../../docs/architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md)) | The caller gets the error. A pooled connection is closed. A direct client is kept, and the settings are sent again before its next use |
+| An empty statement, or the session settings when they are due | The liveness check above | The connection is closed, and the caller gets another one |
+| `BEGIN` before a cursor and `COMMIT` after it | Around a cursor outside a transaction, which keep the cursor's portal alive | The caller gets the error, and the connection is closed. After an unanswered `COMMIT`, a write may be stored |
+| `BEGIN`, `COMMIT` and `ROLLBACK` | For `beginTransaction()`, `commit()` and `rollback()`. The `BEGIN` may go [together with the first statement](#a-begin-together-with-the-first-statement) | The caller gets the error, and the connection is closed when it is released. It takes no statement before that, not even a `rollback()` after an unanswered `commit()` |
+| `ROLLBACK TO SAVEPOINT` | For the `rollback()` of a savepoint | The same, so that a later `COMMIT` cannot store what should have been undone |
+| `SAVEPOINT` and `RELEASE SAVEPOINT` | For `savepoint()` and its `commit()` | The caller gets the error. The transaction around it stays open and is still the caller's to end |
+| The messages that close a cursor | At the end of its rows, or when the caller stops early | The driver waits, without a time limit |
+| `ROLLBACK` on a single `pg.Client` the application supplied | When the driver gives the client up while a transaction the driver began may be open on the server. It discards that transaction's uncommitted writes | The driver doesn't wait for it, and `pg` sends it before anything the application sends on the client later |
+
+A connection that is closed leaves its pool. A direct client cannot be replaced, so the driver is closed with it: create a new client.
 
 ## Related Subsystems
 
@@ -155,7 +181,7 @@ The driver ensures the session settings the stack's target declares on every con
 
 With `cursor: { disabled: true }`, `queryAll()` answers with the whole result: the column names, and each row as a list of values. The SQL runtime uses it for the queries of a client. When the driver uses a cursor, which it does unless `disabled` is set, `queryAll()` returns `undefined` and the runtime uses `query()`.
 
-With `cursor: { disabled: true }` (or buffered cursor fallback), driver-level pool queries return their connection after fetching, before yielding buffered rows for decoding or consumption. Cursor streams retain the connection until completion or iterator cleanup. Queries on caller-owned connections and transactions never release the caller's lease.
+With `cursor: { disabled: true }`, driver-level pool queries return their connection after fetching, before yielding buffered rows for decoding or consumption. Cursor streams retain the connection until completion or iterator cleanup. Queries on caller-owned connections and transactions never release the caller's lease.
 
 ## Exports
 

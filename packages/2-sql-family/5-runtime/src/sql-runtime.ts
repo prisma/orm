@@ -130,6 +130,7 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
+  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
   TransactionQueryable,
   type TransactionRuntime,
@@ -1927,11 +1928,21 @@ function guardedTransactionContext(
   PreparedStatementQueryTarget &
   PreparedStatementExecuteTarget &
   ActivitySourceTarget {
-  const refusal = {
-    check: () => {
-      if (isClosed()) throw transactionClosedError();
-    },
-  };
+  function rowsUntilClosed<Row>(open: () => AsyncIterableResult<Row>): AsyncIterableResult<Row> {
+    let opened = false;
+    return rowsOnFirstRead(
+      () => {
+        opened = true;
+        return open();
+      },
+      {
+        check: () => {
+          if (isClosed())
+            throw opened ? resultAfterTransactionClosedError() : transactionClosedError();
+        },
+      },
+    );
+  }
 
   function guardedQueryable(
     target: RuntimeScope,
@@ -1941,7 +1952,7 @@ function guardedTransactionContext(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return rowsOnFirstRead(() => target.query<Row>(plan, options), refusal);
+        return rowsUntilClosed(() => target.query<Row>(plan, options));
       },
       async execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -1955,7 +1966,7 @@ function guardedTransactionContext(
         params: Params,
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return rowsOnFirstRead(() => runPreparedQuery(target, ps, params, options), refusal);
+        return rowsUntilClosed(() => runPreparedQuery(target, ps, params, options));
       },
       async [preparedStatementExecute]<Params>(
         ps: PreparedExecution<Params>,

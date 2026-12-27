@@ -67,6 +67,7 @@ export interface DriverFailures {
   readonly savepoint?: Error;
   readonly releaseSavepoint?: Error;
   readonly rollbackToSavepoint?: Error;
+  readonly savepointEndHeldUntil?: Promise<void>;
 }
 
 function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver {
@@ -94,10 +95,22 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       ...queryable,
       commit: vi
         .fn()
-        .mockImplementation(settle(`RELEASE SAVEPOINT ${name}`, failures.releaseSavepoint)),
+        .mockImplementation(
+          settle(
+            `RELEASE SAVEPOINT ${name}`,
+            failures.releaseSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       rollback: vi
         .fn()
-        .mockImplementation(settle(`ROLLBACK TO SAVEPOINT ${name}`, failures.rollbackToSavepoint)),
+        .mockImplementation(
+          settle(
+            `ROLLBACK TO SAVEPOINT ${name}`,
+            failures.rollbackToSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       savepoint: vi.fn().mockImplementation(openSavepoint),
     };
   };
