@@ -52,7 +52,6 @@ import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { type Document, MongoServerError, ObjectId } from 'mongodb';
 import { createMongoAdapter } from '../../mongo-adapter';
-import { describeReceivedValue, mongoAdapterError } from '../errors';
 import { introspectSchema } from '../introspect-schema';
 import type {
   ConfigDocShape,
@@ -67,7 +66,7 @@ import {
   parseMongoSignatureDocSafely,
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
-import { extractDb, isMongoControlDriver, requireMongoControlDriver } from './mongo-control-driver';
+import { extractDb, requireMongoControlDriver } from './mongo-control-driver';
 
 function policiesDocument(policies: DatabasePolicies): MongoValue {
   const stored = storedDatabasePolicies(policies);
@@ -188,16 +187,8 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       meta: { target: 'mongo', targetFamily: 'mongo', storageHash: '', lane: 'control' },
     };
     const wireCommand = await this.#adapter.lower(plan, {});
-    if (!isMongoControlDriver(driver)) {
-      throw mongoAdapterError(
-        'CONFIG.VALIDATION_FAILED',
-        'Mongo control adapter requires a Mongo control driver with an execute() transport. ' +
-          'Provide a MongoControlDriver from `@internal/driver-mongo/control`.',
-        { meta: { received: describeReceivedValue(driver) } },
-      );
-    }
     const rows: Document[] = [];
-    for await (const row of driver.execute<Document>(wireCommand)) {
+    for await (const row of requireMongoControlDriver(driver).execute<Document>(wireCommand)) {
       rows.push(row);
     }
     return rows;

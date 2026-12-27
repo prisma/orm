@@ -1,4 +1,6 @@
-export const MONGO_OBJECTID_CODEC_ID = 'mongo/objectId@1' as const;
+import { MONGO_OBJECTID_CODEC_ID as OBJECTID_CODEC_ID } from '@internal/mongo-contract';
+
+export const MONGO_OBJECTID_CODEC_ID = OBJECTID_CODEC_ID;
 export const MONGO_STRING_CODEC_ID = 'mongo/string@1' as const;
 export const MONGO_DOUBLE_CODEC_ID = 'mongo/double@1' as const;
 export const MONGO_INT32_CODEC_ID = 'mongo/int32@1' as const;

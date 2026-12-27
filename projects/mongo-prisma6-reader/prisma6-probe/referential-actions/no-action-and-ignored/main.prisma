@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+model U {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  nick String @unique
+  code String @unique
+  r0 OptNoActionDelete[]
+  r1 OptNoActionBoth[]
+  r2 ReqNoActionBoth[]
+  r3 OneReqNoAction?
+  r4 OneOptNoAction?
+  r5 OptUpdNoAction[]
+  r6 ReqUpdNoAction[]
+  r7 IgnFieldCascade[]
+  r8 IgnFieldOptDefault[]
+  r90 IgnModelCascade[] @ignore
+  r91 IgnModelOptDefault[] @ignore
+}
+model OptNoActionDelete {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  u U? @relation(fields: [k], references: [id], onDelete: NoAction)
+}
+model OptNoActionBoth {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  u U? @relation(fields: [k], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+model ReqNoActionBoth {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  u U @relation(fields: [k], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+model OneReqNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @unique @db.ObjectId
+  u U @relation(fields: [k], references: [id], onDelete: NoAction)
+}
+model OneOptNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @unique @db.ObjectId
+  u U? @relation(fields: [k], references: [id], onDelete: NoAction)
+}
+model OptUpdNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String?
+  u U? @relation(fields: [k], references: [nick], onUpdate: NoAction)
+}
+model ReqUpdNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String
+  u U @relation(fields: [k], references: [code], onUpdate: NoAction)
+}
+model IgnFieldCascade {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  u U @relation(fields: [k], references: [id], onDelete: Cascade) @ignore
+}
+model IgnFieldOptDefault {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  u U? @relation(fields: [k], references: [id]) @ignore
+}
+model IgnModelCascade {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  u U @relation(fields: [k], references: [id], onDelete: Cascade)
+  @@ignore
+}
+model IgnModelOptDefault {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  u U? @relation(fields: [k], references: [id])
+  @@ignore
+}
+model SelfNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  p SelfNoAction? @relation("SelfNoAction", fields: [k], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  c SelfNoAction[] @relation("SelfNoAction")
+}
+model SelfRestrict {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  p SelfRestrict? @relation("SelfRestrict", fields: [k], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  c SelfRestrict[] @relation("SelfRestrict")
+}
+
+model Pair {
+  id     String     @id @default(auto()) @map("_id") @db.ObjectId
+  a      String
+  b      String
+  mixed  MixedKey[]
+  allOpt AllOptKey[]
+
+  @@unique([a, b])
+}
+
+model MixedKey {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  a  String
+  b  String?
+  p  Pair?  @relation(fields: [a, b], references: [a, b])
+}
+
+model AllOptKey {
+  id String  @id @default(auto()) @map("_id") @db.ObjectId
+  a  String?
+  b  String?
+  p  Pair?   @relation(fields: [a, b], references: [a, b])
+}
+
+model Top {
+  id       String        @id @default(auto()) @map("_id") @db.ObjectId
+  cascades TopCascade[]
+  setNulls TopSetNull[]
+  blocks   TopRestrict[]
+}
+
+model TopCascade {
+  id     String         @id @default(auto()) @map("_id") @db.ObjectId
+  k      String         @db.ObjectId
+  top    Top            @relation(fields: [k], references: [id], onDelete: Cascade)
+  blocks DeepRestrict[]
+}
+
+model TopSetNull {
+  id  String  @id @default(auto()) @map("_id") @db.ObjectId
+  k   String? @db.ObjectId
+  top Top?    @relation(fields: [k], references: [id], onDelete: SetNull)
+}
+
+model TopRestrict {
+  id  String @id @default(auto()) @map("_id") @db.ObjectId
+  k   String @db.ObjectId
+  top Top    @relation(fields: [k], references: [id], onDelete: Restrict)
+}
+
+model DeepRestrict {
+  id  String     @id @default(auto()) @map("_id") @db.ObjectId
+  k   String     @db.ObjectId
+  top TopCascade @relation(fields: [k], references: [id], onDelete: Restrict)
+}

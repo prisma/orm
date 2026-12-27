@@ -1,0 +1,127 @@
+=== validate
+required onDelete: Cascade
+  valid
+optional onDelete: Cascade
+  valid
+required onUpdate: Cascade
+  valid
+optional onUpdate: Cascade
+  valid
+required onDelete: Restrict
+  valid
+optional onDelete: Restrict
+  valid
+required onUpdate: Restrict
+  valid
+optional onUpdate: Restrict
+  valid
+required onDelete: NoAction
+  valid
+optional onDelete: NoAction
+  valid
+required onUpdate: NoAction
+  valid
+optional onUpdate: NoAction
+  valid
+required onDelete: SetNull
+  error: Error parsing attribute "@relation": The `onDelete` referential action of a relation must not be set to `SetNull` when a referenced field is required.
+optional onDelete: SetNull
+  valid
+required onUpdate: SetNull
+  error: Error parsing attribute "@relation": The `onUpdate` referential action of a relation must not be set to `SetNull` when a referenced field is required.
+optional onUpdate: SetNull
+  valid
+required onDelete: SetDefault
+  error: Error validating: Invalid referential action: `SetDefault`. Allowed values: (`Cascade`, `Restrict`, `NoAction`, `SetNull`)
+optional onDelete: SetDefault
+  error: Error validating: Invalid referential action: `SetDefault`. Allowed values: (`Cascade`, `Restrict`, `NoAction`, `SetNull`)
+required onUpdate: SetDefault
+  error: Error validating: Invalid referential action: `SetDefault`. Allowed values: (`Cascade`, `Restrict`, `NoAction`, `SetNull`)
+optional onUpdate: SetDefault
+  error: Error validating: Invalid referential action: `SetDefault`. Allowed values: (`Cascade`, `Restrict`, `NoAction`, `SetNull`)
+required onDelete: Nope
+  error: Error parsing attribute "@relation": Invalid referential action: `Nope`
+optional onDelete: Nope
+  error: Error parsing attribute "@relation": Invalid referential action: `Nope`
+required onUpdate: Nope
+  error: Error parsing attribute "@relation": Invalid referential action: `Nope`
+optional onUpdate: Nope
+  error: Error parsing attribute "@relation": Invalid referential action: `Nope`
+onDelete as a string
+  error: Expected a constant value, but received string value `"Cascade"`.
+onDelete twice
+  error: Argument "onDelete" is already specified.
+map
+  error: Error parsing attribute "@relation": Your provider does not support named foreign keys.
+onDelete on the back-relation
+  error: Error parsing attribute "@relation": The relation field `ps` on Model `U` must not specify the `onDelete` or `onUpdate` argument in the @relation attribute. You must only specify it on the opposite field `u` on model `P`, or in case of a many to many relation, in an explicit join table.
+self-relation one-to-many, nothing
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`, and `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-one, nothing
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`, and `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-many, onDelete NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-one, onDelete NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-many, onUpdate NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-one, onUpdate NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`) Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-many, both NoAction
+  valid
+self-relation one-to-one, both NoAction
+  valid
+self-relation one-to-many, Restrict and NoAction
+  valid
+self-relation one-to-one, Restrict and NoAction
+  valid
+self-relation one-to-many, both Restrict
+  valid
+self-relation one-to-one, both Restrict
+  valid
+self-relation one-to-many, Cascade
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-one, Cascade
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-many, SetNull
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. Read more at https://pris.ly/d/cyclic-referential-actions
+self-relation one-to-one, SetNull
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. Read more at https://pris.ly/d/cyclic-referential-actions
+composite key, one optional, nothing
+  valid
+composite key, one optional, SetNull
+  error: Error parsing attribute "@relation": The `onDelete` referential action of a relation must not be set to `SetNull` when a referenced field is required.
+cycle of two models, defaults
+  error: Error validating: Reference causes a cycle. One of the @relation attributes in this cycle must have `onDelete` and `onUpdate` referential actions set to `NoAction`. Cycle path: A.b → B.a. (Implicit default `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+  error: Error validating: Reference causes a cycle. One of the @relation attributes in this cycle must have `onDelete` and `onUpdate` referential actions set to `NoAction`. Cycle path: B.a → A.b. (Implicit default `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+=== run
+delete U with a ReqDefault
+  FAILS P2014: The change you are trying to make would violate the required relation 'ReqDefaultToU' between the `ReqDefault` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdbe"}]
+delete U with a OptDefault
+  succeeds; children after: [{"uId":null}]
+delete U with a ReqCascade
+  succeeds; children after: []
+delete U with a OptSetNull
+  succeeds; children after: [{"uId":null}]
+delete U with a ReqNoAction
+  FAILS P2014: The change you are trying to make would violate the required relation 'ReqNoActionToU' between the `ReqNoAction` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdc2"}]
+delete U with a OptOverReq
+  FAILS P2014: The change you are trying to make would violate the required relation 'OptOverReqToU' between the `OptOverReq` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdc3"}]
+delete U with a OptRestrict
+  FAILS P2014: The change you are trying to make would violate the required relation 'OptRestrictToU' between the `OptRestrict` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdc4"}]
+delete U with a IgnoredField
+  FAILS P2014: The change you are trying to make would violate the required relation 'IgnoredFieldToU' between the `IgnoredField` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdc5"}]
+delete U with a IgnoredModel
+  FAILS P2014: The change you are trying to make would violate the required relation 'IgnoredModelToU' between the `IgnoredModel` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdc6"}]
+change U.email with a ByEmail
+  succeeds; children after: [{"uEmail":"new10"}]
+change U.slug with a BySlugRestrict
+  FAILS P2014: The change you are trying to make would violate the required relation 'BySlugRestrictToU' between the `BySlugRestrict` and `U` models.; children after: [{"uSlug":"s11"}]
+change U.nick with a ByNickSetNull
+  succeeds; children after: [{"uNick":null}]
+change U.code with a ByCodeNoAction
+  FAILS P2014: The change you are trying to make would violate the required relation 'ByCodeNoActionToU' between the `ByCodeNoAction` and `U` models.; children after: [{"uCode":"c13"}]
+change U.id
+  FAILS PrismaClientValidationError: Unknown argument `id`. Did you mean `d`? Available options are marked with ?.; children after: []
+deleteMany U with a ReqDefault
+  FAILS P2014: The change you are trying to make would violate the required relation 'ReqDefaultToU' between the `ReqDefault` and `U` models.; children after: [{"uId":"6b2d0856d77adcaed787cdcc"}]

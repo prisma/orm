@@ -1,0 +1,11 @@
+datasource db {
+ provider = "mongodb"
+ url = env("DATABASE_URL")
+}
+type T {
+ raw Unsupported("x")?
+}
+model A {
+ id Int @id @map("_id")
+ t T
+}

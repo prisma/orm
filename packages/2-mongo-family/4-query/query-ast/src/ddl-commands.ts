@@ -1,9 +1,5 @@
 import type { MongoIndexKey } from '@internal/mongo-contract';
-import type {
-  CollationOptions,
-  CreateIndexesOptions,
-  CreateCollectionOptions as MongoCreateCollectionOptions,
-} from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { MongoAstNode } from './ast-node';
 import type { MongoDdlCommandVisitor } from './ddl-visitors';
 
@@ -14,13 +10,13 @@ export interface CreateIndexOptions {
   readonly partialFilterExpression?: Record<string, unknown>;
   readonly name?: string;
   readonly wildcardProjection?: Record<string, 0 | 1>;
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
   readonly weights?: Record<string, number>;
   readonly default_language?: string;
   readonly language_override?: string;
 }
 
-export class CreateIndexCommand extends MongoAstNode implements CreateIndexesOptions {
+export class CreateIndexCommand extends MongoAstNode {
   readonly kind = 'createIndex' as const;
   readonly collection: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
@@ -30,7 +26,7 @@ export class CreateIndexCommand extends MongoAstNode implements CreateIndexesOpt
   declare readonly partialFilterExpression?: Record<string, unknown>;
   declare readonly name?: string;
   declare readonly wildcardProjection?: Record<string, 0 | 1>;
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
   declare readonly weights?: Record<string, number>;
   declare readonly default_language?: string;
   declare readonly language_override?: string;
@@ -94,7 +90,7 @@ export interface CreateCollectionOptions {
     metaField?: string;
     granularity?: 'seconds' | 'minutes' | 'hours';
   };
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
   readonly changeStreamPreAndPostImages?: { enabled: boolean };
   readonly clusteredIndex?: {
     key: Record<string, number>;
@@ -103,7 +99,7 @@ export interface CreateCollectionOptions {
   };
 }
 
-export class CreateCollectionCommand extends MongoAstNode implements MongoCreateCollectionOptions {
+export class CreateCollectionCommand extends MongoAstNode {
   readonly kind = 'createCollection' as const;
   readonly collection: string;
   declare readonly validator?: Record<string, unknown>;
@@ -117,7 +113,7 @@ export class CreateCollectionCommand extends MongoAstNode implements MongoCreate
     metaField?: string;
     granularity?: 'seconds' | 'minutes' | 'hours';
   };
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
   declare readonly changeStreamPreAndPostImages?: { enabled: boolean };
   declare readonly clusteredIndex?: {
     key: Record<string, number>;
