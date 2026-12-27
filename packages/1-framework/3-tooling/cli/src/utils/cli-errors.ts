@@ -710,7 +710,7 @@ function noPlanAdvice(
 /**
  * One action for each end of the migration graph, with the command that starts there. When there are
  * several, each label names its end, so the user can pick the one their git branch builds on.
- * `labelFrom` gets the words for the end, such as "from that end".
+ * `labelFrom` is called with a phrase for the end, such as "from that end", and returns the label.
  */
 function endActions(
   starts: readonly PrintedStart[],
@@ -867,7 +867,7 @@ function contractNotInGraphAdvice(
         runCommandAction(index === 0 ? `Plan from ${end}` : `Or plan from ${end}`, command),
       ),
       runCommandAction(
-        'Or list the contracts migrations end at, and pass --from another one of them',
+        'Or list the contracts that migrations end at, and pass another one of them as --from',
         cliCommand(invocation, 'migration list'),
       ),
     ],
@@ -1321,7 +1321,7 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   ];
 }
 
-/** {@link storeOriginSnapshotSteps} as next actions, one for each command. `lead` opens the first one and says what the steps are for. */
+/** {@link storeOriginSnapshotSteps} as next actions: each `db update` is one of its own, and the changes of the contract source stand in the ones before and after them. `lead` opens the first one and says what the steps are for. */
 function storeOriginSnapshotActions(
   invocation: CliInvocation | undefined,
   lead: string,

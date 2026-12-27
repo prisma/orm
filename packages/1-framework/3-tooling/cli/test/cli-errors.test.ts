@@ -655,7 +655,8 @@ describe('errorContractNotInGraph', () => {
       },
       {
         kind: 'run-command',
-        label: 'Or list the contracts migrations end at, and pass --from another one of them',
+        label:
+          'Or list the contracts that migrations end at, and pass another one of them as --from',
         command: '{bin} migration list',
       },
     ]);
@@ -765,7 +766,8 @@ describe('errorContractNotInGraph', () => {
         },
         {
           kind: 'run-command',
-          label: 'Or list the contracts migrations end at, and pass --from another one of them',
+          label:
+            'Or list the contracts that migrations end at, and pass another one of them as --from',
           command: `{bin} migration list --config ${CONFIG}`,
         },
       ],
@@ -787,7 +789,8 @@ describe('errorContractNotInGraph', () => {
       },
       {
         kind: 'run-command',
-        label: 'Or list the contracts migrations end at, and pass --from another one of them',
+        label:
+          'Or list the contracts that migrations end at, and pass another one of them as --from',
         command: '{bin} migration list',
       },
     ]);

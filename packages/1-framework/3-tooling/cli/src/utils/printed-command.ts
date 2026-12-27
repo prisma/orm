@@ -636,7 +636,7 @@ export function selfDataMigrationText(
   ].join(' ');
 }
 
-/** {@link selfDataMigrationText} as next actions: one for each command and each file. Sentences that belong to neither make a `user-choice`. */
+/** {@link selfDataMigrationText} as next actions: one for each command and each file. Text that goes with neither becomes an action of the kind `user-choice`. */
 export function selfDataMigrationActions(
   invocation: CliInvocation | undefined,
   migration: SelfDataMigration,
