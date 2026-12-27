@@ -1,0 +1,114 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 6.2s using pnpm v10.27.0
+=== validate
+--- both sides have a list
+The schema at case.prisma is valid 🚀
+--- the other side is a bare list
+error: Error parsing attribute "@relation": The `references` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+error: Error parsing attribute "@relation": The `fields` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+--- the other side is a bare single field
+error: Error parsing attribute "@relation": The relation field `a` on Model `B` must specify the `fields` argument in the @relation attribute. You can run `prisma format` to fix this automatically.
+error: Error parsing attribute "@relation": The relation field `a` on Model `B` must specify the `references` argument in the @relation attribute.
+error: Error parsing attribute "@relation": The relation field `bs` on Model `A` must not specify the `fields` or `references` argument in the @relation attribute. You must only specify it on the opposite field `a` on model `B`.
+--- no other side
+error: Error validating field `bs` in model `A`: The relation field `bs` on model `A` is missing an opposite relation field on the model `B`. Either run `prisma format` or add it manually.
+--- both sides are bare
+error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
+error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
+--- text ids in the list, ObjectId id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.ObjectId' to A.bIDs. Beware that this will become an error in the future.
+error: Error parsing attribute "@relation": The scalar field defined in `fields` argument must be an array of the same type defined in `references`
+--- Int ids in the list, text id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.ObjectId' to A.bIDs. Beware that this will become an error in the future.
+error: Error parsing attribute "@relation": The scalar field defined in `fields` argument must be an array of the same type defined in `references`
+--- Int ids in the list, Int @db.Int id
+- Warning validating field `bs` in model `A`: Field A.bIDs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.Int' to A.bIDs. Beware that this will become an error in the future.
+error: Error parsing attribute "@relation": The scalar field defined in `fields` argument must be an array of the same type defined in `references`
+--- the list refers to a unique field that is not the id
+error: Error parsing attribute "@relation": The `references` argument must point to a singular `id` field
+--- two fields, one of them a list
+error: Error parsing attribute "@relation": The `references` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+error: Error parsing attribute "@relation": The `fields` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+--- fields names no list
+error: Error parsing attribute "@relation": The relation field `bs` on Model `A` must not specify the `fields` or `references` argument in the @relation attribute. You must only specify it on the opposite field `a` on model `B`.
+--- a single relation over a list
+The schema at case.prisma is valid 🚀
+--- only fields
+error: Error parsing attribute "@relation": The `references` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+--- onDelete on the list relation
+error: Error validating: Referential actions on two-way embedded many-to-many relations are not supported
+--- a second relation to the model, no names
+error: Error validating model "A": Ambiguous relation detected. The fields `bs` and `main` in model `A` both refer to `B`. Please provide different relation names for them by adding `@relation(<name>).
+--- a mapped list
+The schema at case.prisma is valid 🚀
+--- an ignored list
+The schema at case.prisma is valid 🚀
+--- an ignored relation
+The schema at case.prisma is valid 🚀
+--- the other model ignored
+The schema at case.prisma is valid 🚀
+--- a self-relation with one list and a bare list
+error: Error parsing attribute "@relation": The `references` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+error: Error parsing attribute "@relation": The `fields` argument must be defined and must point to exactly one scalar field. https://pris.ly/d/many-to-many-relations
+=== push main
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `Post`
+[+] Collection `Tag`
+[+] Collection `Person`
+[+] Collection `Level`
+[+] Collection `Game`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 50ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 31ms
+=== push ignored
+Prisma schema loaded from ignored.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `Shop`
+[+] Collection `Item`
+[+] Collection `Room`
+[+] Collection `Desk`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 39ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./ignored-client in 32ms
+=== push single
+Prisma schema loaded from single.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `SinglePost`
+[+] Collection `SingleTag`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 37ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./single-client in 27ms
+=== run
+Post [{"_id":{"$oid":"6b2d1ffa5a036882678633ad"},"title":"two","tagIDs":[{"$oid":"6b2d1ffa5a036882678633ab"},{"$oid":"6b2d1ffa5a036882678633ac"}]},{"_id":{"$oid":"6b2d1ffa5a036882678633ae"},"title":"dangling","tagIDs":[{"$oid":"6b2d1ffa5a036882678633aa"},{"$oid":"6b2d1ffa5a036882678633ab"}]},{"_id":{"$oid":"6b2d1ffa5a036882678633af"},"title":"empty","tagIDs":[]},{"_id":{"$oid":"6b2d1ffa5a036882678633b0"},"title":"no key"}]
+Tag [{"_id":{"$oid":"6b2d1ffa5a036882678633ab"},"name":"b","postIDs":[{"$oid":"6b2d1ffa5a036882678633ad"},{"$oid":"6b2d1ffa5a036882678633ae"}]},{"_id":{"$oid":"6b2d1ffa5a036882678633ac"},"name":"a","postIDs":[{"$oid":"6b2d1ffa5a036882678633ad"}]}]
+Person [{"_id":"ann","followingIDs":["bob","cat"],"followerIDs":["bob"]},{"_id":"bob","followerIDs":["ann"],"followingIDs":["ann"]},{"_id":"cat","followerIDs":["ann"]}]
+Level [{"_id":{"$oid":"6b2d1ffa5a036882678633b1"},"name":"one"}]
+Game [{"_id":1,"levelId":"6b2d1ffa5a036882678633b1"},{"_id":2}]
+Post include tags [["two",["b","a"]],["dangling",["b"]],["empty",[]],["no key",[]]]
+Tag include posts [["b",["two","dangling"]],["a",["two"]]]
+Person [["ann",["bob","cat"],["bob"]],["bob",["ann"],["ann"]],["cat",[],["ann"]]]
+connect through Item.shops while Shop.items is @ignore FAILS Unknown argument `shops`. Available options are marked with ?.
+Shop [{"_id":1}]
+Item []
+Room.deskIDs is @map("desk_ids")
+Room [{"_id":1,"desk_ids":[7,8],"deskIDs":[5]}]
+read back [{"id":1,"deskIDs":[7,8],"desks":[{"id":5,"roomIDs":[1]}]}]
+a single relation field over a list
+connect FAILS Inconsistent column data: Failed to convert '"a"' to 'List of String' for the field 'tagIDs'.
+write the list {"id":"q","tagIDs":["a"]}
+SinglePost [{"_id":"q","tagIDs":["a"]}]
+include tag FAILS Inconsistent query result: Field tag is required to return data, got `null` instead.
+include posts [{"id":"a","posts":[]}]
+$lookup k to k from text ["text","list"]
+$lookup k to k from missing ["missing","null"]
+$lookup k to k from null ["missing","null"]
+$lookup k to k from list ["text","list"]

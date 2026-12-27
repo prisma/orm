@@ -12,7 +12,7 @@ export { isRuntimeError, runtimeError } from '../shared/runtime-error';
  *
  * - `'encode'` — abort fired during `encodeParams` (SQL) or
  *   `resolveValue` (Mongo).
- * - `'decode'` — abort fired during `decodeRow` / `decodeField`.
+ * - `'decode'` — abort fired while a row's values are decoded.
  * - `'stream'` — abort fired between rows or before any codec call
  *   (already-aborted at entry).
  * - `'beforeEncode'` / `'onRow'` — abort fired on entry to or during

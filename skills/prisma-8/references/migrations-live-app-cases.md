@@ -97,7 +97,7 @@ rawSql({
   label: 'Convert Event.duration',
   operationClass: 'data',
   invariantId: 'event-duration-converted', // only when the migration changes no field
-  target: { id: 'sqlite' }, // 'mysql' on MySQL
+  target: { id: 'sqlite' }, // or 'mysql', 'mariadb'
   precheck: [{ description: 'a row needs converting', sql: `SELECT ${left}` }],
   execute: [{ description: 'convert', sql: `UPDATE "Event" SET "durationMinutes" = ${newValue} WHERE "durationMinutes" IS NOT ${newValue}` }],
   postcheck: [{ description: 'no row needs converting', sql: `SELECT NOT ${left}` }],
@@ -106,14 +106,14 @@ rawSql({
 
 Run the file with `node`, as in `references/migrations-live-app.md`.
 
-Add `rawSql` to the import in the file that `migration new` wrote. On MySQL, write the two definitions anew, and the names in the `UPDATE` the same way:
+Add `rawSql` to the import in the file that `migration new` wrote, put the definitions above the class and the step in `operations`. On MySQL and MariaDB, write the two definitions anew, and the names in the `UPDATE` the same way:
 
 ```typescript
 const newValue = `CASE WHEN \`duration\` REGEXP '^[0-9]+ min$' THEN CAST(REPLACE(\`duration\`, ' min', '') AS SIGNED) END`;
 const left = `EXISTS (SELECT 1 FROM \`Event\` WHERE NOT (\`durationMinutes\` <=> ${newValue}))`;
 ```
 
-Every name needs its backticks. MySQL reads a name in double quotes as a text, so one that is left over can make `left` find no row: the conversion is skipped and recorded as done, with no error. On MySQL and MariaDB, write four backslashes for one inside a quoted string (`'\\\\d+'`), because the database drops one too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
+Every name needs its backticks. MySQL reads a name in double quotes as a text, so one that is left over can make `left` find no row: the conversion is skipped and recorded as done, with no error. This SQL is an ordinary JavaScript string, which drops a single backslash with no error: write two for one on SQLite, and four on MySQL and MariaDB (`'\\\\d+'`), which drop one inside a quoted string too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
 
 ## A deploy without a ref
 

@@ -351,6 +351,21 @@ model Click {
     ]);
   });
 
+  it('refuse a document id typed by an alias that generates a value on update', () => {
+    expect(
+      diagnostics(`model Reading {
+  id    temporal.UpdatedAt @id @map("_id")
+  value String
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_MONGO_ID_INVALID',
+        message:
+          'Field "Reading.id" is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Its type alias "temporal.UpdatedAt" sets @onUpdate; use a type that does not.',
+      },
+    ]);
+  });
+
   it('refuse a composite type member typed by an alias that generates a value', () => {
     expect(
       diagnostics(`types {
