@@ -116,6 +116,29 @@ describe('this.alterColumnType and the start contract', () => {
     expect(ops.at(-1)?.operationClass).toBe('data');
   });
 
+  it('accepts a using conversion of a raw column to the data type of the same database type, which an existing migration.ts can hold', async () => {
+    const raw = {
+      dataType: 'sql/raw',
+      codecId: 'sql/raw@1',
+      nullable: false,
+      typeParams: { sql: 'integer' },
+    };
+    const op = await exposedMigration(
+      boxContract(undefined, 'public', { table: 'Box', column: 'changed' }, raw),
+    ).callAlterColumnType({
+      schema: 'public',
+      table: 'Box',
+      column: 'changed',
+      type: 'int4',
+      using: '"changed"',
+    });
+
+    expect({ id: op.id, operationClass: op.operationClass }).toEqual({
+      id: 'alterType.Box.changed',
+      operationClass: 'data',
+    });
+  });
+
   it('accepts an unchanged type without using', async () => {
     const op = await exposedMigration(boxContract(undefined)).callAlterColumnType({
       schema: 'public',

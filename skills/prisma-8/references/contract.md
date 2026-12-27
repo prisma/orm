@@ -7,7 +7,7 @@ The data contract is the single source of truth for your data layer. You edit a 
 
 1. **You edit your data contract.**
 2. **The system plans the migrations for you.** (`references/migrations.md`)
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes never go in a `rawSql` step. (`references/migrations.md`)
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step; the reference has the exception for SQLite and MySQL. (`references/migrations.md`)
 
 Behind step 1 the agent runs `prisma contract emit` after every contract edit (or installs the Vite plugin so the bundler runs it on save — see `references/build.md`). Emit reads the contract source through the provider the database package picks from `contract:` in `prisma.config.ts`: a `.prisma` path, alone or in an entry with a `path`, goes to the Prisma schema provider, and a `.ts` path to the TypeScript one, then writes two artefacts colocated with the source:
 
@@ -132,7 +132,10 @@ If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: 
 
 ## Workflow — Edit a model / field / relation (PSL)
 
-The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation to `include` only when it declares a back-reference, which has no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference expects the FK to be unique:
+
+- **On a SQL database**, the FK fields need `@unique`, or `@@unique([...])` on the FK side; otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+- **On MongoDB**, emit does not check it. Without a unique key several documents can match, and `include` returns any one of them. Put `@unique` on the FK field if it is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second document without one could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}")` for an `ObjectId?` field.
 
 ```prisma
 model User {

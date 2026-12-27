@@ -5,8 +5,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "65e3e3fa41fc910b",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+    "fingerprint": "89b95955b020844e",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; and `variantFilter`, the condition that a related document is of the variant the relation targets, so that `include()` no longer returns documents of other variants; code that builds an include by hand must set both. See upgrade-instructions/pending/mongo-include-alias and upgrade-instructions/pending/mongo-one-operation-per-field."
   },
   {
     "path": "./contract-prisma6/provider",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "af2617b33ef53c88",
-    "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
+    "fingerprint": "b7002fa17bd4b15a",
+    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, one for the refusal of an index path and nine for the refusals of a model that is not stored in one place, and two fields each on `indexDuplicate` and `indexFieldUnknown`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "6d966464b2c42924",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
+    "fingerprint": "e730962ac0f97b8f",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, and `indexFieldUnknown` gains `path` and `owner`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f01b6297885dc4ce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
+    "fingerprint": "bb2a4f529ddaacf3",
+    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, one for the refusal of an index path and nine for the refusals of a model that is not stored in one place, and two fields each on `indexDuplicate` and `indexFieldUnknown`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "af2617b33ef53c88",
-    "reason": "It holds `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
+    "fingerprint": "b7002fa17bd4b15a",
+    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, one for the refusal of an index path and nine for the refusals of a model that is not stored in one place, and two fields each on `indexDuplicate` and `indexFieldUnknown`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -77,8 +77,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "6d966464b2c42924",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of a document id, and `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document. `indexFieldUnknown` gains `path` and `owner`. Code only receives a refusal, and a switch over it already needs a default branch."
+    "fingerprint": "e730962ac0f97b8f",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; `indexPathBlocked`, the refusal of an index path that goes on after a part that is no embedded document; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, and `indexFieldUnknown` gains `path` and `owner`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -86,8 +86,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "f01b6297885dc4ce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains three kinds, for the refusals of a document id and of an index path, and two properties on `indexFieldUnknown`; code that switches over it already needs a default branch."
+    "fingerprint": "bb2a4f529ddaacf3",
+    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, one for the refusal of an index path and nine for the refusals of a model that is not stored in one place, and two fields each on `indexDuplicate` and `indexFieldUnknown`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./value/mongodb-types",
