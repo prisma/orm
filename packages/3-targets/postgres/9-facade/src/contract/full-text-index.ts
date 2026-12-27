@@ -192,7 +192,12 @@ function refuseInvalid(candidate: FullTextIndexCandidate): void {
     describeFullTextIndexProblem('fullTextIndex', problem),
     {
       why: 'Each top-level item of the fields is one weight group; Postgres has four weights, A to D, each field belongs to one group, and to_tsvector takes text.',
-      fix: 'List each text field once, in at most four non-empty groups.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'List each text field once, in at most four non-empty groups.',
+        },
+      ],
       meta: { helper: 'fullTextIndex', fields: candidate.weightGroups },
     },
   );

@@ -42,7 +42,13 @@ export function checkedPassword(input: {
     const receivedType = password === null ? 'null' : typeof password;
     throw structuredError('RUNTIME.BINDING_INVALID', `The ${name} must be a string or a function`, {
       why: `The ${name} is ${receivedType === 'null' ? 'null' : `a ${receivedType}`}, and it must be a string, or a function that returns one or a promise of one.`,
-      fix: 'Pass the password as a string, or as a function that returns it or a promise of it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass the password as a string, or as a function that returns it or a promise of it.',
+        },
+      ],
       meta: { extension, reason: input.reason, receivedType },
     });
   }
@@ -52,7 +58,13 @@ export function checkedPassword(input: {
       'The url has a password, so the password option cannot give another',
       {
         why: 'The connection string and the password option both give a password to log in with.',
-        fix: 'Remove the password from the connection string, or leave out the password option.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Remove the password from the connection string, or leave out the password option.',
+          },
+        ],
         meta: { extension, reason: 'password in url and password option' },
       },
     );

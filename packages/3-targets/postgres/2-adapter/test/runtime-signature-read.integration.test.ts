@@ -117,7 +117,13 @@ describe('runtime readSignature through the Postgres runtime driver', () => {
 
       await expect(createPostgresAdapter().profile.readSignature(queryable)).rejects.toMatchObject({
         code: 'CONTRACT.SIGNATURE_READ_FAILED',
-        fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+          },
+        ],
       });
     },
     timeouts.spinUpPpgDev,

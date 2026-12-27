@@ -244,7 +244,9 @@ function descriptorFor(conformanceCase: PostgresCodecConformanceCase) {
       `No PostgreSQL codec descriptor for '${conformanceCase.codecId}'.`,
       {
         why: 'The harness projects and decodes through the codec descriptor under test.',
-        fix: 'Supply the extension codec descriptor on the case.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Supply the extension codec descriptor on the case.' },
+        ],
         meta: { codecId: conformanceCase.codecId },
       },
     );
@@ -317,7 +319,11 @@ function overElements<T>(value: unknown, mapper: (element: unknown) => T): T[] |
     throw structuredError(
       'TESTKIT.CONFORMANCE_CASE_INVALID',
       'A `many` conformance case must carry an array value or null.',
-      { fix: 'Give the case an array of element values, or null.' },
+      {
+        nextActions: [
+          { kind: 'user-choice', label: 'Give the case an array of element values, or null.' },
+        ],
+      },
     );
   }
   return value.map((element) => mapper(element));

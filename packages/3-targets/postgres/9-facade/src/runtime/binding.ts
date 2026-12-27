@@ -183,12 +183,12 @@ function invalidInput(
     readonly reason: string;
   },
   message: string,
-  fix: string,
+  advice: string,
 ): Error {
   const receivedType = typeOfInput(input.value);
   return postgresError('RUNTIME.BINDING_INVALID', message, {
     why: `The ${input.name} is ${receivedType === 'null' ? 'null' : `a ${receivedType}`}, and it must be ${input.expected}.`,
-    fix,
+    nextActions: [{ kind: 'user-choice', label: advice }],
     meta: { extension: wording.extension, reason: input.reason, receivedType },
   });
 }
@@ -228,7 +228,7 @@ function unknownKindError(wording: BindingWording, kind: unknown): Error {
     `The binding option must have kind ${wording.kinds}`,
     {
       why,
-      fix: `Pass binding: ${wording.forms}.`,
+      nextActions: [{ kind: 'user-choice', label: `Pass binding: ${wording.forms}.` }],
       meta: { extension: wording.extension, reason: 'unknown binding kind', ...received },
     },
   );
@@ -257,7 +257,7 @@ function passwordWithoutUrlError(
   wording: BindingWording,
   binding: PostgresBinding | undefined,
 ): Error {
-  const fix =
+  const advice =
     binding === undefined
       ? 'Pass the password with url, or pass both to connect().'
       : binding.kind === 'url'
@@ -268,7 +268,7 @@ function passwordWithoutUrlError(
       binding === undefined
         ? 'The password option was given without a url to log in to.'
         : `The password option was given with ${inputDescriptions[binding.kind]} instead of the url option.`,
-    fix,
+    nextActions: [{ kind: 'user-choice', label: advice }],
     meta: { extension: wording.extension, reason: 'password without url' },
   });
 }
@@ -374,7 +374,12 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
       "The binding option takes a password only with kind 'url'",
       {
         why: `The binding option has kind '${binding.kind}' and a password, and ${inputDescriptions[binding.kind]} logs in with the password it was created with.`,
-        fix: "Leave out the password, or pass binding: { kind: 'url', url, password }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: "Leave out the password, or pass binding: { kind: 'url', url, password }.",
+          },
+        ],
         meta: {
           extension: wording.extension,
           reason: 'password without url',
@@ -413,12 +418,12 @@ function refusedInputError(
   option: 'url' | 'pg',
   kind: BindingKind,
 ): Error {
-  const pgFix = wording.pgObjectsEach === '' ? '' : `${wording.pgObjectsEach} as pg, or `;
+  const pgChoice = wording.pgObjectsEach === '' ? '' : `${wording.pgObjectsEach} as pg, or `;
   return postgresError(
     'RUNTIME.BINDING_INVALID',
     `The ${option} option is ${inputDescriptions[kind]}, which this client does not take`,
     {
-      fix: `Pass ${pgFix}binding: ${wording.forms}.`,
+      nextActions: [{ kind: 'user-choice', label: `Pass ${pgChoice}binding: ${wording.forms}.` }],
       meta: { extension: wording.extension, reason: `refused ${option} input`, receivedKind: kind },
     },
   );
@@ -439,7 +444,9 @@ function resolveInput(
       'RUNTIME.BINDING_INVALID',
       'Provide one binding input: binding, url, or pg',
       {
-        fix: 'Pass exactly one of `binding`, `url`, or `pg`.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Pass exactly one of `binding`, `url`, or `pg`.' },
+        ],
         meta: { extension: rules.extension, reason: 'zero or multiple binding inputs' },
       },
     );
@@ -476,7 +483,7 @@ function resolveInput(
     'RUNTIME.BINDING_INVALID',
     'Unable to determine pg binding type from pg input; use binding with explicit kind',
     {
-      fix: `Pass ${wording.pgForms} instead of pg.`,
+      nextActions: [{ kind: 'user-choice', label: `Pass ${wording.pgForms} instead of pg.` }],
       meta: { extension: rules.extension, reason: 'unrecognizable pg object' },
     },
   );

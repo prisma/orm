@@ -191,7 +191,9 @@ export function postgresIntervalFields(text: string): PgInterval | undefined {
 function intervalRefused(message: string): never {
   throw structuredError('CONTRACT.CAST_REFUSED', message, {
     why: 'pg/interval stores one form for each interval (ADR 254), and reads ISO 8601 durations and the text PostgreSQL prints.',
-    fix: 'Write an ISO 8601 duration, as the message shows.',
+    nextActions: [
+      { kind: 'user-choice', label: 'Write an ISO 8601 duration, as the message shows.' },
+    ],
   });
 }
 
@@ -236,7 +238,12 @@ export function pgByteaFromHexText(text: string): string {
       `"${text}" is not the hex text PostgreSQL prints for bytea, which is \\x followed by two hexadecimal digits for each byte, as in \\x68656c6c6f.`,
       {
         why: 'The bytea tag reads bytes as the hex text PostgreSQL prints under bytea_output = hex.',
-        fix: 'Write the bytes in hex after \\x, as in bytea`\\x68656c6c6f`.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Write the bytes in hex after \\x, as in bytea`\\x68656c6c6f`.',
+          },
+        ],
       },
     );
   }

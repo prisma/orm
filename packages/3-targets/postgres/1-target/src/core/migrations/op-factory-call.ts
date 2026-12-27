@@ -842,7 +842,12 @@ export class AlterColumnTypeCall extends PostgresOpFactoryCallNode {
       `${call}: using ${JSON.stringify(this.using.sql)} holds ${refused}, which could end or extend the ALTER COLUMN … TYPE statement it is written into`,
       {
         why: 'The conversion is written into the USING clause of ALTER COLUMN … TYPE. The check refuses a semicolon, a SQL comment, dollar quoting, and a comma or a statement keyword outside parentheses, since each could end or extend that statement; it does not check that the text is valid SQL.',
-        fix: `Write using as one SQL expression over the column, such as "${this.columnName}"::${this.type}. If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Write using as one SQL expression over the column, such as "${this.columnName}"::${this.type}. If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.`,
+          },
+        ],
         meta: { call, field: 'using', expression: this.using.sql, refused },
       },
     );
@@ -1217,7 +1222,12 @@ export class AddColumnWithTemporaryDefaultCall extends PostgresOpFactoryCallNode
         'CONTRACT.DEFAULT_INVALID',
         `${call}: temporaryDefault ${JSON.stringify(temporaryDefault)} is not a value: ${refused}`,
         {
-          fix: "Write temporaryDefault as one SQL value, such as '' or 0.",
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: "Write temporaryDefault as one SQL value, such as '' or 0.",
+            },
+          ],
           meta: { expression: temporaryDefault, where: call },
         },
       );

@@ -191,7 +191,13 @@ describe('the string date and time codecs', () => {
             await expect(codec.fromWire(wire, callCtx)).rejects.toMatchObject({
               code: 'RUNTIME.DATE_STYLE_NOT_ISO',
               message: expect.stringContaining('the driver could not ensure'),
-              fix: expect.stringContaining('DateStyle'),
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label:
+                    "Do not change DateStyle on a connection Prisma uses. Behind a connection pooler, set DateStyle on the role or database (ALTER ROLE <role> SET DateStyle = 'ISO'), so every server connection holds it.",
+                },
+              ],
               meta: { codecId: id, received: wire },
             });
           },

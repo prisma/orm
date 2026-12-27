@@ -141,7 +141,13 @@ describe('assertFullTextIndexes', () => {
         code: 'CONTRACT.INDEX_INVALID',
         message: expect.stringContaining('"post_search"'),
         why: expect.stringContaining('columns'),
-        fix: expect.stringContaining('Re-emit'),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Re-emit the contract from its `@@fullTextIndex` or `fullTextIndex` source rather than editing the index by hand.',
+          },
+        ],
       }),
     );
   });

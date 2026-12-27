@@ -3,7 +3,7 @@ import { printingWidget, TEXT_COLUMN, TEXT_FIELD } from './refusal-support';
 
 const WHY =
   'A sql literal is canonicalized when it is read: indentation shared by every line, blank lines at the start or end, a carriage return and a whitespace-only line are removed, so this text would read back as different SQL.';
-const FIX =
+const ADVICE =
   "Write the SQL in that canonical form in the contract's source, or keep authoring this contract in its current source.";
 
 describe('SQL a sql literal cannot write back unchanged', () => {
@@ -20,7 +20,7 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         message:
           'contract print: index "widget_id_idx" on "public"."Widget" holds SQL that a sql literal cannot write back unchanged, so it cannot be written in Prisma 8 PSL.',
         why: WHY,
-        fix: FIX,
+        nextActions: [{ kind: 'user-choice', label: ADVICE }],
         meta: { namespaceId: 'public', table: 'Widget', name: 'widget_id_idx' },
       }),
     );
@@ -50,7 +50,7 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         message:
           'contract print: index "widget_title_search" on "public"."Widget" holds SQL that a sql literal cannot write back unchanged, so it cannot be written in Prisma 8 PSL.',
         why: WHY,
-        fix: FIX,
+        nextActions: [{ kind: 'user-choice', label: ADVICE }],
         meta: { namespaceId: 'public', table: 'Widget', name: 'widget_title_search' },
       }),
     );
@@ -67,7 +67,7 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         message:
           'contract print: check "widget_id_positive" on "public"."Widget" holds SQL that a sql literal cannot write back unchanged, so it cannot be written in Prisma 8 PSL.',
         why: WHY,
-        fix: FIX,
+        nextActions: [{ kind: 'user-choice', label: ADVICE }],
         meta: { namespaceId: 'public', table: 'Widget', name: 'widget_id_positive' },
       }),
     );
@@ -114,7 +114,7 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         message:
           'contract print: policy "widget_read" on "public"."Widget" holds SQL that a sql literal cannot write back unchanged, so it cannot be written in Prisma 8 PSL.',
         why: WHY,
-        fix: FIX,
+        nextActions: [{ kind: 'user-choice', label: ADVICE }],
         meta: { namespaceId: 'public', table: 'Widget', policy: 'widget_read' },
       }),
     );
@@ -134,7 +134,7 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         message:
           'contract print: default of column "public"."Widget"."label" holds SQL that a sql literal cannot write back unchanged, so it cannot be written in Prisma 8 PSL.',
         why: WHY,
-        fix: FIX,
+        nextActions: [{ kind: 'user-choice', label: ADVICE }],
         meta: { coordinate: '"public"."Widget"."label"' },
       }),
     );

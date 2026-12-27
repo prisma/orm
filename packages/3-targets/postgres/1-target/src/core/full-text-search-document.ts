@@ -61,7 +61,12 @@ export function renderFullTextIndexDocument(definition: FullTextIndexDefinition)
       describeFullTextIndexProblem('The full-text index definition', problem),
       {
         why: 'Each field of a search document is weighted by the position of its group, so the document is rendered only from weight groups that follow the rules of a full-text index.',
-        fix: 'Pass one to four non-empty weight groups that name each column once.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass one to four non-empty weight groups that name each column once.',
+          },
+        ],
         meta: { weightGroups },
       },
     );

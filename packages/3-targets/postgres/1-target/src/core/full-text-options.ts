@@ -49,10 +49,20 @@ export interface FullTextHeadlineOptions extends FullTextMatchesOptions {
   readonly highlightAll?: boolean;
 }
 
-function invalid(method: string, argument: string, received: unknown, why: string, fix: string) {
-  return postgresError('RUNTIME.ARGUMENT_INVALID', `${method}: ${why}`, {
-    why: 'The option is written into the SQL as an inline literal, not a bound parameter, so it is checked before the statement is built.',
-    fix,
+function invalid(
+  method: string,
+  argument: string,
+  received: unknown,
+  problem: string,
+  advice: string,
+  cause?: string,
+) {
+  return postgresError('RUNTIME.ARGUMENT_INVALID', `${method}: ${problem}`, {
+    why: [
+      'The option is written into the SQL as an inline literal, not a bound parameter, so it is checked before the statement is built.',
+      ...(cause === undefined ? [] : [cause]),
+    ].join(' '),
+    nextActions: [{ kind: 'user-choice', label: advice }],
     meta: { helper: method, argument, received },
   });
 }
@@ -109,7 +119,8 @@ function checkMarker(method: string, argument: string, value: string): void {
       argument,
       value,
       `${argument} must be non-empty and free of " , = \\ and whitespace, received ${JSON.stringify(value)}.`,
-      'ts_headline parses its options as a quoted, comma-separated list of Key=Value pairs, and the whole list reaches SQL as one literal, so a marker carrying those characters cannot survive either step. Use markup such as <mark> or <b>.',
+      'Use markup such as <mark> or <b>.',
+      'ts_headline parses its options as a quoted, comma-separated list of Key=Value pairs, and the whole list reaches SQL as one literal, so a marker carrying those characters cannot survive either step.',
     );
   }
 }
@@ -160,7 +171,8 @@ export function headlineOptionsLiteral(
       argument,
       options[argument],
       `minWords (${minWords}) must be below maxWords (${maxWords}).`,
-      `Postgres requires MinWords strictly below MaxWords, and defaults them to ${DEFAULT_MIN_WORDS} and ${DEFAULT_MAX_WORDS}. Lower minWords, or raise maxWords.`,
+      'Lower minWords, or raise maxWords.',
+      `Postgres requires MinWords strictly below MaxWords, and defaults them to ${DEFAULT_MIN_WORDS} and ${DEFAULT_MAX_WORDS}.`,
     );
   }
   return pairs.length === 0 ? undefined : LiteralExpr.of(pairs.join(', '));

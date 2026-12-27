@@ -8,7 +8,7 @@ const callCtx = {};
 const scaledRowsWarning =
   'Warning: this locale stores money in whole units or in thousandths, so money values Prisma wrote while it was in effect are stored in its units (1234.56 is stored as 1235 under ja_JP). After lc_monetary is changed to C, those rows read back as wrong amounts, with no error. Check or correct the money rows written while this locale was in effect before you change the setting.';
 
-const fixWithoutWarning =
+const adviceWithoutWarning =
   "Set lc_monetary to C for the role or the database: ALTER ROLE <role> SET lc_monetary = 'C', or ALTER DATABASE <database> SET lc_monetary = 'C'. This applies to server connections opened afterwards; a connection pooler's existing server connections keep the old value until they are replaced. On a direct connection, not through a pooler, you can instead add options=-c%20lc_monetary%3DC to the connection URL.";
 
 describe('pg/money text printed under a locale', () => {
@@ -43,7 +43,7 @@ describe('pg/money text printed under a locale', () => {
       await expect(codec.fromWire(wire, callCtx)).rejects.toMatchObject({
         code: 'RUNTIME.LC_MONETARY_NOT_C',
         meta: { codecId: 'pg/money@1', received: wire },
-        fix: fixWithoutWarning,
+        nextActions: [{ kind: 'user-choice', label: adviceWithoutWarning }],
       });
     },
   );
@@ -66,7 +66,9 @@ describe('pg/money text printed under a locale', () => {
       await expect(codec.fromWire(wire, callCtx)).rejects.toMatchObject({
         code: 'RUNTIME.LC_MONETARY_NOT_C',
         meta: { codecId: 'pg/money@1', received: wire },
-        fix: `${fixWithoutWarning} ${scaledRowsWarning}`,
+        nextActions: [
+          { kind: 'user-choice', label: `${adviceWithoutWarning} ${scaledRowsWarning}` },
+        ],
       });
     },
   );
