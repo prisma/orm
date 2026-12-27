@@ -41,9 +41,8 @@ import type { ActivityRoute, RuntimeTransactionOptions, TransactionContext } fro
 
 /** What the unobserved calls of a runtime share. */
 export interface UnobservedCallHost {
+  /** A route whose rows only our own code handles, so `queryNamed` may ask for other names than their columns. */
   readonly route: ActivityRoute;
-  /** Whether the rows of `route` may come under other names than their columns, as `queryNamed` asks for. */
-  readonly namesColumns: boolean;
   readonly ctx: SqlMiddlewareContext;
   startBeneath<K extends ClientActivityKind>(
     activity: StartActivity<K>,
@@ -110,8 +109,8 @@ export class UnobservedCall<K extends ClientActivityKind>
     return this;
   }
 
-  get [ownQuery](): RuntimeScope['query'] | undefined {
-    return this.#host.namesColumns ? UnobservedCall.prototype.query : undefined;
+  get [ownQuery](): RuntimeScope['query'] {
+    return UnobservedCall.prototype.query;
   }
 
   acceptsChildren(): boolean {

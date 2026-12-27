@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { blindCast } from '@internal/utils/casts';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   type ActivityHandle,
   type ActivitySource,
@@ -18,6 +19,11 @@ import { affectedCountPlan } from './closed-runtime-stub';
 import { loop, type QueryRowsOptions, queryRowsSetup } from './query-rows-fixtures';
 
 type Handle = ActivityHandle<'test-call'>;
+
+const replaceableMethods = blindCast<
+  Record<'ea_startActivityOnRoute' | 'ea_queryAgainstQueryable', (...args: never[]) => unknown>,
+  'the methods are protected, and a tracing tool replaces them all the same'
+>(SqlRuntimeBase.prototype);
 
 class ClientRuntime extends SqlRuntimeBase {}
 
@@ -324,4 +330,16 @@ describe('startOwnCall()', () => {
     expect(await isUnobserved(runtime[activitySource])).toBe(false);
     expect(started).toHaveBeenCalledOnce();
   });
+
+  it.each(['ea_startActivityOnRoute', 'ea_queryAgainstQueryable'] as const)(
+    'gives the full handle once a tool has replaced %s on the class',
+    async (method) => {
+      const { runtime } = setup();
+      expect(await isUnobserved(sourceOf(runtime))).toBe(true);
+      const spy = vi.spyOn(replaceableMethods, method);
+      onTestFinished(() => spy.mockRestore());
+
+      expect(await isUnobserved(sourceOf(runtime))).toBe(false);
+    },
+  );
 });

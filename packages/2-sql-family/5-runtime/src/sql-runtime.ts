@@ -619,13 +619,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     activity: StartActivity<K>,
   ): Promise<ActivityHandle<K>> {
     const route = this.#ownRuntimeRoute();
-    const { ea_startActivityOnRoute } = SqlRuntimeBase.prototype;
-    if (this.middleware.length > 0 || this.ea_startActivityOnRoute !== ea_startActivityOnRoute) {
+    if (
+      this.middleware.length > 0 ||
+      this.ea_startActivityOnRoute !== SqlRuntimeBase.#builtInStart ||
+      !this.#handlesRowsOf(route)
+    ) {
       return this.ea_startActivityOnRoute(route, activity, undefined);
     }
     this.#unobservedCallHost ??= {
       route,
-      namesColumns: isOwnRoute(route),
       ctx: createContextBeneath<SqlMiddlewareContext>(this.sqlCtx, undefined),
       startBeneath: (nested, parent) => this.ea_startActivityOnRoute(route, nested, parent),
       planContentHash: (plan, parent) => this.ea_planContentHashFor(plan, route.scope, parent),
@@ -702,8 +704,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return computeSqlContentHash(await this.encodeDraftParams(this.lowerToDraft(compiled), {}));
   }
 
-  /** Taken when the module loads, because a tracing tool may replace the method on the class. */
+  /** Both are taken when the module loads, because a tracing tool may replace the methods on the class. */
   static readonly #builtInQuery = SqlRuntimeBase.prototype.ea_queryAgainstQueryable;
+  static readonly #builtInStart = SqlRuntimeBase.prototype.ea_startActivityOnRoute;
 
   /** Whether only our own code handles the rows of `route`: neither the route nor the way this runtime sends a query is somebody else's. */
   #handlesRowsOf(route: OwnRoute): boolean {
