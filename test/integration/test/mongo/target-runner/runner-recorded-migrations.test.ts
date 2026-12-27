@@ -305,6 +305,47 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     });
   });
 
+  it('records the finished ones when the next stops at an index with another collation than its collection gives', async () => {
+    await sign(START);
+    await db().createCollection('people', { collation: { locale: 'en', strength: 2 } });
+    const people = db().collection('people');
+    await people.createIndex({ city: 1 }, { name: 'city_1' });
+    await people.createIndex({ email: 1 }, { name: 'email_1', collation: { locale: 'simple' } });
+    const foundBuilt: MigrationOnDisk = {
+      ...second,
+      operations: [countRun('second'), createIndex('people', [{ field: 'city', direction: 1 }])],
+    };
+    const stopping: MigrationOnDisk = {
+      ...third,
+      operations: [
+        ...third.operations,
+        createIndex('people', [{ field: 'email', direction: 1 }], { name: 'email_1' }),
+      ],
+    };
+
+    const stopped = await run([first, foundBuilt, stopping]);
+
+    expect({ outcome: outcome(stopped), ...(await state()) }).toEqual({
+      outcome: 'MIGRATION.PRECHECK_FAILED',
+      signature: SECOND,
+      invariants: ['counted-first'],
+      ledger: ['001_first', '002_second'],
+      counts: { first: 1, second: 1, third: 1 },
+    });
+    expect(whyOf(stopped)).toContain('so the next run starts at migration "003_third"');
+
+    await people.dropIndex('email_1');
+    const finished = await run([stopping]);
+
+    expect({ outcome: outcome(finished), ...(await state()) }).toEqual({
+      outcome: 'ok',
+      signature: THIRD,
+      invariants: ['counted-first'],
+      ledger: ['001_first', '002_second', '003_third'],
+      counts: { first: 1, second: 1, third: 2 },
+    });
+  });
+
   it('records the migrations before the last when the schema verification stops the run', async () => {
     await sign(START);
     await fixNames();

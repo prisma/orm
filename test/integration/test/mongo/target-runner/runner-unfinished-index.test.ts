@@ -11,6 +11,7 @@ import {
   serializeMongoOps,
 } from '@internal/target-mongo/control';
 import { createIndex, dropIndex } from '@internal/target-mongo/migration';
+import { ifDefined } from '@internal/utils/defined';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
@@ -31,6 +32,7 @@ const newContractIndex: MongoIndexInput = { ...newIndex, keys: slug };
 function contractWith(
   indexes: readonly MongoIndexInput[],
   otherCollections: Readonly<Record<string, unknown>> = {},
+  options?: Readonly<Record<string, unknown>>,
 ): MongoContract {
   return {
     storage: {
@@ -39,7 +41,12 @@ function contractWith(
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { posts: { indexes }, ...otherCollections } },
+          entries: {
+            collection: {
+              posts: { indexes, ...ifDefined('options', options) },
+              ...otherCollections,
+            },
+          },
         },
       },
     },
@@ -320,6 +327,67 @@ describe.each([
         operations: ['index.posts.create(slug_unique)'],
         waited: true,
         ok: true,
+      });
+    });
+
+    it('is reported, planned and waited for in a collection with a default collation', async () => {
+      const collation = { locale: 'en', strength: 2 };
+      await db.createCollection('posts', { collation });
+      const { ended } = await leaveBuildRunning(['a', 'b']);
+      const contract = contractWith(
+        [{ name: 'slug_1', keys: slug }, newContractIndex],
+        {},
+        { collation },
+      );
+      const schema = await introspectSchema(db);
+      const verify = verifyMongoSchema({
+        contract,
+        schema,
+        strict: true,
+        frameworkComponents: [],
+      });
+      const operations = planned(contract, schema);
+
+      const { waited, result } = await runDuringBuild(operations, contract);
+
+      expect({
+        reported: verify.schema.issues.map(({ path }) => path),
+        operations: operations.map(({ id }) => id),
+        waited,
+        executed: result.assertOk().operationsExecuted,
+        firstBuild: await ended,
+        signed: await signed(),
+      }).toEqual({
+        reported: [['posts', 'index:slug_unique']],
+        operations: ['index.posts.create(slug_unique)'],
+        waited: true,
+        executed: 0,
+        firstBuild: 'built',
+        signed: true,
+      });
+    });
+
+    it('is not signed when that build fails on values the collation takes as equal', async () => {
+      await db.createCollection('posts', { collation: { locale: 'en', strength: 2 } });
+      const { ended } = await leaveBuildRunning(['a', 'A']);
+
+      const { waited, result } = await runDuringBuild(
+        [createIndex('posts', slug, newIndex)],
+        contractWith([newContractIndex]),
+      );
+
+      expect({
+        waited,
+        code: result.assertNotOk().code,
+        firstBuild: await ended,
+        indexes: await indexNames(),
+        signed: await signed(),
+      }).toEqual({
+        waited: true,
+        code: 'MIGRATION.EXECUTION_FAILED',
+        firstBuild: 'failed',
+        indexes: ['_id_', 'slug_1'],
+        signed: false,
       });
     });
 

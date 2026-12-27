@@ -38,7 +38,10 @@ import {
   synthEdges,
 } from './mongo-runner-harness';
 
-type MongoSchemaIndexSettings = Pick<MongoSchemaIndexOptions, 'unique' | 'partialFilterExpression'>;
+type MongoSchemaIndexSettings = Pick<
+  MongoSchemaIndexOptions,
+  'unique' | 'partialFilterExpression' | 'collation'
+>;
 
 const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
 const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
@@ -793,6 +796,126 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       executed: result.assertOk().operationsExecuted,
       ddl: harness.ddlCalls,
     }).toEqual({ executed: 0, ddl: ['ddl:createIndex:users'] });
+  });
+
+  describe('in a collection with a default collation', () => {
+    const reported = (strength: number) => ({
+      locale: 'en',
+      caseLevel: false,
+      caseFirst: 'off',
+      strength,
+      numericOrdering: false,
+      alternate: 'non-ignorable',
+      maxVariable: 'punct',
+      normalization: false,
+      backwards: false,
+      version: '57.1',
+    });
+    const inheriting = { name: 'any_case', key: { email: 1 }, collation: reported(2) };
+    const simple = { name: 'by_bytes', key: { email: 1 } };
+    const strength3 = { name: 'by_letters', key: { email: 1 }, collation: reported(3) };
+    function harnessWithIndexes(...indexes: Record<string, unknown>[]) {
+      const harness = makeHarness();
+      harness.inspectionExecutor.collections = [
+        { name: 'users', options: { collation: reported(2) } },
+      ];
+      harness.inspectionExecutor.indexes = indexes;
+      return harness;
+    }
+    const create = (options?: Parameters<typeof createIndex>[2]) =>
+      createIndex('users', [{ field: 'email', direction: 1 }], options);
+    const stopped = (name: string, found: string) =>
+      `Operation index.users.create(${name}) stopped: collection users already has this index, under the name ${found}`;
+
+    it.each([
+      { writes: 'no collation', collation: undefined, found: 'any_case' },
+      { writes: 'the default', collation: { locale: 'en', strength: 2 }, found: 'any_case' },
+      { writes: 'simple', collation: { locale: 'simple' }, found: 'by_bytes' },
+      { writes: 'part of one', collation: { locale: 'en' }, found: 'by_letters' },
+    ])('names the index it has, when the call writes $writes', async ({ collation, found }) => {
+      for (const indexes of [
+        [simple, inheriting, strength3],
+        [strength3, inheriting, simple],
+      ]) {
+        const result = await execute(harnessWithIndexes(...indexes), [
+          create(ifDefined('collation', collation)),
+        ]);
+
+        expect(result.assertNotOk().message).toBe(stopped('email_1', found));
+      }
+    });
+
+    it.each([
+      { when: 'no collation', collation: undefined, wrongName: true },
+      { when: 'the default', collation: { locale: 'en', strength: 2 }, wrongName: true },
+      { when: 'simple', collation: { locale: 'simple' }, wrongName: false },
+      { when: 'only the locale', collation: { locale: 'en' }, wrongName: false },
+    ])(
+      'takes the name in the call for wrong only when the contract has the same index under the other: it writes $when',
+      async ({ collation, wrongName }) => {
+        const result = await runDirectories(harnessWithIndexes(inheriting), [[create()]], {
+          contract: contractWithIndex('any_case', 'email', ifDefined('collation', collation)),
+        });
+
+        const failure = result.assertNotOk();
+        expect({
+          message: failure.message,
+          wrongName: failure.why?.includes('has the wrong name'),
+          dropOnly: failure.why?.includes('leave the contract as it is'),
+        }).toEqual({
+          message: stopped('email_1', 'any_case'),
+          wrongName,
+          dropOnly: !wrongName,
+        });
+      },
+    );
+
+    const createExact = create({ name: 'exact', collation: { locale: 'en' } });
+    const says =
+      'The check compares only the collation fields that are written. Index any_case has strength: 2, which the collation of exact leaves out. MongoDB fills in a value of its own there, usually strength: 3, and can then hold both indexes.';
+    const write =
+      'write strength: 3 in the collation of index exact in the contract source, or the value you mean;';
+    const onlyOne = `If you need only exact, drop any_case, then run the command again; ${skipped}`;
+
+    it.each([
+      {
+        source: 'an application migration',
+        run: () => runDirectories(harnessWithIndexes(inheriting), [[createExact]]),
+        why: `${says} ${onlyOne} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      },
+      {
+        source: "an extension's migration",
+        run: () =>
+          executeFromMigrationDirectory(harnessWithIndexes(inheriting), [createExact], {
+            dirName: '001',
+            spaceId: 'audit',
+          }),
+        why: `${says} ${extensionOnly} ${onlyOne} ${unchanged}`,
+      },
+      {
+        source: 'db update',
+        run: () => execute(harnessWithIndexes(inheriting), [createExact]),
+        why: `${says} ${onlyOne} To have both, ${write} then run \`prisma contract emit\`; then run the command again. ${unchanged}`,
+      },
+    ])(
+      'says which collation field to write when MongoDB can hold both, for $source',
+      async ({ run, why }) => {
+        const result = await run();
+
+        expect(failureFields(result.assertNotOk())).toEqual({
+          code: 'MIGRATION.PRECHECK_FAILED',
+          message:
+            'Operation index.users.create(exact) stopped: index any_case of collection users has the same keys, and a collation that index exact does not say it differs from',
+          why,
+          meta: {
+            operationId: 'index.users.create(exact)',
+            collection: 'users',
+            index: 'any_case',
+            databaseUnchanged: true,
+          },
+        });
+      },
+    );
   });
 
   it('keeps the general message when the failed check is about another collection', async () => {

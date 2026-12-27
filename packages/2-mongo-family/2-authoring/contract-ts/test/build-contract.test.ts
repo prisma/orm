@@ -735,7 +735,9 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
         collection: 'users',
         firstModel: 'User',
         firstPosition: 0,
+        firstSignature: '{"fields":{"a":1}}',
         signature: '{"fields":{"a":1}}',
+        equalByDefaultCollation: false,
       },
     ]);
   });

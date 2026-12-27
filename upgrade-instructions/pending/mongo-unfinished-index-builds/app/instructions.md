@@ -29,7 +29,7 @@ MongoDB lists an index from the moment its build starts, and removes it if the b
 
 Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it.
 
-**When.** Do this after you have installed the new release, and before you run `prisma contract emit` or plan a migration. `prisma db verify` compares the database with the emitted contract, so it needs the one 8.0.1 emitted. Don't run the check with 8.0.1 itself: it doesn't see that an index is still being built.
+**When.** Do this after you have installed the new release, and before you run `prisma contract emit` or plan a migration. `prisma db verify` compares the database with the emitted contract, so it needs the one 8.0.1 emitted. Other entries of this upgrade change the contract, such as `mongo-text-and-2d-index-collation`: follow them after this check. Don't run the check with 8.0.1 itself: it doesn't see that an index is still being built.
 
 If a `prisma db migrate` of 8.0.1 stopped on a database and none has finished there since, follow `mongo-recorded-migrations` in this upgrade for that database. Its last step says when to come back to this check.
 
@@ -50,6 +50,7 @@ While an index is missing, don't follow the advice the commands print: `prisma d
 - **`CONTRACT.SIGNATURE_MISMATCH`.** The database is at another contract, for example because a migration is pending, and the command has not looked at the indexes. Run `prisma db verify --schema-only --db <url>`, which also lists what pending migrations still have to change, and `prisma migration status --db <url>`. An index is missing only if a migration marked `applied` creates it and no later applied one drops it.
 - **`CONTRACT.INDEX_BUILDS_READ_FAILED`.** The user lacks a right. Follow `mongo-collstats-right` in this upgrade, then come back.
 - **`extra:`** is something the contract doesn't have, such as an index made by hand. Leave it alone.
+- **An index that differs only in its collation** was made by hand and isn't missing. Follow `mongo-default-collation-indexes` in this upgrade after this check.
 - **Any other difference** is a change of a pending migration, such as its validator, or doesn't come from this mistake. Tell the user about the second kind.
 
 While you wait for the user's answer about one database, go on with the others.
@@ -64,7 +65,7 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })
    ```
 
-   Take only the line of the missing index. If the command is refused with `MIGRATION.CHANGE_POLICY_FORBIDS`, or a migration is pending, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index. This one becomes the command above:
+   Take only the line of the missing index. If the command is refused, for example with `MIGRATION.CHANGE_POLICY_FORBIDS`, or a migration is pending, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index. This one becomes the command above:
 
    ```json
    { "kind": "createIndex", "collection": "users", "keys": [{ "field": "email", "direction": 1 }], "unique": true, "name": "email_1" }
