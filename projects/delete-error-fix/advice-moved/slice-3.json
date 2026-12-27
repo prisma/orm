@@ -79,16 +79,6 @@
       "reason": "the action that the error already had says it in better words"
     },
     {
-      "sentence": "Plan without them from the end of your migration graph with …",
-      "now": "Plan from the end of your migration graph, without the statements",
-      "reason": "\"them\" are the statements"
-    },
-    {
-      "sentence": "Plan without them from the end this branch builds on, …",
-      "now": "plan from that end, without the statements",
-      "reason": "one action for each end, which its label names"
-    },
-    {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#dbRefNotInGraphAdvice",
       "sentence": "Once it is written, run … reach the emitted contract.",
       "now": "Then bring the development database and the db ref to the emitted contract",
@@ -158,6 +148,38 @@
       "sentence": "Or pass --from @empty to deliberately plan from an empty database.",
       "now": "Or plan from an empty database deliberately",
       "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "Plan the change with …",
+      "now": [
+        "Plan the change into a migration file to fill in",
+        "Then fill in the migration.ts that plan writes",
+        "Then add to it",
+        "Then run the migration.ts that plan writes",
+        "Then run this command"
+      ],
+      "reason": "one action for each step"
+    },
+    {
+      "sentence": "… then fill in the migration.ts that plan writes; …",
+      "now": [
+        "Then fill in the migration.ts that plan writes",
+        "Then add to it",
+        "Then run the migration.ts that plan writes",
+        "Then run this command"
+      ],
+      "reason": "one action for each step"
+    },
+    {
+      "sentence": "A database that is not empty needs adopting first: emit the contract … then plan from there.",
+      "now": "A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with",
+      "reason": "unchanged; the script reads the names in the command differently"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/plan-resolution.ts#resolveFromForPlan",
+      "sentence": "Then run … again.",
+      "now": "Then run the command again",
+      "reason": "unchanged; the script reads the names in the command differently"
     },
     {
       "sentence": "Or leave out these statements: db update then asks before it loses any data.",
