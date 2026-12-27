@@ -29,12 +29,6 @@ overrides:
   semver@>=7.0.0 <7.8.6: '>=7.8.6 <8'
   source-map-js@<1.2.2: '>=1.2.2 <2'
 
-# The patched tedious (20.4.1) needs Node.js 22 (`Promise.withResolvers`), while Prisma 7 supports Node.js 20. Its
-# infinite loop needs a malicious SQL Server, or somebody who can impersonate one.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-2mw9-3rwf-qwcg # tedious
-
 peerDependencyRules:
   allowedVersions:
     '@octokit/core': '>=3'
