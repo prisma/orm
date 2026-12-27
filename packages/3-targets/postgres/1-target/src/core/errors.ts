@@ -216,7 +216,7 @@ export function errorLcMonetaryNotC(
             {
               kind: 'user-choice',
               label:
-                'Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary: multiply them by 100 if the locale has no fraction digits, or divide them by 10 if it has three. Entering an amount again under this locale stores it wrong again. The error reference has the statements, and says which rows to leave out.',
+                'Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary: multiply them by 100 if the locale has no fraction digits, or divide them by 10 if it has three. Some amounts are right already and must be left out: the error reference says which, and has the statements. Entering an amount again under this locale stores it wrong again.',
             },
             { kind: 'user-choice', label: `Then set ${setToC}` },
             {
