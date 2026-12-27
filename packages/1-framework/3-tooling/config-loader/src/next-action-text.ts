@@ -1,7 +1,7 @@
 /**
  * Each next action of an error as text for a person, `<label>: <command or url>` as the command line prints it, with `prisma` for `{bin}`.
  *
- * An extension in JavaScript can pass a value of another type. It must not hide the error that is being reported, so this shows what it can read and leaves out the rest.
+ * An extension written in JavaScript can pass no list at all, or a list with malformed actions, such as one without a label. This shows the texts that are there and leaves out the rest, because an exception from here would replace the error that is being reported.
  */
 export function nextActionTexts(nextActions: unknown): readonly string[] {
   return Array.isArray(nextActions) ? nextActions.flatMap(nextActionText) : [];

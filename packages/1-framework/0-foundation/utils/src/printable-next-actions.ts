@@ -6,7 +6,6 @@ const INSPECT = Symbol.for('nodejs.util.inspect.custom');
 /** `util.inspect` counts levels from the list: 1 is an action, 2 is the `commands` in it. */
 const WHOLE_LIST_DEPTH = 2;
 
-/** The fields of an action in which `{bin}` can stand. */
 const FIELDS_WITH_BINARY_NAME: ReadonlySet<string> = new Set([
   'label',
   'command',
@@ -17,7 +16,7 @@ const FIELDS_WITH_BINARY_NAME: ReadonlySet<string> = new Set([
 /**
  * Copies the list and gives the copy its own `util.inspect` output. Without it, Node prints the actions as `[Object]` when the error is the `cause` of another one. The output shows `prisma` for `{bin}`, and the data keeps `{bin}`. The method is not enumerable, so the copy compares, serializes and clones as a plain list.
  *
- * An extension can pass a value of another type, because JavaScript has no compiler check. It must not hide the error it is on, so raising and printing the error never throws because of it.
+ * An extension written in JavaScript can pass anything here: no list at all, or a list with malformed actions. This accepts it without throwing, here and when the error is printed, because an exception from here would replace the error that the user needs to see.
  */
 export function printableNextActions(nextActions: readonly NextAction[]): readonly NextAction[] {
   if (!Array.isArray(nextActions)) return nextActions;
