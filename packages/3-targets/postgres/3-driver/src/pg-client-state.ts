@@ -1,3 +1,5 @@
+import type { ClientBase } from 'pg';
+
 export interface ClientEventSource {
   on(event: 'error' | 'end', listener: () => void): unknown;
 }
@@ -56,6 +58,28 @@ export function hasStartedConnecting(client: object): boolean {
 /** Whether a pg `Client` has connected. */
 export function hasConnected(client: object): boolean {
   return '_connected' in client && client._connected === true;
+}
+
+/** Whether a pg `Client` was created with `pipeline: true`, which pg has since 8.23. It then refuses every query object but its own. */
+export function pipelinesStatements(client: object): boolean {
+  return 'pipeline' in client && client.pipeline === true;
+}
+
+/** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
+export function hasQueryOfPg(client: ClientBase): boolean {
+  let pgPrototype: object | undefined;
+  for (
+    let prototype: object | null = Object.getPrototypeOf(client);
+    prototype !== null;
+    prototype = Object.getPrototypeOf(prototype)
+  ) {
+    if (Object.hasOwn(prototype, 'query')) pgPrototype = prototype;
+  }
+  return (
+    pgPrototype !== undefined &&
+    Object.hasOwn(pgPrototype, 'getTypeParser') &&
+    Reflect.get(pgPrototype, 'query') === client.query
+  );
 }
 
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */

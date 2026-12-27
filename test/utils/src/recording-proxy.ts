@@ -4,12 +4,28 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const WORDS =
   /BEGIN|COMMIT|ROLLBACK TO SAVEPOINT|ROLLBACK|RELEASE SAVEPOINT|SAVEPOINT|INSERT|UPDATE|SELECT|EXPLAIN/g;
 
+const BEGIN_COMPLETE = Buffer.from('C\0\0\0\nBEGIN\0', 'latin1');
+
+function withoutBeginComplete(data: string | Buffer): string | Buffer {
+  if (typeof data === 'string') return data;
+  const at = data.indexOf(BEGIN_COMPLETE);
+  return at === -1
+    ? data
+    : Buffer.concat([data.subarray(0, at), data.subarray(at + BEGIN_COMPLETE.length)]);
+}
+
 /** What the proxy does with the first message that has `text` in it. */
 export type Interference =
   | { readonly text: string; readonly does: 'cut before the server gets it' }
   | { readonly text: string; readonly does: 'cut before the client gets the answer' }
+  | { readonly text: string; readonly does: 'drop the answer to BEGIN' }
   | { readonly text: string; readonly does: 'hold back'; readonly millis: number }
-  | { readonly text: string; readonly does: 'garble'; readonly into: string };
+  | {
+      readonly text: string;
+      readonly does: 'garble';
+      readonly into: string;
+      readonly millis?: number;
+    };
 
 export interface RecordingProxy {
   readonly url: string;
@@ -31,6 +47,7 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
     const upstream = connect(upstreamAddress);
     let written = Promise.resolve();
     let mute = false;
+    let dropsBegin = false;
     const cut = () => {
       client.destroy();
       upstream.destroy();
@@ -45,18 +62,23 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
         next = undefined;
         if (interference.does === 'cut before the server gets it') return cut();
         if (interference.does === 'cut before the client gets the answer') mute = true;
+        if (interference.does === 'drop the answer to BEGIN') dropsBegin = true;
         if (interference.does === 'hold back') {
           const { millis } = interference;
           written = written.then(() => sleep(millis));
         }
         if (interference.does === 'garble') {
           outgoing = Buffer.from(text.replace(interference.text, interference.into), 'latin1');
+          const { millis } = interference;
+          if (millis !== undefined) written = written.then(() => sleep(millis));
         }
       }
       written = written.then(() => void upstream.write(outgoing));
       return undefined;
     });
-    upstream.on('data', (data) => (mute ? cut() : void client.write(data)));
+    upstream.on('data', (data) =>
+      mute ? cut() : void client.write(dropsBegin ? withoutBeginComplete(data) : data),
+    );
     client.on('error', () => undefined);
     upstream.on('error', () => undefined);
     client.on('close', () => void written.then(() => upstream.end()));

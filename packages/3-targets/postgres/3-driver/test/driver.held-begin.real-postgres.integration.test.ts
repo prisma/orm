@@ -526,6 +526,236 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     );
   });
 
+  describe("when the application put its own query() in the place of pg's", () => {
+    type Query = (...args: unknown[]) => unknown;
+
+    const wrappers: Record<string, (client: pg.Client, seen: unknown[]) => pg.Client> = {
+      'a function on the client that copies the statement': (client, seen) => {
+        const query = client.query.bind(client) as Query;
+        return Object.assign(client, {
+          query: (config: unknown, ...rest: unknown[]) => {
+            seen.push(config);
+            return typeof config === 'object'
+              ? query({ ...config, query_timeout: 5000 }, ...rest)
+              : query(config, ...rest);
+          },
+        });
+      },
+      'a function on the client that passes on one argument': (client, seen) => {
+        const query = client.query.bind(client) as Query;
+        return Object.assign(client, {
+          query: (config: unknown) => {
+            seen.push(config);
+            return query(config);
+          },
+        });
+      },
+      'a Proxy around the client': (client, seen) =>
+        new Proxy(client, {
+          get(target, key) {
+            const value = Reflect.get(target, key);
+            if (typeof value !== 'function') return value;
+            return key === 'query'
+              ? (config: unknown) => {
+                  seen.push(config);
+                  return Reflect.apply(value, target, [config]);
+                }
+              : value.bind(target);
+          },
+        }),
+    };
+
+    const isOurQueryObject = (value: unknown) =>
+      typeof value === 'object' && value !== null && 'submit' in value;
+
+    async function runsTwice(client: pg.Client, seen: unknown[]): Promise<void> {
+      const pool = Object.assign(new pg.Pool(), {
+        connect: async () => Object.assign(client, { release() {} }),
+      });
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgPool', pool, ownedByDriver: false },
+        { disabled: true },
+        { beginWithFirstStatement: true },
+      );
+      proxy.interfere();
+      for (const value of ['a', 'b']) {
+        await inTransaction(driver, (tx) => tx.execute(insert(value)));
+      }
+      expect(proxy.sent().filter((words) => words !== 'SELECT')).toEqual([
+        'BEGIN',
+        'INSERT',
+        'COMMIT',
+        'BEGIN',
+        'INSERT',
+        'COMMIT',
+      ]);
+      expect(await stored()).toEqual(['a', 'b']);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.filter(isOurQueryObject)).toEqual([]);
+    }
+
+    it.each(Object.entries(wrappers))(
+      'as %s, the BEGIN goes separately and the wrapper gets no query object of ours',
+      async (_, wrapClient) => {
+        const client = new pg.Client({ connectionString: proxy.url, application_name: table });
+        await client.connect();
+        cleanups.push(() => client.end());
+        const seen: unknown[] = [];
+        await runsTwice(wrapClient(client, seen), seen);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'as a subclass, the BEGIN goes separately and the subclass gets no query object of ours',
+      async () => {
+        const seen: unknown[] = [];
+        class OwnClient extends pg.Client {
+          override query = ((config: unknown) => {
+            seen.push(config);
+            return Reflect.apply(pg.Client.prototype.query, this, [config]);
+          }) as pg.Client['query'];
+        }
+        const client = new OwnClient({ connectionString: proxy.url, application_name: table });
+        await client.connect();
+        cleanups.push(() => client.end());
+        await runsTwice(client, seen);
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  it.each(['pool', 'client'] as const)(
+    'when query_timeout ends the wait for it and the server refuses it later, no further statement runs outside the transaction, on a %s',
+    async (kind) => {
+      const driver = await openAndLearn(kind, { config: { query_timeout: 1000 } });
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction(HOLD);
+      proxy.interfere({ text: 'BEGIN', does: 'garble', into: 'BEGUN', millis: 1200 });
+
+      await expect(tx.execute(insert('a'))).rejects.toThrow('Query read timeout');
+      const refused = { code: 'DRIVER.NOT_CONNECTED' };
+      await expect(tx.execute(insert('b'))).rejects.toMatchObject(refused);
+      await expect(connection.execute(insert('c'))).rejects.toMatchObject(refused);
+      await expect(tx.commit()).rejects.toMatchObject(refused);
+      await tx.rollback();
+      await connection.release();
+
+      await driver.execute(insert('next'));
+      expect(await stored()).toEqual(['next']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'a connection released without a rollback after such a timeout does not reach the next caller',
+    async () => {
+      const driver = await openAndLearn('pool', { config: { query_timeout: 300 } });
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction(HOLD);
+      proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 400 });
+      await expect(tx.execute(insert('a'))).rejects.toThrow('Query read timeout');
+
+      await connection.release();
+
+      await driver.execute(insert('next'));
+      expect(await stored()).toEqual(['next']);
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'goes separately on a client that sends its statements in a pipeline, where pg refuses query objects',
+    async () => {
+      const client = new pg.Client({
+        connectionString: proxy.url,
+        application_name: table,
+        pipeline: true,
+      } as pg.ClientConfig);
+      // A pg without the option ignores it and doesn't set the property.
+      Object.assign(client, { pipeline: true });
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: true },
+        { disabled: true },
+        { beginWithFirstStatement: true },
+      );
+      cleanups.push(() => driver.close());
+
+      for (const value of ['a', 'b']) {
+        proxy.interfere();
+        await inTransaction(driver, (tx) => tx.execute(insert(value)));
+        expect(proxy.sent().filter((words) => words !== 'SELECT')).toEqual([
+          'BEGIN',
+          'INSERT',
+          'COMMIT',
+        ]);
+      }
+      expect(await stored()).toEqual(['a', 'b']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  describe('when an application gives up its client while the message with the BEGIN runs', () => {
+    it.each(['with the first statement', 'by itself, before a statement without parameters'])(
+      'and the BEGIN went %s, a ROLLBACK follows and a later write of the application is stored',
+      async (how) => {
+        const client = new pg.Client({ connectionString: proxy.url, application_name: table });
+        cleanups.push(() => client.end());
+        const driver = createBoundDriverFromBinding(
+          { kind: 'pgClient', client, ownedByDriver: false },
+          { disabled: true },
+          { beginWithFirstStatement: true },
+        );
+        await inTransaction(driver, async () => undefined);
+        const connection = await driver.acquireConnection();
+        const tx = await connection.beginTransaction(HOLD);
+        proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 100 });
+        const first = tx.execute(
+          how === 'with the first statement'
+            ? insert('lost')
+            : { sql: `INSERT INTO ${table} (value) VALUES ('lost')` },
+        );
+        void first.catch(() => undefined);
+        await vi.waitFor(() => expect(proxy.sent()).not.toEqual([]));
+
+        await connection.destroy();
+        await client.query(`INSERT INTO ${table} (value) VALUES ('kept')`);
+
+        expect(await stored()).toEqual(['kept']);
+        await noOpenTransaction();
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  it.each(['pool', 'client'] as const)(
+    'fails and closes the connection when the server does not confirm the BEGIN, and does not promise that nothing was stored, on a %s',
+    async (kind) => {
+      const driver = await openAndLearn(kind);
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction(HOLD);
+      proxy.interfere({ text: 'BEGIN', does: 'drop the answer to BEGIN' });
+
+      await expect(tx.execute(insert('a'))).rejects.toMatchObject({
+        code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
+        message: expect.stringContaining('may have been stored'),
+      });
+
+      expect(Reflect.get(tx, transactionStartFailed)).toBe(true);
+      await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+      await connection.destroy();
+      await noOpenTransaction();
+      if (kind === 'pool') await driver.execute(insert('next'));
+      else {
+        await expect(driver.execute(insert('next'))).rejects.toMatchObject({
+          code: 'DRIVER.NOT_CONNECTED',
+        });
+      }
+    },
+    timeouts.databaseOperation,
+  );
+
   describe('when a tracing library wraps query()', () => {
     const query = pg.Client.prototype.query;
 
@@ -572,10 +802,19 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
       timeouts.databaseOperation,
     );
 
-    it(
-      'and copies every object, the BEGIN always goes separately',
-      async () => {
-        wrap(copy);
+    const bareCopy = (statement: object) => ({ ...statement });
+
+    it.each([
+      ['copies every object with a new text', copy],
+      ['copies every object as it is', bareCopy],
+      [
+        'copies every object with Object.assign',
+        (statement: object) => Object.assign({}, statement),
+      ],
+    ])(
+      'and %s, the BEGIN always goes separately',
+      async (_, change) => {
+        wrap(change);
         const driver = open('pool');
         for (const value of ['a', 'b']) {
           proxy.interfere();
@@ -587,11 +826,16 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
       timeouts.databaseOperation,
     );
 
-    it.each(['pool', 'client'] as const)(
-      'and starts to copy later, one call fails, nothing is stored, and the BEGIN goes separately from then on, on a %s',
-      async (kind) => {
+    it.each([
+      ['pool', 'with a new text', copy],
+      ['client', 'with a new text', copy],
+      ['pool', 'as it is', bareCopy],
+      ['client', 'as it is', bareCopy],
+    ] as const)(
+      'on a %s, and starts to copy later, %s, one call fails, nothing is stored, and the BEGIN goes separately from then on',
+      async (kind, _, change) => {
         const driver = await openAndLearn(kind);
-        wrap(copy);
+        wrap(change);
 
         await expect(
           inTransaction(driver, (tx) => tx.execute(insert('lost'))),
@@ -607,6 +851,93 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
 
         expect(proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
         expect(await stored()).toEqual(['a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    const passOneArgument = {
+      'passes on one argument': function (this: pg.Client, config: unknown) {
+        return Reflect.apply(query, this, [config]);
+      },
+      'passes on one argument from an async function': async function (
+        this: pg.Client,
+        config: unknown,
+      ) {
+        return await Reflect.apply(query, this, [config]);
+      },
+      'passes on a Proxy of the object': function (this: pg.Client, ...args: unknown[]) {
+        const [config, ...rest] = args;
+        const passed =
+          typeof config === 'object' && config !== null ? new Proxy(config, {}) : config;
+        return Reflect.apply(query, this, [passed, ...rest]);
+      },
+    };
+
+    it.each(Object.entries(passOneArgument))(
+      'and %s, the BEGIN still goes with the statement, and query_timeout ends the wait for it',
+      async (_, wrapped) => {
+        vi.spyOn(pg.Client.prototype, 'query').mockImplementation(wrapped as typeof query);
+        const driver = await openAndLearn('pool', { config: { query_timeout: 1000 } });
+        await inTransaction(driver, (tx) => tx.execute(insert('a')));
+        expect(proxy.sent()).toEqual(['BEGIN+INSERT', 'COMMIT']);
+        expect(await stored()).toEqual(['a']);
+
+        await expect(
+          inTransaction(driver, (tx) => tx.execute(insert('refused'))),
+        ).rejects.toMatchObject({ sqlState: '23514' });
+
+        proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 1200 });
+        await expect(inTransaction(driver, (tx) => tx.execute(insert('late')))).rejects.toThrow(
+          'Query read timeout',
+        );
+        expect(await stored()).toEqual(['a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'and passes on one argument, query_timeout ends the wait for the first BEGIN of a client',
+      async () => {
+        vi.spyOn(pg.Client.prototype, 'query').mockImplementation(
+          passOneArgument['passes on one argument'] as typeof query,
+        );
+        const driver = open('pool', { config: { query_timeout: 300 } });
+        proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 600 });
+
+        await expect(inTransaction(driver, (tx) => tx.execute(insert('a')))).rejects.toThrow(
+          'Query read timeout',
+        );
+        expect(await stored()).toEqual([]);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'a statement that pg never sent, because the server ended the connection, is no copy',
+      async () => {
+        const driver = await openAndLearn('pool');
+        const connection = await driver.acquireConnection();
+        const tx = await connection.beginTransaction(HOLD);
+        const shutdown = Object.assign(
+          new pg.DatabaseError('terminating connection due to administrator command', 0, 'error'),
+          { code: '57P01', severity: 'FATAL' },
+        );
+        vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+          this: pg.Client,
+          _config: unknown,
+          callback: (error: Error) => void,
+        ) {
+          this.emit('end');
+          callback(shutdown);
+        } as unknown as typeof query);
+
+        await expect(tx.execute(insert('a'))).rejects.toMatchObject({
+          name: 'SqlConnectionError',
+          message: expect.stringContaining('terminating connection'),
+        });
+
+        expect(Reflect.get(tx, transactionStartFailed)).toBe(true);
+        await connection.destroy();
       },
       timeouts.databaseOperation,
     );

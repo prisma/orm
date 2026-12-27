@@ -45,11 +45,13 @@ import {
   watchClientLoss,
 } from './pg-client-state';
 import {
+  assertClientUsable,
   canHoldBegin,
   forgetHeldBegin,
   type HeldBegin,
   holdBegin,
   isUnsafe,
+  mustBeClosed,
   rollBackWithoutWaiting,
   sendAlone,
   sendBegin,
@@ -242,11 +244,6 @@ function unansweredTransactionClosure(): SqlConnectionError {
   return new SqlConnectionError(
     'The Postgres driver closed a connection on which a transaction may still be open: the server did not answer its start or its end in time.',
   );
-}
-
-function assertClientUsable(client: ClientBase): void {
-  if (hasLostConnection(client) || isUnsafe(client))
-    throw driverError('DRIVER.NOT_CONNECTED', 'Postgres connection is no longer usable.');
 }
 
 async function closeClientStreams(client: ClientBase): Promise<void> {
@@ -792,8 +789,13 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
           this.#txState.unfinishedOnServer = true;
         });
       } else {
-        await sendBegin(this.client, sql, wantsHeldBegin).catch(rethrowClientError(this.client));
         this.#txState.unfinishedOnServer = true;
+        try {
+          await sendBegin(this.client, sql, wantsHeldBegin);
+        } catch (error) {
+          if (isPostgresError(error)) this.#txState.unfinishedOnServer = false;
+          throw normalizePgClientError(this.client, error);
+        }
       }
       firstFailureSinceLastSuccess.delete(this.client);
     } finally {
@@ -816,7 +818,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
   async release(): Promise<void> {
     const conn = this.client;
     forgetHeldBegin(conn);
-    if (isUnsafe(conn)) {
+    if (mustBeClosed(conn)) {
       return this.destroy(unansweredTransactionClosure());
     }
     if ('release' in conn) {
@@ -908,7 +910,7 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
-        if (this.#endUnsent()) return;
+        if (this.#endUnsent()) return this.#onEnded();
         const result = await sendTransactionStatement(this.client, 'COMMIT').catch(
           rethrowClientError(this.client),
         );
@@ -925,7 +927,7 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
-        if (this.#endUnsent()) return;
+        if (this.#endUnsent()) return this.#onEnded();
         await sendTransactionStatement(this.client, 'ROLLBACK').catch(
           rethrowClientError(this.client),
         );

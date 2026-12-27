@@ -3,7 +3,12 @@ import { Client, type ClientBase, type QueryConfig, type QueryResult } from 'pg'
 import type Cursor from 'pg-cursor';
 import { driverError } from './driver-error';
 import { isPostgresError } from './normalize-error';
-import { hasConnected, hasLostConnection } from './pg-client-state';
+import {
+  hasConnected,
+  hasLostConnection,
+  hasQueryOfPg,
+  pipelinesStatements,
+} from './pg-client-state';
 import { QueryAfterBegin } from './query-after-begin';
 
 /**
@@ -21,6 +26,7 @@ export interface HeldBegin {
 
 interface OwedBegin {
   readonly sql: string;
+  /** Called before the `BEGIN` goes to pg, so that whoever gives up the client meanwhile knows that it needs a `ROLLBACK`. */
   readonly onSent: () => void;
   state: HeldBeginState;
 }
@@ -31,6 +37,9 @@ const owedBegins = new WeakMap<ClientBase, OwedBegin>();
 /** Clients on which the server may hold a transaction open that nobody will end, because the wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes. pg may not even have sent it: it drops a statement that times out while an earlier one still runs. Also clients on which a transaction that a caller holds did not start, because its held `BEGIN` failed. A write on such a client would be reported as done and never be stored, or be stored outside its transaction, so the client takes no more statements and is closed instead of released. The caller of a function here holds the client's query lock, so a statement that waits for the lock already finds the client marked. */
 const unsafeClients = new WeakSet<ClientBase>();
 
+/** Clients on which the wait for a `BEGIN` that went with a statement ended without an answer. The server may still refuse it, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. */
+const unansweredStarts = new WeakSet<ClientBase>();
+
 /** Whether a client puts a query object of ours on the wire, or a copy that lost our `submit`, as some tracing libraries make. Found out with the first `BEGIN` of the client, which goes separately. */
 const passesQueryObjects = new WeakMap<ClientBase, boolean>();
 
@@ -38,14 +47,41 @@ export function isUnsafe(client: ClientBase): boolean {
   return unsafeClients.has(client);
 }
 
+/** Whether the client can't go to another caller. */
+export function mustBeClosed(client: ClientBase): boolean {
+  return isUnsafe(client) || unansweredStarts.has(client);
+}
+
+export function assertClientUsable(client: ClientBase): void {
+  if (hasLostConnection(client) || isUnsafe(client)) throw noLongerUsable();
+}
+
+function noLongerUsable(): Error {
+  return driverError('DRIVER.NOT_CONNECTED', 'Postgres connection is no longer usable.');
+}
+
 /** Whether `error` ended the wait for a statement that the server may still run. */
 function leftUnanswered(client: ClientBase, error: unknown): boolean {
   return !isPostgresError(error) && !hasLostConnection(client);
 }
 
-/** Whether the client can take a `BEGIN` together with a statement. Only pg's own client is known to do so: pg's native client, one of another copy of pg and a stand-in all get the `BEGIN` separately. */
+/** Whether a query object of ours goes to pg's own code. pg's native client, one of another copy of pg, a stand-in, a client in pipeline mode and one whose `query` somebody replaced get only what pg documents, so they never see such an object. A tool that patches `query` on pg's class does see it, which is why each client is tried first. */
+function takesQueryObjects(client: ClientBase): boolean {
+  return (
+    client instanceof Client &&
+    hasConnected(client) &&
+    !pipelinesStatements(client) &&
+    hasQueryOfPg(client)
+  );
+}
+
+/** Whether the client can take a `BEGIN` together with a statement. */
 export function canHoldBegin(client: ClientBase): boolean {
-  return client instanceof Client && passesQueryObjects.get(client) === true;
+  return (
+    passesQueryObjects.get(client) === true &&
+    !unansweredStarts.has(client) &&
+    takesQueryObjects(client)
+  );
 }
 
 /** Holds `sql`, a `BEGIN`, back until the client's next statement. */
@@ -62,19 +98,14 @@ export function forgetHeldBegin(client: ClientBase): void {
 function settle(client: ClientBase, owed: OwedBegin, state: 'sent' | 'failed'): void {
   owedBegins.delete(client);
   owed.state = state;
-  if (state === 'sent') owed.onSent();
-  else unsafeClients.add(client);
+  if (state === 'failed') unsafeClients.add(client);
 }
 
 /** Sends a `BEGIN` by itself. With `learns`, it also finds out whether the client passes our query objects on: a copy of this one is an ordinary `BEGIN`, so nothing goes wrong when it does not. */
 export async function sendBegin(client: ClientBase, sql: string, learns = false): Promise<void> {
+  if (unansweredStarts.has(client)) throw noLongerUsable();
   try {
-    if (
-      learns &&
-      client instanceof Client &&
-      hasConnected(client) &&
-      !passesQueryObjects.has(client)
-    ) {
+    if (learns && !passesQueryObjects.has(client) && takesQueryObjects(client)) {
       const query = new QueryAfterBegin(sql);
       await query.runOn(client);
       passesQueryObjects.set(client, query.submitted);
@@ -92,6 +123,8 @@ export async function sendTransactionStatement(
   client: ClientBase,
   sql: string,
 ): Promise<QueryResult> {
+  if (sql === 'ROLLBACK') unansweredStarts.delete(client);
+  else if (unansweredStarts.has(client)) throw noLongerUsable();
   try {
     return await sendAlone(client, sql);
   } catch (error) {
@@ -101,8 +134,10 @@ export async function sendTransactionStatement(
 }
 
 async function payOwedBegin(client: ClientBase): Promise<void> {
+  if (unansweredStarts.has(client)) throw noLongerUsable();
   const owed = owedBegins.get(client);
   if (owed === undefined) return;
+  owed.onSent();
   try {
     await client.query(owed.sql);
   } catch (error) {
@@ -110,6 +145,8 @@ async function payOwedBegin(client: ClientBase): Promise<void> {
     throw error;
   }
   settle(client, owed, 'sent');
+  // Whoever gave the client up meanwhile has sent a ROLLBACK, behind which the statement would run outside the transaction.
+  assertClientUsable(client);
 }
 
 /** Sends a statement, after an owed `BEGIN` when there is one. */
@@ -154,13 +191,15 @@ async function sendJoined(
 ): Promise<QueryResult> {
   const query = new QueryAfterBegin(owed.sql, config);
   let result: QueryResult;
+  owed.onSent();
   try {
     result = await query.runOn(client);
   } catch (error) {
     if (query.beginAnswered) settle(client, owed, 'sent');
     else if (query.submitted && !query.answeredOtherwise && leftUnanswered(client, error)) {
       settle(client, owed, 'sent');
-    } else if (!query.submitted && isPostgresError(error)) {
+      unansweredStarts.add(client);
+    } else if (!query.submitted && isPostgresError(error) && !hasLostConnection(client)) {
       passesQueryObjects.set(client, false);
       throw queryCopiedError(error);
     } else settle(client, owed, 'failed');
@@ -168,7 +207,10 @@ async function sendJoined(
   }
   if (!query.beginAnswered) {
     settle(client, owed, 'failed');
-    throw queryCopiedError(undefined);
+    throw driverError(
+      'DRIVER.TRANSACTION_START_UNCONFIRMED',
+      'The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction. The Postgres driver closed the connection.',
+    );
   }
   settle(client, owed, 'sent');
   return result;
@@ -179,7 +221,7 @@ function queryCopiedError(cause: unknown): Error {
     'DRIVER.QUERY_COPIED',
     'Something that wraps the query() method of the pg client, such as a tracing library, sent a copy of the query object the Postgres driver gave it, without the BEGIN that starts the transaction.',
   );
-  return cause === undefined ? error : Object.assign(error, { cause });
+  return Object.assign(error, { cause });
 }
 
 /** Ends whatever transaction the server may still open, behind a statement that nobody waits for anymore. Without a time limit, because pg drops a statement that times out before it is sent. */

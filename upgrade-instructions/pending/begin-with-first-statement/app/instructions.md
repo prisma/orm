@@ -2,7 +2,7 @@
 changes:
   - id: postgres-begin-with-first-statement
     summary: |
-      On PostgreSQL and Supabase, an ORM write of several statements sends its `BEGIN` together with the first statement, which saves a round trip. When the connection is lost during that first statement, the call rejects with `SqlConnectionError`, no longer with `RUNTIME.TRANSACTION_ROLLBACK_FAILED`. Middleware that counts failed statements, and tools that count the statements sent through `pg`, see a small difference.
+      On PostgreSQL and Supabase, an ORM write of several statements sends its `BEGIN` together with the first statement, which saves a round trip. When the connection is lost during that first statement, the call usually rejects with `SqlConnectionError`, no longer with `RUNTIME.TRANSACTION_ROLLBACK_FAILED`. Middleware that counts failed statements, and tools that count the statements sent through `pg`, see a small difference.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
@@ -15,7 +15,7 @@ changes:
 
 This concerns PostgreSQL and Supabase clients, and only a write for which the ORM opens a transaction itself, such as a create with nested rows outside `db.transaction()`. `db.transaction()` and `postgresServerless()` work as before. Most applications need no change. Look for these:
 
-- **Code that handles a lost connection by the code `RUNTIME.TRANSACTION_ROLLBACK_FAILED`.** When the connection is lost during the first statement of such a write, the call now rejects with the `SqlConnectionError` itself, which used to be the `cause`. Nothing was stored in that case. Later statements still give `RUNTIME.TRANSACTION_ROLLBACK_FAILED`, so handle both:
+- **Code that handles a lost connection by the code `RUNTIME.TRANSACTION_ROLLBACK_FAILED`.** When the connection is lost during the first statement of such a write, the call now usually rejects with the `SqlConnectionError` itself, which used to be the `cause`. Nothing was stored in either case. The old code still comes for the first such write on each connection, whose `BEGIN` goes by itself, when the server had already confirmed the `BEGIN` before the connection was lost, and for later statements. So handle both:
 
 ```ts
 import { SqlConnectionError } from '@prisma/orm-family-sql/errors';
@@ -29,4 +29,8 @@ const lost = SqlConnectionError.is(error) || SqlConnectionError.is(error.cause);
 
 - **Tests and tools that count what goes through `pg`'s `query()`.** They see one query fewer for such a write, from the second one on each connection. When OpenTelemetry's instrumentation of `pg` is set to add trace comments to queries, that first statement has none; its span is recorded as before.
 
-- **Tools that replace the query object given to `pg`'s `query()` by a copy.** Each connection first finds out whether that happens and then keeps sending the `BEGIN` separately, so this works. Only a tool that copies some queries and not others can make a write fail, once per connection, with `DRIVER.QUERY_COPIED`. Nothing is stored then, and the write can be sent again.
+- **Your own function in the place of a client's `query()`,** set on the client, in a subclass of `pg.Client` or with a `Proxy`. Nothing changes: the `BEGIN` goes separately, and your function gets the same strings and query objects as before.
+
+- **Tools that patch `query()` on `pg`'s `Client` class** and pass on a copy of the query object. Each connection first finds out whether that happens and then keeps sending the `BEGIN` separately, so this works. Only a tool that copies some queries and not others can make a write fail, once per connection, with `DRIVER.QUERY_COPIED`. Nothing is stored then, and the write can be sent again.
+
+- **A connection pooler that has not been tried with this.** PgBouncer and Supavisor work. If yours drops the answer to the `BEGIN`, such a write fails with `DRIVER.TRANSACTION_START_UNCONFIRMED`. Its first statement may then have been stored, so check the data before you send the write again.
