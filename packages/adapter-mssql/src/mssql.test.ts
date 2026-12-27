@@ -1,5 +1,6 @@
 import { Mutex } from 'async-mutex'
-import { beforeEach, describe, expect, Mock, test, vi } from 'vitest'
+import sql from 'mssql'
+import { afterEach, beforeEach, describe, expect, Mock, test, vi } from 'vitest'
 
 import { PrismaMssql } from './index'
 
@@ -231,6 +232,74 @@ describe('null Bytes? field handling', () => {
       } finally {
         await adapter.dispose()
       }
+    }
+  })
+})
+
+describe('string parameter types', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function bindString(value: string | null) {
+    vi.spyOn(sql.ConnectionPool.prototype, 'connect').mockImplementation(function (this: sql.ConnectionPool) {
+      return Promise.resolve(this)
+    } as any)
+    const query = vi.spyOn(sql.Request.prototype, 'query').mockResolvedValue({ recordset: [], columns: [[]] } as any)
+    const adapter = await new PrismaMssql('sqlserver://localhost:1433;user=sa;password=unused').connect()
+
+    await adapter.queryRaw({
+      sql: 'SELECT @P1',
+      args: [value],
+      argTypes: [{ scalarType: 'string', arity: 'scalar' }],
+    })
+
+    const { type, length, value: bound } = (query.mock.contexts.at(-1) as any).parameters.P1
+    return { type, length, bound }
+  }
+
+  test.each([0, 1, 26, 4000])('binds a string of %i characters as NVarChar(4000)', async (size) => {
+    const value = 'x'.repeat(size)
+
+    expect(await bindString(value)).toEqual({ type: sql.NVarChar, length: 4000, bound: value })
+  })
+
+  test('binds a null string as NVarChar(4000)', async () => {
+    expect(await bindString(null)).toEqual({ type: sql.NVarChar, length: 4000, bound: null })
+  })
+
+  test('binds a string over 4000 characters as NVarChar(MAX) without truncating it', async () => {
+    const value = 'x'.repeat(4001)
+
+    expect(await bindString(value)).toEqual({ type: sql.NVarChar, length: sql.MAX, bound: value })
+  })
+})
+
+describe('string parameter plan reuse', () => {
+  const connectionString = process.env.TEST_MSSQL_URI
+
+  test.skipIf(!connectionString)('null and strings of different lengths share one cached plan', async () => {
+    const adapter = await new PrismaMssql(connectionString!).connect()
+    const marker = `plan_reuse_${Date.now()}`
+
+    try {
+      for (const value of [null, ...[1, 5, 26, 200, 4000].map((size) => 'x'.repeat(size))]) {
+        const { rows } = await adapter.queryRaw({
+          sql: `SELECT @P1 AS ${marker}`,
+          args: [value],
+          argTypes: [{ scalarType: 'string', arity: 'scalar' }],
+        })
+        expect(rows).toEqual([[value]])
+      }
+
+      const plans = await adapter.queryRaw({
+        sql: `SELECT COUNT(*) FROM sys.dm_exec_cached_plans cp CROSS APPLY sys.dm_exec_sql_text(cp.plan_handle) st WHERE cp.objtype = 'Prepared' AND st.text LIKE '%AS ${marker}%'`,
+        args: [],
+        argTypes: [],
+      })
+      expect(plans.rows).toEqual([[1]])
+    } finally {
+      await adapter.dispose()
     }
   })
 })
