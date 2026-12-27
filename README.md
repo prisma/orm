@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**21 pull requests to approve, and 3 other things.** Updated 2026-12-27 07:30 UTC.
+**21 pull requests to approve, and 4 other things.** Updated 2026-12-27 07:31 UTC.
 
 ## Pull requests to approve
 
@@ -18,7 +18,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 8 | [#31632](https://github.com/prisma/orm/pull/31632) | A UUID type for MongoDB | `Bytes` fields now refuse UUIDs. Some teams have to rewrite data with their programs stopped | ✅ Ready | Merges after [#31619](https://github.com/prisma/orm/pull/31619) |
 | 9 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read. PostgreSQL, from the session fionn-56 | Not MongoDB work, but two of our pull requests wait for it. Prisma 8 doesn't delete related rows as the Prisma 7 client does, and `contract emit` warns about that | ✅ Ready |  |
 | 10 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
-| 11 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | 🔄 Checks running. You can approve |  |
+| 11 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | ✅ Ready |  |
 | 12 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 13 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | 14 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | The format is final at GA. Every MongoDB contract gets a new hash, and a team upgrades together | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
@@ -35,6 +35,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | What | When |
 | --- | --- |
 | **Decide who fixes a loss of data on MySQL (TML-4479).** 8.0.1-ea.0 can delete rows the way it does on MongoDB: a second `db migrate` after a stop drops a table or column again. Run on MySQL 8.4. It is outside the MongoDB work, and nobody works on MySQL. I suggest that I start a session for it that builds on [#31646](https://github.com/prisma/orm/pull/31646). Answer in the chat "ringo-64". | Soon: it is in the released version |
+| **Settle whether MongoDB can ever have nested transactions.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you objected. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`). [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait for it. | Soon: two pull requests wait |
 | **Allow a one-line test change.** The rule that protects the framework folder made the permission check refuse it. In the chat "Take over slice 1" (workspace `mongo-relation-index`), send: *You may add `index` to the expected list in `completion-provider.attributes.test.ts`, commit it and push it to [#31625](https://github.com/prisma/orm/pull/31625).* | Before [#31625](https://github.com/prisma/orm/pull/31625) can be finished |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share a small review allowance, and it runs out most days. | Not urgent |
 
@@ -51,11 +52,11 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Back in work. Please skip it for now |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Back in work. Please skip it for now |
+| [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Waits for your answer about nested transactions, see above |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
-| [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
+| [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Waits for your answer about nested transactions, see above, and for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | In work |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | In work |
