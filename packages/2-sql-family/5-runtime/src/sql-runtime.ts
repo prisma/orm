@@ -297,15 +297,11 @@ export interface ActivityRoute {
   readonly runtimeWork: boolean;
 }
 
-/** The member of a route that this file makes, with the route's own `query`. Only our own code handles the rows of such a route, so they may come under other names than their columns. A route by somebody else lacks it, and one made from ours has another `query`: its author may drop options that they don't know, or read and keep rows by column. */
+/** The member of a route that this file makes, with the route's own `query`. A route by somebody else lacks it, and one made from ours has another `query`: its author may drop options that they don't know, or read and keep rows by column. */
 const ownRouteQuery = Symbol('ownRouteQuery');
 
 interface OwnRoute extends ActivityRoute {
   readonly [ownRouteQuery]?: ActivityRoute['query'];
-}
-
-function isOwnRoute(route: OwnRoute): boolean {
-  return route[ownRouteQuery] === route.query;
 }
 
 function isExecutionPlan(plan: SqlExecutionPlan | SqlQueryPlan): plan is SqlExecutionPlan {
@@ -671,6 +667,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return computeSqlContentHash(await this.encodeDraftParams(this.lowerToDraft(compiled), {}));
   }
 
+  /** Taken when the module loads, because a tracing tool may replace the method on the class. */
+  static readonly #builtInQuery = SqlRuntimeBase.prototype.ea_queryAgainstQueryable;
+
+  /** Whether only our own code handles the rows of `route`: neither the route nor the way this runtime sends a query is somebody else's. */
+  #handlesRowsOf(route: OwnRoute): boolean {
+    return (
+      route[ownRouteQuery] === route.query &&
+      this.ea_queryAgainstQueryable === SqlRuntimeBase.#builtInQuery
+    );
+  }
+
   /** An activity route whose statements run on `queryable`. */
   private queryableRoute(
     queryable: SqlQueryable,
@@ -680,15 +687,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): OwnRoute {
     const query = <Row>(plan: SqlOrmPlan<Row>, executeOptions: ActivityExecuteOptions) =>
       this.ea_queryAgainstQueryable<Row>(plan, queryable, { ...executeOptions, scope });
-    const { ea_queryAgainstQueryable } = SqlRuntimeBase.prototype;
     return {
       scope,
       parent,
       ...options,
       query,
-      ...(this.ea_queryAgainstQueryable === ea_queryAgainstQueryable
-        ? { [ownRouteQuery]: query }
-        : {}),
+      [ownRouteQuery]: query,
       execute: (plan, executeOptions) =>
         this.ea_executeStatisticsAgainstQueryable(plan, queryable, { ...executeOptions, scope }),
       preparedQuery: <Params, Row>(
@@ -882,7 +886,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       'the members it lacks are assigned next'
     >(members);
     handle[activitySource] = { startActivity, planContentHash };
-    if (isOwnRoute(route)) handle[ownQuery] = members.query;
+    if (this.#handlesRowsOf(route)) handle[ownQuery] = members.query;
     handle[preparedStatementQuery] = queryPrepared;
     handle[preparedStatementExecute] = executePrepared;
     return handle;
