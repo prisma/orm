@@ -25,7 +25,7 @@ Each slice is one pull request.
 | 3b. CLI, second part | The same for all other errors of that package. | 3 |
 | 4. SQL | The same for the SQL family, the PostgreSQL, SQLite, MySQL and MariaDB targets, and the SQL ORM client. | 1; merges after 2 |
 | 5. MongoDB and extensions | The same for the MongoDB family and target, and for pgvector, PostGIS, Supabase and the query cache. | 1; merges after 2 |
-| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5 with 3b, and the open question |
+| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5 with 3b |
 | 7. Wrong advice | Advice that was wrong before this work, and that the conversions found, is right. | 6 |
 
 Slices 2 to 5 touch different packages, so they are built two at a time. Each starts from `main` once slice 1 has merged, or from slice 1's branch until then.
