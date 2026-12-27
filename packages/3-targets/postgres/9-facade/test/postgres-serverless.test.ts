@@ -630,13 +630,8 @@ describe('postgresServerless().connect() refuses a password', () => {
   const host = 'db.example.com';
 
   function visibleTextOf(error: unknown): string {
-    const { message, why, nextActions, meta } = error as {
-      message?: string;
-      why?: string;
-      nextActions?: unknown;
-      meta?: unknown;
-    };
-    return JSON.stringify({ message, why, nextActions, meta });
+    expect(error).toBeInstanceOf(Error);
+    return JSON.stringify({ ...(error as Error), message: (error as Error).message });
   }
 
   it('that is neither a string nor a function, naming only its type', async () => {

@@ -1790,7 +1790,125 @@ The `arktype-json` codec rejected a JSON value that does not satisfy the column'
 
 ### RUNTIME.LC_MONETARY_NOT_C
 
-The PostgreSQL `money` codec (`pg/money@1`) read a value in a form other than the one PostgreSQL prints under `lc_monetary` `C`, such as `1.234,56 €` under a German locale. The codec reads only the `C` form, `$1,234.56` and `-$1,234.56`, and Prisma does not set `lc_monetary`: PostgreSQL takes it from the server's configuration, the database, the role, a startup option or a `SET` statement. `C`, `POSIX` and `en_US` print the form the codec reads; other locales, `en_GB` among them, do not. To fix it, set `lc_monetary` to `C` on the role or the database: `ALTER ROLE <role> SET lc_monetary = 'C'` or `ALTER DATABASE <database> SET lc_monetary = 'C'`. That applies to server connections opened afterwards, so a connection pooler keeps the old value on its existing server connections until it replaces them. PostgreSQL uses the most specific setting: one made for the role in one database (`ALTER ROLE <role> IN DATABASE <database> SET …`) wins over the role's, and the role's wins over the database's, so check the result with `SHOW lc_monetary` on a new connection. On a direct connection you can instead add `options=-c%20lc_monetary%3DC` to the connection URL; a per-transaction pooler, such as the pooled address of Prisma Postgres, refuses that option. Before you change the setting, check whether the old locale has two fraction digits. The PostgreSQL adapter sends each `money` parameter as `numeric` and casts it to `money` in SQL, so a write does not depend on the locale's separators, but PostgreSQL still scales it by the locale's number of fraction digits. Under a locale with none or three, such as `ja_JP` or `ar_KW`, values written while that locale was in effect were stored in its units (`1234.56` as 1235 under `ja_JP`), and after the change they read back as wrong amounts with no error. Correct those rows first. A write that returns its row, such as `create()`, gets the row from the same statement (`INSERT ... RETURNING`), and Prisma decodes it only after PostgreSQL has run the statement. A `create()` that runs as one statement outside a transaction is therefore already committed when this error is raised. A `create()` with nested writes runs inside a transaction the ORM opens, and a transaction you open yourself behaves the same way: an error that ends the transaction rolls it back, so nothing is committed. On a flat read the envelope surfaces as it is; on an `.include()` read it is the `cause` of a `RUNTIME.DECODE_FAILED`. Payload: `codecId`, `received` (the text, cut to 100 characters).
+The PostgreSQL `money` codec (`pg/money@1`) read a value in a form other than the one PostgreSQL prints under `lc_monetary` `C`, such as `1.234,56 €` under a German locale. The codec reads only the `C` form, `$1,234.56` and `-$1,234.56`, and Prisma does not set `lc_monetary`: PostgreSQL takes it from the server's configuration, the database, the role, a startup option or a `SET` statement. `C`, `POSIX` and `en_US` print the form the codec reads; other locales, `en_GB` among them, do not.
+
+**No error, only prices that are wrong since `lc_monetary` was changed to `C`?** Go to [If you have already changed the setting](#if-you-have-already-changed-the-setting).
+
+**You see this error now?** Don't change the setting yet. First run this on a connection opened with the application's own URL:
+
+```sql
+SELECT 1::numeric::money;
+```
+
+- **Two fraction digits,** such as `1,00 €`: the stored amounts stay right. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done.
+- **None,** such as `￥1` under `ja_JP`: once you switch, the amounts read 100 times too small, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
+- **Three,** such as `د.ك. 1.000` under `ar_KW`: once you switch, they read 10 times too large, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
+
+If the result is written differently from the amount in the error message, such as `$1.00` and `￥1,235`, this connection has another setting, and the test doesn't count. Run it as the program or role that raised the error.
+
+#### Correct the stored amounts
+
+1. **Stop every program that uses the `money` columns.**
+2. **Copy the columns inside the database,** for each table that has one. A dump holds the amounts as text in the old locale and can't be restored after the switch.
+
+```sql
+CREATE TABLE "Invoice_money_backup" AS SELECT "id", "total" FROM "Invoice";
+```
+
+
+Do steps 3 and 4 on one connection, and check `SHOW lc_monetary` on it first. It has to show the old locale, or `C` if you have already changed the setting. If it doesn't, run `SET lc_monetary = '<that value>'` on it. What the application or another console showed doesn't count, because the same amount reads differently there.
+
+3. **Find out which amounts need the correction,** by how each one reads today on this connection, compared with what it should be:
+
+   - It reads right, apart from a fraction that a locale with no fraction digits doesn't keep: correct it.
+   - It reads 100 times too large in a locale with no fraction digits, or 10 times too small in one with three: leave it out. It will be right after the switch.
+   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch, on a new connection that shows `C`. No factor repairs it, because amounts of both kinds went into it.
+
+   Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already. See also [Telling the amounts apart](#telling-the-amounts-apart).
+4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put the `UPDATE` of every `money` column and table into the same transaction, all of them before `SET LOCAL`. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
+
+```sql
+BEGIN;
+UPDATE "Invoice" SET "total" = "total" * 100
+  WHERE <the amounts that need it>;
+SET LOCAL lc_monetary = 'C';
+SELECT "id", "total" FROM "Invoice" ORDER BY "id";
+```
+
+For a locale with three, use this `UPDATE`. It rounds the third digit, which `"total" / 10` would cut off:
+
+```sql
+UPDATE "Invoice" SET "total" = ("total"::numeric / 10)::money
+  WHERE <the amounts that need it>;
+```
+
+The `SELECT` shows the amounts as they read after the switch. Compare some that you know, corrected ones and others. If they are right, run `COMMIT`, otherwise `ROLLBACK`.
+
+Until the next step, `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_money_backup" AS b WHERE b."id" = "Invoice"."id"` puts the old amounts back. Don't run it later: the amounts would need the correction again, and newer changes would be lost.
+
+5. **[Set `lc_monetary` to `C`](#set-lc_monetary-to-c).** Until then, a corrected `1235.00` shows as `￥123,500` under `ja_JP`. Don't correct it again.
+6. **Check the column defaults,** on a new connection that shows `C`. `\d "Invoice"` lists them. If a quoted one reads wrong, such as `'$0.50'::money` for 50, it goes on storing wrong amounts. Set it again:
+
+```sql
+ALTER TABLE "Invoice" ALTER COLUMN "total" SET DEFAULT '50.00'::money;
+```
+
+7. Enter the amounts that step 3 told you to calculate again, on a new connection that shows `C`. Then **start the programs again,** and delete the copy when all is well.
+
+Entering an amount again before the switch doesn't replace the correction, because the old setting stores it in the old way again. A fraction that the locale rounded off is lost: `1234.56` becomes `1235.00`.
+
+A list of `money` can't be multiplied as a whole. Use this form, with `(x::numeric / 10)::money` for a locale with three digits:
+
+```sql
+UPDATE "Invoice" SET "parts" = ARRAY(
+  SELECT x * 100 FROM unnest("parts") WITH ORDINALITY AS u(x, n) ORDER BY n
+) WHERE "parts" IS NOT NULL AND <the lists that need it>;
+```
+
+Enter a list that holds amounts of both kinds again, after the switch, on a new connection that shows `C`.
+
+#### Telling the amounts apart
+
+PostgreSQL stores `money` as a whole number in the smallest unit that the locale prints, and doesn't record which locale that was. So no query can tell, only a comparison with what the amount should be. A column such as `updatedAt` proves nothing about the amount, because it also changes with other columns.
+
+- **By another record of the same payment,** such as the one of your payment provider. This is the safe way for many rows.
+- **By size,** only where every amount is positive, and the largest is less than 100 times the smallest, or 10 times in a locale with three digits. Then the two kinds don't overlap. It doesn't work for refunds, nor for a column that programs add to, such as a balance, because it can't find a sum of both kinds.
+
+#### Set `lc_monetary` to `C`
+
+Set it for the database, or for every role that uses the `money` columns, such as that of an admin tool or a nightly job:
+
+```sql
+ALTER DATABASE <database> SET lc_monetary = 'C';
+ALTER ROLE <role> SET lc_monetary = 'C';
+```
+
+- **The most specific setting wins:** one made for the role in one database (`ALTER ROLE <role> IN DATABASE <database> SET …`) over the role's, and the role's over the database's.
+- **Only new connections get it.** Restart every program, but if you stopped them for a correction, only in [its step 7](#correct-the-stored-amounts). Replace the server connections of a connection pooler. Then check `SHOW lc_monetary` on a new connection of each role.
+- **On a direct connection** you can instead add `options=-c%20lc_monetary%3DC` to the connection URL, for each program. A per-transaction pooler, such as the pooled address of Prisma Postgres, refuses it.
+
+#### If you have already changed the setting
+
+To see how the old locale stored amounts, name it, here `ja_JP.UTF-8`:
+
+```sql
+BEGIN;
+SET LOCAL lc_monetary = 'ja_JP.UTF-8';
+SELECT 1::numeric::money;
+ROLLBACK;
+```
+
+If it shows two fraction digits, the change didn't spoil any amount. Otherwise follow [Correct the stored amounts](#correct-the-stored-amounts), but with step 3 the other way round:
+
+- An amount that reads right today: leave it out.
+- One that reads 100 times too small (no fraction digits), apart from a fraction that the old locale didn't keep, or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
+- One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it on a new connection that shows `C`.
+
+In step 5, make sure that every role and program has the new setting.
+
+#### When a write has already been saved
+
+A write that returns its row, such as `create()`, gets the row from the same statement (`INSERT ... RETURNING`), and Prisma decodes it only after PostgreSQL has run the statement. A `create()` that runs as one statement outside a transaction is therefore already committed when this error is raised. A `create()` with nested writes runs inside a transaction the ORM opens, and a transaction you open yourself behaves the same way: an error that ends the transaction rolls it back, so nothing is committed. On a flat read the envelope surfaces as it is; on an `.include()` read it is the `cause` of a `RUNTIME.DECODE_FAILED`. Payload: `codecId`, `received` (the text, cut to 100 characters).
 
 ### RUNTIME.MIDDLEWARE_FAMILY_MISMATCH
 

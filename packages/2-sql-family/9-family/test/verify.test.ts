@@ -92,7 +92,7 @@ describe('signature parser', () => {
     });
   });
 
-  it('carries typed nextActions whose command writes {bin}, not a literal binary', () => {
+  it('offers db sign as a choice, because it does not know the --db and --config of the run', () => {
     const error = (() => {
       try {
         parseContractSignatureRow({ core_hash: 123, profile_hash: 'def456' });
@@ -104,7 +104,11 @@ describe('signature parser', () => {
 
     expect(error).toMatchObject({
       nextActions: [
-        { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
+        {
+          kind: 'user-choice',
+          label:
+            'Re-sign the database with `{bin} db sign`, and the --db and --config that you gave, if any',
+        },
         {
           kind: 'user-choice',
           label: 'Or repair the signature table by hand',
