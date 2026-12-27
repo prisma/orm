@@ -17,11 +17,19 @@ import { whyWithCause } from './why-with-cause';
 /**
  * Contract signature not found in database.
  */
-export function errorSignatureMissing(options?: { readonly why?: string }): CliStructuredError {
+export function errorSignatureMissing(options?: {
+  readonly why?: string;
+  /** What to do, in place of the generic advice. */
+  readonly nextActions?: readonly NextAction[];
+}): CliStructuredError {
   return new CliStructuredError('CONTRACT.SIGNATURE_MISSING', 'Database not signed', {
     why: options?.why ?? 'The database has no contract signature',
-    nextActions: [
-      { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign --db <url>' },
+    nextActions: options?.nextActions ?? [
+      {
+        kind: 'user-choice',
+        label:
+          'Sign the database with `{bin} db sign`, and the --db and --config that you gave, if any',
+      },
     ],
   });
 }
@@ -115,7 +123,7 @@ export function errorSignatureRowCorrupt(options: {
         {
           kind: 'user-choice',
           label:
-            "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
+            "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
         },
         {
           kind: 'user-choice',

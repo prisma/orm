@@ -724,7 +724,7 @@ export function errorPrismaContractSpaceBehind(options: {
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
     kind: 'user-choice',
-    label: `In a project that ${project}, bring the records Prisma keeps for itself up to date, which the command does before its usual work, with \`${command}\`, and the --db and --config that you gave, if any`,
+    label: `In a project that ${project}, run \`${command}\` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work`,
   });
   return new CliStructuredError(
     'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
