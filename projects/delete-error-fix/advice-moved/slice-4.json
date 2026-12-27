@@ -1,6 +1,6 @@
 {
   "before": "be16b2f8bfdea87cc7a2444fe0e3e42c0f73e9c1",
-  "after": "5244affcc6ec1ad23c191024d386bfb66f9ba4e9",
+  "after": "ca69408f81027be80527f895aee36c1e1d92f759",
   "moved": [
     {
       "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
@@ -26,7 +26,7 @@
       "now": [
         "stop every write to them",
         "Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary",
-        "says which rows to leave out"
+        "the error reference says which, and has the statements"
       ],
       "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; it is now a step before the change, and says how to correct the amounts"
     }
