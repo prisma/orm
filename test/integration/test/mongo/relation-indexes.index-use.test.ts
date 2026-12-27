@@ -140,8 +140,8 @@ describe('the index a relation gets', () => {
 });
 
 describe('the index a relation gets in collections with a default collation', () => {
-  const collation = { locale: 'en', strength: 2 };
-  const simple = { locale: 'simple' };
+  const collation = { locale: 'en', strength: 2 } as const;
+  const simple = { locale: 'simple' } as const;
   const text = () => field.scalar(type.String());
 
   const Writer = model('Writer', {
