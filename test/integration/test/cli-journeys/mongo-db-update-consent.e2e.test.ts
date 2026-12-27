@@ -193,20 +193,9 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
     await client.db(dbName).collection('events').insertOne({ name: 'launch' });
     const ctx = setupProject(connectionString);
     created.add(ctx.testDir);
-    writeFileSync(
+    copyFileSync(
+      join(FIXTURES_DIR, 'contract-events-tolerated.ts'),
       join(ctx.testDir, 'contract.ts'),
-      `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
-
-export const contract = defineContract({
-  models: {
-    Event: model('Event', {
-      collection: 'events',
-      controlPolicy: 'tolerated',
-      fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) },
-    }),
-  },
-});
-`,
     );
 
     const emit = await runContractEmit(ctx);
