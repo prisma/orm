@@ -606,7 +606,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       clearFailureUnlessEmptyStatement(client, result);
       if (result.rows === takenRows) {
         throw new InvariantError(
-          'The pg client answered with a result object that it had given before, and the driver took the rows out of it then. Code that wraps `client.query` and keeps results has to keep the `rows` array, and answer with a new object each time.',
+          'The pg client answered with a result object that it had given before, and the driver took the rows out of it then. Code that wraps `client.query` and gives a result more than once has to give a copy, such as `{ ...result }`, made before the driver gets the result.',
         );
       }
       return { fields: result.fields, rows: takeRows(result) };
@@ -1226,11 +1226,11 @@ const takenRows: PgQueryResult['rows'] = [];
 Object.freeze(takenRows);
 
 /**
- * Takes the rows out of a result. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md.
+ * Takes the rows out of a result that pg made. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md. A stand-in for a client may give one object for every statement, so any other result keeps its rows. The client can come from another copy of pg, so a method of pg's `Result` tells them apart and not `instanceof`.
  */
 function takeRows(result: PgQueryResult): PgQueryResult['rows'] {
   const { rows } = result;
-  if (rows?.length > 0) Reflect.set(result, 'rows', takenRows);
+  if ('addRow' in result && rows.length > 0) Reflect.set(result, 'rows', takenRows);
   return rows;
 }
 

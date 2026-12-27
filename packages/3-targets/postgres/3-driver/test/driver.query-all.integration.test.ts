@@ -1,7 +1,7 @@
 import type { SqlExecuteRequest, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PostgresDriverCreateOptions } from '../src/exports/runtime';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
 import { preparedStatementHandle, queryRows, recordsOf } from './sql-queryable-test-utils';
@@ -235,6 +235,66 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
         },
       );
     });
+
+    it('takes a copy of a result as often as it is given', async () => {
+      const copies = new Map<string, Promise<pg.QueryResult>>();
+
+      const answers = await withWrappedQuery(
+        (query) => (config) => {
+          const key = JSON.stringify(config);
+          const copy = copies.get(key) ?? query(config).then((result) => ({ ...result }));
+          copies.set(key, copy);
+          return copy;
+        },
+        async (driver) => [await all(driver, request), await all(driver, request)],
+      );
+
+      const answer = { columns: ['id'], rows: [['7']] };
+      expect(answers).toEqual([answer, answer]);
+    });
+  });
+
+  describe('with a stand-in for a client that answers every query with the same object', () => {
+    async function withStandIn<T>(
+      result: { rows: unknown[]; rowCount: number },
+      use: (driver: SqlQueryable) => Promise<T>,
+    ): Promise<T> {
+      const client = Object.assign(new pg.Client(), {
+        release() {},
+        query: vi.fn().mockResolvedValue(result),
+      });
+      const pool = Object.assign(new pg.Pool(), { connect: async () => client });
+      const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
+      await driver.connect({ kind: 'pgPool', pool, ownedByDriver: false });
+      return use(driver);
+    }
+
+    const request = { sql: 'select id from t' };
+
+    it.each([
+      [
+        'queryAll()',
+        (driver: SqlQueryable) => all(driver, request),
+        { columns: ['id'], rows: [['7']] },
+      ],
+      ['query()', (driver: SqlQueryable) => queryRows(driver, request.sql), [{ id: '7' }]],
+      ['execute()', (driver: SqlQueryable) => driver.execute(request), { affectedRows: 1 }],
+    ])(
+      'gives the same answer of %s each time, and leaves the object as it is',
+      async (_name, read, answer) => {
+        const result = { rows: [{ id: '7' }], rowCount: 1 };
+
+        const answers = await withStandIn<unknown[]>(result, async (driver) => [
+          await read(driver),
+          await read(driver),
+        ]);
+
+        expect({ answers, result }).toEqual({
+          answers: [answer, answer],
+          result: { rows: [{ id: '7' }], rowCount: 1 },
+        });
+      },
+    );
   });
 
   describe('with a client that ignores the array mode', () => {

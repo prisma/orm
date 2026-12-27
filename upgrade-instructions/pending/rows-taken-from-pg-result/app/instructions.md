@@ -8,12 +8,12 @@ changes:
       matches:
         - "[cC]lient(?:\\.prototype)?\\.query\\s*=(?![=>])"
         - "spyOn\\([^)]*['\"]query['\"]"
-        - "(?<![\\s\\S])(?=[\\s\\S]*['\"]pg(?:-pool)?['\"])[\\s\\S]*(?:\\.query\\s*=(?![=>])|\\bquery\\s*:\\s*(?:async\\b|function\\b|\\(|\\w+\\s*=>|(?:vi|jest|mock)\\.fn\\b))"
+        - "(?<![\\s\\S])(?=[\\s\\S]*['\"]pg(?:-pool)?['\"])[\\s\\S]*(?:\\.query\\s*=(?![=>])|\\bquery\\s*:\\s*(?:async\\b|function\\b|\\(|\\w+\\s*=>))"
 ---
 
 ## `rows-taken-from-pg-result`
 
-This applies only to code that puts itself around `query` of a `pg` client that Prisma uses, for example to log, count or cache statements. Applications that only run queries need no change, and neither do tracing tools that read a result when the query ends.
+This applies only to code that puts itself around `query` of a `pg` client that Prisma uses, for example to log, count or cache statements. Applications that only run queries need no change. Neither do tracing tools that read a result when the query ends, nor tests with a stand-in for a `pg` client that makes its own results.
 
 When a query has finished, Prisma puts an empty array in the place of `result.rows`, so that the rows don't stay in memory. The array that held the rows is not changed. So this still works:
 
@@ -27,7 +27,7 @@ client.query = async (...args) => {
 
 Change code that does one of these:
 
-- **It keeps the result object and reads its rows later**, such as in a timer or at the end of a request. Keep the array instead:
+- **It keeps the result object and reads its rows later**, such as in a timer, at the end of a request, or from the results that a spy recorded in a test. Keep the array instead:
 
 ```ts
 // Before
@@ -36,7 +36,7 @@ results.push(result);
 results.push({ rowCount: result.rowCount, rows: result.rows });
 ```
 
-- **It answers a statement with a result object that it has given before**, such as a cache of results. Prisma now refuses that with the error "The pg client answered with a result object that it had given before". Keep the array, and answer with a new object each time:
+- **It answers a statement with a result object that it has given before**, such as a cache of results. Prisma now refuses that with the error "The pg client answered with a result object that it had given before". Store and give a copy, which Prisma leaves as it is:
 
 ```ts
 // Before
@@ -44,11 +44,9 @@ cache.set(key, result);
 return cache.get(key);
 // After
 cache.set(key, { ...result });
-return { ...cache.get(key) };
+return cache.get(key);
 ```
 
-  If the cache holds the promise of a result, copy the result when the promise settles, before Prisma gets it: `cache.set(key, query(config).then((result) => ({ ...result })))`, and answer with `{ ...(await cache.get(key)) }`.
-
-- **A stand-in for a `pg` client in a test** that gives the same object for every statement, such as `mockResolvedValue({ rows: [user] })`. Make a new object each time: `mockImplementation(async () => ({ rows: [user] }))`.
+  If the cache holds the promise of a result, store the promise of a copy: `query(config).then((result) => ({ ...result }))`.
 
 To cache or measure queries outside `pg`, use Prisma's middleware, which is not affected.
