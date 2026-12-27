@@ -11,7 +11,7 @@ import { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
-/** The error `db verify` reports for the signature checks that failed, or `null` when none did. */
+/** The error `db verify` reports for the signature checks that failed, or `null` when none did. `db verify` does not read the database's change policy, so a command that changes the database is in a choice that says when it applies, not a command to run. */
 export function mapSignatureCheckFailures(
   appSpaceId: string,
   section: {
@@ -45,7 +45,9 @@ export function mapSignatureCheckFailures(
       advice.push(
         isApp
           ? [
-              runCommandAction('Advance the contract signature', update),
+              chooseAction(
+                `If this contract is the one the database should be at, and the database's change policy permits reconcile, run \`${update}\` to advance the contract signature.`,
+              ),
               chooseAction('Or roll the database back to the recorded hash.'),
             ]
           : [chooseAction(applyOnDisk)],
