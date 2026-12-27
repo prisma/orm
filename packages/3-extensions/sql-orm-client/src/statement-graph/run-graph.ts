@@ -22,12 +22,15 @@ import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
+import type { Delete } from './delete';
 import type { Edge, NodeId, StorageRow } from './edge';
-import type { Entry, Graph } from './graph';
+import { type Entry, type Graph, nothingTaken } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
+import type { Insert } from './insert';
 import type { Executed, OutputsOf, Run, Slots, StatementAst } from './node';
 import { rowsResult } from './run-statement';
 import { StatementNode } from './statement-node';
+import type { Update } from './update';
 import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
@@ -133,7 +136,13 @@ async function runNodesInOrder<Row>(
   return { rows, count };
 }
 
+/** What a write is given that takes nothing. It is the same for every call, because to make it from the slots each time cost a quarter of what a lone write saves. The type demands every slot that a write has. */
+const nothingGiven: {
+  readonly [Name in keyof (Insert['slots'] & Update['slots'] & Delete['slots'])]: null;
+} = Object.freeze({ payload: null, filter: null, link: null, state: null, requires: null });
+
 function outputsOf(inputs: Slots, collected: Collected): OutputsOf<Slots> {
+  if (inputs === nothingTaken) return nothingGiven;
   const outputs: Record<string, OutputsOf<Slots>[string]> = {};
   const outputOf = (edge: Edge<unknown>) =>
     rowsOf(collected[edge.from]).map((row) => edge.output(row));

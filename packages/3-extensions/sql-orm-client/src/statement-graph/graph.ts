@@ -27,6 +27,9 @@ export interface Entry {
   readonly inputs: Slots;
 }
 
+/** The inputs of a write that is the only step. */
+export const nothingTaken: Slots = Object.freeze({});
+
 /** The first write of a graph, while nothing has asked for the states of its tables. */
 interface LoneWrite {
   readonly id: NodeId;
@@ -209,13 +212,13 @@ export class Graph {
     return this.nodes().map(([id, node]) => ({ id, node, inputs: this.#inputsAt(id) }));
   }
 
-  /** The entries a runner goes through. A write that is the only step is run without the states of its tables. */
+  /** The entries a runner goes through. A write that is the only step is run without the states of its tables, and has {@link nothingTaken} as its inputs. */
   entriesToRun(): readonly Entry[] {
     const id = this.#lone?.id;
     const node = id === undefined ? undefined : this.#nodes[id];
     return id === undefined || node === undefined
       ? this.entries()
-      : [{ id, node, inputs: this.#inputsAt(id) }];
+      : [{ id, node, inputs: nothingTaken }];
   }
 
   inputsOf(id: NodeId): Slots {
