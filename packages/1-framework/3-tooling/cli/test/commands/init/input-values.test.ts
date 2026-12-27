@@ -49,7 +49,13 @@ describe('resolveTarget', () => {
       expect.objectContaining({
         message: 'Invalid value for --target',
         why: expect.stringContaining('is not one of the short names (postgres, mongodb)'),
-        fix: 'Pass a short name (--target postgres, --target mongodb) or the full name of the package for your database (`--target <package>`).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass a short name (--target postgres, --target mongodb) or the full name of the package for your database (`--target <package>`).',
+          },
+        ],
       }),
     );
   });
@@ -62,7 +68,14 @@ describe('resolveTarget', () => {
         why: expect.stringMatching(
           /^`\.\.\/outside`, typed as the name of the package for your database, is not taken as a package name: /,
         ),
-        fix: expect.stringContaining("type the package's name"),
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Run this command again and type the package's name as it is published, or pass it as `--target <package>`",
+            command: '{bin} orm init',
+          },
+        ],
       }),
     );
   });

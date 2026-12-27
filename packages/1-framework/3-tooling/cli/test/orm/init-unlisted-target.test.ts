@@ -15,6 +15,7 @@ import {
   lookUpRegistryKeywords as realRegistryLookup,
 } from '../../src/orm/registry-keywords';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { chooseAction, editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { erroredEnvelope } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
@@ -135,6 +136,12 @@ const starter = (target: string) => [
   'psl',
   '--json',
 ];
+
+const LISTED_INSTEAD = chooseAction(
+  'To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.',
+);
+const CHECK_THE_NAME = chooseAction('Check the package name.');
+const INIT_AGAIN = runCommandAction('Then run this command again', 'prisma-test orm init');
 
 describe('init with a facade that is in no list', () => {
   it(
@@ -309,12 +316,15 @@ describe('an unlisted package that cannot be used', () => {
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
           why: '`prisma-orm-noinit` is not one of the short names (postgres, mongodb), so init took it as a package name. prisma-orm-noinit has no `prisma-orm-noinit/init` entrypoint, so it does not support `prisma orm init`. prisma-orm-noinit is installed; no scaffold file was written.',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label:
-                'Write prisma.config.ts by hand, with the defineConfig import the README of prisma-orm-noinit shows. To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.',
-            }),
-          ]),
+          nextActions: [
+            editFileAction(
+              'Write prisma.config.ts by hand, with the defineConfig import the README of prisma-orm-noinit shows.',
+            ),
+            LISTED_INSTEAD,
+            chooseAction(
+              'init installed prisma-orm-noinit and dotenv to read the init contribution of prisma-orm-noinit; to undo that, remove them with `pnpm remove prisma-orm-noinit dotenv`.',
+            ),
+          ],
           meta: {
             packageName: NO_INIT,
             reason: 'no-entrypoint',
@@ -345,9 +355,11 @@ describe('an unlisted package that cannot be used', () => {
             /^`prisma-orm-noinit` is not one of the short names \(postgres, mongodb\), so init took it as a package name\. /,
           ),
           nextActions: [
-            expect.objectContaining({
-              label: `Run \`prisma orm init\` again without \`--skip-install\`: it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it. To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.`,
-            }),
+            runCommandAction(
+              `Run this command again without \`--skip-install\`; it checks that ${NO_INIT} lists the keyword \`prisma-orm-extension\` before installing it`,
+              'prisma-test orm init',
+            ),
+            LISTED_INSTEAD,
           ],
           meta: { packageName: NO_INIT, takenAsPackageName: true },
         },
@@ -357,9 +369,6 @@ describe('an unlisted package that cannot be used', () => {
     timeouts.coldTransformImport,
   );
 });
-
-const LISTED_INSTEAD =
-  'To use a database package from the list instead, pass its short name (--target postgres, --target mongodb); for any other, pass its full package name.';
 
 const TAKEN = (name: string) =>
   `\`${name}\` is not one of the short names (postgres, mongodb), so init took it as a package name.`;
@@ -398,9 +407,11 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
           summary: `${value} does not list the keyword \`${KEYWORD}\``,
           why: `${TAKEN(value)} The latest version of ${value} on ${REGISTRY} does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a database package before it installs or uses one, so it did not install ${value}. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: `Check the package name. If you maintain ${value}, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version. ${LISTED_INSTEAD}`,
-            }),
+            CHECK_THE_NAME,
+            editFileAction(
+              `If you maintain ${value}, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version.`,
+            ),
+            LISTED_INSTEAD,
           ],
           meta: {
             reason: 'keyword-missing',
@@ -471,9 +482,16 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
           summary: 'acmedb was not found',
           why: `${TAKEN('acmedb')} No package named acmedb was found on ${REGISTRY}. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: `Check the package name. init asks only ${REGISTRY} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there: install it yourself with \`pnpm add acmedb\` and run \`prisma orm init\` again, and init reads it from disk. ${LISTED_INSTEAD}`,
-            }),
+            CHECK_THE_NAME,
+            runCommandAction(
+              `init asks only ${REGISTRY} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there; install it yourself`,
+              'pnpm add acmedb',
+            ),
+            runCommandAction(
+              'Then run this command again, and init reads it from disk',
+              'prisma-test orm init',
+            ),
+            LISTED_INSTEAD,
           ],
           meta: {
             reason: 'not-found',
@@ -509,9 +527,16 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
           summary: 'Could not read the keywords of acmedb',
           why: `${TAKEN('acmedb')} init requires the keyword \`${KEYWORD}\` of a database package before it installs or uses one, and it could not read the keywords of acmedb from ${REGISTRY}: the registry answered with status 403. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: `Check the package name. If it is right and acmedb lists \`${KEYWORD}\`, install it yourself with \`pnpm add acmedb\` and run \`prisma orm init\` again: init reads the keywords of an installed package from disk. ${LISTED_INSTEAD}`,
-            }),
+            CHECK_THE_NAME,
+            runCommandAction(
+              `If it is right and acmedb lists \`${KEYWORD}\`, install it yourself`,
+              'pnpm add acmedb',
+            ),
+            runCommandAction(
+              'Then run this command again; init reads the keywords of an installed package from disk',
+              'prisma-test orm init',
+            ),
+            LISTED_INSTEAD,
           ],
           meta: {
             reason: 'lookup-failed',
@@ -584,11 +609,16 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         error: {
           why: `${TAKEN('acmedb')} No package named acmedb was found on https://registry.example. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining(
-                'init asks only https://registry.example and sends no credentials',
-              ),
-            }),
+            CHECK_THE_NAME,
+            runCommandAction(
+              'init asks only https://registry.example and sends no credentials, so a package on another registry, or one that needs credentials, is not found there; install it yourself',
+              'pnpm add acmedb',
+            ),
+            runCommandAction(
+              'Then run this command again, and init reads it from disk',
+              'prisma-test orm init',
+            ),
+            LISTED_INSTEAD,
           ],
           meta: { reason: 'not-found', registry: 'https://registry.example' },
         },
@@ -712,9 +742,16 @@ describe('which copy of an unlisted package init checks', () => {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           why: `${TAKEN('acmedb')} The installed acmedb does not list the keyword \`${KEYWORD}\` in its package.json. init requires that keyword of a database package before it installs or uses one, so it did not use acmedb. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: `Check the package name. If a newer version of acmedb lists the keyword, update it with \`pnpm add acmedb@latest\` and run \`prisma orm init\` again. If you maintain acmedb, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version. ${LISTED_INSTEAD}`,
-            }),
+            CHECK_THE_NAME,
+            runCommandAction(
+              'If a newer version of acmedb lists the keyword, update it',
+              'pnpm add acmedb@latest',
+            ),
+            INIT_AGAIN,
+            editFileAction(
+              `If you maintain acmedb, add \`${KEYWORD}\` to the keywords in its package.json and publish a new version.`,
+            ),
+            LISTED_INSTEAD,
           ],
           meta: { reason: 'keyword-missing', packageName: 'acmedb', keyword: KEYWORD },
         },
@@ -763,9 +800,10 @@ describe('which copy of an unlisted package init checks', () => {
             'could not read the keywords of acmedb: node_modules/acmedb/package.json cannot be read as JSON: ',
           ),
           nextActions: [
-            expect.objectContaining({
-              label: `Check the package name. If it is right, reinstall acmedb with \`pnpm add acmedb\` and run \`prisma orm init\` again. ${LISTED_INSTEAD}`,
-            }),
+            CHECK_THE_NAME,
+            runCommandAction('If it is right, reinstall acmedb', 'pnpm add acmedb'),
+            INIT_AGAIN,
+            LISTED_INSTEAD,
           ],
           meta: { reason: 'lookup-failed', packageName: 'acmedb' },
         },
@@ -799,9 +837,13 @@ describe('an unlisted --target in a Prisma 7 project', () => {
           code: 'CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE',
           why: `${UNLISTED} is not one of the database packages in Prisma's list (postgres, mongodb), and only a package in that list can keep ${PRISMA7_SCHEMA} as the contract source. Nothing was changed.`,
           nextActions: [
-            expect.objectContaining({
-              label: `Run \`prisma orm init\` without \`--from-prisma7-schema\` to start a fresh contract on ${UNLISTED}. To keep ${PRISMA7_SCHEMA}, name a database package from the list instead.`,
-            }),
+            runCommandAction(
+              `To start a fresh contract on ${UNLISTED}, run this command without \`--from-prisma7-schema\``,
+              'prisma-test orm init',
+            ),
+            chooseAction(
+              `To keep ${PRISMA7_SCHEMA}, name a database package from the list instead.`,
+            ),
           ],
           meta: { schemaPath: PRISMA7_SCHEMA, packageName: UNLISTED, reason: 'unlisted' },
         },

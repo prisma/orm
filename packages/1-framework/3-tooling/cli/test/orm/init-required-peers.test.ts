@@ -474,7 +474,7 @@ describe('init lists the packages the facade names as peers', () => {
           nextActions: expect.arrayContaining([
             expect.objectContaining({
               label:
-                'init installed @prisma/orm-postgres, dotenv and pg to read the init contribution of @prisma/orm-postgres; remove them with `pnpm remove @prisma/orm-postgres dotenv pg`.',
+                'init installed @prisma/orm-postgres, dotenv and pg to read the init contribution of @prisma/orm-postgres; to undo that, remove them with `pnpm remove @prisma/orm-postgres dotenv pg`.',
             }),
           ]),
         },

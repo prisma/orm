@@ -14,6 +14,7 @@ import {
   type ProjectImport,
 } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { chooseAction, editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { errorCodeOf } from '../helpers/envelope';
 import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
@@ -24,7 +25,8 @@ import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywo
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const VERSION = '8.1.0';
-const IF_PINNED = `${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again.`;
+const INIT_AGAIN = runCommandAction('Then run this command again', 'prisma-test orm init');
+const IF_PINNED = [chooseAction(IF_SOMETHING_PINS_IT), INIT_AGAIN];
 const POSTGRES = ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', '--json'];
 
 let projectDir: string;
@@ -219,11 +221,10 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
             missing: ['temporal-polyfill'],
             installCommand: 'pnpm add "temporal-polyfill@^1.0.8"',
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining(`pnpm add "temporal-polyfill@^1.0.8"\`. ${IF_PINNED}`),
-            }),
-          ]),
+          nextActions: [
+            runCommandAction('Add them', 'pnpm add "temporal-polyfill@^1.0.8"'),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -251,11 +252,13 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
             listedMissing: ['temporal-polyfill'],
             restoreCommand: 'pnpm install',
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Run \`pnpm install\` to install temporal-polyfill, which package.json already lists. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction(
+              'Install temporal-polyfill, which package.json already lists',
+              'pnpm install',
+            ),
+            ...IF_PINNED,
+          ],
         },
       });
       expect(JSON.stringify(run.envelope)).not.toContain('pnpm add');
@@ -285,11 +288,14 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
             listedMissing: ['temporal-polyfill'],
             installCommand: 'pnpm add "left-pad@^1.3.0"',
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Run \`pnpm install\` to install temporal-polyfill, which package.json already lists, and add the others with \`pnpm add "left-pad@^1.3.0"\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction(
+              'Install temporal-polyfill, which package.json already lists',
+              'pnpm install',
+            ),
+            runCommandAction('Then add the others', 'pnpm add "left-pad@^1.3.0"'),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -312,13 +318,16 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
-          nextActions: expect.arrayContaining([
+          why: expect.stringMatching(
+            /no scaffold file was written\. temporal-polyfill, which @prisma\/orm-postgres needs as a peer, is not installed: a package manager that installs no peer dependencies leaves them out\.$/,
+          ),
+          nextActions: [
+            runCommandAction('Add temporal-polyfill', 'pnpm add "temporal-polyfill@^1.0.8"'),
+            INIT_AGAIN,
             expect.objectContaining({
-              label: expect.stringContaining(
-                'temporal-polyfill, which @prisma/orm-postgres needs as a peer, is not installed',
-              ),
+              label: expect.stringMatching(/^init installed .*; to undo that, remove them with /),
             }),
-          ]),
+          ],
         },
       });
     },
@@ -371,7 +380,13 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
   );
 });
 
-const OUTSIDE_LISTED_LINE = `package.json already lists @prisma/orm-framework at a version @prisma/orm-postgres accepts, but 8.0.0 is installed: run \`pnpm install\`. ${IF_PINNED}`;
+const OUTSIDE_LISTED_LINE = [
+  runCommandAction(
+    'package.json already lists @prisma/orm-framework at a version @prisma/orm-postgres accepts, but 8.0.0 is installed; run this command',
+    'pnpm install',
+  ),
+  ...IF_PINNED,
+];
 
 describe('init --skip-install with a required peer installed at another version', () => {
   function frameworkInstalledAt(version: string): void {
@@ -411,11 +426,10 @@ describe('init --skip-install with a required peer installed at another version'
             packages: [{ name: '@prisma/orm-framework', found: '8.0.0', required: VERSION }],
             installCommand: `pnpm add @prisma/orm-framework@${VERSION}`,
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Add them with \`pnpm add @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction('Add them', `pnpm add @prisma/orm-framework@${VERSION}`),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -446,11 +460,10 @@ describe('init --skip-install with a required peer installed at another version'
       expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Add them with \`pnpm add @prisma/orm-framework@${VERSION}\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction('Add them', `pnpm add @prisma/orm-framework@${VERSION}`),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -474,11 +487,7 @@ describe('init --skip-install with a required peer installed at another version'
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: { restoreCommand: 'pnpm install' },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: OUTSIDE_LISTED_LINE,
-            }),
-          ]),
+          nextActions: OUTSIDE_LISTED_LINE,
         },
       });
     },
@@ -510,9 +519,7 @@ describe('init --skip-install with a required peer installed at another version'
       expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({ label: OUTSIDE_LISTED_LINE }),
-          ]),
+          nextActions: OUTSIDE_LISTED_LINE,
         },
       });
     },
@@ -540,11 +547,13 @@ describe('init --skip-install with a required peer installed at another version'
               { name: '@prisma/orm-framework', found: '8.0.0', required: VERSION, listed: '8.0.0' },
             ],
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Change the line for @prisma/orm-framework in package.json from 8.0.0 to ${VERSION} and run \`pnpm install\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            editFileAction(
+              `Change the line for @prisma/orm-framework in package.json from 8.0.0 to ${VERSION}`,
+            ),
+            runCommandAction('Then run this command', 'pnpm install'),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -567,11 +576,13 @@ describe('init --skip-install with a required peer installed at another version'
       expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Make the line for @prisma/orm-framework in package.json resolve to ${VERSION} (it is \`catalog:\` now, so change the version where it points, such as the catalog entry or the workspace package) and run \`pnpm install\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            editFileAction(
+              `Make the line for @prisma/orm-framework in package.json resolve to ${VERSION} (it is \`catalog:\` now, so change the version where it points, such as the catalog entry or the workspace package)`,
+            ),
+            runCommandAction('Then run this command', 'pnpm install'),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -672,11 +683,13 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
       expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `package.json already lists @prisma/orm-framework at a version @prisma/orm-postgres accepts, but 8.2.0 is installed: run \`pnpm install\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction(
+              'package.json already lists @prisma/orm-framework at a version @prisma/orm-postgres accepts, but 8.2.0 is installed; run this command',
+              'pnpm install',
+            ),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -729,11 +742,13 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
               { name: '@prisma/orm-framework', found: '8.2.0', required: '~8.1.0', listed: line },
             ],
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `package.json lists @prisma/orm-framework at ${line}, which does not keep it within ~8.1.0, the range @prisma/orm-postgres requires, and 8.2.0 is installed: change the line to ~8.1.0 with \`pnpm add "@prisma/orm-framework@~8.1.0"\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            runCommandAction(
+              `package.json lists @prisma/orm-framework at ${line}, which does not keep it within ~8.1.0, the range @prisma/orm-postgres requires, and 8.2.0 is installed; change the line to ~8.1.0`,
+              'pnpm add "@prisma/orm-framework@~8.1.0"',
+            ),
+            ...IF_PINNED,
+          ],
         },
       });
     },
@@ -830,11 +845,11 @@ describe('a required peer that is not a Prisma ORM package', () => {
           meta: {
             packages: [{ name: 'left-pad', found: '1.2.0', required: '1.3.0', listed: '1.2.0' }],
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: `Change the line for left-pad in package.json from 1.2.0 to 1.3.0 and run \`pnpm install\`. ${IF_PINNED}`,
-            }),
-          ]),
+          nextActions: [
+            editFileAction('Change the line for left-pad in package.json from 1.2.0 to 1.3.0'),
+            runCommandAction('Then run this command', 'pnpm install'),
+            ...IF_PINNED,
+          ],
         },
       });
     },

@@ -234,7 +234,7 @@ describe(
             {
               kind: 'user-choice',
               label:
-                'init added stub-target-package and dotenv to package.json before checking; remove them with `pnpm remove stub-target-package dotenv`.',
+                'init added stub-target-package and dotenv to package.json before checking; to undo that, remove them with `pnpm remove stub-target-package dotenv`.',
             },
           ],
           meta: { consentToken: 'app', packagesAdded: ADDED.packages },

@@ -188,7 +188,14 @@ describe(
           }),
         ).rejects.toMatchObject({
           code: 'CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED',
-          fix: expect.not.stringContaining('--target'),
+          nextActions: [
+            {
+              kind: 'run-command',
+              label:
+                'To start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
+              command: '{bin} orm init',
+            },
+          ],
           meta: { provider: 'sqlite' },
         });
       });
@@ -267,18 +274,20 @@ describe(
         ).rejects.toMatchObject({
           code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
           why: expect.stringContaining('config module exploded'),
-          fix: expect.stringMatching(
-            /install the project's dependencies.*fix the error in `prisma.config.ts`/i,
-          ),
+          nextActions: [
+            {
+              kind: 'edit-file',
+              label:
+                "Install the project's dependencies and fix the error in `prisma.config.ts` (a missing export usually means the package it imports from needs updating)",
+            },
+            {
+              kind: 'run-command',
+              label: 'Then run this command again',
+              command: '{bin} orm init',
+            },
+          ],
           meta: { path: 'prisma.config.ts', prisma7ConfigPath: 'prisma7.config.ts' },
         });
-        await expect(
-          resolveInputs({
-            cwd: projectDir,
-            flags: flags({ ...NO_FLAGS, fromPrisma7Schema: 'prisma/schema.prisma' }),
-            prompt,
-          }),
-        ).rejects.not.toMatchObject({ fix: expect.stringContaining('rename') });
       });
 
       it('refuses a prisma.config.ts it could not evaluate rather than replace it', async () => {
