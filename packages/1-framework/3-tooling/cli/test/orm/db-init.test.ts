@@ -581,7 +581,7 @@ describe('db init', () => {
         nextActions: [
           {
             label:
-              'Plan a migration, which can include data operations, since db update does not apply them',
+              'Since db update does not apply data operations, plan a migration, which can include them',
             command: 'prisma-test migration plan --from @empty',
           },
           { label: 'Then apply it', command: 'prisma-test db migrate' },

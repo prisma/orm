@@ -59,7 +59,7 @@ function adviceForRefusedClasses(
       cause: DB_INIT_NEEDS_MIGRATION,
       nextActions: [
         planAction(
-          'Plan a migration, which can include data operations, since db update does not apply them',
+          'Since db update does not apply data operations, plan a migration, which can include them',
           plan,
         ),
         runCommandAction('Then apply it', cliCommand(context.invocation, 'db migrate')),

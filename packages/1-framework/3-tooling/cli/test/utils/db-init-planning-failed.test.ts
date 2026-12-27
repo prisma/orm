@@ -41,6 +41,32 @@ describe('dbInitPlanningFailedError', () => {
     ]);
   });
 
+  it('says what to put for the start of the plan, when the migration history has more than one end', () => {
+    const error = dbInitPlanningFailedError(
+      [
+        {
+          kind: 'MIGRATION.POLICY_VIOLATION',
+          summary: 'data operation disallowed',
+          refusedOperationClass: 'data',
+        },
+      ],
+      {
+        ...CONTEXT,
+        migrationPlanOrigin: {
+          kind: 'ambiguous',
+          candidates: ['add_posts', 'add_tags'],
+          reason: 'The migration history has more than one end',
+        },
+      },
+    );
+    expect(error.nextActions).toEqual([
+      chooseAction(
+        'Since db update does not apply data operations, plan a migration, which can include them with `{bin} migration plan --from <contract>`. The migration history has more than one end, so replace <contract> with one of `add_posts`, `add_tags`.',
+      ),
+      runCommandAction('Then apply it', '{bin} db migrate'),
+    ]);
+  });
+
   it('says why no migration can be planned for data operations, when none can', () => {
     const error = dbInitPlanningFailedError(
       [
