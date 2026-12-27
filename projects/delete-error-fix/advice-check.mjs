@@ -14,7 +14,7 @@ Fails when an error of the old version advises something in \`fix\` that the new
 
 --before <commit>  The old version: the commit where the branch left main.
 --after <commit>   The new version, such as HEAD.
---slice <name>     The name of the pull request's file, advice-moved/<name>.json. The file lists each old sentence that the new version says in other words. The check fails if such a sentence has no entry, or if an entry isn't needed. The two commits come from this file, unless you give --before and --after too.
+--slice <name>     The name of the file advice-moved/<name>.json. Each pull request of this project, called a slice in plan.md, has its own. The file lists each old sentence that the new version says in other words. The check fails if such a sentence has no entry, or if an entry isn't needed. The two commits come from this file, unless you give --before and --after too.
 --final            Also fails on any \`fix\` that is left on an error.
 
 advice-moved/<name>.json:
@@ -122,7 +122,7 @@ export function printToRead(toRead, print) {
 const calledBy = ([own, ...callers]) =>
   callers.length === 0
     ? nameOf(own)
-    : `${nameOf(own)} (called by ${callers.map(nameOf).join(', called by ')})`;
+    : `${nameOf(own)} (called by ${callers.map(nameOf).join(', which is called by ')})`;
 
 function printPlace(
   { line, where, standsUnder, now, callers, uncertain, before, after, added, recorded },
@@ -152,8 +152,8 @@ function printPlace(
   for (const { where: caller, says } of callers) {
     print(
       says.length === 0
-        ? `    The advice of ${calledBy(caller)} changes in the same way. Only commands or names differ.`
-        : `    The advice of ${calledBy(caller)} stands here too, with the same text in both versions: ${[...new Set(says)].map(shown).join(' | ')}`,
+        ? `    The advice of ${calledBy(caller)} changes in the same way as the advice above. It only has other commands or names in it.`
+        : `    ${calledBy(caller)} also gets advice from this place. That advice is the same in the old and the new version: ${[...new Set(says)].map(shown).join(' | ')}`,
     );
   }
   for (const { sentence, reason } of recorded) print(`    recorded: ${sentence} (${reason})`);

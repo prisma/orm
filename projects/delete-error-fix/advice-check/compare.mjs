@@ -102,7 +102,7 @@ function sharedNameWords(a, b) {
 }
 
 /**
- * Some functions build an error from another one and copy its `fix`. In the new version, each such error must copy `nextActions`, with one exception: if it copied only `fix` in the old version, it may still do so, because it isn't converted yet. Errors are counted in each function, so that one forgotten among several is found.
+ * Some functions build an error from another one and copy its `fix`. When such an error loses its `fix`, or copied `nextActions` in the old version too, it must copy `nextActions` in the new version. One that copied `fix` but not `nextActions` may stay as it is, because it isn't converted yet. The check compares the number of errors in each function, so it also notices when only one of several doesn't copy `nextActions`.
  */
 function checkCopies(old, current, result) {
   const passesOn = (entry) => /\.nextActions\b/.test(entry.source) || entry.texts.some(isCopy);
@@ -263,7 +263,7 @@ function listPlaces(old, current, moved, result) {
       ),
     );
     const conditional = hasCondition(was) || hasCondition(forms);
-    // When a function raises several errors with the same call, or returns the advice, only the conditions around each one tell them apart. A person has to compare those conditions, so such a place is always listed.
+    // A function can raise several errors with the same call, or return different advice from several places. Then only the conditions around each call or `return` tell them apart. A person has to compare those conditions, so such a place is always listed.
     const apart = entry.raisedBy === '' || now.length > 1 || isOneOfSeveral(entry, old.fixes);
     const saidAsBefore =
       now.length === 1 &&
@@ -424,7 +424,7 @@ function remembered(version, file, collect) {
 }
 
 /**
- * The variants of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. The actions, `why` and the message can each have several versions, and it isn't known which go together. So this builds only enough variants for each version to occur at least once, not every combination.
+ * The forms of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. The list of actions, `why` and the message can each differ by condition, and the script doesn't know which alternatives go together. So it builds only enough forms for each alternative to occur at least once, not every combination.
  */
 function formsOf({ lists }, said) {
   const own = lists.filter((list) => !list.every(isCopy));
