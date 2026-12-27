@@ -43,6 +43,10 @@ Here the work is a read, which the application knows is safe to run twice. For a
 
 **A SQL driver does not resend a statement after its connection fails.** This covers every statement a caller sent, read or write, inside or outside a transaction.
 
+**The same holds when the connection lives and only the wait for the answer ended,** as when `pg`'s `query_timeout` passes, and when a cursor fails for any reason. The driver does not try the statement again without a cursor. The caller gets the error, and a write may have been stored. The Postgres driver once made that second attempt for clients that cannot open a cursor, and stored writes twice.
+
+**A connection whose transaction may still be open is closed, not reused.** When the wait for the start or the end of a transaction ends without an answer, the driver cannot tell whether the transaction is open. A later write on that connection could be reported as done and never be committed.
+
 What to use instead:
 
 - **A pooled driver checks an idle connection before it uses it.** It confirms that a pooled connection which sat idle is alive before it sends a caller's statement on it. The pooled Postgres driver does this itself, on a connection idle for a second or more. The MySQL and MariaDB drivers do it through their connector, which checks a connection idle for over 500 ms by default.

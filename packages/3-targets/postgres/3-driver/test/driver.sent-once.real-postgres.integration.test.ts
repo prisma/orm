@@ -246,6 +246,31 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     );
   });
 
+  it.each([true, false])(
+    'and once more when the server refused its plan, also with parameters in the server log, with a cursor: %s',
+    async (cursor) => {
+      const driver = open('pool', cursor ? { batchSize: 1 } : { disabled: true }, {
+        options: '-c log_parameter_max_length_on_error=-1',
+      });
+      const request = {
+        sql: `SELECT value FROM ${table} WHERE value <> $1::text`,
+        params: ['x'],
+        preparedStatementHandle: preparedHandle(),
+      };
+      const read = async () => {
+        const values: unknown[] = [];
+        for await (const row of driver.query<{ value: unknown }>(request)) values.push(row.value);
+        return values;
+      };
+      await ask(`INSERT INTO ${table} (value) VALUES ('1')`);
+      expect(await read()).toEqual(['1']);
+      await ask(`ALTER TABLE ${table} ALTER value TYPE varchar(9)`);
+
+      expect(await read()).toEqual(['1']);
+    },
+    timeouts.databaseOperation,
+  );
+
   it.each(['0A000', '26000'])(
     'when a prepared CALL commits its work and then fails with %s inside the procedure',
     async (code) => {
@@ -267,9 +292,9 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     timeouts.databaseOperation,
   );
 
-  it(
-    'when a tracing library replaces the cursor with a plain copy of it',
-    async () => {
+  it.each([false, true])(
+    'when a tracing library replaces the cursor with a plain copy of it, on a prepared statement: %s',
+    async (prepared) => {
       const query = pg.Client.prototype.query;
       vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
         this: pg.Client,
@@ -284,7 +309,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       } as typeof query);
       const driver = open('pool', { batchSize: 1 });
 
-      const written = await insert(driver);
+      const written = await insert(driver, prepared);
 
       expect(written).toEqual(['written']);
       expect(await storedInTheEnd()).toEqual(['written']);

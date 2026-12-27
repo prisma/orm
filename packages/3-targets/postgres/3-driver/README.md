@@ -92,8 +92,8 @@ The driver sends a caller's statement once, whatever goes wrong with it, because
 
 - **A cursor that fails** passes its error to the caller. The driver does not try again without a cursor.
 - **`query_timeout`**, an option of `pg`, does not stop the statement on the server. The caller gets `pg`'s error, `Query read timeout`, and outside a transaction a write that timed out may still be stored, so check before you run it again. Without a cursor the caller gets the error when the time is over. With a cursor the caller gets it only once the server has finished the statement, and the time also runs while the caller works on the rows: a read that takes longer in all fails, and the rows not read yet are lost. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
-- **The start and the end of a transaction.** When the wait for a `BEGIN`, or for the `COMMIT` or `ROLLBACK` of a transaction, ends without an answer, the server may still hold the transaction open, and a later write on that connection would never be stored. The driver closes such a connection instead of returning it to the pool. This includes the `BEGIN` that the driver itself sends before a cursor outside a transaction. A direct client cannot be replaced, so the driver closes with it: create a new client.
-- **The one exception** is a prepared statement that the server lost, or whose plan it refuses after a schema change (SQLSTATE `26000` and `0A000`). The server refuses it before it runs, so the driver prepares it again and sends it. The same codes from inside a function or procedure go to the caller, because a procedure may have committed work before it failed.
+- **The start and the end of a transaction.** When the wait for one of them ends without an answer, the server may still hold the transaction open. The driver sends nothing more for a caller on that connection, and closes it instead of returning it to the pool. The table [below](#statements-the-driver-sends-that-the-user-did-not-write) lists each case.
+- **The one exception** is a prepared statement that the server lost, or whose plan it refuses after a schema change (SQLSTATE `26000` and `0A000`, [ADR 210](../../../../docs/architecture%20docs/adrs/ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)). The server refuses it before it runs, so the driver prepares it again and sends it. The same codes from inside a function or procedure go to the caller, because a procedure may have committed work before it failed.
 
 ### Liveness check of a pooled connection
 
@@ -119,12 +119,20 @@ There is no option to change the two numbers or to turn the check off.
 
 ### Statements the driver sends that the user did not write
 
-The runtime driver sends these on its own account:
+The runtime driver sends these on its own account. The last column says what happens when the answer never comes, for example because `query_timeout` passes. `pg` may then not even have sent the statement: it drops one that times out while an earlier one still runs.
 
-- the session-settings statement (`SELECT set_config(...)`), on a connection from a pool or client that does not start with the settings the target declares. On a pool or client the application supplied, the settings stay on that connection afterwards, so the application's own queries on it see them ([ADR 159](../../../../docs/architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md));
-- `BEGIN` and `COMMIT` around a cursor stream outside a transaction, which keep the cursor's portal alive;
-- the liveness check above: an empty statement, or the session-settings statement when it is due;
-- `ROLLBACK` on a single `pg.Client` the application supplied, when the driver gives the client up (a held connection is destroyed) while a transaction the driver began is still open on the server. It discards that transaction's uncommitted writes.
+| Statement | When | Without an answer |
+|---|---|---|
+| `SELECT set_config(...)`, the session settings | On a connection from a pool or client that does not start with the settings the target declares. On a pool or client the application supplied, the settings stay on that connection afterwards, so the application's own queries on it see them ([ADR 159](../../../../docs/architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md)) | The caller gets the error. A pooled connection is closed. A direct client is kept, and the settings are sent again before its next use |
+| An empty statement, or the session settings when they are due | The liveness check above | The connection is closed, and the caller gets another one |
+| `BEGIN` before a cursor and `COMMIT` after it | Around a cursor outside a transaction, which keep the cursor's portal alive | The caller gets the error, and the connection is closed. After an unanswered `COMMIT`, a write may be stored |
+| `BEGIN`, `COMMIT` and `ROLLBACK` | For `beginTransaction()`, `commit()` and `rollback()` | The caller gets the error, and the connection is closed when it is released. It takes no statement before that, not even a `rollback()` after an unanswered `commit()` |
+| `ROLLBACK TO SAVEPOINT` | For the `rollback()` of a savepoint | The same, so that a later `COMMIT` cannot store what should have been undone |
+| `SAVEPOINT` and `RELEASE SAVEPOINT` | For `savepoint()` and its `commit()` | The caller gets the error. The transaction around it stays open and is still the caller's to end |
+| The messages that close a cursor | At the end of its rows, or when the caller stops early | The driver waits, without a time limit |
+| `ROLLBACK` on a single `pg.Client` the application supplied | When the driver gives the client up while a transaction the driver began may be open on the server. It discards that transaction's uncommitted writes | The driver doesn't wait for it, and `pg` sends it before anything the application sends on the client later |
+
+A connection that is closed leaves its pool. A direct client cannot be replaced, so the driver is closed with it: create a new client.
 
 ## Related Subsystems
 

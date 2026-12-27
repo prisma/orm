@@ -38,10 +38,11 @@ export class NamedCursor<Row = Record<string, unknown>> extends Cursor<Row> {
   constructor(opts: NamedCursorOptions<Row>) {
     super(opts.text, [...opts.values], opts.config);
     this.name = opts.name;
-    // Cursor declares `submit` as a property, not a class method, so
-    // `override submit() {}` at the class level conflicts. Replace the
-    // field on this instance instead.
-    this.submit = this.submitNamed;
+    // `@types/pg-cursor` declares `submit` as a property, so `override submit() {}` at the class
+    // level conflicts, and this instance gets it instead. It is not enumerable, so that a plain
+    // copy of the cursor, as a tracing library may make, has no `submit` and runs as an ordinary
+    // query, as a copy of an unnamed cursor does.
+    Object.defineProperty(this, 'submit', { value: this.submitNamed });
   }
 
   private submitNamed(connection: Connection): void {

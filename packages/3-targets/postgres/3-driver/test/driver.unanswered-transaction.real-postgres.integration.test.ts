@@ -12,6 +12,8 @@ const serverUrl =
 const QUERY_TIMEOUT_MILLIS = 300;
 const HELD_BACK_MILLIS = 450;
 const TIMED_OUT = 'Query read timeout';
+/** Runs for more than twice `query_timeout`, so pg drops the next statement without sending it. */
+const SLOW = `SELECT pg_sleep(${(3 * QUERY_TIMEOUT_MILLIS) / 1000})`;
 
 async function connectAdmin(): Promise<pg.Client | undefined> {
   const client = new pg.Client({
@@ -53,12 +55,18 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       `SELECT state FROM pg_stat_activity WHERE application_name = '${table}' AND state LIKE 'idle in transaction%'`,
     );
 
+  const noOpenTransaction = () =>
+    vi.waitFor(async () => expect(await openTransactions()).toEqual([]), {
+      timeout: 3 * HELD_BACK_MILLIS,
+    });
+
   beforeEach(async () => {
     table = `unanswered_${process.pid}_${tables++}`;
     await ask(`CREATE TABLE ${table} (id serial PRIMARY KEY, value text)`);
   }, timeouts.databaseOperation);
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
     await ask(`DROP TABLE ${table}`);
   }, timeouts.databaseOperation);
@@ -158,8 +166,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       run: (driver) =>
         releasing(driver, async (connection) => {
           const tx = await connection.beginTransaction();
-          const slow = `SELECT pg_sleep(${(3 * QUERY_TIMEOUT_MILLIS) / 1000})`;
-          await expect(tx.execute({ sql: slow })).rejects.toThrow(TIMED_OUT);
+          await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
           return tx.rollback();
         }),
     },
@@ -203,13 +210,116 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
         await expect(write(driver, 'later')).resolves.toMatchObject({ affectedRows: 1 });
 
         expect(await stored()).toEqual(['later']);
-        await vi.waitFor(async () => expect(await openTransactions()).toEqual([]), {
-          timeout: 3 * HELD_BACK_MILLIS,
-        });
+        await noOpenTransaction();
       },
       timeouts.databaseOperation,
     );
   });
+
+  it(
+    'for a cursor that a tracing library copied, the next caller of the pool gets a connection without a transaction',
+    async () => {
+      const query = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        first: unknown,
+        ...rest: unknown[]
+      ) {
+        const statement =
+          typeof first === 'object' && first !== null && 'read' in first ? { ...first } : first;
+        return Reflect.apply(query, this, [statement, ...rest]);
+      } as typeof query);
+      const driver = await openPool('no message is held back');
+      const slow = async () => {
+        const rows = driver.query({ sql: SLOW });
+        for await (const _row of rows) {
+          // read to the end
+        }
+      };
+
+      await expect(slow()).rejects.toThrow(TIMED_OUT);
+      await expect(write(driver, 'later')).resolves.toMatchObject({ affectedRows: 1 });
+
+      expect(await stored()).toEqual(['later']);
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it.each(['commit', 'rollback'] as const)(
+    'for %s(), the held connection takes no more statements, not even a rollback()',
+    async (end) => {
+      const driver = await openPool('no message is held back');
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction();
+      await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
+      await expect(tx[end]()).rejects.toThrow(TIMED_OUT);
+
+      const refused = { code: 'DRIVER.NOT_CONNECTED' };
+      await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
+      await expect(tx.rollback()).rejects.toMatchObject(refused);
+      await connection.release();
+      await write(driver, 'later');
+
+      expect(await stored()).toEqual(['later']);
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'for the rollback() of a savepoint, the transaction around it can no longer commit what it should have undone',
+    async () => {
+      const driver = await openPool('no message is held back');
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction();
+      const savepoint = await tx.savepoint('sp_1');
+      await write(savepoint, 'to be undone');
+      await expect(savepoint.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
+      await expect(savepoint.rollback()).rejects.toThrow(TIMED_OUT);
+
+      await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+      await connection.release();
+      await write(driver, 'later');
+
+      expect(await stored()).toEqual(['later']);
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'for a rollback() on a client the application supplied, no write is lost and the transaction ends',
+    async () => {
+      const client = new pg.Client(await config('no message is held back'));
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: false },
+        { disabled: true },
+      );
+      cleanups.push(async () => {
+        await driver.close();
+        await client.end();
+      });
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction();
+      await expect(
+        tx.execute({ sql: `SELECT pg_sleep(${(5 * QUERY_TIMEOUT_MILLIS) / 1000})` }),
+      ).rejects.toThrow(TIMED_OUT);
+      const rolledBack = expect(tx.rollback()).rejects.toThrow(TIMED_OUT);
+      const waiting = expect(write(driver, 'another caller')).rejects.toMatchObject({
+        code: 'DRIVER.NOT_CONNECTED',
+      });
+      await rolledBack;
+      await waiting;
+      await connection.release();
+
+      await sleep(4 * QUERY_TIMEOUT_MILLIS);
+      await noOpenTransaction();
+      await client.query(`INSERT INTO ${table} (value) VALUES ('by the application')`);
+      expect(await stored()).toEqual(['by the application']);
+    },
+    timeouts.databaseOperation,
+  );
 
   it.each([true, false])(
     'for the BEGIN before a cursor, a direct client is given up, owned by the driver: %s',
