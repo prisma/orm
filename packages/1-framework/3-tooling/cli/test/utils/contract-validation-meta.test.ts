@@ -52,7 +52,6 @@ describe('mapContractAtError on a missing snapshot', () => {
     expect(mapped.ok ? undefined : mapped.failure).toMatchObject({
       code: 'CLI.FILE_NOT_FOUND',
       fix: missing.fix,
-      nextActions: missing.nextActions,
     });
   });
 });

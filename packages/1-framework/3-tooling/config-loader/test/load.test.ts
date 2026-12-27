@@ -723,7 +723,7 @@ throw error;
   );
 
   it(
-    'rewraps a plain structured error thrown by the config module, keeping its code, advice and cause',
+    'rewraps a plain structured error thrown by the config module, keeping its code and cause',
     async () => {
       const configPath = join(tempDir, 'prisma.config.ts');
       writeFileSync(
@@ -733,7 +733,6 @@ const error = new Error('extension pack refused to load');
 error.code = 'EXTENSION.LOAD_FAILED';
 error.why = 'the pack entrypoint is missing';
 error.fix = 'reinstall the extension package';
-error.nextActions = [{ kind: 'run-command', label: 'Reinstall it', command: 'pnpm install' }];
 error.where = { path: 'extensions/pack.ts' };
 error.meta = { pack: 'demo' };
 throw error;
@@ -749,7 +748,6 @@ throw error;
         message: 'extension pack refused to load',
         why: 'the pack entrypoint is missing',
         fix: 'reinstall the extension package',
-        nextActions: [{ kind: 'run-command', label: 'Reinstall it', command: 'pnpm install' }],
         where: { path: 'extensions/pack.ts' },
         meta: { pack: 'demo' },
       });
