@@ -42,7 +42,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "63976a49d1d838c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, two fields on `indexDuplicate`, and `generatedOnBase` on `generatedOnVariant`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -51,7 +51,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "31a591b059538263",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `relationJoin`, the refusal of a relation whose join cannot load the right documents. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them."
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `relationJoin`, the refusal of a relation whose join cannot load the right documents. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, and its kind `generatedOnVariant` gains `generatedOnBase`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -60,7 +60,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "a8f99951dcd9c906",
-    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, two fields on `indexDuplicate`, and `generatedOnBase` on `generatedOnVariant`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -69,7 +69,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "63976a49d1d838c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "reason": "It holds `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, two fields on `indexDuplicate`, and `generatedOnBase` on `generatedOnVariant`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -78,7 +78,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "31a591b059538263",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `relationJoin`, the refusal of a relation whose join cannot load the right documents. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them."
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `relationJoin`, the refusal of a relation whose join cannot load the right documents. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, and its kind `generatedOnVariant` gains `generatedOnBase`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -87,7 +87,7 @@
     "kind": "allowed",
     "lastRelease": "8.0.1",
     "fingerprint": "a8f99951dcd9c906",
-    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "reason": "It returns `BuildRefusal`, an open set, which gains twelve kinds, two for the refusals of a document id, nine for the refusals of a model that is not stored in one place and one for a relation whose join cannot load the right documents, two fields on `indexDuplicate`, and `generatedOnBase` on `generatedOnVariant`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./value/mongodb-types",

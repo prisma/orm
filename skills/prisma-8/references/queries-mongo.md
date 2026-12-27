@@ -278,7 +278,7 @@ The query builder differs from the ORM:
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
 - **`updateOne` and `updateMany` return no document.** `runtime.execute(...)` gives `{ affectedRows }`; `runtime.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
-**Linking documents through a list of ids.** There is no `connect`. Change the list, with one operation in each update; to link several documents at once, use `$each` as above:
+**Linking documents through a list of ids.** There is no `connect`. Change the list, with one operation on it in each update. To link several documents at once, use the query builder's `addToSet` with `$each`, in the form shown above for `push`: `push` would store an id that is already there a second time.
 
 ```typescript
 await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.addToSet(tagId)]); // link

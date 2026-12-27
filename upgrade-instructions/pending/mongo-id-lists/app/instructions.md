@@ -2,7 +2,7 @@
 changes:
   - id: mongo-relation-joins
     summary: |
-      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, or beside another joined field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. In 8.0.1 such a relation loaded nothing, repeated a document once per match, or loaded documents that are not related, without an error.
+      `prisma contract emit` and `defineContract` refuse a MongoDB relation whose join cannot load the right documents: two fields whose values can never be equal, such as `String` and `ObjectId`; a relation to one document over a list; a list on both sides, or beside another joined field. The codes are `PSL_INVALID_RELATION_ATTRIBUTE` in a Prisma schema and `CONTRACT.RELATION_INVALID` in TypeScript. It refuses a joined field that a variant only inherits, too. In 8.0.1 most of these gave wrong results without an error: nothing, a document once per match, or documents that are not related. A list beside another field, and an inherited field, already failed with an error.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
@@ -27,7 +27,7 @@ changes:
 
 ## `mongo-relation-joins`
 
-This applies only to a MongoDB contract. Emit it: each relation concerned is reported, with both fields. A stored contract and a migration snapshot still load.
+This applies only to a MongoDB contract. Emit it: a Prisma schema reports each relation concerned, with both fields. `defineContract` reports only the first, so emit again after each correction until none is left. A stored contract and a migration snapshot still load.
 
 **The two types can never be equal.** Find out which type the stored values have, for example with `db.posts.aggregate([{ $group: { _id: { $type: '$authorId' } } }])` in `mongosh`. If the relation is not used, remove it and its back-reference, and stop here. Otherwise give both fields the same type in the contract, emit it, and tell the plan what to do with the stored values. A changed type stops `migration plan` until you do, also when the values already have the new type:
 

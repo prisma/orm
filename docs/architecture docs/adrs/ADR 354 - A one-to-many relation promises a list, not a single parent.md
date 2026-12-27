@@ -190,7 +190,7 @@ model Article {
 - a relation to one document that refers to a field that isn't unique, such as `author User @relation(fields: [authorName], references: [name])`;
 - a one-to-one relation without a unique index on its key, such as `profile Profile?` on `User` when `Profile.userId` isn't unique.
 
-The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. The Prisma 8 client still loads through such a relation. A relation to one document over a list gives one of the documents that match, and which one is not defined. A tool that meets one should say so. It has to compare the joined fields itself, by the table above.
+The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. An include through such a relation still runs, except over several fields. A relation to one document over a list gives any one of the documents that match, and a relation between two lists gives those that share a value. A tool that meets a refused join should say so. It has to compare the joined fields itself, by the table above.
 
 ## Consequences
 
