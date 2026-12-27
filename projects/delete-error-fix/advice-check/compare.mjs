@@ -12,15 +12,15 @@ const JOINING_WORDS = new Set(
 /** The most places that a sentence can be split over. Words that are scattered over more are not that sentence. */
 const MAX_PIECES = 4;
 
-/** `fix` properties that belong to no error and stay, as "Types and options" in the spec says. */
+/** The functions whose `fix` isn't on an error, so `--final` allows it. See "Types and options" in projects/delete-error-fix/spec.md. */
 const NOT_ON_AN_ERROR = [
   'packages/3-targets/postgres/1-target/src/core/migrations/planner.ts#postgresNamespaceRenameRefusal',
 ];
 
 /**
- * Compares what the errors of two versions advise. `before` and `after` map file paths to texts, `moved` has the entries of a record.
+ * Compares what the errors of two versions advise. `before` and `after` map file paths to texts, `moved` is the list `moved` of a file `advice-moved/<name>.json`.
  *
- * `missing` are the sentences of a `fix` in the old version that no error in the same place says in the new one, `used` the entries that stand for a missing sentence, and `toRead` the places whose meaning a person has to compare.
+ * `missing` are the sentences of a `fix` in the old version that no error in the same place says in the new one, `used` the entries of `moved` that explain a sentence which would otherwise be missing, and `toRead` the places whose meaning a person has to compare.
  */
 export function compareAdvice(before, after, moved = [], { final = false } = {}) {
   const old = new Places(new Sources(before));
@@ -30,10 +30,12 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
     missing: [],
     toRead: [],
     used: new Set(),
-    counts: { places: 0, converted: 0, needEntry: 0 },
+    counts: { places: 0, converted: 0, withEntry: 0, needEntry: 0 },
   };
   for (const { line, text } of [...old.unfollowed, ...current.unfollowed]) {
-    result.problems.push(`${line}: can't follow this advice to what it says: ${shown(text)}`);
+    result.problems.push(
+      `${line}: the script can't work out the text of this advice from the code: ${shown(text)}. Write it more directly, because the check fails until it can.`,
+    );
   }
   if (final) {
     for (const { line, where } of current.fixes) {
@@ -48,11 +50,14 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
   return result;
 }
 
+/** The name in a key `<file>#<name>`. */
+export const nameOf = (key) => key.split('#')[1];
+
 const outermost = ({ where }) => where.at(-1);
 const withoutPath = (key) => key.replace(/(#[^.]+)\..*$/, '$1');
 
 /**
- * The entries of the new version that stand where an entry of the old one stood: in the same function, or in the same property of a constant, or in the same constant. When that declaration is gone, it can have a new name, so the declaration counts that is new in its file and has the most words of the old name.
+ * The entries of the new version that stand where an entry of the old one stood: in the same function, or in the same property of a constant, or in the same constant. If that declaration is gone, it may have been renamed. Then it takes the new declaration in the same file whose name shares the most words with the old one.
  */
 function inSamePlace(entry, entries, { old, current }) {
   const key = outermost(entry);
@@ -91,7 +96,9 @@ function sharedNameWords(a, b) {
     : shared + (pathA.length > 0 && pathA.join('.') === pathB.join('.') ? 100 : 0);
 }
 
-/** Counts by error: as many errors in a function must pass `nextActions` on as copied a `fix` before. One that never passed them on may go on with its `fix` until it is converted. */
+/**
+ * Some functions build an error from another one and copy its `fix`. Each such error must now copy `nextActions`. One that didn't in the old version may still copy only `fix`, because it isn't converted yet. Errors are counted in each function, so that one forgotten among several is found.
+ */
 function checkCopies(old, current, result) {
   const passesOn = (entry) => /\.nextActions\b/.test(entry.source) || entry.texts.some(isCopy);
   const copiesFix = ({ texts }) => texts.some(isCopy);
@@ -113,7 +120,9 @@ function checkCopies(old, current, result) {
     const forgotten = copied.size - passing.size - Math.min(waiting, mayWait);
     if (forgotten <= 0) continue;
     result.problems.push(
-      `${copies[0].line}: ${key} copies the advice of ${copied.size === 1 ? 'another error, and' : `other errors in ${copied.size} places, and in ${forgotten} of them`} no longer passes its nextActions on`,
+      copied.size === 1
+        ? `${copies[0].line}: ${nameOf(key)} builds an error from another one, but drops that error's nextActions. Pass them on.`
+        : `${copies[0].line}: ${nameOf(key)} builds errors from other ones in ${copied.size} places, but drops their nextActions in ${forgotten} of them. Pass them on.`,
     );
   }
 }
@@ -143,7 +152,8 @@ function checkSentences(old, current, moved, result) {
   result.counts = {
     places: places.size,
     converted: placesWith('said', 'moved', 'missing'),
-    needEntry: placesWith('moved', 'missing'),
+    withEntry: placesWith('moved'),
+    needEntry: placesWith('missing'),
   };
 }
 
@@ -221,7 +231,7 @@ function checkSentence(group, old, current, moved, result) {
   for (const now of [record.now].flat()) {
     if (!said.some((text) => plain(text).includes(plain(now)))) {
       result.problems.push(
-        `${line}: the record says that this advice moved to text that isn't there: ${now}`,
+        `${line}: the entry in advice-moved/ for "${shown(sentence)}" says that this advice is now "${now}", but the new version doesn't have that text here. Correct "now" in the entry.`,
       );
     }
   }
@@ -248,7 +258,7 @@ function listPlaces(old, current, moved, result) {
       ),
     );
     const conditional = hasCondition(was) || hasCondition(forms);
-    // Several errors that are raised alike, or advice that is returned, are known apart only by where the function gets to them.
+    // When a function raises several errors with the same call, or returns the advice, only the conditions around each place tell them apart, so those are shown.
     const apart = entry.raisedBy === '' || now.length > 1 || isOneOfSeveral(entry, old.fixes);
     const saidAsBefore =
       now.length === 1 &&
@@ -281,7 +291,7 @@ function listPlaces(old, current, moved, result) {
           ),
       ),
     };
-    // A helper is one place to read for all callers whose advice says the same in both versions, or differs in the same way.
+    // A helper is listed once for all callers whose advice didn't change, and once for all callers whose advice changed in the same way.
     const texts = (forms) => forms.flatMap(({ parts }) => parts);
     const sameText = now.length === 1 && sameSentences(texts(was), texts(forms));
     const compared = sameText
@@ -318,7 +328,7 @@ const isOneOfSeveral = (entry, entries) =>
   new Set(entries.filter((other) => isAlike(entry, other)).map(({ line }) => line)).size > 1;
 
 /**
- * The entries of the new version for the same error: raised by the same call, and the same one in order when several are. Of advice that is returned, the one that says all its sentences, when there is only one. Otherwise all of them, for the reader to tell apart.
+ * Finds the new entries for the same error. Errors raised by the same call are paired by their order in the file. Returned advice is paired with the entry that lacks the fewest of its words. If that leaves several, it returns all of them, for the reader to tell apart.
  */
 function pairOf(entry, siblings, there) {
   // One caller's advice is compared with what the same caller gets.
@@ -369,7 +379,7 @@ const hasCondition = (forms) =>
 
 const namesLeftOut = (value) => withoutNames(JSON.stringify(value)).replace(/\{bin\}[^"⟧]*/g, '…');
 
-/** The sentences beside the actions, in `why` and the message, that are new: those that the old advice had, and those that no error had there. With each, whether every form of that text has it. */
+/** The sentences that `why` or the message has gained: those that moved there from the old `fix`, and those that no error in this file said before. `always` says whether every form of that text has the sentence. */
 function addedBeside(entry, now, { old, current }) {
   const beside = (version, { said, where }) =>
     said.length > 0 ? said : where.flatMap((key) => version.saidWhereUsed(key)).flat();
@@ -409,7 +419,7 @@ function remembered(version, file, collect) {
 }
 
 /**
- * The forms an error can take, each as what a reader sees of it in parts that belong together: every action, and every sentence of `why` and of the message. Which conditions go together isn't known, so each text occurs in at least one form.
+ * The variants of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. Which variants occur together isn't known. So it doesn't build every combination, only enough that each text occurs at least once.
  */
 function formsOf({ lists }, said) {
   const own = lists.filter((list) => !list.every(isCopy));
@@ -418,7 +428,7 @@ function formsOf({ lists }, said) {
   return Array.from({ length: count }, (_, i) => parts.flatMap((part) => part[i % part.length]));
 }
 
-/** How a sentence is said in the forms of an error: in each of them when the old error always said it, or else in at least one. */
+/** Looks for a sentence in the forms of an error. If the old error always said it, every form must; otherwise one is enough. When it isn't found, gives the closest match. */
 function matchInForms(sentence, forms, always) {
   const matches = forms.map((pieces) => matchIn(sentence, pieces));
   const failed = matches.filter(({ missing }) => missing.length > 0);
@@ -505,7 +515,7 @@ function withoutEnding(word) {
     .replace(/e$/, '');
 }
 
-/** A text without what may differ between two that say the same word for word. */
+/** Normalizes a text for comparison: ignores case, backticks, spacing, the last full stop or colon, and `{bin}` versus `prisma`. */
 const plain = remembering((text) =>
   shown(text)
     .replaceAll('{bin}', 'prisma')
@@ -516,7 +526,7 @@ const plain = remembering((text) =>
     .toLowerCase(),
 );
 
-/** A sentence without its commands and names, by which its variants with other commands are known. */
+/** Replaces commands and names with `…`, so that sentences that differ only in those are equal. */
 export const withoutNames = (sentence) =>
   sentence.replace(/`[^`]*`/g, '`…`').replace(PLACEHOLDER, '…');
 

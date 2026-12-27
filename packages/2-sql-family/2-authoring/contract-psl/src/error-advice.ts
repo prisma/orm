@@ -9,7 +9,7 @@ export function errorAdvice(
   return error.nextActions.map(nextActionText).join('; ');
 }
 
-/** `nextActionText` of `@internal/config-loader` in this package's own copy, because the two are published in different packages and neither function is public. */
+/** A copy of `nextActionText` in `@internal/config-loader`. This package can't import that one, because it is built into a different published package, which doesn't export it. */
 function nextActionText({ label, command, url }: NextAction): string {
   const target = command ?? url;
   const text = target === undefined || target === label ? label : `${label}: ${target}`;

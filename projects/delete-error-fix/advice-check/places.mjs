@@ -20,7 +20,7 @@ const MAX_CALLERS_DEPTH = 4;
  * - `where`: the declarations it goes through, such as `<file>#errorMissingFile`, the outermost caller last
  * - `texts`: for `fix`, each text it can give; for `nextActions`, the text of each action
  * - `lists`: for `nextActions`, the texts of each list it can give
- * - `forms`: each text or list it can give as a person can judge it, `{ when, parts }`, with every condition that it or a part of it depends on
+ * - `forms`: the same texts or lists for printing, `{ when, parts }`, with the conditions they depend on
  * - `raisedBy`: the call that the error is raised with, without the advice; empty where the advice doesn't stand in such a call
  * - `standsUnder`: the conditions that the function sets before it gets there
  * - `said`: what else the error says there, as a list for `why` and one for each argument of the call, each with every text it can be
@@ -33,9 +33,9 @@ export class Places {
   nextActions = [];
   /** The lists of actions in constants, which have no property `nextActions` around them. */
   constants = [];
-  /** Where an error is raised with everything an object has that it is given, so with its advice too. */
+  /** The calls that spread an object known only at run time into the options of an error (`{ ...options }`), which can pass advice on. */
   spreads = [];
-  /** Whole texts that can't be followed to what they say. */
+  /** Advice whose text can't be worked out from the source, for example because a recursive function builds it. */
   unfollowed = [];
 
   constructor(sources) {
@@ -250,7 +250,7 @@ export class Places {
     return said.filter((texts) => texts.some((text) => proseIn(text) > 1));
   }
 
-  /** What the errors say that a declaration's advice goes to. For a declaration that stands beside a `why` where it is used, that is this error; otherwise each error with a `why` in the function that uses it. */
+  /** The `why` and message texts of the errors that use a declaration, such as a constant with actions. If it is used in an object that has a `why`, that object is the error. Otherwise all errors with a `why` in the function that uses it count. */
   saidWhereUsed(key) {
     const known = this.#said.get(key);
     if (known !== undefined) return known;
@@ -388,7 +388,7 @@ export function proseIn(text) {
     .filter((word) => /[A-Za-z]{2,}/.test(word)).length;
 }
 
-/** A value a caller gives, with only its texts of more than one word: anything else keeps the name it has in the function that is called, so that it has the same name whoever calls. */
+/** Keeps the texts of two or more words in an argument, and replaces other values with the parameter's name. So advice from different callers differs only where its wording does. */
 function textOnly(value, name) {
   const named = (part) => (name === '' ? part : `${name}.${part}`);
   return value.map((alt) => {
@@ -402,7 +402,7 @@ function textOnly(value, name) {
     const props = new Map(
       [...alt.props].map(([key, read]) => [
         key,
-        // Advice that a caller sets by its name is a place of its own.
+        // A `fix` or `nextActions` in the caller's object is read as a separate place, so it isn't read again here.
         () =>
           key === 'fix' || key === 'nextActions'
             ? [{ k: 'unk', src: named(key) }]

@@ -3,17 +3,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { compareAdvice, shown, withoutNames } from './advice-check/compare.mjs';
+import { compareAdvice, nameOf, shown, withoutNames } from './advice-check/compare.mjs';
 import { whenText } from './advice-check/evaluate.mjs';
 import { filesAtCommit } from './advice-check/sources.mjs';
 
-const HELP = `Usage: node projects/delete-error-fix/advice-check.mjs --before <commit> --after <commit> [--slice <name>] [--final]
+const HELP = `Usage: node projects/delete-error-fix/advice-check.mjs (--before <commit> --after <commit> | --slice <name>) [--final]
 
 Fails when an error of the old version advises something in \`fix\` that the new version no longer says. It reads both versions from Git and needs no build, so commit what you want to check.
 
 --before <commit>  The old version: the commit where the branch left main.
 --after <commit>   The new version, such as HEAD.
---slice <name>     The pull request that is checked. A sentence that it says in other words needs an entry in advice-moved/<name>.json, and each entry there must be needed. The files of other slices don't count. Without --before and --after, the two commits come from this file.
+--slice <name>     The name of the pull request's file, advice-moved/<name>.json. The file lists each old sentence that the new version says in other words. The check fails if such a sentence has no entry, or if an entry isn't needed. The two commits come from this file, unless you give --before and --after too.
 --final            Also fails on any \`fix\` that is left on an error.
 
 advice-moved/<name>.json:
@@ -26,9 +26,20 @@ advice-moved/<name>.json:
 }
 "where" is optional: without it, the entry holds in every place that had the sentence. "now" can be a list, when several actions say it.
 
-It can't judge meaning: a sentence can stay and get a wrong condition, an opposite, or another order. So it lists every converted place for you to read, the ones with conditions first, except where the new actions say exactly the old sentences in the old order and nothing depends on a condition. \`[when x]\` stands before what holds only under a condition, and \`⟦when x: ...⟧\` around a part of a text. It can't show the condition under which an error is raised, unless several errors in the function are raised alike; the condition on a part of one word, whose forms are all printed; and which command goes with which label when both have several forms.
+What you must read:
+The check can't judge meaning. A sentence can stay and get a wrong condition, an opposite, or another order. So it prints every converted place for you to compare, those with conditions first. It leaves out a place only when the new actions say exactly the old sentences, in the old order, and nothing depends on a condition.
 
-It doesn't see \`.filter()\` or \`.slice()\` on a list of actions as a condition: it prints every action of the list, also those that are left out at run time.`;
+What the marks mean:
+- and +             the old advice and the new
+[when x]            what follows holds only when x is true
+⟦when x: ...⟧       this part of the text is there only when x is true
+[reached when x]    the code gets to this advice only when x is true
+
+What it can't show:
+- the condition under which an error is raised, unless one function raises several errors with the same call
+- the condition on a part of a single word; it prints the text with and without that word
+- which command goes with which label, when both have several forms
+- \`.filter()\` and \`.slice()\` on a list of actions: it prints every action of the list, also those that are left out at run time`;
 
 /** Runs the check and gives the exit code. `repository` is where the commits are, `records` the folder with the files of moved advice. */
 export function main(args, { repository, records, print }) {
@@ -71,9 +82,9 @@ export function main(args, { repository, records, print }) {
   printToRead(result.toRead, print);
   printMissing(result.missing, print);
   for (const problem of problems) print(problem);
-  const { places, converted, needEntry } = result.counts;
+  const { places, converted, withEntry, needEntry } = result.counts;
   print(
-    `\n${places} places set \`fix\` in the old version. ${converted} of them were converted, and ${needEntry} of those need an entry in advice-moved/. ${result.toRead.length} are listed to read.`,
+    `\n${places} places set \`fix\` in the old version. ${converted} of them were converted, and ${withEntry + needEntry} of those say something in other words: ${withEntry} have an entry in advice-moved/, and ${needEntry} still need one. ${result.toRead.length} are listed for you to compare.`,
   );
   const failures = problems.length + result.missing.length;
   print(
@@ -106,39 +117,46 @@ export function printToRead(toRead, print) {
   }
 }
 
+/** The function that has the advice, and those that call it with a part of it. */
+const calledBy = (where) => where.map(nameOf).join(', called by ');
+
 function printPlace(
   { line, where, standsUnder, now, callers, uncertain, before, after, added, recorded },
   print,
 ) {
   print(
-    `  ${line} -> ${now.map((entry) => entry.line).join(', ') || 'nothing'}\n  ${where.map((key) => key.split('#')[1]).join(' <- ')}`,
+    `  ${line} -> ${now.map((entry) => entry.line).join(', ') || 'nothing'}\n  ${calledBy(where)}`,
   );
-  if (uncertain) print('  more than one error there can be the new one, so all of them are shown');
-  if (standsUnder.length > 0) print(`    - [where ${whenText(standsUnder)}]`);
+  if (uncertain)
+    print(
+      "  The script can't tell which of these new errors replaces the old one, so it shows them all.",
+    );
+  if (standsUnder.length > 0) print(`    - [reached when ${whenText(standsUnder)}]`);
   printForms('-', before, print);
   for (const entry of now) {
     if (entry.standsUnder.length > 0)
       print(
-        `    + [${now.length > 1 ? `${entry.line} ` : ''}where ${whenText(entry.standsUnder)}]`,
+        `    + [${now.length > 1 ? `${entry.line} ` : ''}reached when ${whenText(entry.standsUnder)}]`,
       );
   }
   printForms('+', after, print);
   for (const { sentence, always } of added) {
-    print(`    + why or message${always ? '' : ', in some of its forms'}: ${shown(sentence)}`);
+    print(
+      `    + new in the error's \`why\` or message${always ? '' : ', but only in some cases'}: ${shown(sentence)}`,
+    );
   }
   for (const { where: caller, says } of callers) {
-    const name = caller.map((key) => key.split('#')[1]).join(' <- ');
     print(
       says.length === 0
-        ? `    likewise, with other commands or names: ${name}`
-        : `    likewise, the same in both versions: ${name}: ${[...new Set(says)].map(shown).join(' | ')}`,
+        ? `    ${calledBy(caller)} changes in the same way, with other commands or names.`
+        : `    ${calledBy(caller)} gets its advice here too, with the same text in both versions: ${[...new Set(says)].map(shown).join(' | ')}`,
     );
   }
   for (const { sentence, reason } of recorded) print(`    recorded: ${sentence} (${reason})`);
   print('');
 }
 
-/** Prints each form once, although it can occur with many commands. */
+/** Prints the forms of an advice text. Of forms that differ only in commands or names, it prints the first and counts the rest. */
 function printForms(sign, forms, print) {
   const variants = Map.groupBy(forms, ({ when, parts }) =>
     withoutNames(JSON.stringify([when, parts.map((part) => [part.when, part.said])])),
@@ -163,7 +181,7 @@ function printMissing(missing, print) {
     if (errors > 1) print(`    ${found} of the ${errors} errors there still say it`);
     if (nearest !== undefined) {
       print(
-        `    nearest: ${nearest.line}, without: ${nearest.words.map(shown).join(' ')}\n${added(nearest.pieces)}`,
+        `    The closest new text is at ${nearest.line}. It lacks these words: ${nearest.words.map(shown).join(', ')}\n${added(nearest.pieces)}`,
       );
     }
     print('');

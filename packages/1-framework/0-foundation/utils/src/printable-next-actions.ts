@@ -7,7 +7,7 @@ const INSPECT = Symbol.for('nodejs.util.inspect.custom');
 const WHOLE_LIST_DEPTH = 2;
 
 /**
- * The list as an error carries it: a copy that a log prints in full, with `prisma` for `{bin}`, also when another error has ours as its `cause`. Node would print the actions there as `[Object]`. The data keeps `{bin}`, and the method that prints is not enumerable, so the copy compares, serializes and clones as a plain list.
+ * Copies the list and gives the copy its own `util.inspect` output. Without it, Node prints the actions as `[Object]` when the error is the `cause` of another one. The output shows `prisma` for `{bin}`, and the data keeps `{bin}`. The method is not enumerable, so the copy compares, serializes and clones as a plain list.
  */
 export function printableNextActions(nextActions: readonly NextAction[]): readonly NextAction[] {
   const list = [...nextActions];
