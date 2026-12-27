@@ -192,7 +192,7 @@ describe(
             {
               kind: 'run-command',
               label:
-                'To start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
+                'To start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
               command: '{bin} orm init',
             },
           ],
@@ -282,7 +282,7 @@ describe(
             },
             {
               kind: 'run-command',
-              label: 'Then re-run this command',
+              label: 'Then re-run this command, with the flags you gave',
               command: '{bin} orm init',
             },
           ],

@@ -231,7 +231,7 @@ describe('init takes the project from the facade', () => {
             ),
             chooseAction(IF_SOMETHING_PINS_IT),
             runCommandAction(
-              'Then run this command again, or run it without `--skip-install`',
+              'Then run this command again, with the flags you gave, or run it without `--skip-install`',
               'prisma-test orm init',
             ),
           ],

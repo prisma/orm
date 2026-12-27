@@ -7,7 +7,7 @@ import {
 
 const INIT_AGAIN = {
   kind: 'run-command',
-  label: 'Then run this command again',
+  label: 'Then run this command again, with the flags you gave',
   command: '{bin} orm init',
 };
 
@@ -43,7 +43,8 @@ function underSkipInstall(manager: string) {
     IF_PINNED,
     {
       kind: 'run-command',
-      label: 'Then run this command again, or run it without `--skip-install`',
+      label:
+        'Then run this command again, with the flags you gave, or run it without `--skip-install`',
       command: '{bin} orm init',
     },
   ];

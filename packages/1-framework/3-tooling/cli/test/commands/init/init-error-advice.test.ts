@@ -11,7 +11,10 @@ import {
 } from '../../../src/commands/init/errors';
 import { chooseAction, editFileAction, runCommandAction } from '../../../src/utils/next-actions';
 
-const RERUN = runCommandAction('Then re-run this command', '{bin} orm init');
+const RERUN = runCommandAction(
+  'Then re-run this command, with the flags you gave',
+  '{bin} orm init',
+);
 
 describe('the advice of init errors', () => {
   it('gives the flags that are missing as a command, with what the reader chooses in angle brackets', () => {
@@ -52,7 +55,7 @@ describe('the advice of init errors', () => {
         'Fix what stopped the write — a directory sitting where the file goes, permissions, a full disk',
       ),
       runCommandAction(
-        'Then run this command again; interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`), and non-interactive runs grant that consent with `--confirm <directory name>`',
+        'Then run this command again, with the flags you gave; interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`), and non-interactive runs grant that consent with `--confirm <directory name>`',
         '{bin} orm init',
       ),
     ]);
@@ -74,7 +77,7 @@ describe('the advice of init errors', () => {
       [
         chooseAction('Pass `--target` to name the database'),
         runCommandAction(
-          'Or, to start a fresh Prisma 8 contract, run this command without `--from-prisma7-schema`',
+          'Or, to start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
           '{bin} orm init',
         ),
       ],
@@ -82,7 +85,10 @@ describe('the advice of init errors', () => {
         chooseAction(
           'Point `--from-prisma7-schema` at the `schema.prisma` file (or schema directory) whose `datasource` block names your database',
         ),
-        runCommandAction('Or run this command without `--from-prisma7-schema`', '{bin} orm init'),
+        runCommandAction(
+          'Or run this command with the other flags you gave, but without `--from-prisma7-schema`',
+          '{bin} orm init',
+        ),
       ],
       [
         editFileAction(
@@ -98,7 +104,10 @@ describe('the advice of init errors', () => {
 
   it('says to run init again after a reinstall, for each module that could not be loaded', () => {
     const reinstall = chooseAction('Reinstall acmedb with your package manager');
-    const again = runCommandAction('Then run this command again', '{bin} orm init');
+    const again = runCommandAction(
+      'Then run this command again, with the flags you gave',
+      '{bin} orm init',
+    );
 
     expect([
       errorInitContributionUnavailable({

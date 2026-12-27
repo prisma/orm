@@ -72,7 +72,7 @@ describe('resolveTarget', () => {
           {
             kind: 'run-command',
             label:
-              "Run this command again and type the package's name as it is published, or pass it as `--target <package>`",
+              "Run this command again, with the flags you gave, and type the package's name as it is published, or pass it as `--target <package>`",
             command: '{bin} orm init',
           },
         ],
