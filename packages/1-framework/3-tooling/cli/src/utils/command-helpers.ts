@@ -301,11 +301,27 @@ export function metaWithoutConnectionString(
   return mapEntries(meta, (value) => withoutConnectionString(value, connectionUrl));
 }
 
-function withoutConnectionString(value: unknown, connectionUrl: string): unknown {
-  const clean = (nested: unknown): unknown => withoutConnectionString(nested, connectionUrl);
+/** `value` with the connection string removed from each string in it. `seen` holds what each object became, so one that refers back to itself still does. */
+function withoutConnectionString(
+  value: unknown,
+  connectionUrl: string,
+  seen: Map<object, unknown> = new Map(),
+): unknown {
   if (typeof value === 'string') return sanitizeErrorMessage(value, connectionUrl);
-  if (Array.isArray(value)) return value.map(clean);
-  return isRecord(value) ? mapEntries(value, clean) : value;
+  if (typeof value !== 'object' || value === null) return value;
+  const known = seen.get(value);
+  if (known !== undefined) return known;
+  const clean = (nested: unknown): unknown => withoutConnectionString(nested, connectionUrl, seen);
+  if (Array.isArray(value)) {
+    const cleaned: unknown[] = [];
+    seen.set(value, cleaned);
+    for (const nested of value) cleaned.push(clean(nested));
+    return cleaned;
+  }
+  const cleaned: Record<string, unknown> = {};
+  seen.set(value, cleaned);
+  for (const [key, nested] of Object.entries(value)) cleaned[key] = clean(nested);
+  return cleaned;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

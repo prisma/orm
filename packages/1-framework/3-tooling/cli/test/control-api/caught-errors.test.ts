@@ -127,6 +127,33 @@ describe('errorFromCaught', () => {
       expect(reported(`Check ${connection}`)).toBe(`Check ${masked}`);
     });
 
+    it('removes it from next actions and meta that refer back to themselves', () => {
+      const looped: Record<string, unknown> = { kind: 'user-choice', label: connection };
+      looped['self'] = looped;
+      const list: unknown[] = [connection];
+      list.push(list);
+      const error = errorFromCaught(
+        Object.assign(
+          structuredError('DRIVER.CONNECTION_FAILED', 'No answer', { meta: { looped } }),
+          {
+            nextActions: [looped, { kind: 'user-choice', label: 'Look', list }],
+          },
+        ),
+        why,
+        { connection },
+      );
+
+      const cleanLoop: Record<string, unknown> = { kind: 'user-choice', label: masked };
+      cleanLoop['self'] = cleanLoop;
+      const cleanList: unknown[] = [masked];
+      cleanList.push(cleanList);
+      expect(error.nextActions).toEqual([
+        { kind: 'user-choice', label: masked, self: cleanLoop },
+        { kind: 'user-choice', label: 'Look', list: cleanList },
+      ]);
+      expect(error.meta).toEqual({ looped: cleanLoop });
+    });
+
     it('removes it from a CLI error and from an unexpected error', () => {
       const cliError = errorRuntime('RUNTIME.X', `Failed at ${connection}`, {
         why: `Because of ${connection}`,
