@@ -228,7 +228,7 @@ describe('the refusal of a contract that cannot be stored', () => {
           "Or delete the snapshot's folder, migrations/snapshots/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, and run this command, which writes it again if the installed extension ships a contract for this migration",
           '{bin} contract emit --config custom.config.ts',
         ),
-        chooseAction('Then run the command again.'),
+        chooseAction('Then run the command that gave this error again.'),
         editFileAction(
           'Or run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without storing its contract, unless an earlier migration stored the same one; without it, Prisma Studio and the Console cannot show its schema, nor what the next migration changes.',
         ),

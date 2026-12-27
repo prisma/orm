@@ -97,7 +97,9 @@ describe('db verify and signatures of spaces the project does not have', () => {
           'Then restore the snapshot of extension "pgvector" from version control',
           `git checkout <commit>^ -- ${snapshot}`,
         ),
-        chooseAction('Then run the command again, which then removes the record.'),
+        chooseAction(
+          'Then run the command that gave this error again, which then removes the record.',
+        ),
         chooseAction(
           'If another deployment or branch of the project that uses the extension shares this database, such as a shared development database, run the command from that version, or use a database of your own.',
         ),

@@ -210,10 +210,10 @@ export async function executeMigrationNewCommand(
             why: `--from "${from}" names contract ${hash}, which no migration in ${appMigrationsRelative} records.`,
             nextActions: [
               runCommandAction(
-                'See the contracts migrations record',
+                'See the contracts that migrations record',
                 cliCommand(invocation, 'migration list'),
               ),
-              chooseAction('Then pass --from a contract a migration records.'),
+              chooseAction('Then pass one of them as --from.'),
             ],
             meta: { input: from, storageHash: hash },
           });

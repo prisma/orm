@@ -11,7 +11,7 @@ import { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
-/** The error `db verify` reports for the signature checks that failed, or `null` when none did. `db verify` does not read the database's change policy, so a command that changes the database is in a choice that says when it applies, not a command to run. */
+/** The error `db verify` reports for the signature checks that failed, or `null` when none did. `db verify` does not read the database's change policy, which can forbid a command that changes the database. So such a command stands in the text of a `user-choice`, with the condition under which it applies, and never as a `run-command`. */
 export function mapSignatureCheckFailures(
   appSpaceId: string,
   section: {
@@ -96,7 +96,7 @@ export function orphanSignatureAdvice(
   signatureLocation: string,
 ): {
   readonly causes: string;
-  /** The advice as one text, which `db verify` lists for each violation. */
+  /** `nextActions` as one text. `db verify` gives it for each orphan signature in its list of violations. */
   readonly remediation: string;
   readonly nextActions: readonly NextAction[];
 } {
@@ -147,7 +147,7 @@ export function orphanSignatureAdvice(
         ),
       ]),
       chooseAction(
-        `Then run the command again, which then removes the ${one ? 'record' : 'records'}.`,
+        `Then run the command that gave this error again, which then removes the ${one ? 'record' : 'records'}.`,
       ),
       chooseAction(sharedDatabase),
       chooseAction(deleteRecords),

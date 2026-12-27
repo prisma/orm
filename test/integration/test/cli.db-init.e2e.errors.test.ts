@@ -29,14 +29,20 @@ withTempDir(({ createTempDir }) => {
             ]);
             expect(run.exitCode).toBe(2);
 
-            const errorJson = run.document as {
-              code: string;
-              nextActions: readonly { label: string }[];
-            };
-            expect(errorJson).toMatchObject({ code: 'CLI.FILE_NOT_FOUND' });
-            expect(errorJson.nextActions.map((action) => action.label).join('\n')).toContain(
-              'contract emit',
-            );
+            expect(run.document).toMatchObject({
+              code: 'CLI.FILE_NOT_FOUND',
+              nextActions: [
+                {
+                  kind: 'run-command',
+                  label: 'Generate contract.json',
+                  command: 'prisma-test contract emit',
+                },
+                {
+                  kind: 'edit-file',
+                  label: 'Or update `contract.output` in prisma.config.ts',
+                },
+              ],
+            });
           });
         },
         timeouts.spinUpPpgDev,

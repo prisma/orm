@@ -276,7 +276,7 @@ export function sanitizeErrorMessage(message: string, connectionUrl?: string): s
 }
 
 /**
- * Next actions with the connection string removed from each of their strings but `kind`. An extension written in JavaScript can raise an error with malformed ones, such as an action without a label. They keep their shape, because an exception from here would replace the error that is being reported.
+ * Next actions with the connection string removed from each of their strings but `kind`. An extension written in JavaScript can raise an error with malformed next actions, such as one without a label. This function must not throw on them, because its exception would replace the error that is being reported. So it cleans the strings that it finds, and leaves the rest as it is.
  */
 export function nextActionsWithoutConnectionString(
   actions: readonly NextAction[],

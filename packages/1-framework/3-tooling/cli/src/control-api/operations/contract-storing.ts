@@ -147,7 +147,7 @@ function actionsForContractNotStorable(
       `Or delete the snapshot's folder, ${printedPath(invocation, dirname(unreadable.path))}, and run this command, which writes it again if the installed extension ships a contract for this migration`,
       emit,
     ),
-    chooseAction('Then run the command again.'),
+    chooseAction('Then run the command that gave this error again.'),
     editFileAction(`Or ${turnOff}`),
   ];
 }
