@@ -379,8 +379,8 @@ export type PrintedWayToTarget =
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
  * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
- * `text` says to run it and then the command again. When `emptyOnly`, both hold only for an empty
- * database.
+ * `text` says to run it and then the command again. When `emptyOnly`, `command` and `text` are right
+ * only for an empty database.
  */
 export interface ApplyFirst {
   readonly command: string;

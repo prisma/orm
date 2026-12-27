@@ -1300,7 +1300,7 @@ function rerunWithNewContractActions(invocation: CliInvocation | undefined): rea
   ];
 }
 
-/** {@link noSignatureSteps} as next actions, one for each command and one for each change of the contract source, since a command's error reaches the user through its next actions. The first is a choice: the contract source is the user's to write. */
+/** {@link noSignatureSteps} as next actions, one for each command and one for each change of the contract source. */
 function noSignatureActions(invocation: CliInvocation | undefined): readonly NextAction[] {
   return [
     chooseAction(

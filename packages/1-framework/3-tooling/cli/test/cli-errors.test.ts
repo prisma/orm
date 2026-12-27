@@ -10,6 +10,7 @@ import {
   ActionableCliError,
   errorContractNotInGraph,
   errorDriverRequired,
+  errorMigrationPackageNotFound,
   errorPathUnreachable,
   errorPlanOriginUnknown,
   errorRefSetBundleNotFound,
@@ -43,6 +44,15 @@ describe('ActionableCliError', () => {
 });
 
 describe('CliStructuredError.toEnvelope()', () => {
+  it('offers the list of migrations beside another name for a migration that is not found', () => {
+    expect(errorMigrationPackageNotFound('No package matches "x".').nextActions).toEqual([
+      chooseAction(
+        'Pass a directory name, hash prefix, or path to an on-disk app-space migration package',
+      ),
+      runCommandAction('Or list what is on disk', '{bin} migration list'),
+    ]);
+  });
+
   it('converts driver required error to envelope with CONFIG.DRIVER_REQUIRED', () => {
     const error = errorDriverRequired();
     const envelope = error.toEnvelope();
