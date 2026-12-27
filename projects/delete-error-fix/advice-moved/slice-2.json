@@ -1,0 +1,190 @@
+{
+  "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
+  "after": "1d0ba530cf6b43ed978da9a6e9d0014a475e217a",
+  "moved": [
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
+      "sentence": "Follow the upgrade instructions of each release since the one that wrote it; the `stored-files-format-version` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.",
+      "now": [
+        "Follow the upgrade guide of each release since the one that wrote the file",
+        "stored-files-format-version"
+      ],
+      "reason": "\"instructions\" is \"guide\" and \"step\" is \"script\", as the action already said"
+    },
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
+      "sentence": "Follow the upgrade instructions of each release since the one that wrote it; the `stored-files-format-version` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading",
+      "now": [
+        "Follow the upgrade guide of each release since the one that wrote the file",
+        "stored-files-format-version"
+      ],
+      "reason": "\"instructions\" is \"guide\" and \"step\" is \"script\", as the action already said"
+    },
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#SNAPSHOT_REMAKE_ADVICE",
+      "sentence": "If it is the snapshot of the emitted contract, you can instead delete its folder and write it again: `{bin} db migrate --advance-ref db` writes it when a migration ends at that contract, after applying any pending migrations to the configured database, and `{bin} db sign` writes it when none does, after checking that the configured database matches contract.json and recording that in the database; each also moves the db ref to that contract.",
+      "now": [
+        "Or, if it is the snapshot of the emitted contract and a migration ends at that contract",
+        "Or, if it is the snapshot of the emitted contract and no migration ends at that contract"
+      ],
+      "reason": "one action for each command, with the condition repeated, as in the example of the spec"
+    },
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#REMAKE_ADVICE.contract",
+      "sentence": "If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.",
+      "now": [
+        "Or, if it is the emitted contract.json, emit the contract again",
+        "A contract snapshot in the migrations folder cannot be emitted again."
+      ],
+      "reason": "the second half is a cause and stands in why"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/control.ts#errorContractValidationFailed",
+      "sentence": "If this release emitted it, re-run `{bin} contract emit`, or fix the contract file if you edited it, and try again",
+      "now": [
+        "If this release emitted the contract, re-emit it",
+        "Or, if this release emitted the contract and you edited contract.json by hand, fix contract.json, and try again"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/control.ts#errorMigrationPlanningFailed",
+      "sentence": "${options.conflicts[].why}",
+      "now": "${options.conflicts[].why.split",
+      "reason": "the same text, one action for each of its lines"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
+      "sentence": "Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it.",
+      "now": [
+        "In a project that applies migrations, bring the records Prisma keeps for itself up to date with the command it already uses to change its database",
+        "In a project that changes its database with db update, bring",
+        "In a project that only signs its database, bring"
+      ],
+      "reason": "one action for each command, with the shared part repeated"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
+      "sentence": "Each brings the records Prisma keeps for itself up to date before it does its usual work.",
+      "now": "bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work",
+      "reason": "repeated in each of the three labels"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureMismatch",
+      "sentence": "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do.",
+      "now": [
+        "See whether migrations on disk lead to this contract: {bin} migration status",
+        "If migrations on disk lead to this contract and the database's change policy permits migrate, run this command: {bin} db migrate"
+      ],
+      "reason": "the command that shows whether the condition holds is an action of its own, and comes first"
+    },
+    {
+      "where": "packages/3-targets/mongo/2-adapter/src/core/migrations/mongo-control-adapter.ts#MongoControlAdapterImpl.readDatabaseConfig",
+      "sentence": "Could not read the database's policies from the collection prisma_config.",
+      "now": "Could not read the database's policies from ${options.databaseConfigLocation}.",
+      "reason": "a cause, now at the end of why; it depends on the same condition as the generic advice, that the caller gave none"
+    },
+    {
+      "where": "packages/3-targets/mysql/1-mysql/2-adapter/src/core/migrations/control-adapter.ts#MysqlControlAdapter.readDatabaseConfig",
+      "sentence": "Could not read the database's policies from the table prisma_config.",
+      "now": "Could not read the database's policies from ${options.databaseConfigLocation}.",
+      "reason": "a cause, now at the end of why; it depends on the same condition as the generic advice, that the caller gave none"
+    },
+    {
+      "where": "packages/3-targets/postgres/2-adapter/src/core/control-adapter.ts#errorConfigUnreadable",
+      "sentence": "Could not read the database's policies from the table prisma.config.",
+      "now": "Could not read the database's policies from ${options.databaseConfigLocation}.",
+      "reason": "a cause, now at the end of why; it depends on the same condition as the generic advice, that the caller gave none"
+    },
+    {
+      "where": "packages/3-targets/sqlite/2-adapter/src/core/control-adapter.ts#SqliteControlAdapter.readDatabaseConfig",
+      "sentence": "Could not read the database's policies from the table prisma_config.",
+      "now": "Could not read the database's policies from ${options.databaseConfigLocation}.",
+      "reason": "a cause, now at the end of why; it depends on the same condition as the generic advice, that the caller gave none"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureReadFailed",
+      "sentence": "Could not read the contract signature at ${options.signatureLocation} for space \"${options.space}\".",
+      "now": "Could not read the contract signature at ${options.signatureLocation} for space \"${options.space}\".",
+      "reason": "a cause, now at the end of why; it depends on the same condition as the generic advice, that the caller gave none"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/migration.ts#errorMigrationFileMissing",
+      "sentence": "Scaffold one with `{bin} migration new` or `{bin} migration plan`.",
+      "now": [
+        "Scaffold an empty migration: {bin} migration new",
+        "Or scaffold a migration from a contract diff: {bin} migration plan"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorDescriptorHeadHashMismatch",
+      "sentence": "Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/extension), or, if it was built for this release, runs its build again, and publishes a new version.",
+      "now": [
+        "If you are the extension's author, follow the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash, and publish a new version",
+        "Or, if you are the extension's author and it was built for this release, run its build again and publish a new version"
+      ],
+      "reason": "speaks to the author, as the action already did"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorInvalidRefValue",
+      "sentence": "Use a valid storage hash from `{bin} contract emit` output or an existing migration.",
+      "now": [
+        "Emit the contract to obtain a valid storage hash",
+        "Or list existing migrations to reuse one of their hashes"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorRefNotResolvable",
+      "sentence": "Create the ref with \"{bin} migration ref set ${refName} <hash>\" (or advance it via \"{bin} db update --advance-ref ${refName}\"), or pass a hash that is a node in the migration graph.",
+      "now": [
+        "Create the ref \"${refName}\": {bin} migration ref set ${refName} <hash>",
+        "Or advance the ref \"${refName}\" as part of an update: {bin} db update --advance-ref ${refName}",
+        "Or pass a hash that is already a node in the migration graph"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorHashNotInGraph",
+      "sentence": "Pass a hash that's the from-or-to of an on-disk migration bundle, use --from with a graph-node hash, or plan a migration that ends at it to introduce it.",
+      "now": [
+        "Pass a hash that is the from-or-to of an on-disk migration bundle, or use --from with a graph-node hash",
+        "Or introduce \"${hash}\" by planning a migration that ends at it"
+      ],
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractSnapshotContentMismatch",
+      "sentence": "If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists.",
+      "now": [
+        "A command writes a snapshot only where none exists.",
+        "Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again",
+        "Or, if it is the head snapshot of an extension, delete its folder and write it again"
+      ],
+      "reason": "the cause stands in why, and each command has an action with the condition"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractSnapshotContentMismatch",
+      "sentence": "For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it.",
+      "now": [
+        "Or, if it is the snapshot of the emitted contract and a migration ends at that contract",
+        "Or, if it is the snapshot of the emitted contract and no migration ends at that contract",
+        "then moves the db ref to contract.json and writes the snapshot from it"
+      ],
+      "reason": "one action for each command, with the condition repeated"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractSnapshotContentMismatch",
+      "sentence": "For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.",
+      "now": "Or, if it is the head snapshot of an extension, delete its folder and write it again; this also emits contract.json from the contract source: {bin} contract emit",
+      "reason": "the condition names the snapshot, because the label stands alone"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/migration/src/refs.ts#deleteRef",
+      "sentence": "Run `{bin} migration ref list` to see available refs.",
+      "now": "List the available refs: {bin} migration ref list",
+      "reason": "the action that the error already had says it in better words"
+    }
+  ]
+}
