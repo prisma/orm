@@ -159,12 +159,12 @@ Two distinct entry points for bringing a database under contract control:
 
 #### When the contract and the database conflict, `db init` keeps the database
 
-Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a **conflict**: the contract asks for something that the database can't have unless something already in it changes. Here that is the column's type. It can also be the rows: they have no value for a new required enum field, or a new unique constraint meets duplicates. On the SQL databases, a table or column that only the database has is no conflict: `db init` leaves it alone. On MongoDB, `db init` refuses a collection or index that the contract doesn't declare.
+Say a database has a table `user` whose column `age` is `text`, and the contract declares `age` as an integer. That is a **conflict**: the contract asks for something that the database can't have unless something already in it changes. Here that is the column's type. It can also be the rows: they have no value for a new required enum field, or a new unique constraint meets duplicates. On the SQL databases, a table or column that only the database has is usually no conflict: `db init` leaves it alone. The exception is SQLite, when an addition has to rebuild a table that has such a column. On MongoDB, `db init` refuses a collection or index that the contract doesn't declare.
 
 On a conflict `db init` stops. What it says next follows from why people run it:
 
 1. **Who runs `db init`:** somebody who sets up a new database, or who brings an existing one under Prisma.
-2. **What it does:** it adds what is missing, also to a table that exists: a column, an index, a default for a column that has none, a value for a PostgreSQL enum. It doesn't drop, rename or convert what the contract and the database both have.
+2. **What it does:** it adds what is missing, also to a table that exists: a column, an index, a default for a column that has none, a value for a PostgreSQL enum. It doesn't drop, rename or convert what is there, with the exceptions under [Where `db init` doesn't keep the rule today](#where-db-init-doesnt-keep-the-rule-today).
 3. **What we take them to have decided by running it:** that Prisma must not change what their database already has.
 4. **What follows from that:** on a conflict, the contract gives way.
 
@@ -184,10 +184,12 @@ The advice never points to a command that would change or delete what is there. 
 
 Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
 
-**Where `db init` doesn't keep the rule today.** These don't fit it, so don't take them as examples:
+##### Where `db init` doesn't keep the rule today
+
+These don't fit it, so don't take them as examples:
 
 - On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist, for example an empty string. On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop in both cases is open (TML-4616).
-- On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a defect.
+- On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a defect (TML-4618). A column that only the database has is safe: `db init` then refuses the rebuild.
 
 ### Anti-patterns (rejected by name)
 

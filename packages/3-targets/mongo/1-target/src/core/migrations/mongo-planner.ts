@@ -212,7 +212,7 @@ function planMongoCalls(
   const drops: OpFactoryCall[] = [];
   const creates: OpFactoryCall[] = [];
   const validatorOps: OpFactoryCall[] = [];
-  const validatedCollections = new Set<string>();
+  const addedValidators = new Map<OpFactoryCall, string>();
   const mutableOptionOps: OpFactoryCall[] = [];
   const collDrops: OpFactoryCall[] = [];
   const conflicts: MongoPlannerConflict[] = [];
@@ -240,7 +240,9 @@ function planMongoCalls(
     drops.push(...planned.drops);
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
-    if (planned.validatorOps.length > 0) validatedCollections.add(collName);
+    if (schemas.origin.collection(collName)?.validator === undefined) {
+      for (const call of planned.validatorOps) addedValidators.set(call, collName);
+    }
     mutableOptionOps.push(...planned.mutableOptionOps);
     collDrops.push(...planned.collDrops);
     conflicts.push(...planned.conflicts);
@@ -264,10 +266,12 @@ function planMongoCalls(
   const refusedCalls = allCalls.filter(
     (call) => !options.policy.allowedOperationClasses.includes(call.operationClass),
   );
-  const lastRefusedValidator = refusedCalls.filter((call) => validatorOps.includes(call)).at(-1);
+  const refusedValidators = refusedCalls.filter((call) => addedValidators.has(call));
   for (const call of refusedCalls) {
     const wayOut =
-      call === lastRefusedValidator ? `. ${otherValidatorsText([...validatedCollections])}` : '';
+      call === refusedValidators.at(-1)
+        ? `. ${noValidatorText(refusedValidators.flatMap((refused) => addedValidators.get(refused) ?? []))}`
+        : '';
     conflicts.push({
       kind: 'MIGRATION.POLICY_VIOLATION',
       summary: `${call.operationClass} operation disallowed: ${call.label}${wayOut}`,
@@ -283,10 +287,13 @@ function planMongoCalls(
   return { kind: 'success', calls: allCalls, warnings };
 }
 
-/** What a plan that may not change a validator, such as that of `db init`, says once about the collections whose validator is not the contract's. */
-function otherValidatorsText(collections: readonly string[]): string {
-  const named = `${collections.length === 1 ? 'collection' : 'collections'} ${quotedList(collections)}`;
-  return `The validator that the contract describes is not the one on ${named}, or there is none. A contract in Prisma's schema language cannot be changed to match that. A TypeScript contract can leave a collection as it is, with \`controlPolicy: 'tolerated'\` on a model stored in it. Prisma then changes neither the validator nor the indexes of that collection.`;
+/** What a plan that may not add a validator, such as that of `db init`, says once about the collections that have none. */
+function noValidatorText(collections: readonly string[]): string {
+  const [named, theCollection] =
+    collections.length === 1
+      ? [`Collection ${quotedList(collections)} has`, 'the collection']
+      : [`Collections ${quotedList(collections)} have`, 'such a collection'];
+  return `${named} no validator, and a contract in Prisma's schema language always describes one, so it cannot be changed to match. A TypeScript contract can leave ${theCollection} as it is, with \`controlPolicy: 'tolerated'\` on a model stored in it. Declare on that model only the indexes that the collection has, because Prisma then creates neither a validator nor an index there.`;
 }
 
 export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'> {

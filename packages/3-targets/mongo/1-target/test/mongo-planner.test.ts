@@ -440,7 +440,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts.map(({ summary }) => summary)).toEqual([
-        "widening operation disallowed: Add validator on users. The validator that the contract describes is not the one on collection \"users\", or there is none. A contract in Prisma's schema language cannot be changed to match that. A TypeScript contract can leave a collection as it is, with `controlPolicy: 'tolerated'` on a model stored in it. Prisma then changes neither the validator nor the indexes of that collection.",
+        "widening operation disallowed: Add validator on users. Collection \"users\" has no validator, and a contract in Prisma's schema language always describes one, so it cannot be changed to match. A TypeScript contract can leave the collection as it is, with `controlPolicy: 'tolerated'` on a model stored in it. Declare on that model only the indexes that the collection has, because Prisma then creates neither a validator nor an index there.",
       ]);
     });
 
@@ -471,7 +471,45 @@ describe('MongoMigrationPlanner', () => {
           { summary: 'widening operation disallowed: Add validator on posts' },
           {
             summary: expect.stringMatching(
-              /^widening operation disallowed: Add validator on users\. .*collections "posts" and "users", or there is none\. /,
+              /^widening operation disallowed: Add validator on users\. Collections "posts" and "users" have no validator, /,
+            ),
+          },
+        ],
+      });
+    });
+
+    it('says nothing more when the collection has another validator, which the contract can match', () => {
+      const validator = (required: readonly string[]) => ({
+        jsonSchema: { bsonType: 'object', required },
+        validationLevel: 'strict' as const,
+        validationAction: 'error' as const,
+      });
+      const result = planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ users: { validator: validator(['email', 'name']) } }),
+        schema: new MongoSchemaIR(
+          [
+            new MongoSchemaCollection({
+              name: 'users',
+              validator: new MongoSchemaValidator(validator(['email'])),
+            }),
+          ],
+          { fromDatabase: false },
+        ),
+        policy: ADDITIVE_ONLY_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: [],
+        snapshotsImportPath: '../../snapshots',
+      });
+
+      expect(result).toMatchObject({
+        kind: 'failure',
+        conflicts: [
+          {
+            summary: expect.stringMatching(
+              /^widening operation disallowed: Update validator on users[^.]*$/,
             ),
           },
         ],
