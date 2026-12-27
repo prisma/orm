@@ -211,7 +211,7 @@ function checkSentence(group, old, current, moved, result) {
       if (found.has(candidate.error)) continue;
       const match = matchWithoutCaller(sentence, entry, candidate, moved);
       if (match === undefined) continue;
-      // What the function itself writes, every caller's error has.
+      // The function writes this sentence itself, so the errors of all its callers have it, and one match is enough.
       isSaidByItself = true;
       if (match.record !== undefined) records.add(match.record);
     }
@@ -252,7 +252,7 @@ function checkSentence(group, old, current, moved, result) {
       ].map(plain),
     ]),
   );
-  // An error whose actions are read without its callers stands for all of them.
+  // If the new actions were read without the callers, that one reading covers the errors of every caller, so all of them count.
   const errorsWith = (now) => {
     const having = candidates.filter((candidate) =>
       saidBy.get(candidate).some((text) => text.includes(plain(now))),
@@ -299,9 +299,9 @@ const recordedSentence = remembering(
 );
 
 /**
- * Whether the new actions say an old sentence when both are read without the caller, and the entry of advice-moved/ if it takes one. The script may have read the old `fix` with the values that one caller passes, and the new actions without them. A value known only at run time then has another placeholder in each, so equal sentences don't match.
+ * Compares an old sentence with the new actions, both read without the values that a caller of the function passes. Gives `{}` if the actions say it, `{ record }` if only an entry of advice-moved/ accounts for it, and otherwise `undefined`. The script may have read the old `fix` with the values that one caller passes, and the new actions without them. A value known only at run time then has another placeholder in each, so equal sentences don't match.
  *
- * This holds only for a sentence that the function itself writes. If the caller passes words of it, the reading without the caller has a placeholder for them, and says nothing about whether the new actions have them.
+ * It works only for a sentence whose words the function itself writes. Words that the caller passes are only a placeholder in this reading, so it can't show whether the new actions still have them.
  */
 function matchWithoutCaller(sentence, entry, candidate, moved) {
   const reading = entry.readings.find(
@@ -326,7 +326,7 @@ function matchWithoutCaller(sentence, entry, candidate, moved) {
   return record && { record };
 }
 
-/** Whether `sentence` has the words of `own`, in its order, and nothing but placeholders and punctuation where `own` has a placeholder. A sentence without words of its own never does. */
+/** Whether `sentence` is `own` with other placeholders: the same words in the same order, and only placeholders or punctuation where `own` has a placeholder. False if `own` has no words outside its placeholders, because it would match too much. */
 function differsOnlyInPlaceholders(own, sentence) {
   const pieces = own.split(PLACEHOLDER_ONLY);
   if (!pieces.some((piece) => /[A-Za-z]/.test(piece))) return false;
