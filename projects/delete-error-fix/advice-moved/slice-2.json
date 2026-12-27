@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "5104c8b1c30c2e0c2a362d006634c4c229237820",
+  "after": "e5c95b0b3469af5c0df50910c9cf9de3133c0903",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -80,9 +80,9 @@
       "sentence": "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do.",
       "now": [
         "See whether migrations on disk lead to this contract: {bin} migration status",
-        "If migrations on disk lead to this contract and the database's change policy permits migrate, run this command: {bin} db migrate"
+        "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`"
       ],
-      "reason": "the command that shows whether the condition holds is an action of its own, and comes first"
+      "reason": "the command that shows whether the condition holds is an action of its own, and comes first; the other depends on the change policy, so it stands in the label of a choice"
     },
     {
       "where": "packages/3-targets/mongo/2-adapter/src/core/migrations/mongo-control-adapter.ts#MongoControlAdapterImpl.readDatabaseConfig",
