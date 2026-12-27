@@ -992,6 +992,23 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     );
   });
 
+  it('keeps the general message when the operation creates several indexes', async () => {
+    const createName = createIndex('users', [{ field: 'name', direction: 1 }]);
+
+    const result = await execute(harnessWithOtherName(), [
+      {
+        ...createEmailIndex,
+        precheck: [...createName.precheck, ...createEmailIndex.precheck],
+        execute: [...createName.execute, ...createEmailIndex.execute],
+        postcheck: [...createName.postcheck, ...createEmailIndex.postcheck],
+      },
+    ]);
+
+    expect(result.assertNotOk().message).toBe(
+      'Operation index.users.create(email_1) failed during precheck: no index with the same keys and options exists on users',
+    );
+  });
+
   it('keeps the general message when the failed check is about another collection', async () => {
     const [, sameIndexCheck] = createIndex('accounts', [{ field: 'email', direction: 1 }]).precheck;
     if (sameIndexCheck === undefined) throw new Error('createIndex has no second precheck');

@@ -2988,7 +2988,7 @@ export class MongoMigrationRunner {
       ?.indexes.find(({ name }) => name === indexNameOf(command));
   }
 
-  /** {@link indexUnderOtherNameRefusal}, {@link unwrittenCollationRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found an index under another name. Of several it found, the one whose collation does not differ in a field the call leaves out is the same index. */
+  /** {@link indexUnderOtherNameRefusal}, {@link unwrittenCollationRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found an index under another name. Of several it found, the one whose collation does not differ in a field the call leaves out is the same index. None for an operation that creates several indexes: nothing says which of them the check is about. */
   private async sameIndexRefusal(
     { options, space, progress }: SpaceRun,
     migration: PlannedMigration,
@@ -2997,11 +2997,12 @@ export class MongoMigrationRunner {
     filterEvaluator: FilterEvaluator,
     before: Ran,
   ): Promise<MongoMigrationRunnerResult | undefined> {
-    const create = operation.execute.find(
-      ({ command }) => command instanceof CreateIndexCommand,
-    )?.command;
+    const [create, ...otherCreates] = operation.execute.flatMap(({ command }) =>
+      command instanceof CreateIndexCommand ? [command] : [],
+    );
     if (
-      !(create instanceof CreateIndexCommand) ||
+      create === undefined ||
+      otherCreates.length > 0 ||
       !(failed.source instanceof ListIndexesCommand) ||
       failed.source.collection !== create.collection ||
       failed.expect !== 'notExists'
