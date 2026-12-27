@@ -151,7 +151,7 @@ export function errorBigNumberWrongType(codecId: string, received: string): Stru
   );
 }
 
-/** A codec read a value from the database that its application value cannot hold, such as an integer past the safe integer range read as a JavaScript number. `reads` says what the codec reads, and `nextActions` what to change. */
+/** A codec read a value from the database that it cannot turn into its JavaScript type, such as an integer past the safe integer range for a codec that returns a number. `reads` says which values the codec reads, and `nextActions` what the user can change. */
 export function errorColumnUnreadable(options: {
   readonly codecId: string;
   readonly received: string;

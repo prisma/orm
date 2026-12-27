@@ -102,7 +102,7 @@ function constraintSqlState(errno: number, server: MysqlServer): string | undefi
 const PUBLIC_KEY_ADVICE =
   'Add allowPublicKeyRetrieval=true to the URL, or connect over TLS with sslmode or ssl=true in the URL. Fetching the key over plain TCP lets a machine between the client and the server pose as the server and read the password; TLS does not.';
 
-/** The advice for a failed connection when the package's error names its cause, such as a sign-in that needs the server's public key. */
+/** The advice for a failed connection when the `mariadb` package's error shows why it failed, such as a sign-in that needs the server's public key. */
 export function connectionAdvice(error: unknown): string | undefined {
   return isMariadbError(error) && error.errno === ER_CANNOT_RETRIEVE_RSA_KEY
     ? PUBLIC_KEY_ADVICE

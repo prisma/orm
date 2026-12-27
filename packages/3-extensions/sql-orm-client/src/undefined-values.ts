@@ -63,7 +63,7 @@ function relationCondition(
   return `row.${root.relation}.${root.method}(${argument})`;
 }
 
-/** How the advice names the missing value in prose and in code, and a filter on it in each form. */
+/** The texts the advice inserts: the missing value as a sentence names it (`prose`) and as example code does (`code`), and an example filter on it, as `where` takes it (`filter`) and as a relation method such as `some` takes it (`relationFilter`). */
 interface AdviceExample {
   readonly prose: string;
   readonly code: string;

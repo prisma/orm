@@ -141,7 +141,10 @@ describe('encodeLiteralDefault', () => {
             label:
               'If contract.json holds the default, emit the contract again with this version, and correct the default in the contract source if emit refuses it.',
           },
-          { kind: 'edit-file', label: 'If a migration.ts sets it, correct it in that file.' },
+          {
+            kind: 'edit-file',
+            label: 'If a migration.ts sets the default, correct it in that file.',
+          },
         ],
         meta: {
           table: 'posts',
