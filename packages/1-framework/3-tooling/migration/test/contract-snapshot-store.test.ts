@@ -217,7 +217,10 @@ describe('readContractSnapshotJson', () => {
         code: 'MIGRATION.INVALID_JSON',
         nextActions: expect.arrayContaining([
           { kind: 'user-choice', label: 'Restore the snapshot from version control' },
-          expect.objectContaining({ command: '{bin} db migrate --advance-ref db' }),
+          expect.objectContaining({
+            kind: 'user-choice',
+            label: expect.stringContaining('`{bin} db migrate --advance-ref db`'),
+          }),
         ]),
       }),
     );

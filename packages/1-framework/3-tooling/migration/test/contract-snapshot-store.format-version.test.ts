@@ -13,16 +13,14 @@ const STORAGE_HASH = 'e'.repeat(64);
 const RESTORE_OR_REWRITE = [
   { kind: 'user-choice', label: 'Restore the snapshot from version control' },
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this applies any pending migrations to the configured database and moves the db ref to that contract',
-    command: '{bin} db migrate --advance-ref db',
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this applies any pending migrations to the database and moves the db ref to that contract) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
   },
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this checks that the configured database matches contract.json, records that in the database, and moves the db ref to that contract',
-    command: '{bin} db sign',
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this checks that the database matches contract.json, records that in the database, and moves the db ref to that contract) with `{bin} db sign`, and the --db and --config that you gave, if any',
   },
   {
     kind: 'run-command',

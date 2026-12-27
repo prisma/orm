@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "c4a976c613bae7a8ff7864e87d7a3ab59dd524fb",
+  "after": "3240cd2a0e41802b16ffd183f3e6b5f1904e1e75",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -33,7 +33,7 @@
         "Or, if it is the snapshot of the emitted contract and a migration ends at that contract",
         "Or, if it is the snapshot of the emitted contract and no migration ends at that contract"
       ],
-      "reason": "one action for each command, with the condition repeated, as in the example of the spec"
+      "reason": "one action for each command, with the condition repeated; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#REMAKE_ADVICE.contract",
@@ -43,6 +43,15 @@
         "which cannot be emitted again"
       ],
       "reason": "the action that the error already had, with the limit in its condition"
+    },
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#REMAKE_ADVICE.ref",
+      "sentence": "For the db ref, which records the contract the database is at, run `{bin} db migrate --advance-ref db`, which applies any pending migrations to the configured database and then moves the db ref to the contract the database is at; when no migration ends at contract.json, run `{bin} db sign` instead, which checks that the configured database matches contract.json, records that in the database and moves the db ref to contract.json.",
+      "now": [
+        "Or, for the db ref, delete the file and write it again (this applies any pending migrations to the database, then moves the db ref to the contract the database is at) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any",
+        "Or, for the db ref when no migration ends at contract.json, delete the file and write it again (this checks that the database matches contract.json and records that in the database, then moves the db ref to contract.json) with `{bin} db sign`, and the --db and --config that you gave, if any"
+      ],
+      "reason": "one action for each command; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorContractValidationFailed",
@@ -63,26 +72,41 @@
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it.",
       "now": [
-        "In a project that applies migrations, run this command",
-        "In a project that changes its database with db update, run this command",
-        "In a project that only signs its database, run this command"
+        "In a project that applies migrations, run `{bin} db migrate` with the --db and --config that you gave, if any",
+        "In a project that changes its database with db update, run `{bin} db update` with the --db and --config that you gave, if any",
+        "In a project that only signs its database, run `{bin} db sign` with the --db and --config that you gave, if any"
       ],
-      "reason": "one action for each command; the condition says which command the project uses"
+      "reason": "one action for each command; the condition says which command the project uses; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Each brings the records Prisma keeps for itself up to date before it does its usual work.",
-      "now": "which brings the records Prisma keeps for itself up to date before it does its usual work",
+      "now": "it brings the records Prisma keeps for itself up to date before it does its usual work",
       "reason": "repeated in each of the three labels"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureMissing",
+      "sentence": "Run `{bin} db sign --db <url>` to sign the database",
+      "now": "Sign the database with `{bin} db sign`, and the --db and --config that you gave, if any",
+      "reason": "corrected: the code that raises the error doesn't know the --config of the run, and with another config the command signs the database with another contract, so it stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureMismatch",
       "sentence": "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do.",
       "now": [
         "See whether migrations on disk lead to this contract: {bin} migration status",
-        "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`"
+        "If migrations on disk lead to this contract and the database's change policy permits migrate, apply them with `{bin} db migrate`, and the --db and --config that you gave, if any"
       ],
-      "reason": "the command that shows whether the condition holds is an action of its own, and comes first; the other depends on the change policy, so it stands in the label of a choice"
+      "reason": "corrected: it names the --db and --config of the run; the command that shows whether the condition holds is an action of its own, and comes first; the other depends on the change policy, so it stands in the label of a choice"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/execution.ts#errorSignatureRowCorrupt",
+      "sentence": "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.",
+      "now": [
+        "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
+        "Where the database's change policy does not permit reconcile, report the row to whoever owns the database."
+      ],
+      "reason": "one action for each case; corrected: the code that raises the error doesn't know the --config of the run, and with another config the command signs the database with another contract"
     },
     {
       "where": "packages/3-targets/mongo/2-adapter/src/core/migrations/mongo-control-adapter.ts#MongoControlAdapterImpl.readDatabaseConfig",
@@ -192,10 +216,10 @@
       "sentence": "Create the ref with \"{bin} migration ref set ${refName} <hash>\" (or advance it via \"{bin} db update --advance-ref ${refName}\"), or pass a hash that is a node in the migration graph.",
       "now": [
         "Create the ref \"${refName}\": {bin} migration ref set ${refName} <hash>",
-        "Or advance the ref \"${refName}\" as part of an update: {bin} db update --advance-ref ${refName}",
+        "Or advance the ref \"${refName}\" as part of an update with `{bin} db update --advance-ref ${refName}`, and the --db and --config that you gave, if any",
         "Or pass a hash that is already a node in the migration graph"
       ],
-      "reason": "the action that the error already had says it in better words"
+      "reason": "corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractDeserializationFailed",
@@ -224,7 +248,7 @@
         "Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again",
         "Or, if it is the head snapshot of an extension, delete its folder and write it again"
       ],
-      "reason": "the cause stands in why, and each command has an action with the condition"
+      "reason": "the cause stands in why, and each command has an action with the condition; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractSnapshotContentMismatch",
@@ -234,7 +258,7 @@
         "Or, if it is the snapshot of the emitted contract and no migration ends at that contract",
         "then moves the db ref to contract.json and writes the snapshot from it"
       ],
-      "reason": "one action for each command, with the condition repeated"
+      "reason": "one action for each command, with the condition repeated; corrected: the code that raises the error doesn't know the --db and --config of the run, and a program that runs the command bare could change or sign another database, so each command stands in the label of a choice"
     },
     {
       "where": "packages/1-framework/3-tooling/migration/src/errors.ts#errorContractSnapshotContentMismatch",

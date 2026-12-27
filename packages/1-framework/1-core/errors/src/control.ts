@@ -716,16 +716,15 @@ export function errorUnexpected(
 }
 
 /**
- * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found.
+ * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found. Whoever raises it doesn't know the `--db` and `--config` of the run, so each command stands in the label of a choice: a program that runs it bare could change another database.
  */
 export function errorPrismaContractSpaceBehind(options: {
   readonly why: string;
   readonly meta: { readonly spaceId: string };
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
-    kind: 'run-command',
-    label: `In a project that ${project}, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work`,
-    command,
+    kind: 'user-choice',
+    label: `In a project that ${project}, run \`${command}\` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work`,
   });
   return new CliStructuredError(
     'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',

@@ -473,16 +473,16 @@ withTempDir(({ createTempDir }) => {
             code: PRISMA_CONTRACT_SPACE_BEHIND,
             nextActions: [
               expect.objectContaining({
-                kind: 'run-command',
-                command: expect.stringContaining('db migrate'),
+                kind: 'user-choice',
+                label: expect.stringContaining('db migrate`'),
               }),
               expect.objectContaining({
-                kind: 'run-command',
-                command: expect.stringContaining('db update'),
+                kind: 'user-choice',
+                label: expect.stringContaining('db update`'),
               }),
               expect.objectContaining({
-                kind: 'run-command',
-                command: expect.stringContaining('db sign'),
+                kind: 'user-choice',
+                label: expect.stringContaining('db sign`'),
               }),
             ],
             meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
