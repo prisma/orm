@@ -59,7 +59,7 @@ Every code is a dotted `NAMESPACE.SUBCODE`; the namespace is the prefix (`CONFIG
 **2. Thrown error with a code** — thrown by your code's call to Prisma, in one of two forms:
 
 ```ts
-{ name: 'StructuredError', code: 'ORM.COLUMN_AMBIGUOUS', message: '...', why: '...', fix: '...', meta: { ... } }
+{ name: 'StructuredError', code: 'ORM.COLUMN_AMBIGUOUS', message: '...', fix: '...', meta: { ... } }
 { name: 'RuntimeError', code: 'RUNTIME.ABORTED', category: 'RUNTIME', severity: 'error', message: '...', details: { ... } }
 ```
 
@@ -82,8 +82,8 @@ When a thrown error has both, they describe the same way out. Carry out the acti
 
 **Which actions to carry out.** The list has no field for order or choice, so the labels say it. Read them all before you act.
 
-- Actions follow each other as steps. "Then ..." says so outright.
-- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps.
+- Actions follow each other as steps. "Then ..." says so outright. If an action makes no sense once an earlier one is done, the two are alternatives.
+- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps. When its label says what it is for, such as "Or, for the other issues, ...", it replaces only the steps for that.
 - Labels that name the same step for different things, such as "Plan from staging" and "Plan from production", are a choice too.
 - Skip an action whose condition ("If an earlier release wrote the file, ...") doesn't hold.
 - Choose what fits what the user wants. Ask them when that isn't clear.
@@ -112,7 +112,7 @@ Replace `<angle brackets>` with the value they describe. `{bin}` stands for `pri
 
 ### How to ask for the full envelope
 
-If the user only pasted the human summary, ask for `--json` output (machine envelope) or re-run with `-v` (CLI prints the full structured fields). `--json` and `-v` are global flags on every CLI command.
+If the user only pasted the human summary, ask for `--json` output (machine envelope) or re-run with `-v` (CLI prints the full structured fields). `--json` and `-v` are global flags on every CLI command. Don't run a command that changes a database again only to see its full output.
 
 ## Routing — script teardown and closed client
 
@@ -127,8 +127,8 @@ These symptoms are not structured envelopes — route on the message text and ch
 ## Routing — symptom and code → next move
 
 1. **Find the row by `code`.** It tells you what the error means, which reference to read, and what not to do.
-2. **Carry out the advice of the error itself** (see *What the error advises*). Where a command in the row differs from it, the error's advice wins, because it knows this database and this command line. What a row forbids stays forbidden, and so does resetting or dropping a database.
-3. **No row, no advice, or the advice doesn't help:** read the entry for the code, at `https://www.prisma.io/docs/orm/reference/error-reference#<CODE>`.
+2. **Carry out the advice of the error itself** (see *What the error advises*). Where a command in the row differs from it, the error's advice wins, because it knows this database and this command line. What a row forbids and any condition it sets still hold, such as the one for `MIGRATION.HASH_MISMATCH`, and so does the rule never to reset or drop a database. When the error has no advice, carry out what the row's "Next move" says.
+3. **Neither a row nor advice, or they don't help:** read the entry for the code, at `https://www.prisma.io/docs/orm/reference/error-reference#<CODE>`.
 4. **Still stuck:** go to `references/feedback.md`.
 
 | Code | Where it surfaces | Next move |

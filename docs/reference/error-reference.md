@@ -6,8 +6,8 @@ Recognize an error programmatically with `isStructuredError` from your database 
 
 `nextActions` is a list of actions that says what to do about the error. The list has no field for order or choice, so the labels say it. Read them all before you act:
 
-- Actions follow each other as steps. "Then ..." says so outright.
-- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps.
+- Actions follow each other as steps. "Then ..." says so outright. If an action makes no sense once an earlier one is done, the two are alternatives.
+- "Or ..." and "Otherwise ..." start another way to solve the problem, in place of everything before it. Choose one way and carry out all its steps. When its label says what it is for, such as "Or, for the other issues, ...", it replaces only the steps for that.
 - Labels that name the same step for different things, such as "Plan from staging" and "Plan from production", are a choice too.
 - An action whose label has a condition applies only when the condition holds.
 
@@ -27,11 +27,11 @@ Each action has a `label`, and a `kind` that says how to carry it out:
 
 Some errors have their advice as text in `fix`. Where you meet the error decides what you see:
 
-- **An error that your code catches** can have `nextActions`, `fix`, both or neither. When it has both, they describe the same way out: carry out the actions, and use `fix` for a detail that they leave out.
+- **An error that your code catches** can have `nextActions`, `fix`, both or neither. When it has both, they describe the same way out: carry out the actions, and use `fix` for a detail or an alternative that they leave out.
 - **The output of a `prisma` command,** `--json` included, always has a list of actions, which is empty when there is no advice. It shows the text of a `fix` as actions when the error has nothing else, and it replaces `{bin}`.
 - **`node migration.ts`** prints the text of `fix`, with any `{bin}` in it, or the actions when the error has no `fix`.
 
-Where an entry below speaks of the fix text, it means the advice of the error, whether it is in `nextActions` or in `fix`.
+Where an entry below speaks of the fix text, it means the advice of the error, whether it is in `nextActions` or in `fix`. An error's own advice comes before what its entry says in general; when it has none, read the entry.
 
 This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
