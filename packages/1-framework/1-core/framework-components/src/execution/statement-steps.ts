@@ -1,3 +1,4 @@
+import { blindCast } from '@internal/utils/casts';
 import { isThenable } from '@internal/utils/promise';
 import { noMoreRows, type RowResult } from './row-source';
 
@@ -92,6 +93,39 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
 
 function rowResult<Row>(value: Row): RowResult<Row> {
   return { done: false, value };
+}
+
+/** The rows of an array, each passed through `read`: what {@link SourceSteps} gives for it, without an iterator's result for each row. */
+export class ArraySteps<Raw, Row> implements StatementSteps<Row> {
+  readonly #rows: readonly Raw[];
+  readonly #read: (raw: Raw) => Row | Promise<Row>;
+  #next = 0;
+
+  constructor(rows: readonly Raw[], read: (raw: Raw) => Row | Promise<Row>) {
+    this.#rows = rows;
+    this.#read = read;
+  }
+
+  next(): RowResult<Row> | Promise<RowResult<Row>> {
+    const index = this.#next;
+    if (index >= this.#rows.length) return noMoreRows;
+    this.#next = index + 1;
+    const raw = blindCast<Raw | PromiseLike<Raw>, 'the index is within the rows'>(
+      this.#rows[index],
+    );
+    // As in `for await` over an iterable that is not asynchronous, a row may be a promise.
+    if (isThenable(raw)) return Promise.resolve(raw).then(this.#row);
+    return this.#row(raw);
+  }
+
+  async close(): Promise<void> {
+    this.#next = this.#rows.length;
+  }
+
+  readonly #row = (raw: Raw): RowResult<Row> | Promise<RowResult<Row>> => {
+    const row = this.#read(raw);
+    return isThenable(row) ? Promise.resolve(row).then(rowResult) : rowResult(row);
+  };
 }
 
 /** The rows a statement's body yields, which sees an error that the caller throws in. */
