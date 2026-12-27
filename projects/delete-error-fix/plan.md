@@ -70,6 +70,7 @@ The conversions move text and don't judge it. What they find wrong on the way is
 - `MIGRATION.INVALID_OPERATION_ENTRY`, in the SQL family and in `mongo-ops-serializer.ts`, advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
 - Failures in `mongo-runner.ts` and in the SQL family's `variant-storage-moves.ts` say in `why` to change and run `migration.ts`, without that condition.
 - `MIGRATION.REF_SET_BUNDLE_NOT_FOUND` advises `pnpm fixtures:check`, a script of this repository that no user has.
+- `MIGRATION.SNAPSHOT_MISSING` for a ref without a file advises `migration ref set <ref> <hash>`. While the migration graph is empty, that refuses every hash.
 - `planThenApply` in the CLI tells the reader to review renames and data steps only after the action that applies the migration.
 - `MIGRATION.NOTHING_TO_CREATE` has its advice only in `why`.
 - `db verify` says that running it again removes the record of an unused extension. The next `db update` does that.

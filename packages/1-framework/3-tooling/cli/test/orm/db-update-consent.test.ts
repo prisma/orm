@@ -260,7 +260,7 @@ describe('db update questions', () => {
       ),
     ).toEqual([
       [
-        'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+        'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does, unless the database permits data loss.',
       ],
       [
         'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',

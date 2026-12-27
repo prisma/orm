@@ -1264,7 +1264,7 @@ export function errorStatementAnswersNoQuestion(
  * new name, so any advice to run without them says so.
  */
 const WITHOUT_STATEMENTS_DROPS =
-  'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.';
+  'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does, unless the database permits data loss.';
 
 /** Which ref a recovery step may advance: `db`, the development database's own, or one no ref in the migrations uses yet, so a deploy's ref never moves to a hand-written contract. */
 const REF_NAME_ADVICE =

@@ -156,7 +156,7 @@ describe('errorStatementOriginUnknown', () => {
   it('gives a database with no signature the steps that record the contract it is at, beside leaving the statements out', () => {
     const envelope = variants['no signature'].toEnvelope();
     expect((envelope.nextActions ?? []).map(({ label }) => label)).toEqual([
-      'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
+      'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does, unless the database permits data loss.',
       'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
       'Then emit it',
       `Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL}. ${REF_NAME}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
