@@ -39,7 +39,7 @@ describe("the migration runner's failure for Prisma's own collections missing", 
 });
 
 describe("the error for a signature written while Prisma's own collections are missing", () => {
-  it('offers each way to bring the collections up to date as an alternative', () => {
+  it('offers each way to bring the collections up to date as an alternative, the commands as choices, because it does not know the --db and --config of the run', () => {
     const error = errorPrismaCollectionsMissing({
       missing: ['prisma_signatures'],
       locations: {
@@ -52,28 +52,24 @@ describe("the error for a signature written while Prisma's own collections are m
       code: 'MIGRATION.PRISMA_TABLES_MISSING',
       nextActions: [
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db sign',
+            "Bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db sign`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db migrate',
+            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db migrate`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db init',
+            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db init`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db update',
+            "Or bring Prisma's own collections up to date, which the command does before its usual work, with `{bin} db update`, and the --db and --config that you gave, if any",
         },
         {
           kind: 'user-choice',
