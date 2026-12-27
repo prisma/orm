@@ -17,8 +17,19 @@ function refuse(): never {
   throw rowsTakenError();
 }
 
-/** Stands where the rows were. An empty array would look like a query without rows to code that keeps results. */
-const takenRows: QueryResult['rows'] = new Proxy([], { get: refuse, has: refuse, ownKeys: refuse });
+/** Stands where the rows were. An empty array would look like a query without rows to code that keeps results. A log shows the text, and everything else that reads or changes the array throws. */
+const takenRows: QueryResult['rows'] = new Proxy(
+  ['taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN'],
+  {
+    get: refuse,
+    has: refuse,
+    ownKeys: refuse,
+    getOwnPropertyDescriptor: refuse,
+    set: refuse,
+    defineProperty: refuse,
+    deleteProperty: refuse,
+  },
+);
 
 /** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
 export function hasQueryOfPg(client: ClientBase): boolean {
