@@ -101,20 +101,39 @@ The query for step 3:
 const collation = { locale: 'en', strength: 2 }; // the new index's
 
 // A field with one value. For several keys, list each in _id.
-db.people.aggregate([
-  { $group: { _id: { email: '$email' }, documents: { $addToSet: '$_id' } } },
-  { $match: { 'documents.1': { $exists: true } } },
-], { collation });
+db.people.aggregate(
+  [
+    { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+  ],
+  { collation, allowDiskUse: true },
+);
 
 // A field that holds a list
-db.people.aggregate([
-  { $unwind: '$tags' },
-  { $group: { _id: { tags: '$tags' }, documents: { $addToSet: '$_id' } } },
-  { $match: { 'documents.1': { $exists: true } } },
-], { collation });
+db.people.aggregate(
+  [
+    {
+      $set: {
+        tags: {
+          $switch: {
+            branches: [
+              { case: { $eq: ['$tags', []] }, then: [[]] },
+              { case: { $isArray: '$tags' }, then: { $setUnion: ['$tags'] } },
+            ],
+            default: '$tags',
+          },
+        },
+      },
+    },
+    { $unwind: { path: '$tags', preserveNullAndEmptyArrays: true } },
+    { $group: { _id: { tags: { $ifNull: ['$tags', null] } }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+  ],
+  { collation, allowDiskUse: true },
+);
 ```
 
-For a sparse index or one with a filter, ignore documents that the index leaves out.
+Documents without the field count as holding `null`, so two of them have equal values. A sparse index leaves them out: put `{ $match: { email: { $exists: true } } }` first, or, for several keys, a `$match` for documents that have at least one of the fields. For an index with a filter, put `{ $match: <that filter> }` first. In a list, the stage before `$unwind` keeps an empty list apart from a missing field, and counts an element once that a document repeats, as the index does.
 
 ### Find the indexes
 
