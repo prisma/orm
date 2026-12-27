@@ -88,7 +88,11 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 ### Rows are taken out of pg's result
 
-`client.query()` of `pg`, asked for a promise, keeps the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/architecture%20docs/subsystems/4.%20Runtime%20&%20Middleware%20Framework.md#what-a-call-may-leave-behind)). So when `queryAll()`, `execute()`, or `query()` without a cursor has the result, the driver puts an empty array in the place of `result.rows`. It does so only to a result that `pg` made itself, which it knows by the method `addRow`. The results of `pg`'s native client and of a stand-in for a client keep their rows. The array with the rows itself is not changed. Code that wraps `client.query` therefore sees the rows when the promise settles, and keeps them if it keeps the array, but it finds none if it keeps the result object and reads `result.rows` later. When such code answers a second read with a result of `pg` that it had given before, the driver refuses it with an error, because the rows would be missing.
+`client.query()` of `pg`, asked for a promise, keeps the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/architecture%20docs/subsystems/4.%20Runtime%20&%20Middleware%20Framework.md#what-a-call-may-leave-behind)). So when `queryAll()`, `execute()`, or `query()` without a cursor has the result, the driver takes the rows out of it. The array with the rows itself is not changed. Three rules keep this away from code that uses the results itself:
+
+- **A client whose `query` was replaced keeps its rows,** whether a function was set on the client, or a subclass or a `Proxy` stands before it. Such code may cache results.
+- **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A test may mock `Client.prototype.query` and give one object for every statement. The results of `pg`'s native client have no such method either.
+- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it. Tracing tools replace `Client.prototype.query` and read the rows at once, which works. Code there that keeps a result and reads it later, or gives it again, gets the error and not an empty list.
 
 ### Liveness check of a pooled connection
 

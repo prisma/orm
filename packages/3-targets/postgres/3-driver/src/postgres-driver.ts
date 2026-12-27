@@ -44,6 +44,7 @@ import {
   markClientAbandoned,
   watchClientLoss,
 } from './pg-client-state';
+import { takeRows } from './pg-result-rows';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -365,7 +366,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
-        takeRows(result);
+        takeRows(client, result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -604,12 +605,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       assertClientUsable(client);
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
-      if (result.rows === takenRows) {
-        throw new InvariantError(
-          'The pg client answered with a result object that it had given before, and the driver took the rows out of it then. Code that wraps `client.query` and gives a result more than once has to give a copy, such as `{ ...result }`, made before the driver gets the result.',
-        );
-      }
-      return { fields: result.fields, rows: takeRows(result) };
+      return { fields: result.fields, rows: takeRows(client, result) };
     } finally {
       releaseLock();
     }
@@ -1221,18 +1217,6 @@ export function createBoundDriverFromBinding(
 }
 
 type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
-
-const takenRows: PgQueryResult['rows'] = [];
-Object.freeze(takenRows);
-
-/**
- * Takes the rows out of a result that pg made. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md. A stand-in for a client may give one object for every statement, so any other result keeps its rows. The client can come from another copy of pg, so a method of pg's `Result` tells them apart and not `instanceof`.
- */
-function takeRows(result: PgQueryResult): PgQueryResult['rows'] {
-  const { rows } = result;
-  if ('addRow' in result && rows.length > 0) Reflect.set(result, 'rows', takenRows);
-  return rows;
-}
 
 /** The values of a result that was asked for in array mode. A client that ignores the mode, as some stand-ins for pg do, answers with records, which become lists here. */
 function valuesOf({ fields, rows }: PgAnswer): SqlQueryResult {

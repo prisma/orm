@@ -2,32 +2,21 @@
 changes:
   - id: rows-taken-from-pg-result
     summary: |
-      On PostgreSQL and Supabase, Prisma takes the rows out of the result object of `pg` once it has read them. Code of yours that wraps `query` of a `pg` client, keeps the result object and reads its rows later finds none.
+      On PostgreSQL and Supabase, Prisma takes the rows out of a result of `pg` once it has read them. Code of yours that replaces `Client.prototype.query` of `pg`, and reads the rows of a result after it has returned it or returns a result twice, now gets the error `DRIVER.RESULT_ROWS_TAKEN`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "[cC]lient(?:\\.prototype)?\\.query\\s*=(?![=>])"
-        - "spyOn\\([^)]*['\"]query['\"]"
-        - "(?<![\\s\\S])(?=[\\s\\S]*['\"]pg(?:-pool)?['\"])[\\s\\S]*(?:\\.query\\s*=(?![=>])|\\bquery\\s*:\\s*(?:async\\b|function\\b|\\(|\\w+\\s*=>))"
+        - "\\bClient\\.prototype\\.query\\s*=(?![=>])"
+        - "\\bClient\\.prototype\\s*,\\s*(?:['\"]query['\"]|\\{[^}]*\\bquery\\b)"
 ---
 
 ## `rows-taken-from-pg-result`
 
-This applies only to code that puts itself around `query` of a `pg` client that Prisma uses, for example to log, count or cache statements. Applications that only run queries need no change. Neither do tracing tools that read a result when the query ends, nor tests with a stand-in for a `pg` client that makes its own results.
+This applies only to code that replaces the `query` method of `pg`'s `Client` class for all clients, `Client.prototype.query`. Nothing changes for code that sets `query` on a client (`client.query = …`), for a subclass of `Client`, or for tests with a stand-in for a client. Tracing tools replace the method too, but they read a result when the query ends, which works as before.
 
-When a query has finished, Prisma puts an empty array in the place of `result.rows`, so that the rows don't stay in memory. The array that held the rows is not changed. So this still works:
+Prisma now takes the rows out of a result when it has read them, so that they don't stay in memory. The array that held the rows is not changed. Reading `result.rows` afterwards throws an error with the code `DRIVER.RESULT_ROWS_TAKEN`. Change code that does one of these:
 
-```ts
-client.query = async (...args) => {
-  const result = await query(...args);
-  log(result.rows.length); // read at once
-  return result;
-};
-```
-
-Change code that does one of these:
-
-- **It keeps the result object and reads its rows later**, such as in a timer, at the end of a request, or from the results that a spy recorded in a test. Keep the array instead:
+- **It reads the rows of a result after it has returned it,** such as in a timer, or from the results that a spy recorded in a test. Keep the array instead:
 
 ```ts
 // Before
@@ -36,17 +25,15 @@ results.push(result);
 results.push({ rowCount: result.rowCount, rows: result.rows });
 ```
 
-- **It answers a statement with a result object that it has given before**, such as a cache of results. Prisma now refuses that with the error "The pg client answered with a result object that it had given before". Store and give a copy, which Prisma leaves as it is:
+- **It returns a result that it has returned before,** such as from a cache. Store a copy, and make it before you return the result. Prisma leaves the copy as it is, so you can return it as often as you like:
 
 ```ts
 // Before
 cache.set(key, result);
-return cache.get(key);
 // After
 cache.set(key, { ...result });
-return cache.get(key);
 ```
 
-  If the cache holds the promise of a result, store the promise of a copy: `query(config).then((result) => ({ ...result }))`.
+  If the cache holds the promise of a result, store and return the promise of a copy: `query(config).then((result) => ({ ...result }))`.
 
-To cache or measure queries outside `pg`, use Prisma's middleware, which is not affected.
+Or replace `query` on each client, in the `connect` event of your pool. Prisma then leaves the rows in the results.
