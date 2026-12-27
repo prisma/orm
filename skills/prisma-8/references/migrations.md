@@ -419,7 +419,7 @@ Keep the class and the contract imports of the rendered file; the example is a f
 - **Write an id as `new ObjectId(id)`, not as text.** In a migration the builder sends a value as you wrote it, and MongoDB does not take a string for an ObjectId. With `f.customerId.eq('64b0…')` the check finds no document, so `db migrate` skips the transform and reports success. The same holds for a date and for a `Decimal128`.
 - **The builder names fields as the documents store them:** `f._id` for `id ObjectId @id @map("_id")`.
 - **`match()` takes a callback, not an object.** `.match({ state: 'open' })` is refused when `migration.ts` runs, and the message shows the callback to write.
-- **To insert a document, use `upsertOne`, and turn the check round** with `expect: 'notExists'`, because the work is a document that is missing. The check looks for that document, and the transform is skipped when it is there. With the default, `expect: 'exists'`, the transform would be skipped exactly when the document is missing, and `db migrate` would report success:
+- **To insert a document, use `upsertOne`, and turn the check round** with `expect: 'notExists'`, because the work is a document that is missing. The check looks for that document, and the transform is skipped when it is there. With the default, `expect: 'exists'`, the transform would be skipped exactly when the document is missing. Running `migration.ts` refuses that for a check like this one, which only matches, by the filter of the upsert. With another check, `db migrate` can skip the transform and report success:
 
   ```typescript
   const depot = query.from('locations').match((f) => f._id.eq(new ObjectId('64b000000000000000000002')));
