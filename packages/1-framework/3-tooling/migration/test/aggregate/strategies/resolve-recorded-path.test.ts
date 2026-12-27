@@ -111,7 +111,7 @@ describe('resolveRecordedPath', () => {
           if (operations === second.ops) {
             throw structuredError('MIGRATION.INVALID_OPERATION_ENTRY', 'malformed', {
               why: 'Operation 0 is not in a format this release of Prisma reads: zzz must be removed.',
-              fix: 'restore it',
+              nextActions: [{ kind: 'user-choice', label: 'restore it' }],
               meta: { index: 0 },
             });
           }
@@ -122,7 +122,7 @@ describe('resolveRecordedPath', () => {
       expect.objectContaining({
         code: 'MIGRATION.INVALID_OPERATION_ENTRY',
         why: 'In migration "20260102T0000_next" of space "cipherstash": Operation 0 is not in a format this release of Prisma reads: zzz must be removed.',
-        fix: 'restore it',
+        nextActions: [{ kind: 'user-choice', label: 'restore it' }],
         meta: { index: 0, dirName: '20260102T0000_next', spaceId: 'cipherstash' },
       }),
     );

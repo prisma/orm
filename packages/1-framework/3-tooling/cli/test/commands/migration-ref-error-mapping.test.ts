@@ -52,7 +52,13 @@ describe('migration-ref MigrationToolsError envelope passthrough', () => {
       expect(envelope.meta).toHaveProperty('filePath');
       expect(envelope.summary).toContain('does-not-exist');
       expect(envelope.why).toContain('does-not-exist');
-      expect(envelope.fix).toBeTypeOf('string');
+      expect(envelope.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label: 'List the available refs',
+          command: '{bin} migration ref list',
+        },
+      ]);
     },
     timeouts.typeScriptCompilation,
   );

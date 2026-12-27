@@ -21,7 +21,7 @@ import type { UnsatisfiedInvariants } from './migration-graph';
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
 /**
- * Build the canonical "re-emit this package" remediation hint.
+ * The actions that re-emit a migration package, or do `alternative` instead.
  *
  * Every on-disk migration package ships its own `migration.ts` author-time
  * file. Running it regenerates `migration.json` and `ops.json` with the
@@ -30,10 +30,19 @@ const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
  * Pointing users at `migration plan` would emit a *new* package rather than
  * heal the broken one.
  */
-function reemitHint(dir: string, fallback?: string): string {
-  const relativeDir = relative(process.cwd(), dir);
-  const reemit = `Re-emit the package by running \`node "${relativeDir}/migration.ts"\`, adding the \`--config <path>\` you gave this command, if any`;
-  return fallback ? `${reemit}, ${fallback}` : `${reemit}.`;
+function reemitActions(dir: string, alternative: string): readonly NextAction[] {
+  return [
+    reemitAction(dir, 'Re-emit the package'),
+    { kind: 'user-choice', label: `Or ${alternative}` },
+  ];
+}
+
+function reemitAction(dir: string, label: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${label}, adding the \`--config <path>\` you gave this command, if any`,
+    command: `node "${relative(process.cwd(), dir)}/migration.ts"`,
+  };
 }
 
 /** What to do about a migration tools error: next actions, or prose while not every error is converted. */
@@ -88,7 +97,12 @@ export class MigrationToolsError extends CliStructuredError {
 export function errorDirectoryExists(dir: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.DIR_EXISTS', 'Migration directory already exists', {
     why: `The directory "${dir}" already exists. Each migration must have a unique directory.`,
-    fix: 'Use --name to pick a different name, or delete the existing directory and re-run.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Use --name to pick a different name, or delete the existing directory and re-run.',
+      },
+    ],
     meta: { dir },
   });
 }
@@ -99,7 +113,12 @@ export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsErro
     `No shebang for the runtime "${runtime}"`,
     {
       why: `A migration file can start with a shebang for node or bun, and "${runtime}" is none of them.`,
-      fix: 'Pass "node" or "bun", or the runtime detectScaffoldRuntime() returns.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Pass "node" or "bun", or the runtime detectScaffoldRuntime() returns.',
+        },
+      ],
       meta: { runtime },
     },
   );
@@ -108,9 +127,9 @@ export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsErro
 export function errorMissingFile(file: string, dir: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.FILE_MISSING', `Missing ${file}`, {
     why: `Expected "${file}" in "${dir}" but the file does not exist.`,
-    fix: reemitHint(
+    nextActions: reemitActions(
       dir,
-      'or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+      'delete the directory if the migration is unwanted and the source TypeScript is gone.',
     ),
     meta: { file, dir },
   });
@@ -119,7 +138,7 @@ export function errorMissingFile(file: string, dir: string): MigrationToolsError
 export function errorInvalidJson(filePath: string, parseError: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_JSON', 'Invalid JSON in migration file', {
     why: `Failed to parse "${filePath}": ${parseError}`,
-    fix: reemitHint(dirname(filePath), 'or restore the directory from version control.'),
+    nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
     meta: { filePath, parseError },
   });
 }
@@ -127,7 +146,7 @@ export function errorInvalidJson(filePath: string, parseError: string): Migratio
 export function errorInvalidManifest(filePath: string, reason: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_MANIFEST', 'Invalid migration manifest', {
     why: `Migration manifest at "${filePath}" is invalid: ${reason}`,
-    fix: reemitHint(dirname(filePath), 'or restore the directory from version control.'),
+    nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
     meta: { filePath, reason },
   });
 }
@@ -138,7 +157,13 @@ export function errorDescribeMissingEndContract(): MigrationToolsError {
     'Migration.describe(): provide endContractJson or override describe() — a migration needs a destination contract hash.',
     {
       why: 'Migration.describe() was called on a migration that carries no endContractJson and does not override describe(), so no destination contract hash can be derived.',
-      fix: 'Set endContractJson on the migration, or override describe() to return the { from, to } metadata explicitly.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Set endContractJson on the migration, or override describe() to return the { from, to } metadata explicitly.',
+        },
+      ],
       meta: { reason: 'missing-end-contract' },
     },
   );
@@ -150,7 +175,13 @@ export function errorDescribeInvalidMetadata(summary: string): MigrationToolsErr
     `describe() returned invalid metadata: ${summary}`,
     {
       why: `The migration's describe() returned metadata that failed schema validation: ${summary}.`,
-      fix: 'Ensure describe() returns { from: string | null, to: string } with valid contract hashes.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Ensure describe() returns { from: string | null, to: string } with valid contract hashes.',
+        },
+      ],
       meta: { reason: 'invalid-metadata', summary },
     },
   );
@@ -159,7 +190,12 @@ export function errorDescribeInvalidMetadata(summary: string): MigrationToolsErr
 export function errorOperationsNotArray(): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.PLAN_NOT_ARRAY', 'operations must be an array', {
     why: "The migration instance's `operations` getter returned a non-array value.",
-    fix: 'Ensure the `operations` getter returns an array of migration operations.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Ensure the `operations` getter returns an array of migration operations.',
+      },
+    ],
     meta: {},
   });
 }
@@ -170,7 +206,19 @@ export function errorSpaceHeadRefMissing(spaceId: string): MigrationToolsError {
     `Contract space "${spaceId}" has no head ref; its contract cannot be resolved from the snapshot store without one.`,
     {
       why: `Contract space "${spaceId}" declares no refs/head.json, so there is no hash to resolve its contract against the snapshot store.`,
-      fix: "In an application, run `prisma contract emit` without `--output-path`, which writes each installed extension's refs/head.json again. In an extension package, re-run its contract-space build. Or restore refs/head.json from version control.",
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "In an application, run this command without `--output-path`, which writes each installed extension's refs/head.json again",
+          command: '{bin} contract emit',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'In an extension package, re-run its contract-space build. Or restore refs/head.json from version control.',
+        },
+      ],
       meta: { spaceId },
     },
   );
@@ -182,7 +230,13 @@ export function errorInvalidOperationEntry(index: number, reason: string): Migra
     'Migration operation entry is malformed',
     {
       why: `Operation at index ${index} returned by the migration class failed schema validation: ${reason}.`,
-      fix: "Update the migration class so each entry of `operations` carries `id` (string), `label` (string), and `operationClass` (one of 'additive' | 'widening' | 'destructive' | 'data').",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Update the migration class so each entry of `operations` carries `id` (string), `label` (string), and `operationClass` (one of 'additive' | 'widening' | 'destructive' | 'data').",
+        },
+      ],
       meta: { index, reason },
     },
   );
@@ -191,7 +245,12 @@ export function errorInvalidOperationEntry(index: number, reason: string): Migra
 export function errorInvalidSlug(slug: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_NAME', 'Invalid migration name', {
     why: `The slug "${slug}" contains no valid characters after sanitization (only a-z, 0-9 are kept).`,
-    fix: 'Provide a name with at least one alphanumeric character, e.g. --name add_users.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Provide a name with at least one alphanumeric character, e.g. --name add_users.',
+      },
+    ],
     meta: { slug },
   });
 }
@@ -199,7 +258,13 @@ export function errorInvalidSlug(slug: string): MigrationToolsError {
 export function errorInvalidDestName(destName: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_DEST_NAME', 'Invalid copy destination name', {
     why: `The destination name "${destName}" must be a single path segment (no ".." or directory separators).`,
-    fix: 'Use a simple file name such as "contract.json" for each destination in the copy list.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Use a simple file name such as "contract.json" for each destination in the copy list.',
+      },
+    ],
     meta: { destName },
   });
 }
@@ -210,7 +275,13 @@ export function errorInvalidSpaceId(spaceId: string): MigrationToolsError {
     'Invalid contract space identifier',
     {
       why: `The space id "${spaceId}" does not match the required pattern /^[a-z][a-z0-9_-]{0,63}$/. Space ids are used as filesystem directory names under \`migrations/\`, so the pattern is conservative on purpose.`,
-      fix: 'Pick a lowercase identifier that begins with a letter and contains only lowercase letters, digits, hyphens, or underscores; max 64 characters total.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pick a lowercase identifier that begins with a letter and contains only lowercase letters, digits, hyphens, or underscores; max 64 characters total.',
+        },
+      ],
       meta: { spaceId },
     },
   );
@@ -227,19 +298,22 @@ export function errorDescriptorHeadHashMismatch(args: {
     "Extension descriptor's headRef.hash does not match its contractJson",
     {
       why: `The extension "${extensionId}" names its contract by the hash ${headRefHash}, but this release of Prisma computes ${recomputedHash} for it. The extension was most likely built for an earlier release of Prisma 8, whose hash rules differ; otherwise its contract changed without its build running again.`,
-      fix: `In an application, upgrade "${extensionId}" to its version for this release of Prisma, as the app upgrade instructions say (${APP_UPGRADE_GUIDES_URL}); if there is none, ask its author to publish one. Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (${EXTENSION_UPGRADE_GUIDES_URL}), or, if it was built for this release, runs its build again, and publishes a new version.`,
       nextActions: [
         {
           kind: 'open-url',
-          label:
-            'In an application, upgrade the extension to its version for this release, as the app upgrade instructions say',
+          label: `In an application, upgrade "${extensionId}" to its version for this release of Prisma, as the app upgrade instructions say; if there is none, ask its author to publish one`,
           url: APP_UPGRADE_GUIDES_URL,
         },
         {
           kind: 'open-url',
           label:
-            "If you are the extension's author, follow the extension upgrade instructions, which rewrite every contract hash, and publish a new version",
+            "If you are the extension's author, follow the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash, and publish a new version",
           url: EXTENSION_UPGRADE_GUIDES_URL,
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or, if you are the extension's author and it was built for this release, run its build again and publish a new version",
         },
       ],
       meta: { extensionId, recomputedHash, headRefHash },
@@ -252,19 +326,31 @@ function unreachableAdvice(
   recorded: string,
   headRefHash: string,
   prismaRecords: boolean,
-): { readonly why: string; readonly fix: string } {
+): { readonly why: string; readonly nextActions: readonly NextAction[] } {
   const theyRecord = prismaRecords ? 'They also record' : 'The row also records';
   const theirLedger = prismaRecords ? 'Their ledger' : "The space's ledger";
   switch (reason) {
     case 'laterMajor':
       return {
         why: `${recorded} ${theyRecord} an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
-        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+          },
+        ],
       };
     case 'unknownContract':
       return {
         why: `${recorded} ${theirLedger} never recorded ${headRefHash}, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
-        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+          },
+        ],
       };
     default:
       throw new InvariantError(`An installed space is unreachable for the reason "${reason}".`);
@@ -283,11 +369,15 @@ export function errorInstalledSpaceUnreachable(args: {
     ? 'The records Prisma keeps for itself in this database are'
     : `The database records contract space "${spaceId}"`;
   const recorded = `${records} at contract ${signatureHash}, which the installed Prisma packages never reach: their newest is ${headRefHash}.`;
-  const { why, fix } = unreachableAdvice(reason, recorded, headRefHash, prismaRecords);
+  const { why, nextActions } = unreachableAdvice(reason, recorded, headRefHash, prismaRecords);
   return new MigrationToolsError(
     'MIGRATION.INSTALLED_SPACE_UNREACHABLE',
     `${prismaRecords ? 'The records Prisma keeps for itself in this database are' : `The database's contract space "${spaceId}" is`} at a contract the installed Prisma does not know`,
-    { why, fix, meta: { spaceId, signature: { storageHash: signatureHash }, headRefHash, reason } },
+    {
+      why,
+      nextActions,
+      meta: { spaceId, signature: { storageHash: signatureHash }, headRefHash, reason },
+    },
   );
 }
 
@@ -297,7 +387,13 @@ export function errorDuplicateSpaceId(spaceId: string): MigrationToolsError {
     'Duplicate contract space identifier',
     {
       why: `The space id "${spaceId}" appears more than once in the per-space planner input. Each space id must be unique across the inputs (the per-space planner emits one output entry per id).`,
-      fix: 'Deduplicate the inputs before passing them to `planAllSpaces` — typically by checking your `extensions` declaration for repeated entries.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Deduplicate the inputs before passing them to `planAllSpaces` — typically by checking your `extensions` declaration for repeated entries.',
+        },
+      ],
       meta: { spaceId },
     },
   );
@@ -310,10 +406,14 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
     'Migration without data-transform operations has same source and target',
     {
       why: `Migration "${dirName}" has from === to === "${hash}" and declares no data-transform operations. Self-edges are only allowed when the migration runs at least one dataTransform — otherwise the migration is a no-op.`,
-      fix: reemitHint(
-        dir,
-        'and either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
-      ),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Either change the contract so from ≠ to, add a dataTransform op, or delete the directory if the migration is unwanted.',
+        },
+        reemitAction(dir, 'Then re-emit the package'),
+      ],
       meta: { dirName, storageHash: hash },
     },
   );
@@ -322,7 +422,13 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
 export function errorInvalidRefs(refsPath: string, reason: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REFS', 'Invalid refs.json', {
     why: `refs.json at "${refsPath}" is invalid: ${reason}`,
-    fix: 'Ensure refs.json is a flat object mapping valid ref names to contract hash strings.',
+    nextActions: [
+      {
+        kind: 'edit-file',
+        label:
+          'Ensure refs.json is a flat object mapping valid ref names to contract hash strings.',
+      },
+    ],
     meta: { path: refsPath, reason },
   });
 }
@@ -346,7 +452,7 @@ const DATA_PROTECTION_VALUES: Readonly<Record<DataProtectionKey, readonly string
 };
 
 /** How to correct each top-level key of a ref's `policies`, given its key path as printed. */
-const POLICY_KEY_FIXES: Readonly<Record<DatabasePoliciesKey, (key: string) => string>> = {
+const POLICY_KEY_CORRECTIONS: Readonly<Record<DatabasePoliciesKey, (key: string) => string>> = {
   change: (key) =>
     `Set ${key} to a non-empty list whose items are ${alternatives(CHANGE_STRATEGIES)}.`,
   dataProtection: (key) =>
@@ -358,7 +464,7 @@ function isOneOf<T extends string>(values: readonly T[], value: string | undefin
 }
 
 /** How to correct one invalid key of a ref's `policies`: its allowed values, or its removal when the key is not one a declaration has. */
-function policyIssueFix({ path }: DeclaredDatabasePoliciesIssue): string {
+function policyIssueCorrection({ path }: DeclaredDatabasePoliciesIssue): string {
   if (path === '') {
     return `Set policies to an object with ${alternatives(DATABASE_POLICIES_KEYS, 'and')}, each optional.`;
   }
@@ -366,7 +472,7 @@ function policyIssueFix({ path }: DeclaredDatabasePoliciesIssue): string {
   const [first, second, ...rest] = path.split('.');
   if (/^change\[\d+\]$/.test(path)) return `Set ${key} to ${alternatives(CHANGE_STRATEGIES)}.`;
   if (second === undefined && isOneOf(DATABASE_POLICIES_KEYS, first)) {
-    return POLICY_KEY_FIXES[first](key);
+    return POLICY_KEY_CORRECTIONS[first](key);
   }
   if (first === 'dataProtection' && rest.length === 0 && isOneOf(DATA_PROTECTION_KEYS, second)) {
     return `Set ${key} to ${alternatives(DATA_PROTECTION_VALUES[second])}.`;
@@ -374,7 +480,7 @@ function policyIssueFix({ path }: DeclaredDatabasePoliciesIssue): string {
   return `Remove ${key}.`;
 }
 
-/** `MIGRATION.INVALID_REF_FILE`; `policyIssues` are the invalid keys of the ref's `policies`, which the fix names. */
+/** `MIGRATION.INVALID_REF_FILE`; `policyIssues` are the invalid keys of the ref's `policies`, which the advice names. */
 export function errorInvalidRefFile(
   filePath: string,
   reason: string,
@@ -382,7 +488,15 @@ export function errorInvalidRefFile(
 ): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_FILE', 'Invalid ref file', {
     why: `Ref file at "${filePath}" is invalid: ${reason}`,
-    fix: policyIssues.length === 0 ? REF_FILE_SHAPE : policyIssues.map(policyIssueFix).join(' '),
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          policyIssues.length === 0
+            ? REF_FILE_SHAPE
+            : policyIssues.map(policyIssueCorrection).join(' '),
+      },
+    ],
     meta: { path: filePath, reason },
   });
 }
@@ -390,7 +504,12 @@ export function errorInvalidRefFile(
 export function errorInvalidRefName(refName: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_NAME', 'Invalid ref name', {
     why: `Ref name "${refName}" is invalid. Names must be lowercase alphanumeric with hyphens or forward slashes (no "." or ".." segments).`,
-    fix: `Use a valid ref name (e.g., "staging", "envs/production").`,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Use a valid ref name (e.g., "staging", "envs/production").',
+      },
+    ],
     meta: { ref: { name: refName } },
   });
 }
@@ -398,7 +517,6 @@ export function errorInvalidRefName(refName: string): MigrationToolsError {
 export function errorInvalidRefValue(value: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_REF_VALUE', 'Invalid ref value', {
     why: `Ref value "${value}" is not a valid contract hash. Values must be a 64-character hex digest or "empty".`,
-    fix: 'Use a valid storage hash from `{bin} contract emit` output or an existing migration.',
     nextActions: [
       {
         kind: 'run-command',
@@ -407,7 +525,7 @@ export function errorInvalidRefValue(value: string): MigrationToolsError {
       },
       {
         kind: 'run-command',
-        label: 'List existing migrations to reuse one of their hashes',
+        label: 'Or list existing migrations to reuse one of their hashes',
         command: '{bin} migration list',
       },
     ],
@@ -421,7 +539,13 @@ export function errorDuplicateMigrationHash(migrationHash: string): MigrationToo
     'Duplicate migrationHash in migration graph',
     {
       why: `Multiple migrations share migrationHash "${migrationHash}". Each migration must have a unique content-addressed identity.`,
-      fix: 'Regenerate one of the conflicting migrations so each migrationHash is unique, then re-run migration commands.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Regenerate one of the conflicting migrations so each migrationHash is unique, then re-run migration commands.',
+        },
+      ],
       meta: { migrationHash },
     },
   );
@@ -430,7 +554,13 @@ export function errorDuplicateMigrationHash(migrationHash: string): MigrationToo
 export function errorInvalidInvariantId(invariantId: string): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_INVARIANT_ID', 'Invalid invariantId', {
     why: `invariantId ${JSON.stringify(invariantId)} is invalid. Ids must be non-empty and contain no whitespace or control characters (including Unicode whitespace like NBSP); other content (kebab-case, camelCase, namespaced, Unicode letters) is allowed.`,
-    fix: 'Pick an invariantId without spaces, tabs, newlines, or control characters — e.g. "backfill-user-phone", "users/backfill-phone", or "BackfillUserPhone".',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Pick an invariantId without spaces, tabs, newlines, or control characters — e.g. "backfill-user-phone", "users/backfill-phone", or "BackfillUserPhone".',
+      },
+    ],
     meta: { invariantId },
   });
 }
@@ -441,7 +571,13 @@ export function errorDuplicateInvariantInEdge(invariantId: string): MigrationToo
     'Duplicate invariantId on a single migration',
     {
       why: `invariantId "${invariantId}" is declared by more than one dataTransform on the same migration. The contract signature stores invariants as a set and the routing layer treats them as edge-level, so two ops cannot share a routing identity.`,
-      fix: 'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Rename one of the conflicting dataTransform invariantIds, or drop invariantId on the op that does not need to be routing-visible.',
+        },
+      ],
       meta: { invariantId },
     },
   );
@@ -470,7 +606,7 @@ export function errorProvidedInvariantsMismatch(
     'providedInvariants on migration.json disagrees with ops.json',
     {
       why,
-      fix: reemitHint(dirname(filePath), 'or restore the directory from version control.'),
+      nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
       meta: { filePath, stored, derived, difference: { missing, extra } },
     },
   );
@@ -645,8 +781,13 @@ interface UnknownInvariantArgs {
 }
 
 /** A deploy to the ref ends at the ref's contract, so a migration that provides an id for it starts and ends there; `migration new` ends at the emitted contract. */
-function newMigrationAtRefContract(refName: string): string {
-  return `provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from ${refName} --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node`;
+function newMigrationAtRefContract(refName: string): NextAction {
+  return {
+    kind: 'run-command',
+    label:
+      "Or, if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run this command, add a dataTransform with the id to the migration.ts it writes, and run that file with node",
+    command: `{bin} migration new --from ${refName} --name <name>`,
+  };
 }
 
 function unknownInvariantParts({ refName, unknown, declared }: UnknownInvariantArgs) {
@@ -669,7 +810,24 @@ export function errorUnknownInvariant(args: UnknownInvariantArgs): MigrationTool
     'Ref requires invariants no migration provides',
     {
       why: `Ref "${args.refName}" requires invariants no migration provides: ${quotedList(args.unknown)}. ${provided}`,
-      fix: `If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}. If an id is misspelt, replace it: {bin} migration ref invariant delete ${args.refName} <misspelt-id>, then {bin} migration ref invariant add ${args.refName} <id>.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it',
+        },
+        newMigrationAtRefContract(args.refName),
+        {
+          kind: 'run-command',
+          label: 'If an id is misspelt, replace it: first delete the misspelt id',
+          command: `{bin} migration ref invariant delete ${args.refName} <misspelt-id>`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Then, if an id is misspelt, add the id that replaces it',
+          command: `{bin} migration ref invariant add ${args.refName} <id>`,
+        },
+      ],
       meta,
     },
   );
@@ -688,7 +846,24 @@ export function errorUnknownInvariantToAdd(
     one ? 'No migration provides this invariant' : 'No migration provides these invariants',
     {
       why: `No migration provides ${quotedList(args.unknown)}, so the ref cannot require ${one ? 'it' : 'them'}. ${provided}`,
-      fix: `If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run ${args.addCommand} again; if a database has applied that migration, ${newMigrationAtRefContract(args.refName)}, then run ${args.addCommand} again. If an id is misspelt, name the id a migration provides.`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run this command again',
+          command: args.addCommand,
+        },
+        newMigrationAtRefContract(args.refName),
+        {
+          kind: 'run-command',
+          label: 'Then, if a database has applied that migration, run this command again',
+          command: args.addCommand,
+        },
+        {
+          kind: 'user-choice',
+          label: 'If an id is misspelt, name the id a migration provides.',
+        },
+      ],
       meta,
     },
   );
@@ -705,7 +880,7 @@ export function errorMigrationHashMismatch(
   const relativeDir = relative(process.cwd(), dir);
   return new MigrationToolsError('MIGRATION.HASH_MISMATCH', 'Migration package is corrupt', {
     why: `Stored migrationHash "${storedHash}" does not match the recomputed hash "${computedHash}" for "${relativeDir}". The migration.json or ops.json has been edited or partially written since emit.`,
-    fix: reemitHint(dir, 'or restore the directory from version control.'),
+    nextActions: reemitActions(dir, 'restore the directory from version control.'),
     meta: { dir, storedHash, computedHash },
   });
 }
@@ -722,7 +897,6 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
     `Ref "${refName}" is not resolvable`,
     {
       why: `Ref "${refName}" has no pointer file, and the hash being resolved is not a node in the migration graph either — there is nothing to materialize a contract from.`,
-      fix: `Create the ref with "{bin} migration ref set ${refName} <hash>" (or advance it via "{bin} db update --advance-ref ${refName}"), or pass a hash that is a node in the migration graph.`,
       nextActions: [
         {
           kind: 'run-command',
@@ -731,12 +905,12 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
         },
         {
           kind: 'run-command',
-          label: `Advance the ref "${refName}" as part of an update`,
+          label: `Or advance the ref "${refName}" as part of an update`,
           command: `{bin} db update --advance-ref ${refName}`,
         },
         {
           kind: 'user-choice',
-          label: 'Pass a hash that is already a node in the migration graph',
+          label: 'Or pass a hash that is already a node in the migration graph',
         },
       ],
       meta: { ref: { name: refName } },
@@ -753,7 +927,17 @@ export function errorBundleNotFoundForGraphNode(
     : `No migration bundle found for graph node ${hash}`;
   return new MigrationToolsError('MIGRATION.BUNDLE_NOT_FOUND_FOR_GRAPH_NODE', summary, {
     why: `The hash ${hash} is a graph node but no on-disk migration package has a destination (\`to\`) hash matching it.`,
-    fix: 'Provide a ref or hash that corresponds to an existing migration package, or run `{bin} migration list` to see available migrations.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Provide a ref or hash that corresponds to an existing migration package',
+      },
+      {
+        kind: 'run-command',
+        label: 'Or see available migrations',
+        command: '{bin} migration list',
+      },
+    ],
     meta: { storageHash: hash, ...(explicitLabel ? { ref: { name: explicitLabel } } : {}) },
   });
 }
@@ -771,7 +955,7 @@ export function errorContractDeserializationFailed(
     'Contract failed to deserialize',
     {
       why: `Contract at "${filePath}" failed to deserialize: ${message}`,
-      fix: reemitHint(dirname(filePath), 'or restore the directory from version control.'),
+      nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
       meta: { ...refusalMetaOf(options?.cause), filePath, message },
       ...ifDefined('cause', options?.cause),
     },
@@ -792,7 +976,6 @@ export function errorHashNotInGraph(hash: string, graph: MigrationGraph): Migrat
     `Hash "${hash}" is not a node in the migration graph`,
     {
       why: `The migration graph contains nodes ${reachableList}; "${hash}" isn't one of them.`,
-      fix: `Pass a hash that's the from-or-to of an on-disk migration bundle, use --from with a graph-node hash, or plan a migration that ends at it to introduce it.`,
       nextActions: [
         {
           kind: 'user-choice',
@@ -819,21 +1002,27 @@ export function errorContractSnapshotMissing(
     'Contract snapshot is missing',
     {
       why: `Expected a contract snapshot for ${storageHash} at "${expectedPath}" but the file does not exist.`,
-      fix: `Re-emit the contract snapshot, or restore migrations/snapshots/ from version control. For an app-space migration planned to the emitted contract, emit that contract again and re-run the \`migration plan\` that wrote the migration ending at ${storageHash}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it. For an extension's snapshot in an application, run \`prisma contract emit\` without \`--output-path\`, which writes the head snapshot of each installed extension again; a snapshot of an earlier version of the extension can only be restored from version control. In an extension package, re-run its contract-space build.`,
       nextActions: [
         {
-          kind: 'user-choice',
+          kind: 'run-command',
+          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again and re-run the \`migration plan\` that wrote the migration ending at ${storageHash}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
+          command: '{bin} migration plan --from <contract>',
+        },
+        {
+          kind: 'run-command',
           label:
-            'For an app-space migration planned to the emitted contract, emit that contract again and re-run the migration plan that wrote the migration ending at that contract, with its --from and no --to, to re-emit the snapshot. Then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with --to reads the snapshot, so it cannot re-emit it',
+            "For an extension's snapshot in an application, run this command without `--output-path`, which writes the head snapshot of each installed extension again",
+          command: '{bin} contract emit',
         },
         {
           kind: 'user-choice',
           label:
-            "For an extension's snapshot in an application, run prisma contract emit without --output-path, which writes the head snapshot of each installed extension again. In an extension package, re-run its contract-space build instead",
+            "For an extension's snapshot in an extension package, re-run its contract-space build",
         },
         {
           kind: 'user-choice',
-          label: 'Restore migrations/snapshots/ from version control',
+          label:
+            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of the extension can only be restored from version control',
         },
       ],
       meta: { storageHash, expectedPath },
@@ -854,7 +1043,17 @@ export function errorContractSnapshotReplaceFailed(args: {
     'Contract snapshot could not be replaced',
     {
       why: `Replacing the contract snapshot for ${args.storageHash} at "${args.dir}" failed (${reason}), and the snapshot it was replacing could not be moved back. It is at "${args.previousDir}".`,
-      fix: `Run \`{bin} contract emit\` again, which writes the snapshot, then delete "${args.previousDir}". Or move "${args.previousDir}" back to "${args.dir}".`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: `Write the snapshot again, then delete "${args.previousDir}"`,
+          command: '{bin} contract emit',
+        },
+        {
+          kind: 'user-choice',
+          label: `Or move "${args.previousDir}" back to "${args.dir}".`,
+        },
+      ],
       meta: { storageHash: args.storageHash, dir: args.dir, previousDir: args.previousDir },
       cause: args.cause,
     },
@@ -871,14 +1070,38 @@ export function errorContractSnapshotHashMismatch(
     'Contract snapshot hash mismatch',
     {
       why: `The contract JSON's inner storage.storageHash ("${actualHash}") does not match the requested storage hash ("${storageHash}") for snapshot directory "${dir}".`,
-      fix: 'Pass a contractJson whose storage.storageHash equals the storageHash argument passed to writeContractSnapshot — the two must agree by construction.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a contractJson whose storage.storageHash equals the storageHash argument passed to writeContractSnapshot — the two must agree by construction.',
+        },
+      ],
       meta: { storageHash, actualHash, dir },
     },
   );
 }
 
-const SNAPSHOT_REWRITE_RECIPE =
-  'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
+const REWRITE_SNAPSHOT_ACTIONS: readonly NextAction[] = [
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this first applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot from it',
+    command: '{bin} db migrate --advance-ref db',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this first checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot from it',
+    command: '{bin} db sign',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the head snapshot of an extension, delete its folder and write it again; this also emits contract.json from the contract source',
+    command: '{bin} contract emit',
+  },
+];
 
 export function errorContractSnapshotContentMismatch(args: {
   readonly storageHash: string;
@@ -890,17 +1113,16 @@ export function errorContractSnapshotContentMismatch(args: {
     'MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH',
     'Contract snapshot content does not match its hash',
     {
-      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
-      fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${SNAPSHOT_REWRITE_RECIPE}`,
+      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written. A command writes a snapshot only where none exists.`,
       nextActions: [
         {
           kind: 'open-url',
           label:
-            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash',
           url: APP_UPGRADE_GUIDES_URL,
         },
         { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
-        { kind: 'user-choice', label: SNAPSHOT_REWRITE_RECIPE },
+        ...REWRITE_SNAPSHOT_ACTIONS,
       ],
       meta: { storageHash, computedHash, jsonPath },
     },
@@ -917,7 +1139,12 @@ export function errorMigrationContractViewMissing(
     `${className}.${accessor} requires ${jsonField}`,
     {
       why: `${className}.${accessor} was read, but this instance has no ${jsonField} to build the view from.`,
-      fix: `Set ${jsonField} to the migration's committed contract JSON, or avoid reading ${accessor} on a migration that overrides describe() and carries no contract.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Set ${jsonField} to the migration's committed contract JSON, or avoid reading ${accessor} on a migration that overrides describe() and carries no contract.`,
+        },
+      ],
       meta: { className, accessor, jsonField },
     },
   );

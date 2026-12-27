@@ -19,7 +19,7 @@ function expectMigrationError(error: unknown, code: string) {
   expect(mte.code).toBe(code);
   expect(mte.category).toBe('MIGRATION');
   expect(mte.why).toBeTruthy();
-  expect(mte.fix).toBeTruthy();
+  expect(mte.nextActions?.length).toBeGreaterThan(0);
 }
 
 /**
@@ -438,7 +438,14 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
       expect((mte.meta as { computedHash: string }).computedHash).not.toBe(metadata.migrationHash);
       const relativeDir = relative(process.cwd(), dir);
       expect(mte.why).toContain(relativeDir);
-      expect(mte.fix).toContain(relativeDir);
+      expect(mte.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Re-emit the package, adding the `--config <path>` you gave this command, if any',
+          command: `node "${relativeDir}/migration.ts"`,
+        },
+        { kind: 'user-choice', label: 'Or restore the directory from version control.' },
+      ]);
       return true;
     });
   });
@@ -463,7 +470,14 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
       expect((mte.meta as { computedHash: string }).computedHash).not.toBe(metadata.migrationHash);
       const relativeDir = relative(process.cwd(), dir);
       expect(mte.why).toContain(relativeDir);
-      expect(mte.fix).toContain(relativeDir);
+      expect(mte.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Re-emit the package, adding the `--config <path>` you gave this command, if any',
+          command: `node "${relativeDir}/migration.ts"`,
+        },
+        { kind: 'user-choice', label: 'Or restore the directory from version control.' },
+      ]);
       return true;
     });
   });
