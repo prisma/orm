@@ -378,6 +378,27 @@ describe('contract infer', () => {
     expect(envelope).not.toHaveProperty('error.fix');
   });
 
+  it('repeats --output in the command to run again when no connection is configured', async () => {
+    const dir = await projectDir();
+    const run = await harness(ormConfig(dir, { db: undefined })).run(
+      ['contract', 'infer', '--output', 'my schema/contract.prisma', '--json'],
+      { cwd: dir },
+    );
+
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.DB_CONNECTION_REQUIRED',
+        nextActions: expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'run-command',
+            command: "prisma-test contract infer --output 'my schema/contract.prisma' --db <url>",
+          }),
+        ]),
+      },
+    });
+  });
+
   it('errors when the config declares no driver', async () => {
     const dir = await projectDir();
 

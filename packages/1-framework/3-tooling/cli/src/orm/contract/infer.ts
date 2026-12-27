@@ -10,6 +10,7 @@ import { relative } from 'pathe';
 import { createControlClient as createDefaultControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import { retryCommandFor } from '../../control-api/operations/ref-resolution';
+import { shellQuoted } from '../../control-api/statements/statement-flag';
 import type { ControlClient, ControlClientOptions } from '../../control-api/types';
 import {
   errorDatabaseConnectionRequired,
@@ -132,7 +133,14 @@ export function createContractInferCommand({
             errorDatabaseConnectionRequired({
               why: 'Database connection is required for contract infer (set db.connection in prisma.config.ts, or pass --db <url>)',
               commandName: 'contract infer',
-              retryCommand: retryCommandFor({ invocation: ctx, commandName: 'contract infer' }),
+              retryCommand: retryCommandFor({
+                invocation: ctx,
+                commandName: 'contract infer',
+                rerunArgs:
+                  args.flags.output === undefined
+                    ? []
+                    : ['--output', shellQuoted(args.flags.output)],
+              }),
               missingFlags: ['--db'],
             }),
           ),
