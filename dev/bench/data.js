@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796923932152,
+  "lastUpdate": 1798353510801,
   "repoUrl": "https://github.com/prisma/orm",
   "entries": {
     "Benchmark.js Benchmark": [
@@ -466105,6 +466105,401 @@ window.BENCHMARK_DATA = {
             "range": "±0.89%",
             "unit": "ops/sec",
             "extra": "89 samples"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "w.a.madden+machine@gmail.com",
+            "name": "willbot",
+            "username": "wmadden-electric"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "647d6989adb164bc255b4751b236642c2e112799",
+          "message": "fix(cli): bump mysql2 to 3.25.0 for GHSA-f763-mv98-7rv9 (#31708)\n\n## At a glance\n\nThis raises `mysql2`, the MySQL driver that `prisma` 7 installs for\nPrisma Studio, from 3.24.4 to 3.25.0. The old version allows SQL\ninjection on MySQL servers that run in the SQL mode\n`NO_BACKSLASH_ESCAPES`, which is off by default\n([GHSA-f763-mv98-7rv9](https://github.com/advisories/GHSA-f763-mv98-7rv9)).\nEveryone who installs `prisma@7.10.1` gets a high severity warning from\n`npm audit` for it, whatever database they use. A normal update doesn't\nclear it, because `prisma` asks for one exact version (#31534). The next\n7.x release will ask for the fixed one.\n\nIt also makes the Lint job pass again. That job runs `pnpm audit\n--prod`, and advisories for four other packages fail it on every pull\nrequest to `v7`. `cross-spawn`, `ws` and `semver` are updated. The\nfourth, `tedious`, gets an exception, because its fixed version doesn't\nrun on Node.js 20, which Prisma 7 supports:\n\n```text\n$ pnpm audit --prod\nbefore   7 advisories: mysql2, cross-spawn (3), ws, tedious, semver\nafter    0, with 1 ignored: tedious\n```\n\n**On Windows, a seed command could behave differently after this\nchange.** Prisma starts programs such as `tsx` through `cross-spawn`,\nfor example in `prisma db seed`, and our packages contain a copy of it.\nThe old copy could let `cmd.exe` run part of an argument as a command\nwhen the program is a `.cmd` or `.bat` file. We found no way for\nuntrusted input to get there in Prisma. The new copy quotes arguments\ndifferently to prevent it, and stops with an error if an argument\ncontains a line break, which `cmd.exe` would take as the end of the\ncommand. We expect ordinary seed commands to work as before, and the\nseed tests pass on Windows, but none of them has quoted JSON in its\narguments.\n\n**Our own audit no longer reports the `tedious` advisory,** which says\nthat a malicious SQL Server can make the client hang. Until now it\nfailed the Lint job. The version in our lockfile is still the affected\none, and #31709 is meant to replace it. For users of SQL Server nothing\nchanges here, because the lockfile doesn't decide which `tedious` they\ninstall.\n\n## Why 3.25.0 and not the newest version\n\n3.25.0 is the first version with the fix. From 3.26.0, `mysql2` can't\nsign in to a default MySQL 8 server when the connection doesn't use TLS,\nunless `allowPublicKeyRetrieval` is set. The error appears until the\nserver has cached the user's password:\n\n```text\nPUBLIC_KEY_RETRIEVAL_NOT_ALLOWED: Server requested authentication using caching_sha2_password, which needs the server's RSA public key.\n```\n\nSo with 3.26.1 or 3.27.0, `prisma studio` would stop working for many\npeople with a local MySQL. This is also a reason to keep the exact\nversion instead of a range such as `^3.25.0`, which would install\n3.27.0. Exact versions are the default of this repository (`savePrefix:\n''`, #23559).\n\nA new test, `studio-mysql.vitest.ts`, signs in through Studio as a new\nuser of a real MySQL server. It passes with 3.25.0 and fails with\n3.26.1. The CLI job on Linux now starts MySQL for it; the jobs on macOS\nand Windows already have one.\n\n## What the other updates change for users\n\n- **`cross-spawn` 7.0.6 → 7.1.2** starts other programs. Our build\ncopies it into several published packages, among them `prisma`,\n`@prisma/internals` and `@prisma/migrate`, where `npm audit` doesn't see\nit and users can't update it. The new version fixes how arguments are\npassed to `.cmd` and `.bat` files on Windows, for example when `prisma\ndb seed` starts `tsx`. We found no way for untrusted input to reach it\nin Prisma.\n- **`ws` 8.21.0 → 8.23.4 and `semver` 7.8.5 → 7.8.6** change nothing for\nusers. A fresh install already gets fixed versions. `@prisma/migrate`\ncontains a copy of `semver`, but only in a helper for tests.\n\nThe other advisory that users of 7.10.1 see, in `effect`, is already\nfixed on `v7` by #31127. That fix also reaches users with the next 7.x\nrelease.\n\n## The exception for `tedious`\n\n`tedious` is the SQL Server driver under `@prisma/adapter-mssql`. Its\nadvisory\n([GHSA-2mw9-3rwf-qwcg](https://github.com/advisories/GHSA-2mw9-3rwf-qwcg))\nsays that a malicious SQL Server, or somebody who can impersonate one,\ncan make the client hang. It is fixed in 20.4.1, but every 20.x version\nneeds Node.js 22: on Node.js 20 it fails to connect with\n`Promise.withResolvers is not a function`. So our lockfile stays on\n19.2.0, and the advisory becomes an exception in `pnpm-workspace.yaml`,\nwith the reason. The two exceptions that were there, for `braces` and\n`sprintf-js`, go, because their advisories were withdrawn.\n\nThis changes nothing for users. The range in the adapter already allows\n`tedious` 20.6.0, which has the fix, and most package managers install\nit. On Node.js 20 it then fails in the same way. #31709 repairs that,\nand removes the need for this exception.\n\n## CI on macOS\n\nTwo macOS jobs have failed on every pull request to `v7`, because\nHomebrew disabled `postgresql@14`. They now install `postgresql@17`.\n\n## Testing\n\n- `prisma studio` from the published 7.10.1, with `mysql2` 3.24.4 and\nwith 3.25.0, against a default MySQL 8.4: reading, writing, a\ntransaction and an error give the same results. With 3.25.0, values with\nquotes and backslashes are also stored and found correctly on a server\nin the mode `NO_BACKSLASH_ESCAPES`.\n- On Windows, the seed tests pass in CI. They don't cover seed commands\nwith quoted JSON in their arguments.\n\n## Alternatives considered\n\n- **`mysql2` 3.27.0 with `allowPublicKeyRetrieval` set by Studio.** It\nneeds a decision about when Studio may fetch the key, which this fix\ndoesn't need.\n\nAgent: hokusai-55\n\n\n<!-- This is an auto-generated comment: release notes by coderabbit.ai\n-->\n\n<!-- coderabbit-ai-generated:v1 -->\n\n## Summary by CodeRabbit\n\n* **Bug Fixes**\n* Improved MySQL 8 connection handling in Studio, including successful\nexecution of parameterized queries.\n\n* **Chores**\n* Updated supporting software components and adjusted development\ndatabase setup for current PostgreSQL and MySQL versions.\n\n<!-- end of auto-generated comment: release notes by coderabbit.ai -->\n\n---------\n\nSigned-off-by: willbot <w.a.madden+machine@gmail.com>\nSigned-off-by: Will Madden <madden@prisma.io>",
+          "timestamp": "2026-12-27T07:28:10+01:00",
+          "tree_id": "f7f8e855159be95957645ea1a9076097b856d72c",
+          "url": "https://github.com/prisma/orm/commit/647d6989adb164bc255b4751b236642c2e112799"
+        },
+        "date": 1798353470763,
+        "tool": "benchmarkjs",
+        "benches": [
+          {
+            "name": "interpreter: simple select",
+            "value": 130337,
+            "range": "±0.78%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: findUnique",
+            "value": 104265,
+            "range": "±1.70%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "interpreter: join (1:N)",
+            "value": 58132,
+            "range": "±1.17%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "interpreter: sequence",
+            "value": 62063,
+            "range": "±2.78%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "interpreter: deep nested join",
+            "value": 20064,
+            "range": "±0.81%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "serializer: 10 rows x 3 cols",
+            "value": 1546057,
+            "range": "±0.66%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "serializer: 50 rows x 8 cols",
+            "value": 133343,
+            "range": "±0.60%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "serializer: 100 rows x 8 cols",
+            "value": 67123,
+            "range": "±0.60%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "getBinaryTargetForCurrentPlatform",
+            "value": 992,
+            "range": "±0.61%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "client generation ~50 Models",
+            "value": 2.32,
+            "range": "±18.03%",
+            "unit": "ops/sec",
+            "extra": "17 samples"
+          },
+          {
+            "name": "typescript compilation ~50 Models",
+            "value": 0.88,
+            "range": "±18.05%",
+            "unit": "ops/sec",
+            "extra": "9 samples"
+          },
+          {
+            "name": "@prisma/client size",
+            "value": 71.0990343093872,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client size",
+            "value": 10.426462173461914,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.d.ts size",
+            "value": 2.372147560119629,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": ".prisma/client/index.js size",
+            "value": 0.17815494537353516,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "dotPlusAtPrismaClientFolder.zip size",
+            "value": 28.73410415649414,
+            "range": "±0.00%",
+            "unit": "MB",
+            "extra": "1 samples"
+          },
+          {
+            "name": "client generation 100 models with relations",
+            "value": 0.45,
+            "range": "±13.48%",
+            "unit": "ops/sec",
+            "extra": "7 samples"
+          },
+          {
+            "name": "compile findUnique (uncached baseline)",
+            "value": 7700,
+            "range": "±13.33%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "compile findMany filtered (uncached baseline)",
+            "value": 6061,
+            "range": "±1.50%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "compile blog post page (uncached baseline)",
+            "value": 1650,
+            "range": "±0.94%",
+            "unit": "ops/sec",
+            "extra": "94 samples"
+          },
+          {
+            "name": "parameterize findUnique",
+            "value": 462002,
+            "range": "±0.68%",
+            "unit": "ops/sec",
+            "extra": "93 samples"
+          },
+          {
+            "name": "parameterize findMany",
+            "value": 219797,
+            "range": "±0.91%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "parameterize blog post page query",
+            "value": 155848,
+            "range": "±0.45%",
+            "unit": "ops/sec",
+            "extra": "95 samples"
+          },
+          {
+            "name": "findUnique by id",
+            "value": 4447,
+            "range": "±2.33%",
+            "unit": "ops/sec",
+            "extra": "77 samples"
+          },
+          {
+            "name": "findFirst with simple where",
+            "value": 5126,
+            "range": "±1.18%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany 10 records",
+            "value": 4764,
+            "range": "±1.51%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with orderBy",
+            "value": 4636,
+            "range": "±1.33%",
+            "unit": "ops/sec",
+            "extra": "89 samples"
+          },
+          {
+            "name": "findMany with filter",
+            "value": 4687,
+            "range": "±1.21%",
+            "unit": "ops/sec",
+            "extra": "81 samples"
+          },
+          {
+            "name": "findMany with pagination",
+            "value": 5077,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findUnique with 1:1 include",
+            "value": 2747,
+            "range": "±2.10%",
+            "unit": "ops/sec",
+            "extra": "79 samples"
+          },
+          {
+            "name": "findUnique with 1:N include",
+            "value": 2391,
+            "range": "±1.52%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findUnique with nested includes",
+            "value": 1292,
+            "range": "±1.89%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "findMany with includes",
+            "value": 1248,
+            "range": "±2.06%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "findMany with select",
+            "value": 6974,
+            "range": "±1.25%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "findMany with nested select",
+            "value": 3916,
+            "range": "±1.38%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with OR filter",
+            "value": 4022,
+            "range": "±0.77%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "findMany with complex filters",
+            "value": 3146,
+            "range": "±1.63%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "findMany with contains filter",
+            "value": 3645,
+            "range": "±1.30%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "count all",
+            "value": 7467,
+            "range": "±1.58%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "count with filter",
+            "value": 6407,
+            "range": "±1.36%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "aggregate sum/avg",
+            "value": 6044,
+            "range": "±1.14%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "groupBy with count",
+            "value": 6046,
+            "range": "±1.27%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "create single record",
+            "value": 3510,
+            "range": "±1.40%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "create with nested",
+            "value": 1739,
+            "range": "±1.54%",
+            "unit": "ops/sec",
+            "extra": "82 samples"
+          },
+          {
+            "name": "update single record",
+            "value": 4403,
+            "range": "±1.44%",
+            "unit": "ops/sec",
+            "extra": "83 samples"
+          },
+          {
+            "name": "updateMany",
+            "value": 5622,
+            "range": "±1.15%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "transaction sequential",
+            "value": 1620,
+            "range": "±2.27%",
+            "unit": "ops/sec",
+            "extra": "80 samples"
+          },
+          {
+            "name": "transaction batch",
+            "value": 1587,
+            "range": "±1.60%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "blog post page query",
+            "value": 1022,
+            "range": "±1.30%",
+            "unit": "ops/sec",
+            "extra": "87 samples"
+          },
+          {
+            "name": "blog listing page query",
+            "value": 1299,
+            "range": "±1.32%",
+            "unit": "ops/sec",
+            "extra": "84 samples"
+          },
+          {
+            "name": "user profile page query",
+            "value": 1314,
+            "range": "±1.13%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
+          },
+          {
+            "name": "order history query",
+            "value": 1924,
+            "range": "±1.29%",
+            "unit": "ops/sec",
+            "extra": "85 samples"
+          },
+          {
+            "name": "product search query",
+            "value": 3617,
+            "range": "±1.20%",
+            "unit": "ops/sec",
+            "extra": "86 samples"
           }
         ]
       }
