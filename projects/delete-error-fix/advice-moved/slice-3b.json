@@ -1,6 +1,6 @@
 {
   "before": "af60a6bc1d0947f382b69e6639ba6cdafa36f01f",
-  "after": "00b9cf7715c5ed6af932356fc7640cc3646fde38",
+  "after": "5dd642fab5d61d0051cc0974f8dcd830267d4c13",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
