@@ -84,6 +84,7 @@
 (not exported) interface MongoIncludeExpr, readonly required property relationName: string
 (not exported) interface MongoIncludeExpr, readonly required property targetModel: ContractModel<MongoModelStorage>
 (not exported) interface MongoIncludeExpr, readonly required property targetModelName: string
+(not exported) interface MongoIncludeExpr, readonly required property variantFilter: MongoFilterExpr | undefined
 (not exported) interface MongoNamespaceCollectionsInput
 (not exported) interface MongoNamespaceCollectionsInput, readonly required property entries: Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollectionInput>>; readonly valueSet?: Readonly<Record<string, MongoValueSetInput>>; readonly valueObject?: Readonly<Record<string, MongoValueObjectInput>>; }
 (not exported) interface MongoNamespaceCollectionsInput, readonly required property id: string
