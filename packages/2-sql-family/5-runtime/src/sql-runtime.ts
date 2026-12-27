@@ -53,6 +53,7 @@ import type { RuntimeScope, SqlOrmPlan } from '@internal/sql-relational-core/typ
 import { invariant } from '@internal/utils/assertions';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isThenable } from '@internal/utils/promise';
 import {
   isStructuredError,
   type StructuredError,
@@ -70,10 +71,11 @@ import {
   startActivityOn,
 } from './activity-handle';
 import {
+  awaitRowValues,
   buildDecodeContext,
   type DecodeContext,
-  decodeRow,
   type ListDecoder,
+  recordDecoder,
   sqlNativeArrayListDecoder,
 } from './codecs/decoding';
 import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
@@ -973,16 +975,19 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     transaction: OpenTransaction | undefined,
     onDriverAnswered: () => void,
   ): AsyncGenerator<Row, void, unknown> {
-    const rowDecodeContext = createDecodeContext();
+    const decodeCtx = createDecodeContext();
+    const decodeRow = recordDecoder(decodeCtx, codecCtx, this.getListDecoder());
     transaction?.assertOpen();
     await this.setupDriverExecution(exec);
 
     const startedAt = Date.now();
     let telemetryOutcome: TelemetryOutcome | null = null;
+    let fromDriver = false;
 
     try {
       const stream = run.runQuery(exec, () => {
         transaction?.assertOpen();
+        fromDriver = true;
         return driverCall();
       });
 
@@ -1001,12 +1006,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             : await iterator.next().finally(onDriverAnswered);
           answered = true;
           if (next.done) break;
-          const decodedRow = await decodeRow(
-            next.value,
-            rowDecodeContext,
-            codecCtx,
-            this.getListDecoder(),
-          );
+          const row = fromDriver
+            ? next.value
+            : await awaitRowValues(next.value, decodeCtx, codecCtx);
+          const decoded = decodeRow(row);
+          const decodedRow = isThenable(decoded) ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
         }
       } finally {
