@@ -38,7 +38,7 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. Changes to what only a family or target below GA writes need no new version, which "What a family below GA writes" describes after rule 4. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. What only a family or target below GA writes can change without a new version, and advice may change one of its migrations that a database has applied. "What a family below GA writes", after rule 4, describes both. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
@@ -194,18 +194,14 @@ A format version the reader does not read is never handled this way: rule 2 appl
 | A ref other than `db` that names a snapshot which cannot be read | `prisma migration ref set <name> <hash>`, with the hash of a contract the ref should name. The advice says that the ref then names a different contract, so whatever uses it, such as a deploy that migrates to it, changes with it |
 | A file inside an extension's installed package | Upgrading the extension |
 
-A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. That is why the advice that gives a new hash applies only where no database has applied the migration, apart from the two exceptions below. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
+A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
 
-No advice leads to a new hash for a migration a database has applied. There are two exceptions. Both are only for a MongoDB migration that another database still has to apply:
+So whether advice may lead to a new hash for a migration that a database has applied depends on the family and target the migration is for:
 
-- **`8.0.1` lost a value in it, and the other database holds data.** The upgrade instructions recommend correcting its `migration.ts` and running it, because the unchanged file can change the wrong documents there.
-- **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise. This is for a migration that `8.0.1` applied to the first database. A later release refuses most such checks on every database, but a few only where a document holds a certain value, such as a date outside JavaScript's range. So it can also have applied such a migration to one database and stop on another.
+- **Both are GA:** never.
+- **One of them is below GA:** when that is best for the user. "What a family below GA writes" gives the reasons and the conditions.
 
-A new migration, the usual way to correct an applied one, does not help here: the other database would run the old one first. The cost is that `prisma migration status` no longer shows the corrected migration as applied on the database that has applied it, and the advice says so. Nothing runs again there, and `db migrate` and `db verify` still pass, because both go by the contract and the invariants that the database's contract signature records. So the correction has to keep the migration's `invariantId`.
-
-This is no precedent for a family or target that is GA. What such a one writes is final ("What a family below GA writes"), so a migration that a database has applied keeps its hash.
-
-One refusal still gives such advice where it shouldn't. When the `migration.json` or `ops.json` of a MongoDB migration in which `8.0.1` lost a value has been damaged since, it offers to run the `migration.ts`, also when a database has applied the migration. The upgrade instructions say to restore the file from version control instead.
+One refusal gives such advice where another way is better. When the `migration.json` or `ops.json` of a MongoDB migration in which `8.0.1` lost a value has been damaged since, it offers to run the `migration.ts`, also when a database has applied the migration. The upgrade instructions say to restore the file from version control instead.
 
 ### Rule 4: a writer writes the oldest version that can hold the data
 
@@ -226,6 +222,10 @@ Generally available (GA) is the highest of the four [maturity levels](ADR%20330%
 
 So the version does not tell everything about such a file: one in format version 1 that holds such a change may not be readable by every release that reads version 1.
 
+**Advice may change a migration that a database has applied.** Below GA a release can still have stored something wrong in a migration, or have read it wrongly. The usual way to correct an applied migration is a new one after it. That does not help a database that has not applied the old one yet, when the old one does harm there that cannot be undone, or cannot run there at all, because it runs first. So for a family or target below GA, advice may lead to a new hash for an applied migration when that is best for the user. For one that is GA it never does.
+
+The cost is that `prisma migration status` no longer shows the corrected migration as applied on a database that applied the old one. Nothing runs again there, and `db migrate` and `db verify` still pass, because both go by the contract and the invariants that the database's contract signature records. So the correction has to keep the migration's `invariantId`, if it has one. The advice tells the user both.
+
 **The change that uses it.** The release after `8.0.1` changes what a MongoDB migration stores and how it is read, in four ways.
 
 The first is a value an earlier release cannot read, so it refuses the file. `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The later release stores them as Extended JSON and adds the field `valueFormat` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
@@ -236,14 +236,19 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 
 The second is a change that an earlier release reads with the same meaning. The later release no longer stores the `resultShape` of a query plan, which no migration reads. That field was optional, so `8.0.1` reads and applies a file without it as before.
 
-The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. It compares as MongoDB does now: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
+The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. The later release follows MongoDB there: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
 
-- A later release can run an operation that `8.0.1` skipped, skip one that it ran, or stop. For a check that stops, someone has to change the `migration.ts` and run it again, also when another database has applied the migration (the second exception under rule 3).
+- A later release can run an operation that `8.0.1` skipped, skip one that it ran, or stop. For a check that stops, someone has to change the `migration.ts` and run it again, also when another database has applied the migration (see below).
 - `8.0.1` accepts a check of this kind that was written with a later release, because nothing in the file marks it, and still answers the old way. It can then skip an operation without saying so.
 
 The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
 
 The fourth is how a query of the typed query builder is stored ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#queries-of-the-query-builder)). `8.0.1` stored the builder's syntax tree, and could read back only some pipelines. The later release stores the raw command the query stands for. `8.0.1` reads those raw commands with the same meaning, with one exception that it refuses: a raw update can now have the field `upsert`, and `8.0.1` answers `upsert must be removed`. The later release still reads the syntax trees that `8.0.1` could read.
+
+Two pieces of advice about this change are the first to change a migration that a database has applied. Both are for a MongoDB migration that another database still has to apply:
+
+- **`8.0.1` lost a value in it.** The upgrade instructions recommend correcting its `migration.ts` and running it when the other database holds data, because the unchanged file can change the wrong documents there. On an empty database a new migration after the old one is enough, unless an earlier migration writes documents that the old one then changes wrongly, a migration between the two writes documents that its wrong validator or index refuses, or there is no new migration.
+- **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise. A few such checks stop only where a document holds a certain value, such as a date outside JavaScript's range, so a later release than `8.0.1` can also have applied the migration to one database and stop on another.
 
 **What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
 
@@ -252,8 +257,8 @@ The fourth is how a query of the typed query builder is stored ([ADR 188](ADR%20
 | `8.0.1` wrote a migration with | `db migrate` of any release, on that file | Running the unchanged `migration.ts` with a later release |
 | --- | --- | --- |
 | For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
-| For example a regular expression with a flag MongoDB knows, or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied, apart from the first exception under rule 3 |
-| `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do not do it for a migration a database has applied, apart from the first exception under rule 3 |
+| For example a regular expression with a flag MongoDB knows, or a `Long` | Applies it, with the wrong value | Writes another hash, so do it for a migration a database has applied only to correct it for another database, as above |
+| `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do it for a migration a database has applied only to correct it for another database, as above |
 | A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because `ops.json` now holds the query as the raw command it stands for, and no `resultShape`. Do not do it for a migration a database has applied |
 | `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
