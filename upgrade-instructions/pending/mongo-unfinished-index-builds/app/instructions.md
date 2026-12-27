@@ -44,13 +44,13 @@ prisma db verify --db <url>
 While an index is missing, don't follow the advice the commands print: `prisma db update` changes more than the index, changing the contract source to describe the database would give up the unique rule, and `prisma db migrate` stops.
 
 - **It says that the signature and schema match.** This database is fine.
-- **`missing: users/index:email_1`.** The index `email_1` is missing on the collection `users`. Repair it as below. Until then, let no deploy run `prisma db migrate` on this database: a pending migration would stop with `MIGRATION.SCHEMA_VERIFY_FAILED` after its operations have run.
+- **`missing: users/index:email_1`.** Run `db.users.getIndexes()` in `mongosh` first. If it doesn't list `email_1`, the index is missing on the collection `users`: repair it as below. Until then, let no deploy run `prisma db migrate` on this database: a pending migration would stop with `MIGRATION.SCHEMA_VERIFY_FAILED` after its operations have run.
+- **`missing: users/index:email_1`, but `db.users.getIndexes()` lists `email_1`.** The index isn't missing. It differs from the contract, and the command usually prints `extra: users/index:email_1` as well. Don't repair it here, and don't change any documents. Compare what `getIndexes()` prints with the `createIndex` operation in the `ops.json` of the migration that creates the index, or with the contract. If only the collation differs, finish this check for the other indexes, then follow `mongo-default-collation-indexes` in this upgrade. An index without a collation has its collection's default one, which `db.getCollectionInfos({ name: 'users' })[0].options.collation` shows, and `getIndexes()` prints no collation for a `simple` index. If anything else differs, tell the user: that doesn't come from this mistake.
 - **It says that MongoDB is still building an index.** Wait and run it again.
 - **It says that an index is missing on a shard.** Repair it in the same way, connected to `mongos`.
 - **`CONTRACT.SIGNATURE_MISMATCH`.** The database is at another contract, for example because a migration is pending, and the command has not looked at the indexes. Run `prisma db verify --schema-only --db <url>`, which also lists what pending migrations still have to change, and `prisma migration status --db <url>`. An index is missing only if a migration marked `applied` creates it and no later applied one drops it.
 - **`CONTRACT.INDEX_BUILDS_READ_FAILED`.** The user lacks a right. Follow `mongo-collstats-right` in this upgrade, then come back.
 - **`extra:`** is something the contract doesn't have, such as an index made by hand. Leave it alone.
-- **An index that differs only in its collation** was made by hand and isn't missing. Follow `mongo-default-collation-indexes` in this upgrade after this check.
 - **Any other difference** is a change of a pending migration, such as its validator, or doesn't come from this mistake. Tell the user about the second kind.
 
 While you wait for the user's answer about one database, go on with the others.

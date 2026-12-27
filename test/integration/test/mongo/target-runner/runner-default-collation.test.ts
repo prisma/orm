@@ -379,6 +379,41 @@ describe('indexes of a collection with a default collation', {
     },
   );
 
+  it('can hold an index beside one that differs in a collation field the call leaves out, once the field is written', async () => {
+    const people = db.collection('people');
+    const anyCase = { name: 'any_case', keys: email };
+    const exact = (written: { locale: string; strength?: number }) => ({
+      name: 'exact',
+      collation: written,
+    });
+    const createExact = (written: { locale: string; strength?: number }) =>
+      run(
+        [createIndex('people', email, exact(written))],
+        contractWith([anyCase, { ...exact(written), keys: email }]),
+      );
+    const names = async () => (await people.listIndexes().toArray()).map(({ name }) => name);
+    await people.createIndex({ email: 1 }, { name: 'any_case' });
+
+    const refused = await createExact({ locale: 'en' });
+    await people.createIndex({ email: 1 }, exact({ locale: 'en' }));
+    const heldByMongoDB = await names();
+    await people.dropIndex('exact');
+    const applied = await createExact({ locale: 'en', strength: 3 });
+
+    expect({ refused, heldByMongoDB, applied, held: await names() }).toEqual({
+      refused: {
+        ok: false,
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message:
+          'Operation index.people.create(exact) stopped: index any_case of collection people has the same keys, and a collation that index exact does not say it differs from',
+        index: 'any_case',
+      },
+      heldByMongoDB: ['_id_', 'any_case', 'exact'],
+      applied: { ok: true, executed: 1 },
+      held: ['_id_', 'any_case', 'exact'],
+    });
+  });
+
   it.each([
     ['inherits it', undefined],
     ['is simple', { locale: 'simple' }],

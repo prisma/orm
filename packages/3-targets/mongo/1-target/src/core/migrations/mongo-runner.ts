@@ -580,6 +580,8 @@ interface ExistingIndex {
   readonly before: Ran;
   /** Whether the contract the run leads to has an index of the name the database holds it under, or, for the index on only `_id`, that index under any name. */
   readonly inContract: boolean;
+  /** Whether the contract's index of that name has the keys and options of the index the database holds. */
+  readonly asInContract: boolean;
   /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
   readonly wrongName: boolean;
   /** Whether a later operation of the run drops the index the database holds. */
@@ -642,6 +644,14 @@ function laterOnCollection(
   return { collection: name, createsIndex, dropsIndex };
 }
 
+/** `drop`, the advice to drop an index so that the run creates `create`, and that a unique rule does not hold in between. */
+function dropFirstText(drop: string, create: CreateIndexCommand, before: Ran): string {
+  const gap = create.unique
+    ? ` Until the run has built ${indexNameOf(create)}, nothing refuses repeated values.`
+    : '';
+  return `${rerunText(drop, before)}${gap}`;
+}
+
 /** The ways on from an index that exists under another name: give the call the right name, give the index the new name, or keep the old one. */
 function otherNameWayOut(
   create: CreateIndexCommand,
@@ -659,10 +669,11 @@ function otherNameWayOut(
     );
   }
   const name = indexNameOf(create);
-  const dropped = `${rerunText(
+  const dropped = dropFirstText(
     `Drop ${found}, then run the command again, which creates the index as ${name}`,
+    create,
     before,
-  )}${create.unique ? ` Until the run has built ${name}, nothing refuses repeated values.` : ''}`;
+  );
   if (inContract) {
     return `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`;
   }
@@ -723,32 +734,51 @@ function unwrittenCollationDifferences(
   });
 }
 
+/** The ways on from an index that MongoDB can hold beside the new one: drop it, unless the contract has it too, because no later operation would create it again; or have both, unless the contract has another index of its name. `written` is the change of the contract source that makes room for both. */
+function bothIndexesWayOut(
+  create: CreateIndexCommand,
+  found: string,
+  written: string,
+  { migration, source, before, inContract, asInContract }: ExistingIndex,
+): string {
+  if (asInContract) {
+    const both = {
+      appMigration: rerunText(`To have both, ${planAgainText(migration, written)}`, before),
+      extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
+      contract: rerunText(`To have both, ${thenEmit(written)}; then run the command again`, before),
+    }[source];
+    return `The contract has ${found} too, so do not drop it. ${both}`;
+  }
+  const onlyOne = dropFirstText(
+    `If you need only ${indexNameOf(create)}, drop ${found}, then run the command again`,
+    create,
+    before,
+  );
+  if (source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}. ${onlyOne}`;
+  if (inContract) return onlyOne;
+  return {
+    appMigration: `${onlyOne} To have both, ${planAgainText(migration, written)}.`,
+    contract: `${onlyOne} To have both, ${thenEmit(written)}; then run the command again.`,
+  }[source];
+}
+
 /** The failure when a createIndex's before-check finds an index whose collation differs only in fields the call does not write, which MongoDB can hold beside the new one. */
 function unwrittenCollationRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
   found: string,
   unwritten: readonly UnwrittenCollationField[],
-  { migration, source, before }: ExistingIndex,
+  existing: ExistingIndex,
 ): MongoMigrationRunnerResult {
   const name = indexNameOf(create);
   const fieldsAs = (value: 'found' | 'usual') =>
     unwritten.map((entry) => `${entry.field}: ${JSON.stringify(entry[value])}`).join(', ');
   const written = `write ${fieldsAs('usual')} in the collation of index ${name} in the contract source, or the value you mean`;
-  const onlyOne = rerunText(
-    `If you need only ${name}, drop ${found}, then run the command again`,
-    before,
-  );
-  const wayOut = {
-    appMigration: `${onlyOne} To have both, ${planAgainText(migration, written)}.`,
-    extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${onlyOne}`,
-    contract: `${onlyOne} To have both, ${thenEmit(written)}; then run the command again.`,
-  }[source];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
     {
-      why: `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes. ${wayOut}`,
+      why: `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes. ${bothIndexesWayOut(create, found, written, existing)}`,
       meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
@@ -3002,29 +3032,35 @@ export class MongoMigrationRunner {
       );
     const inContract = contractIndex !== undefined;
     const unwritten = unwrittenIn(create.collation, live);
+    const asInContract =
+      contractIndex !== undefined &&
+      (await this.evaluateChecks(
+        createIndex(
+          create.collection,
+          contractIndex.keys,
+          schemaIndexToCreateIndexOptions(contractIndex),
+        ).postcheck,
+        inspectionExecutor,
+        filterEvaluator,
+      ));
     const wrongName =
       contractIndex !== undefined &&
       !later.createsIndex &&
       (indexLookupKey(create) === indexLookupKey(contractIndex) ||
-        (unwritten.length === 0 &&
-          unwrittenIn(contractIndex.collation, live).length === 0 &&
-          (await this.evaluateChecks(
-            createIndex(
-              create.collection,
-              contractIndex.keys,
-              schemaIndexToCreateIndexOptions(contractIndex),
-            ).postcheck,
-            inspectionExecutor,
-            filterEvaluator,
-          ))));
+        (asInContract &&
+          unwritten.length === 0 &&
+          unwrittenIn(contractIndex.collation, live).length === 0));
     const mayHoldBoth = !onId && !wrongName && unwritten.length > 0;
-    progress.repairChangesContract = onId ? inContract : mayHoldBoth || !inContract;
+    progress.repairChangesContract = onId
+      ? inContract
+      : !inContract || (mayHoldBoth && asInContract);
     const source = sourceOf({ space, dirName: migrationNameOf(migration) });
     const existing: ExistingIndex = {
       migration,
       source,
       before,
       inContract,
+      asInContract,
       wrongName,
       droppedLater: later.dropsIndex,
     };

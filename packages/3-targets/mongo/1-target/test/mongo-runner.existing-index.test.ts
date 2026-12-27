@@ -876,6 +876,25 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     const write =
       'write strength: 3 in the collation of index exact in the contract source, or the value you mean;';
     const onlyOne = `If you need only exact, drop any_case, then run the command again; ${skipped}`;
+    const unguarded = 'Until the run has built exact, nothing refuses repeated values.';
+    const createUniqueExact = create({ name: 'exact', unique: true, collation: { locale: 'en' } });
+    const hasBoth = contractWithIndex('any_case', 'email', {
+      collation: { locale: 'en', strength: 2 },
+    });
+    const contractToo = 'The contract has any_case too, so do not drop it.';
+    const runFor = (spaceId: string, dirName?: string) => {
+      const plan = { ...makePlan([createExact]), spaceId };
+      return harnessWithIndexes(inheriting).runner.execute({
+        plan,
+        migrationEdges: synthEdges(plan).map((edge) => ({
+          ...edge,
+          ...ifDefined('dirName', dirName),
+        })),
+        destinationContract: hasBoth,
+        policy: ALL_POLICY,
+        frameworkComponents: [],
+      });
+    };
 
     it.each([
       {
@@ -896,6 +915,38 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         source: 'db update',
         run: () => execute(harnessWithIndexes(inheriting), [createExact]),
         why: `${says} ${onlyOne} To have both, ${write} then run \`prisma contract emit\`; then run the command again. ${unchanged}`,
+      },
+      {
+        source: 'a unique index',
+        run: () =>
+          runDirectories(harnessWithIndexes({ ...inheriting, unique: true }), [
+            [createUniqueExact],
+          ]),
+        why: `${says} ${onlyOne} ${unguarded} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      },
+      {
+        source: 'an application migration whose contract has both',
+        run: () =>
+          runDirectories(harnessWithIndexes(inheriting), [[createExact]], { contract: hasBoth }),
+        why: `${says} ${contractToo} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
+      },
+      {
+        source: "an extension's migration whose contract has both",
+        run: () => runFor('audit', '001'),
+        why: `${says} ${contractToo} ${extensionOnly} ${unchanged}`,
+      },
+      {
+        source: 'db update when the contract has both',
+        run: () => runFor('app'),
+        why: `${says} ${contractToo} To have both, ${write} then run \`prisma contract emit\`; then run the command again; ${skipped} ${unchanged}`,
+      },
+      {
+        source: 'a contract with another index of the name that was found',
+        run: () =>
+          runDirectories(harnessWithIndexes(inheriting), [[createExact]], {
+            contract: contractWithIndex('any_case', 'name'),
+          }),
+        why: `${says} ${onlyOne} ${startsAgain} ${editIt} ${unchanged}`,
       },
     ])(
       'says which collation field to write when MongoDB can hold both, for $source',
