@@ -1315,11 +1315,16 @@ export function noSignatureActions(
 /** What to do about a stored snapshot, in `directory`, that cannot be read: restore it, or move it away. {@link storeOriginSnapshotActions} come after these. */
 export function unreadableSnapshotActions(directory: string): readonly NextAction[] {
   return [
-    chooseAction('Restore migrations/snapshots/ from version control'),
-    chooseAction(
-      `Or, if no good copy exists, move ${directory} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
-    ),
+    chooseAction(RESTORE_SNAPSHOTS),
+    chooseAction(`Or, if no good copy exists, move ${outOfSnapshots(directory)}`),
   ];
+}
+
+export const RESTORE_SNAPSHOTS = 'Restore migrations/snapshots/ from version control';
+
+/** What to move where, and why, to make room for a snapshot in place of the unreadable one in `directory`. */
+export function outOfSnapshots(directory: string): string {
+  return `${directory} out of migrations/snapshots/, because a snapshot that is there is never replaced`;
 }
 
 export const STORE_THE_SNAPSHOT_AGAIN =

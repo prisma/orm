@@ -248,11 +248,30 @@ describe('the advice for rows a required field has no value for', () => {
         { cwd: '/work', configPath: undefined, dbGiven: false },
       ).nextActions,
     ).toEqual([
+      editFileAction(
+        'No migration can be planned to backfill those rows. No migration records contract cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, and `migration plan` starts only from a contract a migration records. Make the field optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+      ),
+    ]);
+  });
+
+  it('on db update, says why no migration can be planned before the ways out for rows that hold NULL', () => {
+    expect(
+      dbUpdateError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          rowsWithoutValue: [
+            { field: 'Item.note', reason: 'nullValues', rows: 3, discriminator: false },
+          ],
+        },
+        FROM_PROJECT,
+      ).nextActions,
+    ).toEqual([
       chooseAction(
-        'No migration can be planned to backfill those rows. No migration records contract cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, and `migration plan` starts only from a contract a migration records',
+        'No migration can be planned to backfill those rows. No migration records contract cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, and `migration plan` starts only from a contract a migration records. Set a value in those 3 rows',
       ),
       editFileAction(
-        'Or: Make the field optional in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
+        'Or: To keep the field optional, make it optional again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`',
       ),
     ]);
   });
@@ -451,8 +470,10 @@ describe('the advice for rows a required field has no value for', () => {
       { field: 'Item.note', reason: 'nullValues', rows: 1, discriminator: false },
     ] as const;
     expect([
-      dbUpdateError({ ...runnerFailed, conflicts: undefined, rowsWithoutValue }, FROM_PROJECT)
-        .nextActions?.[0]?.label,
+      dbUpdateError(
+        { ...runnerFailed, conflicts: undefined, rowsWithoutValue, planFrom: DATABASE },
+        FROM_PROJECT,
+      ).nextActions?.[0]?.label,
       migrateError({ ...runnerFailed, rowsWithoutValue }, FROM_PROJECT).nextActions?.[0]?.label,
     ]).toEqual(['Set a value in that row', 'Set a value in that row; then run `{bin} db migrate`']);
   });

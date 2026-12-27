@@ -27,11 +27,13 @@ import {
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
   noSignatureActions,
+  outOfSnapshots,
+  RESTORE_SNAPSHOTS,
   STORE_THE_SNAPSHOT_AGAIN,
   storeOriginSnapshotActions,
   type UnusedConsent,
-  unreadableSnapshotActions,
 } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
 import type { MigrationPlanArguments } from '../operations/plan-arguments';
 import type { ConsentVerb } from './parse-consent';
@@ -459,8 +461,8 @@ function numberedSteps(actions: readonly NextAction[]): readonly string[] {
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
  * commands repeat the `--config` and `--db` of `invocation`. When the stored snapshot is
- * there but cannot be read, `unreadableSnapshot` is its directory, and the steps begin with restoring
- * it or moving it away.
+ * there but cannot be read, `unreadableSnapshot` is its directory, and the text says to restore
+ * it, and the steps, for when no good copy exists, begin with moving it away.
  */
 export function originSnapshotRecovery(
   invocation: CliInvocation | undefined,
@@ -471,9 +473,9 @@ export function originSnapshotRecovery(
     ...(unreadableSnapshot === undefined
       ? numberedSteps(storeOriginSnapshotActions(invocation))
       : [
-          'The stored snapshot cannot be read.',
+          `The stored snapshot cannot be read. ${RESTORE_SNAPSHOTS} and run the command again. If no good copy exists:`,
           ...numberedSteps([
-            ...unreadableSnapshotActions(unreadableSnapshot),
+            chooseAction(`Move ${outOfSnapshots(unreadableSnapshot)}`),
             ...storeOriginSnapshotActions(invocation, STORE_THE_SNAPSHOT_AGAIN),
           ]),
         ]),

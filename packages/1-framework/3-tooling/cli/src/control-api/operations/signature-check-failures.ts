@@ -32,26 +32,25 @@ export function mapSignatureCheckFailures(
   for (const [spaceId, result] of section.perSpace) {
     if (result.kind === 'ok' || result.kind === 'absent') continue;
     if (result.kind === 'hashMismatch') {
-      const update = cliCommand(invocation, 'db update');
-      const applyOnDisk = `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the contract signature, or remove the conflicting signature row.`;
-      const isApp = spaceId === appSpaceId;
-      violations.push({
-        kind: 'hashMismatch',
-        spaceId,
-        remediation: isApp
-          ? `Run \`${update}\` to advance the contract signature, or roll the database back to the recorded hash.`
-          : applyOnDisk,
-      });
-      advice.push(
-        isApp
+      const actions =
+        spaceId === appSpaceId
           ? [
               chooseAction(
-                `If this contract is the one the database should be at, and the database's change policy permits reconcile, run \`${update}\` to advance the contract signature.`,
+                `If this contract is the one the database should be at, and the database's change policy permits reconcile, run \`${cliCommand(invocation, 'db update')}\` to advance the contract signature.`,
               ),
               chooseAction('Or roll the database back to the recorded hash.'),
             ]
-          : [chooseAction(applyOnDisk)],
-      );
+          : [
+              chooseAction(
+                `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the contract signature, or remove the conflicting signature row.`,
+              ),
+            ];
+      violations.push({
+        kind: 'hashMismatch',
+        spaceId,
+        remediation: actions.map(({ label }) => label).join(' '),
+      });
+      advice.push(actions);
       continue;
     }
     if (result.kind === 'missingInvariants') {

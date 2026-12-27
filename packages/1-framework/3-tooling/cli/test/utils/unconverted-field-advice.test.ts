@@ -156,6 +156,23 @@ describe('the advice for a type change whose cast failed', () => {
     ]);
   });
 
+  it('says for db update why no migration can be planned before it says to change the value that the cast refused', () => {
+    expect(
+      dbUpdateError(
+        {
+          ...runnerFailed,
+          conflicts: undefined,
+          failedTypeChange: { field: 'T.d', by: 'cast', reason: 'value' },
+        },
+        FROM_PROJECT,
+      ).nextActions,
+    ).toEqual([
+      chooseAction(
+        'A value of field "T.d" cannot be converted to its new type by the database\'s cast. No migration can be planned for the change. No migration records contract cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, and `migration plan` starts only from a contract a migration records. Change the value the failure names so the database\'s cast accepts it, then run `{bin} db update`',
+      ),
+    ]);
+  });
+
   it('points db migrate to the conversion in the failed migration when the conversion left a value the new type cannot hold', () => {
     expect(
       migrateError(

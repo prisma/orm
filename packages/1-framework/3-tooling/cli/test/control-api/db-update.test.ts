@@ -761,7 +761,7 @@ describe('executeDbUpdate', () => {
       expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
     });
 
-    it('says to move a snapshot that cannot be read away before the recovery steps', async () => {
+    it('says to restore a snapshot that cannot be read, and numbers only the steps for when no good copy exists', async () => {
       const migrationsDir = createTestProjectDir('db-update-unreadable-origin');
       const storageHash = 'a'.repeat(64);
       const snapshot = contractSnapshotDir(migrationsDir, storageHash);
@@ -786,7 +786,7 @@ describe('executeDbUpdate', () => {
       rmSync(migrationsDir, { recursive: true, force: true });
 
       expect(asked[0]).toContain(
-        `The stored snapshot cannot be read.\n1. Restore migrations/snapshots/ from version control.\n2. Or, if no good copy exists, move ${snapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced.\n3. Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at.\n4. Then emit it: `,
+        `The stored snapshot cannot be read. Restore migrations/snapshots/ from version control and run the command again. If no good copy exists:\n1. Move ${snapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced.\n2. Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at.\n3. Then emit it: `,
       );
     });
 

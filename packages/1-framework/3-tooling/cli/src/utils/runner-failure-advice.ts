@@ -30,6 +30,7 @@ import {
   dbUpdateRerun,
   dbUpdateToEmitted,
   type PrintedPlan,
+  type PrintedWayToTarget,
   printedNewMigration,
   printedPath,
   printedPlan,
@@ -160,6 +161,24 @@ function changeValueAdvice(change: FailedTypeChangeReport, rerun: string): Runne
     : [];
 }
 
+type NoPlan = Extract<PrintedWayToTarget, { readonly kind: 'none' | 'at-target' }>;
+
+/** Whether the reason why no migration can be planned itself says what to do: which migrations to apply first, or which one to write by hand. */
+function reasonSaysWhatToDo(plan: NoPlan, migrationPlan: MigrationPlanArguments): boolean {
+  return (
+    (plan.kind === 'none' && plan.applyFirst !== undefined) ||
+    migrationPlan.migrationsToTarget?.kind === 'at-target-missing-invariants'
+  );
+}
+
+/** `ways` with `why` no migration can be planned at the start of the first label, because it is no way out itself. It stands alone when there is no way out. */
+function waysWithoutPlan(why: string, ways: RunnerAdvice): RunnerAdvice {
+  const [first, ...others] = ways;
+  return first === undefined
+    ? [chooseAction(why)]
+    : asAlternatives([{ ...first, label: `${why}. ${first.label}` }, ...others]);
+}
+
 /** The way out of a failed cast for `db update`, which plans and applies in one step. */
 export function dbUpdateFailedTypeChangeAdvice(
   change: FailedTypeChangeReport,
@@ -177,12 +196,10 @@ export function dbUpdateFailedTypeChangeAdvice(
     ]);
   }
   if (plan.kind === 'none' || plan.kind === 'at-target') {
-    return asAlternatives([
-      chooseAction(
-        `${failedTypeChangeText(change)} No migration can be planned for the change. ${plan.reason}`,
-      ),
-      ...changeValue,
-    ]);
+    const why = `${failedTypeChangeText(change)} No migration can be planned for the change. ${plan.reason}`;
+    return reasonSaysWhatToDo(plan, migrationPlan)
+      ? asAlternatives([chooseAction(why), ...changeValue])
+      : waysWithoutPlan(why, changeValue);
   }
   return asAlternatives([
     chooseAction(
@@ -190,6 +207,32 @@ export function dbUpdateFailedTypeChangeAdvice(
     ),
     ...changeValue,
   ]);
+}
+
+/** The ways out without a migration for rows that hold NULL in a field that becomes required. */
+function setValueOrKeepOptional(report: RowsWithoutValueReport, updateAgain: string): RunnerAdvice {
+  const keep = optionalFields([report], 'the field');
+  return [
+    chooseAction(`Set a value in ${theRows(report.rows)}`),
+    ...(keep === undefined
+      ? []
+      : [
+          editFileAction(
+            `To keep ${keep.text} optional, make ${keep.one ? 'it' : 'them'} optional again in the contract source${updateAgain}`,
+          ),
+        ]),
+  ];
+}
+
+/** The way out without a migration for rows that have no value for a new required field. */
+function makeOptional(
+  reports: readonly RowsWithoutValueReport[],
+  updateAgain: string,
+): RunnerAdvice {
+  const optional = optionalFields(reports, theFields(reports));
+  return optional === undefined
+    ? []
+    : [editFileAction(`Make ${optional.text} optional in the contract source${updateAgain}`)];
 }
 
 /** The way out of rows without a value for `db update`, which plans and applies in one step. */
@@ -200,44 +243,28 @@ export function dbUpdateRowsWithoutValueAdvice(
 ): RunnerAdvice {
   const flags = backfillFlags(reports);
   const plan = printedWayToTarget(invocation, migrationPlan, flags);
-  const planned =
-    flags.length === 0
-      ? []
-      : plan.kind === 'on-disk'
-        ? [chooseAction(plan.text)]
-        : plan.kind === 'none' || plan.kind === 'at-target'
-          ? [chooseAction(`No migration can be planned to backfill those rows. ${plan.reason}`)]
-          : [
-              chooseAction(
-                `Plan it with ${quotedPlan(plan)}; then fill the backfill steps in the migration.ts that plan writes; then ${plan.afterPlan}`,
-              ),
-            ];
   const [first] = reports;
   const updateAgain = withSentences(
     `; then ${emitStep(invocation)}; then run ${quoted(dbUpdateToEmitted(invocation))}`,
     afterRunToEmitted(invocation, 'the failed run', dbUpdateRerun(invocation, []), 'advanceRef'),
   );
-  if (first?.reason === 'nullValues') {
-    const keep = optionalFields([first], 'the field');
-    return asAlternatives([
-      chooseAction(`Set a value in ${theRows(first.rows)}`),
-      ...(keep === undefined
-        ? []
-        : [
-            editFileAction(
-              `To keep ${keep.text} optional, make ${keep.one ? 'it' : 'them'} optional again in the contract source${updateAgain}`,
-            ),
-          ]),
-      ...planned,
-    ]);
+  const holdNull = first?.reason === 'nullValues';
+  const ways: RunnerAdvice = holdNull
+    ? setValueOrKeepOptional(first, updateAgain)
+    : makeOptional(reports, updateAgain);
+  if (flags.length === 0) return asAlternatives(ways);
+  let planned: string;
+  if (plan.kind === 'none' || plan.kind === 'at-target') {
+    planned = `No migration can be planned to backfill those rows. ${plan.reason}`;
+    if (!reasonSaysWhatToDo(plan, migrationPlan)) return waysWithoutPlan(planned, ways);
+  } else if (plan.kind === 'on-disk') {
+    planned = plan.text;
+  } else {
+    planned = `Plan it with ${quotedPlan(plan)}; then fill the backfill steps in the migration.ts that plan writes; then ${plan.afterPlan}`;
   }
-  const optional = optionalFields(reports, theFields(reports));
-  return asAlternatives([
-    ...planned,
-    ...(optional === undefined
-      ? []
-      : [editFileAction(`Make ${optional.text} optional in the contract source${updateAgain}`)]),
-  ]);
+  return asAlternatives(
+    holdNull ? [...ways, chooseAction(planned)] : [chooseAction(planned), ...ways],
+  );
 }
 
 /**
