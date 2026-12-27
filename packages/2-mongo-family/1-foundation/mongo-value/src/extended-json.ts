@@ -174,7 +174,11 @@ function writeCode(value: object, path: string, writing: Writing): object {
 
 function writeBsonInstance(value: object, tag: string, path: string, writing: Writing): unknown {
   if (tag === 'DBRef') {
-    return refuse(path, 'a DBRef', 'write the document { $ref: "…", $id: … } instead');
+    return refuse(
+      path,
+      'a DBRef',
+      'write the document { $ref: "…", $id: … } instead, with its $db and other fields if it has them',
+    );
   }
   const writer = WRITERS.get(tag);
   if (writer === undefined && tag !== 'Code') {
