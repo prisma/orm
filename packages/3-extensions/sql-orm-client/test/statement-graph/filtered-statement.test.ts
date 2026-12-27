@@ -1,3 +1,4 @@
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import {
   BinaryExpr,
   ColumnRef,
@@ -7,14 +8,20 @@ import {
   SubqueryExpr,
   TableSource,
 } from '@internal/sql-relational-core/ast';
+import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
+import type { PostgresContract } from '../../../../3-targets/postgres/2-adapter/src/core/types';
+import { deriveParamsFromAst } from '../../src/query-plan-meta';
+import { FilterData } from '../../src/statement-graph/filter-data';
 import type { StatementAst } from '../../src/statement-graph/node';
+import { baseContract } from '../collection-fixtures';
 import { printExpression } from './print-expression';
 import {
   columnMappings,
   deleteUsers,
   findUsers,
   nameIsAda,
+  positions,
   recordingRun,
   updateUsers,
 } from './statements';
@@ -26,6 +33,26 @@ const idIs = (value: number) => ({
 const emailColumn = columnMappings('users', 'users', [['email', 'email']]).map(
   ([source]) => source,
 );
+const [filterFrom] = positions();
+const adapter = createPostgresAdapter();
+const postgresContract = blindCast<PostgresContract, 'the test contract targets postgres'>(
+  baseContract,
+);
+
+function keyMatches(
+  mapping: ReturnType<typeof columnMappings>,
+  rows: readonly Record<string, unknown>[],
+) {
+  const edge = new FilterData(filterFrom, mapping);
+  return rows.map((row) => edge.output(row));
+}
+
+function lower(ast: StatementAst) {
+  return adapter.lower(ast, {
+    contract: postgresContract,
+    params: deriveParamsFromAst(ast).params,
+  });
+}
 
 function whereOf(ast: StatementAst): string | undefined {
   return ast.kind === 'insert' || ast.where === undefined
@@ -221,5 +248,70 @@ describe.each([
 
     expect(result).toEqual([]);
     expect(run).toMatchObject({ queried: [], executed: [] });
+  });
+});
+
+describe('key lists as array parameters', () => {
+  it('binds more keys than the PostgreSQL limit as one array parameter for delete and update', async () => {
+    const rows = Array.from({ length: 65_536 }, (_, index) => ({ id: index + 1 }));
+    const matches = keyMatches(columnMappings('users', 'users', [['id', 'id']]), rows);
+    const run = recordingRun();
+
+    await deleteUsers(undefined, ['id']).execute(
+      { filter: [matches], link: null, state: null, requires: null },
+      run,
+    );
+    await updateUsers({ name: 'Ada' }, undefined, ['id']).execute(
+      { filter: [matches], payload: null, link: null, state: null, requires: null },
+      run,
+    );
+
+    expect(run.queried).toHaveLength(2);
+    const deleteAst = run.queried[0];
+    const updateAst = run.queried[1];
+    if (deleteAst === undefined || updateAst === undefined) {
+      throw new Error('both statements should have run');
+    }
+    expect(deriveParamsFromAst(deleteAst).params).toEqual([rows.map(({ id }) => id)]);
+    expect(lower(deleteAst).sql).toContain('"users"."id" = ANY($1::int4[])');
+    expect(deriveParamsFromAst(updateAst).params).toEqual(['Ada', rows.map(({ id }) => id)]);
+    expect(lower(updateAst).sql).toContain('"users"."id" = ANY($2::int4[])');
+  });
+
+  it('binds a composite key list as one array parameter per column with unnest', async () => {
+    const rows = Array.from({ length: 70_000 }, (_, index) => ({
+      id: index + 1,
+      name: `name-${index + 1}`,
+    }));
+    const matches = keyMatches(
+      columnMappings('users', 'users', [
+        ['id', 'id'],
+        ['name', 'name'],
+      ]),
+      rows,
+    );
+    const run = recordingRun();
+
+    await deleteUsers(undefined, ['id']).execute(
+      { filter: [matches], link: null, state: null, requires: null },
+      run,
+    );
+    await updateUsers({ name: 'Ada' }, undefined, ['id']).execute(
+      { filter: [matches], payload: null, link: null, state: null, requires: null },
+      run,
+    );
+
+    expect(run.queried).toHaveLength(2);
+    const deleteAst = run.queried[0];
+    const updateAst = run.queried[1];
+    if (deleteAst === undefined || updateAst === undefined) {
+      throw new Error('both statements should have run');
+    }
+    const ids = rows.map(({ id }) => id);
+    const names = rows.map(({ name }) => name);
+    expect(deriveParamsFromAst(deleteAst).params).toEqual([ids, names]);
+    expect(lower(deleteAst).sql).toContain('unnest($1::int4[], $2::text[])');
+    expect(deriveParamsFromAst(updateAst).params).toEqual(['Ada', ids, names]);
+    expect(lower(updateAst).sql).toContain('unnest($2::int4[], $3::text[])');
   });
 });

@@ -101,7 +101,16 @@ export class Update extends StatementNode<Inputs> {
     ) {
       return rowsResult([]);
     }
-    const statement = ast.withWhere(filteredWhere(ast, filter, link)).withReturning(undefined);
+    const statement = ast
+      .withWhere(
+        filteredWhere(
+          ast,
+          filter,
+          link,
+          hasContractCapability(run.context.contract, 'db.scalarList'),
+        ),
+      )
+      .withReturning(undefined);
     const set = valuesOf(ast.set);
     const keys = filter.flat().map(({ key }) => key);
     const { returns } = this;
