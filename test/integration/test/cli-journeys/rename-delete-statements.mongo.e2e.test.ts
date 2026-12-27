@@ -325,8 +325,8 @@ describe('Journeys (MongoDB): --rename and --delete', {
       String(engineError(refused)?.why)
         .split('\n')
         .map((line) => line.slice(0, 3)),
-      'R3.04: the question, then each way to keep the data on a line of its own',
-    ).toEqual(['Rem', 'If ', '1. ', '2. ', '3. ']);
+      'R3.04: the question, then each step to keep the data on a line of its own',
+    ).toEqual(['Rem', 'If ', '1. ', '2. ', '3. ', '4. ', '5. ', '6. ', '7. ']);
 
     const updated = await runDbUpdate(ctx, ['--no-interactive', ...printed]);
     expect(updated.exitCode, `R3.05: db update with the printed flag: ${updated.stderr}`).toBe(0);
