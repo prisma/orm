@@ -251,7 +251,11 @@ export function contractToPostgresDatabaseSchemaNode(
         return new SqlIndexIR(
           i.expression !== undefined
             ? { ...base, expression: i.expression }
-            : { ...base, columns: (i.columns ?? []).map(withoutDefaultNulls) },
+            : {
+                ...base,
+                columns: (i.columns ?? []).map(withoutDefaultNulls),
+                opclasses: i.opclasses,
+              },
         );
       });
       const primaryKey =

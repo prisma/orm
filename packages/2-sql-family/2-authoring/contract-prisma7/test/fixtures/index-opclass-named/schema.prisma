@@ -1,0 +1,85 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model T {
+  id Int @id
+  j Json
+  l String[]
+  f_Bit String @db.Bit(3)
+  f_VarBit String @db.VarBit(3)
+  f_Bpchar String @db.Char(3)
+  f_Bytea Bytes
+  f_Date DateTime @db.Date
+  f_Float4 Float @db.Real
+  f_Float8 Float
+  f_Inet String @db.Inet
+  f_Int2 Int @db.SmallInt
+  f_Int4 Int
+  f_Int8 BigInt
+  f_Numeric Decimal
+  f_Oid Int @db.Oid
+  f_Text String
+  f_Timestamp DateTime
+  f_TimestampTz DateTime @db.Timestamptz
+  f_Time DateTime @db.Time
+  f_TimeTz DateTime @db.Timetz
+  f_Uuid String @db.Uuid
+
+  @@index([j(ops: JsonbOps)], type: Gin, map: "JsonbOps")
+  @@index([j(ops: JsonbPathOps)], type: Gin, map: "JsonbPathOps")
+  @@index([l(ops: ArrayOps)], type: Gin, map: "ArrayOps")
+  @@index([f_Inet(ops: InetOps)], type: Gist, map: "InetOps")
+  @@index([f_Text(ops: TextOps)], type: SpGist, map: "TextOps")
+  @@index([f_Inet(ops: InetInclusionOps)], type: Brin, map: "InetInclusionOps")
+  @@index([f_Bit(ops: BitMinMaxOps)], type: Brin, map: "BitMinMaxOps")
+  @@index([f_VarBit(ops: VarBitMinMaxOps)], type: Brin, map: "VarBitMinMaxOps")
+  @@index([f_Bpchar(ops: BpcharMinMaxOps)], type: Brin, map: "BpcharMinMaxOps")
+  @@index([f_Bpchar(ops: BpcharBloomOps)], type: Brin, map: "BpcharBloomOps")
+  @@index([f_Bytea(ops: ByteaMinMaxOps)], type: Brin, map: "ByteaMinMaxOps")
+  @@index([f_Bytea(ops: ByteaBloomOps)], type: Brin, map: "ByteaBloomOps")
+  @@index([f_Date(ops: DateMinMaxOps)], type: Brin, map: "DateMinMaxOps")
+  @@index([f_Date(ops: DateBloomOps)], type: Brin, map: "DateBloomOps")
+  @@index([f_Date(ops: DateMinMaxMultiOps)], type: Brin, map: "DateMinMaxMultiOps")
+  @@index([f_Float4(ops: Float4MinMaxOps)], type: Brin, map: "Float4MinMaxOps")
+  @@index([f_Float4(ops: Float4BloomOps)], type: Brin, map: "Float4BloomOps")
+  @@index([f_Float4(ops: Float4MinMaxMultiOps)], type: Brin, map: "Float4MinMaxMultiOps")
+  @@index([f_Float8(ops: Float8MinMaxOps)], type: Brin, map: "Float8MinMaxOps")
+  @@index([f_Float8(ops: Float8BloomOps)], type: Brin, map: "Float8BloomOps")
+  @@index([f_Float8(ops: Float8MinMaxMultiOps)], type: Brin, map: "Float8MinMaxMultiOps")
+  @@index([f_Inet(ops: InetMinMaxOps)], type: Brin, map: "InetMinMaxOps")
+  @@index([f_Inet(ops: InetBloomOps)], type: Brin, map: "InetBloomOps")
+  @@index([f_Inet(ops: InetMinMaxMultiOps)], type: Brin, map: "InetMinMaxMultiOps")
+  @@index([f_Int2(ops: Int2MinMaxOps)], type: Brin, map: "Int2MinMaxOps")
+  @@index([f_Int2(ops: Int2BloomOps)], type: Brin, map: "Int2BloomOps")
+  @@index([f_Int2(ops: Int2MinMaxMultiOps)], type: Brin, map: "Int2MinMaxMultiOps")
+  @@index([f_Int4(ops: Int4MinMaxOps)], type: Brin, map: "Int4MinMaxOps")
+  @@index([f_Int4(ops: Int4BloomOps)], type: Brin, map: "Int4BloomOps")
+  @@index([f_Int4(ops: Int4MinMaxMultiOps)], type: Brin, map: "Int4MinMaxMultiOps")
+  @@index([f_Int8(ops: Int8MinMaxOps)], type: Brin, map: "Int8MinMaxOps")
+  @@index([f_Int8(ops: Int8BloomOps)], type: Brin, map: "Int8BloomOps")
+  @@index([f_Int8(ops: Int8MinMaxMultiOps)], type: Brin, map: "Int8MinMaxMultiOps")
+  @@index([f_Numeric(ops: NumericMinMaxOps)], type: Brin, map: "NumericMinMaxOps")
+  @@index([f_Numeric(ops: NumericBloomOps)], type: Brin, map: "NumericBloomOps")
+  @@index([f_Numeric(ops: NumericMinMaxMultiOps)], type: Brin, map: "NumericMinMaxMultiOps")
+  @@index([f_Oid(ops: OidMinMaxOps)], type: Brin, map: "OidMinMaxOps")
+  @@index([f_Oid(ops: OidBloomOps)], type: Brin, map: "OidBloomOps")
+  @@index([f_Oid(ops: OidMinMaxMultiOps)], type: Brin, map: "OidMinMaxMultiOps")
+  @@index([f_Text(ops: TextMinMaxOps)], type: Brin, map: "TextMinMaxOps")
+  @@index([f_Text(ops: TextBloomOps)], type: Brin, map: "TextBloomOps")
+  @@index([f_Timestamp(ops: TimestampMinMaxOps)], type: Brin, map: "TimestampMinMaxOps")
+  @@index([f_Timestamp(ops: TimestampBloomOps)], type: Brin, map: "TimestampBloomOps")
+  @@index([f_Timestamp(ops: TimestampMinMaxMultiOps)], type: Brin, map: "TimestampMinMaxMultiOps")
+  @@index([f_TimestampTz(ops: TimestampTzMinMaxOps)], type: Brin, map: "TimestampTzMinMaxOps")
+  @@index([f_TimestampTz(ops: TimestampTzBloomOps)], type: Brin, map: "TimestampTzBloomOps")
+  @@index([f_TimestampTz(ops: TimestampTzMinMaxMultiOps)], type: Brin, map: "TimestampTzMinMaxMultiOps")
+  @@index([f_Time(ops: TimeMinMaxOps)], type: Brin, map: "TimeMinMaxOps")
+  @@index([f_Time(ops: TimeBloomOps)], type: Brin, map: "TimeBloomOps")
+  @@index([f_Time(ops: TimeMinMaxMultiOps)], type: Brin, map: "TimeMinMaxMultiOps")
+  @@index([f_TimeTz(ops: TimeTzMinMaxOps)], type: Brin, map: "TimeTzMinMaxOps")
+  @@index([f_TimeTz(ops: TimeTzBloomOps)], type: Brin, map: "TimeTzBloomOps")
+  @@index([f_TimeTz(ops: TimeTzMinMaxMultiOps)], type: Brin, map: "TimeTzMinMaxMultiOps")
+  @@index([f_Uuid(ops: UuidMinMaxOps)], type: Brin, map: "UuidMinMaxOps")
+  @@index([f_Uuid(ops: UuidBloomOps)], type: Brin, map: "UuidBloomOps")
+  @@index([f_Uuid(ops: UuidMinMaxMultiOps)], type: Brin, map: "UuidMinMaxMultiOps")
+}

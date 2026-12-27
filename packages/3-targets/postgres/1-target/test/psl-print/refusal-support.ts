@@ -112,7 +112,7 @@ export function widgetContract(parts: WidgetParts = {}): Overrides {
 export function deserialize(overrides: Overrides): Contract<SqlStorage> {
   return blindCast<Contract<SqlStorage>, 'the Postgres serializer yields a SQL contract'>(
     new PostgresContractSerializer().deserializeContract(
-      JSON.parse(JSON.stringify({ formatVersion: 1, ...createSqlContract(overrides) })),
+      JSON.parse(JSON.stringify({ formatVersion: 2, ...createSqlContract(overrides) })),
     ),
   );
 }

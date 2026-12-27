@@ -175,6 +175,7 @@ Manual QA across the packages; replies on the `prisma/orm` issues the spec lists
 - 2026-12-22: S8 (pgcrypto), S9 (hstore, btree_gin, btree_gist) and S10 (intarray, cube) are built in parallel from the ltree branch, not one after another: their conflicts are entries in the same lists, which a merge resolves in minutes, and waiting cost more. T1 (the template) started beside them, on the released packages; creating its repository still waits for Will.
 
 - 2026-12-22: Will decided to ship the expression form for operator classes in 8.0 and add a structured operator class on index columns (like `sort()`) later in 8.x (GA plan stream 6 row 31). Moving an index from one form to the other rebuilds it once, because the hash in its name changes. The READMEs already call the expression form the current one.
+- 2026-12-24: The contract, migrations and `db verify` carry an operator class per index column (`opclasses`, a record beside `columns`), and the Prisma 7 source reads `ops:` into it (TML-3274). Still to come: syntax in Prisma 8's schema and TypeScript contracts, and `contract infer` (TML-4417).
 
 - 2026-12-21: first version.
 - 2026-12-21: the Prisma 7 map gets no entries for the new packages: it only maps Prisma 7 native types to packages (S5's implementer). `geometry[]` columns added to follow-up (S3). S2 and S4 started, stacked on S1 and S3.

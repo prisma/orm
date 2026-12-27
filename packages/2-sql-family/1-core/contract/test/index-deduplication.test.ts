@@ -4,8 +4,12 @@ import { deduplicateIndexes, type IndexCandidate } from '../src/index-deduplicat
 import { type AuthoredIndexInput, lowerAuthoredIndex } from '../src/index-naming';
 
 type AuthoredIndex = (
-  | { readonly columns: readonly string[]; readonly expression?: never }
-  | { readonly columns?: never; readonly expression: string }
+  | {
+      readonly columns: readonly string[];
+      readonly opclasses?: Readonly<Record<string, string>>;
+      readonly expression?: never;
+    }
+  | { readonly columns?: never; readonly opclasses?: never; readonly expression: string }
 ) & {
   readonly where?: string;
   readonly unique?: boolean;
@@ -18,7 +22,7 @@ type AuthoredIndex = (
 function declared(authored: AuthoredIndex): IndexCandidate {
   const input: AuthoredIndexInput = {
     ...(authored.expression === undefined
-      ? { columns: authored.columns }
+      ? { columns: authored.columns, opclasses: authored.opclasses }
       : { expression: authored.expression }),
     where: authored.where,
     unique: authored.unique,
@@ -116,6 +120,26 @@ describe('deduplicateIndexes', () => {
 
     expect(result.indexes).toEqual([btree]);
     expect(result.replacements).toEqual(new Map([[untyped, { kind: 'index', index: btree }]]));
+  });
+
+  it('keeps an index beside one on the same column with an operator class, whichever comes first', () => {
+    const plain = declared({ columns: ['title'] });
+    const classed = declared({ columns: ['title'], opclasses: { title: 'text_pattern_ops' } });
+
+    for (const indexes of [
+      [plain, classed],
+      [classed, plain],
+    ]) {
+      expect(deduplicate({ indexes })).toMatchObject({ indexes, warnings: [] });
+    }
+  });
+
+  it('keeps an index with an operator class beside a primary key on its column', () => {
+    const classed = declared({ columns: ['id'], opclasses: { id: 'text_pattern_ops' } });
+
+    expect(deduplicate({ indexes: [classed], primaryKey: { columns: ['id'] } }).indexes).toEqual([
+      classed,
+    ]);
   });
 
   it('keeps one of two identical expression indexes and warns when both are named', () => {

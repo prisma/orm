@@ -1,5 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
+import { ifDefined } from '@internal/utils/defined';
 import type { IndexElements, IndexInput } from './ir/sql-index';
 
 /**
@@ -42,7 +43,15 @@ export function indexInputFromSerialized(flat: SerializedIndex): IndexInput {
     type: flat.type,
     options: flat.options,
   };
-  return flat.expression !== undefined
-    ? { ...carried, expression: flat.expression }
-    : { ...carried, columns: flat.columns ?? [] };
+  const name = flat.name;
+  if (flat.expression === undefined) {
+    return { ...carried, columns: flat.columns ?? [], ...ifDefined('opclasses', flat.opclasses) };
+  }
+  if (flat.opclasses !== undefined) {
+    throw new ContractValidationError(
+      `Index "${name}": an expression index has no opclasses; its expression names the operator class.`,
+      'storage',
+    );
+  }
+  return { ...carried, expression: flat.expression };
 }

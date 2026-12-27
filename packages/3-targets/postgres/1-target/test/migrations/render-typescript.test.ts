@@ -509,3 +509,25 @@ describe('CreateIndexCall rendering of ordered columns', () => {
     );
   });
 });
+
+describe('CreateIndexCall with operator classes', () => {
+  it('writes them beside the columns', () => {
+    const call = new CreateIndexCall('public', 'note', 'note_tags_idx', {
+      columns: ['tags'],
+      opclasses: { tags: 'jsonb_path_ops' },
+    });
+    expect(call.renderTypeScript()).toContain(
+      'columns: ["tags"], opclasses: { tags: "jsonb_path_ops" }',
+    );
+  });
+
+  it('refuses a class for a column the index does not have', () => {
+    expect(
+      () =>
+        new CreateIndexCall('public', 'note', 'note_tags_idx', {
+          columns: ['tags'],
+          opclasses: { tag: 'jsonb_path_ops' },
+        }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.INDEX_INVALID' }));
+  });
+});

@@ -799,7 +799,10 @@ function readModelDeclaration(
   sourceId: string,
   sources: PslSources,
   defaultNamespaceId: string,
-  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes' | 'identifierMaxBytes'>,
+  binding: Pick<
+    Prisma7TargetBinding,
+    'indexTypes' | 'orderedIndexTypes' | 'operatorClasses' | 'identifierMaxBytes'
+  >,
   diagnostics: ContractSourceDiagnostic[],
   argumentContext: () => AttributeCtx,
 ): ModelDeclaration {

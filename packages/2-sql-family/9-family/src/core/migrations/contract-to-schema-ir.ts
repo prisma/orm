@@ -267,7 +267,7 @@ function convertIndex(
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }
-    : { ...base, columns: index.columns ?? [] };
+    : { ...base, columns: index.columns ?? [], opclasses: index.opclasses };
 }
 
 /**

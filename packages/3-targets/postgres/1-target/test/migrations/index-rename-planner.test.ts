@@ -43,6 +43,8 @@ type LooseIndexInput = {
   readonly name: string;
   readonly prefix?: string;
   readonly columns?: readonly string[];
+  readonly opclasses?: Readonly<Record<string, string>>;
+  readonly liveOpclasses?: readonly string[];
   readonly expression?: string;
   readonly where?: string;
   readonly unique?: boolean;
@@ -118,6 +120,8 @@ function actualSchema(indexes: readonly LiveIndex[]): PostgresDatabaseSchemaNode
                   partial: idx.where !== undefined,
                   type: idx.type,
                   options: idx.options,
+                  opclasses: idx.opclasses,
+                  liveOpclasses: idx.liveOpclasses,
                   annotations: undefined,
                   dependsOn: undefined,
                 }) as SqlIndexIRInput,
@@ -133,13 +137,12 @@ function actualSchema(indexes: readonly LiveIndex[]): PostgresDatabaseSchemaNode
   });
 }
 
-async function planOpIds(
+function plan(
   contract: Contract<SqlStorage>,
   schema: PostgresDatabaseSchemaNode,
   policy: { readonly allowedOperationClasses: readonly MigrationOperationClass[] },
-): Promise<readonly string[]> {
-  const planner = createPostgresMigrationPlanner(stubLowerer);
-  const result = planner.plan({
+) {
+  return createPostgresMigrationPlanner(stubLowerer).plan({
     contract,
     schema,
     policy: { allowedOperationClasses: [...policy.allowedOperationClasses] },
@@ -150,6 +153,10 @@ async function planOpIds(
     spaceId: APP_SPACE_ID,
     snapshotsImportPath: '../../snapshots',
   });
+}
+
+async function planOpIds(...args: Parameters<typeof plan>): Promise<readonly string[]> {
+  const result = plan(...args);
   expect(result.kind).toBe('success');
   if (result.kind !== 'success') return [];
   const ops = await Promise.all(result.plan.operations);
@@ -308,6 +315,52 @@ describe('content pairing (exact→wire convergence)', () => {
     ]);
   });
 
+  it('pairs an index without an operator class against a live one of any class', async () => {
+    const contract = buildContract([wireNamedIndex('items_email_idx', 'ab12cd34')]);
+    const schema = actualSchema([
+      { name: 'legacy_email_idx', columns: ['email'], liveOpclasses: ['text_pattern_ops'] },
+    ]);
+
+    expect(await planOpIds(contract, schema, ALL_CLASSES_POLICY)).toEqual([
+      `index.public.${TABLE_NAME}.legacy_email_idx.rename`,
+    ]);
+  });
+
+  it('pairs an index with an operator class only against a live one of that class', async () => {
+    const contract = buildContract([
+      wireNamedIndex('items_email_idx', 'ab12cd34', {
+        opclasses: { email: 'text_pattern_ops' },
+      }),
+    ]);
+    const live = (opclass: string) =>
+      actualSchema([{ name: 'legacy_email_idx', columns: ['email'], liveOpclasses: [opclass] }]);
+
+    expect(await planOpIds(contract, live('text_pattern_ops'), ALL_CLASSES_POLICY)).toEqual([
+      `index.public.${TABLE_NAME}.legacy_email_idx.rename`,
+    ]);
+    expect(await planOpIds(contract, live('text_ops'), ALL_CLASSES_POLICY)).toEqual([
+      `dropIndex.${TABLE_NAME}.legacy_email_idx`,
+      `index.${TABLE_NAME}.items_email_idx_ab12cd34`,
+    ]);
+  });
+
+  it('renames an index named with its class when the new contract states none, and rebuilds it when one is added', async () => {
+    const without = wireNamedIndex('items_email_idx', 'ab12cd34');
+    const withClass = wireNamedIndex('items_email_idx', '11111111', {
+      opclasses: { email: 'text_pattern_ops' },
+    });
+
+    expect(
+      await planOpIds(buildContract([without]), actualSchema([withClass]), ALL_CLASSES_POLICY),
+    ).toEqual([`index.public.${TABLE_NAME}.items_email_idx_11111111.rename`]);
+    expect(
+      await planOpIds(buildContract([withClass]), actualSchema([without]), ALL_CLASSES_POLICY),
+    ).toEqual([
+      `dropIndex.${TABLE_NAME}.items_email_idx_ab12cd34`,
+      `index.${TABLE_NAME}.items_email_idx_11111111`,
+    ]);
+  });
+
   it("an authored 'btree' index content-pairs with a typeless live index", async () => {
     const contract = buildContract([
       wireNamedIndex('items_email_idx', 'ab12cd34', { type: 'btree' }),
@@ -358,5 +411,32 @@ describe('content pairing (exact→wire convergence)', () => {
 
     const opIds = await planOpIds(contract, schema, ALL_CLASSES_POLICY);
     expect(opIds).toEqual([`dropIndex.${TABLE_NAME}.stray_value_idx`]);
+  });
+});
+
+describe('an exact-named index whose operator class changes between two contracts', () => {
+  const plain = { name: 'items_email_exact', columns: ['email'] } as const;
+  const classed = {
+    name: 'items_email_exact',
+    columns: ['email'],
+    opclasses: { email: 'text_pattern_ops' },
+  } as const;
+
+  it('cannot be planned when the new contract states a class and the old one states none', () => {
+    expect(plan(buildContract([classed]), actualSchema([plain]), ALL_CLASSES_POLICY)).toEqual({
+      kind: 'failure',
+      conflicts: [
+        expect.objectContaining({
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: `database/public/${TABLE_NAME}/index:items_email_exact`,
+        }),
+      ],
+    });
+  });
+
+  it('plans nothing when the new contract no longer states the class', async () => {
+    expect(
+      await planOpIds(buildContract([plain]), actualSchema([classed]), ALL_CLASSES_POLICY),
+    ).toEqual([]);
   });
 });

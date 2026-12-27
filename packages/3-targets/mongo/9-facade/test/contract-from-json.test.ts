@@ -62,7 +62,7 @@ describe('contractFromJson', () => {
   });
 
   it('refuses a contract written by a newer release, passed to contractFromJson or a client', () => {
-    const newer = { ...fixtureContractJson, formatVersion: 2 };
+    const newer = { ...fixtureContractJson, formatVersion: 3 };
     const refusal = expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' });
     expect(() => contractFromJson(newer)).toThrow(refusal);
     expect(() => mongoStatic({ contract: newer as unknown as Contract })).toThrow(refusal);

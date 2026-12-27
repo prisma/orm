@@ -2,7 +2,9 @@ import { ContractValidationError } from '@internal/contract/contract-validation-
 import { freezeNode } from '@internal/framework-components/ir';
 import {
   type IndexColumn,
+  type IndexOpclasses,
   isIndexColumn,
+  isIndexOpclasses,
   nameOf,
   type SqlObjectNaming,
 } from '@internal/sql-schema-ir/naming';
@@ -19,10 +21,12 @@ export type IndexElements =
   | {
       /** Column-tuple elements. */
       readonly columns: readonly IndexColumn[];
+      readonly opclasses?: IndexOpclasses | undefined;
       readonly expression?: never;
     }
   | {
       readonly columns?: never;
+      readonly opclasses?: never;
       /**
        * Opaque SQL: the entire element list between the parens of CREATE
        * INDEX — one string, never parsed.
@@ -71,6 +75,8 @@ export class Index extends SqlNode {
   /** Derived from the wire naming arm — presence is the naming-mode discriminator in the flat JSON. */
   declare readonly prefix?: string;
   declare readonly columns?: readonly IndexColumn[];
+  /** The operator class of each column that states one, by column name. */
+  declare readonly opclasses?: IndexOpclasses;
   declare readonly expression?: string;
   declare readonly where?: string;
   declare readonly type?: string;
@@ -97,10 +103,17 @@ export class Index extends SqlNode {
         'storage',
       );
     }
+    if (input.opclasses !== undefined && !isIndexOpclasses(input.opclasses, input.columns ?? [])) {
+      throw new ContractValidationError(
+        `Index "${name}": opclasses must give an operator class to one or more of the index's columns, and to nothing else.`,
+        'storage',
+      );
+    }
     this.name = name;
     this.unique = input.unique;
     if (input.naming.kind === 'wire') this.prefix = input.naming.prefix;
     if (input.columns !== undefined) this.columns = input.columns;
+    if (input.opclasses !== undefined) this.opclasses = input.opclasses;
     if (input.expression !== undefined) this.expression = input.expression;
     if (input.where !== undefined) this.where = input.where;
     if (input.type !== undefined) this.type = input.type;

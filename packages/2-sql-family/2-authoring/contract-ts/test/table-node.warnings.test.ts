@@ -49,3 +49,29 @@ describe('a required column no field maps', () => {
     expect(warningsFor([field('id'), legacyKey], 'audit_rows')).toEqual([]);
   });
 });
+
+describe('an exact-named index with a predicate', () => {
+  const partialIndex = {
+    columns: ['id'],
+    where: '(id > 0)',
+    unique: undefined,
+    type: undefined,
+    options: undefined,
+    map: 'users_live',
+    name: undefined,
+  } as const;
+  const check = { expression: 'id > 0', map: 'users_id_check', name: undefined };
+  const subjectsWarned = (rest: { readonly exactIndexNamesOnly?: boolean }) => {
+    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    build({ ...definitionOf([{ ...user, indexes: [partialIndex], checks: [check] }]), ...rest });
+    return emitWarning.mock.calls.map(([message]) => String(message).split(' uses ')[0]);
+  };
+
+  it('warns, because the author can use name: instead', () => {
+    expect(subjectsWarned({})).toEqual(['index "users_live"', 'check "users_id_check"']);
+  });
+
+  it('warns only about the check when the source can only give indexes exact names', () => {
+    expect(subjectsWarned({ exactIndexNamesOnly: true })).toEqual(['check "users_id_check"']);
+  });
+});

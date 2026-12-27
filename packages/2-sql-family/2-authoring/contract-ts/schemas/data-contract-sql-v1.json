@@ -839,6 +839,13 @@
                               "expression": {
                                 "type": "string"
                               },
+                              "opclasses": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
                               "options": {
                                 "type": "object",
                                 "additionalProperties": {}
@@ -1244,7 +1251,7 @@
       "description": "Reference to this JSON schema for IDE validation"
     },
     "formatVersion": {
-      "enum": [1],
+      "enum": [1, 2],
       "description": "The version of the contract file's format"
     },
     "_generated": {

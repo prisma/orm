@@ -34,6 +34,35 @@ export function isIndexColumn(value: unknown): value is IndexColumn {
   return direction !== undefined || nulls !== undefined;
 }
 
+/** The operator class of each index column that states one, by column name. A class is named as the database's catalog names it, without a schema. Never empty. */
+export type IndexOpclasses = Readonly<Record<string, string>>;
+
+/** The operator class `opclasses` states for `column`. */
+export function indexOpclassOf(
+  opclasses: IndexOpclasses | undefined,
+  column: string,
+): string | undefined {
+  return opclasses !== undefined && Object.hasOwn(opclasses, column)
+    ? opclasses[column]
+    : undefined;
+}
+
+/** Whether `value` states a non-empty operator class for at least one of `columns`, and for nothing else. */
+export function isIndexOpclasses(
+  value: unknown,
+  columns: readonly IndexColumn[],
+): value is IndexOpclasses {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const names = new Set(columns.map(indexColumnName));
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(value);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ([column, opclass]) => names.has(column) && typeof opclass === 'string' && opclass !== '',
+    )
+  );
+}
+
 export function defaultIndexName(tableName: string, columns: readonly IndexColumn[]): string {
   return `${tableName}_${columns.map(indexColumnName).join('_')}_idx`;
 }
@@ -251,6 +280,7 @@ export interface IndexContentHashParts {
   readonly expression?: string;
   readonly where?: string;
   readonly columns?: readonly IndexColumn[];
+  readonly opclasses?: IndexOpclasses;
   readonly unique: boolean;
   readonly type?: string;
   readonly options?: Record<string, unknown>;
@@ -261,6 +291,8 @@ export interface IndexContentHashParts {
  * canonical content tuple for an index:
  *
  *   [normalizeSqlBody(expression), normalizeSqlBody(where), columns, unique, type, sortedOptions]
+ *
+ * An index that states operator classes adds one more element, its `[column, class]` pairs sorted by column.
  *
  * Columns hash in authored order — column order is semantic in an index.
  * Option values are `String()`-coerced (matching the loose option equality
@@ -300,6 +332,10 @@ function canonicalIndexColumn(column: IndexColumn): IndexColumn {
   };
 }
 
+function sortedEntries(record: IndexOpclasses): readonly (readonly [string, string])[] {
+  return Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
 export function computeIndexContentHash(parts: IndexContentHashParts): string {
   const sortedOptions = Object.entries(parts.options ?? {})
     .map(([key, value]): readonly [string, string] => [key, normalizeIndexOptionValue(value)])
@@ -312,6 +348,7 @@ export function computeIndexContentHash(parts: IndexContentHashParts): string {
     parts.unique,
     parts.type ?? '',
     sortedOptions,
+    ...(parts.opclasses === undefined ? [] : [sortedEntries(parts.opclasses)]),
   ]);
   return createHash('sha256').update(tuple).digest('hex').slice(0, 8);
 }

@@ -6,6 +6,7 @@ import { interpretSchemaTextResult } from './support';
 const attribute = (directions: readonly ('asc' | 'desc' | undefined)[]) => ({
   fields: undefined,
   directions,
+  operatorClasses: [],
   map: undefined,
   type: undefined,
   span: { start: { offset: 0, line: 1, column: 1 }, end: { offset: 0, line: 1, column: 1 } },

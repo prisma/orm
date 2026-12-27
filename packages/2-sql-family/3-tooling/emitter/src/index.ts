@@ -470,6 +470,9 @@ function generateTableLiteralType(table: StorageTable): string {
           `readonly columns: readonly [${i.columns.map(serializeIndexColumn).join(', ')}]`,
         );
       }
+      if (i.opclasses !== undefined) {
+        parts.push(`readonly opclasses: ${serializeValue(i.opclasses)}`);
+      }
       if (i.expression !== undefined) {
         parts.push(`readonly expression: ${serializeValue(i.expression)}`);
       }

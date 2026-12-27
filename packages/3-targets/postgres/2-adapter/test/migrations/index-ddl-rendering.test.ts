@@ -22,6 +22,22 @@ async function executeSql(call: {
 }
 
 describe('CreateIndexCall DDL rendering', () => {
+  it.each([
+    ['a class', { email: 'x_ops' }, ['email', 'name'], '("email" "x_ops", "name")'],
+    ['a class whose name has a quote', { email: 'my"Ops' }, ['email'], '("email" "my""Ops")'],
+    [
+      'a class before the ordering',
+      { email: 'x_ops' },
+      [{ name: 'email', direction: 'desc', nulls: 'last' }],
+      '("email" "x_ops" DESC NULLS LAST)',
+    ],
+  ] as const)('renders %s', async (_label, opclasses, columns, elementList) => {
+    const call = new CreateIndexCall('public', 'user', 'user_email_idx', { columns, opclasses });
+    expect(await executeSql(call)).toBe(
+      `CREATE INDEX "user_email_idx" ON "public"."user" ${elementList}`,
+    );
+  });
+
   it('renders a plain CREATE INDEX when no extras are supplied', async () => {
     const call = new CreateIndexCall('public', 'user', 'user_email_idx', { columns: ['email'] });
     expect(await executeSql(call)).toBe(

@@ -244,7 +244,7 @@ const createImmutableUnaccent = rawSql({
 - **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_unaccent_1a2b3c4d`, which changes when the index changes.
-- **`db verify` checks an expression index by its name only.** It does not check the wrapper function.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. It does not check the wrapper function.
 - **If you change the dictionary's rules file**, rebuild the index with `REINDEX`: it holds the text as the old rules unaccented it.
 
 ## Prisma 7 projects

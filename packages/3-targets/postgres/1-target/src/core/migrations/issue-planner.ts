@@ -944,7 +944,7 @@ export function createIndexCallFromNode(
     tableName,
     index.name,
     index.columns !== undefined
-      ? { columns: index.columns }
+      ? { columns: index.columns, ...ifDefined('opclasses', index.opclasses) }
       : { expression: index.expression ?? '' },
     extras,
   );

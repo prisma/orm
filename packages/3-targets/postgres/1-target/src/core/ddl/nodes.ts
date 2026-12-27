@@ -4,7 +4,8 @@ import {
   type DdlTableConstraint,
   type OpaqueSql,
 } from '@internal/sql-relational-core/ast';
-import type { IndexColumn } from '@internal/sql-schema-ir/naming';
+import type { IndexColumn, IndexOpclasses } from '@internal/sql-schema-ir/naming';
+import { ifDefined } from '@internal/utils/defined';
 import type { RlsPolicyOperation } from '../rls/canonicalize';
 
 // ---------------------------------------------------------------------------
@@ -337,14 +338,14 @@ export class PostgresAlterPolicyRename extends PostgresDdlNode {
  * The element list between the parens of CREATE INDEX, as a migration file writes it: either a column tuple or one SQL expression string covering the entire list.
  */
 export type CreateIndexElements =
-  | { readonly columns: readonly IndexColumn[] }
+  | { readonly columns: readonly IndexColumn[]; readonly opclasses?: IndexOpclasses | undefined }
   | { readonly expression: string };
 
 /**
  * The element list between the parens of CREATE INDEX: either a column tuple (each identifier quoted by the renderer) or one `OpaqueSql` value covering the entire list.
  */
 export type DdlIndexElements =
-  | { readonly columns: readonly IndexColumn[] }
+  | { readonly columns: readonly IndexColumn[]; readonly opclasses?: IndexOpclasses | undefined }
   | { readonly expression: OpaqueSql };
 
 export class PostgresCreateIndex extends PostgresDdlNode {
@@ -377,7 +378,10 @@ export class PostgresCreateIndex extends PostgresDdlNode {
     this.unique = options.unique;
     this.elements =
       'columns' in options.elements
-        ? { columns: Object.freeze([...options.elements.columns]) }
+        ? {
+            columns: Object.freeze([...options.elements.columns]),
+            ...ifDefined('opclasses', options.elements.opclasses),
+          }
         : { expression: options.elements.expression };
     this.type = options.type;
     this.options = options.options;

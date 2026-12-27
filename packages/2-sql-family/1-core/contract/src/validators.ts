@@ -35,6 +35,7 @@ import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
+import { assertFormatVersionHolds } from './format-version';
 import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
@@ -1178,7 +1179,7 @@ export interface ValidateSqlContractFullyOptions {
  * validated flat-data shape; IR class hydration happens in the SPI
  * base on top of this helper.
  *
- * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version, and converted to the newest one, before it is validated. A value with neither is an in-memory contract.
+ * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version before it is validated, and refused when it has content that version cannot hold. A value with neither is an in-memory contract.
  *
  * This is everything a stored migration snapshot must pass, not everything a contract the runtime runs must: that also passes {@link validateSqlFieldsAndVariantStorage}.
  */
@@ -1204,6 +1205,14 @@ export function validateSqlContractFully<T extends Contract<SqlStorage>>(
       : value;
   const schema = options?.contractSchema ?? SqlContractSchema;
   const validated = validateSqlContractStructure<T>(stripped, schema);
+  if (carriesFormatVersion(value)) {
+    assertFormatVersionHolds(
+      blindCast<
+        Parameters<typeof assertFormatVersionHolds>[0],
+        'convertContractDocument accepted the file and its version, and the schema accepted its structure'
+      >(value),
+    );
+  }
   validateContractDomain({
     roots: validated.roots,
     domain: validated.domain,

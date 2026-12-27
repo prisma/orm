@@ -23,7 +23,7 @@ import type { RequiredInVariants } from '@internal/sql-contract/check-expression
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { DdlColumn, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import { type SqlTextInput, sqlTextOf } from '@internal/sql-relational-core/contract-free';
-import { type IndexColumn, nameOf } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, type IndexOpclasses, nameOf } from '@internal/sql-schema-ir/naming';
 import { sqlColumnTypesEqual } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -980,8 +980,17 @@ export abstract class PostgresMigration<
       readonly index: string;
       readonly extras?: CreateIndexExtrasInput;
     } & (
-      | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
-      | { readonly expression: SqlTextInput; readonly columns?: never }
+      | {
+          readonly columns: readonly IndexColumn[];
+          /** The operator class of each column that needs one, by column name, such as `{ tags: 'jsonb_path_ops' }`. */
+          readonly opclasses?: IndexOpclasses;
+          readonly expression?: never;
+        }
+      | {
+          readonly expression: SqlTextInput;
+          readonly columns?: never;
+          readonly opclasses?: never;
+        }
     ),
   ): Promise<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> {
     return new CreateIndexCall(
@@ -989,7 +998,7 @@ export abstract class PostgresMigration<
       options.table,
       options.index,
       options.columns !== undefined
-        ? { columns: options.columns }
+        ? { columns: options.columns, ...ifDefined('opclasses', options.opclasses) }
         : {
             expression: sqlTextOf(
               options.expression,

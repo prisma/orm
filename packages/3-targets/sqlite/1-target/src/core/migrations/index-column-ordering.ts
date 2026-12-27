@@ -1,4 +1,5 @@
 import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
+import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { sqliteError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
 
@@ -14,6 +15,24 @@ export function refuseIndexNulls(indexName: string, columns: readonly IndexColum
         meta: { indexName, column: column.name },
       },
     );
+  }
+}
+
+/** Refuses a contract whose indexes state operator classes, which this target would drop without a word. */
+export function refuseOperatorClasses(schema: SqlSchemaIR): void {
+  for (const table of Object.values(schema.tables)) {
+    for (const { name, opclasses } of table.indexes) {
+      if (opclasses === undefined) continue;
+      throw sqliteError(
+        'CONTRACT.INDEX_INVALID',
+        `Index "${name}" on table "${table.name}" states operator classes, but SQLite has none.`,
+        {
+          why: 'An operator class says which operators a PostgreSQL index serves for a column.',
+          fix: `Remove \`opclasses\` from index "${name}".`,
+          meta: { index: name, opclasses },
+        },
+      );
+    }
   }
 }
 

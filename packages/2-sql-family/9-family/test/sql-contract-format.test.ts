@@ -27,7 +27,7 @@ function refusal(document: unknown): unknown {
   throw new Error('expected the contract to be refused');
 }
 
-describe('SQL contract file format version 1', () => {
+describe('SQL contract file format', () => {
   it('prints the format version first', () => {
     expect(Object.keys(printed)[0]).toBe('formatVersion');
     expect(printed['formatVersion']).toBe(1);
@@ -41,8 +41,14 @@ describe('SQL contract file format version 1', () => {
     );
   });
 
+  it('reads a version 2 file into the same contract, and writes it as version 1 when it needs no more', () => {
+    const parsed = serializer.deserializeContract({ ...printed, formatVersion: 2 });
+    expect(parsed).toEqual(serializer.deserializeContract(printed));
+    expect(serializer.serializeContract(parsed)).toEqual(printed);
+  });
+
   it('refuses a file written by a newer release', () => {
-    expect(refusal({ ...printed, formatVersion: 2 })).toMatchObject({
+    expect(refusal({ ...printed, formatVersion: 3 })).toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_NEWER',
     });
   });
