@@ -57,6 +57,7 @@ Slices 2 to 5 touch different packages, so they are built two at a time. Each st
 - **Acceptance:** the spec's acceptance criteria that don't concern the hosted page. The chosen design for extensions that are already published is built, with a test that calls the published functions as an extension released with 8.0.1 does.
 - **If an old `fix` is translated,** each of the eight published ways to raise an error reads its actions through one internal function in `@internal/utils`, `nextActionsOf(options)`. Only that function knows the word `fix`, so version 9 deletes one branch. A translated `fix` replaces the advice that a factory has of its own, as `fix` does today. If it is ignored, all eight read `options.nextActions`.
 - **The pull request says** which published ways to raise an error accept an old `fix`, and until when, and why the removal is a bug fix. It holds the final text for the release notes, and names the change in ADR 239 that keeps `nextActions` optional on a raised error in version 8.
+- **Odd next actions from an extension:** an entry that throws when it is read, or that refers back to its own error, neither hides the error nor floods a log. The JSON example in the skill's `debug.md` parses.
 - **`unboundMisplacement`** in `postgres-extension-schema-node.ts` has a property `fix` that isn't part of an error. It gets another name, so that `--final` finds nothing.
 - **Contents:** the types and options, the code that still shows `fix`, the records in `api-breaks.json`, the instructions for extension authors, the final instructions for applications, ADR 239 and the other docs in the spec. New errors that arrived with `fix` from other pull requests are converted here.
 - **Validation:** the script with `--final`, `pnpm build`, and CI's API compatibility job. The pull request links the passing run and the list that the reviewer read of each earlier slice.
@@ -75,7 +76,7 @@ The conversions move text and don't judge it. What they find wrong on the way is
 
 - [ ] Manual check of the built CLI, a `migration.ts` run and the editor.
 - [ ] Delete `projects/delete-error-fix/` with the script, in a small pull request of its own after the manual check.
-- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3, and for the SQL errors that say "emit the contract again" without naming the command.
+- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3, and for the SQL errors that say "emit the contract again" without naming the command. The same ticket names errors that raise a new error from a caught one and leave its advice only on the `cause`, such as `wrapEncodeFailure` in the MongoDB adapter.
 - [ ] After the release, check that the hosted error reference describes `nextActions` and not `fix`, and close TML-4613 and TML-4069.
 
 ## Status

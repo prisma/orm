@@ -68,6 +68,16 @@ const family = {
 
 const app = asNamespaceId('app');
 
+/** Follows the plan as an alternative, because the refused conflict has no advice of its own. */
+const GENERAL_ADVICE = [
+  {
+    kind: 'run-command',
+    label: 'Or inspect conflicts',
+    command: '{bin} db verify --schema-only',
+  },
+  { kind: 'user-choice', label: 'Or ensure the database is empty' },
+];
+
 /** Without statements, the plan drops `Profile` and its `nickname`; with a rename, it refuses it, to be written by hand. */
 const migrations = {
   createPlanner: () => ({
@@ -174,6 +184,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         label:
           'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --to production --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`',
       },
+      ...GENERAL_ADVICE,
     ]);
   });
 
@@ -186,6 +197,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         label:
           'To write the rewrites by hand, plan the change without --rename Profile:User with `{bin} migration plan --from db --delete Profile.nickname`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
       },
+      ...GENERAL_ADVICE,
     ]);
   });
 
@@ -197,6 +209,7 @@ describe('executeDbUpdate when the plan with an answered rename is refused', () 
         kind: 'user-choice',
         label: `The rewrites cannot be written by hand in a migration. No ref names contract ${ORIGIN_HASH}, and with no migrations \`migration plan\` starts only from \`@empty\` or a ref`,
       },
+      ...GENERAL_ADVICE,
     ]);
   });
 });
