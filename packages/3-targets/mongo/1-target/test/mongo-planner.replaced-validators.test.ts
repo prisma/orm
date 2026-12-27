@@ -30,6 +30,7 @@ function plan(input: {
   readonly from: ReturnType<typeof users> | null;
   readonly to: ReturnType<typeof users>;
   readonly live: Partial<Pick<MongoSchemaValidator, 'jsonSchema' | 'otherConditions'>>;
+  readonly liveName?: string;
   readonly fromDatabase?: boolean;
   readonly statements?: Parameters<MongoMigrationPlanner['plan']>[0]['statements'];
 }) {
@@ -39,7 +40,7 @@ function plan(input: {
     schema: new MongoSchemaIR(
       [
         new MongoSchemaCollection({
-          name: 'users',
+          name: input.liveName ?? 'users',
           validator: new MongoSchemaValidator({
             jsonSchema: {},
             ...input.live,
@@ -143,6 +144,14 @@ describe('MongoMigrationPlanner, a validator with a part no contract has', () =>
       'Update validator on members',
     ]);
     expect(afterRename.warnings).toEqual([]);
+    const alreadyRenamed = plan({
+      from: current,
+      to: users('mapped', { jsonSchema: { ...ours, description: 'next' } }, 'User', 'members'),
+      live: { jsonSchema: ours },
+      liveName: 'members',
+    });
+    expect(alreadyRenamed.labels).toEqual(['Update validator on members']);
+    expect(alreadyRenamed.warnings).toEqual([]);
   });
 
   it('says which name the collection has before the plan renames it', () => {

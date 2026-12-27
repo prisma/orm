@@ -229,16 +229,15 @@ function planMongoCalls(
   const collectionRenames = (options.statementCalls?.collectionRenames ?? []).filter(
     (call) => call instanceof RenameCollectionCall,
   );
-  const originCollections = originContractCollections(
-    options.fromContract,
-    new Map(collectionRenames.map(({ from, to }) => [from, to])),
-  );
+  const renamedCollections: ReadonlyMap<string, string> =
+    options.statementCalls?.renamedCollections ?? new Map();
+  const originCollections = originContractCollections(options.fromContract, renamedCollections);
 
   for (const collName of [...allCollectionNames].sort()) {
     const plan = collectionPlanOf(collName, schemas, {
       contract,
       fromContract: options.fromContract,
-      renamedCollections: options.statementCalls?.renamedCollections ?? new Map(),
+      renamedCollections,
     });
     if (plan.kind === 'leftOut') {
       warnings.push(
