@@ -233,6 +233,7 @@ describe('compileMongoQuery', () => {
           alias: 'author',
           targetModelName: 'User',
           targetModel: testUserModel,
+          variantFilter: undefined,
           from: 'users',
           localField: 'authorId',
           foreignField: '_id',
@@ -241,17 +242,45 @@ describe('compileMongoQuery', () => {
       ],
     };
     const plan = compileMongoQuery('posts', state, testHash, testPostModel, testContract, 'Post');
-    expect(stages(plan)).toHaveLength(2);
-    const lookup = stages(plan)[0] as MongoLookupStage;
-    expect(lookup).toBeInstanceOf(MongoLookupStage);
-    expect(lookup.from).toBe('users');
-    expect(lookup.localField).toBe('authorId');
-    expect(lookup.foreignField).toBe('_id');
-    expect(lookup.as).toBe('author');
-    const unwind = stages(plan)[1] as MongoUnwindStage;
-    expect(unwind).toBeInstanceOf(MongoUnwindStage);
-    expect(unwind.path).toBe('$author');
-    expect(unwind.preserveNullAndEmptyArrays).toBe(true);
+    expect(stages(plan)).toEqual([
+      new MongoLookupStage({
+        from: 'users',
+        localField: 'authorId',
+        foreignField: '_id',
+        as: 'author',
+      }),
+      new MongoUnwindStage('$author', true),
+    ]);
+  });
+
+  it('limits a to-one $lookup whose local key is a list of ids', () => {
+    const state: MongoCollectionState = {
+      ...emptyCollectionState(),
+      includes: [
+        {
+          relationName: 'tagPost',
+          alias: 'tagPost',
+          targetModelName: 'Post',
+          targetModel: testPostModel,
+          variantFilter: undefined,
+          from: 'posts',
+          localField: 'tags',
+          foreignField: '_id',
+          cardinality: 'N:1',
+        },
+      ],
+    };
+    const plan = compileMongoQuery('users', state, testHash, testUserModel, testContract, 'User');
+    expect(stages(plan)).toEqual([
+      new MongoLookupStage({
+        from: 'posts',
+        localField: 'tags',
+        foreignField: '_id',
+        as: 'tagPost',
+        pipeline: [new MongoLimitStage(1)],
+      }),
+      new MongoUnwindStage('$tagPost', true),
+    ]);
   });
 
   it('compiles includes to $lookup without $unwind for to-many', () => {
@@ -263,6 +292,7 @@ describe('compileMongoQuery', () => {
           alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
+          variantFilter: undefined,
           from: 'posts',
           localField: '_id',
           foreignField: 'authorId',
@@ -275,7 +305,7 @@ describe('compileMongoQuery', () => {
     expect(stages(plan)[0]).toBeInstanceOf(MongoLookupStage);
   });
 
-  it('orders stages: $match → $lookup → $sort → $skip → $limit → $project', () => {
+  it('orders stages: $match → $sort → $skip → $limit → $lookup → $project', () => {
     const state: MongoCollectionState = {
       filters: [MongoFieldFilter.eq('active', true)],
       variantFilter: undefined,
@@ -286,6 +316,7 @@ describe('compileMongoQuery', () => {
           alias: 'posts',
           targetModelName: 'Post',
           targetModel: testPostModel,
+          variantFilter: undefined,
           from: 'posts',
           localField: '_id',
           foreignField: 'authorId',
@@ -300,7 +331,7 @@ describe('compileMongoQuery', () => {
     const plan = compileMongoQuery('users', state, testHash, testUserModel, testContract, 'User');
 
     const stageKinds = stages(plan).map((s) => s.kind);
-    expect(stageKinds).toEqual(['match', 'lookup', 'sort', 'skip', 'limit', 'project']);
+    expect(stageKinds).toEqual(['match', 'sort', 'skip', 'limit', 'lookup', 'project']);
   });
 
   describe('resultShape from contract', () => {
@@ -359,6 +390,7 @@ describe('compileMongoQuery', () => {
             alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
+            variantFilter: undefined,
             from: 'users',
             localField: 'authorId',
             foreignField: '_id',
@@ -390,6 +422,7 @@ describe('compileMongoQuery', () => {
             alias: 'posts',
             targetModelName: 'Post',
             targetModel: testPostModel,
+            variantFilter: undefined,
             from: 'posts',
             localField: '_id',
             foreignField: 'authorId',
@@ -415,6 +448,7 @@ describe('compileMongoQuery', () => {
             alias: 'author',
             targetModelName: 'User',
             targetModel: testUserModel,
+            variantFilter: undefined,
             from: 'users',
             localField: 'authorId',
             foreignField: '_id',
