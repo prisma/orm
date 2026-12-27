@@ -1,12 +1,6 @@
 # Vision
 
-This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](./project-intent.md) says who Prisma 8 is for and what not to assume.
-
-## How to use this page
-
-Use it before you judge a feature request or a pull request, and before you propose a new feature, surface or solution. Read the [project intent](./project-intent.md) and the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) first. If an ADR on the list covers the request, cite it.
-
-A verdict on a request cites the value, durable theme or ADR it rests on. Only an `Accepted` ADR that covers the request, or a [maintainer](../../oss/governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. The full reading rules, with the four verdicts and the protections against a wrong decline, are in the [`product-direction` skill](../../../skills-contrib/product-direction/SKILL.md). The [PR triage guide](../../oss/pr-triage.md#step-5--direction-fit) applies them to pull requests.
+This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](./project-intent.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) too, and then follow the [`product-direction` skill](../../../skills-contrib/product-direction/SKILL.md).
 
 ## Values
 

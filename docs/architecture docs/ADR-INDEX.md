@@ -12,7 +12,7 @@ This document provides a comprehensive index of all Architectural Decision Recor
 
 ## Steering list
 
-Open this list before you propose a new feature or surface, or judge a feature request or a pull request. Each entry is a request the maintainers have answered with a no, and what to use instead. Every ADR on this list is accepted, including older ones written before ADRs carried a Status line. How to judge a request is on the [vision](../design/00-purpose/vision.md#how-to-use-this-page) page.
+Open this list before you propose a new feature or surface, or judge a feature request or a pull request. Each entry is a request the maintainers have answered with a no, and what to use instead. Every ADR on this list is accepted, including older ones written before ADRs carried a Status line. How to judge a request is in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md), and who counts as a maintainer is in [governance](../oss/governance.md#maintainer-team).
 
 - [ADR 007](adrs/ADR%20007%20-%20Types%20Only%20Emission.md): no generated client code; import the emitted contract and pass it to the client.
 - [ADR 222](adrs/ADR%20222%20-%20Version%20support%20policy.md): no CommonJS; Prisma 8 ships ES modules only.
