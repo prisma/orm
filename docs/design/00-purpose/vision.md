@@ -17,6 +17,7 @@ A verdict on a request cites the value, durable theme or ADR it rests on. Only a
 - "Code must be explicit and unambiguous, never magical." ([principle 3](https://www.prisma.io/blog/prisma-orm-manifesto-2026#3-developer-experience-must-be-exceptional))
 - "Prisma ORM must run wherever your JavaScript runs, and work with the frameworks and build tools you already use, today and as they change." ([principle 4](https://www.prisma.io/blog/prisma-orm-manifesto-2026#4-prisma-orm-must-fit-the-modern-javascript-landscape))
 - "Prisma’s hosted products are built on the same foundation as every other extension, with the same access and no more" ([principle 5](https://www.prisma.io/blog/prisma-orm-manifesto-2026#5-we-are-stewards-not-gatekeepers))
+- **Familiar with one database, fluent in another.** We aim to give users a symmetrical interface across all our database targets. PostgreSQL is the reference implementation. Other targets follow its patterns and aim to support its full feature set, except where the database itself prevents it, or where another way is more idiomatic there.
 
 How the system is built is in the [guiding principles](../../Architecture%20Overview.md#guiding-principles) of the Architecture Overview.
 
