@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**23 pull requests to approve, and 3 other things.** Updated 2026-12-27 06:50 UTC.
+**23 pull requests to approve, and 3 other things.** Updated 2026-12-27 06:55 UTC.
 
 ## Pull requests to approve
 
@@ -49,7 +49,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Merging |
 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | Merging |
 | [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | Merging |
-| [#31704](https://github.com/prisma/orm/pull/31704) | Two clearer sentences of the command line: what to do after a failed migration, and why an apply skipped operations | Merging |
 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
 ## Not ready yet: nothing to do
@@ -69,6 +68,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | Merged |
 | --- | --- | --- |
+| [#31704](https://github.com/prisma/orm/pull/31704) | Two clearer sentences of the command line: what to do after a failed migration, and why an apply skipped operations | 2026-12-27 |
 | [#31623](https://github.com/prisma/orm/pull/31623) | Creating a document requires an id when MongoDB can't generate it | 2026-12-24 |
 | [#31630](https://github.com/prisma/orm/pull/31630) | Our published types don't depend on the driver version | 2026-12-24 |
 
