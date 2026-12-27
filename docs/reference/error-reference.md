@@ -1815,14 +1815,17 @@ If the result is written differently from the amount in the error message, such 
 CREATE TABLE "Invoice_money_backup" AS SELECT "id", "total" FROM "Invoice";
 ```
 
-3. **Find out which amounts need the correction,** by how each one reads today, compared with what it should be:
+
+Do steps 3 and 4 on one connection, and check `SHOW lc_monetary` on it first. It has to show the old locale, or `C` if you have already changed the setting. If it doesn't, run `SET lc_monetary = '<that value>'` on it. What the application or another console showed doesn't count, because the same amount reads differently there.
+
+3. **Find out which amounts need the correction,** by how each one reads today on this connection, compared with what it should be:
 
    - It reads right, apart from a fraction that a locale with no fraction digits doesn't keep: correct it.
    - It reads 100 times too large in a locale with no fraction digits, or 10 times too small in one with three: leave it out. It will be right after the switch.
    - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch. No factor repairs it, because amounts of both kinds went into it.
 
-   For many rows, see [Telling the amounts apart](#telling-the-amounts-apart).
-4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put every `money` column into the same transaction. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
+   Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already. See also [Telling the amounts apart](#telling-the-amounts-apart).
+4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put the `UPDATE` of every `money` column and table into the same transaction, all of them before `SET LOCAL`. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
 
 ```sql
 BEGIN;
@@ -1841,6 +1844,8 @@ UPDATE "Invoice" SET "total" = ("total"::numeric / 10)::money
 
 The `SELECT` shows the amounts as they read after the switch. Compare some that you know, corrected ones and others. If they are right, run `COMMIT`, otherwise `ROLLBACK`.
 
+Until the next step, `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_money_backup" AS b WHERE b."id" = "Invoice"."id"` puts the old amounts back. Don't run it later: the amounts would need the correction again, and newer changes would be lost.
+
 5. **[Set `lc_monetary` to `C`](#set-lc_monetary-to-c).** Until then, a corrected `1235.00` shows as `￥123,500` under `ja_JP`. Don't correct it again.
 6. **Check the column defaults,** on a new connection that shows `C`. `\d "Invoice"` lists them. If a quoted one reads wrong, such as `'$0.50'::money` for 50, it goes on storing wrong amounts. Set it again:
 
@@ -1848,7 +1853,7 @@ The `SELECT` shows the amounts as they read after the switch. Compare some that 
 ALTER TABLE "Invoice" ALTER COLUMN "total" SET DEFAULT '50.00'::money;
 ```
 
-7. **Start the programs again,** and delete the copy when all is well. Until you do, `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_money_backup" AS b WHERE b."id" = "Invoice"."id"` puts the old amounts back.
+7. **Start the programs again,** and delete the copy when all is well.
 
 Entering an amount again before the switch doesn't replace the correction, because the old setting stores it in the old way again. A fraction that the locale rounded off is lost: `1234.56` becomes `1235.00`.
 
@@ -1857,17 +1862,17 @@ A list of `money` can't be multiplied as a whole. Use this form, with `(x::numer
 ```sql
 UPDATE "Invoice" SET "parts" = ARRAY(
   SELECT x * 100 FROM unnest("parts") WITH ORDINALITY AS u(x, n) ORDER BY n
-) WHERE "parts" IS NOT NULL;
+) WHERE "parts" IS NOT NULL AND <the lists that need it>;
 ```
+
+Enter a list that holds amounts of both kinds again, after the switch.
 
 #### Telling the amounts apart
 
 PostgreSQL stores `money` as a whole number in the smallest unit that the locale prints, and doesn't record which locale that was. So no query can tell, only a comparison with what the amount should be. A column such as `updatedAt` proves nothing about the amount, because it also changes with other columns.
 
-- **By size,** if your amounts leave room for it. If every invoice is between 500 and 20,000, one that reads 50,000 or more under `ja_JP` is 100 times too large. Then `WHERE "total" < 50000::numeric::money` selects those to correct.
-- **By another record of the same payment,** such as the one of your payment provider, when amounts are too different in size.
-
-Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already.
+- **By another record of the same payment,** such as the one of your payment provider. This is the safe way for many rows.
+- **By size,** only where every amount is positive, and the largest is less than 100 times the smallest, or 10 times in a locale with three digits. Then the two kinds don't overlap. It doesn't work for refunds, nor for a column that programs add to, such as a balance, because it can't find a sum of both kinds.
 
 #### Set `lc_monetary` to `C`
 
@@ -1896,10 +1901,10 @@ ROLLBACK;
 If it shows two fraction digits, the change didn't spoil any amount. Otherwise follow [Correct the stored amounts](#correct-the-stored-amounts), but with step 3 the other way round:
 
 - An amount that reads right today: leave it out.
-- One that reads 100 times too small (no fraction digits) or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
+- One that reads 100 times too small (no fraction digits), apart from a fraction that the old locale didn't keep, or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
 - One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it.
 
-In step 5, make sure that every role and program has the new setting. In the example of the sizes, an invoice that reads below 500 is now 100 times too small, so `WHERE "total" < 500::numeric::money` selects those to correct.
+In step 5, make sure that every role and program has the new setting.
 
 #### When a write has already been saved
 
