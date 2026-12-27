@@ -19,10 +19,11 @@ function nextActionText(action: unknown): readonly string[] {
   if (typeof action !== 'object' || action === null) return [];
   const read = (field: string): string | undefined => {
     const value: unknown = Reflect.get(action, field);
+    if (Array.isArray(value)) return value.filter((item) => typeof item === 'string').join(' && ');
     return typeof value === 'string' ? value : undefined;
   };
   const label = read('label');
-  const target = read('command') ?? read('url');
+  const target = read('command') ?? (read('commands') || read('url'));
   if (label === undefined || target === undefined || label === target) {
     const text = label ?? target;
     return text === undefined ? [] : [withBinaryName(text)];
