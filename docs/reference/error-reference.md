@@ -2590,10 +2590,10 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
   - `db update` fills a scalar field with a temporary value its data type takes and a list with `[]`. It refuses a field that holds one value object or one enum value, whose codec declares no JSON type, or whose data type refuses the empty value of that JSON type (as a `DateTime` refuses `""`), naming `migration plan --backfill`.
 - A fill is refused (`MIGRATION.CHANGE_CANNOT_BE_PLANNED`) when a column holds the value object in a union, a dictionary or a value object that contains itself, as in `Cannot fill value object field "GeoPoint.country": column "meta" of "place" holds a union of value objects`. The message says to write the change as a hand-written migration in the same way.
 
-**Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (`MIGRATION.POLICY_VIOLATION`, which carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next action depends on the refused classes:
+**Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (`MIGRATION.POLICY_VIOLATION`, which carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next actions depend on the refused classes:
 
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
-- when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
+- when one is `data`, which `db update` does not apply, the next actions are to plan a migration with `migration plan`, to complete and run its `migration.ts`, and to apply it with `db migrate`; when none can be planned, the next action says why.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 

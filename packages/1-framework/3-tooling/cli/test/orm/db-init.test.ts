@@ -600,11 +600,22 @@ describe('db init', () => {
       error: {
         nextActions: [
           {
+            kind: 'run-command',
             label:
               'Since db update does not apply data operations, which a migration can include, plan a migration',
             command: 'prisma-test migration plan --from @empty',
           },
-          { label: 'Then apply it', command: 'prisma-test db migrate' },
+          {
+            kind: 'edit-file',
+            label:
+              'Then replace each placeholder(...) call in the migration.ts that plan writes, if it has any',
+          },
+          {
+            kind: 'run-command',
+            label: 'Then run that migration.ts',
+            command: 'node <migration directory>/migration.ts',
+          },
+          { kind: 'run-command', label: 'Then apply it', command: 'prisma-test db migrate' },
         ],
       },
     });

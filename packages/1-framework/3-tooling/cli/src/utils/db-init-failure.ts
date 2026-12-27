@@ -13,7 +13,13 @@ import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import { type CliInvocation, cliCommand, planAction, printedPlan } from './printed-command';
+import {
+  type CliInvocation,
+  cliCommand,
+  planAction,
+  printedPlan,
+  writtenMigrationRunCommand,
+} from './printed-command';
 import {
   dbInitRowsWithoutValueAdvice,
   refusedForDatabaseCapabilities,
@@ -55,6 +61,7 @@ function adviceForRefusedClasses(
         nextActions: [planAction('Plan a migration', plan)],
       };
     }
+    const migrate = cliCommand(context.invocation, 'db migrate');
     return {
       cause: DB_INIT_NEEDS_MIGRATION,
       nextActions: [
@@ -62,7 +69,16 @@ function adviceForRefusedClasses(
           'Since db update does not apply data operations, which a migration can include, plan a migration',
           plan,
         ),
-        runCommandAction('Then apply it', cliCommand(context.invocation, 'db migrate')),
+        editFileAction(
+          'Then replace each placeholder(...) call in the migration.ts that plan writes, if it has any',
+        ),
+        runCommandAction(
+          'Then run that migration.ts',
+          writtenMigrationRunCommand(context.invocation),
+        ),
+        plan.kind === 'runs'
+          ? runCommandAction('Then apply it', migrate)
+          : chooseAction(`Then apply it with \`${migrate}\``),
       ],
     };
   }

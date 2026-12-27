@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dbInitPlanningFailedError } from '../../src/utils/db-init-failure';
-import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
+import { chooseAction, editFileAction, runCommandAction } from '../../src/utils/next-actions';
 import { reference } from './plan-origins';
 
 const typeMismatch = {
@@ -63,7 +63,11 @@ describe('dbInitPlanningFailedError', () => {
       chooseAction(
         'Since db update does not apply data operations, which a migration can include, plan a migration with `{bin} migration plan --from <contract>`. The migration history has more than one end, so replace <contract> with one of `add_posts`, `add_tags`.',
       ),
-      runCommandAction('Then apply it', '{bin} db migrate'),
+      editFileAction(
+        'Then replace each placeholder(...) call in the migration.ts that plan writes, if it has any',
+      ),
+      runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
+      chooseAction('Then apply it with `{bin} db migrate`'),
     ]);
   });
 
