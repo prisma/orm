@@ -150,6 +150,79 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     ).toBeUndefined();
   });
 
+  describe('with code around client.query', () => {
+    const request = { sql: 'select $1::int4 as id', params: [7] };
+
+    async function withWrappedQuery<T>(
+      wrap: (query: (config: unknown) => Promise<pg.QueryResult>) => (config: unknown) => unknown,
+      use: (driver: SqlQueryable) => Promise<T>,
+    ): Promise<T> {
+      return withDriver('pgPool', async (driver, pool) => {
+        pool.on('connect', (client) => {
+          const query = client.query.bind(client) as (config: unknown) => Promise<pg.QueryResult>;
+          Object.assign(client, { query: wrap(query) });
+        });
+        return use(driver);
+      });
+    }
+
+    const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unknown][] = [
+      ['queryAll()', (driver) => all(driver, request), [['7']]],
+      ['query()', (driver) => queryRows(driver, request.sql, request.params), [{ id: '7' }]],
+      ['execute()', (driver) => driver.execute(request), [{ id: 7 }]],
+    ];
+
+    it.each(reads)(
+      'shows it the rows of %s at once, and in the array it keeps',
+      async (_name, read, rows) => {
+        const seenAtOnce: unknown[] = [];
+        const kept: unknown[] = [];
+
+        await withWrappedQuery(
+          (query) => async (config) => {
+            const result = await query(config);
+            if (JSON.stringify(config).includes(request.sql)) {
+              seenAtOnce.push(...result.rows);
+              kept.push(result.rows);
+            }
+            return result;
+          },
+          read,
+        );
+
+        expect({ seenAtOnce, kept }).toEqual({ seenAtOnce: rows, kept: [rows] });
+      },
+    );
+
+    it('gives the rows of a result that cannot be changed', async () => {
+      const answer = await withWrappedQuery(
+        (query) => async (config) => Object.freeze(await query(config)),
+        (driver) => all(driver, request),
+      );
+
+      expect(answer).toEqual({ columns: ['id'], rows: [['7']] });
+    });
+
+    it('refuses a result object that it was given before', async () => {
+      const results = new Map<string, Promise<pg.QueryResult>>();
+
+      await withWrappedQuery(
+        (query) => (config) => {
+          const key = JSON.stringify(config);
+          const result = results.get(key) ?? query(config);
+          results.set(key, result);
+          return result;
+        },
+        async (driver) => {
+          expect(await all(driver, request)).toEqual({ columns: ['id'], rows: [['7']] });
+          await expect(all(driver, request)).rejects.toThrow(
+            'answered with a result object that it had given before',
+          );
+        },
+      );
+    });
+  });
+
   describe('with a client that ignores the array mode', () => {
     async function answeredWith(rows: readonly Record<string, unknown>[]) {
       const client = Object.assign(new pg.Client(), {

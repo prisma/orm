@@ -263,15 +263,15 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
     const client = await this.acquireClient();
-    let result: PgQueryResult;
+    let answer: PgAnswer;
     try {
-      result = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
+      answer = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
-    return valuesOf(result);
+    return valuesOf(answer);
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -365,6 +365,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
+        takeRows(result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -450,9 +451,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
       }
 
-      const result = await this.fetchBuffered(client, request.sql, request.params, name);
+      const answer = await this.fetchBuffered(client, request.sql, request.params, name);
       rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-        result.rows,
+        answer.rows,
       );
     } catch (error) {
       throw normalizeStatementError(client, error);
@@ -580,15 +581,14 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
   }
 
-  // Returns the whole result, so that the caller can release its pool lease before it hands over
-  // the rows.
+  // Returns every row, so that the caller can release its pool lease before it hands over the rows.
   private async fetchBuffered(
     client: PoolClient | Client,
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
     rowMode?: 'array',
-  ): Promise<PgQueryResult> {
+  ): Promise<PgAnswer> {
     const config: QueryConfig & { rowMode?: 'array' } = {
       name,
       text: sql,
@@ -604,7 +604,12 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       assertClientUsable(client);
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
-      return result;
+      if (result.rows === takenRows) {
+        throw new InvariantError(
+          'The pg client answered with a result object that it had given before, and the driver took the rows out of it then. Code that wraps `client.query` and keeps results has to keep the `rows` array, and answer with a new object each time.',
+        );
+      }
+      return { fields: result.fields, rows: takeRows(result) };
     } finally {
       releaseLock();
     }
@@ -1215,8 +1220,22 @@ export function createBoundDriverFromBinding(
   }
 }
 
+type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
+
+const takenRows: PgQueryResult['rows'] = [];
+Object.freeze(takenRows);
+
+/**
+ * Takes the rows out of a result. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md.
+ */
+function takeRows(result: PgQueryResult): PgQueryResult['rows'] {
+  const { rows } = result;
+  if (rows?.length > 0) Reflect.set(result, 'rows', takenRows);
+  return rows;
+}
+
 /** The values of a result that was asked for in array mode. A client that ignores the mode, as some stand-ins for pg do, answers with records, which become lists here. */
-function valuesOf({ fields, rows }: PgQueryResult): SqlQueryResult {
+function valuesOf({ fields, rows }: PgAnswer): SqlQueryResult {
   const [first] = rows;
   if (first === undefined || Array.isArray(first)) {
     return { columns: fields?.map(({ name }) => name) ?? [], rows };

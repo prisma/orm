@@ -86,6 +86,10 @@ The control driver passes `controlTextTypes` instead. Control-plane queries read
 
 The policies are scoped to each driver query; caller-owned clients and the global `pg` type parsers keep their defaults.
 
+### Rows are taken out of pg's result
+
+`client.query()` of `pg`, asked for a promise, keeps the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/architecture%20docs/subsystems/4.%20Runtime%20&%20Middleware%20Framework.md#what-a-call-may-leave-behind)). So when `queryAll()`, `execute()`, or `query()` without a cursor has the result, the driver puts an empty array in the place of `result.rows`. The array with the rows itself is not changed. Code that wraps `client.query` therefore sees the rows when the promise settles, and keeps them if it keeps the array, but it finds none if it keeps the result object and reads `result.rows` later. When such code answers a second read with a result object it had given before, the driver refuses it with an error, because the rows would be missing.
+
 ### Liveness check of a pooled connection
 
 A `pg.Pool` notices that an idle connection died only when it emits `error`, and a dead socket emits nothing until the process writes to it. The pool removes an idle connection for other reasons too, such as `idleTimeoutMillis`, but until one applies, a connection that died silently stays eligible for checkout. So after a paused process resumes, or after a NAT or load balancer drops a connection without telling the client, the pool can hand out the dead connection. The pooled driver checks it before it uses it.
