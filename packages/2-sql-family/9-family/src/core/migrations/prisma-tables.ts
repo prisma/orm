@@ -90,28 +90,24 @@ export function errorPrismaTablesMissing(options: PrismaTablesMissing): CliStruc
       why: prismaTablesMissingWhy(options.locations),
       nextActions: [
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Run this command, which brings Prisma's own tables up to date before it does its usual work",
-          command: '{bin} db sign',
+            "Bring Prisma's own tables up to date, which the command does before its usual work, with `{bin} db sign`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
-          command: '{bin} db migrate',
+            "Or bring Prisma's own tables up to date, which the command does before its usual work, with `{bin} db migrate`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
-          command: '{bin} db init',
+            "Or bring Prisma's own tables up to date, which the command does before its usual work, with `{bin} db init`, and the --db and --config that you gave, if any",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own tables up to date before it does its usual work",
-          command: '{bin} db update',
+            "Or bring Prisma's own tables up to date, which the command does before its usual work, with `{bin} db update`, and the --db and --config that you gave, if any",
         },
         {
           kind: 'user-choice',
