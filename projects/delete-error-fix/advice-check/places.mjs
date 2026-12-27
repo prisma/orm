@@ -93,7 +93,7 @@ export class Places {
       const forms = name === 'fix' ? textForms(given) : this.#listForms(given);
       return { texts, lists, forms, unbound: this.#evaluator.unbound };
     };
-    const add = (found, where, env) => {
+    const add = (found, where, env, readings) => {
       const entry = {
         where,
         line: lineOf(node),
@@ -107,6 +107,7 @@ export class Places {
         raisedAt: raisedAt(node),
         standsUnder: standsUnder(node),
         said: this.#around(node, env),
+        readings,
       };
       if (name === 'nextActions') this.nextActions.push(entry);
       else if (found.texts.length > 0) {
@@ -117,13 +118,14 @@ export class Places {
       }
     };
     // `calls` leads from the function the place stands in to a caller, a caller of that, and so on.
-    const expand = (found, where, calls, fn) => {
+    const expand = (found, where, calls, fn, outer) => {
       if (fn === undefined || calls.length >= MAX_CALLERS_DEPTH || found.unbound.size === 0)
         return false;
       if (found.texts.every(isCopy)) return false;
       if (![...found.unbound].some((parameter) => parameter.parent === fn)) {
-        return expand(found, where, calls, enclosingFunction(fn));
+        return expand(found, where, calls, enclosingFunction(fn), outer);
       }
+      const readings = [...outer, { where, texts: found.texts }];
       let all = true;
       let any = false;
       for (const call of this.callersOf(fn)) {
@@ -136,13 +138,15 @@ export class Places {
         }
         any = true;
         const names = [...where, declarationKey(call)];
-        if (!expand(inCaller, names, through, enclosingFunction(call))) add(inCaller, names, env);
+        if (!expand(inCaller, names, through, enclosingFunction(call), readings))
+          add(inCaller, names, env, readings);
       }
       return any && all;
     };
     const alone = evaluate(NOTHING_GIVEN);
     const where = [declarationKey(node)];
-    if (!expand(alone, where, [], enclosingFunction(node))) add(alone, where, NOTHING_GIVEN);
+    if (!expand(alone, where, [], enclosingFunction(node), []))
+      add(alone, where, NOTHING_GIVEN, []);
   }
 
   /** The parameters of the functions along a chain of calls, with what each call gives. */

@@ -67,7 +67,7 @@ const withoutPath = (key) => key.replace(/(#[^.]+)\..*$/, '$1');
 function inSamePlace(entry, entries, { old, current }) {
   const key = outermost(entry);
   const steps = [
-    ({ where }) => where.includes(key),
+    ({ where }) => where.includes(key) || isReadWithoutCaller(where, entry.where),
     ({ where }) => where.some((at) => withoutPath(at) === withoutPath(key)),
     ({ where }) => where.includes(entry.where[0]),
   ];
@@ -88,6 +88,10 @@ function inSamePlace(entry, entries, { old, current }) {
   }
   return best.there;
 }
+
+/** Whether `where` is the same error, read without the callers that `other` was read with. It then holds for each of them. */
+const isReadWithoutCaller = (where, other) =>
+  where.length < other.length && where.every((key, i) => key === other[i]);
 
 /** How many words two names have in common; the property of a constant counts most, so that `ADVICE.ref` is compared with `ACTIONS.ref`. */
 function sharedNameWords(a, b) {
@@ -200,15 +204,17 @@ function checkSentence(group, old, current, moved, result) {
       }
     }
   }
+  if (kept.size + found.size < errors.size) {
+    for (const candidate of candidates) {
+      if (!found.has(candidate.error) && saysAllWithoutCaller(entry, candidate, moved))
+        found.set(candidate.error, { candidate });
+    }
+  }
   if (kept.size + found.size >= errors.size) {
     group.state = 'said';
     return;
   }
-  const record = moved.find(
-    (item) =>
-      plain(item.sentence) === plain(sentence) &&
-      (item.where === undefined || item.where === outermost(entry)),
-  );
+  const record = recordOf(moved, sentence, outermost(entry));
   const line = `${entry.line} (${entry.where.join(' <- ')})`;
   if (record === undefined) {
     group.state = 'missing';
@@ -241,6 +247,57 @@ function checkSentence(group, old, current, moved, result) {
     }
   }
 }
+
+/** The entry of advice-moved/ for a sentence. */
+const recordOf = (moved, sentence, key) =>
+  moved.find(
+    (item) =>
+      recordedSentence(item.sentence).test(plain(sentence)) &&
+      (item.where === undefined || item.where === key),
+  );
+
+/** Matches the old sentence that an entry names. `…` in it stands for anything, so that one entry holds for a sentence that the code gives in many forms, such as with other commands. */
+const recordedSentence = remembering(
+  (sentence) =>
+    new RegExp(
+      `^${plain(sentence)
+        .split('…')
+        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*')}$`,
+      's',
+    ),
+);
+
+/** The script reads an error in the function that raises it, and again with what each caller gives it, as long as that adds words. So it can read `fix` with a caller, and the new actions without. The same text then has other names in it for what is known only at run time. This compares the two as they are without that caller, and every sentence of that reading must be there. */
+function saysAllWithoutCaller(entry, candidate, moved) {
+  const reading = entry.readings.find(
+    ({ where }) =>
+      where.length === candidate.where.length &&
+      where.every((key, i) => key === candidate.where[i]),
+  );
+  if (reading === undefined) return false;
+  const known = comparedWithoutCaller.get(reading) ?? new Map();
+  comparedWithoutCaller.set(reading, known);
+  if (!known.has(candidate)) {
+    const texts = reading.texts.filter((text) => !isCopy(text) && /[A-Za-z]/.test(text));
+    const forms = formsOf(candidate, candidate.said);
+    const sentences = new Set(texts.flatMap(sentencesOf));
+    known.set(
+      candidate,
+      sentences.size > 0 &&
+        [...sentences].every((sentence) => {
+          const always = texts.every((text) => sentencesOf(text).includes(sentence));
+          return (
+            matchInForms(sentence, forms, always)?.missing.length === 0 ||
+            recordOf(moved, sentence, reading.where.at(-1)) !== undefined
+          );
+        }),
+    );
+  }
+  return known.get(candidate);
+}
+
+const comparedWithoutCaller = new WeakMap();
 
 /**
  * Lists the places whose advice a person has to compare, because the script can't tell whether the meaning is the same. Only a place is left out whose old advice was one text without a condition, and whose new actions say exactly its sentences, each as a whole and in the same order, without a condition either. Advice that stands apart from its error, such as in a constant, is always listed.
@@ -292,7 +349,7 @@ function listPlaces(old, current, moved, result) {
         (item) =>
           (item.where === undefined || item.where === outermost(entry)) &&
           entry.texts.some((text) =>
-            sentencesOf(text).some((s) => plain(s) === plain(item.sentence)),
+            sentencesOf(text).some((s) => recordedSentence(item.sentence).test(plain(s))),
           ),
       ),
     };

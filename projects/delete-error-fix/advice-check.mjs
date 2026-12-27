@@ -25,7 +25,7 @@ advice-moved/<name>.json:
     { "where": "<file>#<function>", "sentence": "<old sentence>", "now": "<new text>", "reason": "<why>" }
   ]
 }
-"where" is optional: without it, the entry holds in every place that had the sentence. "now" can be a list, when several actions say it.
+"where" is optional: without it, the entry holds in every place that had the sentence. In "sentence", … stands for anything, so that one entry can hold for all forms of a sentence, such as those with other commands. "now" can be a list, when several actions say it.
 
 What you must read:
 The check can't judge meaning. A sentence can stay and get a wrong condition, an opposite, or another order. So it prints every converted place for you to compare, those with conditions first. It leaves out a place only when the new actions say exactly the old sentences, in the old order, and nothing depends on a condition.

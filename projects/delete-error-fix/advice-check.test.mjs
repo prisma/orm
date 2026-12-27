@@ -306,6 +306,36 @@ describe('advice that reaches an error through other code', () => {
     assert.deepEqual(check(before, now('Check it.')).missing, ['Check the second name.']);
   });
 
+  it('is compared without the caller when only the old `fix` was read with it', () => {
+    const errors = (none, some) => `
+      function errorNoPlan(reason: string, name: string | undefined, starts: number) {
+        if (starts === 0) return structuredError('A.B', 'None', { ${none} });
+        return structuredError('A.B', 'Some', { ${some} });
+      }
+      export function errorAtCaller(path: string, known: boolean, starts: number) {
+        return errorNoPlan('The migration carries no statements.', known ? path : undefined, starts);
+      }`;
+    const none = "nextActions: [{ kind: 'user-choice', label: reason }]";
+    const before = errors(
+      'fix: reason',
+      "why: 'No plan.', fix: `Delete ${resolve(name)}. ${reason}`",
+    );
+    const label = (text) => `nextActions: [{ kind: 'user-choice', label: \`${text}\` }]`;
+
+    assert.deepEqual(
+      check(
+        before,
+        errors(none, `why: \`No plan. \${reason}\`, ${label('Delete ${resolve(name)}')}`),
+      ).missing,
+      [],
+    );
+    assert.equal(
+      check(before, errors(none, `why: \`No plan. \${reason}\`, ${label('Open it')}`)).missing
+        .length > 0,
+      true,
+    );
+  });
+
   it('is a problem when it can not be followed', () => {
     const recursive = `
       function advice(n: number): string { return n > 0 ? advice(n - 1) : lookup('Restore it from version control'); }
@@ -411,6 +441,17 @@ describe('advice that moved to other words', () => {
       check(FIX, now, [{ ...entry, now: 'Or do nothing' }]).problems[0],
       /doesn't have that text here/,
     );
+  });
+
+  it('holds for every form of a sentence when `…` stands for the part that differs', () => {
+    const before = raise("fix: file === '' ? 'Run `a` to see it.' : 'Run `b` to see it.'");
+    const now = raise("nextActions: [{ kind: 'user-choice', label: 'Look at it' }]");
+    const entry = (sentence) => [{ sentence, now: 'Look at it', reason: 'other words' }];
+
+    assert.deepEqual(check(before, now, entry('Run … to see it.')).missing, []);
+    assert.deepEqual(check(before, now, entry('Run `a` to see it.')).missing, [
+      'Run `b` to see it.',
+    ]);
   });
 
   it('holds only where the entry says', () => {
