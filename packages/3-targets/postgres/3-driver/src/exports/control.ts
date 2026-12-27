@@ -74,7 +74,12 @@ function connectionOf(connection: PostgresControlConnection): {
       'The connection must be a url, or an object with a url',
       {
         why: `The connection is an object whose url is ${typeof url === 'undefined' ? 'missing' : `a ${typeof url}`}.`,
-        fix: 'Set db.connection to a postgres:// url, or to { url, password }.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Set db.connection to a postgres:// url, or to { url, password }.',
+          },
+        ],
         meta: { extension: 'postgres', reason: 'invalid url input' },
       },
     );
@@ -139,7 +144,13 @@ const postgresDriverDescriptor: ControlDriverDescriptor<
 
       throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
         why: normalized.message,
-        fix: 'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+          },
+        ],
         meta: {
           ...ifDefined('sqlState', sqlState),
           ...redacted,

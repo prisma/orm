@@ -4,6 +4,7 @@ import {
   RELEASE_CANDIDATE_MARKER_TABLE,
   RELEASE_CANDIDATE_PRISMA_TABLES_SCHEMA,
 } from '@internal/target-postgres/contract-free';
+import type { NextAction } from '@internal/utils/structured-error';
 import { type PostgresSignatureDriver, prismaTableExists } from './signature-ledger';
 
 const INSUFFICIENT_PRIVILEGE_SQLSTATE = '42501';
@@ -15,7 +16,7 @@ export interface PrismaTableRead {
   readonly refused: (options: {
     readonly why: string;
     readonly space: string | undefined;
-    readonly fix: string;
+    readonly nextActions: readonly NextAction[];
     readonly cause: unknown;
   }) => Error;
 }
@@ -49,7 +50,12 @@ export async function withReadAdvice<T>(
       throw table.refused({
         why: `The role that runs this command may not read the table ${table.location}, which records ${table.records}: ${error.message}`,
         space,
-        fix: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Grant the role that runs this command ${grants.text}, or run the command as a role that has ${grants.count === 1 ? 'it' : 'them'}.`,
+          },
+        ],
         cause: error,
       });
     }

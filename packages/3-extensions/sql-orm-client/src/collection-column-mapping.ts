@@ -158,9 +158,14 @@ export function mapCursorValuesToColumns(
       `Cannot page ${model}: cursor was given ${describeGiven(cursorValues)}, not an object of values`,
       {
         why: 'A cursor that is not an object of values would be left out, and the query would return the first page again.',
-        fix: isPromise(cursorValues)
-          ? 'Await the promise, and pass its result.'
-          : 'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: isPromise(cursorValues)
+              ? 'Await the promise, and pass its result.'
+              : 'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
+          },
+        ],
         meta: {
           model,
           method: 'cursor',
@@ -186,7 +191,12 @@ export function mapCursorValuesToColumns(
         `Cannot page ${model} from a cursor whose ${fieldName} is undefined`,
         {
           why: 'Leaving the field out would return the first page again.',
-          fix: `If the cursor is required, check ${fieldName} before the query. If it is optional, write .with((q) => ${fieldName} !== undefined && q.cursor({ ${Object.keys(cursorValues).join(', ')} })), which returns the first page when there is no value.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `If the cursor is required, check ${fieldName} before the query. If it is optional, write .with((q) => ${fieldName} !== undefined && q.cursor({ ${Object.keys(cursorValues).join(', ')} })), which returns the first page when there is no value.`,
+            },
+          ],
           meta: { model, field: fieldName, column, method: 'cursor' },
         },
       );

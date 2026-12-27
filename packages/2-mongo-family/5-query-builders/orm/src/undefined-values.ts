@@ -128,7 +128,7 @@ function describeGiven(value: unknown): string {
   return typeof value === 'object' ? 'an object' : String(value);
 }
 
-function argumentFix(filter: unknown): string {
+function argumentAdvice(filter: unknown): string {
   if (isPromise(filter)) return 'Await the promise, and pass its result.';
   if (typeof filter === 'function') {
     return 'MongoDB filters are objects or filter expressions, not callbacks: pass { field: value } or a MongoFieldFilter.';
@@ -157,7 +157,7 @@ export function assertWhereObject(
     `Cannot filter ${model}: where was given ${describeGiven(filter)}, not a filter`,
     {
       why: 'An argument that is not a filter would add no condition, and the query would match documents it was meant to leave out.',
-      fix: argumentFix(filter),
+      nextActions: [{ kind: 'user-choice', label: argumentAdvice(filter) }],
       meta: {
         model,
         method: 'where',
@@ -186,7 +186,7 @@ export function undefinedFilterValue(model: string, at: UndefinedAt): Error {
       `Cannot filter ${model} on ${path}: item ${item} of the list is undefined`,
       {
         why: 'An undefined item has no value to compare with, so the list would not say which documents were meant.',
-        fix: removeUndefinedItems,
+        nextActions: [{ kind: 'user-choice', label: removeUndefinedItems }],
         meta,
       },
     );
@@ -197,7 +197,12 @@ export function undefinedFilterValue(model: string, at: UndefinedAt): Error {
       `Cannot filter ${model} on ${path}: its value is undefined`,
       {
         why: 'An embedded document is compared whole, so leaving the key out would compare a different document.',
-        fix: `Check ${path} before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Check ${path} before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.`,
+          },
+        ],
         meta,
       },
     );
@@ -207,7 +212,12 @@ export function undefinedFilterValue(model: string, at: UndefinedAt): Error {
     `Cannot filter ${model} on ${path}: its value is undefined`,
     {
       why: 'Leaving the field out would match documents the filter does not name.',
-      fix: `If ${path} is required, check it before the query. If the filter is optional, write .with((q) => ${path} !== undefined && q.where({ ${path} })), which matches more documents when there is no value. To match documents that have no value, pass null.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `If ${path} is required, check it before the query. If the filter is optional, write .with((q) => ${path} !== undefined && q.where({ ${path} })), which matches more documents when there is no value. To match documents that have no value, pass null.`,
+        },
+      ],
       meta,
     },
   );
@@ -240,10 +250,15 @@ export function undefinedComparisonValue(
       item !== undefined
         ? 'An undefined item has no value to compare with, so the list would not say which documents were meant.'
         : 'The driver would send undefined as null, and a comparison with null also matches documents that do not have the field.',
-    fix:
-      item !== undefined
-        ? removeUndefinedItems
-        : `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && ${example}), which matches more documents when there is no value. To compare with no value, pass null.`,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          item !== undefined
+            ? removeUndefinedItems
+            : `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && ${example}), which matches more documents when there is no value. To compare with no value, pass null.`,
+      },
+    ],
     meta: {
       model,
       method: 'where',
@@ -266,7 +281,13 @@ export function assertWithResult(result: unknown, model: string): void {
         typeof result === 'number' || typeof result === 'bigint'
           ? 'with leaves the collection unchanged for undefined, null, false and an empty string only. A number that is 0 would drop a filter that was meant.'
           : 'with leaves the collection unchanged for undefined, null, false and an empty string only. Any other value that is not a collection is a mistake in the function.',
-      fix: 'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return the collection, or the result of a call that reads or writes. For a filter on a number, write .with((q) => value !== undefined && q.where({ field: value })).',
+        },
+      ],
       meta: { method: 'with', model, problem: 'with-result-invalid' },
     },
   );

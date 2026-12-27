@@ -223,9 +223,22 @@ describe('createSqlOperationsReader', () => {
     } catch (error) {
       thrown = error;
     }
-    expect(Reflect.get(thrown as object, 'fix')).toBe(
-      "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
-    );
+    expect(Reflect.get(thrown as object, 'nextActions')).toEqual([
+      {
+        kind: 'edit-file',
+        label:
+          "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again.",
+      },
+      {
+        kind: 'user-choice',
+        label: 'If ops.json was edited by hand, restore it from version control.',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          'Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.',
+      },
+    ]);
   });
 
   describe('the removed-value mark that 8.0.0-rc.21 and rc.22 wrote', () => {

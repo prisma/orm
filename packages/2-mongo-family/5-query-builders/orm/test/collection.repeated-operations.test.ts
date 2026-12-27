@@ -4,6 +4,7 @@ import {
   type MongoQueryExecutor,
   type MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
+import type { StructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
 import ormContractJson from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract.json';
@@ -111,46 +112,63 @@ describe.each(Object.entries(methods).filter(([method]) => method !== 'upsert'))
   },
 );
 
-describe('the fix a refused callback names', () => {
-  const fixOf = async (method: keyof typeof methods, update: UpdateCallback): Promise<string> => {
+describe('the advice of a refused callback', () => {
+  const methodsButUpsert = ['updateFirst', 'updateAll', 'updateAndCount'] as const;
+
+  const nextActionsOf = async (method: keyof typeof methods, update: UpdateCallback) => {
     const error = await methods[method](users(), update).catch((thrown: unknown) => thrown);
-    return (error as { fix: string }).fix;
+    return (error as StructuredError).nextActions;
   };
 
-  it.each(['updateFirst', 'updateAll', 'updateAndCount'] as const)(
+  it.each(methodsButUpsert)(
     'names the query builder to add several items with %s()',
     async (method) => {
-      const push = await fixOf(method, (u) => [u.tags.push('a'), u.tags.push('b')]);
-      const addToSet = await fixOf(method, (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')]);
-      expect(addToSet).toBe(push);
-      expect(push).toContain('whose push and addToSet take { $each: [...] }');
-      expect(push).toContain('an ObjectId field needs an ObjectId, not its text');
+      const push = await nextActionsOf(method, (u) => [u.tags.push('a'), u.tags.push('b')]);
+      const addToSet = await nextActionsOf(method, (u) => [
+        u.tags.addToSet('a'),
+        u.tags.addToSet('b'),
+      ]);
+      expect(addToSet).toEqual(push);
+      expect(push).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            'To add several items in one atomic command, use the query builder (db.query), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the other differences. Otherwise send a second update, which is a separate write.',
+        },
+      ]);
     },
   );
+
+  it.each(methodsButUpsert)('combines other operations into one with %s()', async (method) => {
+    expect(await nextActionsOf(method, (u) => [u.loginCount.inc(1), u.loginCount.inc(2)])).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Return one operation on loginCount with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list. Otherwise send a second update, which is a separate write.',
+      },
+    ]);
+  });
 
   describe('for an upsert()', () => {
     const updateThenCreate =
       'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
 
     it('updates and then creates, to add several items', async () => {
-      expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
-        updateThenCreate,
-      );
+      expect(await nextActionsOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toEqual([
+        { kind: 'user-choice', label: updateThenCreate },
+      ]);
     });
 
     it.each<{ readonly name: string; readonly update: UpdateCallback }>([
       { name: 'inc twice', update: (u) => [u.loginCount.inc(1), u.loginCount.inc(2)] },
       { name: 'inc and mul', update: (u) => [u.loginCount.inc(1), u.loginCount.mul(2)] },
     ])('names the combined operation first for $name', async ({ update }) => {
-      expect(await fixOf('upsert', update)).toBe(
-        `Return one operation on loginCount with the combined result, such as inc(3) for inc(1) and inc(2). If the operations cannot be combined, replace the upsert. ${updateThenCreate}`,
-      );
+      expect(await nextActionsOf('upsert', update)).toEqual([
+        {
+          kind: 'user-choice',
+          label: `Return one operation on loginCount with the combined result, such as inc(3) for inc(1) and inc(2). If the operations cannot be combined, replace the upsert. ${updateThenCreate}`,
+        },
+      ]);
     });
-  });
-
-  it('combines other operations into one', async () => {
-    expect(await fixOf('updateFirst', (u) => [u.loginCount.inc(1), u.loginCount.inc(2)])).toContain(
-      'inc(3) for inc(1) and inc(2)',
-    );
   });
 });

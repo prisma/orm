@@ -1,7 +1,9 @@
 import { CliStructuredError } from '@internal/errors/control';
 import {
   ACCESS_WIDENING_LEVELS,
+  APP_SPACE_ID,
   CHANGE_STRATEGIES,
+  CONTRACT_SNAPSHOTS_DIRNAME,
   DATA_LOSS_LEVELS,
   DATA_PROTECTION_KEYS,
   DATABASE_POLICIES_KEYS,
@@ -20,30 +22,61 @@ import type { UnsatisfiedInvariants } from './migration-graph';
 
 const EXTENSION_UPGRADE_GUIDES_URL = `${UPGRADE_GUIDES_URL}/extension`;
 
+const ADD_CONFIG = 'add the `--config <path>` that you gave the command that failed, if any';
+
+/** Who can write the files of a migration package again. */
+interface PackageSource {
+  /** Whether the package has the `migration.ts` that writes its other files. An extension's migration in an application has none. */
+  readonly hasMigrationTs: boolean;
+  /** Whether `migration.json` cannot be read. `migration.ts` reads it first, to keep its creation time, and would fail as well. */
+  readonly manifestIsUnreadable: boolean;
+}
+
+const isInApplicationSpace = (packageDir: string) => basename(dirname(packageDir)) === APP_SPACE_ID;
+
 /**
- * The actions that re-emit a migration package, or do `alternative` instead.
- *
- * Every on-disk migration package ships its own `migration.ts` author-time
- * file. Running it regenerates `migration.json` and `ops.json` with the
- * correct hash + metadata, so it is the right primitive whenever a single
- * package's on-disk artifacts are missing, malformed, or otherwise corrupt.
- * Pointing users at `migration plan` would emit a *new* package rather than
- * heal the broken one.
+ * How a migration package whose files are wrong is put right. Restoring it is always right. Its `migration.ts` writes `migration.json` and `ops.json` again, but that can give the migration a new hash, which the ledger of a database that applied it does not know. An extension's migration is written again by `contract emit`, which writes a migration folder only where it is missing.
  */
-function reemitActions(dir: string, alternative: string): readonly NextAction[] {
+function packageRepairActions(dir: string, source: PackageSource): readonly NextAction[] {
+  const relativeDir = relative(process.cwd(), dir);
+  const restore: NextAction = {
+    kind: 'user-choice',
+    label: 'Restore the migration package from version control',
+  };
+  if (source.hasMigrationTs) {
+    return [
+      restore,
+      {
+        kind: 'run-command',
+        label: source.manifestIsUnreadable
+          ? `Or, if no database has applied the migration, delete its migration.json and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash; ${ADD_CONFIG}`
+          : `Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; ${ADD_CONFIG}`,
+        command: `node "${relativeDir}/migration.ts"`,
+      },
+    ];
+  }
+  if (isInApplicationSpace(dir)) return [restore];
   return [
-    reemitAction(dir, 'Re-emit the package'),
-    { kind: 'user-choice', label: `Or ${alternative}` },
+    restore,
+    {
+      kind: 'run-command',
+      label: `Or delete the folder ${relativeDir} and run this command, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration`,
+      command: '{bin} contract emit',
+    },
+    {
+      kind: 'user-choice',
+      label: 'Or install a version of the extension that ships its migrations',
+    },
   ];
 }
 
-function reemitAction(dir: string, label: string): NextAction {
-  return {
-    kind: 'run-command',
-    label: `${label}, adding the \`--config <path>\` you gave this command, if any`,
-    command: `node "${relative(process.cwd(), dir)}/migration.ts"`,
-  };
-}
+const isManifest = (filePath: string) => basename(filePath) === 'migration.json';
+
+const isContractSnapshot = (filePath: string) =>
+  basename(dirname(dirname(filePath))) === CONTRACT_SNAPSHOTS_DIRNAME;
+
+const isHeadRef = (filePath: string) =>
+  basename(filePath) === 'head.json' && basename(dirname(filePath)) === 'refs';
 
 /** The advice of a migration tools error. It needs `nextActions` or `fix`; `fix` is allowed only until every error has moved to `nextActions`. */
 type MigrationToolsAdvice =
@@ -124,29 +157,121 @@ export function errorScaffoldRuntimeUnknown(runtime: string): MigrationToolsErro
   );
 }
 
-export function errorMissingFile(file: string, dir: string): MigrationToolsError {
+export function errorMissingFile(
+  file: string,
+  dir: string,
+  hasMigrationTs: boolean,
+): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.FILE_MISSING', `Missing ${file}`, {
     why: `Expected "${file}" in "${dir}" but the file does not exist.`,
-    nextActions: reemitActions(
-      dir,
-      'delete the directory if the migration is unwanted and the source TypeScript is gone.',
-    ),
+    nextActions: [
+      ...packageRepairActions(dir, { hasMigrationTs, manifestIsUnreadable: false }),
+      ...(!hasMigrationTs && isInApplicationSpace(dir)
+        ? [
+            {
+              kind: 'user-choice' as const,
+              label:
+                'Or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+            },
+          ]
+        : []),
+    ],
     meta: { file, dir },
   });
 }
 
+/** `MIGRATION.INVALID_JSON` for a contract snapshot, a head ref, or the `migration.json` that a running `migration.ts` reads. */
 export function errorInvalidJson(filePath: string, parseError: string): MigrationToolsError {
+  if (isContractSnapshot(filePath)) {
+    return invalidJson(filePath, parseError, [
+      { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+      ...REWRITE_SNAPSHOT_ACTIONS,
+    ]);
+  }
+  if (isHeadRef(filePath)) {
+    return invalidJson(filePath, parseError, [
+      { kind: 'user-choice', label: 'Restore refs/head.json from version control' },
+      {
+        kind: 'run-command',
+        label:
+          "Or, in an application, run this command without `--output-path`, which emits contract.json from the contract source and writes each installed extension's refs/head.json again",
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or, in an extension package, re-run its contract-space build',
+      },
+    ]);
+  }
+  return errorInvalidPackageJson(filePath, parseError, true);
+}
+
+/** `MIGRATION.INVALID_JSON` for the `migration.json` or `ops.json` of a migration package. */
+export function errorInvalidPackageJson(
+  filePath: string,
+  parseError: string,
+  hasMigrationTs: boolean,
+): MigrationToolsError {
+  return invalidJson(
+    filePath,
+    parseError,
+    packageRepairActions(dirname(filePath), {
+      hasMigrationTs,
+      manifestIsUnreadable: isManifest(filePath),
+    }),
+  );
+}
+
+function invalidJson(
+  filePath: string,
+  parseError: string,
+  nextActions: readonly NextAction[],
+): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_JSON', 'Invalid JSON in migration file', {
     why: `Failed to parse "${filePath}": ${parseError}`,
-    nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
+    nextActions,
     meta: { filePath, parseError },
   });
 }
 
-export function errorInvalidManifest(filePath: string, reason: string): MigrationToolsError {
+export function errorInvalidManifest(
+  filePath: string,
+  reason: string,
+  hasMigrationTs: boolean,
+): MigrationToolsError {
+  return invalidManifest(
+    filePath,
+    reason,
+    packageRepairActions(dirname(filePath), {
+      hasMigrationTs,
+      manifestIsUnreadable: isManifest(filePath),
+    }),
+  );
+}
+
+/** `MIGRATION.INVALID_MANIFEST` for a migration in an extension's package, which the application cannot change. `file` names it for a person and is no path in the project. */
+export function errorInvalidBundledManifest(file: string, reason: string): MigrationToolsError {
+  return invalidManifest(file, reason, [
+    {
+      kind: 'user-choice',
+      label: 'Install another version of the extension, or ask its author to publish a correct one',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        "Or, if you are the extension's author, run its contract-space build again and publish a new version",
+    },
+  ]);
+}
+
+function invalidManifest(
+  filePath: string,
+  reason: string,
+  nextActions: readonly NextAction[],
+): MigrationToolsError {
   return new MigrationToolsError('MIGRATION.INVALID_MANIFEST', 'Invalid migration manifest', {
     why: `Migration manifest at "${filePath}" is invalid: ${reason}`,
-    nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
+    nextActions,
     meta: { filePath, reason },
   });
 }
@@ -414,7 +539,12 @@ export function errorSameSourceAndTarget(dir: string, hash: string): MigrationTo
           kind: 'user-choice',
           label: 'Either change the contract so from ≠ to, or add a dataTransform op.',
         },
-        reemitAction(dir, 'Then re-emit the package'),
+        {
+          kind: 'run-command',
+          label:
+            'Then re-emit the package, adding the `--config <path>` you gave this command, if any',
+          command: `node "${relative(process.cwd(), dir)}/migration.ts"`,
+        },
         {
           kind: 'user-choice',
           label: 'Or delete the directory if the migration is unwanted.',
@@ -593,6 +723,7 @@ export function errorProvidedInvariantsMismatch(
   filePath: string,
   stored: readonly string[],
   derived: readonly string[],
+  hasMigrationTs: boolean,
 ): MigrationToolsError {
   const storedSet = new Set(stored);
   const derivedSet = new Set(derived);
@@ -612,7 +743,10 @@ export function errorProvidedInvariantsMismatch(
     'providedInvariants on migration.json disagrees with ops.json',
     {
       why,
-      nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
+      nextActions: packageRepairActions(dirname(filePath), {
+        hasMigrationTs,
+        manifestIsUnreadable: false,
+      }),
       meta: { filePath, stored, derived, difference: { missing, extra } },
     },
   );
@@ -879,6 +1013,7 @@ export function errorMigrationHashMismatch(
   dir: string,
   storedHash: string,
   computedHash: string,
+  hasMigrationTs: boolean,
 ): MigrationToolsError {
   // Render a cwd-relative path in the human-readable diagnostic so users
   // running CLI commands from the project root see a familiar short path.
@@ -886,7 +1021,7 @@ export function errorMigrationHashMismatch(
   const relativeDir = relative(process.cwd(), dir);
   return new MigrationToolsError('MIGRATION.HASH_MISMATCH', 'Migration package is corrupt', {
     why: `Stored migrationHash "${storedHash}" does not match the recomputed hash "${computedHash}" for "${relativeDir}". The migration.json or ops.json has been edited or partially written since emit.`,
-    nextActions: reemitActions(dir, 'restore the directory from version control.'),
+    nextActions: packageRepairActions(dir, { hasMigrationTs, manifestIsUnreadable: false }),
     meta: { dir, storedHash, computedHash },
   });
 }
@@ -961,7 +1096,28 @@ export function errorContractDeserializationFailed(
     'Contract failed to deserialize',
     {
       why: `Contract at "${filePath}" failed to deserialize: ${message}`,
-      nextActions: reemitActions(dirname(filePath), 'restore the directory from version control.'),
+      nextActions: isContractSnapshot(filePath)
+        ? [
+            {
+              kind: 'user-choice',
+              label: 'If the file was edited by hand, restore it from version control',
+            },
+            {
+              kind: 'open-url',
+              label:
+                'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
+              url: APP_UPGRADE_GUIDES_URL,
+            },
+            ...REWRITE_SNAPSHOT_ACTIONS,
+          ]
+        : [
+            {
+              kind: 'run-command',
+              label: 'Emit the contract again',
+              command: '{bin} contract emit',
+            },
+            { kind: 'user-choice', label: 'Or restore the file from version control' },
+          ],
       meta: { ...refusalMetaOf(options?.cause), filePath, message },
       ...ifDefined('cause', options?.cause),
     },

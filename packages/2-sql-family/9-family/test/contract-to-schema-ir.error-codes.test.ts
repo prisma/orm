@@ -79,7 +79,13 @@ describe('contract-to-schema-ir structured error codes', () => {
     expect(error).toMatchObject({
       code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING',
       meta: { codecId: 'app/unknown@1', table: 'widget', column: 'size' },
-      fix: expect.stringContaining('pack that provides the codec'),
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label:
+            'Add the pack that provides the codec, and so declares its data type, to the configuration: to `extensions` in prisma.config or in defineContract.',
+        },
+      ],
     });
   });
 

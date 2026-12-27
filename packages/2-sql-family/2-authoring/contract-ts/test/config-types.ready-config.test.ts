@@ -43,7 +43,7 @@ const refusalOf = async (config: ContractConfig) =>
         code: Object(error).code,
         message: Object(error).message,
         why: Object(error).why,
-        fix: Object(error).fix,
+        nextActions: Object(error).nextActions,
         meta: Object(error).meta,
       }),
     );
@@ -55,7 +55,13 @@ describe('refuseOtherTargetOnLoad', () => {
       message:
         'The TypeScript contract in the config was built for target "mysql", but the config is for target "postgres".',
       why: 'The contract was built for target "mysql".',
-      fix: 'Pass a contract built with defineContract imported from @prisma/orm-postgres/contract-builder.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a contract built with defineContract imported from @prisma/orm-postgres/contract-builder.',
+        },
+      ],
       meta: { expected: 'postgres', actual: 'mysql' },
     });
   });
@@ -66,7 +72,13 @@ describe('refuseOtherTargetOnLoad', () => {
       message:
         'The contract "./prisma/schema.prisma" was built for target "sqlite", but the config is for target "postgres".',
       why: 'The contract config read the schema for target "sqlite".',
-      fix: 'Pass the schema\'s path as `contract`, so the config reads it for target "postgres".',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass the schema\'s path as `contract`, so the config reads it for target "postgres".',
+        },
+      ],
       meta: { contract: './prisma/schema.prisma', expected: 'postgres', actual: 'sqlite' },
     });
   });
@@ -82,7 +94,7 @@ describe('refuseOtherTargetOnLoad', () => {
       message:
         'The contract in the config was built for target "mysql", but the config is for target "postgres".',
       why: 'The contract source, of format "later", was built for target "mysql".',
-      fix: 'Build the contract for target "postgres".',
+      nextActions: [{ kind: 'user-choice', label: 'Build the contract for target "postgres".' }],
       meta: { expected: 'postgres', actual: 'mysql' },
     });
   });

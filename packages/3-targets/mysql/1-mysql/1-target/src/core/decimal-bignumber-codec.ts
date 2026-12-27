@@ -46,7 +46,7 @@ function sendableText(value: BigNumber, params: DataTypeParams, ctx: SqlCodecCal
       received: text,
       column: ctx.column,
       holds: 'a finite decimal number: a MySQL decimal holds no NaN and no infinity',
-      fix: 'Pass a finite BigNumber.',
+      nextActions: [{ kind: 'user-choice', label: 'Pass a finite BigNumber.' }],
     });
   }
   const sendable = decimalParameterDigits(params);

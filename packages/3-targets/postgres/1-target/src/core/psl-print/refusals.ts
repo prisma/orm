@@ -44,10 +44,10 @@ import type { DerivedCheck } from './model-attributes';
 
 const KEEP_SOURCE = 'Keep authoring this contract in its current source.';
 
-function unsupported(message: string, why: string, fix: string, meta: Record<string, unknown>) {
+function unsupported(message: string, why: string, advice: string, meta: Record<string, unknown>) {
   return postgresError('CONTRACT.PRINT_UNSUPPORTED', `contract print: ${message}`, {
     why,
-    fix,
+    nextActions: [{ kind: 'user-choice', label: advice }],
     meta,
   });
 }
@@ -238,14 +238,14 @@ export function refuseFieldColumnMismatch(input: {
   readonly domainEnumNames: ReadonlySet<string>;
 }): void {
   const { field, column, coordinate } = input;
-  const fix =
+  const advice =
     'Make the field and its column agree, or keep authoring this contract in its current source.';
-  const fixForEarlierRelease = `If an earlier release emitted this contract, emit it again. ${fix}`;
+  const adviceForEarlierRelease = `If an earlier release emitted this contract, emit it again. ${advice}`;
   if (input.singleTableVariant && !column.nullable) {
     throw unsupported(
       `column ${coordinate} of single-table variant "${input.modelName}" is not nullable, which cannot be written in Prisma 8 PSL.`,
       "The PSL source makes every column of a single-table variant nullable, because the base's other rows leave it empty.",
-      fix,
+      advice,
       { coordinate },
     );
   }
@@ -253,7 +253,7 @@ export function refuseFieldColumnMismatch(input: {
     throw unsupported(
       `field ${coordinate} is ${field.nullable ? 'optional' : 'required'} but its column is ${column.nullable ? 'nullable' : 'not nullable'}, which cannot be written in Prisma 8 PSL.`,
       'PSL writes `?` once, and the PSL source derives the column from the field.',
-      fix,
+      advice,
       { coordinate },
     );
   }
@@ -262,7 +262,7 @@ export function refuseFieldColumnMismatch(input: {
     throw unsupported(
       `field ${coordinate} is ${field.many ? 'a list' : 'not a list'} but its column is ${column.many !== false ? 'a list' : 'not a list'}, which cannot be written in Prisma 8 PSL.`,
       'PSL writes `[]` once: the PSL source stores a list of scalars in a list column, and a list of value objects in one JSON column.',
-      fix,
+      advice,
       { coordinate },
     );
   }
@@ -274,7 +274,7 @@ export function refuseFieldColumnMismatch(input: {
     throw unsupported(
       `field ${coordinate} has a different codec or type parameters from its column, which cannot be written in Prisma 8 PSL.`,
       "The PSL source derives a scalar field's codec and type parameters from its column.",
-      fixForEarlierRelease,
+      adviceForEarlierRelease,
       { coordinate },
     );
   }
@@ -289,7 +289,7 @@ export function refuseFieldColumnMismatch(input: {
     throw unsupported(
       `field ${coordinate} and its column do not name the enum of the default namespace and its value set that the PSL source derives for a field typed by an enum, which cannot be written in Prisma 8 PSL.`,
       'PSL types the field by the enum name, and the PSL source then points the column at the value set of that enum in the default namespace, and the field at the enum.',
-      fixForEarlierRelease,
+      adviceForEarlierRelease,
       { coordinate },
     );
   }
@@ -950,11 +950,11 @@ export function refuseRlsWithoutModel(namespaceId: string, tableName: string): n
   );
 }
 
-function unwritablePolicy(policy: PostgresRlsPolicy, why: string, fix: string) {
+function unwritablePolicy(policy: PostgresRlsPolicy, why: string, advice: string) {
   return unsupported(
     `policy "${policy.name}" on "${policy.namespaceId}"."${policy.tableName}" cannot be written in Prisma 8 PSL.`,
     why,
-    fix,
+    advice,
     { namespaceId: policy.namespaceId, table: policy.tableName, name: policy.name },
   );
 }

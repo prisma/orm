@@ -70,11 +70,11 @@ function invalidDocument(
   argument: string,
   received: unknown,
   message: string,
-  fix: string,
+  advice: string,
 ) {
   return postgresError('RUNTIME.ARGUMENT_INVALID', `${method}: ${message}`, {
     why: 'Postgres uses a full-text index only for a query over the same search document, so the document comes from the index itself, from one column, or from `fullTextDocument`.',
-    fix,
+    nextActions: [{ kind: 'user-choice', label: advice }],
     meta: { helper: method, argument, received },
   });
 }

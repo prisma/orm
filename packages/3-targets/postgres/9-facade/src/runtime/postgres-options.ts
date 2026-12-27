@@ -63,7 +63,13 @@ export function validateTransactionOptions(
   if (result instanceof type.errors) {
     throw postgresError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction options', {
       why: result.summary,
-      fix: 'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass an isolationLevel of ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+        },
+      ],
       meta: { extension: 'postgres', argument: 'transactionOptions', received: options },
     });
   }
@@ -85,7 +91,13 @@ export function validateCursorOptions(
   if (result instanceof type.errors) {
     throw postgresError('RUNTIME.ARGUMENT_INVALID', 'Invalid cursor option', {
       why: result.summary,
-      fix: 'Pass cursor: {} or cursor: { batchSize: <positive integer> } to read through a server-side cursor, or leave cursor unset to read without one.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass cursor: {} or cursor: { batchSize: <positive integer> } to read through a server-side cursor, or leave cursor unset to read without one.',
+        },
+      ],
       meta: { extension: 'postgres', helper, argument: 'cursor', received: cursor },
     });
   }

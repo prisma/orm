@@ -372,7 +372,13 @@ function refuseValueFromOtherTable(
     `Cannot set "${fieldName}" of model "${model}" from column "${first.column}" of table "${other.storage.tableName}"`,
     {
       why: `"${fieldName}" is stored in table "${table.storage.tableName}". An update of a variant with its own table writes each of its two tables with its own statement, which cannot read the other table.`,
-      fix: 'Read the value first, then pass it to the update, or set the field from a value of its own table.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Read the value first, then pass it to the update, or set the field from a value of its own table.',
+        },
+      ],
       meta: {
         model,
         field: fieldName,

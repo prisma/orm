@@ -92,7 +92,9 @@ export class FullTextDocument<Nullable extends boolean = boolean> {
         describeFullTextIndexProblem('fullTextDocument: the document', problem),
         {
           why: `Each weight group takes one of the weights Postgres has, ${FULL_TEXT_WEIGHTS.join(', ')}.`,
-          fix: 'Pass one to four weight groups, none of them empty.',
+          nextActions: [
+            { kind: 'user-choice', label: 'Pass one to four weight groups, none of them empty.' },
+          ],
           meta: { helper: 'fullTextDocument', argument: 'groups', received: weightGroups.length },
         },
       );

@@ -25,14 +25,14 @@ const namedIndex = {
   unique: false,
 };
 
-function expectRefusedOnBothSurfaces(testCase: Case, message: string, fix: string) {
+function expectRefusedOnBothSurfaces(testCase: Case, message: string, advice: string) {
   const result = interpretPost(testCase);
   expect(result.ok).toBe(false);
   if (result.ok) return;
   expect(result.failure.diagnostics).toEqual([
     expect.objectContaining({
       code: 'PSL_INVALID_RELATION_ATTRIBUTE',
-      message: `${message} ${fix}`,
+      message: `${message} ${advice}`,
       sourceId: 'schema.prisma',
       span: expect.objectContaining({
         start: expect.objectContaining({ line: 10, column: 15 }),

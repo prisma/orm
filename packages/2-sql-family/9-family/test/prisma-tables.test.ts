@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   errorPrismaTablesAtEarlierContract,
+  errorPrismaTablesMissing,
   prismaTablesMissingFailure,
 } from '../src/core/migrations/prisma-tables';
 
@@ -41,5 +42,33 @@ describe("the migration runner's failure for Prisma's own tables missing", () =>
       ),
       meta: { signatureLocation: 'prisma.signatures' },
     });
+  });
+});
+
+describe("the error for signing before Prisma's own tables exist", () => {
+  it('names each command that creates them, as alternatives, and the control API', () => {
+    const label =
+      "Or run this command, which brings Prisma's own tables up to date before it does its usual work";
+    expect(
+      errorPrismaTablesMissing({
+        missing: ['prisma.signatures'],
+        locations,
+        signatureLocation: 'prisma.signatures',
+      }).nextActions,
+    ).toEqual([
+      {
+        kind: 'run-command',
+        label:
+          "Run this command, which brings Prisma's own tables up to date before it does its usual work",
+        command: '{bin} db sign',
+      },
+      { kind: 'run-command', label, command: '{bin} db migrate' },
+      { kind: 'run-command', label, command: '{bin} db init' },
+      { kind: 'run-command', label, command: '{bin} db update' },
+      {
+        kind: 'user-choice',
+        label: 'Or call bringPrismaContractSpaceUpToDate on the control client before signing.',
+      },
+    ]);
   });
 });

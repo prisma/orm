@@ -95,7 +95,7 @@ export type RlsUsingWithCheckPolicyDescriptor =
 function assertNonEmptyName(helper: string, name: string): void {
   if (name.trim().length === 0) {
     throw postgresError('CONTRACT.POLICY_INVALID', `${helper}: name must be a non-empty string.`, {
-      fix: 'Pass a non-empty policy name.',
+      nextActions: [{ kind: 'user-choice', label: 'Pass a non-empty policy name.' }],
       meta: { policyName: name, reason: 'empty name' },
     });
   }
@@ -136,7 +136,12 @@ function buildPolicyHandle<Operation extends RlsPolicyOperation>(
       'CONTRACT.POLICY_INVALID',
       `${helper}: policy "${descriptor.name}" does not take a \`${predicate}\` predicate; the ${operation.toUpperCase()} operation uses ${supported}.`,
       {
-        fix: `Use only the predicates the ${operation.toUpperCase()} operation supports: ${supported}.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Use only the predicates the ${operation.toUpperCase()} operation supports: ${supported}.`,
+          },
+        ],
         meta: { policyName: descriptor.name, reason: `unsupported \`${predicate}\` predicate` },
       },
     );
@@ -148,7 +153,9 @@ function buildPolicyHandle<Operation extends RlsPolicyOperation>(
       'CONTRACT.POLICY_INVALID',
       `${helper}: policy "${descriptor.name}" requires at least one predicate; the ${operation.toUpperCase()} operation uses ${supported}.`,
       {
-        fix: `Provide at least one predicate: ${supported}.`,
+        nextActions: [
+          { kind: 'user-choice', label: `Provide at least one predicate: ${supported}.` },
+        ],
         meta: { policyName: descriptor.name, reason: 'no predicate given' },
       },
     );

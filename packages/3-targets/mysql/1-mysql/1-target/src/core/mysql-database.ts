@@ -91,7 +91,12 @@ function enumMembersOf(
       `${subject} is a native enum column but has no enum whose text members it can list.`,
       {
         why: 'A native enum column on MySQL and MariaDB is written with its members, which come from the enum that types the column.',
-        fix: 'Type the column with a PSL enum or an enumType() whose members are text.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Type the column with a PSL enum or an enumType() whose members are text.',
+          },
+        ],
         meta: { table: tableName, column: columnName },
       },
     );
@@ -122,7 +127,13 @@ function enumColumnWithMembers(
       `Column "${tableName}"."${columnName}" lists enum members that differ from the members of the enum that types it.`,
       {
         why: 'An enum column on MySQL and MariaDB takes its members from its enum, in the order the enum declares them, so the database and the contract enforce the same members.',
-        fix: 'Remove the column’s own members, or make them equal the enum’s members in the same order.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Remove the column’s own members, or make them equal the enum’s members in the same order.',
+          },
+        ],
         meta: {
           table: tableName,
           column: columnName,
@@ -255,7 +266,10 @@ export function mysqlCreateNamespace(input: SqlNamespaceInput): MysqlDatabase {
     throw mysqlError(
       'CONTRACT.NAMESPACE_INVALID',
       `MySQL and MariaDB do not support namespaces, but the contract puts a model in namespace "${input.id}".`,
-      { fix: 'Remove `namespace` from the model.', meta: { received: input.id } },
+      {
+        nextActions: [{ kind: 'user-choice', label: 'Remove `namespace` from the model.' }],
+        meta: { received: input.id },
+      },
     );
   }
   rejectSqlBodyIndexes(input);

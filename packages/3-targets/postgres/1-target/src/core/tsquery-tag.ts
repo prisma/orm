@@ -22,7 +22,12 @@ function literalPart(strings: TemplateStringsArray, index: number): string {
       `tsquery: literal part ${index} of the template has an invalid escape sequence.`,
       {
         why: 'JavaScript gives a template tag no text for a literal part with an invalid escape such as \\u or \\x, so the tsquery syntax written there would be lost.',
-        fix: 'Write a literal backslash as \\\\, or remove the escape.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Write a literal backslash as \\\\, or remove the escape.',
+          },
+        ],
         meta: {
           helper: 'tsquery',
           argument: `literal part ${index}`,

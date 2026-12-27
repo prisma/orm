@@ -69,7 +69,12 @@ function refusedEscape(written: string, part: number): StructuredError {
     `A raw SQL template contains \`${written}\`, which JavaScript reads as ${character}. Double the backslash to send it to the database: \`\\${written}\`.`,
     {
       why: 'In SQL these characters usually belong to a regular expression or a bytea value, so sending what JavaScript makes of them would silently change the statement.',
-      fix: `Write \`\\${written}\`. MySQL and MariaDB read backslashes in a string literal themselves, so write four there. To send ${character}, write \`\\u00${code}\`.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Write \`\\${written}\`. MySQL and MariaDB read backslashes in a string literal themselves, so write four there. To send ${character}, write \`\\u00${code}\`.`,
+        },
+      ],
       meta: { escape: written, part },
     },
   );
@@ -85,7 +90,9 @@ export function rawSqlTexts(strings: TemplateStringsArray): readonly string[] {
       `Literal part ${part} of a raw SQL template has no text.`,
       {
         why: 'The strings array was copied without its `raw` property, and JavaScript gives no other text for a part with an invalid escape such as `\\1`.',
-        fix: 'Pass the strings array of the template on unchanged.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Pass the strings array of the template on unchanged.' },
+        ],
         meta: { helper: 'raw', argument: `literal part ${part}` },
       },
     );

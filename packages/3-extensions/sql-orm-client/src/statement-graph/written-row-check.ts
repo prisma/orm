@@ -41,7 +41,12 @@ export function filterRefusals(method: string, modelName: string): CheckRefusals
         `${method} on model "${modelName}" would write ${rows} outside the collection's filter, so it wrote nothing`,
         {
           why: `A collection filtered with where() is a set of rows, and ${method} through it may only write rows inside that set. The database checked the rows it wrote against the filter in the same transaction and rolled the write back.`,
-          fix: `Give values that satisfy the filter, or call ${method} on the collection without the filter.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Give values that satisfy the filter, or call ${method} on the collection without the filter.`,
+            },
+          ],
           meta: { method, model: modelName, problem: 'row-outside-filter', outside, written },
         },
       );
@@ -124,7 +129,12 @@ export function variantRefusals(
         `${on} found its conflict values (${conflictColumns.join(', ')}) on a row of another variant, so it wrote nothing`,
         {
           why: `The variants of model "${modelName}" share its key, and upsert() on a variant may only create or update a row of that variant.`,
-          fix: `Give conflict values no row of another variant holds, or update that row through "${modelName}" without variant().`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Give conflict values no row of another variant holds, or update that row through "${modelName}" without variant().`,
+            },
+          ],
           meta,
         },
       ),

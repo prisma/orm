@@ -106,7 +106,9 @@ const closedConnectionError = {
   code: 'DRIVER.NOT_CONNECTED',
   message: 'Postgres connection is closed',
   why: 'close() was called on this connection, or the await using scope that held it has ended.',
-  fix: 'Call connect({ url }) again to open a new connection.',
+  nextActions: [
+    { kind: 'user-choice', label: 'Call connect({ url }) again to open a new connection.' },
+  ],
   meta: { extension: 'postgres' },
 };
 
@@ -329,7 +331,13 @@ describe('postgresServerless connect() opens the database connection', () => {
       code: 'DRIVER.CONNECTION_FAILED',
       message: 'Database connection failed',
       why: 'connect ECONNREFUSED 127.0.0.1:5432',
-      fix: 'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+        },
+      ],
       meta: { extension: 'postgres', host: 'localhost', port: '5432', database: 'db' },
     });
     expect((error as { cause?: unknown }).cause).toMatchObject({
@@ -622,13 +630,13 @@ describe('postgresServerless().connect() refuses a password', () => {
   const host = 'db.example.com';
 
   function visibleTextOf(error: unknown): string {
-    const { message, why, fix, meta } = error as {
+    const { message, why, nextActions, meta } = error as {
       message?: string;
       why?: string;
-      fix?: string;
+      nextActions?: unknown;
       meta?: unknown;
     };
-    return JSON.stringify({ message, why, fix, meta });
+    return JSON.stringify({ message, why, nextActions, meta });
   }
 
   it('that is neither a string nor a function, naming only its type', async () => {

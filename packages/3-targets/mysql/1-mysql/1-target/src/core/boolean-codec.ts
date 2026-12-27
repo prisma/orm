@@ -26,7 +26,7 @@ function booleanToWrite(value: unknown, ctx: SqlCodecCallContext): boolean {
     received: JSON.stringify(value) ?? String(value),
     column: ctx.column,
     holds: 'true or false, stored as 1 or 0',
-    fix: 'Write true or false.',
+    nextActions: [{ kind: 'user-choice', label: 'Write true or false.' }],
   });
 }
 
@@ -50,7 +50,8 @@ export class MysqlBooleanCodec extends SyncCodecImpl<
       column: ctx.column,
       notA: '0 or 1',
       reads: '0 as false and 1 as true',
-      fix: 'Rewrite the value as 0 or 1. MySQL and MariaDB store any tinyint in the column, but only 1 equals TRUE.',
+      why: 'MySQL and MariaDB store any tinyint in the column, but only 1 equals TRUE.',
+      nextActions: [{ kind: 'user-choice', label: 'Rewrite the value as 0 or 1.' }],
     });
   }
   fromDataTypeValue(value: DataTypeValue<boolean>): boolean {

@@ -1,15 +1,12 @@
 # Delete `fix` from Prisma ORM's errors
 
-**Status:** draft for review. Two decisions of Will's are open, each with our recommendation:
+**Open:** whether an old `fix` from an already published extension is turned into next actions until version 9 ([Extensions that are already published](#extensions-that-are-already-published)). Only the last pull request depends on it.
 
-1. **May an old `fix` from an already published extension be turned into next actions until version 9?** For example, somebody keeps pgvector 8.0.1, updates the core packages, and passes `NaN` in a vector. If `fix` is ignored, the error still comes, but "Use a finite number for every element." is gone, and nothing says so. Against it: a few lines that know the word `fix` stay in the code until version 9. We recommend it ([Waiting for an answer](#waiting-for-an-answer)).
-2. **May we tell the maintainers of `@cipherstash/stack-prisma` and prisma-idb, in an issue, what to change?** Both pass `fix`. An issue with the exact edit lets them switch before version 9 removes the translation, or before the release if `fix` is ignored. Against it: it is a public message from Prisma. We recommend it.
-
-One change to ADR 239 is settled, and Will sees it when he approves the last pull request: `nextActions` stays optional in version 8 ([Types and options](#types-and-options)).
+One change to ADR 239 comes with this work: `nextActions` stays optional in version 8 ([Types and options](#types-and-options)).
 
 ## Purpose
 
-An error of Prisma ORM can carry its advice in two fields: `fix`, a paragraph of prose, and `nextActions`, a list of labelled actions. This project deletes `fix`, so that there is one place for advice, and everything that only `fix` says today still reaches the reader. Will decided on 27 December 2026 that `fix` is a bug and is deleted in an 8.x release (TML-4613). It gets no deprecation period, and Prisma doesn't go on filling it with text generated from `nextActions`.
+An error of Prisma ORM can carry its advice in two fields: `fix`, a paragraph of prose, and `nextActions`, a list of labelled actions. This project deletes `fix`, so that there is one place for advice, and everything that only `fix` says today still reaches the reader. `fix` is a bug and is deleted in an 8.x release (TML-4613). It gets no deprecation period, and Prisma doesn't go on filling it with text generated from `nextActions`.
 
 - [ADR 239](../../docs/architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), "Remediation is typed, not prose": advice is a `nextActions` array, because an agent should not have to parse English to find the command to run.
 - The same ADR, "Alternatives considered": keeping both fields for good is rejected, because "two indefinitely-supported remediation fields guarantee they eventually disagree".
@@ -48,6 +45,8 @@ Apply these steps in order.
    | `open-url` | The part tells the reader to follow a page. The address goes in `url`. |
    | `edit-file` | The part tells the reader to change a file that it names, such as `prisma.config.ts`, `package.json` or a path. |
    | `user-choice` | Everything else, including a change to the application's own code, such as "Pass a BigNumber". |
+
+   One exception: a command that changes a database, and that the text allows only if the database's change policy permits it, is a `user-choice` with the command in its label, when the code that raises the error hasn't read the policy. A program that runs the first command it finds must not change a database that forbids it.
 
    `done` is not used by a conversion.
 4. **Write the label.** Keep the old words. Change them only where the split needs it: remove the command or URL that moved to its own field, start a later alternative with "Or" and a later step with "Then", and drop the full stop before a command or URL. When one sentence covers several commands, repeat the shared condition in each label, and turn its effects into a clause after a semicolon. A condition, a warning, an effect or an example stays in the label of the action it belongs to. A command that is only mentioned, not advised, stays in the label.
@@ -139,7 +138,7 @@ While only some errors are converted, every place below shows `fix` when the err
 2. It splits each text into sentences. In the new version it looks for each sentence in one error of the same function or constant: in the labels, commands and URLs of its actions, its `why` and its message. It doesn't go by the code, because many errors share one, and a lost sentence would then be found in another error. The sentence is found when all its words, placeholders, flags, code and URLs are there, apart from a short fixed list of joining words, and when it isn't spread over more actions than it has commands and alternatives. A sentence that the old error always gave must be there in every form of the new one. `prisma` and `{bin}` count as the same word.
 3. A sentence that isn't found must have an entry with the old sentence, the new text that says it, and the reason. Each pull request, called a slice in [the plan](plan.md), has its own file, `advice-moved/<slice>.json`, which also names the two commits that it was checked between. The script fails on a missing entry, on an entry whose new text doesn't exist, and on an entry that isn't needed between those two commits.
 4. Where the old version reads `fix` from another error, the same function in the new version must pass `nextActions` on. Otherwise the script fails.
-5. It prints a list for the reviewer of each pull request, with the whole old advice beside all new actions and the conditions under which each part is given. Only a place stays out of it whose old advice was one text without a condition and is still there word for word. The reviewer reads the whole list, because matching words don't prove matching sense: a condition could have moved to the wrong alternative.
+5. It prints a list for the reviewer of each pull request, with the whole old advice beside all new actions and the conditions under which each part is given. Only a place stays out of it whose old advice was one text without a condition and is still there word for word. The reviewer reads the whole list, because matching words don't prove matching sense: a condition could have moved to the wrong alternative. The script alone is no proof: when the old advice depended on a condition, it is content if one form of the new advice has the sentence. The list and the tests have to notice the rest.
 6. With `--final` it also fails on any `fix` that is left on an error, including one that is added with `Object.assign`, which the type check can't see.
 
 Each pull request runs the check from the commit where it branched off `main`. **The final proof** is the last run with `--final`, which shows that no `fix` is left, together with the passing run and the list that the reviewer read in each earlier pull request.
@@ -179,11 +178,11 @@ for (const { label, command, url } of error.nextActions ?? []) {
 }
 ```
 
-**Upgrade instructions for applications,** in `upgrade-instructions/pending/<name>/app/`: how to find code that reads `fix` from an error of Prisma ORM, and the same example. A `fix` that belongs to something else must not match.
+**Upgrade instructions for applications,** in `upgrade-instructions/pending/<name>/app/`: how to find code that reads `fix` from an error of Prisma ORM, and the same example. The search is wide on purpose: a missed file costs the user the advice, and a needless one costs a look. The text says to leave a `fix` that belongs to something else as it is.
 
 They merge with the first conversion or before it, because from then on `error.fix` can be `undefined`. Until the last pull request they say to fall back to `fix`, too.
 
-**Upgrade instructions for extensions,** in `upgrade-instructions/pending/<name>/extension/`. What they say about an extension that is already published depends on the answer below. The rest doesn't:
+**Upgrade instructions for extensions,** in `upgrade-instructions/pending/<name>/extension/`. What they say about an extension that is already published depends on the choice below. The rest doesn't:
 
 - Replace `fix` by `nextActions`, with the conversion rule and one example. Put nothing only in `reason` or `commands`, because the command line doesn't print them. In `command`, write a Prisma command with `{bin}`, as in `{bin} db sign`: the command line puts the name of the running tool there. Write a command of your own tool with its own name.
 - `structuredError()` accepts `nextActions` since 8.0.1, so an extension can switch now and still support that release, where the command line and `--json` show them. A `migration.ts` run and the editor show them only from this release on.
@@ -193,30 +192,27 @@ They merge with the first conversion or before it, because from then on `error.f
 
 The work ships in minor releases, because every release is a new minor (`docs/oss/releasing.md`, "Procedure: cut a release"). So no patch release can carry half of it, and the `~` range between our core packages can't pair an old one that passes `fix` with a new one.
 
-## Waiting for an answer
+## Extensions that are already published
 
-The question and an example stand at the top. Two groups of published extensions depend on `fix`, because they pass it to `structuredError()`:
+An application can keep an older extension beside newer core packages: [ADR 330](../../docs/architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) says "An application can move to `8.6` and keep an extension built for `8.3`." At 8.0.1, pgvector, PostGIS, Supabase and the query cache pass `fix` to `structuredError()` in nine places, and extensions by others can do so, too. For example, somebody keeps pgvector 8.0.1, updates the core packages, and passes `NaN` in a vector. If `fix` is ignored, the error still comes, but "Use a finite number for every element." is gone, and nothing says so.
 
-- **Our own.** At 8.0.1, pgvector, PostGIS, Supabase and the query cache do so in nine places. They accept `@prisma/orm-framework` at `^8.0.1`, and [ADR 330](../../docs/architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) supports the mix: "An application can move to `8.6` and keep an extension built for `8.3`."
-- **Others'.** `@cipherstash/stack-prisma` 1.3.0 does in one error, and prisma-idb's `target-idb` and `family-idb` in at least four.
+Two designs are possible. In both, `fix` leaves every error and every public type.
 
-We recommend the translation. It keeps the promise in `versioning.md` that an extension built on GA packages works with every later 8.x release, and nobody can write `fix` in new code, because it doesn't compile. Against it: the word stays in our code until version 9.
-
-| | Translated until version 9 (recommended) | Ignored |
+| | Translated until version 9 | Ignored |
 | --- | --- | --- |
 | A call that passes `fix` | Each line becomes a `user-choice` action. When the call also passes `nextActions`, those alone count, as on the command line today, so nobody sees the same advice twice. The error has no `fix`. | The `fix` is dropped. |
 | An extension that is already published | Keeps its advice. | Keeps its message and `why`, and loses the advice until its author publishes and the user updates. |
 | Cost | A few lines in one internal function, a test, and a ticket to remove both in version 9. | None in our code. |
 
-**What waits for the answer:**
+**What depends on the choice:**
 
 1. **Removing the option `fix`** of `structuredError()` and of the other published ways to raise an error.
-2. **`api-breaks.json` of `@prisma/orm-framework`.** It records the removal from the types and options. Its reason depends on the answer: whether an old `fix` still reaches the user.
+2. **`api-breaks.json` of `@prisma/orm-framework`.** It records the removal from the types and options. Its reason says whether an old `fix` still reaches the user.
 3. **The upgrade instructions for extensions.**
 
-The conversions of our own errors, and the upgrade instructions for applications, don't wait.
+The conversions of our own errors, and the upgrade instructions for applications, don't depend on it.
 
-If Will chooses the translation, it holds for every published way to raise an error: `structuredError()`, the constructor of `CliStructuredError` and the six factories. It stands in one unpublished function in `@internal/utils`, so that version 9 deletes it in one place.
+The translation would hold for every published way to raise an error: `structuredError()`, the constructor of `CliStructuredError` and the six factories. It would stand in one unpublished function in `@internal/utils`, so that version 9 deletes it in one place.
 
 ## Docs that change
 
@@ -236,11 +232,11 @@ If Will chooses the translation, it holds for every published way to raise an er
 
 For the pull request that removes the field: [the release rules](../../docs/releases/README.md#kinds-of-change) call a change a bug fix when "the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended". ADR 239 retired `fix` before 8.0 and rejected keeping both fields as an end state. Release 8.0 shipped the unfinished transition by mistake, and the error reference documented the wrong field.
 
-The rule in prisma/orm#31718, that removing a field of an error is a breaking change, stays. This is the exception for a bug, and it sets no precedent for a field that was meant to be there. The pull request must also say plainly that code which reads `error.fix` stops compiling. Will's decision replaces the sentence in #31718's description that `fix` stays until the next major version.
+The rule in prisma/orm#31718, that removing a field of an error is a breaking change, stays. This is the exception for a bug, and it sets no precedent for a field that was meant to be there. The pull request must also say plainly that code which reads `error.fix` stops compiling.
 
 ## Non-goals
 
-- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change.
+- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it.
 - Making the command line print `reason` or `commands`.
 - Replacing `{bin}` in the data of an error that code catches.
 
@@ -249,10 +245,10 @@ The rule in prisma/orm#31718, that removing a field of an error is a breaking ch
 1. The final run of the check passes, and each entry in `advice-moved/` has been read by a reviewer.
 2. `fix` is gone from every type in "Types and options" and from every `api.txt`, apart from the two names in `@prisma/orm-family-sql` that stay.
 3. The tests for every place that shows an error pass. The command line, `--json`, a `migration.ts` run, the editor, schema diagnostics, `migration status` and a log print no `{bin}`.
-4. An action has a `command`, `url` or named file wherever the old text advised one.
+4. Where advice that stood only in `fix` told the reader to use a command, a URL or a named file, its action has them in the fields for that. The exception is a command that the database's change policy may forbid, as the conversion rule says. Actions that held the text of `fix` already stay as they are, also with a command inside a label.
 5. A search finds no current doc, rule, skill, README or comment that says an error has `fix`.
 6. The hosted error reference describes `nextActions` and not `fix`.
-7. A call that passes `fix`, as an old extension makes it, does what the answer says, in `structuredError()`, the constructor and each factory.
+7. A call that passes `fix`, as an old extension makes it, does what the chosen design says, in `structuredError()`, the constructor and each factory.
 
 ## Constraints and assumptions
 

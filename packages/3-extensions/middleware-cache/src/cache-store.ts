@@ -188,7 +188,14 @@ function metaUnsupported() {
   return structuredError(
     'RUNTIME.CACHE_STORE_META_UNSUPPORTED',
     'The in-memory cache store cannot remove entries by meta because it does not index meta, so it removed nothing, not even the keys passed with it',
-    { fix: 'Use a CacheStore that indexes meta in set and unset, or pass only keys.' },
+    {
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Use a CacheStore that indexes meta in set and unset, or pass only keys.',
+        },
+      ],
+    },
   );
 }
 
@@ -197,7 +204,12 @@ function invalidOption(argument: 'maxEntries' | 'ttlMs', received: number, expec
     'RUNTIME.ARGUMENT_INVALID',
     `createInMemoryCacheStore: ${argument} must be ${expected}`,
     {
-      fix: `Pass ${argument} as ${expected}, or leave it unset for the default.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Pass ${argument} as ${expected}, or leave it unset for the default.`,
+        },
+      ],
       meta: { helper: 'createInMemoryCacheStore', argument, received },
     },
   );

@@ -2141,7 +2141,7 @@ describe('PostgresControlAdapter', () => {
         'keine Berechtigung für Schema prisma',
         'Grant the role that runs this command USAGE on the schema prisma and SELECT on the table prisma.signatures, or run the command as a role that has them.',
       ],
-    ])('names the grant the role lacks to read the signatures: %s', async (message, fix) => {
+    ])('names the grant the role lacks to read the signatures: %s', async (message, advice) => {
       const adapter = createTestPostgresControlAdapter(
         createPostgresBuiltinCodecLookup(),
         createPostgresBuiltinDataTypeLookup(),
@@ -2167,7 +2167,7 @@ describe('PostgresControlAdapter', () => {
             code: 'CONTRACT.SIGNATURE_READ_FAILED',
             summary: 'Could not read the contract signature',
             why: `The role that runs this command may not read the table prisma.signatures, which records the contract signatures: ${message}`,
-            fix,
+            nextActions: [{ kind: 'user-choice', label: advice }],
           });
           return true;
         });
@@ -2418,7 +2418,13 @@ describe('PostgresControlAdapter', () => {
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         message: "Could not read the database's policies",
         why: "The role that runs this command may not read the table prisma.config, which records the database's policies.",
-        fix: 'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
+          },
+        ],
         meta: { databaseConfigLocation: 'the table prisma.config' },
       });
     });
@@ -2429,7 +2435,13 @@ describe('PostgresControlAdapter', () => {
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         why: "Row-level security applies to the role that runs this command on the table prisma.config, which records the database's policies, so Prisma cannot tell whether it hides them.",
-        fix: "Run the command as a role that row-level security does not apply to on the table prisma.config, such as the table's owner, or disable row-level security on that table.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Run the command as a role that row-level security does not apply to on the table prisma.config, such as the table's owner, or disable row-level security on that table.",
+          },
+        ],
       });
     });
 

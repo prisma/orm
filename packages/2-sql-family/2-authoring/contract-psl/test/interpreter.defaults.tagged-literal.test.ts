@@ -28,7 +28,7 @@ describe('interpretPslDocumentToSqlContract tagged literal defaults', () => {
           if (text === 'true' || text === 'false') return text === 'true';
           throw structuredError('CONTRACT.CAST_REFUSED', `"${text}" is not a boolean.`, {
             why: 'A boolean is written as true or false.',
-            fix: 'Write true or false.',
+            nextActions: [{ kind: 'user-choice', label: 'Write true or false.' }],
           });
         },
       },

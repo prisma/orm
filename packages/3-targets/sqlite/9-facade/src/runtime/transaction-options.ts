@@ -23,7 +23,13 @@ export function validateTransactionOptions(
   if (result instanceof type.errors) {
     throw sqliteError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction options', {
       why: result.summary,
-      fix: 'Pass an isolationLevel of Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass an isolationLevel of Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+        },
+      ],
       meta: { extension: 'sqlite', argument: 'transactionOptions', received: options },
     });
   }

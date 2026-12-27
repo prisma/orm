@@ -19,7 +19,12 @@ export function extension<const Name extends string>(
     throw postgresError(
       'CONTRACT.ARGUMENT_INVALID',
       `extension("${name}"): name must be a non-empty string.`,
-      { fix: 'Pass the extension name, such as "pg_trgm".', meta: { extensionName: name } },
+      {
+        nextActions: [
+          { kind: 'user-choice', label: 'Pass the extension name, such as "pg_trgm".' },
+        ],
+        meta: { extensionName: name },
+      },
     );
   }
   const namespace = namespaceIdOf(name, options?.namespace);
@@ -39,7 +44,12 @@ function namespaceIdOf(name: string, namespace: string | typeof unbound | undefi
       'CONTRACT.ARGUMENT_INVALID',
       `extension("${name}"): namespace "${namespace}" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.`,
       {
-        fix: 'Import `unbound` from the contract builder and pass `{ namespace: unbound }`.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Import `unbound` from the contract builder and pass `{ namespace: unbound }`.',
+          },
+        ],
         meta: { extensionName: name, namespace },
       },
     );

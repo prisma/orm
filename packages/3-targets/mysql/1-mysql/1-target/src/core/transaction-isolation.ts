@@ -17,7 +17,12 @@ export function validateMysqlIsolationLevel(value: unknown): MysqlIsolationLevel
   if (result instanceof type.errors) {
     throw structuredError('RUNTIME.ARGUMENT_INVALID', 'Invalid transaction isolation level', {
       why: result.summary,
-      fix: 'Use ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Use ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable.',
+        },
+      ],
       meta: { argument: 'isolationLevel', received: value },
     });
   }

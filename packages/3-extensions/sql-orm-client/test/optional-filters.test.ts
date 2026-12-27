@@ -23,7 +23,9 @@ import {
 const notACollection = expect.objectContaining({
   code: 'ORM.ARGUMENT_INVALID',
   message: 'optionalFilters returns a function for with(), not a condition',
-  fix: 'Write .with(optionalFilters({ … })) on the collection.',
+  nextActions: [
+    { kind: 'user-choice', label: 'Write .with(optionalFilters({ … })) on the collection.' },
+  ],
   meta: expect.objectContaining({ problem: 'not-a-collection' }),
 });
 
@@ -68,8 +70,14 @@ describe('optionalFilters', () => {
       expect.objectContaining({
         code: 'ORM.FIELD_UNKNOWN',
         message: 'Model "Post" has no field "bogus"',
-        why: 'optionalFilters adds a filter for each key of the object it is given, so every key must be a field of Post.',
-        fix: 'Name the fields to filter on, one by one, as in const { status } = input; optionalFilters({ status }). An object taken whole from a request has the keys its caller chose.',
+        why: 'optionalFilters adds a filter for each key of the object it is given, so every key must be a field of Post. An object taken whole from a request has the keys its caller chose.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Name the fields to filter on, one by one, as in const { status } = input; optionalFilters({ status }).',
+          },
+        ],
         meta: { model: 'Post', field: 'bogus', method: 'optionalFilters' },
       }),
     );
@@ -185,7 +193,7 @@ describe('optionalFilters', () => {
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
           message: `Model "${model}" has no field "priority"`,
-          why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${model}.`,
+          why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${model}. An object taken whole from a request has the keys its caller chose.`,
           meta: { model, field: 'priority', method: 'optionalFilters' },
         }),
       );

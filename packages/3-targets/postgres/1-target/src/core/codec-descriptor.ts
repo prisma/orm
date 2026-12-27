@@ -307,7 +307,13 @@ export function buildPostgresCodecDescriptorRegistry(
         `Codec descriptor '${codecId}' is not a valid PostgreSQL codec descriptor.`,
         {
           why: 'PostgreSQL codec registries require the postgres-codec discriminant and complete target descriptor methods.',
-          fix: 'Extend PostgresCodecDescriptor or adapt a generic descriptor with postgresCodec().',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Extend PostgresCodecDescriptor or adapt a generic descriptor with postgresCodec().',
+            },
+          ],
           meta: { codecId },
         },
       );
@@ -319,7 +325,12 @@ export function buildPostgresCodecDescriptorRegistry(
         `Duplicate PostgreSQL codec descriptor id '${descriptor.codecId}'.`,
         {
           why: 'Each codecId must resolve to exactly one PostgreSQL descriptor during registry composition.',
-          fix: 'Remove the duplicate target, adapter, or extension contribution.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Remove the duplicate target, adapter, or extension contribution.',
+            },
+          ],
           meta: { codecId: descriptor.codecId, target: 'postgres' },
         },
       );

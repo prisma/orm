@@ -649,7 +649,12 @@ describe('MySQL lowering of JSON for includes', () => {
         code: 'RUNTIME.PARAM_REF_MISSING_CODEC',
         message:
           'A column this query reads in an include uses codec "pg/x@1", which no extension given to the client provides.',
-        fix: 'Add the extension that provides codec "pg/x@1" to the client\'s `extensions`.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Add the extension that provides codec "pg/x@1" to the client\'s `extensions`.',
+          },
+        ],
       }),
     );
   });

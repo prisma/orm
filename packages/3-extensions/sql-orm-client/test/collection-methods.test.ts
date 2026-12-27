@@ -245,7 +245,12 @@ describe('the ORM client', () => {
         message:
           'Collection method "labelled" of model "Tag" is contributed by both "test/clash-a" and "test/clash-b".',
         why: 'A collection offers one method under each name in `using`.',
-        fix: 'Remove one of the extensions that contribute these methods.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Remove one of the extensions that contribute these methods.',
+          },
+        ],
         meta: { model: 'Tag', method: 'labelled', contributions: ['test/clash-a', 'test/clash-b'] },
       }),
     );
@@ -406,7 +411,13 @@ describe('a contributed method given undefined', () => {
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
         meta: { model: 'Post', method: 'nearest', argument: 1, problem: 'undefined-argument' },
-        fix: 'Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.nearest(value)), which matches more rows when there is no value.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.nearest(value)), which matches more rows when there is no value.',
+          },
+        ],
       }),
     );
     expect(counts).toEqual([1]);

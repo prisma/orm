@@ -44,7 +44,7 @@ import { mysqlError } from '@internal/target-mysql/errors';
 import type { MysqlRuntimeTargetMeta } from '@internal/target-mysql/runtime';
 import { escapeLiteral, quoteIdentifier } from '@internal/target-mysql/sql-utils';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
-import { structuredError } from '@internal/utils/structured-error';
+import { type NextAction, structuredError } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
 import { assertPlaceholdersMatchParams } from './placeholders';
 
@@ -176,7 +176,12 @@ function assertWrapsParameterOnce(
     `Codec "${codec.codecId}" wraps a value of this query in an expression that does not hold that value exactly once.`,
     {
       why: 'A codec descriptor wraps a parameter in an expression, such as a cast, that holds the parameter exactly once, so each value of the statement keeps its placeholder.',
-      fix: `Return the parameter itself, or one expression around it, from the wrapParameter method of codec "${codec.codecId}", or from wrappedParameter where its descriptor extends MysqlCodecDescriptor.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Return the parameter itself, or one expression around it, from the wrapParameter method of codec "${codec.codecId}", or from wrappedParameter where its descriptor extends MysqlCodecDescriptor.`,
+        },
+      ],
       meta: { codecId: codec.codecId, parameters: parameters.length },
     },
   );
@@ -262,7 +267,7 @@ export class MysqlSqlRenderer {
   private unsupported(
     feature: string,
     message: string,
-    guidance?: { readonly why: string; readonly fix: string },
+    guidance?: { readonly why: string; readonly nextActions: readonly NextAction[] },
   ): Error {
     return mysqlError('RUNTIME.AST_UNSUPPORTED', message, {
       ...guidance,
@@ -454,7 +459,13 @@ export class MysqlSqlRenderer {
         if (refusal !== undefined) {
           throw this.unsupported('write-reads-written-table', refusal, {
             why: `${this.target.displayName} refuses such a statement with its error 1093.`,
-            fix: 'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Read the keys of the rows, and any values the write takes from this table, with a query first. Then update or delete those rows by key, writing those values; for a variant, one row at a time with updateFirst or deleteFirst. The filter is not checked again when the rows are written.',
+              },
+            ],
           });
         }
         return this.renderTableSource(source, ctx);
@@ -538,7 +549,12 @@ export class MysqlSqlRenderer {
           "Raw SQL puts a digit right after an interpolated value, which would become part of the value's placeholder",
           {
             why: 'Each value is written as a numbered placeholder, ?N, so a digit that follows it in the SQL text makes a different placeholder: ?1 followed by 0 reads as ?10.',
-            fix: 'Put a space or an operator between the interpolated value and the digit.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label: 'Put a space or an operator between the interpolated value and the digit.',
+              },
+            ],
             meta: { reason: 'digit-after-value', part: index + 1 },
           },
         );
@@ -723,7 +739,12 @@ export class MysqlSqlRenderer {
         'RUNTIME.PARAM_REF_MISSING_CODEC',
         `${use} uses codec "${codec.codecId}", which no extension given to the client provides.`,
         {
-          fix: `Add the extension that provides codec "${codec.codecId}" to the client's \`extensions\`.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Add the extension that provides codec "${codec.codecId}" to the client's \`extensions\`.`,
+            },
+          ],
           meta: { codecId: codec.codecId },
         },
       );

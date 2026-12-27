@@ -59,7 +59,7 @@ Every code is a dotted `NAMESPACE.SUBCODE`; the namespace is the prefix (`CONFIG
 **2. Thrown error with a code** — thrown by your code's call to Prisma, in one of two forms:
 
 ```ts
-{ name: 'StructuredError', code: 'ORM.COLUMN_AMBIGUOUS', message: '...', fix: '...', meta: { ... } }
+{ name: 'StructuredError', code: 'ORM.COLUMN_AMBIGUOUS', message: '...', nextActions: [ ... ], meta: { ... } }
 { name: 'RuntimeError', code: 'RUNTIME.ABORTED', category: 'RUNTIME', severity: 'error', message: '...', details: { ... } }
 ```
 

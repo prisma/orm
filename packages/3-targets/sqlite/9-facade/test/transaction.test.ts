@@ -146,7 +146,13 @@ describe('sqlite transaction isolation options', () => {
         expect.objectContaining({
           code: 'RUNTIME.ARGUMENT_INVALID',
           why: expect.any(String),
-          fix: expect.any(String),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Pass an isolationLevel of Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+            },
+          ],
         }),
       );
     },
@@ -162,7 +168,13 @@ describe('sqlite transaction isolation options', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.ARGUMENT_INVALID',
         why: expect.any(String),
-        fix: expect.any(String),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass an isolationLevel of Serializable, or leave it unset. Timeout must be an integer from 1 to 2147483647 milliseconds; null disables it.',
+          },
+        ],
       });
       expect(acquire).not.toHaveBeenCalled();
       expect(callback).not.toHaveBeenCalled();

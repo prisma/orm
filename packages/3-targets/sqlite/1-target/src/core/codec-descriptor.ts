@@ -41,7 +41,13 @@ export abstract class SqliteCodecDescriptor<P = void>
         `Codec '${ref.codecId}' uses CodecRef.many, but SQLite codec descriptors do not support stored scalar arrays.`,
         {
           why: 'SQLite has no stored scalar-array codec protocol, so applying a scalar projection to the whole stored array would be ambiguous.',
-          fix: 'Use a scalar CodecRef or introduce an explicit target representation before projecting stored arrays.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Use a scalar CodecRef or introduce an explicit target representation before projecting stored arrays.',
+            },
+          ],
           meta: { codecId: ref.codecId },
         },
       );
@@ -239,7 +245,13 @@ export function buildSqliteCodecDescriptorRegistry(
         `Codec descriptor '${codecId}' is not a valid SQLite codec descriptor.`,
         {
           why: 'SQLite codec registries require the sqlite-codec discriminant and complete target descriptor methods.',
-          fix: 'Extend SqliteCodecDescriptor or adapt a generic descriptor with sqliteCodec().',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Extend SqliteCodecDescriptor or adapt a generic descriptor with sqliteCodec().',
+            },
+          ],
           meta: { codecId },
         },
       );
@@ -251,7 +263,12 @@ export function buildSqliteCodecDescriptorRegistry(
         `Duplicate SQLite codec descriptor id '${descriptor.codecId}'.`,
         {
           why: 'Each codecId must resolve to exactly one SQLite descriptor during registry composition.',
-          fix: 'Remove the duplicate target, adapter, or extension contribution.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Remove the duplicate target, adapter, or extension contribution.',
+            },
+          ],
           meta: { codecId: descriptor.codecId, target: 'sqlite' },
         },
       );

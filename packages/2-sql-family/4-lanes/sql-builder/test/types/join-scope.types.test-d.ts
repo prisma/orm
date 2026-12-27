@@ -20,7 +20,7 @@ test('a column name three joined tables have is reached only through a table', (
   ).toEqualTypeOf<SqlQueryPlan<{ id: number; email: string; bio: string }>>();
 });
 
-test('the fix ORM.COLUMN_AMBIGUOUS suggests for select type-checks', () => {
+test('the call ORM.COLUMN_AMBIGUOUS advises for select type-checks', () => {
   const joined = db.public.users
     .innerJoin(db.public.posts, (f, fns) => fns.eq(f.users.id, f.posts.user_id))
     .innerJoin(db.public.profiles, (f, fns) => fns.eq(f.users.id, f.profiles.user_id));

@@ -34,7 +34,12 @@ export function columnScopeError(
     'ORM.COLUMN_AMBIGUOUS',
     `Column "${column}"${where} is in more than one joined table (${tables.join(', ')})`,
     {
-      fix: `Name the table the column comes from (${listOfAlternatives(tables)}); ${restOfCall}: ${suggestion}`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Name the table the column comes from (${listOfAlternatives(tables)}); ${restOfCall}: ${suggestion}`,
+        },
+      ],
       meta: { column, candidates: tables },
     },
   );
@@ -71,7 +76,12 @@ export function fieldReadError(scope: Scope, column: string): StructuredError {
     'ORM.COLUMN_AMBIGUOUS',
     `Column "${column}" is in more than one joined table (${candidates.join(', ')})`,
     {
-      fix: `Name the table the column comes from: ${listOfAlternatives(reads)}`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Name the table the column comes from: ${listOfAlternatives(reads)}`,
+        },
+      ],
       meta: { column, candidates },
     },
   );

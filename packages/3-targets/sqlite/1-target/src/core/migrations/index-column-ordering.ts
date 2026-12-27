@@ -10,7 +10,12 @@ export function refuseIndexNulls(indexName: string, columns: readonly IndexColum
       `Index "${indexName}" orders nulls in column "${column.name}", but SQLite cannot order nulls in an index.`,
       {
         why: 'SQLite has no NULLS FIRST or NULLS LAST for an index column: nulls sort first in an ascending column and last in a descending one.',
-        fix: `Remove \`nulls\` from column "${column.name}" of index "${indexName}".`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Remove \`nulls\` from column "${column.name}" of index "${indexName}".`,
+          },
+        ],
         meta: { indexName, column: column.name },
       },
     );
