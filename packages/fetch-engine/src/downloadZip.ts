@@ -92,8 +92,7 @@ export async function downloadZip(
       const size = parseFloat(response.headers.get('content-length') as string)
       const ws = fs.createWriteStream(partial)
 
-      // eslint-disable-next-line no-async-promise-executor
-      return await new Promise(async (resolve, reject) => {
+      return await new Promise((resolve, reject) => {
         let bytesRead = 0
 
         if (response.body === null) {
@@ -125,16 +124,20 @@ export async function downloadZip(
           resolve({ lastModified, sha256, zippedSha256 })
         })
 
-        const hash = await hashPromise
-        const zippedHash = await zippedHashPromise
+        // Route hash failures through `reject` so p-retry sees them. Awaiting
+        // these promises inside an async executor turns a rejection (e.g. an
+        // ECONNRESET mid-download) into an unhandled rejection that crashes
+        // the process before p-retry can retry (see #31364).
+        Promise.all([hashPromise, zippedHashPromise]).then(([hash, zippedHash]) => {
+          if (zippedSha256 !== null && zippedSha256 !== zippedHash) {
+            reject(new Error(`sha256 checksum of ${url} (zipped) should be ${zippedSha256} but is ${zippedHash}`))
+            return
+          }
 
-        if (zippedSha256 !== null && zippedSha256 !== zippedHash) {
-          return reject(new Error(`sha256 checksum of ${url} (zipped) should be ${zippedSha256} but is ${zippedHash}`))
-        }
-
-        if (sha256 !== null && sha256 !== hash) {
-          return reject(new Error(`sha256 checksum of ${url} (unzipped) should be ${sha256} but is ${hash}`))
-        }
+          if (sha256 !== null && sha256 !== hash) {
+            reject(new Error(`sha256 checksum of ${url} (unzipped) should be ${sha256} but is ${hash}`))
+          }
+        }, reject)
       })
     },
     {
