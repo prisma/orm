@@ -379,10 +379,12 @@ export type PrintedWayToTarget =
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
  * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
- * `text` says to run it and then the command again.
+ * `text` says to run it and then the command again. When `emptyOnly`, both hold only for an empty
+ * database.
  */
 export interface ApplyFirst {
   readonly command: string;
+  readonly emptyOnly: boolean;
   readonly runs: boolean;
   readonly text: string;
   readonly adoptFirst?: string;
@@ -550,6 +552,7 @@ function applyUnappliedFirst(
     reason: adoptFirst === undefined ? `${lead}. ${apply}` : `${lead}. ${adoptFirst}. ${apply}`,
     applyFirst: {
       command,
+      emptyOnly,
       runs,
       text: apply,
       ...ifDefined('adoptFirst', adoptFirst),

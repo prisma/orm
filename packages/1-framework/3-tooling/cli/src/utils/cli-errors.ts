@@ -1100,7 +1100,7 @@ export function errorStatementNeedsMigrationFile(
     );
   }
   if (plan.kind === 'none' && plan.applyFirst !== undefined) {
-    const { command, runs, text: applyText, adoptFirst } = plan.applyFirst;
+    const { command, emptyOnly, runs, text: applyText, adoptFirst } = plan.applyFirst;
     return new ActionableCliError(
       'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       `db update cannot carry out ${listed}`,
@@ -1110,7 +1110,7 @@ export function errorStatementNeedsMigrationFile(
           ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runs
             ? runCommandAction(
-                'Apply the migrations on disk the database has not applied, then run the command again',
+                `${emptyOnly ? 'On an empty database, apply' : 'Apply'} the migrations on disk the database has not applied, then run the command again`,
                 command,
               )
             : chooseAction(applyText),

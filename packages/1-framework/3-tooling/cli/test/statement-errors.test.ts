@@ -314,6 +314,41 @@ describe('errorStatementNeedsMigrationFile', () => {
     });
   });
 
+  it('says that applying them first fits only an empty database, when db sign is refused there', () => {
+    const B = 'b'.repeat(64);
+    const error = errorStatementNeedsMigrationFile(
+      [{ verb: 'convert', text: 'User.years' }],
+      [{ verb: 'convert', text: 'User.years' }],
+      undefined,
+      {
+        ...migrationPlanForDatabase(
+          {
+            graph: buildGraph([entry(EMPTY_CONTRACT_HASH, B, 'm1')]),
+            refs: {},
+            emittedHash: 'c'.repeat(64),
+          },
+          null,
+          { kind: 'emitted' },
+          '{bin} db sign',
+        ),
+        signRefused: true,
+      },
+    );
+
+    expect(error.nextActions).toEqual([
+      chooseAction(
+        "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.",
+      ),
+      runCommandAction(
+        'On an empty database, apply the migrations on disk the database has not applied, then run the command again',
+        `{bin} db migrate --to ${B}`,
+      ),
+      chooseAction(
+        'Or run db update without these statements; it then asks before it loses any data',
+      ),
+    ]);
+  });
+
   it('names the refused statements, and gives migration plan every statement it accepts, in the order given', () => {
     const envelope = errorStatementNeedsMigrationFile(
       [
