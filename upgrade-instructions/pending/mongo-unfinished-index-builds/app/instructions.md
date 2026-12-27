@@ -77,14 +77,19 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    ```js
    db.users.aggregate(
      [
-       { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
-       { $match: { count: { $gt: 1 } } },
+       { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $addToSet: '$_id' } } },
+       { $match: { 'ids.1': { $exists: true } } },
      ],
      { allowDiskUse: true },
    );
    ```
 
-   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example. Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter.
+   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example. Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter. If a field holds lists, a unique index refuses two documents whose lists share one element, so put these two stages before `$group`. The first keeps an empty list apart from a missing field, as the index does:
+
+   ```js
+   { $set: { email: { $cond: [{ $eq: ['$email', []] }, [[]], '$email'] } } },
+   { $unwind: { path: '$email', preserveNullAndEmptyArrays: true } },
+   ```
 3. **If there are any, let the user decide** which documents to change, and how. Show them the whole documents, and name the `_id` of each one that would change and its new value, after you have checked that no other document has that value. Never delete or change one on your own. The `_id`s of two documents made in the same second don't show which is older. The application should stop writing repeated values too, or new ones appear until the index is there.
 4. **Create the index** with the command from step 1. If documents still repeat a value, it fails with `DuplicateKey`, names the value and changes no document. Go back to step 2.
 5. **Run `prisma db verify --db <url>` again,** or, if a migration is pending, the command with `--schema-only`. The index must no longer be reported. With a pending migration the command still fails, but lists only that migration's changes. That is right: `prisma db migrate` can now run as usual, and the full `prisma db verify` passes after it.
@@ -99,7 +104,7 @@ If your code reads `meta.failedCheck` of a `MIGRATION.PRECHECK_FAILED` error, do
 
 This applies only to MongoDB, and only when Prisma's commands run as a database user with a **custom role**. With a built-in role such as `read`, `readWrite`, `dbAdmin`, `dbOwner` or `root`, there is nothing to do. If you don't know the role, step 1 shows it. The running application is not affected, only Prisma's commands.
 
-MongoDB lists an index from the moment its build starts, and the build can still fail. Prisma now checks that an index is finished before it treats it as existing. For that the user needs the `collStats` right on the application's database. Without it `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`. `db migrate` stops before it applies any of your migrations.
+MongoDB lists an index from the moment its build starts, and the build can still fail. Prisma now checks that an index is finished before it treats it as existing. For that the user needs the `collStats` right on the application's database. Without it `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`. `db migrate` stops before it applies any of your migrations. But if the user has the right only for some collections, `db migrate` can stop after the operations of the last migration have run. Add the right, then run it again.
 
 **1. Check the right** on every database Prisma's commands run against, production above all, because a restricted role is most likely there. Connect with `mongosh` to each as the user that runs the commands there, with the application's database in the URL, and run:
 
