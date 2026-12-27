@@ -23,7 +23,7 @@
     "directory": "packages/generator"
   },
   "license": "Apache-2.0",
-  "devDependencies": {
+  "dependencies": {
     "@prisma/dmmf": "workspace:*"
   },
   "scripts": {
