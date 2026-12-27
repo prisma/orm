@@ -14,7 +14,7 @@ changes:
 
 ## `error-advice-in-next-actions`
 
-This entry is only about code that reads `fix` from an error, in the extension or in its tests. The search also finds code that passes `fix` to an error; that is not what this entry is about.
+This entry is only about code that reads `fix` from an error of Prisma ORM, in the extension or in its tests. That includes code that copies it into a new error, as in `fix: cause.fix`. The search also finds errors for which the extension writes the text of `fix` itself; they are not what this entry is about.
 
 Look for code that reads `fix` from an error of Prisma ORM: in a `catch`, in an error handler or logger, and in tests that assert it. It can also be destructured, as in `const { fix } = error`, or read by name, as in `'fix' in error`. An error of Prisma ORM has a `code` such as `CONTRACT.VALIDATION_FAILED`, and `isStructuredError` from `@prisma/orm-framework/utils/structured-error` recognizes it. The search can also find a `fix` that belongs to something else, such as an option of another library. Leave that as it is.
 
@@ -35,6 +35,8 @@ function adviceOf(error: unknown): string | undefined {
 ```
 
 Take the command and the address as well as the label, because the label alone can say less than `fix` did. `{bin}` stands for the name of the command-line tool, `prisma`.
+
+Where you copy the advice of an error of Prisma ORM into a new error, don't make one text of it. Pass `nextActions: cause.nextActions` on beside `fix: cause.fix`, so that the commands stay in their own field.
 
 If you show or store `fix` without `why`, add `why`: a sentence of `fix` that named a cause is now at the end of it.
 
