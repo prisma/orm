@@ -1,6 +1,6 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
-import { MongoCollection } from '@internal/mongo-contract';
+import { MongoCollection, type MongoCollectionOptionsInput } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -149,6 +149,29 @@ describe('MongoMigrationPlanner and runner - statements', () => {
     timeouts.spinUpMongoMemoryServer,
   );
 
+  it.each<[string, MongoCollectionOptionsInput]>([
+    ['a collation with a stated strength', { collation: { locale: 'en', strength: 2 } }],
+    ['a collation whose locale has its own defaults', { collation: { locale: 'fr_CA' } }],
+    ['the collation simple', { collation: { locale: 'simple' } }],
+    ['a capped size and no document limit', { capped: { size: 4096.5, max: 0 } }],
+    ['change stream images turned off', { changeStreamPreAndPostImages: { enabled: false } }],
+  ])(
+    'plans nothing for an unchanged collection with %s',
+    async (_name, options) => {
+      const to = contract(
+        'to',
+        { User: { collection: 'users', fields: ['_id', 'name'] } },
+        { users: new MongoCollection({ options }) },
+      );
+
+      const { result } = await live.planAndRun(contract('from', {}, {}), to);
+
+      expect(result.ok ? result.value.operationsExecuted : result.failure).toBe(1);
+      expect(await live.furtherPlanLabels(to)).toEqual([]);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
   it(
     'keeps the documents of a time-series collection when its refusal is followed as printed',
     async () => {
@@ -178,7 +201,7 @@ describe('MongoMigrationPlanner and runner - statements', () => {
         snapshotsImportPath: '../../snapshots',
       });
       expect(refused.kind === 'failure' ? refused.conflicts[0]?.why : refused.kind).toBe(
-        'MongoDB cannot rename a time-series collection. Leave out this statement. With db update, first create collection "measurements" yourself with the time-series options of collection "readings", which db.getCollectionInfos({ name: "readings" }) shows in mongosh; then stop writes to collections "readings" and "measurements"; then copy the documents into it; then run db update with --delete naming the model, which drops "readings". Allow writes again only once it has run, re-runs included: a document written to "readings" after the copy is dropped with it, and an $out stage replaces collection "measurements" with what it read, so a document written there while the copy runs is lost. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "measurements". In it, add a dataTransform right after that creation and before the drop of collection "readings". Collection "measurements" is a time-series collection, which a $merge stage cannot write into, and an $out stage replaces everything it holds. So its run reads the documents collection "measurements" holds, adds those of collection "readings" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n  rawAggregate("measurements", [\n    { $unionWith: "readings" },\n    { $out: "measurements" },\n  ])\n\nThe copy has no check, so it runs again on every run of the migration; once collection "readings" is dropped, it adds nothing. If the apply stops after the copy and before the drop, delete the documents of collection "readings" or drop it yourself before you run db migrate again: otherwise the copy adds them to collection "measurements" a second time. Do not delete documents from collection "measurements" instead.\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "readings" and "measurements"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "readings" after the copy is dropped with it, and an $out stage replaces collection "measurements" with what it read, so a document written there while the copy runs is lost.',
+        'MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Leave out this statement. With db update, first create collection "measurements" yourself with the time-series options of collection "readings", which db.getCollectionInfos({ name: "readings" }) shows in mongosh; then stop writes to collections "readings" and "measurements"; then copy the documents into it; then run db update with --delete naming the model, which drops "readings". Allow writes again only once it has run, re-runs included: a document written to "readings" after the copy is dropped with it, and an $out stage replaces collection "measurements" with what it read, so a document written there while the copy runs is lost. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "measurements". In it, add a dataTransform right after that creation and before the drop of collection "readings". Collection "measurements" is a time-series collection, which a $merge stage cannot write into, and an $out stage replaces everything it holds. So its run reads the documents collection "measurements" holds, adds those of collection "readings" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n  rawAggregate("measurements", [\n    { $unionWith: "readings" },\n    { $out: "measurements" },\n  ])\n\nThe copy has no check, so it runs again on every run of the migration; once collection "readings" is dropped, it adds nothing. If the apply stops after the copy and before the drop, delete the documents of collection "readings" or drop it yourself before you run db migrate again: otherwise the copy adds them to collection "measurements" a second time. Do not delete documents from collection "measurements" instead.\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "readings" and "measurements"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "readings" after the copy is dropped with it, and an $out stage replaces collection "measurements" with what it read, so a document written there while the copy runs is lost.',
       );
 
       await live.db().createCollection('measurements', { timeseries: { timeField: 'at' } });
