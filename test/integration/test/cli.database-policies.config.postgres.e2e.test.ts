@@ -21,6 +21,7 @@ import {
   runDbUpdate,
   runDbVerify,
   runMigrate,
+  runMigrationStatus,
   sql,
 } from './utils/journey-test-helpers';
 
@@ -178,8 +179,55 @@ withTempDir(({ createTempDir }) => {
               expect(errorOf(migrated)).toMatchObject({
                 code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
                 why: expect.stringContaining('may not read the table prisma.config'),
+                nextActions: [
+                  {
+                    kind: 'user-choice',
+                    label:
+                      'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
+                  },
+                ],
                 meta: { databaseConfigLocation: 'the table prisma.config' },
               });
+            },
+          );
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'tells a role that may not read prisma.config the missing grant in migration status',
+      async () => {
+        await withProject(async (project) => {
+          await migrationsOnlyDatabase(project);
+
+          await asRoleReading(
+            project.connection,
+            ['signatures', 'ledger', 'contract'],
+            async () => {
+              const status = await runMigrationStatus(project.ctx, [
+                '--to',
+                'production',
+                '--json',
+              ]);
+              expect(status.exitCode, `migration status: ${status.stdout}\n${status.stderr}`).toBe(
+                0,
+              );
+              expect(status.presented?.diagnostics).toMatchObject([
+                {
+                  code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+                  severity: 'warn',
+                  why: "The role that runs this command may not read the table prisma.config, which records the database's policies.",
+                  nextActions: [
+                    {
+                      kind: 'user-choice',
+                      label:
+                        'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
+                    },
+                  ],
+                  meta: { databaseConfigLocation: 'the table prisma.config' },
+                },
+              ]);
             },
           );
         });
