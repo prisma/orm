@@ -44,20 +44,23 @@ function answerTo(request) {
 
 const idleClients = [];
 
-function standInClient() {
-  const client = {
-    on: () => client,
-    once: () => client,
-    off: () => client,
-    removeListener: () => client,
-    release: () => idleClients.push(client),
-    query: (request) => new Promise((resolve) => setImmediate(() => resolve(answerTo(request)))),
-  };
-  return client;
+/** The driver takes a client whose class has these two methods for one of pg, and asks it for rows as lists. */
+class StandInClient {
+  query(request) {
+    return new Promise((resolve) => setImmediate(() => resolve(answerTo(request))));
+  }
+  getTypeParser() {}
+  on() {}
+  once() {}
+  off() {}
+  removeListener() {}
+  release() {
+    idleClients.push(this);
+  }
 }
 
 const pool = new pg.Pool({ max: concurrency });
-pool.connect = async () => idleClients.pop() ?? standInClient();
+pool.connect = async () => idleClients.pop() ?? new StandInClient();
 
 const db = postgres({
   contract: contractFromJson(contractJson),

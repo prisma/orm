@@ -25,4 +25,4 @@ queryAll: () => undefined,
 queryAll: (request) => connection.queryAll?.(request),
 ```
 
-`queryAll(request)` returns a promise of `{ columns, rows }`: the column names, and each row as the list of its values in that order. A column name can repeat; the last value under it is the one that counts. It returns `undefined`, and has sent nothing, when the driver reads through a cursor; the runtime then calls `query()`.
+`queryAll(request)` returns a promise of `{ columns, rows }`: the column names, and each row as the list of its values in that order. A row can also be an object, as `query()` gives it, when the client under the driver isn't `pg`'s own. A column name can repeat; the last value under it is the one that counts. It returns `undefined`, and has sent nothing, when the driver reads through a cursor; the runtime then calls `query()`.

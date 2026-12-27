@@ -16,7 +16,6 @@ import type {
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -44,7 +43,7 @@ import {
   markClientAbandoned,
   watchClientLoss,
 } from './pg-client-state';
-import { takeRows } from './pg-result-rows';
+import { dropRows, hasQueryOfPg, takeRows } from './pg-result-rows';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -266,13 +265,15 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const client = await this.acquireClient();
     let answer: PgAnswer;
     try {
-      answer = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
+      // Only pg itself is asked for lists. A stand-in may refuse them, and code around a client may read the rows as records.
+      const rowMode = hasQueryOfPg(client) ? 'array' : undefined;
+      answer = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
-    return valuesOf(answer);
+    return { columns: answer.fields?.map(({ name }) => name) ?? [], rows: answer.rows };
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -366,7 +367,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
-        takeRows(client, result);
+        dropRows(client, result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -1217,25 +1218,6 @@ export function createBoundDriverFromBinding(
 }
 
 type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
-
-/** The values of a result that was asked for in array mode. A client that ignores the mode, as some stand-ins for pg do, answers with records, which become lists here. */
-function valuesOf({ fields, rows }: PgAnswer): SqlQueryResult {
-  const [first] = rows;
-  if (first === undefined || Array.isArray(first)) {
-    return { columns: fields?.map(({ name }) => name) ?? [], rows };
-  }
-  const columns = Object.keys(first);
-  const valuesOfRecord = (row: Record<string, unknown>, index: number) => {
-    const names = Object.keys(row);
-    if (names.length !== columns.length || !columns.every((column) => Object.hasOwn(row, column))) {
-      throw new InvariantError(
-        `Row ${index + 1} of the result has the columns ${JSON.stringify(names)}, and row 1 has ${JSON.stringify(columns)}. Every row of a result needs the same columns.`,
-      );
-    }
-    return columns.map((column) => row[column]);
-  };
-  return { columns, rows: rows.map(valuesOfRecord) };
-}
 
 async function sendLivenessCheck(
   guard: SessionSettingsGuard,

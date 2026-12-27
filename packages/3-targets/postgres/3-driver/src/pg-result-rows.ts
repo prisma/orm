@@ -21,7 +21,7 @@ function refuse(): never {
 const takenRows: QueryResult['rows'] = new Proxy([], { get: refuse, has: refuse, ownKeys: refuse });
 
 /** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
-function hasQueryOfPg(client: ClientBase): boolean {
+export function hasQueryOfPg(client: ClientBase): boolean {
   let pgPrototype: object | undefined;
   for (
     let prototype: object | null = Object.getPrototypeOf(client);
@@ -44,8 +44,13 @@ function hasQueryOfPg(client: ClientBase): boolean {
  */
 export function takeRows(client: ClientBase, result: QueryResult): QueryResult['rows'] {
   const { rows } = result;
-  if ('addRow' in result && rows !== takenRows && rows.length > 0 && hasQueryOfPg(client)) {
+  if (rows?.length > 0 && 'addRow' in result && hasQueryOfPg(client)) {
     Reflect.set(result, 'rows', takenRows);
   }
   return rows;
+}
+
+/** Takes the rows out of a result that nobody reads them from, which may be one that was given before. */
+export function dropRows(client: ClientBase, result: QueryResult): void {
+  if (result.rows !== takenRows) takeRows(client, result);
 }

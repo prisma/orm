@@ -16,6 +16,7 @@ const query = (driver: SqlQueryable) => queryRows(driver, request.sql, request.p
 const execute = (driver: SqlQueryable) => driver.execute(request);
 
 const answers = { columns: ['id'], rows: [['7']] };
+const answersAsRecords = { columns: ['id'], rows: [{ id: '7' }] };
 const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unknown][] = [
   ['queryAll()', queryAll, answers],
   ['query()', query, [{ id: '7' }]],
@@ -131,17 +132,32 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
   }
 
   describe.each(waysAround)('with %s around query', (_way, clientWith) => {
-    it.each(reads)('%s leaves them there', async (_name, read, answer) => {
-      const results: QueryResult[] = [];
+    it('are records, as pg gives them unless it is asked for lists', async () => {
+      const seen: unknown[] = [];
       const Client = clientWith((run) => async (statement) => {
         const result = await run(statement);
-        if (isRequest(statement)) results.push(result);
+        if (isRequest(statement)) seen.push(...result.rows);
         return result;
       });
 
-      expect(await withPool(Client, read)).toEqual(answer);
-      expect(results.map(({ rows }) => rows.length)).toEqual([1]);
+      expect(await withPool(Client, queryAll)).toEqual(answersAsRecords);
+      expect(seen).toEqual([{ id: '7' }]);
     });
+
+    it.each([['queryAll()', queryAll, answersAsRecords], ...reads.slice(1)] as const)(
+      '%s leaves them there',
+      async (_name, read, answer) => {
+        const results: QueryResult[] = [];
+        const Client = clientWith((run) => async (statement) => {
+          const result = await run(statement);
+          if (isRequest(statement)) results.push(result);
+          return result;
+        });
+
+        expect(await withPool(Client, read)).toEqual(answer);
+        expect(results.map(({ rows }) => rows.length)).toEqual([1]);
+      },
+    );
 
     it.each(caches)('a cache that gives %s answers as before', async (_name, cache) => {
       const twice = await withPool(clientWith(cache), async (driver) => [
@@ -149,7 +165,7 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         await queryAll(driver),
       ]);
 
-      expect(twice).toEqual([answers, answers]);
+      expect(twice).toEqual([answersAsRecords, answersAsRecords]);
     });
   });
 

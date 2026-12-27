@@ -33,11 +33,11 @@ export interface SqlExplainResult<Row = Record<string, unknown>> {
   readonly rows: ReadonlyArray<Row>;
 }
 
-/** Every row of a result, each as the list of its values in the order of `columns`. */
+/** Every row of a result, each as the list of its values in the order of `columns`. A row may also be a record, as `query()` gives it, when the library under the driver doesn't give lists. */
 export interface SqlQueryResult {
   /** The column names as the database reports them. A name can repeat; the last value under it counts. */
   readonly columns: readonly string[];
-  readonly rows: ReadonlyArray<readonly unknown[]>;
+  readonly rows: ReadonlyArray<readonly unknown[] | Readonly<Record<string, unknown>>>;
 }
 
 export type SqlDriverState = 'unbound' | 'connected' | 'closed';

@@ -1756,7 +1756,7 @@ type Writable<T> = { -readonly [Member in keyof T]: T[Member] };
 
 type SqlRecord = Record<string, unknown>;
 
-/** What a driver answers a query with: records from `query()`, or lists of values from `queryAll()`. */
+/** What a driver answers a query with: records from `query()`, or lists of values or records from `queryAll()`. */
 type DriverAnswer = AsyncIterable<SqlRecord> | ReadonlyArray<SqlRecord | readonly unknown[]>;
 
 function isValues(row: SqlRecord | readonly unknown[]): row is readonly unknown[] {
