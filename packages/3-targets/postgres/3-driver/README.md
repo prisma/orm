@@ -97,7 +97,7 @@ The driver sends a caller's statement once, whatever goes wrong with it, because
 
 ### A `BEGIN` together with the first statement
 
-With the option `beginWithFirstStatement`, the driver can hold the `BEGIN` of a transaction back and send it in one message with the transaction's first statement, which saves a round trip. It does so only when the caller of `beginTransaction()` asks for it with the key `Symbol.for('@prisma/begin-with-first-statement')`.
+With the option `beginWithFirstStatement`, the driver can hold the `BEGIN` of a transaction back and send it in one message with the transaction's first statement, which saves a round trip. It does so only when the caller of `beginTransaction()` asks for it with the key `Symbol.for('@prisma/begin-with-first-statement')`. The ORM asks for it when it opens a transaction for its own write of several statements. `postgres()` and the Supabase client switch the option on; `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.
 
 - **The rule.** No byte goes to a client that owes a `BEGIN` unless the `BEGIN` goes first. The debt belongs to the `pg` client, so it also covers a statement on the connection or on a direct driver. Every statement of the driver is sent by `src/send-statement.ts`, which settles the debt; a test fails when another file sends one.
 - **Joined or separate.** The `BEGIN` joins a statement that has parameters and no name, on a client that is an instance of the `Client` of the `pg` this package imports. Before a cursor, a prepared statement, a statement without parameters, a savepoint and `explain()`, it goes by itself.

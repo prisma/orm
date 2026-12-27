@@ -3,7 +3,7 @@ import { Client, type ClientBase, type QueryConfig, type QueryResult } from 'pg'
 import type Cursor from 'pg-cursor';
 import { driverError } from './driver-error';
 import { isPostgresError } from './normalize-error';
-import { hasLostConnection } from './pg-client-state';
+import { hasConnected, hasLostConnection } from './pg-client-state';
 import { QueryAfterBegin } from './query-after-begin';
 
 /**
@@ -69,7 +69,12 @@ function settle(client: ClientBase, owed: OwedBegin, state: 'sent' | 'failed'): 
 /** Sends a `BEGIN` by itself. With `learns`, it also finds out whether the client passes our query objects on: a copy of this one is an ordinary `BEGIN`, so nothing goes wrong when it does not. */
 export async function sendBegin(client: ClientBase, sql: string, learns = false): Promise<void> {
   try {
-    if (learns && client instanceof Client && !passesQueryObjects.has(client)) {
+    if (
+      learns &&
+      client instanceof Client &&
+      hasConnected(client) &&
+      !passesQueryObjects.has(client)
+    ) {
       const query = new QueryAfterBegin(sql);
       await query.runOn(client);
       passesQueryObjects.set(client, query.submitted);

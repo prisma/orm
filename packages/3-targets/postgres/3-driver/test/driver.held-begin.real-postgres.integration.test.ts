@@ -6,12 +6,16 @@ import type {
   SqlTransaction,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
-import { timeouts } from '@repo/test-utils';
+import {
+  type Interference,
+  type RecordingProxy,
+  startRecordingProxy,
+  timeouts,
+} from '@repo/test-utils';
 import { inCi } from '@repo/test-utils/ci';
 import pg from 'pg';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding, type PostgresBinding } from '../src/postgres-driver';
-import { type Interference, type RecordingProxy, startRecordingProxy } from './recording-proxy';
 import { queryRows } from './sql-queryable-test-utils';
 
 const serverUrl =
@@ -399,8 +403,8 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
         startFailed: false,
       },
       'query_timeout ends the wait, and the ROLLBACK is answered in time': {
-        interference: { text: 'BEGIN', does: 'hold back', millis: 400 },
-        config: { query_timeout: 300 },
+        interference: { text: 'BEGIN', does: 'hold back', millis: 1200 },
+        config: { query_timeout: 1000 },
         error: { message: 'Query read timeout' },
         startFailed: false,
       },
@@ -475,6 +479,48 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
         await noOpenTransaction();
         expect(proxy.sent()).toEqual(['BEGIN']);
         expect(await stored()).toEqual([]);
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  describe('when the query() of a client is replaced, as in a test', () => {
+    const answers = async () => ({ command: 'INSERT', rowCount: 1, fields: [], rows: [] });
+
+    it.each([
+      ['has never connected', () => new pg.Client()],
+      [
+        'has connected',
+        async () => {
+          const client = new pg.Client({ connectionString: serverUrl });
+          await client.connect();
+          cleanups.push(() => client.end());
+          return client;
+        },
+      ],
+    ])(
+      'and it answers with a promise and calls no callback, on a client that %s, the BEGIN goes separately',
+      async (_, makeClient) => {
+        const client = await makeClient();
+        const query = vi.spyOn(client, 'query').mockImplementation(answers);
+        const pool = Object.assign(new pg.Pool(), {
+          connect: async () => Object.assign(client, { release() {} }),
+        });
+        const driver = createBoundDriverFromBinding(
+          { kind: 'pgPool', pool, ownedByDriver: false },
+          { disabled: true },
+          { beginWithFirstStatement: true },
+        );
+
+        for (let round = 0; round < 2; round++) {
+          await inTransaction(driver, (tx) => tx.execute(insert('a')));
+        }
+
+        const sent = query.mock.calls.map(([statement]) =>
+          typeof statement === 'string' ? statement : Reflect.get(statement, 'text'),
+        );
+        const { sql } = insert('a');
+        expect(sent.filter(Boolean)).toEqual(['BEGIN', sql, 'COMMIT', 'BEGIN', sql, 'COMMIT']);
       },
       timeouts.databaseOperation,
     );

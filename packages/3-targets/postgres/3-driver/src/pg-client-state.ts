@@ -50,10 +50,12 @@ export function destroySocket(client: object): void {
 
 /** Whether a pg `Client` has connected or begun connecting. */
 export function hasStartedConnecting(client: object): boolean {
-  return (
-    ('_connected' in client && client._connected === true) ||
-    ('_connecting' in client && client._connecting === true)
-  );
+  return hasConnected(client) || ('_connecting' in client && client._connecting === true);
+}
+
+/** Whether a pg `Client` has connected. */
+export function hasConnected(client: object): boolean {
+  return '_connected' in client && client._connected === true;
 }
 
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */

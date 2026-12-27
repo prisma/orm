@@ -2,7 +2,7 @@ import { type AddressInfo, connect, createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const WORDS =
-  /BEGIN|COMMIT|ROLLBACK TO SAVEPOINT|ROLLBACK|RELEASE SAVEPOINT|SAVEPOINT|INSERT|SELECT|EXPLAIN/g;
+  /BEGIN|COMMIT|ROLLBACK TO SAVEPOINT|ROLLBACK|RELEASE SAVEPOINT|SAVEPOINT|INSERT|UPDATE|SELECT|EXPLAIN/g;
 
 /** What the proxy does with the first message that has `text` in it. */
 export type Interference =

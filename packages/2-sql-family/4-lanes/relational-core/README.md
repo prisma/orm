@@ -68,7 +68,7 @@ flowchart TD
 
 ## Transaction start SPI
 
-`SqlTransactionOptions` carries only `{ readonly isolationLevel?: string | undefined }` to `SqlConnection.beginTransaction(options?)`. Callers resolve policy before invoking the driver; target validators and drivers decide supported levels and SQL. An omitted level preserves database/session defaults. Drivers do not distinguish ORM-owned transactions from callback or manual transactions. See [ownership and forwarding requirements](../../5-runtime/README.md#resolved-transaction-options).
+`SqlTransactionOptions` carries only `{ readonly isolationLevel?: string | undefined }` to `SqlConnection.beginTransaction(options?)`. Callers resolve policy before invoking the driver; target validators and drivers decide supported levels and SQL. An omitted level preserves database/session defaults. The ORM adds a field under `Symbol.for('@prisma/begin-with-first-statement')` for the transactions it opens itself, so a driver may send their `BEGIN` together with the first statement; a driver that does not know the field ignores it. Otherwise drivers do not distinguish ORM-owned transactions from callback or manual transactions. See [ownership and forwarding requirements](../../5-runtime/README.md#resolved-transaction-options).
 
 ## Components
 

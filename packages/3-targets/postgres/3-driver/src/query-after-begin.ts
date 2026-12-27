@@ -1,4 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
+import { isThenable } from '@internal/utils/promise';
 import {
   type BindConfig,
   type ClientBase,
@@ -22,6 +23,10 @@ interface RunningQuery {
   handleCopyData(message: unknown, connection: Connection): void;
   handleError(error: Error, connection: Connection): void;
   handleReadyForQuery(connection: Connection): void;
+}
+
+function isResult(value: unknown): value is QueryResult {
+  return typeof value === 'object' && value !== null && 'rows' in value;
 }
 
 const UNNAMED = '';
@@ -70,8 +75,13 @@ export class QueryAfterBegin {
           );
         }
       };
-      // pg's client accepts a query object together with a callback, which its types leave out.
-      Reflect.apply(client.query, client, [this, callback]);
+      // pg's client accepts a query object together with a callback, which its types leave out. It answers with the object. Whoever replaced its query() may ignore the callback and answer with a promise of a result.
+      const answer: unknown = Reflect.apply(client.query, client, [this, callback]);
+      if (isThenable(answer)) {
+        Promise.resolve(answer).then((settled: unknown) => {
+          if (settled !== this && isResult(settled)) resolve(settled);
+        }, reject);
+      }
     });
   }
 
