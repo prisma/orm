@@ -9,7 +9,6 @@ import {
   textsOf,
 } from './evaluate.mjs';
 
-const CODE = /^[A-Z][A-Z0-9]*\.[A-Z][A-Z0-9_]*$/;
 const PLACEHOLDER = new RegExp(`${OPEN}[^${CLOSE}]*${CLOSE}`, 'g');
 const MAX_CALLERS_DEPTH = 4;
 
@@ -19,8 +18,9 @@ const MAX_CALLERS_DEPTH = 4;
  * A place is where the property `fix` or `nextActions` is set. It is read once by itself, and once for each caller of the function it stands in when the caller passes the advice or part of it. Each reading is one entry:
  *
  * - `where`: the declarations it goes through, such as `<file>#errorMissingFile`, the outermost caller last
- * - `texts` for `fix`, `actions` for `nextActions`: what it can give
- * - `whys` and `messages`: what else the error says there
+ * - `texts`: for `fix`, each text it can give; for `nextActions`, the text of each action
+ * - `lists`: for `nextActions`, the texts of each list it can give
+ * - `said`: what else the error says there, as a list for `why` and one for each argument of the call, each with every text it can be
  */
 export class Places {
   #sources;
@@ -28,6 +28,8 @@ export class Places {
   #callers = new Map();
   fixes = [];
   nextActions = [];
+  /** The lists of actions in constants, which have no property `nextActions` around them. */
+  constants = [];
   /** The declarations that raise an error with everything an object they are given has, so with its advice too. */
   spreads = new Set();
   /** Whole texts that can't be followed to what they say. */
@@ -36,10 +38,20 @@ export class Places {
   constructor(sources) {
     this.#sources = sources;
     this.#evaluator = new Evaluator(sources);
-    for (const file of sources.matching(/\b(fix|nextActions)\b/)) {
+    for (const file of sources.matching(/\b(fix|nextActions|NextAction)\b/)) {
       const visit = (node) => {
         const set = advicePropertyAt(node);
         if (set !== undefined) this.#read(set);
+        if (isActionListInConstant(node)) {
+          this.constants.push({
+            where: [declarationKey(node.elements[0])],
+            line: lineOf(node),
+            error: lineOf(node),
+            source: '',
+            lists: this.#lists(this.#evaluator.eval(node)),
+            said: [],
+          });
+        }
         if (
           ts.isSpreadAssignment(node) &&
           (ts.isCallExpression(node.parent.parent) || ts.isNewExpression(node.parent.parent)) &&
@@ -55,13 +67,22 @@ export class Places {
     }
   }
 
+  /** Whether this version has the declaration that a key names, whatever it holds. */
+  declares(key) {
+    const [path, name] = key.split('#');
+    return (
+      this.#sources.has(path) &&
+      this.#sources.topLevel(this.#sources.file(path)).has(name.split('.')[0])
+    );
+  }
+
   #read({ name, value, node }) {
     const evaluate = (env) => {
       this.#evaluator.unbound = new Set();
       const given = this.#evaluator.eval(value, env);
-      const actions = name === 'nextActions' ? this.#actions(given) : [];
-      const texts = name === 'fix' ? textsOf(given) : actions.map(({ text }) => text);
-      return { given, texts, actions, unbound: this.#evaluator.unbound };
+      const lists = name === 'nextActions' ? this.#lists(given) : [];
+      const texts = name === 'fix' ? textsOf(given) : [...new Set(lists.flat())];
+      return { texts, lists, unbound: this.#evaluator.unbound };
     };
     const add = (found, where, env) => {
       const entry = {
@@ -71,8 +92,8 @@ export class Places {
         error: `${lineOf(objectAround(node))} ${where.join(' ')}`,
         source: value.getText(),
         texts: found.texts,
-        actions: found.actions,
-        ...this.#around(node, env),
+        lists: found.lists,
+        said: this.#around(node, env),
       };
       if (name === 'nextActions') this.nextActions.push(entry);
       else if (found.texts.length > 0) {
@@ -127,82 +148,78 @@ export class Places {
     return env;
   }
 
-  /** The actions of a list, each with the text the command line prints for it. */
-  #actions(value) {
-    const lists = value.filter((alt) => alt.k === 'arr');
-    const unknown = value
-      .filter((alt) => alt.k === 'unk')
-      .map((alt) => ({ kind: undefined, text: `${OPEN}${alt.src}${CLOSE}` }));
-    const actions = lists.flatMap((list) =>
-      list.items.flatMap((item) =>
-        item.flatMap((alt) => {
-          if (alt.k === 'unk') return [{ kind: undefined, text: `${OPEN}${alt.src}${CLOSE}` }];
-          if (alt.k !== 'obj') return [];
-          const read = (name) => textsOf(this.#evaluator.property([alt], name));
-          const targets = [...read('command'), ...read('url')];
-          const labels = read('label');
-          const count = Math.max(labels.length, targets.length, 1);
-          return Array.from({ length: count }, (_, i) => {
-            const label = labels[i % Math.max(labels.length, 1)] ?? '';
-            const target = targets.length === 0 ? undefined : targets[i % targets.length];
-            return {
-              kind: read('kind')[0],
-              text: target === undefined ? label : `${label}: ${target}`,
-            };
-          });
-        }),
-      ),
-    );
-    return [...unknown, ...actions];
+  /** The lists of actions that a value can be, each action as the text that the command line prints for it. */
+  #lists(value) {
+    return value.flatMap((alt) => {
+      if (alt.k === 'unk') return [[`${OPEN}${alt.src}${CLOSE}`]];
+      if (alt.k !== 'arr') return [];
+      return [[...new Set(alt.items.flat().flatMap((action) => this.#actionTexts(action)))]];
+    });
   }
 
-  /** The code, `why` and message of the error that a property is set on, where they stand beside it. */
+  #actionTexts(action) {
+    if (action.k === 'unk') return [`${OPEN}${action.src}${CLOSE}`];
+    if (action.k !== 'obj') return [];
+    const read = (name) => textsOf(this.#evaluator.property([action], name));
+    const targets = [...read('command'), ...read('url')];
+    const labels = read('label');
+    if (targets.length === 0) return labels;
+    return Array.from({ length: Math.max(labels.length, targets.length) }, (_, i) => {
+      const label = labels[i % Math.max(labels.length, 1)] ?? '';
+      return `${label}: ${targets[i % targets.length]}`;
+    });
+  }
+
+  /** The `why` beside a property, and the arguments of the call that the object it stands in is given to. */
   #around(node, env) {
     let at = node;
     while (at !== undefined && !ts.isObjectLiteralExpression(at) && !ts.isStatement(at))
       at = at.parent;
-    const whys = [];
-    const strings = [];
+    const said = [];
     while (at !== undefined && !ts.isStatement(at)) {
       if (ts.isObjectLiteralExpression(at)) {
-        whys.push(...textsOf(this.#evaluator.property(this.#evaluator.eval(at, env), 'why')));
+        said.push(textsOf(this.#evaluator.property(this.#evaluator.eval(at, env), 'why')));
       } else if (ts.isCallExpression(at) || ts.isNewExpression(at)) {
         for (const argument of argumentsOf(at)) {
-          if (!ts.isObjectLiteralExpression(argument))
-            strings.push(...textsOf(this.#evaluator.eval(argument, env)));
+          if (!ts.isObjectLiteralExpression(argument)) {
+            said.push(textsOf(this.#evaluator.eval(argument, env)));
+          }
         }
       }
       at = at.parent;
     }
-    return {
-      whys,
-      codes: strings.filter((text) => CODE.test(text)),
-      messages: strings.filter((text) => !CODE.test(text)),
-    };
+    return said.filter((texts) => texts.some((text) => proseIn(text) > 1));
   }
 
-  /** What the errors say that a declaration's advice goes to: the `why` and message of each call in a function that uses the declaration. */
+  /** What the errors say that a declaration's advice goes to. For a declaration that stands beside a `why` where it is used, that is this error; otherwise each error with a `why` in the function that uses it. */
   saidWhereUsed(key) {
-    const [path, name] = key.split('#');
-    const base = name.split('.')[0];
-    const file = this.#sources.file(path);
-    const declaration = this.#sources.topLevel(file).get(base);
-    if (declaration === undefined) return [];
+    const known = this.#said.get(key);
+    if (known !== undefined) return known;
     const said = [];
+    this.#said.set(key, said);
+    const [path, name] = key.split('#');
+    if (!this.#sources.has(path)) return said;
+    const base = name.split('.')[0];
+    const declaration = this.#sources.topLevel(this.#sources.file(path)).get(base);
+    if (declaration === undefined) return said;
     const seen = new Set();
+    const add = (literal) => {
+      if (seen.has(literal)) return;
+      seen.add(literal);
+      said.push(this.#around(literal.properties[0], NOTHING_GIVEN));
+    };
     for (const user of this.#sources.matching(new RegExp(`\\b${escaped(base)}\\b`))) {
       const visit = (node) => {
         if (
           ts.isIdentifier(node) &&
           node.text === base &&
           node.parent !== declaration &&
+          !ts.isImportSpecifier(node.parent) &&
           this.#evaluator.declarationOf(node) === declaration
         ) {
-          const statement = topLevelStatement(node);
-          if (!seen.has(statement)) {
-            seen.add(statement);
-            this.#saidIn(statement, said);
-          }
+          const beside = objectWithWhy(node);
+          if (beside !== undefined) add(beside);
+          else errorsWithWhy(topLevelStatement(node)).forEach(add);
         }
         ts.forEachChild(node, visit);
       };
@@ -211,20 +228,7 @@ export class Places {
     return said;
   }
 
-  #saidIn(statement, said) {
-    const visit = (node) => {
-      if (
-        ts.isObjectLiteralExpression(node) &&
-        node.properties.some((member) => member.name?.getText() === 'why') &&
-        (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent))
-      ) {
-        const { whys, messages } = this.#around(node, NOTHING_GIVEN);
-        said.push(...whys, ...messages);
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(statement);
-  }
+  #said = new Map();
 
   callersOf(fn) {
     let calls = this.#callers.get(fn);
@@ -348,6 +352,44 @@ const lineOf = (node) => {
   const file = node.getSourceFile();
   return `${file.fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
 };
+
+/** The object around a node that has a `why`, within the same statement. */
+function objectWithWhy(node) {
+  let at = node.parent;
+  while (at !== undefined && !ts.isStatement(at)) {
+    if (ts.isObjectLiteralExpression(at) && hasWhy(at)) return at;
+    at = at.parent;
+  }
+  return undefined;
+}
+
+const hasWhy = (literal) => literal.properties.some((member) => member.name?.getText() === 'why');
+
+function errorsWithWhy(statement) {
+  const found = [];
+  const visit = (node) => {
+    if (
+      ts.isObjectLiteralExpression(node) &&
+      hasWhy(node) &&
+      (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent))
+    ) {
+      found.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(statement);
+  return found;
+}
+
+/** Whether a node is a list of actions that a constant holds, by itself or as one of its properties. */
+function isActionListInConstant(node) {
+  if (!ts.isArrayLiteralExpression(node) || enclosingFunction(node) !== undefined) return false;
+  return node.elements.some(
+    (element) =>
+      ts.isObjectLiteralExpression(element) &&
+      element.properties.some((member) => member.name?.getText() === 'label'),
+  );
+}
 
 function objectAround(node) {
   let at = node;

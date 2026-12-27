@@ -56,6 +56,10 @@ export class Sources {
       .map(([path]) => this.file(path));
   }
 
+  has(path) {
+    return this.#texts.has(path);
+  }
+
   file(path) {
     let file = this.#parsed.get(path);
     if (file === undefined) {
