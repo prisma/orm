@@ -56,7 +56,9 @@ describe('statementFor', () => {
         message: expect.stringMatching(
           /^The driver could not confirm that MySQL reads this connection's statements as utf8mb4/,
         ),
-        why: expect.not.stringContaining('so a statement on this connection changed it'),
+        why: expect.stringMatching(
+          /^(?!.*so a statement on this connection changed it).*A statement without values still runs\.$/s,
+        ),
         nextActions: [
           {
             kind: 'user-choice',
