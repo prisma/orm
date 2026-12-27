@@ -1,12 +1,34 @@
 {
-  "before": "9fd7d90a7d604e6ee51895facf757ccb3d3814a4",
-  "after": "aec6c5a2e52d0b6bd9f460d60acb097273d5e5d7",
+  "before": "be16b2f8bfdea87cc7a2444fe0e3e42c0f73e9c1",
+  "after": "5244affcc6ec1ad23c191024d386bfb66f9ba4e9",
   "moved": [
     {
       "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
       "sentence": "${fix}",
       "now": "${advice}",
       "reason": "the parameter that hands the text on has a new name; every text that a caller passes is the same"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "Warning: this locale stores money in whole units or in thousandths, so money values Prisma wrote while it was in effect are stored in its units (1234.56 is stored as 1235 under ja_JP).",
+      "now": "This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP)",
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; this now stands in the first step"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "After lc_monetary is changed to C, those rows read back as wrong amounts, with no error.",
+      "now": "so once lc_monetary is C, the amounts written under this locale read back wrong, with no error",
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; this now stands in the first step"
+    },
+    {
+      "where": "packages/3-targets/postgres/1-target/src/core/errors.ts#errorLcMonetaryNotC",
+      "sentence": "Check or correct the money rows written while this locale was in effect before you change the setting.",
+      "now": [
+        "stop every write to them",
+        "Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary",
+        "says which rows to leave out"
+      ],
+      "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; it is now a step before the change, and says how to correct the amounts"
     }
   ]
 }
