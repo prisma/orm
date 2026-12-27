@@ -580,7 +580,7 @@ interface ExistingIndex {
   readonly before: Ran;
   /** Whether the contract the run leads to has an index of the name the database holds it under, or, for the index on only `_id`, that index under any name. */
   readonly inContract: boolean;
-  /** Whether the contract's index of that name has the keys and options of the index the database holds. */
+  /** Whether the contract's index of that name has the keys and options of the index the database holds. The order of the fields in a partial filter does not count when it is the call's filter. */
   readonly asInContract: boolean;
   /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
   readonly wrongName: boolean;
@@ -3032,14 +3032,16 @@ export class MongoMigrationRunner {
       );
     const inContract = contractIndex !== undefined;
     const unwritten = unwrittenIn(create.collation, live);
+    const filterOf = ({ partialFilterExpression }: CreateIndexCommand | MongoSchemaIndex) =>
+      indexLookupKey({ keys: [], partialFilterExpression });
     const asInContract =
       contractIndex !== undefined &&
       (await this.evaluateChecks(
-        createIndex(
-          create.collection,
-          contractIndex.keys,
-          schemaIndexToCreateIndexOptions(contractIndex),
-        ).postcheck,
+        createIndex(create.collection, contractIndex.keys, {
+          ...schemaIndexToCreateIndexOptions(contractIndex),
+          ...(filterOf(create) === filterOf(contractIndex) &&
+            ifDefined('partialFilterExpression', create.partialFilterExpression)),
+        }).postcheck,
         inspectionExecutor,
         filterEvaluator,
       ));

@@ -931,6 +931,29 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         why: `${says} ${contractToo} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
       },
       {
+        source: 'a contract that has both and orders the partial filter differently',
+        run: () =>
+          runDirectories(
+            harnessWithIndexes({ ...inheriting, partialFilterExpression: filteredInOtherOrder }),
+            [
+              [
+                create({
+                  name: 'exact',
+                  collation: { locale: 'en' },
+                  partialFilterExpression: filteredInOtherOrder,
+                }),
+              ],
+            ],
+            {
+              contract: contractWithIndex('any_case', 'email', {
+                collation: { locale: 'en', strength: 2 },
+                partialFilterExpression: filteredInOrder,
+              }),
+            },
+          ),
+        why: `${says} ${contractToo} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
+      },
+      {
         source: "an extension's migration whose contract has both",
         run: () => runFor('audit', '001'),
         why: `${says} ${contractToo} ${extensionOnly} ${unchanged}`,
