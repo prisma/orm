@@ -234,6 +234,7 @@ describe('the MySQL number codecs name the column they cannot read', () => {
       ).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
         message: `A mysql/bigintnumber@1 value is ${wire}, which is not an integer within the safe integer range. mysql/bigintnumber@1 reads a JavaScript number, an integer within ±(2^53 − 1).`,
+        why: 'The value does not fit a JavaScript number.',
         nextActions: [
           {
             kind: 'user-choice',

@@ -298,12 +298,12 @@ function unreadableSafeInteger(wire: string | number, ctx: SqlCodecCallContext):
     column: ctx.column,
     notA: 'an integer within the safe integer range',
     reads: 'a JavaScript number, an integer within ±(2^53 − 1)',
-    nextActions: [
-      {
-        kind: 'user-choice',
-        label: ctx.column === undefined ? SAFE_INTEGER_RESULT_ADVICE : SAFE_INTEGER_ADVICE,
-      },
-    ],
+    ...(ctx.column === undefined
+      ? {
+          why: 'The value does not fit a JavaScript number.',
+          nextActions: [{ kind: 'user-choice', label: SAFE_INTEGER_RESULT_ADVICE }],
+        }
+      : { nextActions: [{ kind: 'user-choice', label: SAFE_INTEGER_ADVICE }] }),
   });
 }
 

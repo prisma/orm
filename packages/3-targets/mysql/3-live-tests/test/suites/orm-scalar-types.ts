@@ -266,6 +266,7 @@ export function describeOrmScalarTypes(server: LiveServer): void {
           await db.orm.Measure.createAll([measure, { ...measure, id: 2 }]);
           const refusal = {
             code: 'RUNTIME.DECODE_FAILED',
+            why: 'The value does not fit a JavaScript number.',
             nextActions: [{ kind: 'user-choice', label: SAFE_INTEGER_RESULT_ADVICE }],
           };
           await expect(
