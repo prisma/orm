@@ -1004,6 +1004,12 @@
     },
     {
       "package": "@prisma/orm-framework",
+      "type": "OrdinaryShape",
+      "status": "input",
+      "reason": "A codec author passes it to ordinaryDateTimeText to say what the text holds; nothing hands a value of it to users, and a catch-all member would remove the check of its spelling."
+    },
+    {
+      "package": "@prisma/orm-framework",
       "type": "ParsedWrittenScalar",
       "status": "closed",
       "reason": "A literal argument has a written value or has none: the two members of a yes-or-no choice, both of kind scalar."
