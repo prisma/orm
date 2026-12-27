@@ -304,7 +304,7 @@ describe('signContractSpaces', () => {
     },
   );
 
-  it('names the spaces whose markers it wrote when the family reports another outcome it does not know', async () => {
+  it('names the spaces whose markers it wrote when the family reports another outcome it does not know, and repeats the flags of the run in the db sign it advises', async () => {
     const family = familySigning((spaces) =>
       signedEverySpace(spaces).map((signature) =>
         signature.space === 'pgvector' ? { status: LATER, space: 'pgvector' } : signature,
@@ -317,7 +317,12 @@ describe('signContractSpaces', () => {
       aggregate,
       frameworkComponents: [],
       migrationsDir: MIGRATIONS_DIR,
-      invocation: INVOCATION,
+      invocation: {
+        cwd: '/work',
+        configPath: 'app/prisma.config.ts',
+        dbGiven: true,
+        rerunArgs: ['--advance-ref', 'staging'],
+      },
     });
 
     const failure = result.assertNotOk();
@@ -327,7 +332,7 @@ describe('signContractSpaces', () => {
         chooseAction('Install the same release of every Prisma package'),
         runCommandAction(
           "Then run db sign again; running it again is safe: a signature that already holds its contract's hashes is left unchanged",
-          '{bin} db sign',
+          '{bin} db sign --advance-ref staging --config app/prisma.config.ts --db <url>',
         ),
       ],
     });

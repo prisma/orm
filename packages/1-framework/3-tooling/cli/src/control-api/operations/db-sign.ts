@@ -34,7 +34,7 @@ import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
 import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { OnControlProgress, SignatureNotRemovedReport } from '../types';
 import { buildContractSpaceAggregate } from './contract-space-aggregate-loader';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
@@ -349,7 +349,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
             chooseAction('Install the same release of every Prisma package'),
             runCommandAction(
               "Then run db sign again; running it again is safe: a signature that already holds its contract's hashes is left unchanged",
-              '{bin} db sign',
+              cliCommand(options.invocation, 'db sign', options.invocation.rerunArgs ?? []),
             ),
           ],
         },
