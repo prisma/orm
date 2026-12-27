@@ -55,7 +55,13 @@ describe('readFormatVersion', () => {
         code: 'CONTRACT.FORMAT_VERSION_NEWER',
         message: 'The contract file "/p/contract.json" was written by a newer release of Prisma',
         why: 'It is in format version 2, and this release of Prisma reads format version 1 only.',
-        fix: 'Upgrade Prisma to the release that wrote the file, or a later one, and run the command again.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Upgrade Prisma to the release that wrote the file, or a later one, and run the command again',
+          },
+        ],
         where: { path: '/p/contract.json' },
         meta: {
           fileKind: 'contract',
@@ -102,10 +108,10 @@ describe('readFormatVersion', () => {
       message: 'The contract file "/p/contract.json" has no format version',
       where: { path: '/p/contract.json' },
     };
-    const upgradeFix = (contractNote: string) =>
-      `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`;
+    const preReleaseWroteIt = 'A pre-release of Prisma 8 wrote this file.';
+    const noReleaseWroteIt = 'No release of Prisma wrote this file.';
+    const noReleaseWroteContract = `${noReleaseWroteIt} A contract snapshot in the migrations folder cannot be emitted again.`;
     const upgradeAdvice = {
-      fix: upgradeFix(''),
       nextActions: [
         {
           kind: 'open-url',
@@ -120,16 +126,12 @@ describe('readFormatVersion', () => {
         {
           kind: 'open-url',
           label:
-            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` and `contract-hash-inputs` scripts',
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, a step that a contract that 8.0.0-rc.25 or an earlier release wrote also needs',
           url: UPGRADE_GUIDES_URL,
         },
       ],
-      fix: upgradeFix(
-        ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
-      ),
     };
     const emitAdvice = {
-      fix: 'No release of Prisma wrote this file. Restore it from version control. If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.',
       nextActions: [
         { kind: 'user-choice', label: 'Restore the file from version control' },
         {
@@ -159,10 +161,28 @@ describe('readFormatVersion', () => {
       ).toMatchObject({
         code: 'CONTRACT.FORMAT_VERSION_MISSING',
         message: 'The contract snapshot "/m/snapshots/abc/contract.json" has no format version',
-        fix: expect.stringMatching(
-          /^No release of Prisma wrote this file\. Restore it from version control\. A command writes a contract snapshot only where none exists, so emitting the contract again does not change it\. If it is the snapshot of the emitted contract, you can instead delete its folder .*`\{bin\} db migrate --advance-ref db` .*after applying any pending migrations.*`\{bin\} db sign` .*`\{bin\} contract emit`/,
-        ),
-        nextActions: [{ kind: 'user-choice', label: 'Restore the snapshot from version control' }],
+        why: 'It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract. No release of Prisma wrote this file. A command writes a contract snapshot only where none exists, so emitting the contract again does not change it.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+          {
+            kind: 'run-command',
+            label:
+              'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this applies any pending migrations to the configured database and moves the db ref to that contract',
+            command: '{bin} db migrate --advance-ref db',
+          },
+          {
+            kind: 'run-command',
+            label:
+              'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this checks that the configured database matches contract.json, records that in the database, and moves the db ref to that contract',
+            command: '{bin} db sign',
+          },
+          {
+            kind: 'run-command',
+            label:
+              'Or, if it is the head snapshot of an extension, delete its folder and write it again from the installed extension; this also emits contract.json from the contract source',
+            command: '{bin} contract emit',
+          },
+        ],
       });
     });
 
@@ -170,7 +190,7 @@ describe('readFormatVersion', () => {
       expect(read({ target: 'postgres' })).toMatchObject({
         ...missing,
         ...emitAdvice,
-        why: 'It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract.',
+        why: `It has neither "formatVersion" nor "schemaVersion". Every release of Prisma 8 wrote one of them into a contract. ${noReleaseWroteContract}`,
       });
     });
 
@@ -178,7 +198,7 @@ describe('readFormatVersion', () => {
       expect(read({ schemaVersion: '1', target: 'postgres' })).toMatchObject({
         ...missing,
         ...contractUpgradeAdvice,
-        why: 'It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion".',
+        why: `It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion". ${preReleaseWroteIt}`,
       });
     });
 
@@ -188,7 +208,7 @@ describe('readFormatVersion', () => {
         expect(read({ ...version, target: 'postgres' })).toMatchObject({
           ...missing,
           ...emitAdvice,
-          why: 'It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion".',
+          why: `It has the field "schemaVersion", but it is not the contract a release candidate wrote, which has "schemaVersion": "1" and no "formatVersion". ${noReleaseWroteContract}`,
         });
       },
     );
@@ -198,16 +218,15 @@ describe('readFormatVersion', () => {
         caught(() => readFormatVersion({}, { kind: 'migration', knownVersions: [1] })),
       ).toMatchObject({
         ...upgradeAdvice,
-        why: 'It has no "formatVersion" field. Prisma writes one from 8.0.0-rc.26 on; files that 8.0.0-rc.25 or an earlier release wrote do not have it.',
+        why: `It has no "formatVersion" field. Prisma writes one from 8.0.0-rc.26 on; files that 8.0.0-rc.25 or an earlier release wrote do not have it. ${preReleaseWroteIt}`,
       });
     });
 
     describe('both the old and the new field', () => {
       const bothFieldsAdvice = {
-        fix: 'Delete the "schemaVersion" field from the file, or restore the file from version control.',
         nextActions: [
           { kind: 'user-choice', label: 'Delete the "schemaVersion" field from the file' },
-          { kind: 'user-choice', label: 'Restore the file from version control' },
+          { kind: 'user-choice', label: 'Or restore the file from version control' },
         ],
       };
       const bothFields = {
@@ -279,7 +298,7 @@ describe('readFormatVersion', () => {
           ...missing,
           message: 'The contract file "/p/contract.json" has a format version that is not valid',
           ...emitAdvice,
-          why: `Its "formatVersion" is ${JSON.stringify(value)}, which is not a positive integer.`,
+          why: `Its "formatVersion" is ${JSON.stringify(value)}, which is not a positive integer. ${noReleaseWroteContract}`,
         });
       },
     );
@@ -289,13 +308,12 @@ describe('readFormatVersion', () => {
         ...missing,
         message: 'The contract file "/p/contract.json" is not a JSON object',
         ...emitAdvice,
-        why: 'Every file of this kind that Prisma writes is a JSON object with its format version in it.',
+        why: `Every file of this kind that Prisma writes is a JSON object with its format version in it. ${noReleaseWroteContract}`,
       });
     });
 
     describe('in a migration.json or ref file no release wrote', () => {
       const migrationAdvice = {
-        fix: 'No release of Prisma wrote this file. Restore it from version control. If no database has applied the migration, you can instead delete this migration.json and run `node <migration folder>/migration.ts`, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash.',
         nextActions: [
           { kind: 'user-choice', label: 'Restore the file from version control' },
           {
@@ -307,7 +325,6 @@ describe('readFormatVersion', () => {
         ],
       };
       const refAdvice = {
-        fix: 'No release of Prisma wrote this file. Restore it from version control. Or delete the file and write it again. For the db ref, which records the contract the database is at, run `{bin} db migrate --advance-ref db`, which applies any pending migrations to the configured database and then moves the db ref to the contract the database is at; when no migration ends at contract.json, run `{bin} db sign` instead, which checks that the configured database matches contract.json, records that in the database and moves the db ref to contract.json. For the head ref of an extension, run `{bin} contract emit`, which emits contract.json from the contract source and writes the head ref again from the installed extension. For any other ref, set it again to the contract it named with `{bin} migration ref set <name> <contract>`; whatever uses the ref, such as a deploy that migrates a database to it, uses the contract you name.',
         nextActions: [
           { kind: 'user-choice', label: 'Restore the file from version control' },
           {
@@ -349,7 +366,7 @@ describe('readFormatVersion', () => {
             code: 'MIGRATION.FORMAT_VERSION_MISSING',
             message: expect.stringMatching(/has a format version that is not valid$/),
             ...advice,
-            why: 'Its "formatVersion" is "1", which is not a positive integer.',
+            why: `Its "formatVersion" is "1", which is not a positive integer. ${noReleaseWroteIt}`,
           });
         },
       );
@@ -360,7 +377,7 @@ describe('readFormatVersion', () => {
       ] as const)('advises a %s file with "schemaVersion" to be made again', (kind, advice) => {
         expect(readFile(kind, { schemaVersion: '1' })).toMatchObject({
           ...advice,
-          why: 'It has the field "schemaVersion", which no release of Prisma wrote into this kind of file.',
+          why: `It has the field "schemaVersion", which no release of Prisma wrote into this kind of file. ${noReleaseWroteIt}`,
         });
       });
 
@@ -423,7 +440,14 @@ describe('a file an extension package ships', () => {
     expect(error).toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
       message: 'The contract file "contract.json" of the extension "vectors" has no format version',
-      fix: 'The extension "vectors" ships this file in its package, so the upgrade instructions cannot change it in your project. Upgrade the extension to a release built for this release of Prisma; if there is none, ask its author to republish it.',
+      why: `It has the field "schemaVersion", which a pre-release of Prisma 8 wrote in place of "formatVersion". The extension "vectors" ships this file in its package, so the upgrade instructions cannot change it in your project.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Upgrade the extension "vectors" to a release built for this release of Prisma; if there is none, ask its author to republish it',
+        },
+      ],
       meta: { bundledIn: 'vectors', path: 'contract.json' },
     });
   });
@@ -439,7 +463,13 @@ describe('a file an extension package ships', () => {
       code: 'MIGRATION.FORMAT_VERSION_NEWER',
       message:
         'The ref file "refs/head.json" of the extension "vectors" was written by a newer release of Prisma',
-      fix: 'The extension "vectors" was built for a newer release of Prisma. Upgrade Prisma, or use a release of the extension built for this one.',
+      why: 'It is in format version 2, and this release of Prisma reads format version 1 only. The extension "vectors" was built for a newer release of Prisma.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Upgrade Prisma, or use a release of the extension "vectors" built for this one',
+        },
+      ],
     });
   });
 });

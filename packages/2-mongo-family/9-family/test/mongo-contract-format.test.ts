@@ -50,7 +50,15 @@ describe('MongoDB contract file format version 1', () => {
     const { formatVersion: _, ...withoutVersion } = printed;
     expect(refusal({ schemaVersion: '1', ...withoutVersion })).toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
-      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+      why: expect.stringMatching(/ A pre-release of Prisma 8 wrote this file\.$/),
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, a step that a contract that 8.0.0-rc.25 or an earlier release wrote also needs',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        },
+      ],
     });
   });
 

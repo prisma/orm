@@ -4,6 +4,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import {
   docsUrlFor,
   isStructuredError,
+  type NextAction,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
@@ -292,17 +293,13 @@ function formatVersionError(facts: FormatVersionErrorFacts): StructuredError {
   const error =
     problem.reason === 'newer'
       ? structuredError(CODES[kind].newer, `${file} was written by a newer release of Prisma`, {
-          why: `It is in format version ${problem.formatVersion}, and this release of Prisma reads format ${versionsText(facts.knownVersions)} only.`,
-          fix:
-            bundledIn === undefined
-              ? 'Upgrade Prisma to the release that wrote the file, or a later one, and run the command again.'
-              : `The extension "${bundledIn}" was built for a newer release of Prisma. Upgrade Prisma, or use a release of the extension built for this one.`,
+          why: `It is in format version ${problem.formatVersion}, and this release of Prisma reads format ${versionsText(facts.knownVersions)} only.${bundledIn === undefined ? '' : ` The extension "${bundledIn}" was built for a newer release of Prisma.`}`,
           nextActions: [
             {
               kind: 'user-choice',
               label:
                 bundledIn === undefined
-                  ? 'Upgrade Prisma to the release that wrote the file, or a later one'
+                  ? 'Upgrade Prisma to the release that wrote the file, or a later one, and run the command again'
                   : `Upgrade Prisma, or use a release of the extension "${bundledIn}" built for this one`,
             },
           ],
@@ -311,8 +308,7 @@ function formatVersionError(facts: FormatVersionErrorFacts): StructuredError {
           ...ifDefined('where', path === undefined ? undefined : { path }),
         })
       : structuredError(CODES[kind].missing, `${file} ${MISSING_SUMMARIES[problem.reason]}`, {
-          why: missingWhy(kind, problem),
-          ...missingFix(facts, problem),
+          ...missingAdvice(facts, problem),
           meta,
           docsUrl: docsUrlFor(CODES[kind].missing),
           ...ifDefined('where', path === undefined ? undefined : { path }),
@@ -336,37 +332,40 @@ const MISSING_SUMMARIES: Readonly<Record<MissingProblem['reason'], string>> = {
   notObject: 'is not a JSON object',
 };
 
-function missingFix(
+function missingAdvice(
   { kind, bundledIn, snapshot }: FormatVersionErrorFacts,
   problem: MissingProblem,
-): Pick<StructuredError, 'fix' | 'nextActions'> {
+): Pick<StructuredError, 'why' | 'nextActions'> {
+  const why = missingWhy(kind, problem);
   if (bundledIn !== undefined) {
     return {
-      fix: `The extension "${bundledIn}" ships this file in its package, so the upgrade instructions cannot change it in your project. Upgrade the extension to a release built for this release of Prisma; if there is none, ask its author to republish it.`,
+      why: `${why} The extension "${bundledIn}" ships this file in its package, so the upgrade instructions cannot change it in your project.`,
       nextActions: [
         {
           kind: 'user-choice',
-          label: `Upgrade the extension "${bundledIn}", or ask its author to republish it`,
+          label: `Upgrade the extension "${bundledIn}" to a release built for this release of Prisma; if there is none, ask its author to republish it`,
         },
       ],
     };
   }
-  if (problem.reason === 'bothFields') return BOTH_FIELDS_ADVICE;
+  if (problem.reason === 'bothFields') return { why, nextActions: BOTH_FIELDS_ACTIONS };
   if (noReleaseWroteThisFile(kind, problem)) {
-    return snapshot ? SNAPSHOT_REMAKE_ADVICE : REMAKE_ADVICE[kind];
+    return snapshot
+      ? {
+          why: `${why} No release of Prisma wrote this file. A command writes a contract snapshot only where none exists, so emitting the contract again does not change it.`,
+          nextActions: SNAPSHOT_REMAKE_ACTIONS,
+        }
+      : {
+          why: `${why} No release of Prisma wrote this file.${kind === 'contract' ? ' A contract snapshot in the migrations folder cannot be emitted again.' : ''}`,
+          nextActions: REMAKE_ACTIONS[kind],
+        };
   }
-  const [contractNote, scripts] =
+  const scripts =
     kind === 'contract'
-      ? [
-          ' A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide.',
-          'the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` and `contract-hash-inputs` scripts',
-        ]
-      : [
-          '',
-          'the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version',
-        ];
+      ? 'the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, a step that a contract that 8.0.0-rc.25 or an earlier release wrote also needs'
+      : 'the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version';
   return {
-    fix: `A pre-release of Prisma 8 wrote this file. Follow the upgrade instructions of each release since the one that wrote it; the \`stored-files-format-version\` step of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version with a script.${contractNote} ${UPGRADE_GUIDES_URL}`,
+    why: `${why} A pre-release of Prisma 8 wrote this file.`,
     nextActions: [
       {
         kind: 'open-url',
@@ -382,75 +381,78 @@ const RESTORE_FROM_VERSION_CONTROL = {
   label: 'Restore the file from version control',
 } as const;
 
-const BOTH_FIELDS_ADVICE: Pick<StructuredError, 'fix' | 'nextActions'> = {
-  fix: 'Delete the "schemaVersion" field from the file, or restore the file from version control.',
-  nextActions: [
-    { kind: 'user-choice', label: 'Delete the "schemaVersion" field from the file' },
+const BOTH_FIELDS_ACTIONS: readonly NextAction[] = [
+  { kind: 'user-choice', label: 'Delete the "schemaVersion" field from the file' },
+  { kind: 'user-choice', label: 'Or restore the file from version control' },
+];
+
+const SNAPSHOT_REMAKE_ACTIONS: readonly NextAction[] = [
+  { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this applies any pending migrations to the configured database and moves the db ref to that contract',
+    command: '{bin} db migrate --advance-ref db',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this checks that the configured database matches contract.json, records that in the database, and moves the db ref to that contract',
+    command: '{bin} db sign',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the head snapshot of an extension, delete its folder and write it again from the installed extension; this also emits contract.json from the contract source',
+    command: '{bin} contract emit',
+  },
+];
+
+const REMAKE_ACTIONS: Readonly<Record<StoredFileKind, readonly NextAction[]>> = {
+  contract: [
     RESTORE_FROM_VERSION_CONTROL,
+    {
+      kind: 'run-command',
+      label: 'Or, if it is the emitted contract.json, emit the contract again',
+      command: '{bin} contract emit',
+    },
   ],
-};
-
-const SNAPSHOT_REMAKE_ADVICE: Pick<StructuredError, 'fix' | 'nextActions'> = {
-  fix: 'No release of Prisma wrote this file. Restore it from version control. A command writes a contract snapshot only where none exists, so emitting the contract again does not change it. If it is the snapshot of the emitted contract, you can instead delete its folder and write it again: `{bin} db migrate --advance-ref db` writes it when a migration ends at that contract, after applying any pending migrations to the configured database, and `{bin} db sign` writes it when none does, after checking that the configured database matches contract.json and recording that in the database; each also moves the db ref to that contract. If it is the head snapshot of an extension, delete its folder and run `{bin} contract emit`, which writes it again from the installed extension and also emits contract.json from the contract source.',
-  nextActions: [{ kind: 'user-choice', label: 'Restore the snapshot from version control' }],
-};
-
-const REMAKE_ADVICE: Readonly<
-  Record<StoredFileKind, Pick<StructuredError, 'fix' | 'nextActions'>>
-> = {
-  contract: {
-    fix: 'No release of Prisma wrote this file. Restore it from version control. If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.',
-    nextActions: [
-      RESTORE_FROM_VERSION_CONTROL,
-      {
-        kind: 'run-command',
-        label: 'Or, if it is the emitted contract.json, emit the contract again',
-        command: '{bin} contract emit',
-      },
-    ],
-  },
-  migration: {
-    fix: 'No release of Prisma wrote this file. Restore it from version control. If no database has applied the migration, you can instead delete this migration.json and run `node <migration folder>/migration.ts`, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash.',
-    nextActions: [
-      RESTORE_FROM_VERSION_CONTROL,
-      {
-        kind: 'run-command',
-        label:
-          'Or, if no database has applied the migration, delete this migration.json and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash',
-        command: 'node <migration folder>/migration.ts',
-      },
-    ],
-  },
-  ref: {
-    fix: 'No release of Prisma wrote this file. Restore it from version control. Or delete the file and write it again. For the db ref, which records the contract the database is at, run `{bin} db migrate --advance-ref db`, which applies any pending migrations to the configured database and then moves the db ref to the contract the database is at; when no migration ends at contract.json, run `{bin} db sign` instead, which checks that the configured database matches contract.json, records that in the database and moves the db ref to contract.json. For the head ref of an extension, run `{bin} contract emit`, which emits contract.json from the contract source and writes the head ref again from the installed extension. For any other ref, set it again to the contract it named with `{bin} migration ref set <name> <contract>`; whatever uses the ref, such as a deploy that migrates a database to it, uses the contract you name.',
-    nextActions: [
-      RESTORE_FROM_VERSION_CONTROL,
-      {
-        kind: 'run-command',
-        label:
-          'Or, for the db ref, delete the file and run this command, which applies any pending migrations to the configured database, then moves the db ref to the contract the database is at',
-        command: '{bin} db migrate --advance-ref db',
-      },
-      {
-        kind: 'run-command',
-        label:
-          'Or, for the db ref when no migration ends at contract.json, delete the file and run this command, which checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json',
-        command: '{bin} db sign',
-      },
-      {
-        kind: 'run-command',
-        label:
-          'Or, for the head ref of an extension, delete the file and run this command, which emits contract.json from the contract source and writes the head ref again from the installed extension',
-        command: '{bin} contract emit',
-      },
-      {
-        kind: 'run-command',
-        label:
-          'Or, for any other ref, delete the file and set the ref again to the contract it named; whatever uses the ref, such as a deploy that migrates a database to it, uses the contract you name',
-        command: '{bin} migration ref set <name> <contract>',
-      },
-    ],
-  },
+  migration: [
+    RESTORE_FROM_VERSION_CONTROL,
+    {
+      kind: 'run-command',
+      label:
+        'Or, if no database has applied the migration, delete this migration.json and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash',
+      command: 'node <migration folder>/migration.ts',
+    },
+  ],
+  ref: [
+    RESTORE_FROM_VERSION_CONTROL,
+    {
+      kind: 'run-command',
+      label:
+        'Or, for the db ref, delete the file and run this command, which applies any pending migrations to the configured database, then moves the db ref to the contract the database is at',
+      command: '{bin} db migrate --advance-ref db',
+    },
+    {
+      kind: 'run-command',
+      label:
+        'Or, for the db ref when no migration ends at contract.json, delete the file and run this command, which checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json',
+      command: '{bin} db sign',
+    },
+    {
+      kind: 'run-command',
+      label:
+        'Or, for the head ref of an extension, delete the file and run this command, which emits contract.json from the contract source and writes the head ref again from the installed extension',
+      command: '{bin} contract emit',
+    },
+    {
+      kind: 'run-command',
+      label:
+        'Or, for any other ref, delete the file and set the ref again to the contract it named; whatever uses the ref, such as a deploy that migrates a database to it, uses the contract you name',
+      command: '{bin} migration ref set <name> <contract>',
+    },
+  ],
 };
 
 function noReleaseWroteThisFile(kind: StoredFileKind, problem: MissingProblem): boolean {
