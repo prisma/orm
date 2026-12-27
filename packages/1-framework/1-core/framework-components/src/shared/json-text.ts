@@ -16,7 +16,15 @@ export function parseJsonText(text: string): JsonValue {
     throw structuredError(
       'CONTRACT.INVALID_JSON_LITERAL',
       error instanceof Error ? error.message : String(error),
-      { why: 'The text is not a JSON document.', fix: 'Write a JSON document.' },
+      {
+        why: 'The text is not a JSON document.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Write a JSON document.',
+          },
+        ],
+      },
     );
   }
   const overflowed = nonFiniteNumberIn(value, '');
@@ -26,7 +34,12 @@ export function parseJsonText(text: string): JsonValue {
       `${overflowed.path} is ${overflowed.value}, which JSON cannot write back: the number in the text is outside the range a JSON number holds.`,
       {
         why: 'JSON.parse reads a numeral too large for a double as Infinity, which JSON.stringify writes back as null.',
-        fix: 'Write a number JSON can hold, or write it as text.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Write a number JSON can hold, or write it as text.',
+          },
+        ],
       },
     );
   }

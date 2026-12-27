@@ -107,7 +107,12 @@ const MIDNIGHT: TimeFields = { hour: 0, minute: 0, second: 0, fraction: '' };
 function refused(message: string): never {
   throw structuredError('CONTRACT.CAST_REFUSED', message, {
     why: 'A date or time type stores one form for each value (ADR 254).',
-    fix: 'Write text the type holds, as the message shows.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Write text the type holds, as the message shows.',
+      },
+    ],
   });
 }
 

@@ -25,7 +25,12 @@ export function enumMemberError(
         'CONTRACT.ENUM_INVALID',
         `enumType("${enumName}"): an enum cannot use the codec ${codecId}. ${problem.refusal}`,
         {
-          fix: 'Type the enum with another codec.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Type the enum with another codec.',
+            },
+          ],
           meta: { enumName, codecId, reason: 'codec-not-for-enums' },
         },
       );
@@ -36,7 +41,13 @@ export function enumMemberError(
         'CONTRACT.ENUM_INVALID',
         `enumType("${enumName}") member "${problem.member}" has a value its codec ${codecId} refuses: ${problem.reason}`,
         {
-          fix: 'Give the member a value the codec takes, or type the enum with a codec that takes it.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Give the member a value the codec takes, or type the enum with a codec that takes it.',
+            },
+          ],
           cause: problem.cause,
           meta: { enumName, member: problem.member, codecId, reason: 'codec-refused-member' },
         },

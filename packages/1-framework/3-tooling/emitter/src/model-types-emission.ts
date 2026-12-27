@@ -53,7 +53,13 @@ function claimMemberName(claims: Map<string, string>, memberName: string, source
       `Emitted model type name "${memberName}" (from ${source}) is not a TypeScript identifier`,
       {
         why: 'Every entry in the emitted Models namespace is declared as `export type <name>`, so the name must be a TypeScript identifier.',
-        fix: 'Rename the namespace or model so that <namespace>_<Model> contains only letters, digits, `$`, and `_`, and does not start with a digit.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Rename the namespace or model so that <namespace>_<Model> contains only letters, digits, `$`, and `_`, and does not start with a digit.',
+          },
+        ],
         meta: { memberName, source },
       },
     );
@@ -65,7 +71,12 @@ function claimMemberName(claims: Map<string, string>, memberName: string, source
       `Emitted model type name "${memberName}" is produced by both ${existing} and ${source}`,
       {
         why: 'Every entry in the emitted Models namespace needs a distinct name, formed as <namespace>_<Model>.',
-        fix: 'Rename one of the models or namespaces so the two names differ.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Rename one of the models or namespaces so the two names differ.',
+          },
+        ],
         meta: { memberName, sources: [existing, source] },
       },
     );
@@ -100,7 +111,13 @@ function requireRelationTarget(
     `Relation "${relationName}" on ${ownerSource} targets ${ref.namespace}.${ref.model}, which is not in the contract`,
     {
       why: 'A same-space relation must point at a model the contract declares; only cross-space relations may reference models outside it.',
-      fix: 'Declare the target model in the contract, or mark the relation as cross-space by giving its target a `space`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Declare the target model in the contract, or mark the relation as cross-space by giving its target a `space`.',
+        },
+      ],
       meta: {
         owner: ownerSource,
         relationName,
@@ -124,7 +141,12 @@ function requireBase(
     `Model ${variantSource} names base ${baseSource}, which is not in the contract`,
     {
       why: "A variant's type is its base's fields plus its own, so the base must be a model the contract declares.",
-      fix: 'Declare the base model in the contract, or remove `base` from the variant.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Declare the base model in the contract, or remove `base` from the variant.',
+        },
+      ],
       meta: { variant: variantSource, base: baseSource },
     },
   );
@@ -144,7 +166,12 @@ function requireVariant(
     `Polymorphic base ${baseSource} names variant ${variantSource}, which is not in the contract`,
     {
       why: 'The Any<Base> union is the union of the variant model types, so every variant a base declares must be a model in the contract.',
-      fix: "Declare the variant model, or remove it from the base's variants.",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: "Declare the variant model, or remove it from the base's variants.",
+        },
+      ],
       meta: { base: baseSource, variant: variantSource },
     },
   );
