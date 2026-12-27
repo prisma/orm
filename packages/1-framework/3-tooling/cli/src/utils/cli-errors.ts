@@ -1390,9 +1390,12 @@ export function errorStatementOriginUnknown(
         why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
         nextActions: [
           chooseAction('Restore migrations/snapshots/ from version control'),
+          chooseAction(
+            `Or, if no good copy exists, move ${origin.snapshotDirectory} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
+          ),
           ...storeOriginSnapshotActions(
             invocation,
-            'Or, if no good copy exists, store the snapshot again from the contract the database is at',
+            'Then store the snapshot again from the contract the database is at',
           ),
         ],
         meta,

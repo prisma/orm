@@ -3,10 +3,10 @@
  *
  * The SQLite twin of `rename-statements-migration.e2e.test.ts`, driven through a file database and the SQLite facade config. SQLite has no checks and no row-level security, so the fixture has a unique field, a secondary index and a foreign key from `Post`. SQLite cannot rename an index, so the index on the renamed column is dropped and created under the destination's name.
  *
- * Journey S1 plans the model and field renames with `migration plan --rename Profile:User --rename User.name:User.fullName`, re-emits `migration.ts` byte for byte, migrates, and checks the rows, the indexes and the foreign key under the new names. Journey S2 applies the same statements with `db update` without consent and refuses them on a second run.
+ * Journey S1 plans the model and field renames with `migration plan --rename Profile:User --rename User.name:User.fullName`, re-emits `migration.ts` byte for byte, migrates, and checks the rows, the indexes and the foreign key under the new names. Journey S2 applies the same statements with `db update` without consent and refuses them on a second run. Journey S3 damages the snapshot of the contract the database is at, and carries out the steps of the refusal.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -333,6 +333,65 @@ withTempDir(({ createTempDir }) => {
           refusal?.nextActions?.map((action) => action.label),
           'S2.07: says to leave out the statement',
         ).toEqual(['Leave out --rename Profile:User.']);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('Journey S3 (SQLite): rename when the snapshot of the origin contract is damaged', () => {
+    it(
+      'replaces the damaged snapshot when the steps of the refusal are carried out, and then renames',
+      async () => {
+        const ctx = setupSqliteJourney(createTempDir);
+        await emitContract(ctx, FROM_PSL, 'S3.01');
+        const create = await runDbUpdate(ctx, ['--json']);
+        expect(create.exitCode, `S3.02: db update creates Profile: ${create.stderr}`).toBe(0);
+        seedRows(ctx.dbPath);
+        const { to } = parseJsonOutput<{ to: string }>(create);
+        const snapshot = join(ctx.testDir, 'migrations', 'snapshots', to);
+        const stored = readFileSync(join(snapshot, 'contract.json'), 'utf-8');
+        writeFileSync(join(snapshot, 'contract.json'), '{ damaged');
+        await emitContract(ctx, TO_PSL, 'S3.03');
+
+        const refused = await runDbUpdate(ctx, [...RENAMES, '--json']);
+        const refusal = engineError(refused);
+        expect(refusal?.code, 'S3.04: the origin contract cannot be read').toBe(
+          'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
+        );
+        const actions = refusal?.nextActions ?? [];
+        const moved = /move (\S+) out of migrations\/snapshots\//.exec(
+          actions[1]?.label ?? '',
+        )?.[1];
+        expect(moved, 'S3.04: names the damaged snapshot').toBe(snapshot);
+        expect(
+          actions.flatMap(({ command }) => command ?? []),
+          'S3.04: gives the commands in the order of the steps',
+        ).toEqual([
+          expect.stringMatching(/^prisma-test contract emit/),
+          expect.stringMatching(/^prisma-test db update --advance-ref db --dry-run/),
+          expect.stringMatching(/^prisma-test db update --advance-ref db/),
+          expect.stringMatching(/^prisma-test contract emit/),
+        ]);
+
+        renameSync(snapshot, join(ctx.testDir, 'damaged-snapshot'));
+        await emitContract(ctx, FROM_PSL, 'S3.05');
+        const dryRun = await runDbUpdate(ctx, ['--advance-ref', 'db', '--dry-run', '--json']);
+        expect(dryRun.exitCode, `S3.06: the dry run: ${dryRun.stderr}`).toBe(0);
+        expect(
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
+          'S3.06: the dry run plans nothing',
+        ).toEqual([]);
+        const store = await runDbUpdate(ctx, ['--advance-ref', 'db', '--json']);
+        expect(store.exitCode, `S3.07: db update stores the snapshot: ${store.stderr}`).toBe(0);
+        expect(
+          readFileSync(join(snapshot, 'contract.json'), 'utf-8'),
+          'S3.07: the damaged snapshot is replaced',
+        ).toBe(stored);
+
+        await emitContract(ctx, TO_PSL, 'S3.08');
+        const update = await runDbUpdate(ctx, [...RENAMES, '--advance-ref', 'db', '--json']);
+        expect(update.exitCode, `S3.09: the refused command again: ${update.stderr}`).toBe(0);
+        await expectRenamedState(ctx, 'S3.10');
       },
       timeouts.spinUpPpgDev,
     );

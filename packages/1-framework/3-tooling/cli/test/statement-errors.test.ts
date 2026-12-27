@@ -146,9 +146,10 @@ describe('errorStatementOriginUnknown', () => {
   it('says how to store an unreadable snapshot again when no good copy exists', () => {
     expect(variants['unreadable snapshot'].nextActions).toEqual([
       chooseAction('Restore migrations/snapshots/ from version control'),
-      ...storeOriginSnapshot(
-        'Or, if no good copy exists, store the snapshot again from the contract the database is at',
+      chooseAction(
+        `Or, if no good copy exists, move ${DIR} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
       ),
+      ...storeOriginSnapshot('Then store the snapshot again from the contract the database is at'),
     ]);
   });
 

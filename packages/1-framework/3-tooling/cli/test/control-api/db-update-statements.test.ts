@@ -99,7 +99,10 @@ describe('executeDbUpdate with statements', () => {
       nextActions: [
         chooseAction('Restore migrations/snapshots/ from version control'),
         chooseAction(
-          'Or, if no good copy exists, store the snapshot again from the contract the database is at: put the contract source back to the version the database is at',
+          `Or, if no good copy exists, move ${contractSnapshotDir(migrationsDir, ORIGIN_HASH)} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
+        ),
+        chooseAction(
+          'Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at',
         ),
         runCommandAction('Then emit it', '{bin} contract emit'),
         runCommandAction(
