@@ -491,7 +491,8 @@ describe('migrate', () => {
             nextActions: [
               {
                 kind: 'run-command',
-                label: 'Write ref "db" and its snapshot once the directory is writable',
+                label:
+                  'Once the directory is writable, run db migrate again: it applies nothing unless a migration was added since, and writes ref "db"',
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],

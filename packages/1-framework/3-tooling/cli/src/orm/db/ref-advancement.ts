@@ -278,10 +278,7 @@ function refNotWrittenDiagnostic(inputs: {
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
   const advisesRerun = !(failure.failedAt === 'pointer' && inputs.refSetAccepts);
-  const rerunLabel = (migrateLabel: string) =>
-    inputs.command === 'db migrate'
-      ? migrateLabel
-      : `Once the directory is writable, run ${inputs.command} again: it applies nothing unless the contract changed since, and writes ref "${ref.name}"`;
+  const rerunLabel = `Once the directory is writable, run ${inputs.command} again: it applies nothing unless ${inputs.command === 'db migrate' ? 'a migration was added' : 'the contract changed'} since, and writes ref "${ref.name}"`;
   const rerunNote =
     advisesRerun && inputs.command !== 'db migrate'
       ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since, and applies the change if it has`
@@ -292,14 +289,8 @@ function refNotWrittenDiagnostic(inputs: {
           `Point ref "${ref.name}" at the contract the database is at`,
           cliCommand(inputs.invocation, 'migration ref set', [shellQuoted(ref.name), ref.hash]),
         )
-      : runCommandAction(
-          rerunLabel(`Write ref "${ref.name}" once the directory is writable`),
-          rerun,
-        ),
-    snapshot: runCommandAction(
-      rerunLabel(`Write ref "${ref.name}" and its snapshot once the directory is writable`),
-      rerun,
-    ),
+      : runCommandAction(rerunLabel, rerun),
+    snapshot: runCommandAction(rerunLabel, rerun),
     'store-check': chooseAction(
       `Repair the snapshot store entry for ${ref.hash}, which could not be read, then run \`${rerun}\``,
     ),

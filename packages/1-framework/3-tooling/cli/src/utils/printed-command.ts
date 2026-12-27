@@ -471,8 +471,8 @@ export function printedWayToTarget(
           ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runCommandAction(
             onlyWhenEmpty(adoptFirst, plan)
-              ? 'Then, on an empty database, run this command'
-              : 'Then run this command',
+              ? 'Then, on an empty database, apply the migrations'
+              : 'Then apply the migrations to the database',
             apply,
           ),
         ],
@@ -652,7 +652,7 @@ export function selfDataMigrationActions(
   const finish = (migrationTs: string) => [
     editFileAction(`Then, in ${migrationTs}, add ${dataTransformsText(invariants)}.`),
     runCommandAction('Then run that migration.ts', writtenMigrationRunCommand(invocation)),
-    runCommandAction('Then run this command', apply),
+    runCommandAction('Then apply the migrations to the database', apply),
   ];
   if (newMigration === undefined) {
     return [

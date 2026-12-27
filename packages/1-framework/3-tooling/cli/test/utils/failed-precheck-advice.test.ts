@@ -28,7 +28,7 @@ describe('the advice for a check that fails before an operation runs', () => {
       why: 'Before operation index.Item.Item_state_idx runs, it checks: ensure index "Item_state_idx" does not exist. That check failed on this database.',
       nextActions: [
         runCommandAction(
-          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead',
+          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead, which signs the database',
           '{bin} db sign',
         ),
       ],
@@ -48,7 +48,7 @@ describe('the advice for a check that fails before an operation runs', () => {
       {
         kind: 'run-command',
         label:
-          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead',
+          'The database has no contract signature, so `{bin} db migrate` applies every migration from the first, and the database may already be ahead of this one. If its schema already matches the contract, adopt it instead, which signs the database',
         command: '{bin} db sign',
       },
     ]);
@@ -120,7 +120,7 @@ describe('the advice for a check that fails before an operation runs', () => {
 
     expect(error.nextActions).toEqual([
       runCommandAction(
-        'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead',
+        'The database already holds part of the schema `{bin} db init` would create. If its schema already matches the contract, adopt it instead, which signs the database',
         '{bin} db sign',
       ),
     ]);

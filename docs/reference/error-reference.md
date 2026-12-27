@@ -2943,7 +2943,7 @@ Payload: `input`, `grammar`.
 
 ### MIGRATION.REF_NOT_RESOLVABLE
 
-A ref name resolves to nothing: no pointer file with that name exists, and the fallback hash is not a node in the migration graph either, so there is no contract to materialize. Create the ref with `migration ref set`, advance it via `db update --advance-ref` with the `--db` and `--config` that you gave, if any, or pass a graph-node hash. Payload: `ref` (`{ name }`).
+A ref name resolves to nothing: no pointer file with that name exists, and the fallback hash is not a node in the migration graph either, so there is no contract to materialize. Create the ref with `migration ref set`, which takes only a contract that a migration on disk ends at, or pass a graph-node hash. On a database whose migration history does not need to be kept, `db update --advance-ref`, with the `--db` and `--config` that you gave, if any, also creates it, but it changes the database to the emitted contract and writes no migration. Payload: `ref` (`{ name }`).
 
 ### MIGRATION.REF_NOT_WRITTEN
 
@@ -2959,7 +2959,7 @@ The next action is the command the warning prints. It depends on the hash the da
 - Otherwise `migration ref set` would refuse, for lack of the snapshot or because it names only a migration's destination. The next action is then the run's command with `--advance-ref <name>` in place of its ref flags and without its statements (`--rename`, `--delete`, `--allow`), keeping `--to`, `--permit-policy-change`, `--config` and `--db`. It applies nothing if the contract has not changed since, and writes the snapshot and the ref.
 - When reading the store itself failed: repair that store entry, then run that command.
 
-Each runs once the directory is writable. On `db init` and `db update`, the re-run's label says so: `Once the directory is writable, run db update again: it applies nothing unless the contract changed since, and writes ref "db"`. Payload: `ref` (`{ name, hash }`), `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
+Each runs once the directory is writable. The re-run's label says so: `Once the directory is writable, run db update again: it applies nothing unless the contract changed since, and writes ref "db"`; for `db migrate` it says `unless a migration was added since`. Payload: `ref` (`{ name, hash }`), `reason`, and `causeCode`, the code of the error that stopped the write when it had one: a Prisma code such as `MIGRATION.CONTRACT_SNAPSHOT_HASH_MISMATCH`, or a system error code such as `EACCES`.
 
 ### MIGRATION.REF_SET_BUNDLE_NOT_FOUND
 
@@ -3052,7 +3052,7 @@ A diagnostic in `db sign`, one per refused extension space: the space's head ref
 
 ### MIGRATION.SNAPSHOT_MISSING
 
-A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node, or an explicit `--from <hash>` was given on an empty migration graph and names no ref. In the second case the next actions are the ways to get the contract: name a ref, restore the migrations that record it, or record it with `db sign --advance-ref` while the database is at it; for an empty database, plan from `@empty`. `db update` is none of them, because it adds no migration to the graph. Payload: `ref` (`{ name }`) in the first case, `storageHash` in the second. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
+A `--from` reference cannot produce a contract: either a ref name has no pointer file and the fallback hash is not a graph node, or an explicit `--from <hash>` was given on an empty migration graph and names no ref. In the first case the next actions are to create the ref with `migration ref set`, which takes only a contract that a migration on disk ends at, to pass a hash in the graph, or, last, to bring the database and the ref to the emitted contract with `db update --advance-ref`, which changes the database and writes no migration. In the second case they are the ways to get the contract: name a ref, restore the migrations that record it, or record it with `db sign --advance-ref` while the database is at it; for an empty database, plan from `@empty`. `db update` is none of them, because it adds no migration to the graph. Payload: `ref` (`{ name }`) in the first case, `storageHash` in the second. Also raised by `db sign` when a contract reference resolves to a hash but no migration produces that hash and the emitted contract does not match; that site's payload is `input`, the reference as given, and `storageHash`.
 
 ### MIGRATION.SNAPSHOT_UNRECORDED
 

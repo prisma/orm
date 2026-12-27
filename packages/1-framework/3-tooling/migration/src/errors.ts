@@ -1041,16 +1041,16 @@ export function errorRefNotResolvable(refName: string): MigrationToolsError {
       nextActions: [
         {
           kind: 'run-command',
-          label: `Create the ref "${refName}"`,
+          label: `If a migration on disk ends at the contract that the ref "${refName}" should name, create the ref`,
           command: `{bin} migration ref set ${refName} <hash>`,
         },
         {
           kind: 'user-choice',
-          label: `Or advance the ref "${refName}" as part of an update with \`{bin} db update --advance-ref ${refName}\`, and the --db and --config that you gave, if any`,
+          label: 'Or pass a hash that is already a node in the migration graph',
         },
         {
           kind: 'user-choice',
-          label: 'Or pass a hash that is already a node in the migration graph',
+          label: `Or, on a database whose migration history does not need to be kept, bring the database and the ref "${refName}" to the emitted contract with \`{bin} db update --advance-ref ${refName}\`, and the --db and --config that you gave, if any; this changes the database and writes no migration`,
         },
       ],
       meta: { ref: { name: refName } },

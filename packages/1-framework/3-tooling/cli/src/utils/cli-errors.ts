@@ -896,9 +896,15 @@ export function errorSnapshotMissing(
   const refSet = cliCommand(invocation, 'migration ref set', [identifier, '<hash>']);
   const nextActions = viaRef
     ? [
-        runCommandAction(`Create the ref "${identifier}"`, refSet),
-        runCommandAction('Or advance it from the database', advance),
+        runCommandAction(
+          `If a migration on disk ends at the contract that the ref "${identifier}" should name, create the ref`,
+          refSet,
+        ),
         chooseAction('Or pass a hash that is a node in the migration graph'),
+        runCommandAction(
+          `Or, on a database whose migration history does not need to be kept, bring the database and the ref "${identifier}" to the emitted contract; this changes the database and writes no migration, so when there are migrations on disk, pass --from the migration that the next one follows`,
+          advance,
+        ),
       ]
     : [
         chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),

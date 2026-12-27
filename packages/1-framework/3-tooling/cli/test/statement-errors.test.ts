@@ -197,7 +197,7 @@ describe('errorStatementNeedsMigrationFile', () => {
     return [
       editFileAction('Then fill in the migration.ts that plan writes'),
       runCommandAction('Then run the migration.ts that plan writes', runWritten),
-      runCommandAction('Then run this command', apply),
+      runCommandAction('Then apply the migrations to the database', apply),
       chooseAction(
         'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
       ),

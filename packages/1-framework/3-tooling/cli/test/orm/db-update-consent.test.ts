@@ -432,7 +432,7 @@ describe('db update questions', () => {
           },
           {
             kind: 'run-command',
-            label: 'Then run this command',
+            label: 'Then apply the migrations to the database',
             command: 'prisma-test db migrate',
           },
           {

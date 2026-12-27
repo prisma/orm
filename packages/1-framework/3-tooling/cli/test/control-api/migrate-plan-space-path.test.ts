@@ -284,7 +284,10 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
         'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "backfill".',
       ),
       runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
-      runCommandAction('Then run this command', '{bin} db migrate --to production'),
+      runCommandAction(
+        'Then apply the migrations to the database',
+        '{bin} db migrate --to production',
+      ),
     ]);
   });
 
@@ -318,7 +321,7 @@ describe('unsatisfiableSpaceFailure for the application space', () => {
       ),
       runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
       runCommandAction(
-        'Then run this command',
+        'Then apply the migrations to the database',
         '{bin} db migrate --to production --permit-policy-change',
       ),
     ]);

@@ -112,7 +112,10 @@ describe('errorAppSpaceNoInvariantPath', () => {
         'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "side-y".',
       ),
       runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
-      runCommandAction('Then run this command', '{bin} db migrate --to production'),
+      runCommandAction(
+        'Then apply the migrations to the database',
+        '{bin} db migrate --to production',
+      ),
     ]);
   });
 
@@ -148,7 +151,10 @@ describe('errorAppSpaceNoInvariantPath', () => {
           'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "side-y".',
         ),
         runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
-        runCommandAction('Then run this command', '{bin} db migrate --to production'),
+        runCommandAction(
+          'Then apply the migrations to the database',
+          '{bin} db migrate --to production',
+        ),
       ],
     });
   });
@@ -187,7 +193,7 @@ describe('errorAppSpaceNoInvariantPath', () => {
         'Then, in the new migration.ts, add a `dataTransform` with `invariantId` "left-x".',
       ),
       runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
-      runCommandAction('Then run this command', '{bin} db migrate'),
+      runCommandAction('Then apply the migrations to the database', '{bin} db migrate'),
     ]);
   });
 
@@ -228,7 +234,10 @@ describe('errorAppSpaceNoInvariantPath', () => {
           'Then, in the new migration.ts, add one `dataTransform` for each of "a" and "b", with that name as its `invariantId`.',
         ),
         runCommandAction('Then run that migration.ts', 'node <migration directory>/migration.ts'),
-        runCommandAction('Then run this command', '{bin} db migrate --to production'),
+        runCommandAction(
+          'Then apply the migrations to the database',
+          '{bin} db migrate --to production',
+        ),
       ],
     });
   });

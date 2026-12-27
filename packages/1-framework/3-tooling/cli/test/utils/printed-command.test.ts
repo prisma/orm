@@ -263,7 +263,10 @@ describe('printedWayToTarget', () => {
     'Then run the migration.ts that plan writes',
     'node <migration directory>/migration.ts',
   );
-  const AFTER_PLAN_ACTIONS = [RUN_WRITTEN, runCommandAction('Then run this command', MIGRATE)];
+  const AFTER_PLAN_ACTIONS = [
+    RUN_WRITTEN,
+    runCommandAction('Then apply the migrations to the database', MIGRATE),
+  ];
   const AFTER_PLAN =
     'run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`';
 
@@ -378,7 +381,7 @@ describe('printedWayToTarget', () => {
         afterPlanActions: [
           RUN_WRITTEN,
           chooseAction(`${NO_SIGNATURE}.`),
-          runCommandAction('Then run this command', MIGRATE),
+          runCommandAction('Then apply the migrations to the database', MIGRATE),
         ],
       },
     ]);
@@ -395,7 +398,7 @@ describe('printedWayToTarget', () => {
         chooseAction(
           "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.",
         ),
-        runCommandAction('Then, on an empty database, run this command', MIGRATE),
+        runCommandAction('Then, on an empty database, apply the migrations', MIGRATE),
       ],
     });
   });
