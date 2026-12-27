@@ -14,8 +14,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "44d9327687f85f83",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "f748a568563a5ac6",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "33a32d4cf5e8db04",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "44d9327687f85f83",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "f748a568563a5ac6",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "33a32d4cf5e8db04",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./value/mongodb-types",
