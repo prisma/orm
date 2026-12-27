@@ -225,7 +225,12 @@ function namedBackingObject(
       'CONTRACT.ARGUMENT_INVALID',
       `${subject}, but table "${tableName}" has no index, unique constraint or primary key with that name.`,
       {
-        fix: `Declare an index, unique constraint or primary key named "${name}" on table "${tableName}", or drop the index argument so the foreign key gets its own backing index.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Declare an index, unique constraint or primary key named "${name}" on table "${tableName}", or drop the index argument so the foreign key gets its own backing index.`,
+          },
+        ],
         meta,
       },
     );
@@ -235,7 +240,12 @@ function namedBackingObject(
       'CONTRACT.ARGUMENT_INVALID',
       `${subject}, but table "${tableName}" has more than one index, unique constraint or primary key with that name.`,
       {
-        fix: `Give the object the foreign key should use a name no other index, unique constraint or primary key of table "${tableName}" has, and name that on the relation.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Give the object the foreign key should use a name no other index, unique constraint or primary key of table "${tableName}" has, and name that on the relation.`,
+          },
+        ],
         meta,
       },
     );
@@ -249,7 +259,12 @@ function namedBackingObject(
       'CONTRACT.ARGUMENT_INVALID',
       `${subject}, but it is a "${typeEntry.type}" index, a "${accessMethodOf(typeEntry)}" index whose key is rendered from its options rather than its columns, so it does not serve the foreign key's lookups.`,
       {
-        fix: `Name an index, unique constraint or primary key whose first columns are (${columns.join(', ')}), or drop the index argument so the foreign key gets its own backing index beside the "${typeEntry.type}" index.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Name an index, unique constraint or primary key whose first columns are (${columns.join(', ')}), or drop the index argument so the foreign key gets its own backing index beside the "${typeEntry.type}" index.`,
+          },
+        ],
         meta,
       },
     );
@@ -265,7 +280,12 @@ function namedBackingObject(
       'CONTRACT.ARGUMENT_INVALID',
       `${subject}, but ${reason}, so it does not serve the foreign key's lookups.`,
       {
-        fix: `Name an index, unique constraint or primary key whose first columns are (${columns.join(', ')}), or drop the index argument so the foreign key gets its own backing index.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Name an index, unique constraint or primary key whose first columns are (${columns.join(', ')}), or drop the index argument so the foreign key gets its own backing index.`,
+          },
+        ],
         meta,
       },
     );

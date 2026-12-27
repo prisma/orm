@@ -63,7 +63,13 @@ export function buildSqlAggregateDescriptorRegistry(
         `Contributed value ${describeCandidate(candidate)} is not a valid SQL aggregate descriptor.`,
         {
           why: 'Aggregate resolution reads a declared operation, input match, result codec, and nullability — plus, for a non-nullable result, the empty-result value; a lowering hook, where present, must be callable.',
-          fix: 'Declare `operation`, `input` (`none` / `any` / `codec` / `trait`), `output` (`self` / `codec`), and `nullable` on the descriptor, adding `emptyResultWire` where `nullable` is false.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare `operation`, `input` (`none` / `any` / `codec` / `trait`), `output` (`self` / `codec`), and `nullable` on the descriptor, adding `emptyResultWire` where `nullable` is false.',
+            },
+          ],
           meta: { descriptor: describeCandidate(candidate) },
         },
       );
@@ -76,7 +82,13 @@ export function buildSqlAggregateDescriptorRegistry(
         `Aggregate descriptor '${key}' declares operation '${candidate.operation}', which is outside the SQL aggregate alphabet (${[...aggregateFnNames].join(', ')}) and carries no lowering hook.`,
         {
           why: 'An operation in the alphabet lowers to a plain aggregate call; renderers know no other operation, so any other name must build its expression through a `lower` hook from existing nodes.',
-          fix: 'Declare a `lower` hook on the descriptor, or use an operation name from the SQL aggregate alphabet.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Declare a `lower` hook on the descriptor, or use an operation name from the SQL aggregate alphabet.',
+            },
+          ],
           meta: { operation: candidate.operation, key },
         },
       );
@@ -87,7 +99,12 @@ export function buildSqlAggregateDescriptorRegistry(
         `Duplicate aggregate descriptor for '${key}'.`,
         {
           why: 'Each operation/input pair resolves to exactly one result codec, so exactly one component may claim it.',
-          fix: 'Remove the duplicate target, adapter, or extension contribution.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Remove the duplicate target, adapter, or extension contribution.',
+            },
+          ],
           meta: { key },
         },
       );
@@ -104,7 +121,12 @@ export function buildSqlAggregateDescriptorRegistry(
       `Ambiguous aggregate descriptors for '${ambiguity.operation}' over codec '${ambiguity.codecId}': traits ${ambiguity.traits.join(', ')} all claim it.`,
       {
         why: 'A codec advertising several claimed traits leaves the result codec undetermined.',
-        fix: `Contribute an exact descriptor for '${ambiguity.operation}' over '${ambiguity.codecId}', or narrow the overlapping trait contributions.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Contribute an exact descriptor for '${ambiguity.operation}' over '${ambiguity.codecId}', or narrow the overlapping trait contributions.`,
+          },
+        ],
         meta: {
           operation: ambiguity.operation,
           codecId: ambiguity.codecId,
@@ -131,7 +153,13 @@ export function buildSqlAggregateDescriptorRegistry(
         `Aggregate descriptor '${key}' names result codec '${outputCodecId}', which the composed stack does not register.`,
         {
           why: 'A resolved aggregate decodes its result through the declared codec; a codec the stack does not compose cannot decode anything.',
-          fix: 'Register the codec on the composed stack, or declare a result codec the stack composes.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Register the codec on the composed stack, or declare a result codec the stack composes.',
+            },
+          ],
           meta: { operation: descriptor.operation, key, outputCodecId },
         },
       );

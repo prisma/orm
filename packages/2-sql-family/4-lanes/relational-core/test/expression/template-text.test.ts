@@ -81,7 +81,12 @@ b \\s`,
       expect.objectContaining({
         code: 'RUNTIME.RAW_SQL_ESCAPE_UNSUPPORTED',
         message: `A raw SQL template contains \`${written}\`, which JavaScript reads as ${character}. Double the backslash to send it to the database: \`\\${written}\`.`,
-        fix: `Write \`\\${written}\`. MySQL and MariaDB read backslashes in a string literal themselves, so write four there. To send ${character}, write \`${unicode}\`.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Write \`\\${written}\`. MySQL and MariaDB read backslashes in a string literal themselves, so write four there. To send ${character}, write \`${unicode}\`.`,
+          },
+        ],
         meta: { escape: written, part },
       }),
     );

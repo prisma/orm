@@ -335,7 +335,12 @@ function inOrNotIn(
       'ORM.ARGUMENT_INVALID',
       `\`${op}\` takes an array of values, a subquery or an expression holding an array, such as a list parameter or a list column; it was given an expression of one value.`,
       {
-        fix: `Pass the values as an array, as in \`fns.${op}(f.id, [value])\`, or declare the prepared parameter with \`many\`.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Pass the values as an array, as in \`fns.${op}(f.id, [value])\`, or declare the prepared parameter with \`many\`.`,
+          },
+        ],
         meta: { op },
       },
     );

@@ -23,7 +23,12 @@ export function resolvePreparedSlotValues(
       'Prepared statement parameters must be an object',
       {
         why: 'A prepared statement looks its parameters up by name.',
-        fix: 'Pass an object with a value for each declared parameter.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Pass an object with a value for each declared parameter.',
+          },
+        ],
       },
     );
   }
@@ -36,7 +41,12 @@ export function resolvePreparedSlotValues(
         `Prepared statement query is missing parameter '${name}'`,
         {
           why: 'Every declared parameter needs a value when the statement runs.',
-          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+            },
+          ],
           meta: { name },
         },
       );
@@ -48,7 +58,12 @@ export function resolvePreparedSlotValues(
         `Prepared statement parameter '${name}' is undefined`,
         {
           why: 'A parameter bound to undefined has no value to send: a write would store NULL without being asked to, and a filter would match rows the statement does not name, or none.',
-          fix: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Pass a value for '${name}'. To write no value, pass null. ${optionalFilter}`,
+            },
+          ],
           meta: { name, problem: 'undefined-param-value' },
         },
       );

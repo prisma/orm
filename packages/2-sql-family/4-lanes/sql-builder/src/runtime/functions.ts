@@ -54,7 +54,12 @@ function aggregate(
         : `The composed target declares no '${operation}' aggregate over codec '${inputCodec.codecId}'.`,
       {
         why: 'An aggregate result decodes through the codec its target declares; an undeclared pair has no declared result to type or decode.',
-        fix: `Aggregate an input the target declares '${operation}' for, or contribute an aggregate descriptor for this pair.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Aggregate an input the target declares '${operation}' for, or contribute an aggregate descriptor for this pair.`,
+          },
+        ],
         meta: { operation, ...ifDefined('inputCodecId', inputCodec?.codecId) },
       },
     );

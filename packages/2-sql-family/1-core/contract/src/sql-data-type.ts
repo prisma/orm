@@ -27,6 +27,7 @@ import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import type { NextAction } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { contractError } from './contract-errors';
 
@@ -424,8 +425,13 @@ export function unquotedSqlBaseName<Params extends SqlTypeParams>(
   return typeName;
 }
 
-const ADD_THE_CODEC_PACK =
-  'Add the pack that provides the codec, and so declares its data type, to the configuration: to `extensions` in prisma.config or in defineContract.';
+const ADD_THE_CODEC_PACK: readonly NextAction[] = [
+  {
+    kind: 'edit-file',
+    label:
+      'Add the pack that provides the codec, and so declares its data type, to the configuration: to `extensions` in prisma.config or in defineContract.',
+  },
+];
 
 /** The SQL data type the codec `codecId` represents. */
 export function sqlDataTypeOfCodec(codecId: string, lookups: TypeLookups): SqlDataType {
@@ -434,7 +440,7 @@ export function sqlDataTypeOfCodec(codecId: string, lookups: TypeLookups): SqlDa
     throw contractError(
       'CONTRACT.CODEC_DESCRIPTOR_MISSING',
       `No codec "${codecId}" is registered, so its column type cannot be named.`,
-      { fix: ADD_THE_CODEC_PACK, meta: { codecId } },
+      { nextActions: ADD_THE_CODEC_PACK, meta: { codecId } },
     );
   }
   const type = lookups.dataTypeLookup.get(descriptor.dataType);
@@ -442,7 +448,7 @@ export function sqlDataTypeOfCodec(codecId: string, lookups: TypeLookups): SqlDa
     throw contractError(
       'CONTRACT.DATA_TYPE_UNREGISTERED',
       `Codec "${codecId}" represents data type "${descriptor.dataType}", which no component registers.`,
-      { fix: ADD_THE_CODEC_PACK, meta: { codecId, dataType: descriptor.dataType } },
+      { nextActions: ADD_THE_CODEC_PACK, meta: { codecId, dataType: descriptor.dataType } },
     );
   }
   if (!isSqlDataType(type)) {

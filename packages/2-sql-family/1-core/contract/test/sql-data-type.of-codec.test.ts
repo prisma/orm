@@ -31,7 +31,13 @@ describe('sqlDataTypeOfCodec', () => {
       expect.objectContaining({
         code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING',
         meta: { codecId: 't/unknown@1' },
-        fix: expect.stringContaining('pack that provides the codec'),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              'Add the pack that provides the codec, and so declares its data type, to the configuration: to `extensions` in prisma.config or in defineContract.',
+          },
+        ],
       }),
     );
   });
@@ -41,7 +47,13 @@ describe('sqlDataTypeOfCodec', () => {
       expect.objectContaining({
         code: 'CONTRACT.DATA_TYPE_UNREGISTERED',
         meta: { codecId: 't/orphan@1', dataType: 't/gone' },
-        fix: expect.stringContaining('pack that provides the codec'),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              'Add the pack that provides the codec, and so declares its data type, to the configuration: to `extensions` in prisma.config or in defineContract.',
+          },
+        ],
       }),
     );
   });

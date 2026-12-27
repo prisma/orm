@@ -228,7 +228,13 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
             `Target serializer bug: hydrateSqlNamespaceEntry for namespace "${nsId}" returned a non-NamespaceBase value. Override hydrateSqlNamespaceEntry to produce a target namespace concretion.`,
             {
               why: 'The target contract serializer hydrated a namespace into a value that is not a materialized namespace concretion.',
-              fix: 'Fix the target package: its hydrateSqlNamespaceEntry override must return a target namespace concretion.',
+              nextActions: [
+                {
+                  kind: 'user-choice',
+                  label:
+                    'Fix the target package: its hydrateSqlNamespaceEntry override must return a target namespace concretion.',
+                },
+              ],
               meta: { namespaceId: nsId },
             },
           );

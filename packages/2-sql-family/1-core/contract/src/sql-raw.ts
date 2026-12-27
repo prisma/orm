@@ -44,7 +44,13 @@ function refuseLiteralValue(): never {
     'A raw column has no literal values, so its default cannot be a literal. Write the default as a SQL expression: sql`...`.',
     {
       why: 'Prisma does not interpret the values of a raw column, so it cannot write or compare a literal of its type.',
-      fix: 'Write the default as a sql expression, such as @default(sql`...`) in a schema or .default(sql`...`) in TypeScript.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Write the default as a sql expression, such as @default(sql`...`) in a schema or .default(sql`...`) in TypeScript.',
+        },
+      ],
     },
   );
 }
