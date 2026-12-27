@@ -31,7 +31,7 @@ A developer on `8.3` opens a repository where a teammate on `8.5` has planned a 
 ```text
 ✘ [MIGRATION.FORMAT_VERSION_NEWER] The migration file (migration.json) "/home/dev/shop/migrations/app/20270301T1000_add_search/migration.json" was written by a newer release of Prisma
   why: It is in format version 2, and this release of Prisma reads format version 1 only.
-→ Upgrade Prisma to the release that wrote the file, or a later one
+→ Upgrade Prisma to the release that wrote the file, or a later one, and run the command again
 ```
 
 Nothing else in the file is interpreted, and nothing is changed in the repository or the database. The developer upgrades to the release the teammate is on.
