@@ -2,8 +2,9 @@ import { type AsyncIterableResult, mapRows } from '@internal/framework-component
 import type { SqlQueryable } from '@internal/sql-relational-core/ast';
 import { queryNamed } from '@internal/sql-relational-core/family-wiring';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   type ActivityExecuteOptions,
   type ActivityHandle,
@@ -185,6 +186,39 @@ describe('queryNamed()', () => {
       expect(queryNamed(target, setup.plan, names)).toBeUndefined();
     }
   });
+
+  it.each(['before', 'after'] as const)(
+    'leaves it to the caller when somebody replaces how the class sends a query, %s its first call',
+    async (when) => {
+      const setup = queryRowsSetup({ ids: [1] });
+      const patched = blindCast<
+        {
+          ea_queryAgainstQueryable(
+            ...args: unknown[]
+          ): AsyncIterableResult<Record<string, unknown>>;
+        },
+        'the method is protected, and a tracing tool replaces it all the same'
+      >(SqlRuntimeBase.prototype);
+      const original = patched.ea_queryAgainstQueryable;
+      if (when === 'after') await startActivityOn(setup.runtime, call);
+      const seen: unknown[] = [];
+      const spy = vi.spyOn(patched, 'ea_queryAgainstQueryable').mockImplementation(function (
+        this: unknown,
+        ...args
+      ) {
+        return mapRows(original.apply(this, args), (row) => {
+          seen.push(row);
+          return row;
+        });
+      });
+      onTestFinished(() => spy.mockRestore());
+      const handle = await startActivityOn(setup.runtime, call);
+
+      expect(queryNamed(handle, setup.plan, names)).toBeUndefined();
+      expect(await handle.query(setup.plan)).toEqual([{ id: 1 }]);
+      expect(seen).toEqual([{ id: 1 }]);
+    },
+  );
 
   describe('on a runtime that somebody else extends', () => {
     type Plan = Parameters<RuntimeScope['query']>[0];
