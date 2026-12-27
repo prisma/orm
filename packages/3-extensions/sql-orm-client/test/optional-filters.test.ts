@@ -193,7 +193,7 @@ describe('optionalFilters', () => {
         expect.objectContaining({
           code: 'ORM.FIELD_UNKNOWN',
           message: `Model "${model}" has no field "priority"`,
-          why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${model}.`,
+          why: `optionalFilters adds a filter for each key of the object it is given, so every key must be a field of ${model}. An object taken whole from a request has the keys its caller chose.`,
           meta: { model, field: 'priority', method: 'optionalFilters' },
         }),
       );

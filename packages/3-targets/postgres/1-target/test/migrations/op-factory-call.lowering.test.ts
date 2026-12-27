@@ -398,7 +398,7 @@ describe('AlterColumnTypeCall', () => {
           {
             kind: 'user-choice',
             label:
-              'Write using as one SQL expression over the column, such as "age"::int4. If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.',
+              'Write using as one SQL expression over the column, such as "age"::int8. If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.',
           },
         ],
       }),
