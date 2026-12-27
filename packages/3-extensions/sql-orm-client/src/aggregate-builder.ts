@@ -43,8 +43,9 @@ export function createAggregateBuilder<
   };
   const builder: Record<string, (field?: string) => AggregateSelector<unknown>> = {};
   for (const operation of aggregateOperationNames(aggregates)) {
-    builder[operation] = (field?: string) =>
+    const select = (field?: string): AggregateSelector<unknown> =>
       field === undefined ? { kind: 'aggregate', fn: operation } : selectorOf(operation, field);
+    builder[operation] = select;
   }
   return blindCast<
     AggregateBuilder<TContract, ModelName, NsId, VariantValue>,

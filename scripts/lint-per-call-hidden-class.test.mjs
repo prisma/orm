@@ -98,6 +98,55 @@ export function reflect(target: object, value: number) {
     assert.deepEqual(reportedLines(source), [2, 4, 10, 14, 16]);
   });
 
+  it('reports functions assigned straight to a property inside a function', () => {
+    const source = `type Target = { run?: unknown; [key: string]: unknown };
+export function assign(target: Target, name: string, value: number) {
+  target.run = () => value;
+  target[name] = function () {
+    return value;
+  };
+  target.run ??= async () => value;
+}
+export class Rows {
+  #run: () => unknown;
+  constructor(value: number) {
+    this.#run = () => value;
+  }
+}
+export const arrow = (target: Target) => (target.run = () => target);
+`;
+    assert.deepEqual(reportedLines(source), [3, 4, 7, 12, 15]);
+  });
+
+  it('accepts a function that has a name before it is assigned, and one assigned at module level', () => {
+    const source = `type Target = { run?: unknown; made?: unknown };
+export const once: Target = {};
+once.run = () => 1;
+export class Rows {
+  run = () => 1;
+}
+export function assign(target: Target, value: number, given: () => number) {
+  const run = () => value;
+  target.run = run;
+  target.made = given;
+  target.made = [value].map((one) => () => one);
+  let settle = () => {};
+  settle = () => {};
+  return { run: () => value, settle };
+}
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
+  it('exempts the helpers for contract authoring from the rule on assigned functions', () => {
+    const source =
+      'export function build(target: { run?: unknown }) {\n  target.run = () => target;\n}\n';
+    const shared = 'packages/1-framework/1-core/framework-components/src/shared';
+    assert.deepEqual(reportedLines(source, `${shared}/file.ts`), [2]);
+    rmSync(join(directory, `${shared}/file.ts`));
+    assert.deepEqual(reportedLines(source, `${shared}/generator-helpers.ts`), []);
+  });
+
   it('accepts a shared getter function, a plain value and a descriptor at module level', () => {
     const source = `const shared = () => 1;
 export const once = Object.defineProperty({}, 'one', { get: () => 1 });
