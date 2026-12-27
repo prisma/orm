@@ -211,6 +211,19 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
   }
 }
 
+function evaluateField(
+  expr: MongoFieldFilter,
+  doc: Record<string, unknown>,
+  compare: typeof evaluateFieldOp,
+): boolean {
+  assertComparable(expr);
+  const { values, throughArray } = valuesAt(doc, expr.field);
+  if (!throughArray) return compare(expr.op, values[0], expr.value);
+  return expr.op === '$ne'
+    ? values.every((value) => compare(expr.op, value, expr.value))
+    : values.some((value) => compare(expr.op, value, expr.value));
+}
+
 /**
  * Evaluates a migration check's filter against one document the check's source returned, such as a collection's listing. It follows MongoDB's query rules, except where this says otherwise.
  *
@@ -231,16 +244,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
-    assertComparable(expr);
-    const { values, throughArray } = valuesAt(this.doc, expr.field);
-    if (!throughArray) return this.compare(expr.op, values[0], expr.value);
-    return expr.op === '$ne'
-      ? values.every((value) => this.compare(expr.op, value, expr.value))
-      : values.some((value) => this.compare(expr.op, value, expr.value));
-  }
-
-  protected compare(op: string, found: unknown, expected: MongoValue): boolean {
-    return evaluateFieldOp(op, found, expected);
+    return evaluateField(expr, this.doc, evaluateFieldOp);
   }
 
   and(expr: MongoAndExpr): boolean {
@@ -273,11 +277,20 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
  * Evaluates a check of what the database lists, such as a collection's options. It takes two references the driver reads alike as equal where it compares a whole value, instead of refusing: otherwise an operation that sets a validator with such a reference could never tell that it ran.
  */
 export class ListingFilterEvaluator extends FilterEvaluator {
-  protected override compare(op: string, found: unknown, expected: MongoValue): boolean {
-    return super.compare(
-      op,
-      asDriverReads(found),
-      blindCast<MongoValue, 'only the form of its references changes'>(asDriverReads(expected)),
+  private listed: Record<string, unknown> = {};
+
+  override evaluate(filter: MongoFilterExpr, info: Record<string, unknown>): boolean {
+    this.listed = info;
+    return super.evaluate(filter, info);
+  }
+
+  override field(expr: MongoFieldFilter): boolean {
+    return evaluateField(expr, this.listed, (op, found, expected) =>
+      evaluateFieldOp(
+        op,
+        asDriverReads(found),
+        blindCast<MongoValue, 'only the form of its references changes'>(asDriverReads(expected)),
+      ),
     );
   }
 }
