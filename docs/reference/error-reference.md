@@ -1822,7 +1822,7 @@ Do steps 3 and 4 on one connection, and check `SHOW lc_monetary` on it first. It
 
    - It reads right, apart from a fraction that a locale with no fraction digits doesn't keep: correct it.
    - It reads 100 times too large in a locale with no fraction digits, or 10 times too small in one with three: leave it out. It will be right after the switch.
-   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch. No factor repairs it, because amounts of both kinds went into it.
+   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch, on a new connection that shows `C`. No factor repairs it, because amounts of both kinds went into it.
 
    Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already. See also [Telling the amounts apart](#telling-the-amounts-apart).
 4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put the `UPDATE` of every `money` column and table into the same transaction, all of them before `SET LOCAL`. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
@@ -1865,7 +1865,7 @@ UPDATE "Invoice" SET "parts" = ARRAY(
 ) WHERE "parts" IS NOT NULL AND <the lists that need it>;
 ```
 
-Enter a list that holds amounts of both kinds again, after the switch.
+Enter a list that holds amounts of both kinds again, after the switch, on a new connection that shows `C`.
 
 #### Telling the amounts apart
 
@@ -1902,7 +1902,7 @@ If it shows two fraction digits, the change didn't spoil any amount. Otherwise f
 
 - An amount that reads right today: leave it out.
 - One that reads 100 times too small (no fraction digits), apart from a fraction that the old locale didn't keep, or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
-- One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it.
+- One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it on a new connection that shows `C`.
 
 In step 5, make sure that every role and program has the new setting.
 
