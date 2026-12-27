@@ -68,12 +68,25 @@ describe('DataTransformCall', () => {
       () => undefined,
       (error: unknown) => error,
     );
-    expect(CliStructuredError.is(rejection) ? rejection.meta : rejection).toEqual({
-      slot: 'User.age:update',
-      operation: {
-        id: 'data_transform.User.age',
-        label: 'Data transform: User.age',
-        operationClass: 'data',
+    expect(
+      CliStructuredError.is(rejection)
+        ? { nextActions: rejection.nextActions, meta: rejection.meta }
+        : rejection,
+    ).toEqual({
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label:
+            'Open migration.ts and replace the `placeholder(...)` call with your actual query.',
+        },
+      ],
+      meta: {
+        slot: 'User.age:update',
+        operation: {
+          id: 'data_transform.User.age',
+          label: 'Data transform: User.age',
+          operationClass: 'data',
+        },
       },
     });
   });

@@ -8,6 +8,7 @@ import {
 } from '@internal/utils/structured-error';
 import { adviceOr } from './advice-or';
 import { CliStructuredError } from './control';
+import { whyWithCause } from './why-with-cause';
 
 // ============================================================================
 // Runtime Errors (CONTRACT.*, MIGRATION.*)
@@ -19,7 +20,6 @@ import { CliStructuredError } from './control';
 export function errorSignatureMissing(options?: { readonly why?: string }): CliStructuredError {
   return new CliStructuredError('CONTRACT.SIGNATURE_MISSING', 'Database not signed', {
     why: options?.why ?? 'The database has no contract signature',
-    fix: 'Run `{bin} db sign --db <url>` to sign the database',
     nextActions: [
       { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign --db <url>' },
     ],
@@ -41,7 +41,30 @@ export function errorSignatureMismatch(options?: {
       why:
         options?.why ??
         "The database's contract signature records a different contract than this one: the database has not been brought to this contract, or this contract is older than the database's.",
-      fix: "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`; `{bin} migration status` shows whether they do. If this contract is the one the database should be at, no migration leads to it, and the policy permits reconcile, `{bin} db update` changes the database to it. If this contract is older than the database's, deploy the newer contract instead.",
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: 'See whether migrations on disk lead to this contract',
+          command: '{bin} migration status',
+        },
+        {
+          kind: 'run-command',
+          label:
+            "If migrations on disk lead to this contract and the database's change policy permits migrate, run this command",
+          command: '{bin} db migrate',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'If this contract is the one the database should be at, no migration leads to it, and the policy permits reconcile, change the database to it',
+          command: '{bin} db update',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "If this contract is older than the database's, deploy the newer contract instead.",
+        },
+      ],
       ...(options?.expected !== undefined || options?.actual !== undefined
         ? {
             meta: {
@@ -68,13 +91,13 @@ export function errorTargetMismatch(
     why:
       options?.why ??
       `Contract target does not match config target (expected: ${expected}, actual: ${actual})`,
-    fix: 'Align contract target and config target',
+    nextActions: [{ kind: 'user-choice', label: 'Align contract target and config target' }],
     meta: { expected, actual },
   });
 }
 
 /**
- * Signature row exists but column values fail schema validation. It carries no next action: the `db sign` that writes a fresh signature fails the same way until the row is deleted, so the fix, which says to do both, is the advice.
+ * Signature row exists but column values fail schema validation. The `db sign` that writes a fresh signature fails the same way until the row is deleted, so the action that names it says to delete the row first.
  */
 export function errorSignatureRowCorrupt(options: {
   readonly why: string;
@@ -86,8 +109,23 @@ export function errorSignatureRowCorrupt(options: {
     'CONTRACT.SIGNATURE_ROW_CORRUPT',
     'Contract signature row is corrupt or incompatible',
     {
-      why: options.why,
-      fix: `The ${options.signatureLocation} row for space "${options.space}" contains invalid data. Where the database's change policy permits reconcile, delete the row, then run \`{bin} db sign --db <url>\` to write a fresh signature; where it does not, report the row to whoever owns the database.`,
+      why: whyWithCause(
+        options.why,
+        `The ${options.signatureLocation} row for space "${options.space}" contains invalid data.`,
+      ),
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
+          command: '{bin} db sign --db <url>',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+        },
+      ],
       meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -101,18 +139,42 @@ export function errorDatabasePoliciesCorrupt(options: {
   readonly why: string;
   readonly databaseConfigLocation: string;
 }): CliStructuredError {
-  const advice = `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}.`;
   return new CliStructuredError(
     'CONTRACT.DATABASE_POLICIES_CORRUPT',
     "The database's policies are not valid",
     {
       why: options.why,
-      fix: `${advice} Do not delete them: the database would then read as having the default policies.`,
-      nextActions: [{ kind: 'user-choice', label: advice }],
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Ask whoever owns this database to correct the policies recorded in ${options.databaseConfigLocation}. Do not delete them: the database would then read as having the default policies.`,
+        },
+      ],
       meta: { databaseConfigLocation: options.databaseConfigLocation },
     },
   );
 }
+
+/** The `why` of a failed read. It ends with what could not be read, unless the caller knows more and gave its own advice. */
+function readFailureWhy(
+  options: {
+    readonly why: string;
+    readonly fix?: string;
+    readonly nextActions?: readonly NextAction[];
+  },
+  failure: string,
+): string {
+  return options.fix === undefined && options.nextActions === undefined
+    ? whyWithCause(options.why, failure)
+    : options.why;
+}
+
+const READ_AGAIN: readonly NextAction[] = [
+  {
+    kind: 'user-choice',
+    label: 'Verify read permissions, connectivity, and locks, then retry.',
+  },
+];
 
 /**
  * The database's policies could not be read: the role may not read where they are recorded, or the read failed.
@@ -130,11 +192,11 @@ export function errorDatabasePoliciesReadFailed(options: {
     'CONTRACT.DATABASE_POLICIES_READ_FAILED',
     "Could not read the database's policies",
     {
-      why: options.why,
-      ...adviceOr(
+      why: readFailureWhy(
         options,
-        `Could not read the database's policies from ${options.databaseConfigLocation}. Verify read permissions, connectivity, and locks, then retry.`,
+        `Could not read the database's policies from ${options.databaseConfigLocation}.`,
       ),
+      ...adviceOr(options, READ_AGAIN),
       meta: { databaseConfigLocation: options.databaseConfigLocation },
       ...ifDefined('cause', options.cause),
     },
@@ -158,11 +220,11 @@ export function errorSignatureReadFailed(options: {
     'CONTRACT.SIGNATURE_READ_FAILED',
     'Could not read the contract signature',
     {
-      why: options.why,
-      ...adviceOr(
+      why: readFailureWhy(
         options,
-        `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}". Verify read permissions, connectivity, and locks, then retry.`,
+        `Could not read the contract signature at ${options.signatureLocation} for space "${options.space}".`,
       ),
+      ...adviceOr(options, READ_AGAIN),
       meta: { spaceId: options.space },
       ...ifDefined('cause', options.cause),
     },
@@ -190,11 +252,8 @@ export function errorLedgerReadFailed(options: {
     'CONTRACT.LEDGER_READ_FAILED',
     'Could not read the ledger of applied migrations',
     {
-      why: options.why,
-      ...adviceOr(
-        options,
-        `Could not read the ledger at ${where}. Verify read permissions, connectivity, and locks, then retry.`,
-      ),
+      why: readFailureWhy(options, `Could not read the ledger at ${where}.`),
+      ...adviceOr(options, READ_AGAIN),
       meta: { ...ifDefined('spaceId', options.space) },
       ...ifDefined('cause', options.cause),
     },

@@ -47,7 +47,14 @@ describe('Migration Errors', () => {
       why: 'No migration.ts file was found at "/tmp/migrations/20260101_x"',
       meta: { dir: '/tmp/migrations/20260101_x' },
     });
-    expect(error.fix).toContain('{bin} migration new');
+    expect(error.nextActions).toEqual([
+      { kind: 'run-command', label: 'Scaffold an empty migration', command: '{bin} migration new' },
+      {
+        kind: 'run-command',
+        label: 'Or scaffold a migration from a contract diff',
+        command: '{bin} migration plan',
+      },
+    ]);
     expect(error.toEnvelope().code).toBe('MIGRATION.FILE_MISSING');
   });
 
@@ -62,7 +69,13 @@ describe('Migration Errors', () => {
       meta: { dir: '/tmp/pkg', actualExport: 'an exported constant "undefined"' },
     });
     expect(error.why).toContain('an exported constant "undefined"');
-    expect(error.fix).toContain('export default class extends Migration');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Use `export default class extends Migration { ... }` or `export default () => ({ targetId, destination, operations })`.',
+      },
+    ]);
     expect(error.toEnvelope().code).toBe('MIGRATION.INVALID_DEFAULT_EXPORT');
   });
 
@@ -79,7 +92,13 @@ describe('Migration Errors', () => {
       meta: { dir: '/tmp/pkg', actualValue: 'a string' },
     });
     expect(error.why).toContain('a string');
-    expect(error.fix).toContain('operations');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Ensure your `operations` getter returns an array of operations; see the data-migrations authoring guide.',
+      },
+    ]);
     expect(error.toEnvelope().code).toBe('MIGRATION.PLAN_NOT_ARRAY');
   });
 
@@ -106,7 +125,13 @@ describe('Migration Errors', () => {
     expect(error.why).toContain('backfill-user-name');
     expect(error.why).toContain('aaa');
     expect(error.why).toContain('bbb');
-    expect(error.fix).toContain('this.endContract');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract the migration imports.',
+      },
+    ]);
     expect(error.toEnvelope().code).toBe('MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH');
   });
 
@@ -122,14 +147,26 @@ describe('Migration Errors', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
+      nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
       code: 'MIGRATION.OPERATION_OPTION_REMOVED',
       message:
         '`setThing` in migration.ts passes `thingText`, which this version no longer reads, for item "a"',
       why: 'An earlier version wrote this migration.ts. `node migration.ts` does not check its types, so the file runs, and this version would leave out what the option carries.',
-      fix: 'Pass the item as a value. Or, if the migration is not applied, delete its package and run `migration plan` again. The upgrade entry `thing-values` shows the new shape: https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+      nextActions: [
+        { kind: 'user-choice', label: 'Pass the item as a value.' },
+        {
+          kind: 'run-command',
+          label: 'Or, if the migration is not applied, delete its package and plan it again',
+          command: '{bin} migration plan',
+        },
+        {
+          kind: 'open-url',
+          label: 'The upgrade entry `thing-values` shows the new shape',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        },
+      ],
       meta: { operation: 'setThing', option: 'thingText', upgradeEntry: 'thing-values' },
     });
   });
@@ -149,7 +186,13 @@ describe('Migration Errors', () => {
     });
     expect(error.why).toContain('"postgres"');
     expect(error.why).toContain('"mongo"');
-    expect(error.fix).toContain('--config');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          "Switch to a config whose `target` matches the migration's target, or pass `--config <path>` to point at the right config file.",
+      },
+    ]);
     expect(error.toEnvelope().code).toBe('MIGRATION.TARGET_MISMATCH');
   });
 });

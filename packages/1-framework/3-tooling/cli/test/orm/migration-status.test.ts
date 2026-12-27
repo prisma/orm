@@ -708,9 +708,15 @@ describe('migration status', () => {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         meta: { missingFlags: ['--db'] },
         nextActions: [
-          expect.objectContaining({
-            label: expect.stringContaining(`migration status --to ${HASH_HEAD} --db $DATABASE_URL`),
-          }),
+          {
+            kind: 'run-command',
+            label: 'Run this command',
+            command: `prisma-test migration status --to ${HASH_HEAD} --db $DATABASE_URL`,
+          },
+          {
+            kind: 'edit-file',
+            label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+          },
         ],
       },
     });
@@ -810,9 +816,12 @@ describe('migration status', () => {
     });
 
     const output = stripAnsi(run.stdout + run.stderr);
+    expect(output).toContain('The prisma.signatures row for space "app" contains invalid data.');
     expect(output).toContain(
-      '→ The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `prisma-test db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.',
+      "→ Where the database's change policy permits reconcile, delete the row, then write a fresh signature: prisma-test db sign --db <url>",
     );
-    expect(output).not.toContain('Write a fresh signature:');
+    expect(output).toContain(
+      '→ Where the policy does not permit reconcile, report the row to whoever owns the database.',
+    );
   });
 });

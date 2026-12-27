@@ -112,6 +112,13 @@ describe('migration status --to <ref>, the ref declares policies', () => {
       {
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
         severity: 'warn',
+        why: "The role that runs this command may not read the table prisma.config. Could not read the database's policies from the table prisma.config.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Verify read permissions, connectivity, and locks, then retry.',
+          },
+        ],
         meta: { databaseConfigLocation: 'the table prisma.config' },
       },
     ]);
@@ -400,7 +407,7 @@ describe('migration status on a signature outside the migration graph', () => {
           {
             kind: 'user-choice',
             label:
-              'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
+              'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
           },
         ],
       },

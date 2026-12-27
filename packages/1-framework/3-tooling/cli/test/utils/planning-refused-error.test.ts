@@ -69,6 +69,22 @@ describe('a planning refusal that can be written by hand', () => {
     ]);
   });
 
+  it('gives each line of a conflict its own action', () => {
+    const { nextActions } = planningRefusedError([{ ...conflict, why: 'First.\n  Second.' }], {
+      invocation: PROJECT,
+      migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+      statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
+      resolved: [active],
+      targetId: 'postgres',
+    });
+
+    expect((nextActions ?? []).map(({ label }) => label)).toEqual([
+      'First.',
+      '  Second.',
+      expect.stringContaining('To write the rewrites by hand, plan the change without'),
+    ]);
+  });
+
   it('is the plain planning failure when no conflict can be written by hand', () => {
     const { leaveOut: _, ...plain } = conflict;
     expect(
@@ -78,8 +94,8 @@ describe('a planning refusal that can be written by hand', () => {
         statements: [],
         resolved: [],
         targetId: 'postgres',
-      }).nextActions ?? [],
-    ).toEqual([]);
+      }).nextActions,
+    ).toEqual([{ kind: 'user-choice', label: conflict.why }]);
   });
 });
 

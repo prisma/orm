@@ -405,9 +405,11 @@ describe('migrate --to reserved references and refs', () => {
           code: 'CONFIG.DB_CONNECTION_REQUIRED',
           meta: { missingFlags: ['--db'] },
           nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining(`Run \`prisma-test ${retry}\``),
-            }),
+            { kind: 'run-command', label: 'Run this command', command: `prisma-test ${retry}` },
+            {
+              kind: 'edit-file',
+              label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+            },
           ],
         },
       });

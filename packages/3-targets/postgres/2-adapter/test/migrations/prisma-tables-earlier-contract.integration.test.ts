@@ -18,7 +18,26 @@ const earlierRelease = expect.objectContaining({
   message:
     'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
   why: expect.stringContaining('`prisma_contract`'),
-  fix: expect.stringContaining('`{bin} db update`'),
+  nextActions: [
+    {
+      kind: 'run-command',
+      label:
+        'In a project that applies migrations, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+      command: '{bin} db migrate',
+    },
+    {
+      kind: 'run-command',
+      label:
+        'In a project that changes its database with db update, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+      command: '{bin} db update',
+    },
+    {
+      kind: 'run-command',
+      label:
+        'In a project that only signs its database, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
+      command: '{bin} db sign',
+    },
+  ],
   meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
 });
 

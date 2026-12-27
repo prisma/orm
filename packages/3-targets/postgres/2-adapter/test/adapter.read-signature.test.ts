@@ -48,8 +48,13 @@ describe('runtime Postgres adapter readSignature', () => {
     await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
       code: 'CONTRACT.SIGNATURE_READ_FAILED',
       message: 'Could not read the contract signature',
-      why: 'column signatures.signed_at does not exist',
-      fix: 'Could not read the contract signature at prisma.signatures for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      why: 'column signatures.signed_at does not exist. Could not read the contract signature at prisma.signatures for space "app".',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Verify read permissions, connectivity, and locks, then retry.',
+        },
+      ],
       meta: { spaceId: 'app' },
       cause: missingColumn,
     });
@@ -121,10 +126,20 @@ describe('runtime Postgres adapter readSignature', () => {
       await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         message: 'Contract signature row is corrupt or incompatible',
-        why: 'Invalid contract signature row: expected raw text for a Postgres array, got number',
-        fix: expect.stringContaining(
-          'The prisma.signatures row for space "app" contains invalid data.',
-        ),
+        why: 'Invalid contract signature row: expected raw text for a Postgres array, got number. The prisma.signatures row for space "app" contains invalid data.',
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
+            command: '{bin} db sign --db <url>',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+          },
+        ],
         meta: { spaceId: 'app' },
       });
     });
@@ -138,10 +153,22 @@ describe('runtime Postgres adapter readSignature', () => {
       await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         message: 'Contract signature row is corrupt or incompatible',
-        why: expect.stringContaining('Invalid contract signature row: core_hash must be a string'),
-        fix: expect.stringContaining(
-          'The prisma.signatures row for space "app" contains invalid data.',
+        why: expect.stringMatching(
+          /^Invalid contract signature row: core_hash must be a string.* The prisma\.signatures row for space "app" contains invalid data\.$/,
         ),
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
+            command: '{bin} db sign --db <url>',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Where the policy does not permit reconcile, report the row to whoever owns the database.',
+          },
+        ],
         meta: { spaceId: 'app' },
       });
     });

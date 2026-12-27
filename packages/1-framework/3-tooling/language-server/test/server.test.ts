@@ -4304,7 +4304,7 @@ describe('language server config failure surfacing', {
     ]);
   });
 
-  it('publishes the structured error why text and fix instead of the generic envelope title', async () => {
+  it('publishes the structured error why text and advice instead of the generic envelope title', async () => {
     harness = startHarness(async () => {
       throw errorUnexpected('boom', { why: 'Failed to load config: boom' });
     });
@@ -4313,7 +4313,7 @@ describe('language server config failure surfacing', {
 
     const published = await harness.waitForDiagnostics(configUri);
     expect(published).toEqual([
-      expectedConfigFailure('Failed to load config: boom\nCheck the error message and try again'),
+      expectedConfigFailure('Failed to load config: boom\n→ Check the error message and try again'),
     ]);
   });
 

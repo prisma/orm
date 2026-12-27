@@ -28,6 +28,11 @@ import {
   errorUnexpected,
 } from '../src/control';
 
+const SET_CONNECTION = {
+  kind: 'edit-file',
+  label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+};
+
 describe('CliStructuredError', () => {
   it('creates error with all properties', () => {
     const error = new CliStructuredError('CONFIG.FILE_NOT_FOUND', 'Test error', {
@@ -277,7 +282,10 @@ describe('Config Errors', () => {
     const error = errorDatabaseConnectionRequired();
     expect(error.code).toBe('CONFIG.DB_CONNECTION_REQUIRED');
     expect(error.message).toBe('Database connection is required');
-    expect(error.fix).toContain('Provide `--db <url>`');
+    expect(error.nextActions).toEqual([
+      { kind: 'user-choice', label: 'Provide `--db <url>`' },
+      SET_CONNECTION,
+    ]);
   });
 
   it('errorDatabaseConnectionRequired with custom why', () => {
@@ -287,14 +295,24 @@ describe('Config Errors', () => {
 
   it('errorDatabaseConnectionRequired with commandName shows fully copyable command', () => {
     const error = errorDatabaseConnectionRequired({ commandName: 'db init' });
-    expect(error.fix).toContain('Run `{bin} db init --db <url>`');
+    expect(error.nextActions).toEqual([
+      { kind: 'run-command', label: 'Run this command', command: '{bin} db init --db <url>' },
+      SET_CONNECTION,
+    ]);
   });
 
   it('errorDatabaseConnectionRequired with retryCommand preserves command flags', () => {
     const error = errorDatabaseConnectionRequired({
       retryCommand: '{bin} db verify --schema-only --strict --db <url>',
     });
-    expect(error.fix).toContain('Run `{bin} db verify --schema-only --strict --db <url>`');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Run this command',
+        command: '{bin} db verify --schema-only --strict --db <url>',
+      },
+      SET_CONNECTION,
+    ]);
   });
 
   it('errorQueryRunnerFactoryRequired creates correct error', () => {
@@ -322,15 +340,18 @@ describe('Config Errors', () => {
   it('errorMigrationPlanningFailed creates correct error', () => {
     const conflicts = [
       { kind: 'conflict-1', summary: 'Summary 1', why: 'Fix 1' },
-      { kind: 'conflict-2', summary: 'Summary 2', why: 'Fix 2' },
+      { kind: 'conflict-2', summary: 'Summary 2', why: 'Fix 2\n  its second line' },
     ];
     const error = errorMigrationPlanningFailed({ conflicts });
     expect(error.code).toBe('MIGRATION.PLANNING_FAILED');
     expect(error.message).toBe('Migration planning failed');
     expect(error.why).toContain('Summary 1');
     expect(error.why).toContain('Summary 2');
-    expect(error.fix).toContain('Fix 1');
-    expect(error.fix).toContain('Fix 2');
+    expect(error.nextActions).toEqual([
+      { kind: 'user-choice', label: 'Fix 1' },
+      { kind: 'user-choice', label: 'Fix 2' },
+      { kind: 'user-choice', label: '  its second line' },
+    ]);
     expect(error.meta?.['conflicts']).toEqual(conflicts);
   });
 
@@ -382,10 +403,13 @@ describe('Config Errors', () => {
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorMigrationPlanningFailed with no conflict fixes', () => {
+  it('errorMigrationPlanningFailed with no advice in its conflicts', () => {
     const conflicts = [{ kind: 'conflict-1', summary: 'Summary 1' }];
     const error = errorMigrationPlanningFailed({ conflicts });
-    expect(error.fix).toContain('db verify --schema-only');
+    expect(error.nextActions).toEqual([
+      { kind: 'run-command', label: 'Inspect conflicts', command: '{bin} db verify --schema-only' },
+      { kind: 'user-choice', label: 'Or ensure the database is empty' },
+    ]);
   });
 
   it('errorTargetMigrationNotSupported creates correct error', () => {
@@ -467,7 +491,13 @@ describe('Config Errors', () => {
     const error = errorConfigVersionMarkerMissing('/project/prisma.config.ts');
     expect(error.code).toBe('CONFIG.VERSION_MARKER_MISSING');
     expect(error.message).toBe('Config is not a definePrismaConfig result');
-    expect(error.fix).toContain("definePrismaConfig from 'prisma/config'");
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'edit-file',
+        label:
+          "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
+      },
+    ]);
     expect(error.where?.path).toBe('/project/prisma.config.ts');
     expect(error.docsUrl).toBe(docsUrlFor('CONFIG.VERSION_MARKER_MISSING'));
   });
@@ -489,13 +519,19 @@ describe('Config Errors', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
+      nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
       code: 'CLI.MIGRATION_CONFIG_NOT_FOUND',
       message: 'No config found for this migration',
       why: 'Without --config, a migration.ts uses the prisma.config.ts whose migrations directory holds it: the nearest one above /repo/inner/migrations/app/20260101T0000_initial, else the one in the working directory. None of them does: /repo/prisma.config.ts keeps migrations in /repo/migrations; /work/prisma.config.ts failed to load (Failed to evaluate config).',
-      fix: 'Run it again with `--config <path to the config of the project this migration belongs to>`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Run it again with `--config <path to the config of the project this migration belongs to>`.',
+        },
+      ],
       meta: {
         migrationDir: '/repo/inner/migrations/app/20260101T0000_initial',
         checked: ['/repo/prisma.config.ts', '/work/prisma.config.ts'],
@@ -515,7 +551,9 @@ describe('Config Errors', () => {
     expect(error.code).toBe('CLI.CONFIG_ARG_MISSING_PATH');
     expect(error.message).toBe('--config flag requires a path argument');
     expect(error.why).toContain('without a following path argument');
-    expect(error.fix).toContain('--config <path>');
+    expect(error.nextActions).toEqual([
+      { kind: 'user-choice', label: 'Pass a config path: `--config <path>` or `--config=<path>`.' },
+    ]);
     expect(error.meta).toEqual({});
   });
 
@@ -549,14 +587,15 @@ describe('Config Errors', () => {
     });
   });
 
-  it('errorMigrationCliUnknownFlag fix text names every known flag and points to --help', () => {
+  it('errorMigrationCliUnknownFlag names every known flag and points to --help', () => {
     const error = errorMigrationCliUnknownFlag({
       flag: '--frobnicate',
       knownFlags: ['--dry-run', '--config', '--help'],
     });
-    expect(error.fix).toContain('--dry-run');
-    expect(error.fix).toContain('--config');
-    expect(error.fix).toContain('--help');
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
+      why: 'Unknown flag `--frobnicate`. Known flags: --dry-run, --config, --help.',
+      nextActions: [{ kind: 'user-choice', label: 'Run with `--help` to see the full list.' }],
+    });
   });
 
   it('errorInvalidOutputFormat produces CLI.INVALID_OUTPUT_FORMAT', () => {
@@ -626,7 +665,6 @@ describe('errorPrismaContractSpaceBehind', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
@@ -634,24 +672,24 @@ describe('errorPrismaContractSpaceBehind', () => {
       message:
         'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
       why: 'The row records an earlier contract.',
-      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
+
       nextActions: [
         {
           kind: 'run-command',
           label:
-            'Bring the records Prisma keeps for itself up to date, in a project that applies migrations',
+            'In a project that applies migrations, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
           command: '{bin} db migrate',
         },
         {
           kind: 'run-command',
           label:
-            'Bring the records Prisma keeps for itself up to date, in a project that changes its database with db update',
+            'In a project that changes its database with db update, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
           command: '{bin} db update',
         },
         {
           kind: 'run-command',
           label:
-            'Bring the records Prisma keeps for itself up to date, in a project that only signs its database',
+            'In a project that only signs its database, bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work',
           command: '{bin} db sign',
         },
       ],

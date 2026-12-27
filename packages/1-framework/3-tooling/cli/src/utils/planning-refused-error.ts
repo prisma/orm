@@ -60,11 +60,11 @@ export function planningRefusedError(
         ? `The rewrites cannot be written by hand in a migration. ${plan.reason}`
         : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}; then add the rewrites the message describes to the migration.ts that plan writes; then ${plan.afterPlan}`,
   );
-  const reasons = conflicts.flatMap(({ why }) => (why === undefined ? [] : [why]));
+  const hasOwnAdvice = conflicts.some(({ why }) => why !== undefined);
+  const ownAdvice = hasOwnAdvice ? (refused.nextActions ?? []) : [];
   return new ActionableCliError(refused.code, refused.message, {
     why: refused.why,
-    fix: refused.fix ?? action.label,
-    nextActions: [...(reasons.length === 0 ? [] : [chooseAction(reasons.join('\n'))]), action],
+    nextActions: [...ownAdvice, action],
     ...ifDefined('meta', refused.meta),
     ...ifDefined('docsUrl', refused.docsUrl),
   });

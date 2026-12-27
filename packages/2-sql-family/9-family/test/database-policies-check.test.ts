@@ -53,7 +53,13 @@ describe('checkDatabasePoliciesHeld', () => {
       checkDatabasePoliciesHeld(family, driver, DEFAULT_DATABASE_POLICIES),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      fix: expect.stringContaining('the table prisma.config'),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
+        },
+      ],
       meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });

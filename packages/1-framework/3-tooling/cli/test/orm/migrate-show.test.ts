@@ -98,9 +98,15 @@ describe('migrate --dry-run', () => {
         why: expect.stringContaining('db migrate --dry-run'),
         meta: { missingFlags: ['--db'] },
         nextActions: [
-          expect.objectContaining({
-            label: expect.stringContaining('db migrate --dry-run --db $DATABASE_URL'),
-          }),
+          {
+            kind: 'run-command',
+            label: 'Run this command',
+            command: 'prisma-test db migrate --dry-run --db $DATABASE_URL',
+          },
+          {
+            kind: 'edit-file',
+            label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+          },
         ],
       },
     });
@@ -194,11 +200,16 @@ describe('migrate --dry-run', () => {
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         nextActions: [
-          expect.objectContaining({
-            label: expect.stringContaining(
-              'db migrate --dry-run --to production --advance-ref staging --permit-policy-change --db $DATABASE_URL',
-            ),
-          }),
+          {
+            kind: 'run-command',
+            label: 'Run this command',
+            command:
+              'prisma-test db migrate --dry-run --to production --advance-ref staging --permit-policy-change --db $DATABASE_URL',
+          },
+          {
+            kind: 'edit-file',
+            label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+          },
         ],
       },
     });
@@ -372,9 +383,15 @@ describe('migrate --dry-run', () => {
           code: 'CONFIG.DB_CONNECTION_REQUIRED',
           meta: { missingFlags: ['--db'] },
           nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining('db migrate --dry-run --to @db --db $DATABASE_URL'),
-            }),
+            {
+              kind: 'run-command',
+              label: 'Run this command',
+              command: 'prisma-test db migrate --dry-run --to @db --db $DATABASE_URL',
+            },
+            {
+              kind: 'edit-file',
+              label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+            },
           ],
         },
       });

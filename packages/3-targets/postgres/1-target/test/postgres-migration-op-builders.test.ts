@@ -571,7 +571,23 @@ describe('PostgresMigration op-builder methods with a ControlStack', () => {
         code: 'MIGRATION.OPERATION_OPTION_REMOVED',
         message:
           '`setDefault` in migration.ts passes `defaultSql`, which this version no longer reads, for column "changed" of table "Box"',
-        fix: 'Pass the column as `col(name, type, { default, codecRef })`, with its default written as `lit(value)` or `fn(expression)`, in place of its name and `defaultSql`. Or, if the migration is not applied, delete its package and run `migration plan` again. The upgrade entry `migration-ts-column-defaults` shows the new shape: https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass the column as `col(name, type, { default, codecRef })`, with its default written as `lit(value)` or `fn(expression)`, in place of its name and `defaultSql`.',
+          },
+          {
+            kind: 'run-command',
+            label: 'Or, if the migration is not applied, delete its package and plan it again',
+            command: '{bin} migration plan',
+          },
+          {
+            kind: 'open-url',
+            label: 'The upgrade entry `migration-ts-column-defaults` shows the new shape',
+            url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+          },
+        ],
         meta: {
           operation: 'setDefault',
           option: 'defaultSql',
@@ -719,7 +735,24 @@ describe('PostgresMigration op-builder methods with a ControlStack', () => {
         code: 'MIGRATION.OPERATION_OPTION_REMOVED',
         message:
           '`alterColumnType` in migration.ts passes `options`, which this version no longer reads, for column "age" of table "User"',
-        fix: 'Pass `{ schema, table, column, type, using? }`: move `options.qualifiedTargetType` to `type` and `options.using` to `using`, and drop the other options. Or, if the migration is not applied, delete its package and run `migration plan` again. The upgrade entry `postgres-alter-column-type-plain-options` shows the new shape: https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass `{ schema, table, column, type, using? }`: move `options.qualifiedTargetType` to `type` and `options.using` to `using`, and drop the other options.',
+          },
+          {
+            kind: 'run-command',
+            label: 'Or, if the migration is not applied, delete its package and plan it again',
+            command: '{bin} migration plan',
+          },
+          {
+            kind: 'open-url',
+            label:
+              'The upgrade entry `postgres-alter-column-type-plain-options` shows the new shape',
+            url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+          },
+        ],
       }),
     );
   });
