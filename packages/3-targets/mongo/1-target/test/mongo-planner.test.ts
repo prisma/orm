@@ -312,7 +312,7 @@ describe('MongoMigrationPlanner', () => {
       });
 
       it('plans nothing when the index has the default collation, and a number in its filter another type', () => {
-        const collation = { locale: 'en', strength: 2 };
+        const collation = { locale: 'en', strength: 2 } as const;
         const reported = { ...collation, caseLevel: false, numericOrdering: false };
         const index = { name: 'by_1', keys: [{ field: 'by', direction: 1 as const }] };
         const inheriting = makeContract({
