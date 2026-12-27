@@ -45,6 +45,10 @@ import type {
 import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
+  columnNamesOf,
+  hasOwnQuery,
+  type OwnQueryTarget,
+  ownQuery,
   type PreparedExecuteRequest,
   sharedGetter,
 } from '@internal/sql-relational-core/family-wiring';
@@ -72,9 +76,6 @@ import {
   activitySource,
   type BoundPreparedStatement,
   type HashablePlan,
-  hasOwnQuery,
-  type OwnQueryTarget,
-  ownQuery,
   planContentHashOn,
   startActivityOn,
 } from './activity-handle';
@@ -1034,7 +1035,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         },
         open: (run) =>
           bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
-            const names = options?.columnNames;
+            const names = columnNamesOf(options);
             const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder(), names);
             transaction?.assertOpen();
             await this.setupDriverExecution(exec);

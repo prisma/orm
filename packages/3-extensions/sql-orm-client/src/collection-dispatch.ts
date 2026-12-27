@@ -24,10 +24,9 @@ import {
 } from '@internal/framework-components/runtime';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import type { Codec, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
-import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
+import { queryNamed, readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
-import { queryNamed } from '@internal/sql-runtime';
 import { blindCast } from '@internal/utils/casts';
 import { isRecord } from '@internal/utils/guards';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';

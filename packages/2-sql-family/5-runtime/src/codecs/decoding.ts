@@ -13,7 +13,7 @@ import type {
   SqlCodecCallContext,
   SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
-import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
+import { type ColumnNames, readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
@@ -250,9 +250,6 @@ function decodeIncludeAggregate(alias: string, wireValue: unknown): IncludeAggre
 }
 
 type DecodedRow = Record<string, unknown>;
-
-/** The names that the reader of a query wants its columns under, by alias. A column that has none is left out of the rows. */
-export type ColumnNames = Readonly<Record<string, string>>;
 
 /** Where a column's value is in a row: under its alias in a record, at its position in a list of values. */
 type Cells = Readonly<Record<string | number, unknown>>;

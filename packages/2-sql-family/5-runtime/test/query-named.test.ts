@@ -1,6 +1,7 @@
+import { queryNamed } from '@internal/sql-relational-core/family-wiring';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { describe, expect, it } from 'vitest';
-import { type ActivityHandle, queryNamed, startActivityOn } from '../src/activity-handle';
+import { type ActivityHandle, startActivityOn } from '../src/activity-handle';
 import {
   type DecodeContext,
   recordDecoder,
