@@ -4,7 +4,6 @@
 
 import type { JsonValue } from '@internal/contract/types';
 import {
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -12,7 +11,11 @@ import {
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import {
+  type ProjectionExpr,
+  type SqlCodecCallContext,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 import { booleanFromInteger, integerFromBoolean } from '@internal/type-implementations/boolean';
 import { hexJsonProjection } from './blob-json-projection';
 import { SqliteCodecDescriptor } from './codec-descriptor';
@@ -44,16 +47,17 @@ function errorBooleanUnreadable(wire: unknown, ctx: SqlCodecCallContext): never 
   });
 }
 
-export class SqliteBooleanCodec extends CodecImpl<
+export class SqliteBooleanCodec extends SyncCodecImpl<
   typeof SQLITE_BOOLEAN_CODEC_ID,
   readonly ['equality', 'boolean'],
-  number | bigint | string,
-  boolean
+  number,
+  boolean,
+  number | bigint | string
 > {
-  async toWire(value: boolean, _ctx: SqlCodecCallContext): Promise<number> {
+  toWireSync(value: boolean, _ctx: SqlCodecCallContext): number {
     return integerFromBoolean(requireBoolean(value));
   }
-  async fromWire(wire: number | bigint | string, ctx: SqlCodecCallContext): Promise<boolean> {
+  fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): boolean {
     return booleanFromInteger(wire) ?? errorBooleanUnreadable(wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<boolean>): boolean {
