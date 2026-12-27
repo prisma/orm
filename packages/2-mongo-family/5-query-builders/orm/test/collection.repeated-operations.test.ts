@@ -111,17 +111,23 @@ describe.each(Object.entries(methods).filter(([method]) => method !== 'upsert'))
   },
 );
 
-describe('the fix a refused callback names', () => {
-  const fixOf = async (method: keyof typeof methods, update: UpdateCallback): Promise<string> => {
+describe('the advice of a refused callback', () => {
+  const adviceOf = async (
+    method: keyof typeof methods,
+    update: UpdateCallback,
+  ): Promise<string> => {
     const error = await methods[method](users(), update).catch((thrown: unknown) => thrown);
-    return (error as { fix: string }).fix;
+    expect(error).toMatchObject({
+      nextActions: [{ kind: 'user-choice', label: expect.any(String) }],
+    });
+    return (error as { nextActions: [{ label: string }] }).nextActions[0].label;
   };
 
   it.each(['updateFirst', 'updateAll', 'updateAndCount'] as const)(
     'names the query builder to add several items with %s()',
     async (method) => {
-      const push = await fixOf(method, (u) => [u.tags.push('a'), u.tags.push('b')]);
-      const addToSet = await fixOf(method, (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')]);
+      const push = await adviceOf(method, (u) => [u.tags.push('a'), u.tags.push('b')]);
+      const addToSet = await adviceOf(method, (u) => [u.tags.addToSet('a'), u.tags.addToSet('b')]);
       expect(addToSet).toBe(push);
       expect(push).toContain('whose push and addToSet take { $each: [...] }');
       expect(push).toContain('an ObjectId field needs an ObjectId, not its text');
@@ -133,7 +139,7 @@ describe('the fix a refused callback names', () => {
       'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
 
     it('updates and then creates, to add several items', async () => {
-      expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
+      expect(await adviceOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
         updateThenCreate,
       );
     });
@@ -142,15 +148,15 @@ describe('the fix a refused callback names', () => {
       { name: 'inc twice', update: (u) => [u.loginCount.inc(1), u.loginCount.inc(2)] },
       { name: 'inc and mul', update: (u) => [u.loginCount.inc(1), u.loginCount.mul(2)] },
     ])('names the combined operation first for $name', async ({ update }) => {
-      expect(await fixOf('upsert', update)).toBe(
+      expect(await adviceOf('upsert', update)).toBe(
         `Return one operation on loginCount with the combined result, such as inc(3) for inc(1) and inc(2). If the operations cannot be combined, replace the upsert. ${updateThenCreate}`,
       );
     });
   });
 
   it('combines other operations into one', async () => {
-    expect(await fixOf('updateFirst', (u) => [u.loginCount.inc(1), u.loginCount.inc(2)])).toContain(
-      'inc(3) for inc(1) and inc(2)',
-    );
+    expect(
+      await adviceOf('updateFirst', (u) => [u.loginCount.inc(1), u.loginCount.inc(2)]),
+    ).toContain('inc(3) for inc(1) and inc(2)');
   });
 });

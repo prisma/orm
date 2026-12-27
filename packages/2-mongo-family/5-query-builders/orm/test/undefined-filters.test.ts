@@ -101,7 +101,13 @@ describe('the object form of where', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: 'Cannot filter User on name: its value is undefined',
         why: 'Leaving the field out would match documents the filter does not name.',
-        fix: 'If name is required, check it before the query. If the filter is optional, write .with((q) => name !== undefined && q.where({ name })), which matches more documents when there is no value. To match documents that have no value, pass null.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'If name is required, check it before the query. If the filter is optional, write .with((q) => name !== undefined && q.where({ name })), which matches more documents when there is no value. To match documents that have no value, pass null.',
+          },
+        ],
         meta: { model: 'User', method: 'where', field: 'name', problem: 'undefined-filter-value' },
       }),
     );
@@ -113,7 +119,13 @@ describe('the object form of where', () => {
     ).toThrow(
       expect.objectContaining({
         message: 'Cannot filter User on homeAddress.city: its value is undefined',
-        fix: 'Check homeAddress.city before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Check homeAddress.city before the query. To match an embedded document that does not have the key, leave the key out; to match one that stores null, pass null.',
+          },
+        ],
         meta: {
           model: 'User',
           method: 'where',
@@ -211,7 +223,12 @@ describe('a filter expression given to where', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: `Cannot compare User.name with ${op}: the value is undefined`,
         why: 'The driver would send undefined as null, and a comparison with null also matches documents that do not have the field.',
-        fix: `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where(MongoFieldFilter.of('name', '${op}', value))), which matches more documents when there is no value. To compare with no value, pass null.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `If the value is required, check it before the query. If the filter is optional, write .with((q) => value !== undefined && q.where(MongoFieldFilter.of('name', '${op}', value))), which matches more documents when there is no value. To compare with no value, pass null.`,
+          },
+        ],
         meta: {
           model: 'User',
           method: 'where',
@@ -445,7 +462,13 @@ describe('a write whose filter has no condition', () => {
   it('says to write where(all()) for a bulk write', async () => {
     expect(await refusalOf((c) => c.deleteAndCount(), users())).toMatchObject({
       why: 'deleteAndCount changes every document that matches the filter, and this filter has no conditions.',
-      fix: 'Add a where with at least one condition. To change every document on purpose, write where(all()) before deleteAndCount().',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Add a where with at least one condition. To change every document on purpose, write where(all()) before deleteAndCount().',
+        },
+      ],
     });
   });
 
@@ -464,7 +487,12 @@ describe('a write whose filter has no condition', () => {
           method === 'upsert'
             ? 'upsert finds the document it updates by the filter, and where(all()) matches every document, so it names none: upsert would update any one document.'
             : `${method} changes the one document its filter names, and where(all()) matches every document, so it names none: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`,
-        fix: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+          },
+        ],
       });
       expect(plans).toEqual([]);
     },
@@ -527,7 +555,13 @@ describe('a write whose filter has no condition', () => {
     await expect(andOfAll.deleteFirst()).rejects.toMatchObject({ code: 'ORM.WHERE_MISSING' });
     await expect(andOfAll.deleteAndCount()).rejects.toMatchObject({
       code: 'ORM.WHERE_MISSING',
-      fix: 'Add a where with at least one condition. To change every document on purpose, write where(all()) before deleteAndCount().',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Add a where with at least one condition. To change every document on purpose, write where(all()) before deleteAndCount().',
+        },
+      ],
     });
     expect(() => andOfAll.deleteAll()).toThrow(
       expect.objectContaining({ code: 'ORM.WHERE_MISSING' }),
