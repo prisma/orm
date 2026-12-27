@@ -1947,6 +1947,12 @@ Using a driver, a client, or the CLI control client before `connect(...)` has be
 
 A prepared statement failed again after the PostgreSQL driver discarded a stale handle and retried with a fresh handle. The normalized PostgreSQL error is attached as `cause`. Payload: `handle`.
 
+### DRIVER.RESULT_ROWS_TAKEN
+
+Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. This only happens to code that replaces the `query` method of `pg`'s `Client` class (`Client.prototype.query`) for the clients that Prisma uses. Either it reads `result.rows` after it has returned the result, or it returns a result a second time, for example from a cache; then Prisma's own read raises the error, and the query rejects with it.
+
+Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before you return the result. Or replace `query` on each client instead, for example in the pool's `connect` event: Prisma leaves the rows in the results of a client whose own `query` was replaced.
+
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
 PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
