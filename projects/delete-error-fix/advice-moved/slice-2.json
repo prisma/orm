@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "1d0ba530cf6b43ed978da9a6e9d0014a475e217a",
+  "after": "5104c8b1c30c2e0c2a362d006634c4c229237820",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -10,6 +10,12 @@
         "stored-files-format-version"
       ],
       "reason": "\"instructions\" is \"guide\" and \"step\" is \"script\", as the action already said"
+    },
+    {
+      "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
+      "sentence": "A contract that 8.0.0-rc.25 or an earlier release wrote also needs the `contract-hash-inputs` step of that guide. https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading",
+      "now": "its `contract-hash-inputs` script, which is also needed when 8.0.0-rc.25 or an earlier release wrote the contract",
+      "reason": "joined to the sentence that names the scripts of that guide"
     },
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -33,16 +39,16 @@
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#REMAKE_ADVICE.contract",
       "sentence": "If it is the contract.json that `{bin} contract emit` writes, you can emit it again instead; a contract snapshot in the migrations folder cannot be emitted again.",
       "now": [
-        "Or, if it is the emitted contract.json, emit the contract again",
-        "A contract snapshot in the migrations folder cannot be emitted again."
+        "Or, if it is the emitted contract.json and not a contract snapshot in the migrations folder",
+        "which cannot be emitted again"
       ],
-      "reason": "the second half is a cause and stands in why"
+      "reason": "the action that the error already had, with the limit in its condition"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorContractValidationFailed",
       "sentence": "If this release emitted it, re-run `{bin} contract emit`, or fix the contract file if you edited it, and try again",
       "now": [
-        "If this release emitted the contract, re-emit it",
+        "If this release emitted the contract, re-emit it, then try again",
         "Or, if this release emitted the contract and you edited contract.json by hand, fix contract.json, and try again"
       ],
       "reason": "the action that the error already had says it in better words"
@@ -57,16 +63,16 @@
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it.",
       "now": [
-        "In a project that applies migrations, bring the records Prisma keeps for itself up to date with the command it already uses to change its database",
-        "In a project that changes its database with db update, bring",
-        "In a project that only signs its database, bring"
+        "In a project that applies migrations, run this command",
+        "In a project that changes its database with db update, run this command",
+        "In a project that only signs its database, run this command"
       ],
-      "reason": "one action for each command, with the shared part repeated"
+      "reason": "one action for each command; the condition says which command the project uses"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",
       "sentence": "Each brings the records Prisma keeps for itself up to date before it does its usual work.",
-      "now": "bring the records Prisma keeps for itself up to date with the command it already uses to change its database, which does this before its usual work",
+      "now": "which brings the records Prisma keeps for itself up to date before it does its usual work",
       "reason": "repeated in each of the three labels"
     },
     {
