@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2b477deb5f2db20c",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
+    "fingerprint": "828b4204d2573ede",
+    "reason": "It holds `BuildRefusal`, an open set, which gains ten kinds, two for the refusals of a document id and eight for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "14e57f225cf83b64",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
+    "fingerprint": "8a86b5279be6a207",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts",
@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "62670f6d2bab7798",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
+    "fingerprint": "c3b933ee1664d62f",
+    "reason": "It returns `BuildRefusal`, an open set, which gains ten kinds, two for the refusals of a document id and eight for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "2b477deb5f2db20c",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
+    "fingerprint": "828b4204d2573ede",
+    "reason": "It holds `BuildRefusal`, an open set, which gains ten kinds, two for the refusals of a document id and eight for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,8 +59,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "14e57f225cf83b64",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
+    "fingerprint": "8a86b5279be6a207",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "62670f6d2bab7798",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
+    "fingerprint": "c3b933ee1664d62f",
+    "reason": "It returns `BuildRefusal`, an open set, which gains ten kinds, two for the refusals of a document id and eight for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
   },
   {
     "path": "./orm",

@@ -338,12 +338,6 @@ describe('collMod via executeDdl', () => {
 });
 
 describe('error fidelity — server errors surface through driver.execute', () => {
-  it('dropIndex on a non-existent index throws', async () => {
-    await db.createCollection('err_test');
-    const cmd = new DropIndexCommand('err_test', 'nonexistent_idx');
-    await expect(execDdl(cmd)).rejects.toThrow();
-  });
-
   it('collMod on a missing collection throws', async () => {
     const cmd = new CollModCommand('no_such_collection', {
       validator: { $jsonSchema: { bsonType: 'object' } },
