@@ -30,7 +30,7 @@ import {
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
-const contract = (fields: string) => `// use prisma-8
+const contract = (fields: string, models: string) => `// use prisma-8
 
 model User {
   id   ObjectId @id @map("_id")
@@ -39,7 +39,26 @@ ${fields}
 
   @@map("users")
 }
+${models}`;
+
+const NICKNAMES = `
+model Nickname {
+  id   ObjectId @id @map("_id")
+  nick String?
+
+  @@map("nicknames")
+}
 `;
+
+/** Has no check, so it runs again with a copied migration, and finds nothing once `nick` is gone. */
+const COPY_NICKNAMES = `
+dataTransform('copy-nicknames', {
+  run: () => rawAggregate('users', [
+    { $match: { nick: { $exists: true } } },
+    { $project: { nick: 1 } },
+    { $merge: { into: 'nicknames' } },
+  ]),
+}),`;
 
 const FACTORIES = ['createIndex', 'dataTransform', 'rawAggregate', 'rawUpdateMany'];
 
@@ -53,8 +72,10 @@ dataTransform('fill-b', {
 }),
 ${countRun('second')}`;
 
-const FILL_THEN_STOP = `${FILL}
-createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_unique', unique: true }),`;
+/** Stops while two users have one name. */
+const UNIQUE_NAME = `createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_unique', unique: true }),`;
+
+const FILL_THEN_STOP = `${FILL}\n${UNIQUE_NAME}`;
 
 describe('Journeys (MongoDB): a db migrate of several migrations stops', {
   timeout: timeouts.spinUpMongoMemoryServer,
@@ -98,20 +119,21 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     };
   }
 
-  async function emitContract(fields: string): Promise<void> {
-    writeFileSync(join(ctx.testDir, 'contract.prisma'), contract(fields), 'utf-8');
+  async function emitContract(fields: string, models: string): Promise<void> {
+    writeFileSync(join(ctx.testDir, 'contract.prisma'), contract(fields, models), 'utf-8');
     const emitted = await runContractEmit(ctx);
     expect(emitted.exitCode, `contract emit: ${emitted.stderr}`).toBe(0);
   }
 
-  /** Plans the change to `fields`, and adds `operations` after the planned ones. */
+  /** Plans the change to `fields` and `models`, and adds `operations` after the planned ones, or before the planned one that starts with `before`. */
   async function planMigration(
     name: string,
     fields: string,
     operations: string,
     from: readonly string[],
+    { models = '', before = '];' }: { readonly models?: string; readonly before?: string } = {},
   ): Promise<string> {
-    await emitContract(fields);
+    await emitContract(fields, models);
     const planned = await runMigrationPlan(ctx, ['--name', name, ...from]);
     expect(planned.exitCode, `plan ${name}: ${planned.stderr}`).toBe(0);
     const dirName = latestMigrationDirName(ctx);
@@ -123,7 +145,8 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       scaffold.match(/import \{([^}]*)\} from ['"]([^'"]*\/migration)['"];?/) ?? [];
     const imported = new Set([...names.split(',').map((item) => item.trim()), ...FACTORIES]);
     imported.delete('');
-    const end = scaffold.lastIndexOf('];');
+    const end = scaffold.lastIndexOf(before);
+    expect(end, `${before} in ${scaffold}`).toBeGreaterThan(-1);
     writeFileSync(
       path,
       `${scaffold.slice(0, end)}${operations}\n${scaffold.slice(end)}`.replace(
@@ -215,7 +238,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     const why = engineError(await runMigrate(ctx, ['--json']))?.why ?? '';
 
     expect(why).toContain(
-      `then run \`prisma migration plan --from ${recordedAt}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again.`,
+      `then run \`prisma migration plan --from ${recordedAt}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, in the same order, each operation before the one that removes or drops what it reads and after the one that makes what it needs, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again.`,
     );
 
     const again = await planMigration(
@@ -238,6 +261,68 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     expect(await records()).toEqual({
       status: { [initial]: 'applied', [first]: 'applied', [again]: 'applied' },
       log: [initial, first, again],
+    });
+  });
+
+  it('keeps what a copied transform reads when it is put before the operation that removes the field', async () => {
+    startProject('planned_again_in_order');
+    const from = () => ['--from', latestMigrationToHash(ctx)];
+    await planMigration('initial', '  nick String?', '', []);
+    expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+    const recordedAt = latestMigrationToHash(ctx);
+    const db = client.db('planned_again_in_order');
+    const { insertedIds } = await db.collection('users').insertMany([
+      { name: 'ada', nick: 'countess' },
+      { name: 'ada', nick: 'lovelace' },
+    ]);
+    const second = await planMigration(
+      'second',
+      '  nick String?',
+      `${UNIQUE_NAME}\n${COPY_NICKNAMES}`,
+      from(),
+      { models: NICKNAMES },
+    );
+    const third = await planMigration('third', '', '', [...from(), '--delete', 'User.nick'], {
+      models: NICKNAMES,
+    });
+    const documents = async () => ({
+      users: await db.collection('users').find().sort({ nick: 1, _id: 1 }).toArray(),
+      nicknames: await db.collection('nicknames').find().sort({ nick: 1 }).toArray(),
+    });
+
+    expect(engineError(await runMigrate(ctx, ['--json']))?.why).toContain(
+      'each operation before the one that removes or drops what it reads and after the one that makes what it needs',
+    );
+    expect(await documents()).toEqual({
+      users: [
+        { _id: insertedIds[0], name: 'ada', nick: 'countess' },
+        { _id: insertedIds[1], name: 'ada', nick: 'lovelace' },
+      ],
+      nicknames: [],
+    });
+
+    await planMigration(
+      'again',
+      '  d Int?',
+      COPY_NICKNAMES,
+      ['--from', recordedAt, '--delete', 'User.nick'],
+      { models: NICKNAMES, before: 'unsetField(' },
+    );
+    for (const dirName of [second, third]) {
+      await rm(join(ctx.testDir, 'migrations/app', dirName), { recursive: true });
+    }
+    const finished = await runMigrate(ctx);
+
+    expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
+    expect(await documents()).toEqual({
+      users: [
+        { _id: insertedIds[0], name: 'ada' },
+        { _id: insertedIds[1], name: 'ada' },
+      ],
+      nicknames: [
+        { _id: insertedIds[0], nick: 'countess' },
+        { _id: insertedIds[1], nick: 'lovelace' },
+      ],
     });
   });
 
