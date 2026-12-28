@@ -98,6 +98,8 @@ When a slice reworks existing reading or writing and should change nothing for u
 
 **When it stores something new,** look whether it extends the projects in `test/integration/scripts/stored-samples/` (ADR 331, "Samples from real releases"). prisma/orm#31647 didn't, and I had missed it: Steward found it on 28 December. After the release that saves the samples it is too late.
 
+**Steward, a bot, compares each pull request with the design docs** and comments on it. It blocks nothing, but it has found real gaps. So tell Will that a pull request is ready only when Steward has read the last commit, or tell him that it hasn't: on 28 December prisma/orm#31655 was ready and a draft again within minutes. Where we disagree with it, `weigh` in `items.json` says why.
+
 Read its evidence critically; the verdict is yours. Write each verdict beside what Will then decides, with his reason, in the table below. Where they differ, the reviewer has something to learn.
 
 | Pull request | Verdict | Will's decision |
