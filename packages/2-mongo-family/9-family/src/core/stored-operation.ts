@@ -1,4 +1,4 @@
-import { rawCommandOf } from '@internal/mongo-lowering';
+import { rawCommandOf } from '@internal/mongo-lowering/raw-command';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
   type AnyMongoCommand,

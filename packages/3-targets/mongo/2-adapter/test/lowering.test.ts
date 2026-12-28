@@ -5,7 +5,7 @@ import {
   readJsonString,
 } from '@internal/framework-components/codec';
 import { mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
-import { lowerAggExpr } from '@internal/mongo-lowering';
+import { lowerAggExpr } from '@internal/mongo-lowering/test';
 import {
   MongoAddFieldsStage,
   MongoAggAccumulator,

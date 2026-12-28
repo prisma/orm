@@ -807,6 +807,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/6-transport/mongo-lowering',
           name: '@internal/mongo-lowering',
           entry: 'lowering',
+          subpaths: ['.'],
+          unpublished: {
+            'raw-command': 'only another package of the MongoDB family imports it',
+          },
         },
         {
           dir: 'packages/2-mongo-family/6-transport/mongo-wire',

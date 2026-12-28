@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "e3b0c44298fc1c14",
-    "reason": "It moves to `@prisma/orm-family-mongo/lowering`, because a migration lowers a query without the adapter. See upgrade-instructions/pending/mongo-typed-transforms."
+    "reason": "It is removed. The code moved to the MongoDB family, because a migration lowers a query without the adapter, and no published package of ours imports this function. `structuralLowerFilter(MongoExprFilter.of(expression)).$expr` gives the same, with `structuralLowerFilter` from `@prisma/orm-family-mongo/lowering` and `MongoExprFilter` from `@prisma/orm-family-mongo/query-ast/execution`. See upgrade-instructions/pending/mongo-typed-transforms."
   },
   {
     "path": "./target",

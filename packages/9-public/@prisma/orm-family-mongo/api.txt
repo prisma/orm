@@ -1315,11 +1315,8 @@
 ./family: interface VerifyMongoSchemaOptions, readonly required property strict: boolean
 ./family: type ContractSignatureSwapFailure = NonExhaustive<{ readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord; } | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null; }, 'kind'>
 ./family: type MongoContractView<TContract extends MongoContract = MongoContract> = MongoContractView<TContract>
-./lowering: function lowerAggExpr(expr: MongoAggExpr): unknown
-./lowering: function rawCommandOf(command: AnyMongoCommand): RawMongoCommand
 ./lowering: function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDraft
 ./lowering: function structuralLowerFilter(filter: MongoFilterExpr): Record<string, unknown>
-./lowering: function structuralLowerPipeline(stages: ReadonlyArray<MongoPipelineStage>): Array<Record<string, unknown>>
 ./lowering: function structuralLowerStage(stage: MongoPipelineStage): Record<string, unknown>
 ./lowering: interface MongoAdapter
 ./lowering: interface MongoAdapter, required method lower(plan: MongoDdlPlan | MongoQueryPlan, ctx: CodecCallContext): Promise<AnyMongoWireCommand>

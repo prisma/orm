@@ -2,7 +2,7 @@
 changes:
   - id: mongo-typed-transforms
     summary: |
-      On MongoDB, `dataTransform` and `encodeBsonValues` return a promise, so code that reads or changes its result awaits it first. `lowerAggExpr` moves to `@prisma/orm-family-mongo/lowering`.
+      On MongoDB, `dataTransform` and `encodeBsonValues` return a promise, so code that reads or changes its result awaits it first. `lowerAggExpr` is removed.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -26,7 +26,7 @@ This applies only to an extension for MongoDB.
 - **An extension that calls `encodeBsonValues`.** It returns a promise too, which `operations` and `toOp()` take as it is. Code that reads or changes the result awaits it.
 - **An extension that ships a migration whose `check` reads with the typed query builder or an `AggregateCommand`.** Leave the shipped files as they are, and do not run that `migration.ts` again: it would write another hash, because `ops.json` now holds the query as the pipeline MongoDB runs. The shipped files still apply.
 - **An extension that ships a migration with `upsertOne`.** 8.0.1 refuses it. In the extension's `package.json`, raise the peer dependency on `@prisma/orm-mongo` (or on `@prisma/orm-target-mongo`) to the release you are upgrading to.
-- **An extension that imports `lowerAggExpr` from `@prisma/orm-target-mongo/adapter`.** Import it from `@prisma/orm-family-mongo/lowering`. It gives what it gave before, except for an array literal that is the only operand of an operator; see `mongo-array-literal-operand` below.
+- **An extension that imports `lowerAggExpr` from `@prisma/orm-target-mongo/adapter`.** It is no longer published. Write `structuralLowerFilter(MongoExprFilter.of(expression))['$expr']`, with `structuralLowerFilter` from `@prisma/orm-family-mongo/lowering` and `MongoExprFilter` from `@prisma/orm-family-mongo/query-ast/execution`. It gives what `lowerAggExpr` gave, except for an array literal that is the only operand of an operator; see `mongo-array-literal-operand` below.
 
 ## `mongo-array-literal-operand`
 
