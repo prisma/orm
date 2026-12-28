@@ -13,7 +13,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { ApplyProgress } from './mongo-apply-progress';
-import { joinedList, quotedList } from './mongo-plan-text';
+import { joinedList, planAgainText, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 
 /** Whether MongoDB refuses writes that do not fit the validator `command` sets. */
@@ -57,10 +57,10 @@ function migrationsText(names: readonly string[]): string {
 }
 
 /**
- * How to repair the migration that stopped, planned from `from`, the last recorded migration or the recorded contract: only the application's own migrations are the user's to change. Without `--from`, a plan starts at the `db` ref, which a run that stopped did not move.
+ * How to repair the migration that stopped, named `stopped`: only the application's own migrations are the user's to change. An edit of its operations keeps the later migrations and the databases that applied it valid, so it is planned again only for another contract.
  */
-function repairText(stopped: string, from: string): string {
-  return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from ${from}, then delete the directory of ${JSON.stringify(stopped)}. Do not change a recorded migration.`;
+function repairText(migration: PlannedMigration, stopped: string): string {
+  return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if it has to end at another contract, and ${planAgainText(migration, 'change the contract source')}. Do not change a recorded migration.`;
 }
 
 /** Where the upgrade instructions say how to correct a database on which 8.0.1 stopped. */
@@ -120,7 +120,6 @@ export function recordedMigrationsText(
   const stopped = migrationNameOf(migration);
   const names = namesOf(recorded);
   const undecided = namesOf(recording);
-  const from = names.at(-1) ?? startedAt;
   const nextRun =
     stopped === undefined || undecided.length > 0 || concurrentChange === 'signature'
       ? undefined
@@ -148,8 +147,9 @@ export function recordedMigrationsText(
         `This run skipped ${skipped} of the ${migration.end - migration.start} operations of migration ${JSON.stringify(stopped)}, whose result the database already held.`,
       );
     }
-    if (from !== null && space === APP_SPACE_ID && !progress.repairChangesContract) {
-      sentences.push(repairText(stopped, from));
+    const signed = names.length > 0 || startedAt !== null;
+    if (signed && space === APP_SPACE_ID && !progress.repairChangesContract) {
+      sentences.push(repairText(migration, stopped));
     }
   }
   const applied = [

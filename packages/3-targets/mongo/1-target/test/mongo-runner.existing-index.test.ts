@@ -460,8 +460,7 @@ const planAgain = (from: string) =>
   `then run \`prisma contract emit\`; then run \`prisma migration plan --from ${from}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 const startsAgain =
   'The database is recorded at contract c0, so the next run starts at migration "001" again.';
-const editIt =
-  'If "001" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from c0, then delete the directory of "001". Do not change a recorded migration.';
+const editIt = `If "001" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if it has to end at another contract, and if no other database has applied this migration or a later one: change the contract source; ${planAgain('c0')}. Do not change a recorded migration.`;
 const skipped = 'operations that already ran are skipped.';
 const unchanged = 'The failed apply changed nothing.';
 const extensionOnly =

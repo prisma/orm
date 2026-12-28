@@ -46,12 +46,14 @@ const FACTORIES = ['createIndex', 'dataTransform', 'rawAggregate', 'rawUpdateMan
 const countRun = (name: string) =>
   `dataTransform('count-${name}', { run: () => rawUpdateMany('counters', {}, { $inc: { ${name}: 1 } }) }),`;
 
-const FILL_THEN_STOP = `
+const FILL = `
 dataTransform('fill-b', {
   check: { source: () => rawAggregate('users', [{ $match: { b: { $exists: false } } }]) },
   run: () => rawUpdateMany('users', { b: { $exists: false } }, { $set: { b: 1 } }),
 }),
-${countRun('second')}
+${countRun('second')}`;
+
+const FILL_THEN_STOP = `${FILL}
 createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_unique', unique: true }),`;
 
 describe('Journeys (MongoDB): a db migrate of several migrations stops', {
@@ -189,6 +191,53 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     expect(await records()).toEqual({
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'applied' },
       log: [initial, first, second],
+    });
+  });
+
+  it('runs what was written by hand in the stopped migration and the later one when both are planned again as the failure says', async () => {
+    startProject('planned_again');
+    const from = () => ['--from', latestMigrationToHash(ctx)];
+    const initial = await planMigration('initial', '', '', []);
+    expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+    const db = client.db('planned_again');
+    await db.collection('users').insertMany([{ name: 'ada' }, { name: 'ada' }]);
+    await db.collection('counters').insertOne({});
+    const first = await planMigration('first', '  a Int?', countRun('first'), from());
+    const recordedAt = latestMigrationToHash(ctx);
+    const second = await planMigration('second', '  a Int?\n  b Int?', FILL_THEN_STOP, from());
+    const third = await planMigration(
+      'third',
+      '  a Int?\n  b Int?\n  c Int?',
+      countRun('third'),
+      from(),
+    );
+
+    const why = engineError(await runMigrate(ctx, ['--json']))?.why ?? '';
+
+    expect(why).toContain(
+      `then run \`prisma migration plan --from ${recordedAt}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again.`,
+    );
+
+    const again = await planMigration(
+      'again',
+      '  a Int?\n  b Int?\n  c Int?\n  d Int?',
+      `${FILL}\n${countRun('third')}`,
+      ['--from', recordedAt],
+    );
+    for (const dirName of [second, third]) {
+      await rm(join(ctx.testDir, 'migrations/app', dirName), { recursive: true });
+    }
+    const finished = await runMigrate(ctx);
+
+    expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
+    expect(await db.collection('counters').findOne({}, { projection: { _id: 0 } })).toEqual({
+      first: 1,
+      second: 2,
+      third: 1,
+    });
+    expect(await records()).toEqual({
+      status: { [initial]: 'applied', [first]: 'applied', [again]: 'applied' },
+      log: [initial, first, again],
     });
   });
 
