@@ -47,6 +47,13 @@ function resolveParamCodec(
   return undefined;
 }
 
+export function resolveParamCodecs(
+  metadata: readonly ParamMetadata[],
+  contractCodecs: ContractCodecRegistry | undefined,
+): readonly (Codec | undefined)[] {
+  return metadata.map((param) => resolveParamCodec(param, contractCodecs));
+}
+
 function paramLabel(metadata: ParamMetadata, paramIndex: number): string {
   return metadata.name ?? `param[${paramIndex}]`;
 }
@@ -163,41 +170,62 @@ function encodeWithoutWaiting(
   metadata: readonly ParamMetadata[],
   ctx: SqlCodecCallContext,
   contractCodecs: ContractCodecRegistry | undefined,
-): { readonly encoded: unknown[]; readonly waiting: readonly WaitingParam[] } {
-  const encoded: unknown[] = [];
-  const waiting: WaitingParam[] = [];
+  resolvedCodecs?: readonly (Codec | undefined)[],
+): { readonly encoded: unknown[]; readonly waiting: WaitingParam[] | undefined } {
+  const encoded: unknown[] = new Array(values.length);
+  let waiting: WaitingParam[] | undefined;
   for (let index = 0; index < values.length; index++) {
     const value = values[index] ?? null;
     const param = metadata[index] ?? NO_METADATA;
-    const codec = value === null ? undefined : resolveParamCodec(param, contractCodecs);
+    const codec =
+      value === null
+        ? undefined
+        : resolvedCodecs !== undefined
+          ? resolvedCodecs[index]
+          : resolveParamCodec(param, contractCodecs);
     let start: WaitingParam['start'];
     if (!codec) {
       if (!isThenable(value)) {
-        encoded.push(value);
+        encoded[index] = value;
         continue;
       }
       start = async () => value;
     } else if (param.codec?.many) {
       start = () => encodeList(value, param, index, codec, ctx);
     } else if (writesDirectly(codec) && !isThenable(value)) {
-      encoded.push(encodeDirectly(value, param, index, codec, ctx));
+      encoded[index] = encodeDirectly(value, param, index, codec, ctx);
       continue;
     } else {
       start = () => encodeWaiting(value, param, index, codec, ctx);
     }
-    encoded.push(null);
+    encoded[index] = null;
+    waiting ??= [];
     waiting.push({ index, start });
   }
   checkAborted(ctx, 'encode');
   return { encoded, waiting };
 }
 
-export async function encodeParamsWithMetadata(
+async function finishWaitingParams(
+  encoded: unknown[],
+  waiting: readonly WaitingParam[],
+  signal: AbortSignal | undefined,
+): Promise<readonly unknown[]> {
+  const work = Promise.all(waiting.map(({ start }) => start()));
+  const settled = await raceAgainstAbort(work, signal, 'encode');
+  waiting.forEach(({ index }, position) => {
+    encoded[index] = settled[position];
+  });
+  return Object.freeze(encoded);
+}
+
+export function encodeParamsMaybeAsync(
   values: readonly unknown[],
   metadata: readonly ParamMetadata[],
   ctx: SqlCodecCallContext,
   contractCodecs?: ContractCodecRegistry,
-): Promise<readonly unknown[]> {
+  resolvedCodecs?: readonly (Codec | undefined)[],
+): readonly unknown[] | Promise<readonly unknown[]> {
   checkAborted(ctx, 'encode');
 
   if (values.length === 0) {
@@ -206,19 +234,25 @@ export async function encodeParamsWithMetadata(
 
   let direct: ReturnType<typeof encodeWithoutWaiting>;
   try {
-    direct = encodeWithoutWaiting(values, metadata, ctx, contractCodecs);
+    direct = encodeWithoutWaiting(values, metadata, ctx, contractCodecs, resolvedCodecs);
   } catch (error) {
     handleRejections(values.flat());
     throw error;
   }
 
   const { encoded, waiting } = direct;
-  if (waiting.length > 0) {
-    const work = Promise.all(waiting.map(({ start }) => start()));
-    const settled = await raceAgainstAbort(work, ctx.signal, 'encode');
-    waiting.forEach(({ index }, position) => {
-      encoded[index] = settled[position];
-    });
+  if (waiting !== undefined) {
+    return finishWaitingParams(encoded, waiting, ctx.signal);
   }
   return Object.freeze(encoded);
+}
+
+export async function encodeParamsWithMetadata(
+  values: readonly unknown[],
+  metadata: readonly ParamMetadata[],
+  ctx: SqlCodecCallContext,
+  contractCodecs?: ContractCodecRegistry,
+  resolvedCodecs?: readonly (Codec | undefined)[],
+): Promise<readonly unknown[]> {
+  return encodeParamsMaybeAsync(values, metadata, ctx, contractCodecs, resolvedCodecs);
 }

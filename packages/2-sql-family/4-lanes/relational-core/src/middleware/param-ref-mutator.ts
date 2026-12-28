@@ -139,15 +139,22 @@ export function createSqlParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
 >(plan: SqlExecutionPlan): SqlRuntimeParamRefMutator<TCodecMap> {
   const originalParams = plan.params;
-  const refs: ReadonlyArray<AnyParamRef> = plan.ast ? collectOrderedParamRefs(plan.ast) : [];
+  let refs: ReadonlyArray<AnyParamRef> | undefined;
   let workingParams: unknown[] | undefined;
+
+  const getRefs = (): ReadonlyArray<AnyParamRef> => {
+    if (refs === undefined) {
+      refs = plan.ast ? collectOrderedParamRefs(plan.ast) : [];
+    }
+    return refs;
+  };
 
   const indexOfRef = (handle: AnyHandle): number => {
     // The handle is the underlying ParamRef instance the mutator yielded
     // from entries(); equality is identity equality on the ParamRef. The
     // brand on ParamRefHandle is unforgeable from outside, so the only
     // legal handles came from this mutator's entries().
-    return refs.indexOf(handle as unknown as AnyParamRef);
+    return getRefs().indexOf(handle as unknown as AnyParamRef);
   };
 
   const ensureWorkingParams = (): unknown[] => {
@@ -163,9 +170,10 @@ export function createSqlParamRefMutator<
   };
 
   function* entries(): IterableIterator<ParamRefEntryUnion<TCodecMap>> {
+    const currentRefs = getRefs();
     const view = workingParams ?? originalParams;
-    for (let i = 0; i < refs.length; i++) {
-      const ref = refs[i];
+    for (let i = 0; i < currentRefs.length; i++) {
+      const ref = currentRefs[i];
       if (!ref) continue;
       const handle = ref as unknown as ParamRefHandle<string | undefined>;
       let value: unknown;

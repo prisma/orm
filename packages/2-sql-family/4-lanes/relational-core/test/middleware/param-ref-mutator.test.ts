@@ -218,4 +218,22 @@ describe('createSqlParamRefMutator entries()', () => {
     const [reWalked] = [...mutator.entries()];
     expect(reWalked?.value).toBe(42);
   });
+
+  it('defers walking plan.ast until entries() or replaceValue() is called', () => {
+    let touched = false;
+    const plan: SqlExecutionPlan = {
+      sql: 'select 1',
+      params: [1],
+      get ast(): never {
+        touched = true;
+        throw new Error('ast should not be walked on construction');
+      },
+      meta: {} as SqlExecutionPlan['meta'],
+    };
+
+    const mutator = createSqlParamRefMutator(plan);
+    expect(touched).toBe(false);
+    expect(mutator.currentParams()).toBe(plan.params);
+    expect(touched).toBe(false);
+  });
 });

@@ -28,9 +28,11 @@ import { SqlConnectionError } from '@internal/sql-errors';
 import type {
   Adapter,
   AnyQueryAst,
+  Codec,
   ContractCodecRegistry,
   ContractSignatureReadResult,
   LoweredStatement,
+  PreparedStatementHandle,
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
@@ -78,7 +80,12 @@ import {
   recordDecoder,
   sqlNativeArrayListDecoder,
 } from './codecs/decoding';
-import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
+import {
+  deriveParamMetadata,
+  encodeParams,
+  encodeParamsMaybeAsync,
+  resolveParamCodecs,
+} from './codecs/encoding';
 import { validateCodecRegistryCompleteness } from './codecs/validation';
 import { runtimeLog } from './console-log';
 import { computeSqlContentHash } from './content-hash';
@@ -330,9 +337,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #transactionWorkOn = new WeakMap<SqlQueryable, () => void | Promise<void>>();
   #openActivityHandles = 0;
   #refusing = false;
-  readonly #preparedStatementHandles = new WeakMap<object, unknown>();
+  readonly #preparedStatementHandles = new WeakMap<object, PreparedStatementHandle>();
+  readonly #preparedParamCodecs = new WeakMap<object, readonly (Codec | undefined)[]>();
   // Decided once when the runtime is created: a transaction keeps its finished statements to finalize them only when some middleware implements activityFinalized.
   readonly #holdFinishedChildren: boolean;
+  readonly #hasBeforeEncode: boolean;
   // Each transaction and savepoint this runtime began, keyed by its driver transaction, and each open transaction keyed by its connection until its commit() or rollback() is called. A statement sent on any of them is the transaction's child. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
   readonly #startingTransactions = new WeakSet<SqlConnection>();
@@ -411,6 +420,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       );
     }
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
+    this.#hasBeforeEncode = this.middleware.some((mw) => mw.beforeEncode !== undefined);
 
     this.contract = context.contract;
     this.adapter = adapter;
@@ -1054,12 +1064,16 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     checkAborted(codecCtx, 'stream');
 
     if (isExecutionPlan(plan)) {
-      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(plan);
-      await run.beforeEncode(plan, mutator);
+      let paramsToEncode = plan.params;
+      if (this.#hasBeforeEncode) {
+        const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(plan);
+        await run.beforeEncode(plan, mutator);
+        paramsToEncode = mutator.currentParams();
+      }
       return Object.freeze({
         ...plan,
         params: await encodeParams(
-          { ...plan, params: mutator.currentParams() },
+          { ...plan, params: paramsToEncode },
           codecCtx,
           this.contractCodecs,
         ),
@@ -1068,6 +1082,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const compiled = await this.compilePlan(plan, run.ctx);
     const draft = this.lowerToDraft(compiled);
+    if (!this.#hasBeforeEncode) {
+      return this.encodeDraftParams(draft, codecCtx);
+    }
     const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(draft);
     await run.beforeEncode(draft, mutator);
     const draftWithMutations: SqlExecutionPlan = Object.freeze({
@@ -1298,6 +1315,30 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return new AsyncIterableResult(generator());
   }
 
+  private preparedHandleFor(ps: object): PreparedStatementHandle {
+    let handle = this.#preparedStatementHandles.get(ps);
+    if (handle === undefined) {
+      let stored: unknown;
+      handle = {
+        get: () => stored,
+        set: (value) => {
+          stored = value;
+        },
+      };
+      this.#preparedStatementHandles.set(ps, handle);
+    }
+    return handle;
+  }
+
+  private preparedParamCodecsFor(ps: LoweredPreparedStatement): readonly (Codec | undefined)[] {
+    let codecs = this.#preparedParamCodecs.get(ps);
+    if (codecs === undefined) {
+      codecs = resolveParamCodecs(ps.paramMetadata, this.contractCodecs);
+      this.#preparedParamCodecs.set(ps, codecs);
+    }
+    return codecs;
+  }
+
   private async *streamPreparedRows<P, Row>(
     run: SqlStatementActivityRun,
     ps: PreparedStatementImpl<P, Row>,
@@ -1309,26 +1350,27 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): AsyncGenerator<Row, void, unknown> {
     checkAborted(codecCtx, 'stream');
 
-    // Resolve slot order to unencoded values so `beforeEncode`'s
-    // mutator sees pre-encode user values for prepared-param slots
-    // and can override them before encode runs.
-    const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
-    const preEncodeExec: SqlExecutionPlan = {
-      sql: ps.sql,
-      params: preEncodeValues,
-      ast: ps.ast,
-      meta: ps.meta,
-    };
+    let valuesToEncode: readonly unknown[] = resolvePreparedSlotValues(ps, userParams);
+    if (this.#hasBeforeEncode) {
+      const preEncodeExec: SqlExecutionPlan = {
+        sql: ps.sql,
+        params: valuesToEncode,
+        ast: ps.ast,
+        meta: ps.meta,
+      };
+      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
+      await run.beforeEncode(preEncodeExec, mutator);
+      valuesToEncode = mutator.currentParams();
+    }
 
-    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
-    await run.beforeEncode(preEncodeExec, mutator);
-
-    const encodedParams = await encodeParamsWithMetadata(
-      mutator.currentParams(),
+    const encodedMaybe = encodeParamsMaybeAsync(
+      valuesToEncode,
       ps.paramMetadata,
       codecCtx,
       this.contractCodecs,
+      this.preparedParamCodecsFor(ps),
     );
+    const encodedParams = isThenable(encodedMaybe) ? await encodedMaybe : encodedMaybe;
     const exec: SqlExecutionPlan = {
       sql: ps.sql,
       params: encodedParams,
@@ -1336,16 +1378,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       meta: ps.meta,
     };
 
-    const handles = this.#preparedStatementHandles;
     const request: PreparedExecuteRequest = {
       sql: exec.sql,
       params: exec.params,
-      preparedStatementHandle: {
-        get: () => handles.get(ps),
-        set: (value) => {
-          handles.set(ps, value);
-        },
-      },
+      preparedStatementHandle: this.preparedHandleFor(ps),
     };
 
     yield* this.streamDecodedRows<Row>(
@@ -1398,41 +1434,37 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): Promise<SqlStatementStats> {
     checkAborted(codecCtx, 'stream');
 
-    // Slot order resolves to unencoded values first so `beforeEncode`'s
-    // mutator sees pre-encode user values and can override them before encode
-    // runs — the same split the ad-hoc execute path takes.
-    const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
-    const preEncodeExec: SqlExecutionPlan = {
-      sql: ps.sql,
-      params: preEncodeValues,
-      ast: ps.ast,
-      meta: ps.meta,
-    };
+    let valuesToEncode: readonly unknown[] = resolvePreparedSlotValues(ps, userParams);
+    if (this.#hasBeforeEncode) {
+      const preEncodeExec: SqlExecutionPlan = {
+        sql: ps.sql,
+        params: valuesToEncode,
+        ast: ps.ast,
+        meta: ps.meta,
+      };
+      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
+      await run.beforeEncode(preEncodeExec, mutator);
+      valuesToEncode = mutator.currentParams();
+    }
 
-    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
-    await run.beforeEncode(preEncodeExec, mutator);
-
+    const encodedMaybe = encodeParamsMaybeAsync(
+      valuesToEncode,
+      ps.paramMetadata,
+      codecCtx,
+      this.contractCodecs,
+      this.preparedParamCodecsFor(ps),
+    );
+    const encodedParams = isThenable(encodedMaybe) ? await encodedMaybe : encodedMaybe;
     const exec: SqlExecutionPlan = {
       sql: ps.sql,
-      params: await encodeParamsWithMetadata(
-        mutator.currentParams(),
-        ps.paramMetadata,
-        codecCtx,
-        this.contractCodecs,
-      ),
+      params: encodedParams,
       ast: ps.ast,
       meta: ps.meta,
     };
-    const handles = this.#preparedStatementHandles;
     const request: PreparedExecuteRequest = {
       sql: exec.sql,
       params: exec.params,
-      preparedStatementHandle: {
-        get: () => handles.get(ps),
-        set: (value) => {
-          handles.set(ps, value);
-        },
-      },
+      preparedStatementHandle: this.preparedHandleFor(ps),
     };
 
     return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
