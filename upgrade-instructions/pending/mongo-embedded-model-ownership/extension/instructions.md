@@ -14,7 +14,7 @@ changes:
 
 ## `mongo-embedded-model-ownership`
 
-This applies only to a MongoDB contract written in TypeScript. A Prisma schema cannot embed a model. Run `prisma contract emit`. If it succeeds, there is nothing to do. It reports one problem at a time, so repeat it after each fix.
+This applies only to a MongoDB contract written in TypeScript. A Prisma schema cannot embed a model. Run `prisma contract emit`. If it succeeds, there is nothing to do, unless the contract had `roots` that named a model without a collection: then first follow [A root or a reference names a model without a collection](#a-root-or-a-reference-names-a-model-without-a-collection) below. It reports one problem at a time, so repeat it after each fix.
 
 Each error names the relation or the model. Before you change the contract, find out what the documents hold under the relation's stored name: its entry in `storageRelations`, or its own name. Then choose by what the relation is for.
 

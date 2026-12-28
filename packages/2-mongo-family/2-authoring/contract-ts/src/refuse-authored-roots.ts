@@ -32,7 +32,8 @@ function replacementFor(
       model.__collection === undefined
         ? whereItsDocumentsAre(root, modelName, `"${base.__name}"`)
         : `Its documents are in the collection "${model.__collection}": write collection: '${model.__collection}' on "${base.__name}" to keep them.`;
-    return `${narrowed}, once its base "${base.__name}" has a collection. ${where}`;
+    const instead = base.__owner === undefined ? '' : ` in place of its owner "${base.__owner}"`;
+    return `${narrowed}, once its base "${base.__name}" has a collection${instead}. ${where}`;
   }
   if (model.__owner !== undefined) {
     return `nothing, because "${modelName}" is embedded in "${model.__owner}"`;

@@ -14,7 +14,7 @@ changes:
 
 ## `mongo-embedded-model-ownership`
 
-This applies only to a MongoDB contract written in TypeScript. A Prisma schema cannot embed a model. Run `prisma contract emit`. If it succeeds, there is nothing to do. It reports one problem at a time, so repeat it after each fix.
+This applies only to a MongoDB contract written in TypeScript. A Prisma schema cannot embed a model. Run `prisma contract emit`. If it succeeds, there is nothing to do, unless the contract had `roots` that named a model without a collection: then first follow [A root or a reference names a model without a collection](#a-root-or-a-reference-names-a-model-without-a-collection) below. It reports one problem at a time, so repeat it after each fix.
 
 Each error names the relation or the model. Before you change the contract, find out what the documents hold under the relation's stored name: its entry in `storageRelations`, or its own name. Then choose by what the relation is for.
 
@@ -57,7 +57,7 @@ The model it refers to needs a collection, as the next section describes. If the
 
 ### A root or a reference names a model without a collection
 
-`defineContract` takes no `roots` any more: see the entry `mongo-client-names`. If `roots` named a model without a collection, the model needs one to be in `db.orm`. This section says which name to give it.
+`defineContract` takes no `roots` any more: see the entry `mongo-contract-names-no-roots`. If `roots` named a model without a collection, the model needs one to be in `db.orm`. This section says which name to give it.
 
 **Look in the database before you choose a name.** Until now the ORM stored the documents of such a model in a collection with the name of the model, `Comment` for the model `Comment`, although the contract did not list it. With `collection: 'comments'` the contract emits and migrates, and every query then returns nothing, without an error.
 

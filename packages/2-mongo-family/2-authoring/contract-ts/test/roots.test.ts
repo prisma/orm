@@ -56,7 +56,7 @@ describe('the roots of a MongoDB contract', () => {
   describe('the message for', () => {
     const refusal = (models: object, roots: object) => () =>
       defineContract({ ...packs, models, roots } as never);
-    const taskOf = (options: { readonly collection?: string }) =>
+    const taskOf = (options: { readonly collection?: string; readonly owner?: string }) =>
       model('Task', {
         ...options,
         fields: { _id: id(), kind: text() },
@@ -95,6 +95,14 @@ describe('the roots of a MongoDB contract', () => {
       expect(defineContract({ ...packs, models: { Task, Bug } }).roots).toEqual({});
       expect(refusal({ Task, Bug }, { bugs: Bug })).toThrow(
         'db.orm.Task.variant(\'bug\'), once its base "Task" has a collection. Its documents are in the collection "tasks": write collection: \'tasks\' on "Task" to keep them.',
+      );
+    });
+
+    it('a variant whose base has an owner says that the collection takes the place of the owner', () => {
+      const Task = taskOf({ owner: 'Owner' });
+      const Bug = model('Bug', { base: Task, fields: { severity: text() } });
+      expect(refusal({ Owner, Task, Bug }, { bugs: Bug })).toThrow(
+        'db.orm.Task.variant(\'bug\'), once its base "Task" has a collection in place of its owner "Owner". Look in the database',
       );
     });
 
