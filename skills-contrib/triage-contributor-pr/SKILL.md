@@ -206,7 +206,7 @@ grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects
 
 Check whether the addition completes a symmetry we already ship — look for the sibling operations in the same surface — before treating it as a new concept.
 
-A feature is a **Merge candidate** only when a governing document contains the decision to have it, or the PR adds it. See [the policy on new features](../../docs/oss/new-features.md). If neither is so, it is **Blocked on us** until a maintainer has said that they want the feature, and **Blocked on contributor** once the contributor has been asked to add the sentence. Say which text is missing. Search all the governing documents that the policy lists, not only the ADRs.
+A feature is a **Merge candidate** only when a governing document contains the decision to have it, or the PR adds it and a maintainer has said that they want the feature. A sentence that only the contributor has proposed is not a decision yet: quote it for the maintainer. See [the policy on new features](../../docs/oss/new-features.md). Otherwise, the PR is **Blocked on us** until a maintainer has said that they want the feature, and **Blocked on contributor** once the contributor has been asked to add the sentence. Say which text is missing. Search all the governing documents that the policy lists, not only the ADRs.
 
 ### 9. Staleness
 
