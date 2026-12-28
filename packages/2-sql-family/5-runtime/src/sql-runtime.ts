@@ -3,7 +3,7 @@ import {
   type ActivityChild,
   type ActivityContextFields,
   type ActivityParent,
-  AsyncIterableResult,
+  type AsyncIterableResult,
   type ClientActivityEnd,
   type ClientActivityKind,
   type ClientActivityRun,
@@ -1150,13 +1150,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     options: ActivityExecuteOptions | undefined,
   ): Promise<Row[]> {
     const endOperation = this.beginOperation(queryable, options);
-    const transaction = this.#transactions.get(queryable);
-    const parent = this.parentOf(transaction, options);
-    const slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
-    const signal = options?.signal;
-    const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
+    let slot: ReturnType<ActivityParent['adopt']> | undefined;
     let succeeded = false;
     try {
+      const transaction = this.#transactions.get(queryable);
+      const parent = this.parentOf(transaction, options);
+      slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
+      const signal = options?.signal;
+      const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
       checkAborted(codecCtx, 'stream');
       let exec: SqlExecutionPlan;
       if (isExecutionPlan(plan)) {
@@ -1174,6 +1175,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       let telemetryOutcome: TelemetryOutcome = 'runtime-error';
       try {
         transaction?.assertOpen();
+        checkAborted(codecCtx, 'stream');
         const buffered = await queryRows.call(queryable, { sql: exec.sql, params: exec.params });
         endOperation();
         const rows = await this.decodeBufferedRows<Row>(
@@ -1391,13 +1393,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     options: ActivityExecuteOptions | undefined,
   ): Promise<Row[]> {
     const endOperation = this.beginOperation(queryable, options);
-    const transaction = this.#transactions.get(queryable);
-    const parent = this.parentOf(transaction, options);
-    const slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
-    const signal = options?.signal;
-    const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
+    let slot: ReturnType<ActivityParent['adopt']> | undefined;
     let succeeded = false;
     try {
+      const transaction = this.#transactions.get(queryable);
+      const parent = this.parentOf(transaction, options);
+      slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
+      const signal = options?.signal;
+      const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
       checkAborted(codecCtx, 'stream');
       const valuesToEncode = resolvePreparedSlotValues(ps, userParams);
       const encodedMaybe = encodeParamsMaybeAsync(
@@ -1427,6 +1430,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       let telemetryOutcome: TelemetryOutcome = 'runtime-error';
       try {
         transaction?.assertOpen();
+        checkAborted(codecCtx, 'stream');
         const buffered = await queryRows.call(queryable, request);
         endOperation();
         const rows = await this.decodeBufferedRows<Row>(buffered, ps.decodeContext, codecCtx);
@@ -2190,7 +2194,16 @@ function guardedTransactionContext(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(guardedStream(() => target.query<Row>(plan, options)));
+        const open = () => target.query<Row>(plan, options);
+        return new BufferedRowsResult(
+          () => guardedStream(open),
+          async () => {
+            if (isClosed()) throw transactionClosedError();
+            const rows = await open().toArray();
+            if (isClosed()) throw transactionClosedError();
+            return rows;
+          },
+        );
       },
       async execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -2204,8 +2217,15 @@ function guardedTransactionContext(
         params: Params,
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(
-          guardedStream(() => runPreparedQuery(target, ps, params, options)),
+        const open = () => runPreparedQuery(target, ps, params, options);
+        return new BufferedRowsResult(
+          () => guardedStream(open),
+          async () => {
+            if (isClosed()) throw transactionClosedError();
+            const rows = await open().toArray();
+            if (isClosed()) throw transactionClosedError();
+            return rows;
+          },
         );
       },
       async [preparedStatementExecute]<Params>(

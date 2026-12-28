@@ -3899,6 +3899,7 @@
 ./relational-core/ast: interface SqlExplainResult<Row = Record<string, unknown>>
 ./relational-core/ast: interface SqlQueryable
 ./relational-core/ast: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core/ast: interface SqlQueryable, optional method queryRows?(request: SqlExecuteRequest): Promise<BufferedQueryRows>
 ./relational-core/ast: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core/ast: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core/ast: interface SqlStatementStats
@@ -3926,6 +3927,7 @@
 ./relational-core/ast: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core/ast: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
 ./relational-core/ast: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
+./relational-core/ast: type BufferedQueryRows = { readonly kind: 'records'; readonly rows: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'values'; readonly columns: readonly string[]; readonly rows: ReadonlyArray<readonly unknown[]>; }
 ./relational-core/ast: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-contract'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core/ast: type DdlTableConstraint = CheckExpressionConstraint | ForeignKeyConstraint | PrimaryKeyConstraint | UniqueConstraint
 ./relational-core/ast: type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never
@@ -4909,6 +4911,7 @@
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
 ./relational-core: interface SqlQueryable
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core: interface SqlQueryable, optional method queryRows?(request: SqlExecuteRequest): Promise<BufferedQueryRows>
 ./relational-core: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core: interface SqlStatementStats
@@ -4936,6 +4939,7 @@
 ./relational-core: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
 ./relational-core: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
+./relational-core: type BufferedQueryRows = { readonly kind: 'records'; readonly rows: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'values'; readonly columns: readonly string[]; readonly rows: ReadonlyArray<readonly unknown[]>; }
 ./relational-core: type CodecExpression<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = CodecValue<CodecId, Nullable, CT> | Expression<{ codecId: CodecId; nullable: Nullable; many?: never; }>
 ./relational-core: type CodecIdsWithTrait<CT extends Record<string, { readonly input: unknown; }>, RequiredTraits extends readonly string[]> = { [K in keyof CT & string]: CT[K] extends { readonly traits: infer T; } ? [RequiredTraits[number]] extends [T] ? K : never : never; }[keyof CT & string]
 ./relational-core: type CodecTypes = Record<string, { readonly output: unknown; }>
@@ -5042,7 +5046,7 @@
 ./runtime: function delegatingRuntime(getRuntime: () => Runtime): DelegatingRuntime
 ./runtime: function deriveParamMetadata(ast: AnyQueryAst): readonly ParamMetadata[]
 ./runtime: function ea_createTransactionStart(): TransactionStart
-./runtime: function encodeParamsWithMetadata(values: readonly unknown[], metadata: readonly ParamMetadata[], ctx: SqlCodecCallContext, contractCodecs?: ContractCodecRegistry): Promise<readonly unknown[]>
+./runtime: function encodeParamsWithMetadata(values: readonly unknown[], metadata: readonly ParamMetadata[], ctx: SqlCodecCallContext, contractCodecs?: ContractCodecRegistry, resolvedCodecs?: readonly (Codec | undefined)[]): Promise<readonly unknown[]>
 ./runtime: function findActivitySource(target: RuntimeScope): ActivitySource | undefined
 ./runtime: function interactiveTransactionsAvailable(contract: Contract<SqlStorage>): boolean
 ./runtime: function planContentHashOn(target: RuntimeScope, plan: HashablePlan): Promise<string>

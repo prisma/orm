@@ -35,9 +35,11 @@ describe('encodeParamsMaybeAsync', () => {
 
   it('returns a promise when any codec is async', async () => {
     const codec = defineTestCodec({
-      id: 'test/async-int@1',
+      typeId: 'test/async-int@1',
       toWire: async (v: unknown) => Number(v) * 2,
       fromWire: async (v: unknown) => v,
+      toDataTypeValue: (v: unknown) => Number(v),
+      fromDataTypeValue: (v: unknown) => v,
     });
     const registry = { forCodecRef: () => codec } as unknown as ContractCodecRegistry;
     const metadata: readonly ParamMetadata[] = [

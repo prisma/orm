@@ -235,5 +235,7 @@ describe('createSqlParamRefMutator entries()', () => {
     expect(touched).toBe(false);
     expect(mutator.currentParams()).toBe(plan.params);
     expect(touched).toBe(false);
+    expect(() => [...mutator.entries()]).toThrow('ast should not be walked on construction');
+    expect(touched).toBe(true);
   });
 });

@@ -470,6 +470,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "BufferedQueryRows",
+      "status": "input",
+      "reason": "Returned by an implementer of SqlQueryable.queryRows() and read only by SqlRuntimeBase."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "CheckKind",
       "status": "input",
       "reason": "Implementers of CheckExpressionRenderer produce it and our naming code reads it; adding a value never breaks them, and a catch-all member would remove their spelling check."

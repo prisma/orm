@@ -219,6 +219,8 @@ async function finishWaitingParams(
   return Object.freeze(encoded);
 }
 
+const EMPTY_ENCODED_PARAMS: readonly unknown[] = Object.freeze([]);
+
 export function encodeParamsMaybeAsync(
   values: readonly unknown[],
   metadata: readonly ParamMetadata[],
@@ -229,7 +231,7 @@ export function encodeParamsMaybeAsync(
   checkAborted(ctx, 'encode');
 
   if (values.length === 0) {
-    return values;
+    return EMPTY_ENCODED_PARAMS;
   }
 
   let direct: ReturnType<typeof encodeWithoutWaiting>;

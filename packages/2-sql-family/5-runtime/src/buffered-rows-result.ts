@@ -81,8 +81,14 @@ export class BufferedRowsResult<Row> extends AsyncIterableResult<Row> {
 
     this.#consumedBy = 'bufferedArray';
     const readAll = this.#readAll;
-    this.#bufferedArrayPromise =
-      readAll !== undefined ? readAll() : collectGenerator(this.#createGenerator());
+    try {
+      this.#bufferedArrayPromise =
+        readAll !== undefined
+          ? Promise.resolve(readAll())
+          : collectGenerator(this.#createGenerator());
+    } catch (error) {
+      this.#bufferedArrayPromise = Promise.reject(error);
+    }
     return this.#bufferedArrayPromise;
   }
 }

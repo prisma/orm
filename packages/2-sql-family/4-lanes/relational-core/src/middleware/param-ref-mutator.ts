@@ -1,4 +1,5 @@
 import type { ParamRefMutator } from '@internal/framework-components/runtime';
+import { blindCast } from '@internal/utils/casts';
 import type { AnyParamRef } from '../ast/types';
 import { collectOrderedParamRefs } from '../ast/util';
 import type { SqlExecutionPlan } from '../sql-execution-plan';
@@ -154,7 +155,11 @@ export function createSqlParamRefMutator<
     // from entries(); equality is identity equality on the ParamRef. The
     // brand on ParamRefHandle is unforgeable from outside, so the only
     // legal handles came from this mutator's entries().
-    return getRefs().indexOf(handle as unknown as AnyParamRef);
+    return getRefs().indexOf(
+      blindCast<AnyParamRef, 'ParamRefHandle is branded at the type level over AnyParamRef'>(
+        handle,
+      ),
+    );
   };
 
   const ensureWorkingParams = (): unknown[] => {
@@ -175,7 +180,10 @@ export function createSqlParamRefMutator<
     for (let i = 0; i < currentRefs.length; i++) {
       const ref = currentRefs[i];
       if (!ref) continue;
-      const handle = ref as unknown as ParamRefHandle<string | undefined>;
+      const handle = blindCast<
+        ParamRefHandle<string | undefined>,
+        'AnyParamRef is branded as ParamRefHandle at the mutator boundary'
+      >(ref);
       let value: unknown;
       let codecId: string | undefined;
       if (ref.kind === 'param-ref') {
@@ -191,7 +199,10 @@ export function createSqlParamRefMutator<
       // public type pins each entry's `ref` to the matching `codecId`
       // arm at compile time.
       const entry: ParamRefEntry<string | undefined> = { ref: handle, value, codecId };
-      yield entry as ParamRefEntryUnion<TCodecMap>;
+      yield blindCast<
+        ParamRefEntryUnion<TCodecMap>,
+        'runtime erases ParamRefEntryUnion to a single codecId-tagged shape'
+      >(entry);
     }
   }
 
@@ -223,7 +234,10 @@ export function createSqlParamRefMutator<
   // surface, matching the overload-implementation pattern.
   return {
     entries,
-    replaceValue: replaceValue as SqlParamRefMutator<TCodecMap>['replaceValue'],
+    replaceValue: blindCast<
+      SqlParamRefMutator<TCodecMap>['replaceValue'],
+      'overloaded replaceValue delegates to one runtime implementation'
+    >(replaceValue),
     replaceValues,
     currentParams(): readonly unknown[] {
       if (!workingParams) {
