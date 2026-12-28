@@ -1,15 +1,14 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   type AnyExpression,
-  ColumnRef,
   DerivedTableSource,
-  ProjectionItem,
+  type ProjectionItem,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
 import { combineWhereExprs } from '../where-utils';
 import type { ColumnMapping, StorageRow } from './edge';
 import { keyCondition } from './filter-data';
-import { anyOf, withColumns } from './filtered-statement';
+import { anyOf, withColumnsThroughLayers } from './filtered-statement';
 import { type ChunkLimits, chunkKeys } from './key-chunks';
 import type { Executed, OutputsOf, Run, StatementAst } from './node';
 import { type Requires, requirementUnmet } from './requires';
@@ -92,17 +91,4 @@ function withParentFilter(ast: SelectAst, filter: AnyExpression): SelectAst {
   return ast.withWhere(
     combineWhereExprs([...(ast.where === undefined ? [] : [ast.where]), filter]),
   );
-}
-
-function withColumnsThroughLayers(ast: SelectAst, columns: readonly ProjectionItem[]): SelectAst {
-  const { from } = ast;
-  if (from?.kind !== 'derived-table-source') {
-    return ast.withProjection(withColumns(ast.projection, columns));
-  }
-  const carried = columns.map((column) =>
-    ProjectionItem.of(column.alias, ColumnRef.of(from.alias, column.alias), column.codec),
-  );
-  return ast
-    .withFrom(DerivedTableSource.as(from.alias, withColumnsThroughLayers(from.query, columns)))
-    .withProjection(withColumns(ast.projection, carried));
 }
