@@ -14,6 +14,8 @@ The pattern: the emitting layer pushes a fully-formed, generic warning into a wr
 - A lower layer (a target pack's entity factory, a shared lowering helper) mints a non-fatal advisory that must surface to the user once, at a boundary the emitter cannot see.
 - The advisories need batching, thresholds, or dedupe across one build — per-push emission would wall-of-text.
 
+The warning must also follow the guiding principle [Advice the user can follow](../../Architecture%20Overview.md#advice-the-user-can-follow).
+
 ## When NOT to use
 
 - **Fatal conditions.** Throw. A warning sink is for advice the build survives.

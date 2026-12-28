@@ -92,7 +92,7 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 
 ## MongoDB
 - `mongo-no-obsolete-commands.mdc` — Use `aggregate` instead of obsolete `find`/`findOne`
-- `mongodb-memory-server-setup.mdc` — MMS version pinning, vitest timeouts, and new-package checklist
+- `mongodb-memory-server-setup.mdc` — MMS version pinning, the MongoDB versions tests run on and where to select a new test, vitest timeouts, and new-package checklist
 
 ## SQL & Query Patterns
 - `query-patterns.mdc` — Query DSL patterns

@@ -16,7 +16,7 @@ This directory contains the primary documentation for the repository.
 ## Direction
 
 - [Project intent](./design/00-purpose/project-intent.md) — who Prisma 8 is for, what it optimises for, and what not to assume
-- [Vision](./design/00-purpose/vision.md) — values, durable themes, and how to judge a request
+- [Vision](./design/00-purpose/vision.md) — values and durable themes
 - [Steering list](./architecture%20docs/ADR-INDEX.md#steering-list) — requests already answered, with what to use instead
 
 ## Architecture deep dives

@@ -8,7 +8,11 @@ import {
   type DataTypeValue,
   dataType,
 } from '@internal/framework-components/codec';
-import type { Codec, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import {
+  type Codec,
+  type SqlCodecCallContext,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 
 type DataTypeValueConfig<TInput> = [TInput] extends [JsonValue]
   ? {
@@ -74,4 +78,45 @@ export function defineTestCodec<
     toDataTypeValue: (value) => type.valueFrom(toJson(value), {}),
     fromDataTypeValue: fromValue,
   };
+}
+
+class DirectTestCodec extends SyncCodecImpl {
+  constructor(
+    codecId: string,
+    private readonly read: (wire: unknown, ctx: SqlCodecCallContext) => unknown,
+    private readonly write: (value: unknown, ctx: SqlCodecCallContext) => unknown,
+  ) {
+    super(
+      { codecId, traits: [], paramsSchema: undefined, isParameterized: false, factory: unbuilt },
+      anyJsonType,
+    );
+  }
+  fromWireSync(wire: unknown, ctx: SqlCodecCallContext): unknown {
+    return this.read(wire, ctx);
+  }
+  toWireSync(value: unknown, ctx: SqlCodecCallContext): unknown {
+    return this.write(value, ctx);
+  }
+  toDataTypeValue(value: unknown): DataTypeValue {
+    return anyJsonConversions.toDataTypeValue(value);
+  }
+  fromDataTypeValue(value: DataTypeValue): unknown {
+    return value.value;
+  }
+}
+
+function unbuilt(): never {
+  throw new Error('a direct test codec is built without its descriptor');
+}
+
+/** A codec that never waits. */
+export function directTestCodec(
+  codecId: string,
+  methods: {
+    fromWire?: (wire: unknown, ctx: SqlCodecCallContext) => unknown;
+    toWire?: (value: unknown, ctx: SqlCodecCallContext) => unknown;
+  } = {},
+): Codec {
+  const same = (value: unknown) => value;
+  return new DirectTestCodec(codecId, methods.fromWire ?? same, methods.toWire ?? same);
 }
