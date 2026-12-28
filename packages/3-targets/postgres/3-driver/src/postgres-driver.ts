@@ -29,6 +29,12 @@ import type {
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import { type DriverRuntimeError, driverError } from './driver-error';
+import {
+  FastPreparedQuery,
+  type FastPreparedQueryResult,
+  prepareFastBindValues,
+  supportsFastPreparedQuery,
+} from './fast-prepared-query';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
 import {
@@ -254,12 +260,67 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   ): Promise<BufferedQueryRows> {
     const client = await this.acquireClient();
     try {
-      const rows = await this.executeBuffered(client, request.sql, request.params, name);
-      return { kind: 'records', rows };
+      return await this.executeBufferedValues(client, request.sql, request.params, name);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
+    }
+  }
+
+  protected async executeBufferedValues(
+    client: PoolClient | Client,
+    sql: string,
+    params: readonly unknown[] | undefined,
+    name?: string,
+  ): Promise<BufferedQueryRows> {
+    const releaseLock = await acquireClientQueryLock(client);
+    try {
+      assertClientUsable(client);
+      if (name !== undefined && sql.length > 0 && supportsFastPreparedQuery(client)) {
+        const fastValues = prepareFastBindValues(params);
+        if (fastValues !== undefined) {
+          const fastResult = await new Promise<FastPreparedQueryResult>((resolve, reject) => {
+            client.query(
+              new FastPreparedQuery(name, sql, fastValues, (err, res) => {
+                if (err !== null && err !== undefined) reject(err);
+                else if (res !== undefined) resolve(res);
+                else reject(new Error('FastPreparedQuery completed without result'));
+              }),
+            );
+          });
+          if (!fastResult.empty) {
+            firstFailureSinceLastSuccess.delete(client);
+          }
+          return { kind: 'values', columns: fastResult.columns, rows: fastResult.rows };
+        }
+      }
+
+      const result = await client.query({
+        name,
+        text: sql,
+        values: blindCast<
+          unknown[],
+          'pg query types require a mutable array but pg does not mutate execution params'
+        >(params ?? []),
+        types: serverTextTypes,
+        rowMode: 'array',
+      });
+      clearFailureUnlessEmptyStatement(client, result);
+      const fields = result.fields;
+      const columns = new Array<string>(fields.length);
+      for (let i = 0; i < fields.length; i++) {
+        columns[i] = fields[i]?.name ?? '';
+      }
+      return {
+        kind: 'values',
+        columns,
+        rows: blindCast<ReadonlyArray<readonly unknown[]>, 'pg array rowMode returns value arrays'>(
+          result.rows,
+        ),
+      };
+    } finally {
+      releaseLock();
     }
   }
 
@@ -981,6 +1042,102 @@ class PostgresPoolDriverImpl
             `A pooled Postgres connection gave no answer from the server to its liveness check (time limit ${livenessCheckLimits.timeoutMillis} ms): ${normalized.message}`,
             { cause: normalized, transient: true },
           );
+    }
+  }
+
+  protected override runQueryRows(
+    request: SqlExecuteRequest,
+    name?: string,
+  ): Promise<BufferedQueryRows> {
+    if (name !== undefined && request.sql.length > 0) {
+      const fastValues = prepareFastBindValues(request.params);
+      if (fastValues !== undefined) {
+        return new Promise<BufferedQueryRows>((resolve, reject) => {
+          this.pool.connect((connectErr, rawClient, release) => {
+            if (connectErr !== undefined && connectErr !== null) {
+              reject(normalizePgConnectFailure(connectErr));
+              return;
+            }
+            if (rawClient === undefined) {
+              reject(normalizePgConnectFailure(new Error('pg pool returned no client')));
+              return;
+            }
+            const client = watchClientLoss(suppressIdleConnectionErrors(rawClient));
+            const verdict = this.#lastUse.verdict(client);
+            if (
+              verdict === 'use' &&
+              !this.#sessionSettings.needs(client) &&
+              supportsFastPreparedQuery(client)
+            ) {
+              try {
+                assertClientUsable(client);
+              } catch (usableErr) {
+                const normalized = normalizeStatementError(client, usableErr);
+                release();
+                reject(normalized);
+                return;
+              }
+              client.query(
+                new FastPreparedQuery(name, request.sql, fastValues, (queryErr, res) => {
+                  if (queryErr !== null && queryErr !== undefined) {
+                    const normalized = normalizeStatementError(client, queryErr);
+                    release();
+                    reject(normalized);
+                    return;
+                  }
+                  if (res === undefined) {
+                    release();
+                    reject(new Error('FastPreparedQuery completed without result'));
+                    return;
+                  }
+                  if (!res.empty) {
+                    firstFailureSinceLastSuccess.delete(client);
+                  }
+                  release();
+                  resolve({ kind: 'values', columns: res.columns, rows: res.rows });
+                }),
+              );
+              return;
+            }
+
+            // Cold/idle/needs-session-settings fallback: finish acquisition through the standard path
+            this.#finishAcquiredQueryRows(client, verdict, request, name).then(resolve, reject);
+          });
+        });
+      }
+    }
+    return super.runQueryRows(request, name);
+  }
+
+  async #finishAcquiredQueryRows(
+    firstClient: PoolClient,
+    firstVerdict: ReturnType<PoolLastUse['verdict']>,
+    request: SqlExecuteRequest,
+    name: string | undefined,
+  ): Promise<BufferedQueryRows> {
+    let client: PoolClient;
+    if (firstVerdict === 'use') {
+      await this.#ensureSessionSettings(firstClient);
+      client = firstClient;
+    } else if (firstVerdict === 'check') {
+      const failure = await this.#checkLiveness(firstClient);
+      if (failure === undefined) {
+        client = firstClient;
+      } else {
+        evictClient(firstClient, failedCheckEviction(failure));
+        client = await this.acquireClient();
+      }
+    } else {
+      evictClient(firstClient, olderClientEviction());
+      client = await this.acquireClient();
+    }
+
+    try {
+      return await this.executeBufferedValues(client, request.sql, request.params, name);
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
     }
   }
 

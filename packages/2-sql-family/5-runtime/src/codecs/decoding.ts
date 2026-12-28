@@ -499,6 +499,17 @@ export function valuesDecoder(
   rowCtx: SqlCodecCallContext,
   listDecoder: ListDecoder,
 ): RowDecoder<readonly unknown[]> {
+  if (rowCtx.signal === undefined) {
+    const cached = cachedValuesDecoders.get(decodeCtx);
+    if (
+      cached !== undefined &&
+      cached.listDecoder === listDecoder &&
+      columnsMatch(cached.columns, columns)
+    ) {
+      return cached.decode;
+    }
+  }
+
   const names = [...new Set(columns)];
   const { aliases = names, aliasSource } = decodeCtx;
   const missing = aliases.find((alias) => !columns.includes(alias));
@@ -509,10 +520,99 @@ export function valuesDecoder(
     rowCtx,
   );
 
-  return (values) => {
-    checkAborted(rowCtx, 'decode');
-    if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, names);
-    const cells = blindCast<Cells, 'a list is read at the positions of its values'>(values);
-    return decodeCells(cells, positions, rowCtx.signal, listDecoder);
-  };
+  let decode: RowDecoder<readonly unknown[]>;
+  if (missing !== undefined) {
+    decode = () => {
+      checkAborted(rowCtx, 'decode');
+      throw missingAliasError(aliasSource, missing, aliases, names);
+    };
+  } else {
+    const hasWaiting = positions.some((c) => c.kind === 'waits' || c.kind === 'list');
+    if (!hasWaiting) {
+      const hasIncludes = positions.some((c) => c.kind === 'include');
+      const signal = rowCtx.signal;
+      if (!hasIncludes) {
+        decode = (values) => {
+          if (signal !== undefined) checkAborted(rowCtx, 'decode');
+          const decoded: DecodedRow = {};
+          for (let i = 0; i < positions.length; i++) {
+            const column = positions[i];
+            if (column === undefined) continue;
+            const wireValue =
+              values[blindCast<number, 'valuesDecoder positions use numeric indices'>(column.cell)];
+            decoded[column.alias] =
+              wireValue === null || column.kind === 'unchanged'
+                ? wireValue
+                : column.kind === 'direct'
+                  ? decodeDirectly(column, wireValue)
+                  : wireValue;
+          }
+          return decoded;
+        };
+      } else {
+        const includes: ColumnBase[] = [];
+        for (const column of positions) {
+          if (column.kind === 'include') includes.push(column);
+        }
+        decode = (values) => {
+          if (signal !== undefined) checkAborted(rowCtx, 'decode');
+          const decoded: DecodedRow = {};
+          for (let i = 0; i < positions.length; i++) {
+            const column = positions[i];
+            if (column === undefined) continue;
+            if (column.kind === 'include') {
+              decoded[column.alias] = undefined;
+            } else {
+              const wireValue =
+                values[
+                  blindCast<number, 'valuesDecoder positions use numeric indices'>(column.cell)
+                ];
+              decoded[column.alias] =
+                wireValue === null || column.kind === 'unchanged'
+                  ? wireValue
+                  : column.kind === 'direct'
+                    ? decodeDirectly(column, wireValue)
+                    : wireValue;
+            }
+          }
+          for (let i = 0; i < includes.length; i++) {
+            const inc = includes[i];
+            if (inc === undefined) continue;
+            const wireValue =
+              values[blindCast<number, 'valuesDecoder positions use numeric indices'>(inc.cell)];
+            decoded[inc.alias] = decodeIncludeAggregate(inc.alias, wireValue);
+          }
+          return decoded;
+        };
+      }
+    } else {
+      decode = (values) => {
+        checkAborted(rowCtx, 'decode');
+        const cells = blindCast<Cells, 'a list is read at the positions of its values'>(values);
+        return decodeCells(cells, positions, rowCtx.signal, listDecoder);
+      };
+    }
+  }
+
+  if (rowCtx.signal === undefined) {
+    cachedValuesDecoders.set(decodeCtx, { columns, listDecoder, decode });
+  }
+  return decode;
+}
+
+interface CachedValuesDecoder {
+  readonly columns: readonly string[];
+  readonly listDecoder: ListDecoder;
+  readonly decode: RowDecoder<readonly unknown[]>;
+}
+
+const cachedValuesDecoders = new WeakMap<DecodeContext, CachedValuesDecoder>();
+
+function columnsMatch(a: readonly string[], b: readonly string[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
 }
