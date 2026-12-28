@@ -9,8 +9,9 @@ The governing documents say what Prisma ORM should be, how it is built and how i
 - the [vision](../design/00-purpose/vision.md) and the other design docs in [`docs/design/`](../design/README.md)
 - the [Architecture Overview](../Architecture%20Overview.md) and the architecture docs in [`docs/architecture docs/`](../architecture%20docs/), with the [Architecture Decision Records](../architecture%20docs/ADR-INDEX.md) (ADRs)
 - the policies in [`docs/oss/`](./README.md)
+- the [CLI Style Guide](../CLI%20Style%20Guide.md), [Error Handling](../Error%20Handling.md) and [the MongoDB user promise](../reference/mongodb-user-promise.md)
 
-Guides, the reference documentation, READMEs and release notes only describe the product, and the specs and plans in [`projects/`](../../projects/README.md) describe work in progress. A decision that stands only there, or in a comment, isn't enough.
+Other guides, the rest of the reference documentation, READMEs and release notes only describe the product, and the specs and plans in [`projects/`](../../projects/README.md) describe work in progress. A decision that stands only there, or in a comment, isn't enough.
 
 The pull request that adds a feature can also add the decision. One sentence in a document that already exists is enough.
 
