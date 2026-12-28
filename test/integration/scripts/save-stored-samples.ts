@@ -52,13 +52,13 @@ interface Destination {
 
 interface Database {
   readonly url: string;
+  /** Puts what the project needs in the database before its contract changes. */
+  seed(): Promise<void>;
   /** What the commands left in the database, as the text of `database.json`. */
   save(): Promise<string>;
 }
 
 interface MigratedDatabase extends Database {
-  /** Puts one user without a plan in the database. */
-  seed(): Promise<void>;
   /** Fills in the `migration.ts` that `migration plan --backfill User.plan` scaffolds. */
   fillMigration(source: string): string;
 }
@@ -146,6 +146,7 @@ async function saveUpdatedProject(running: Project, database: Database): Promise
   running.useContract('initial');
   await running.prisma('contract', 'emit');
   await running.prisma('db', 'init');
+  await database.seed();
 
   running.useContract('changed');
   await running.prisma('contract', 'emit');
@@ -249,6 +250,7 @@ const savePostgresDbUpdate = (destination: Destination) =>
   onPostgres((url) =>
     saveUpdatedProject(startProject(destination, 'postgres-db-update', url), {
       url,
+      seed: async () => {},
       save: () => recordedByPostgres(url),
     }),
   );
@@ -282,6 +284,7 @@ async function saveMongo(destination: Destination): Promise<void> {
   try {
     const migrated = database('migrated');
     const updated = database('updated');
+    const prisma6 = database('prisma6');
     await allDone([
       saveMigratedProject(startProject(destination, 'mongo', migrated.url), {
         ...migrated,
@@ -303,7 +306,21 @@ async function saveMongo(destination: Destination): Promise<void> {
             ['  placeholder,\n', ''],
           ].reduce((text, [from = '', to = '']) => replaced(text, from, to), source),
       }),
-      saveUpdatedProject(startProject(destination, 'mongo-db-update', updated.url), updated),
+      saveUpdatedProject(startProject(destination, 'mongo-db-update', updated.url), {
+        ...updated,
+        seed: async () => {},
+      }),
+      saveUpdatedProject(startProject(destination, 'mongo-prisma6', prisma6.url), {
+        ...prisma6,
+        seed: async () => {
+          await prisma6.db.collection('notes').insertOne({
+            _id: new BSON.ObjectId('65f000000000000000000001'),
+            title: 'Travel',
+            views: BSON.Long.fromNumber(7),
+            synced_at: new BSON.Timestamp({ t: 1_700_000_000, i: 1 }),
+          });
+        },
+      }),
     ]);
   } finally {
     await client.close();

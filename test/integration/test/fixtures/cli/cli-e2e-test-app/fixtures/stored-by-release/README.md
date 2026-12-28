@@ -1,6 +1,6 @@
 # What each release stores
 
-Each folder here is what one release wrote for four small projects: every file the commands wrote, and in `database.json` the records they left in the database. [Versions and support](../../../../../../../../docs/oss/versioning.md#what-stays-compatible) promises that every later release of the same major reads them. `stored-by-release.test.ts` in `test/integration/test/stored-files/` holds us to it, and `stored-types.test.ts` beside it compiles the saved types and code.
+Each folder here is what one release wrote for the small projects below: every file the commands wrote, and in `database.json` the records they left in the database. [Versions and support](../../../../../../../../docs/oss/versioning.md#what-stays-compatible) promises that every later release of the same major reads them. `stored-by-release.test.ts` in `test/integration/test/stored-files/` holds us to it, and `stored-types.test.ts` beside it compiles the saved types and code.
 
 | Project | How it changes its database |
 | --- | --- |
@@ -8,6 +8,9 @@ Each folder here is what one release wrote for four small projects: every file t
 | `postgres-db-update` | `db init`, then `db update` |
 | `mongo` | Migration files and `db migrate` |
 | `mongo-db-update` | `db init`, then `db update` |
+| `mongo-prisma6` | `db init`, then `db update`, with a Prisma 6 schema that marks fields `@ignore` |
+
+The folder of 8.0.1 has no `mongo-prisma6`, which was added after that release.
 
 **Never edit, format or save again a release's folder.** It would then show what the code writes today, and prove nothing. There are two exceptions:
 
