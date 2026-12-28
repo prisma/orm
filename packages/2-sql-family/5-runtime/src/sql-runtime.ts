@@ -578,19 +578,25 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
   #runtimeRoute: ActivityRoute | undefined;
 
-  readonly [activitySource]: ActivitySource = {
-    startActivity: <K extends ClientActivityKind>(
-      activity: StartActivity<K>,
-    ): Promise<ActivityHandle<K>> => {
-      this.#runtimeRoute ??= this.queryableRoute(this.driver, 'runtime', () => undefined, {
-        transaction: (parent, fn, options) => withTransaction(this, fn, options, parent),
-        runtimeWork: true,
-      });
-      return this.ea_startActivityOnRoute(this.#runtimeRoute, activity, undefined);
+  readonly [activitySource]: ActivitySource = Object.assign(
+    {
+      startActivity: <K extends ClientActivityKind>(
+        activity: StartActivity<K>,
+      ): Promise<ActivityHandle<K>> => {
+        this.#runtimeRoute ??= this.queryableRoute(this.driver, 'runtime', () => undefined, {
+          transaction: (parent, fn, options) => withTransaction(this, fn, options, parent),
+          runtimeWork: true,
+        });
+        return this.ea_startActivityOnRoute(this.#runtimeRoute, activity, undefined);
+      },
+      planContentHash: (plan: HashablePlan): Promise<string> =>
+        this.ea_planContentHashFor(plan, 'runtime', undefined),
     },
-    planContentHash: (plan: HashablePlan): Promise<string> =>
-      this.ea_planContentHashFor(plan, 'runtime', undefined),
-  };
+    {
+      [Symbol.for('@internal/sql-runtime/unobserved-activity-source')]: () =>
+        this.middleware.length === 0,
+    },
+  );
 
   /**
    * Starts a client activity whose statements and transaction run on `route`, beneath `parent` or, without one, beneath `route.parent()`.

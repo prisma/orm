@@ -85,12 +85,24 @@ function activitySourceOf(target: RuntimeScope): ActivitySource {
   return source;
 }
 
+/** Internal marker for a top-level runtime `ActivitySource` with no registered middleware. */
+const UNOBSERVED_ACTIVITY_SOURCE = Symbol.for('@internal/sql-runtime/unobserved-activity-source');
+
 /** An activity source that calls `source()` each time it is used, for an object whose source is created later, such as on the first query. */
 export function lazyActivitySource(source: () => ActivitySource): ActivitySource {
-  return {
-    startActivity: async (activity) => source().startActivity(activity),
-    planContentHash: async (plan) => source().planContentHash(plan),
-  };
+  return Object.assign(
+    {
+      startActivity: async <K extends ClientActivityKind>(activity: StartActivity<K>) =>
+        source().startActivity(activity),
+      planContentHash: async (plan: HashablePlan) => source().planContentHash(plan),
+    },
+    {
+      [UNOBSERVED_ACTIVITY_SOURCE]: () => {
+        const check: unknown = Reflect.get(source(), UNOBSERVED_ACTIVITY_SOURCE);
+        return typeof check === 'function' && check() === true;
+      },
+    },
+  );
 }
 
 /** An activity source that starts activities on whatever queryable `target()` returns when called, for an object that sends its statements to a queryable it looks up each time. */

@@ -1834,7 +1834,10 @@ export class CollectionBase<
     const query = describeCollectionRead<Row>(this.#descriptionOptions());
     return streamOrmCall(
       this.ctx.runtime,
-      this.#readCall('all', annotations, query.hashInput, ormResults.rows),
+      {
+        ...this.#readCall('all', annotations, query.hashInput, ormResults.rows),
+        ...(query.singleStatement === true ? { singleStatementRead: true } : {}),
+      },
       query.rows,
     );
   }
