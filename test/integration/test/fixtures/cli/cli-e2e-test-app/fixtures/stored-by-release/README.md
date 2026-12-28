@@ -9,8 +9,9 @@ Each folder here is what one release wrote for the small projects below: every f
 | `mongo` | Migration files and `db migrate` |
 | `mongo-db-update` | `db init`, then `db update` |
 | `mongo-prisma6` | `db init`, then `db update`, with a Prisma 6 schema that marks fields `@ignore` |
+| `mongo-typescript` | `db init`, then `db update`, with a TypeScript contract that embeds models and stores two models in one collection |
 
-The folder of 8.0.1 has no `mongo-prisma6`, which was added after that release.
+The folder of 8.0.1 has no `mongo-prisma6` and no `mongo-typescript`, which were added after that release.
 
 **Never edit, format or save again a release's folder.** It would then show what the code writes today, and prove nothing. There are two exceptions:
 

@@ -72,8 +72,9 @@ function startProject(destination: Destination, name: string, databaseUrl: strin
   const project = join(destination.dir, name);
   cpSync(join(sources, name), project, {
     recursive: true,
-    filter: (file) => !['initial.prisma', 'changed.prisma'].includes(basename(file)),
+    filter: (file) => !/^(initial|changed)\.(prisma|ts)$/.test(basename(file)),
   });
+  const contractExtension = existsSync(join(sources, name, 'initial.ts')) ? '.ts' : '.prisma';
   const run = (cwd: string, script: string, args: readonly string[]) =>
     execFileAsync(process.execPath, [script, ...args], {
       cwd,
@@ -82,7 +83,10 @@ function startProject(destination: Destination, name: string, databaseUrl: strin
   return {
     project,
     useContract: (file: 'initial' | 'changed') =>
-      copyFileSync(join(sources, name, `${file}.prisma`), join(project, 'contract.prisma')),
+      copyFileSync(
+        join(sources, name, `${file}${contractExtension}`),
+        join(project, `contract${contractExtension}`),
+      ),
     prisma: (...args: readonly string[]) => run(project, destination.cli, args),
     prismaIn: (dir: string, ...args: readonly string[]) =>
       run(join(project, dir), destination.cli, args),
@@ -285,6 +289,7 @@ async function saveMongo(destination: Destination): Promise<void> {
     const migrated = database('migrated');
     const updated = database('updated');
     const prisma6 = database('prisma6');
+    const typescript = database('typescript');
     await allDone([
       saveMigratedProject(startProject(destination, 'mongo', migrated.url), {
         ...migrated,
@@ -318,6 +323,18 @@ async function saveMongo(destination: Destination): Promise<void> {
             title: 'Travel',
             views: BSON.Long.fromNumber(7),
             synced_at: new BSON.Timestamp({ t: 1_700_000_000, i: 1 }),
+          });
+        },
+      }),
+      saveUpdatedProject(startProject(destination, 'mongo-typescript', typescript.url), {
+        ...typescript,
+        seed: async () => {
+          await typescript.db.collection('contents').insertOne({
+            _id: new BSON.ObjectId('65f000000000000000000001'),
+            kind: 'post',
+            title: 'Travel',
+            written_by: { name: 'Ada' },
+            comments: [{ text: 'Rome' }],
           });
         },
       }),
