@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "bd94f895ffed5dd2",
+    "fingerprint": "07abb53740057700",
     "reason": "New feature: pg/bool@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
   },
   {
@@ -14,7 +14,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "bd94f895ffed5dd2",
+    "fingerprint": "07abb53740057700",
     "reason": "New feature: pg/bool@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
   }
 ]
