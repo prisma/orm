@@ -440,7 +440,7 @@ it('leaves error absent when the connection is released before the deadline', as
   await connection.transaction({ timeout: 10 });
   await connection.release();
 
-  expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed' }]);
+  expect(ended).toStrictEqual([{ kind: 'transaction', outcome: 'failed' }]);
   expect(vi.getTimerCount()).toBe(0);
   await runtime.close();
 });
