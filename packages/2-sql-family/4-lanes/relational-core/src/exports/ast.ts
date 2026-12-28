@@ -16,6 +16,7 @@ export type {
 export * from '../ast/ddl-default';
 export * from '../ast/ddl-types';
 export type {
+  BufferedQueryRows,
   PreparedStatementHandle,
   SqlConnection,
   SqlDriver,

@@ -101,8 +101,20 @@ export interface SqlTransaction extends SqlQueryable {
   savepoint(name: string): Promise<SqlTransaction>;
 }
 
+export type BufferedQueryRows =
+  | {
+      readonly kind: 'records';
+      readonly rows: ReadonlyArray<Record<string, unknown>>;
+    }
+  | {
+      readonly kind: 'values';
+      readonly columns: readonly string[];
+      readonly rows: ReadonlyArray<readonly unknown[]>;
+    };
+
 export interface SqlQueryable {
   query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>;
+  queryRows?(request: SqlExecuteRequest): Promise<BufferedQueryRows>;
   execute(request: SqlExecuteRequest): Promise<SqlStatementStats>;
   explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>;
 }

@@ -4,10 +4,12 @@ import type {
   RuntimeDriverInstance,
 } from '@internal/framework-components/execution';
 import type {
+  BufferedQueryRows,
   SqlConnection,
   SqlDriver,
   SqlExecuteRequest,
   SqlExplainResult,
+  SqlQueryable,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
@@ -140,6 +142,9 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
         }
       },
     };
+    if (connection.queryRows) {
+      wrapped.queryRows = connection.queryRows.bind(connection);
+    }
     if (connection.explain) {
       wrapped.explain = connection.explain.bind(connection);
     }
@@ -158,6 +163,21 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
     return delegate === null
       ? unboundQuery<Row>(() => this.#notConnectedError())
       : delegate.query<Row>(request);
+  }
+
+  readonly #queryRowsFn = (request: SqlExecuteRequest): Promise<BufferedQueryRows> => {
+    const delegate = this.#delegate;
+    if (delegate === null || delegate.queryRows === undefined) {
+      return Promise.reject(this.#notConnectedError());
+    }
+    return delegate.queryRows(request);
+  };
+
+  get queryRows(): SqlQueryable['queryRows'] {
+    if (this.#cursorOpts?.disabled !== true) {
+      return undefined;
+    }
+    return this.#queryRowsFn;
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {

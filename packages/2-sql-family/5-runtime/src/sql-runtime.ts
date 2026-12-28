@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import {
+  type ActivityChild,
   type ActivityContextFields,
   type ActivityParent,
   AsyncIterableResult,
@@ -28,6 +29,7 @@ import { SqlConnectionError } from '@internal/sql-errors';
 import type {
   Adapter,
   AnyQueryAst,
+  BufferedQueryRows,
   Codec,
   ContractCodecRegistry,
   ContractSignatureReadResult,
@@ -36,6 +38,7 @@ import type {
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
+  SqlExecuteRequest,
   SqlQueryable,
   SqlStatementStats,
   SqlTransaction,
@@ -72,6 +75,7 @@ import {
   planContentHashOn,
   startActivityOn,
 } from './activity-handle';
+import { BufferedRowsResult } from './buffered-rows-result';
 import {
   awaitRowValues,
   buildDecodeContext,
@@ -79,6 +83,7 @@ import {
   type ListDecoder,
   recordDecoder,
   sqlNativeArrayListDecoder,
+  valuesDecoder,
 } from './codecs/decoding';
 import {
   deriveParamMetadata,
@@ -342,6 +347,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   // Decided once when the runtime is created: a transaction keeps its finished statements to finalize them only when some middleware implements activityFinalized.
   readonly #holdFinishedChildren: boolean;
   readonly #hasBeforeEncode: boolean;
+  readonly #hasMiddleware: boolean;
   // Each transaction and savepoint this runtime began, keyed by its driver transaction, and each open transaction keyed by its connection until its commit() or rollback() is called. A statement sent on any of them is the transaction's child. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
   readonly #startingTransactions = new WeakSet<SqlConnection>();
@@ -421,6 +427,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
     this.#hasBeforeEncode = this.middleware.some((mw) => mw.beforeEncode !== undefined);
+    this.#hasMiddleware = this.middleware.length > 0;
 
     this.contract = context.contract;
     this.adapter = adapter;
@@ -877,8 +884,16 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         if (ending !== undefined) await ending;
       }
     };
+    const connectionQueryRows = connection.queryRows;
     const held: SqlConnection = {
       query: (request) => this.trackRows(connection.query(request)),
+      ...ifDefined(
+        'queryRows',
+        connectionQueryRows !== undefined
+          ? (request: SqlExecuteRequest) =>
+              this.#inFlight.track(() => connectionQueryRows.call(connection, request))
+          : undefined,
+      ),
       execute: (request) => this.#inFlight.track(() => connection.execute(request)),
       beginTransaction: (options) => connection.beginTransaction(options),
       ...ifDefined('explain', connection.explain?.bind(connection)),
@@ -1094,6 +1109,95 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return this.encodeDraftParams(draftWithMutations, codecCtx);
   }
 
+  private async decodeBufferedRows<Row>(
+    buffered: BufferedQueryRows,
+    decodeCtx: DecodeContext,
+    codecCtx: SqlCodecCallContext,
+  ): Promise<Row[]> {
+    const rawRows = buffered.rows;
+    const len = rawRows.length;
+    if (len === 0) {
+      checkAborted(codecCtx, 'stream');
+      return [];
+    }
+    const out = new Array<Row>(len);
+    if (buffered.kind === 'values') {
+      const decodeRow = valuesDecoder(buffered.columns, decodeCtx, codecCtx, this.getListDecoder());
+      let i = 0;
+      for (const row of buffered.rows) {
+        checkAborted(codecCtx, 'stream');
+        const decoded = decodeRow(row);
+        const decodedRow = isThenable(decoded) ? await decoded : decoded;
+        out[i++] = blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
+      }
+      return out;
+    }
+    const decodeRow = recordDecoder(decodeCtx, codecCtx, this.getListDecoder());
+    let i = 0;
+    for (const row of buffered.rows) {
+      checkAborted(codecCtx, 'stream');
+      const decoded = decodeRow(row);
+      const decodedRow = isThenable(decoded) ? await decoded : decoded;
+      out[i++] = blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
+    }
+    return out;
+  }
+
+  private async readPlanRowsBuffered<Row>(
+    plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
+    queryable: SqlQueryable,
+    queryRows: (request: SqlExecuteRequest) => Promise<BufferedQueryRows>,
+    options: ActivityExecuteOptions | undefined,
+  ): Promise<Row[]> {
+    const endOperation = this.beginOperation(queryable, options);
+    const transaction = this.#transactions.get(queryable);
+    const parent = this.parentOf(transaction, options);
+    const slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
+    const signal = options?.signal;
+    const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
+    let succeeded = false;
+    try {
+      checkAborted(codecCtx, 'stream');
+      let exec: SqlExecutionPlan;
+      if (isExecutionPlan(plan)) {
+        const encoded = await encodeParams(plan, codecCtx, this.contractCodecs);
+        exec = Object.freeze({ ...plan, params: encoded });
+      } else {
+        const draft = this.lowerToDraft(plan);
+        exec = await this.encodeDraftParams(draft, codecCtx);
+      }
+
+      transaction?.assertOpen();
+      await this.setupDriverExecution(exec);
+
+      const startedAt = Date.now();
+      let telemetryOutcome: TelemetryOutcome = 'runtime-error';
+      try {
+        transaction?.assertOpen();
+        const buffered = await queryRows.call(queryable, { sql: exec.sql, params: exec.params });
+        endOperation();
+        const rows = await this.decodeBufferedRows<Row>(
+          buffered,
+          buildDecodeContext(exec.ast, this.contractCodecs),
+          codecCtx,
+        );
+        telemetryOutcome = 'success';
+        succeeded = true;
+        return rows;
+      } finally {
+        this.recordTelemetry(exec, telemetryOutcome, Date.now() - startedAt);
+      }
+    } catch (error) {
+      slot?.statementFailed();
+      throw error;
+    } finally {
+      endOperation();
+      if (slot !== undefined) {
+        await slot.ended({ outcome: succeeded ? 'committed' : 'unknown' });
+      }
+    }
+  }
+
   /** Query rows against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
   protected ea_queryAgainstQueryable<Row>(
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -1103,8 +1207,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.ensureCodecRegistryValidated();
 
     const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
+    const createGenerator = async function* (): AsyncGenerator<Row, void, unknown> {
+      const { codecCtx, contextFields } = self.createQueryContexts(options);
       const endOperation = self.beginOperation(queryable, options);
       const transaction = self.#transactions.get(queryable);
       try {
@@ -1134,7 +1238,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       }
     };
 
-    return new AsyncIterableResult(generator());
+    const queryRows = !this.#hasMiddleware ? queryable.queryRows : undefined;
+    const readAll =
+      queryRows !== undefined
+        ? () => this.readPlanRowsBuffered<Row>(plan, queryable, queryRows, options)
+        : undefined;
+
+    return new BufferedRowsResult(createGenerator, readAll);
   }
 
   /** Execute statistics against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
@@ -1273,6 +1383,70 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     >(prepared);
   }
 
+  private async readPreparedRowsBuffered<P, Row>(
+    ps: PreparedStatementImpl<P, Row>,
+    userParams: unknown,
+    queryable: SqlQueryable,
+    queryRows: (request: SqlExecuteRequest) => Promise<BufferedQueryRows>,
+    options: ActivityExecuteOptions | undefined,
+  ): Promise<Row[]> {
+    const endOperation = this.beginOperation(queryable, options);
+    const transaction = this.#transactions.get(queryable);
+    const parent = this.parentOf(transaction, options);
+    const slot = parent?.adopt(NOOP_ACTIVITY_CHILD);
+    const signal = options?.signal;
+    const codecCtx: SqlCodecCallContext = signal === undefined ? {} : { signal };
+    let succeeded = false;
+    try {
+      checkAborted(codecCtx, 'stream');
+      const valuesToEncode = resolvePreparedSlotValues(ps, userParams);
+      const encodedMaybe = encodeParamsMaybeAsync(
+        valuesToEncode,
+        ps.paramMetadata,
+        codecCtx,
+        this.contractCodecs,
+        this.preparedParamCodecsFor(ps),
+      );
+      const encodedParams = isThenable(encodedMaybe) ? await encodedMaybe : encodedMaybe;
+      const exec: SqlExecutionPlan = {
+        sql: ps.sql,
+        params: encodedParams,
+        ast: ps.ast,
+        meta: ps.meta,
+      };
+      const request: PreparedExecuteRequest = {
+        sql: ps.sql,
+        params: encodedParams,
+        preparedStatementHandle: this.preparedHandleFor(ps),
+      };
+
+      transaction?.assertOpen();
+      await this.setupDriverExecution(exec);
+
+      const startedAt = Date.now();
+      let telemetryOutcome: TelemetryOutcome = 'runtime-error';
+      try {
+        transaction?.assertOpen();
+        const buffered = await queryRows.call(queryable, request);
+        endOperation();
+        const rows = await this.decodeBufferedRows<Row>(buffered, ps.decodeContext, codecCtx);
+        telemetryOutcome = 'success';
+        succeeded = true;
+        return rows;
+      } finally {
+        this.recordTelemetry(exec, telemetryOutcome, Date.now() - startedAt);
+      }
+    } catch (error) {
+      slot?.statementFailed();
+      throw error;
+    } finally {
+      endOperation();
+      if (slot !== undefined) {
+        await slot.ended({ outcome: succeeded ? 'committed' : 'unknown' });
+      }
+    }
+  }
+
   /** Query prepared rows against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
   protected ea_runPreparedQueryAgainstQueryable<P, Row>(
     ps: PreparedStatementImpl<P, Row>,
@@ -1283,9 +1457,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.ensureCodecRegistryValidated();
 
     const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
-
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
+    const createGenerator = async function* (): AsyncGenerator<Row, void, unknown> {
+      const { codecCtx, contextFields } = self.createQueryContexts(options);
       const endOperation = self.beginOperation(queryable, options);
       const transaction = self.#transactions.get(queryable);
       try {
@@ -1312,7 +1485,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       }
     };
 
-    return new AsyncIterableResult(generator());
+    const queryRows = !this.#hasMiddleware ? queryable.queryRows : undefined;
+    const readAll =
+      queryRows !== undefined
+        ? () => this.readPreparedRowsBuffered<P, Row>(ps, userParams, queryable, queryRows, options)
+        : undefined;
+
+    return new BufferedRowsResult(createGenerator, readAll);
   }
 
   private preparedHandleFor(ps: object): PreparedStatementHandle {
@@ -1807,11 +1986,21 @@ function describeSignatureReadError(error: unknown): {
   return { message: error instanceof Error ? error.message : String(error) };
 }
 
+const NOOP_ACTIVITY_CHILD: ActivityChild = {
+  finalize: () => Promise.resolve(),
+};
+
 function rowsBeneath<Row>(
   run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>,
-  rows: () => AsyncIterable<Row>,
+  rows: () => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(new RowsBeneath(run, rows));
+  return new BufferedRowsResult(
+    () => new RowsBeneath(run, rows),
+    async () => {
+      run.assertAcceptsChildren();
+      return rows().toArray();
+    },
+  );
 }
 
 /** The rows of a statement started beneath `run`, checked against `run` on the first `next()`. It forwards to the statement's own iterator rather than adding an async generator, so each row costs no extra turn. */

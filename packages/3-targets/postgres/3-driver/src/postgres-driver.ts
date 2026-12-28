@@ -1,6 +1,7 @@
 import type { SessionSettings } from '@internal/framework-components/components';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import type {
+  BufferedQueryRows,
   PreparedStatementHandle,
   SqlConnection,
   SqlDriver,
@@ -227,9 +228,39 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   abstract releaseClient(client: C): Promise<void>;
 
   protected readonly options: ConnectionOptions;
+  readonly queryRows?: (request: SqlExecuteRequest) => Promise<BufferedQueryRows>;
 
   constructor(options: ConnectionOptions) {
     this.options = options;
+    if (options.cursorDisabled) {
+      this.queryRows = (request) => this.dispatchQueryRows(request);
+    }
+  }
+
+  protected async dispatchQueryRows(request: SqlExecuteRequest): Promise<BufferedQueryRows> {
+    const preparedStatementHandle = request.preparedStatementHandle;
+    if (preparedStatementHandle === undefined || !this.options.preparedStatementsEnabled) {
+      return await this.runQueryRows(request);
+    }
+    const name = this.preparedStatementName(preparedStatementHandle);
+    return await this.withStaleHandleRetry(preparedStatementHandle, name, (stmtName) =>
+      this.runQueryRows(request, stmtName),
+    );
+  }
+
+  protected async runQueryRows(
+    request: SqlExecuteRequest,
+    name?: string,
+  ): Promise<BufferedQueryRows> {
+    const client = await this.acquireClient();
+    try {
+      const rows = await this.executeBuffered(client, request.sql, request.params, name);
+      return { kind: 'records', rows };
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
+    }
   }
 
   // runQuery and runExecute normalize every error from the client, and acquireClient throws only
