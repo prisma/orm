@@ -23,7 +23,7 @@ Ask the user which databases the project has, and run this for each:
 prisma db verify --schema-only --db <url>
 ```
 
-Without `--schema-only`, a database that has migrations pending stops at its contract signature, and its schema isn't looked at. That is the database at which the next deploy would stop. The output also lists what the pending migrations will change; look only for validators.
+Without `--schema-only`, a database that has migrations pending stops at its contract signature, and its schema isn't looked at. That is the database at which the next deploy would stop. `prisma db migrate --dry-run` doesn't look at validators, so it can exit `0` there and doesn't announce the stop. The output of `prisma db verify` also lists what the pending migrations will change; look only for validators.
 
 `users/validator:$expr` names a collection and a condition. An extra `users/validator` is a validator on a collection for which the contract has none. A collection that is in no contract is listed only by its name, without its validator, so when one of the project's migrations sets a validator there, look at it with `prisma db schema`, as below. If there is neither, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
 

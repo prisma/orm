@@ -72,11 +72,11 @@ MongoDB has a small set of server-side objects that migrations manage. Each one 
 | ------------------------------ | ----------------------------------- | --------------------------------------------- |
 | `MongoSchemaCollection`        | A collection                        | `users`                                       |
 | `MongoSchemaIndex`             | An index on a collection            | `{ email: 1 }`, unique                        |
-| `MongoSchemaValidator`         | A `$jsonSchema` validator           | `{ bsonType: 'object', required: ['email'] }` |
+| `MongoSchemaValidator`         | A collection's validator            | `{ bsonType: 'object', required: ['email'] }` |
 | `MongoSchemaCollectionOptions` | Capped, timeseries, collation, etc. | `{ capped: true, size: 1048576 }`             |
 
 
-All four node types are implemented. `MongoSchemaValidator` holds `$jsonSchema`, `validationLevel`, and `validationAction`. `MongoSchemaCollectionOptions` holds capped, timeseries, collation, clusteredIndex, and changeStreamPreAndPostImages.
+All four node types are implemented. `MongoSchemaValidator` holds the `$jsonSchema`, which is empty when the validator has none, the conditions beside it (`otherConditions`), `validationLevel`, and `validationAction`. `MongoSchemaCollectionOptions` holds capped, timeseries, collation, clusteredIndex, and changeStreamPreAndPostImages.
 
 ## Decision
 

@@ -23,13 +23,20 @@ The dry run reads production's contract signature: the contract it is at, and th
 - `--permit-policy-change`, consent to writing the ref's declared policies to the database;
 - `--advance-ref` and `--no-advance-ref`, the ref the run would move afterwards, which the dry run reports and does not move.
 
-It reads the database it previews, starts where that database is, takes into account the data changes it has had, and refuses, with the error code the run would give, what the run refuses before it runs any operation, but for one check named below. It writes nothing and takes none of the locks the run takes, and it reads only Prisma's own tables (on PostgreSQL, the schema `prisma`), so CI can run it with a role that may read those tables and nothing else: no application data, and no write.
+It reads the database it previews, starts where that database is, takes into account the data changes it has had, and refuses, with the error code the run would give, what the run refuses before it runs any operation, except for checks that only the target's runner makes, described below. It writes nothing and takes none of the locks the run takes, and it reads only Prisma's own tables (on PostgreSQL, the schema `prisma`), so CI can run it with a role that may read those tables and nothing else: no application data, and no write.
 
-Its outcome differs from the run's in one case. Prisma keeps signatures and its ledger in tables of its own; on a database where a Prisma 8 release candidate left those tables in its old place, the run moves them before it plans, and the dry run, which writes nothing, refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. The first command on the new release that changes the database, such as the deploy, moves them, and previews work again.
+In one case it refuses where the run goes on. Prisma keeps signatures and its ledger in tables of its own; on a database where a Prisma 8 release candidate left those tables in its old place, the run moves them before it plans, and the dry run, which writes nothing, refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. The first command on the new release that changes the database, such as the deploy, moves them, and previews work again.
 
-A dry run that passes does not promise that the deploy succeeds. The run finds some failures only while it runs: an operation's precheck or postcheck that finds the data not as the operation expects, an error the database returns, and a change another command makes to the database between the preview and the deploy. And the dry run does not make one check the run makes before it runs any operation: each SQL target's runner reads the server's version and refuses, with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`, a server that lacks a capability the destination contract requires. That check is part of each target's runner, and making it without running would take a new interface on every target.
+A dry run that passes does not promise that the deploy succeeds. The run finds some failures only while it runs: an operation's precheck or postcheck that finds the data not as the operation expects, an error the database returns, and a change another command makes to the database between the preview and the deploy.
 
-So the dry run takes no `--from`. `db migrate` always starts where the database is and has no `--from`, so a preview with one describes a run that can never happen.
+The dry run also leaves out the checks that only the target's runner makes before the first operation. Most of them look at the server, or at the application's own tables and collections. Two examples:
+
+- **The server is older than Prisma supports, or lacks a capability the contract requires.** Where a target checks this, its runner reads the server's version and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`.
+- **A migration would remove a condition beside the `$jsonSchema` of a MongoDB validator, such as one somebody added by hand.** MongoDB's runner reads the validators and refuses with `MIGRATION.PRECHECK_FAILED` ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#a-validator-change-is-about-the-whole-validator)). Before the deploy, `prisma db schema` shows such a condition, and `prisma db verify --schema-only` reports it when run from the checkout that is deployed. Both need a role that may read more than the dry run's.
+
+So a dry run can exit `0` where the deploy then refuses. That is safe, because the deploy refuses before it runs any migration of the application or an extension; at most it has brought Prisma's own tables up to date. Each of these checks is part of its target's runner, and making them without running would take a new interface on every target. Some would also need a role that may read more, such as the indexes of the application's collections.
+
+The dry run takes no `--from`, because `db migrate` always starts where the database is and has none: a preview with one describes a run that can never happen.
 
 **A status reads the database it reports on.** `migration status` answers where a database stands against a target, so it also starts where that database is, and takes no `--from` either. A status of a database that is not read would describe no database.
 
@@ -51,7 +58,7 @@ Only the database knows which contract it is at and which data changes it has ha
 ## Consequences
 
 - A pull request check that previews a deploy holds a credential to production. Keep its role to reading Prisma's own tables, and run the preview only where the pull request's code is trusted, not on pull requests from forks: code in the pull request runs in the same job and can use the credential.
-- A pull request check without access to production has no preview. The deploy itself is the check: anything the dry run would refuse, apart from the release-candidate case above, the deploy refuses before it applies any migration. It runs after the merge, so such a failure is found on main and fixed there.
+- A pull request check without access to production has no preview. The deploy itself is the check: anything the dry run would refuse, apart from the release-candidate case above, the deploy refuses before it applies any migration, and so it does for the checks the dry run leaves out. It runs after the merge, so such a failure is found on main and fixed there.
 - Revisit if a way appears to know, without the database, which contract a database is at and which data changes it has had.
 
 ## Alternatives considered
