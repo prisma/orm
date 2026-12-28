@@ -33,7 +33,7 @@ Some errors have their advice as text in `fix`. Where you meet the error decides
 
 Where an entry below speaks of the fix text, it means the advice of the error, whether it is in `nextActions` or in `fix`. An error's own advice comes before what its entry says in general; when it has none, read the entry.
 
-This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
+This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says. The one exception is `fix`, which [later 8.x releases remove](../oss/versioning.md#what-stays-compatible).
 
 Exit codes (CLI): an expected structured failure exits `2`, a user abort exits `3`, and `1` is reserved for internal errors (bugs). Codes on this page exit `2` unless the entry says otherwise.
 

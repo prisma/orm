@@ -37,3 +37,5 @@ Take the command and the address as well as the label, because the label alone c
 If you show or store `fix` without `why`, add `why`: a sentence of `fix` that named a cause is now at the end of it.
 
 A test that asserts `fix` asserts `nextActions` instead, for example `expect(error).toMatchObject({ code: 'CONTRACT.TARGET_MISMATCH', nextActions: [{ kind: 'user-choice', label: 'Align contract target and config target' }] })`. To tell whether an error still has `fix`, run the test: when it fails, copy the next actions from the failure; when it passes, leave it.
+
+A later 8.x release removes `fix` from the type, too. From then on, return `undefined` in the example where it returns `error.fix`. In what is Generally Available, `fix` is the only field of an error that a release of Prisma 8 removes; [What stays compatible](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#what-stays-compatible) says why.
