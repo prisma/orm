@@ -137,6 +137,6 @@ Every triaged PR ends in exactly one of:
 | **Blocked on contributor** | Wants DCO sign-off, a rebase, a fix for failing CI, or an answer. Say precisely what, in one comment. |
 | **Blocked on us** | Wants a direction call, a maintainer review, or CI approval. Name who decides. |
 | **Approve CI and review** | Safe to run, in scope, worth a maintainer's reading time. |
-| **Merge candidate** | Reviewed, verified, green, and directionally fine. For a feature, a governing document contains the decision, or this pull request adds it and a maintainer has said that they want the feature. |
+| **Merge candidate** | Reviewed, verified, green, and directionally fine. For a Prisma 8 feature, a governing document contains the decision, or this pull request adds it and a maintainer has said that they want the feature. |
 
 Give the reason and the evidence for it — a file and line, an issue number, an ADR — not just the label. A verdict a contributor cannot act on is not a verdict.
