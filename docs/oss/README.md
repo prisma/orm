@@ -11,6 +11,7 @@ These pages are written for maintainers and curious contributors who want to und
 | A would-be contributor | [`CONTRIBUTING.md`](../../CONTRIBUTING.md) |
 | Reporting a vulnerability | [`SECURITY.md`](../../SECURITY.md) |
 | A current or prospective maintainer | [Governance](./governance.md) |
+| Proposing or adding a new feature | [New features](./new-features.md) |
 | Triaging incoming contributor PRs | [PR triage](./pr-triage.md) |
 | Curious about supply-chain hygiene | [Supply chain](./supply-chain.md) |
 | Wondering how PR CI is structured for cost | [PR CI pipeline](./ci-pipeline.md) |
@@ -21,6 +22,7 @@ These pages are written for maintainers and curious contributors who want to und
 ## Pages in this directory
 
 - [`governance.md`](./governance.md) — Maintainer team, decision-making model, DCO basis, ADR pointer.
+- [`new-features.md`](./new-features.md) — Which changes need a decision in the governing documents, which need none, and which documents these are.
 - [`supply-chain.md`](./supply-chain.md) — License declarations, NOTICE audit, npm provenance, Dependabot soak window.
 - [`ci-pipeline.md`](./ci-pipeline.md) — How PR CI builds once, caches deterministic tasks, and skips heavy work on inert diffs.
 - [`pr-triage.md`](./pr-triage.md) — Criteria for triaging external contributor PRs: fork-CI safety, version-line scope, direction fit, staleness, and the verdict vocabulary.

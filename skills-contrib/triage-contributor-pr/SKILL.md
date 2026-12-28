@@ -206,6 +206,8 @@ grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects
 
 Check whether the addition completes a symmetry we already ship — look for the sibling operations in the same surface — before treating it as a new concept.
 
+A feature is a **Merge candidate** only when a governing document contains the decision to have it, or the PR adds it. See [the policy on new features](../../docs/oss/new-features.md). If neither is so, say which text is missing.
+
 ### 9. Staleness
 
 Compute from the last time the ball was in the contributor's court, not from `updatedAt`. A PR awaiting our CI approval or our direction call is waiting on us and is never stale.

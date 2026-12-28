@@ -17,6 +17,8 @@ For typo fixes, doc nits, small bug fixes, and obvious improvements: **just open
 
 For anything substantive — a new feature, a refactor, a new operation, a new adapter, or anything you are not confident a maintainer would automatically agree with — **please open an issue first** so we can give you direction-fit feedback before you invest implementation time. Maintainers will respond within 5 business days. This saves both sides effort: a half-day issue conversation can prevent a one-week PR rewrite.
 
+A new feature in Prisma 8 merges only once the project's governing documents contain the decision to have it. A maintainer makes that decision, and the text can be part of your PR. [Our policy on new features](./docs/oss/new-features.md) says what counts as a feature, and which changes need no decision.
+
 If your change is substantial, expect that landing it may require coordination on follow-up work (docs, examples, related packages). Maintainers will tell you if that's the case when you open the issue.
 
 ## Prerequisites
