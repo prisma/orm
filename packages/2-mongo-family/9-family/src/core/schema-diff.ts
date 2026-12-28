@@ -135,7 +135,7 @@ function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchEx
   }
   const accept =
     controlPolicy === 'tolerated'
-      ? ". With controlPolicy: 'external', db verify --strict accepts it"
+      ? ". With controlPolicy: 'external', db verify --strict accepts it, but Prisma then plans neither the collection nor its indexes for a new database, so you create by hand what the earlier migrations do not"
       : '';
   return {
     cause: 'differs',

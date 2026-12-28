@@ -240,7 +240,10 @@ describe('diffMongoSchemas', () => {
 
     it.each([
       ['managed', 'db update removes it'],
-      ['tolerated', "With controlPolicy: 'external', db verify --strict accepts it"],
+      [
+        'tolerated',
+        "With controlPolicy: 'external', db verify --strict accepts it, but Prisma then plans neither the collection nor its indexes for a new database, so you create by hand what the earlier migrations do not",
+      ],
       ['observed', 'the control policy of the collection is observed'],
     ] as const)(
       'explains a validator the contract does not have on a %s collection',

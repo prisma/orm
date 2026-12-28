@@ -91,6 +91,8 @@ The four values sit on a spectrum of framework ownership:
 
 `managed` is the framework's home ground: it owns the object end to end. Under `external` and `observed` it never creates, alters or drops the object, which is what referencing someone else's schema requires. They differ in what a difference means. Choose `external` when the application cannot work with a different object and its author can get the object or the declaration corrected, such as a table that another team in the same company migrates. Choose `observed` when the object's owner may change it and the application's author can do nothing about it: the verifier warns about differences and fails on none. `tolerated` creates an object once and then leaves it alone, which is useful for objects the framework introduces but does not keep in lockstep.
 
+An application may also set `external` on an object of its own, to keep something in the database that the contract cannot hold, such as a condition that somebody added by hand to the validator of a MongoDB collection. The verifier accepts such an addition and still requires everything the contract declares. The policy covers the whole object and not only that condition, so the application's team takes over every later change to the object, in every database. In a new database, the team also adds what the migrations from before the switch to `external` do not create. An error or guide that suggests this use must say what the team has to do.
+
 A later 8.x release may add a value, so the type is an open set: `NonExhaustive<…>` accepts the four values and any other string, as [ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md) asks of a set users both write and read.
 
 ```ts
