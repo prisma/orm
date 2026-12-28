@@ -1,6 +1,8 @@
 import type { Connection } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
+import postgresDriverDescriptor from '../src/exports/runtime';
 import { FastPreparedQuery, prepareFastBindValues } from '../src/fast-prepared-query';
+import { memPgPool } from './pg-mem-pool';
 
 function createMockConnection() {
   const calls: string[] = [];
@@ -98,6 +100,62 @@ describe('FastPreparedQuery', () => {
     const q2 = new FastPreparedQuery('pn_1', 'SELECT 1', [], () => {});
     q2.submit(conn as unknown as Connection);
     expect(calls).toEqual(['bind:pn_1', 'describe', 'execute', 'sync']);
+  });
+
+  it('invokes wrapped query.callback for query_timeout timer cleanup and clears submittedNamedStatements on Parse error', () => {
+    const { conn, calls } = createMockConnection();
+    let timerCleared = false;
+    const q1 = new FastPreparedQuery('pn_parse_err', 'SELECT bad', [], () => {});
+    const originalCb = q1.callback;
+    q1.callback = (err, res) => {
+      timerCleared = true;
+      originalCb?.(err, res);
+    };
+    q1.submit(conn as unknown as Connection);
+    expect(conn.submittedNamedStatements['pn_parse_err']).toBe('SELECT bad');
+
+    q1.handleError(new Error('syntax error'), conn as unknown as Connection);
+    expect(timerCleared).toBe(true);
+    expect(conn.submittedNamedStatements['pn_parse_err']).toBeUndefined();
+
+    calls.length = 0;
+    const q2 = new FastPreparedQuery('pn_parse_err', 'SELECT bad', [], () => {});
+    q2.submit(conn as unknown as Connection);
+    expect(calls).toEqual([
+      'parse:pn_parse_err',
+      'bind:pn_parse_err',
+      'describe',
+      'execute',
+      'sync',
+    ]);
+  });
+});
+
+describe('postgres driver queryRows fallback and cursor gating', () => {
+  it('gates queryRows on cursor.disabled and falls back to record mode on promise-only pg-mem pools', async () => {
+    const cursorEnabled = postgresDriverDescriptor.create();
+    expect(cursorEnabled.queryRows).toBeUndefined();
+
+    const pool = memPgPool();
+    const driver = postgresDriverDescriptor.create({ cursor: { disabled: true } });
+    expect(driver.queryRows).toBeDefined();
+    await driver.connect({ kind: 'pgPool', pool, ownedByDriver: true });
+    try {
+      let handleValue: unknown;
+      const buffered = await driver.queryRows?.({
+        sql: 'SELECT 1 AS id',
+        params: [],
+        preparedStatementHandle: {
+          get: () => handleValue,
+          set: (next: unknown) => {
+            handleValue = next;
+          },
+        },
+      });
+      expect(buffered).toEqual({ kind: 'records', rows: [{ id: 1 }] });
+    } finally {
+      await driver.close();
+    }
   });
 });
 

@@ -254,25 +254,28 @@ type DecodedRow = Record<string, unknown>;
 /** Where a column's value is in a row: under its alias in a record, at its position in a list of values. */
 type Cells = Readonly<Record<string | number, unknown>>;
 
-interface ColumnBase {
+interface ColumnBase<TCell extends string | number = string | number> {
   readonly alias: string;
-  readonly cell: string | number;
+  readonly cell: TCell;
 }
 
-interface CodecColumn<C extends Codec> extends ColumnBase {
+interface CodecColumn<C extends Codec, TCell extends string | number = string | number>
+  extends ColumnBase<TCell> {
   readonly codec: C;
   readonly ref: ColumnRef | undefined;
   readonly ctx: SqlCodecCallContext;
 }
 
-type Column =
-  | (ColumnBase & { readonly kind: 'unchanged' })
-  | (ColumnBase & { readonly kind: 'include' })
-  | (CodecColumn<SyncCodecImpl> & { readonly kind: 'direct' })
-  | WaitingColumn;
+type Column<TCell extends string | number = string | number> =
+  | (ColumnBase<TCell> & { readonly kind: 'unchanged' })
+  | (ColumnBase<TCell> & { readonly kind: 'include' })
+  | (CodecColumn<SyncCodecImpl, TCell> & { readonly kind: 'direct' })
+  | WaitingColumn<TCell>;
 
 /** A list always waits, because the `ListDecoder` that takes it apart awaits each element. */
-type WaitingColumn = CodecColumn<Codec> & { readonly kind: 'waits' | 'list' };
+type WaitingColumn<TCell extends string | number = string | number> = CodecColumn<Codec, TCell> & {
+  readonly kind: 'waits' | 'list';
+};
 
 /** Reads one row, without a promise unless a column has to wait. */
 export type RowDecoder<Source> = (row: Source) => DecodedRow | Promise<DecodedRow>;
@@ -280,12 +283,12 @@ export type RowDecoder<Source> = (row: Source) => DecodedRow | Promise<DecodedRo
 /**
  * How one column is read. The codec's call context names the column when the cell comes from a single one, as `wrapDecodeFailure` does; aggregates and computed projections get `noColumnCtx`.
  */
-function describeColumn(
+function describeColumn<TCell extends string | number>(
   alias: string,
-  cell: string | number,
+  cell: TCell,
   decodeCtx: DecodeContext,
   noColumnCtx: SqlCodecCallContext,
-): Column {
+): Column<TCell> {
   if (decodeCtx.includeAliases.has(alias)) return { kind: 'include', alias, cell };
 
   const codec = decodeCtx.codecs.get(alias);
@@ -301,12 +304,12 @@ function describeColumn(
     : { kind: 'waits', alias, cell, codec, ref, ctx };
 }
 
-function describeColumns(
+function describeColumns<TCell extends string | number>(
   aliases: readonly string[],
-  cellOf: (alias: string) => string | number,
+  cellOf: (alias: string) => TCell,
   decodeCtx: DecodeContext,
   rowCtx: SqlCodecCallContext,
-): readonly Column[] {
+): readonly Column<TCell>[] {
   const { signal } = rowCtx;
   const noColumnCtx = signal === undefined ? {} : { signal };
   return aliases.map((alias) => describeColumn(alias, cellOf(alias), decodeCtx, noColumnCtx));
@@ -538,8 +541,7 @@ export function valuesDecoder(
           for (let i = 0; i < positions.length; i++) {
             const column = positions[i];
             if (column === undefined) continue;
-            const wireValue =
-              values[blindCast<number, 'valuesDecoder positions use numeric indices'>(column.cell)];
+            const wireValue = values[column.cell];
             decoded[column.alias] =
               wireValue === null || column.kind === 'unchanged'
                 ? wireValue
@@ -550,7 +552,7 @@ export function valuesDecoder(
           return decoded;
         };
       } else {
-        const includes: ColumnBase[] = [];
+        const includes: ColumnBase<number>[] = [];
         for (const column of positions) {
           if (column.kind === 'include') includes.push(column);
         }
@@ -563,10 +565,7 @@ export function valuesDecoder(
             if (column.kind === 'include') {
               decoded[column.alias] = undefined;
             } else {
-              const wireValue =
-                values[
-                  blindCast<number, 'valuesDecoder positions use numeric indices'>(column.cell)
-                ];
+              const wireValue = values[column.cell];
               decoded[column.alias] =
                 wireValue === null || column.kind === 'unchanged'
                   ? wireValue
@@ -578,8 +577,7 @@ export function valuesDecoder(
           for (let i = 0; i < includes.length; i++) {
             const inc = includes[i];
             if (inc === undefined) continue;
-            const wireValue =
-              values[blindCast<number, 'valuesDecoder positions use numeric indices'>(inc.cell)];
+            const wireValue = values[inc.cell];
             decoded[inc.alias] = decodeIncludeAggregate(inc.alias, wireValue);
           }
           return decoded;
@@ -595,7 +593,7 @@ export function valuesDecoder(
   }
 
   if (rowCtx.signal === undefined) {
-    cachedValuesDecoders.set(decodeCtx, { columns, listDecoder, decode });
+    cachedValuesDecoders.set(decodeCtx, { columns: [...columns], listDecoder, decode });
   }
   return decode;
 }

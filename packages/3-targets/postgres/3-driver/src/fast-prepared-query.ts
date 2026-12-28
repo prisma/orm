@@ -13,10 +13,19 @@ interface RawDataRowMessage {
   readonly fields: readonly (string | null)[];
 }
 
-interface FastPgConnection extends Connection {
+interface FastPgConnection {
   readonly parsedStatements: Record<string, string>;
   readonly submittedNamedStatements?: Record<string, string>;
   readonly stream?: { cork?: () => void; uncork?: () => void };
+  parse(query: { name: string; text: string; types: number[] }, more: boolean): void;
+  bind(
+    config: { portal: string; statement: string; values: Array<string | Buffer | null> },
+    more: boolean,
+  ): void;
+  describe(msg: { type: 'P' | 'S'; name: string }, more: boolean): void;
+  execute(config: { portal: string; rows: number }, more: boolean): void;
+  sync(): void;
+  sendCopyFail?(msg: string): void;
 }
 
 interface ClientWithConnection {
@@ -108,8 +117,9 @@ export interface FastPreparedQueryResult {
 export class FastPreparedQuery implements Submittable {
   readonly name: string;
   readonly text: string;
+  /** Exposed as `callback` so pg's `query_timeout` wrapper clears its timer on completion. */
+  callback?: (error: Error | null, result?: FastPreparedQueryResult) => void;
   readonly #values: Array<string | Buffer | null>;
-  readonly #onDone: (error: unknown, result?: FastPreparedQueryResult) => void;
   readonly #rows: Array<readonly (string | null)[]> = [];
   #conn: FastPgConnection | undefined;
   #columns: readonly string[] = [];
@@ -125,7 +135,7 @@ export class FastPreparedQuery implements Submittable {
     this.name = name;
     this.text = text;
     this.#values = values;
-    this.#onDone = onDone;
+    this.callback = (err, result) => onDone(err, result);
   }
 
   submit(connection: Connection): Error | null {
@@ -204,8 +214,8 @@ export class FastPreparedQuery implements Submittable {
     // Unused since rows: 0 fetches all rows in one Execute.
   }
 
-  handleCopyInResponse(connection: Connection): void {
-    connection.sendCopyFail('No source stream defined');
+  handleCopyInResponse(_connection: Connection): void {
+    this.#conn?.sendCopyFail?.('No source stream defined');
   }
 
   handleCopyData(_msg: unknown, _connection: Connection): void {
@@ -215,17 +225,24 @@ export class FastPreparedQuery implements Submittable {
   handleError(err: unknown, _connection: Connection): void {
     if (this.#conn !== undefined) {
       getColumnMap(this.#conn).delete(this.name);
+      if (
+        this.#conn.submittedNamedStatements !== undefined &&
+        this.#conn.parsedStatements[this.name] === undefined
+      ) {
+        delete this.#conn.submittedNamedStatements[this.name];
+      }
     }
     if (!this.#settled) {
       this.#settled = true;
-      this.#onDone(err);
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.callback?.(error);
     }
   }
 
   handleReadyForQuery(_connection: Connection): void {
     if (!this.#settled) {
       this.#settled = true;
-      this.#onDone(null, {
+      this.callback?.(null, {
         columns: this.#columns,
         rows: this.#rows,
         empty: this.#empty,
