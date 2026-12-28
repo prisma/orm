@@ -47,7 +47,7 @@ Read the **base branch**, not the title and not the paths. [Supported versions](
 
 | Base branch | Line | What we accept |
 | --- | --- | --- |
-| `main` | Prisma 8 (8.x) | Bug fixes and directionally aligned features |
+| `main` | Prisma 8 (8.x) | Bug fixes, and features that a [governing document](./new-features.md) contains the decision for |
 | `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after release 8.0 was published |
 
 A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If the base branch looks wrong for the change, that is the first thing to ask about — a rebase onto the right base is cheaper than a review against the wrong one.
@@ -97,7 +97,7 @@ Before answering, check these, and cite what you found:
 
 Give the PR one of the four verdicts in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md): `aligned`, `rejected`, `unclear` or `not_applicable`, with one sentence and the record it rests on. The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
 
-**A feature merges only when a governing document contains the decision to have it** ([policy](./new-features.md)). An `aligned` verdict or a maintainer's yes in a comment is a reason to add that decision, and doesn't replace it. When a maintainer wants the feature, add the text to the same pull request, or ask the contributor to. One sentence in an existing document is enough.
+**A feature merges only when a governing document contains the decision to have it** ([policy](./new-features.md)). An `aligned` verdict or a maintainer's yes in a comment is a reason to add that decision, and doesn't replace it. When a maintainer wants the feature, add the text to the same pull request, or ask the contributor to. One sentence in an existing document is enough. Until a maintainer has said that they want the feature, the PR is **Blocked on us**; once the contributor has been asked to add the sentence, it is **Blocked on contributor**.
 
 Questions that resolve most cases:
 

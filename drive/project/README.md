@@ -46,6 +46,8 @@ A session that builds a slice in another repository follows that repository's re
 
 Projects that introduce durable architectural decisions (subsystems, patterns, conventions) write ADRs as part of close-out — `drive-close-project` migrates them into `docs/architecture docs/adrs/`. The mandatory-final retro is a natural surface for "did this project produce an ADR-worthy decision?"
 
+The decision to have a new feature can't wait for close-out: a governing document contains it before the first PR that ships the feature merges, or that PR adds it. A spec under `projects/` is not a governing document. See [the policy on new features](../../docs/oss/new-features.md).
+
 A decision record states rules. A question that is still open is settled before the record goes to the operator, not left in its text. (Added 2026-11-24, external-target-integration: a draft record said two points would be "settled when the code is read".)
 
 ## Close-out runs the close-out procedure

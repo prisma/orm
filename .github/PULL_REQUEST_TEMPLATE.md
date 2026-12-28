@@ -18,7 +18,7 @@ Before you submit:
 
 ## Kind of change
 
-<!-- Tick every kind of change this pull request contains, at least one. The release notes list each change under its kind, and the "Kind of change stated" check fails until a kind is ticked. docs/releases/README.md, under "Kinds of change", says how to choose. -->
+<!-- Tick every kind of change this pull request contains, at least one. The release notes list each change under its kind, and the "Kind of change stated" check fails until a kind is ticked. docs/releases/README.md, under "Kinds of change", says how to choose. A new feature needs a decision in a governing document: link it under "Notes for the reviewer", or add it in this pull request. See docs/oss/new-features.md. -->
 
 - [ ] **No change to behaviour**: refactoring, tests, docs, CI or internal code; nothing a user can observe changes. Tick no other box with it.
 - [ ] **New feature**: a new API, command, option or capability. Existing behaviour is unchanged.

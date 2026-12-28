@@ -11,9 +11,9 @@ The governing documents say what Prisma ORM should be, how it is built and how i
 - the policies in [`docs/oss/`](./README.md)
 - the [CLI Style Guide](../CLI%20Style%20Guide.md), [Error Handling](../Error%20Handling.md) and [the MongoDB user promise](../reference/mongodb-user-promise.md)
 
-Other guides, the rest of the reference documentation, READMEs and release notes only describe the product, and the specs and plans in [`projects/`](../../projects/README.md) describe work in progress. A decision that stands only there, or in a comment, isn't enough.
+Other guides, the rest of the reference documentation, READMEs and release notes only describe the product, and the specs and plans in [`projects/`](../../projects/README.md) describe work in progress. A decision that is only in one of those, or in a comment on an issue or a pull request, isn't enough.
 
-The pull request that adds a feature can also add the decision. One sentence in a document that already exists is enough.
+The pull request that adds a feature can also add the decision. One sentence in a document that already exists is enough, if it says that Prisma ORM should have the feature. A description of how the feature works, a broad aim or an ADR that is only `Proposed` is no decision. Anyone can propose the sentence, and a [maintainer](./governance.md#maintainer-team) decides by approving the pull request that adds it.
 
 **These kinds of changes are no new feature, and need no decision:**
 
