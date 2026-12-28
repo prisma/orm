@@ -67,13 +67,13 @@ This applies only to a project that uses `@prisma/orm-mongo`. The names on the c
    - `db.query.from(...)`, which is now `db.mql.from(...)`, and every place that [passes `db.query` on](#code-that-passes-dbquery-on);
    - code that takes the keys of `contract.roots` or `db.orm` for [collection names](#code-reads-the-names-in-roots);
    - an [old `migration.ts`](#an-old-migrationts-that-is-run-again), if your team runs it again;
-   - `roots` in the contract's source. If one names a [model without a collection](#a-root-whose-model-has-no-collection), choose the collection now, before you emit.
+   - `roots` in the contract's source. If one names a [model without a collection](#a-root-whose-model-has-no-collection), choose the collection now, before you emit. If documents have to be copied into it, do that in step 8.
 5. **Run `prisma contract emit`,** if the project emits its contract, also if it does so only for its migrations.
 6. **Then rename in `db.orm`.** First the names from step 2, by hand, because the type checker does not report them. With an emitted contract, the new names do not exist before you emit.
 7. **Run the type checker, and rename what it reports.** Read the whole line each time. An `updateAndCount` whose model name it reports can have a count problem too, and it does not report that one.
 8. **Prepare the database, before you deploy.** Most projects have nothing to do here.
-   - If you gave a model a collection in step 4, apply the contract to every database, in the order that the entry `mongo-embedded-model-ownership` gives.
-   - If you put an old value in the filter of an update, [write it to the documents that lack it](#mongo-update-count-is-the-documents-matched).
+   - If you gave a model a collection in step 4, apply the contract to every database, in the order that the entry `mongo-embedded-model-ownership` gives. If documents have to be copied from one collection to another, first stop everything that writes to them, copy, then apply the contract, and start again only with step 9. If you have never applied the contract to a database, with `db init`, `db update` or `db migrate`, don't apply it now: the client needs only the right name.
+   - If you put an old value in the filter of an update, [write it to the documents that lack it](#mongo-update-count-is-the-documents-matched). First stop everything that creates or releases such documents without the old value, until step 9, or deploy a version that writes it.
 9. **Deploy the package, the emitted contract and the code together,** once. The states between these steps are not safe to run.
 
 ## Code that still compiles and means something else
@@ -96,7 +96,7 @@ The answers are independent. Where the first is no, `db.orm.<name>` does not com
 Three kinds of root need more than another name:
 
 - **A root that names a variant.** Its entry in `db.orm` was not limited to the variant: `db.orm.bugs.all()` read every task, and a bulk delete deleted every task. Use `db.orm.Task.variant('bug')`, which is limited to bugs, and check whether the code relied on getting more. `from(...)` on the collection gives the fields of the base model. `mongo()` refuses a `contract.json` that still has such a root, until you remove `roots` and emit.
-- **A root whose model has no `collection`.** Without `roots` the model has no entry in `db.orm`, and with the wrong collection every query finds nothing, without an error. Follow [A root whose model has no collection](#a-root-whose-model-has-no-collection): choose the collection's name before you emit, and apply the contract to the database after it, before you deploy.
+- **A root whose model has no `collection`.** Without `roots` the model has no entry in `db.orm`, and with the wrong collection every query finds nothing, without an error. Follow [A root whose model has no collection](#a-root-whose-model-has-no-collection): choose the collection's name before you emit, and prepare the database after it, before you deploy, as step 8 says.
 - **A model that `roots` left out,** to keep it out of `db.orm`. There is no replacement: every model with a collection is in `db.orm`.
 
 ### `mongo-update-count-is-the-documents-matched`
@@ -163,7 +163,7 @@ Rename at once, with the upgrade:
 
 After emitting, run the type checker and change each `db.orm.<collection>` it reports to `db.orm.<Model>`. The keys of `roots` in the new `contract.json` are the names `db.orm` has. Search as well for uses it cannot check: JavaScript, `db.orm[name]` with a computed name, and names in strings.
 
-The hashes in `contract.json` do not change, also when you remove `roots` from the source, so there is nothing to migrate or sign. The exception is a model that you give a collection, because a root named it without one: that changes the storage hash. Then apply the contract to the database, as the entry `mongo-embedded-model-ownership` says. Leave the contracts under `migrations/snapshots` as they are.
+The hashes in `contract.json` do not change, also when you remove `roots` from the source, so there is nothing to migrate or sign. The exception is a model that you give a collection, because a root named it without one: that changes the storage hash. Then apply the contract to the database, if you applied it before, as the entry `mongo-embedded-model-ownership` says. Leave the contracts under `migrations/snapshots` as they are.
 
 ### `mongo-from-takes-a-collection-name`
 
