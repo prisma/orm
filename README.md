@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**19 pull requests to approve, and 4 other things.** Updated 2026-12-28 08:10 UTC.
+**19 pull requests to approve, and 4 other things.** Updated 2026-12-28 08:12 UTC.
 
 ## Pull requests to approve
 
@@ -20,7 +20,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 10 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | ✅ Ready |  |
 | 11 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 12 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
-| 13 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy. We then have to support 7.0 until 31 August 2027. Changes ADR 222 (oldest versions) and ADR 335 (how a server is checked). The bot Steward would reject it, because one rare error says how to repair the problem in a sentence and not in the structured `nextActions` that ADR 239 asks for. I would approve it anyway: other MongoDB errors have the same gap, closing it needs a change to the framework, and TML-4625 has it | 🔄 Checks running. You can approve |  |
+| 13 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy. We then have to support 7.0 until 31 August 2027. Changes ADR 222 (oldest versions) and ADR 335 (how a server is checked). The bot Steward would reject it, because one rare error says how to repair the problem in a sentence and not in the structured `nextActions` that ADR 239 asks for. I would approve it anyway: other MongoDB errors have the same gap, closing it needs a change to the framework, and TML-4625 has it | ✅ Ready |  |
 | 14 | [#31652](https://github.com/prisma/orm/pull/31652) | `db update` accepts a renamed model in a shared collection | It offers less help when a model there loses a field | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
 | 15 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 | 16 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired. Merges straight after [#31647](https://github.com/prisma/orm/pull/31647), whose commits it contains, and has to ship with [#31646](https://github.com/prisma/orm/pull/31646) and [#31648](https://github.com/prisma/orm/pull/31648) | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
@@ -41,7 +41,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Back in work |
+| [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Held until [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) have merged: its instructions are only true with them |
 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
 ## Not ready yet: nothing to do
