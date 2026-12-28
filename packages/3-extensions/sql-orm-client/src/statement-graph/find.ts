@@ -1,5 +1,10 @@
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
-import { executeFiltered, type Linked, linkedSlots, withColumns } from './filtered-statement';
+import {
+  executeFiltered,
+  type Linked,
+  linkedSlots,
+  withColumnsThroughLayers,
+} from './filtered-statement';
 import type { Executed, OutputsOf, Run, StatementAst } from './node';
 import { StatementNode } from './statement-node';
 
@@ -26,6 +31,6 @@ export class Find extends StatementNode<Linked> {
   }
 
   override withReturning(columns: readonly ProjectionItem[]): Find {
-    return new Find(this.ast.withProjection(withColumns(this.returns, columns)));
+    return new Find(withColumnsThroughLayers(this.ast, columns));
   }
 }

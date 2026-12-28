@@ -1,12 +1,13 @@
 import {
   type AnyExpression,
   BinaryExpr,
-  type ColumnRef,
+  ColumnRef,
   type DeleteAst,
+  DerivedTableSource,
   ListExpression,
   OrExpr,
   type ParamRef,
-  type ProjectionItem,
+  ProjectionItem,
   type SelectAst,
   type UpdateAst,
 } from '@internal/sql-relational-core/ast';
@@ -111,4 +112,20 @@ export function withColumns(
 ): readonly ProjectionItem[] {
   const present = new Set(returned.map((item) => item.alias));
   return [...returned, ...columns.filter((column) => !present.has(column.alias))];
+}
+
+export function withColumnsThroughLayers(
+  ast: SelectAst,
+  columns: readonly ProjectionItem[],
+): SelectAst {
+  const { from } = ast;
+  if (from?.kind !== 'derived-table-source') {
+    return ast.withProjection(withColumns(ast.projection, columns));
+  }
+  const carried = columns.map((column) =>
+    ProjectionItem.of(column.alias, ColumnRef.of(from.alias, column.alias), column.codec),
+  );
+  return ast
+    .withFrom(DerivedTableSource.as(from.alias, withColumnsThroughLayers(from.query, columns)))
+    .withProjection(withColumns(ast.projection, carried));
 }

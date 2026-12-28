@@ -1661,6 +1661,19 @@ function buildCorrelatedIncludeProjection(
   };
 }
 
+function orderByUsesOnlyRootColumns(
+  orderBy: ReadonlyArray<OrderByItem> | undefined,
+  rootAlias: string,
+): boolean {
+  if (orderBy === undefined) return true;
+  for (const item of orderBy) {
+    if (!(item.expr instanceof ColumnRef) || item.expr.table !== rootAlias) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function buildSelectAst(
   contract: Contract<SqlStorage>,
   modelName: string,
@@ -1668,6 +1681,7 @@ function buildSelectAst(
   options: {
     readonly joins?: ReadonlyArray<JoinAst>;
     readonly includeProjection?: ReadonlyArray<ProjectionItem>;
+    readonly hasCorrelatedIncludes?: boolean;
     readonly where?: AnyExpression;
   },
 ): SelectAst {
@@ -1694,6 +1708,38 @@ function buildSelectAst(
     modelColumnsProjection,
     state.variantValue === undefined ? undefined : options.joins,
   );
+
+  // Apply LIMIT/OFFSET inside a derived table aliased back to `root.alias`
+  // before evaluating correlated include subqueries so the database does not
+  // evaluate include subplans for rows discarded by OFFSET.
+  if (
+    options.hasCorrelatedIncludes === true &&
+    state.offset !== undefined &&
+    state.offset !== 0 &&
+    !(state.distinct && state.distinct.length > 0) &&
+    !(state.distinctOn && state.distinctOn.length > 0) &&
+    !(options.joins && options.joins.length > 0) &&
+    state.locking === undefined &&
+    orderByUsesOnlyRootColumns(state.orderBy, root.alias)
+  ) {
+    let paged = SelectAst.from(fromSource).withProjection(modelColumnsProjection);
+    if (effectiveWhere) {
+      paged = paged.withWhere(effectiveWhere);
+    }
+    if (state.orderBy) {
+      paged = paged.withOrderBy(state.orderBy);
+    }
+    if (state.limit !== undefined) {
+      paged = paged.withLimit(state.limit);
+    }
+    paged = paged.withOffset(state.offset);
+
+    let outer = SelectAst.from(DerivedTableSource.as(root.alias, paged)).withProjection(projection);
+    if (state.orderBy) {
+      outer = outer.withOrderBy(state.orderBy);
+    }
+    return outer;
+  }
 
   let ast = SelectAst.from(fromSource).withProjection(projection);
   if (effectiveWhere) {
@@ -1824,6 +1870,7 @@ export function collectionSelectWithIncludesAst(
     {
       joins: polymorphism.joins,
       includeProjection,
+      hasCorrelatedIncludes: state.includes.length > 0,
       ...ifDefined('where', topLevelWhere),
     },
   );

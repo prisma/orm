@@ -377,7 +377,7 @@ describe('updateFirst and deleteFirst change the row first() returns', () => {
 
     expect(deleted).toEqual({ id: 7, title: 'x', user: null });
     expect(runtime.executions.map((execution) => execution.plan.ast)).toMatchObject([
-      { kind: 'select', limit: 1, offset: 2 },
+      { kind: 'select', from: { kind: 'derived-table-source', query: { limit: 1, offset: 2 } } },
       { kind: 'delete', where: { right: { value: 7 } } },
     ]);
   });

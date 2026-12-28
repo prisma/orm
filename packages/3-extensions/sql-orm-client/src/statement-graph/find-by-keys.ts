@@ -5,7 +5,7 @@ import { combineWhereExprs } from '../where-utils';
 import type { WrittenRowOwner } from '../written-keys';
 import type { ColumnMapping, StorageRow } from './edge';
 import { keyCondition } from './filter-data';
-import { anyOf, withColumns } from './filtered-statement';
+import { anyOf, withColumnsThroughLayers } from './filtered-statement';
 import { chunkKeys } from './key-chunks';
 import type { Executed, OutputsOf, Run, StatementAst } from './node';
 import { type Requires, requirementUnmet } from './requires';
@@ -79,10 +79,6 @@ export class FindByKeys extends StatementNode<Keyed> {
   }
 
   override withReturning(columns: readonly ProjectionItem[]): FindByKeys {
-    return new FindByKeys(
-      this.ast.withProjection(withColumns(this.returns, columns)),
-      this.keyColumns,
-      this.owner,
-    );
+    return new FindByKeys(withColumnsThroughLayers(this.ast, columns), this.keyColumns, this.owner);
   }
 }
