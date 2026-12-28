@@ -96,6 +96,8 @@ A doubt of your own goes into the project's spec, or you look into it yourself. 
 
 When a slice reworks existing reading or writing and should change nothing for users, also ask for the section "Run the old version against the new" of `drive-review`: a third reviewer runs both versions side by side. In another project this found a query that could hang, after three rounds of reading had passed it. To tell whether a value is a promise, use `isThenable` from `@internal/utils/promise`: `instanceof Promise` is wrong when an application replaces the global one, and MongoDB rows then came back empty without an error.
 
+**When it stores something new,** look whether it extends the projects in `test/integration/scripts/stored-samples/` (ADR 331, "Samples from real releases"). prisma/orm#31647 didn't, and I had missed it: Steward found it on 28 December. After the release that saves the samples it is too late.
+
 Read its evidence critically; the verdict is yours. Write each verdict beside what Will then decides, with his reason, in the table below. Where they differ, the reviewer has something to learn.
 
 | Pull request | Verdict | Will's decision |
