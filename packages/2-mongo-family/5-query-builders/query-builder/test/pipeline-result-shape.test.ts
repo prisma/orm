@@ -137,6 +137,35 @@ describe('computePipelineResultShape', () => {
     });
   });
 
+  it('addFields stage marks the root field unknown when a dotted key writes inside it', () => {
+    const detailShape = {
+      kind: 'document' as const,
+      nullable: false,
+      fields: { ownerId: ownerIdLeaf },
+    };
+    const nestedShape: MongoResultShape = {
+      kind: 'document',
+      fields: { type: stringLeaf, detail: detailShape },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: { type: stringLeaf, detail: detailShape },
+        },
+      },
+    };
+    const stage = new MongoAddFieldsStage({
+      'detail.ownerId': MongoAggLiteral.of('alice'),
+    });
+
+    const shape = computePipelineResultShape([stage], nestedShape);
+
+    if (shape.kind !== 'document') throw new Error('expected document');
+    expect(shape.fields['detail']).toEqual({ kind: 'unknown' });
+    expect(shape.fields['detail.ownerId']).toBeUndefined();
+    expect(shape.variants?.byValue['bug']?.['detail']).toEqual({ kind: 'unknown' });
+    expect(shape.variants?.byValue['bug']?.['detail.ownerId']).toBeUndefined();
+  });
+
   it('unhandled stage kind collapses the whole shape to unknown', () => {
     const stage = new MongoGroupStage(MongoAggFieldRef.of('status'), {});
 

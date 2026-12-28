@@ -65,6 +65,11 @@ function fieldsAfterAddFields(
 ): Record<string, MongoFieldShape> {
   const fields: Record<string, MongoFieldShape> = { ...currentFields };
   for (const [key, expr] of Object.entries(stage.fields)) {
+    const dot = key.indexOf('.');
+    if (dot !== -1) {
+      fields[key.slice(0, dot)] = unknownShape;
+      continue;
+    }
     fields[key] = shapeForExpr(currentFields, expr);
   }
   return fields;
