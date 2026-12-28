@@ -76,7 +76,7 @@ Then apply the contract to the other databases, in this order:
 
 1. If you use migrations, run `prisma migration plan`. Do this before `db update`, which moves the `db` ref to a contract no migration ends at, so that `migration plan` stops with `MIGRATION.HASH_NOT_IN_GRAPH`.
 2. On each database that already has the collection, run `prisma db update --dry-run` and read what it plans, above all any collection it drops. Then run `prisma db update`. It adds the validator to it. If a document does not fit, it stops before it changes the validator and names the document. Changes it made earlier in the same run, such as another new collection, stay. Correct the document and run it again: it skips what is already done.
-3. If you use migrations, run `prisma db migrate` on each of them. It creates the collection where there is none, and has nothing left to do on those you updated. `prisma db verify` then passes on all of them.
+3. If you use migrations, run `prisma db migrate` on all these databases, also those without the collection. It creates the collection where there is none, and has nothing left to do on those you updated. `prisma db verify` then passes on all of them.
 
 `db update` can also drop a collection that holds documents and that the contract does not list. By default it asks first. **If the database's data protection policy is `data-loss-permitted`, it drops the collection without asking,** so the dry run is your only warning there. What a drop means:
 
