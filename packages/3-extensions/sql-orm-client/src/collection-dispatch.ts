@@ -41,6 +41,7 @@ import {
   resolvePolymorphismInfo,
 } from './collection-contract';
 import {
+  BufferedOrmRowsResult,
   createPolymorphicRowMapper,
   createStorageRowMapper,
   mapPolymorphicRow,
@@ -319,18 +320,56 @@ function createPreparedRowsConsumer<Row>(
   if (includes.length === 0) {
     return (rows) => mapResultRows(rows, (row) => castRow(mapRow(row)));
   }
-  return (rows) =>
-    new AsyncIterableResult(
-      (async function* () {
-        const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
-        for (const parent of parents) {
-          for (const include of includes) {
-            parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
-          }
+  const anyNeedsSnapshot = deferResolution(() =>
+    includes.some((include) => include.needsSnapshot === undefined || include.needsSnapshot()),
+  );
+  return (rows) => {
+    const readAll = async (): Promise<Row[]> => {
+      const rawRows = await rows.toArray();
+      const len = rawRows.length;
+      const out = new Array<Row>(len);
+      if (anyNeedsSnapshot()) {
+        const mappedRows = new Array<Record<string, unknown>>(len);
+        for (let i = 0; i < len; i++) {
+          const raw = rawRows[i];
+          if (raw !== undefined) mappedRows[i] = mapRow(raw);
         }
-        for (const parent of parents) yield castRow(parent.mapped);
-      })(),
-    );
+        for (let i = 0; i < len; i++) {
+          const raw = rawRows[i];
+          const mapped = mappedRows[i];
+          if (raw === undefined || mapped === undefined) continue;
+          for (let j = 0; j < includes.length; j++) {
+            const include = includes[j];
+            if (include === undefined) continue;
+            const val = include.consume(raw[include.alias]);
+            mapped[include.name] = isThenable(val) ? await val : val;
+          }
+          out[i] = castRow(mapped);
+        }
+        return out;
+      }
+      for (let i = 0; i < len; i++) {
+        const raw = rawRows[i];
+        if (raw === undefined) continue;
+        const mapped = mapRow(raw);
+        for (let j = 0; j < includes.length; j++) {
+          const include = includes[j];
+          if (include === undefined) continue;
+          const val = include.consume(raw[include.alias]);
+          mapped[include.name] = isThenable(val) ? await val : val;
+        }
+        out[i] = castRow(mapped);
+      }
+      return out;
+    };
+    return new BufferedOrmRowsResult(async function* () {
+      const result = await readAll();
+      for (let i = 0; i < result.length; i++) {
+        const item = result[i];
+        if (item !== undefined) yield item;
+      }
+    }, readAll);
+  };
 }
 
 function createPreparedIncludeConsumer(
@@ -340,7 +379,12 @@ function createPreparedIncludeConsumer(
   const { contract } = context;
   const { alias, relationName: name } = include;
   if (include.scalar) {
-    return { name, alias, consume: createPreparedScalarConsumer(context, include, include.scalar) };
+    return {
+      name,
+      alias,
+      consume: createPreparedScalarConsumer(context, include, include.scalar),
+      needsSnapshot: () => true,
+    };
   }
   if (include.combine) {
     const branches = combineBranchEntries(include.combine).map(([branchName, branch]) => ({
@@ -358,6 +402,7 @@ function createPreparedIncludeConsumer(
     return {
       name,
       alias,
+      needsSnapshot: () => true,
       consume: async (raw) => {
         const parsed = parseCombineEnvelope(include, raw);
         const result: Record<string, unknown> = {};
@@ -416,30 +461,151 @@ function createPreparedIncludeConsumer(
   const fused = deferResolution(() =>
     createPreparedIncludedRowDecoder(contract, include, bindingFor),
   );
+  const needsSnapshot = deferResolution(() => {
+    const decoder = fused();
+    if (!decoder || decoder.needsSnapshot()) return true;
+    for (let i = 0; i < nested.length; i++) {
+      const child = nested[i];
+      if (child !== undefined && (child.needsSnapshot === undefined || child.needsSnapshot())) {
+        return true;
+      }
+    }
+    return false;
+  });
   return {
     name,
     alias,
-    consume: async (raw) => {
-      const rows = parseIncludedRows(include, raw);
-      if (rows.length === 0) return toOne ? null : [];
+    needsSnapshot,
+    consume: (raw) => {
+      const parsedRows = parseIncludedRows(include, raw, false);
+      if (parsedRows.length === 0) return toOne ? null : [];
       const decoder = fused();
-      if (!decoder || !rows.every(decoder.matches)) {
-        return consumeRowInclude(rows, mapRow, bindingFor, nested, toOne);
+      if (!decoder || !parsedRows.every(decoder.matches)) {
+        const copied = parsedRows.map((item) => ({ ...item }));
+        return consumeRowInclude(copied, mapRow, bindingFor, nested, toOne);
       }
-      const mapped: Record<string, unknown>[] = [];
-      for (const row of rows) {
-        const result = await decoder.decode(row);
-        for (const child of nested) result[child.name] = await child.consume(row[child.alias]);
-        mapped.push(result);
+      const alreadySnapshotted = needsSnapshot();
+      const rows = alreadySnapshotted ? parsedRows.map((item) => ({ ...item })) : parsedRows;
+      const mapped = new Array<Record<string, unknown>>(rows.length);
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (row === undefined) continue;
+        const decoded = decoder.decode(row);
+        if (isThenable(decoded)) {
+          const safeRows = alreadySnapshotted
+            ? rows
+            : rows.map((item, idx) => (idx >= i ? { ...item } : item));
+          return finishAsyncIncludeRows(
+            safeRows,
+            i,
+            decoded,
+            undefined,
+            mapped,
+            decoder,
+            nested,
+            toOne,
+          );
+        }
+        for (let j = 0; j < nested.length; j++) {
+          const child = nested[j];
+          if (child === undefined) continue;
+          const childVal = child.consume(row[child.alias]);
+          if (isThenable(childVal)) {
+            const safeRows = alreadySnapshotted
+              ? rows
+              : rows.map((item, idx) => (idx >= i ? { ...item } : item));
+            return finishAsyncIncludeRows(
+              safeRows,
+              i,
+              decoded,
+              { index: j, value: childVal },
+              mapped,
+              decoder,
+              nested,
+              toOne,
+            );
+          }
+          decoded[child.name] = childVal;
+        }
+        mapped[i] = decoded;
       }
       return toOne ? (mapped[0] ?? null) : mapped;
     },
   };
 }
 
+async function finishAsyncIncludeRows(
+  rows: readonly Record<string, unknown>[],
+  startIndex: number,
+  currentDecoded: Record<string, unknown> | Promise<Record<string, unknown>>,
+  pendingNested: { readonly index: number; readonly value: PromiseLike<unknown> } | undefined,
+  mapped: Record<string, unknown>[],
+  decoder: PreparedIncludedRowDecoder,
+  nested: readonly IncludeConsumer[],
+  toOne: boolean,
+): Promise<unknown> {
+  const firstRow = rows[startIndex];
+  if (firstRow !== undefined) {
+    const resolved = isThenable(currentDecoded) ? await currentDecoded : currentDecoded;
+    const startNested = pendingNested !== undefined ? pendingNested.index : 0;
+    for (let j = startNested; j < nested.length; j++) {
+      const child = nested[j];
+      if (child === undefined) continue;
+      resolved[child.name] =
+        pendingNested !== undefined && j === pendingNested.index
+          ? await pendingNested.value
+          : await child.consume(firstRow[child.alias]);
+    }
+    mapped[startIndex] = resolved;
+  }
+  for (let i = startIndex + 1; i < rows.length; i++) {
+    const row = rows[i];
+    if (row === undefined) continue;
+    const decoded = decoder.decode(row);
+    const resolved = isThenable(decoded) ? await decoded : decoded;
+    for (let j = 0; j < nested.length; j++) {
+      const child = nested[j];
+      if (child === undefined) continue;
+      resolved[child.name] = await child.consume(row[child.alias]);
+    }
+    mapped[i] = resolved;
+  }
+  return toOne ? (mapped[0] ?? null) : mapped;
+}
+
 interface PreparedIncludedRowDecoder {
   readonly matches: (row: Record<string, unknown>) => boolean;
-  readonly decode: (row: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  readonly needsSnapshot: () => boolean;
+  readonly decode: (
+    row: Record<string, unknown>,
+  ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+}
+
+interface PreparedDecodeOperation {
+  readonly key: string;
+  readonly field: string;
+  isDirect(): boolean;
+  decode(value: unknown): unknown;
+}
+
+async function finishAsyncRowDecode(
+  result: Record<string, unknown>,
+  row: Record<string, unknown>,
+  operations: readonly PreparedDecodeOperation[],
+  startIndex: number,
+  pendingValue: PromiseLike<unknown>,
+): Promise<Record<string, unknown>> {
+  const firstOp = operations[startIndex];
+  if (firstOp !== undefined) {
+    result[firstOp.field] = await pendingValue;
+  }
+  for (let i = startIndex + 1; i < operations.length; i++) {
+    const op = operations[i];
+    if (op === undefined) continue;
+    const read = op.decode(row[op.key]);
+    result[op.field] = isThenable(read) ? await read : read;
+  }
+  return result;
 }
 
 function createPreparedIncludedRowDecoder(
@@ -457,11 +623,22 @@ function createPreparedIncludedRowDecoder(
   const aliases = include.nested.includes.map((child) => child.alias);
   const keys = [...columns, ...aliases];
   if (keys.includes('__proto__') || new Set(keys).size !== keys.length) return undefined;
-  const operations = columns.map((key) => {
+  const operations: PreparedDecodeOperation[] = columns.map((key) => {
     const binding = deferResolution(() => bindingFor(key));
     return {
       key,
       field: fieldOfColumn(columnToField, model, key),
+      isDirect(): boolean {
+        try {
+          const resolved = binding();
+          return (
+            resolved === null ||
+            (resolved.ref.storageColumn.many === false && readsDirectly(resolved.codec))
+          );
+        } catch {
+          return false;
+        }
+      },
       decode(value: unknown): unknown {
         if (value === null || value === undefined) return value;
         const resolved = binding();
@@ -472,13 +649,29 @@ function createPreparedIncludedRowDecoder(
   return {
     matches(row) {
       const actual = Object.keys(row);
-      return actual.length === keys.length && actual.every((key, index) => key === keys[index]);
+      if (actual.length !== keys.length) return false;
+      for (let i = 0; i < keys.length; i++) {
+        if (actual[i] !== keys[i]) return false;
+      }
+      return true;
     },
-    async decode(row) {
+    needsSnapshot() {
+      for (let i = 0; i < operations.length; i++) {
+        const op = operations[i];
+        if (op !== undefined && !op.isDirect()) return true;
+      }
+      return false;
+    },
+    decode(row) {
       const result: Record<string, unknown> = {};
-      for (const operation of operations) {
+      for (let i = 0; i < operations.length; i++) {
+        const operation = operations[i];
+        if (operation === undefined) continue;
         const read = operation.decode(row[operation.key]);
-        result[operation.field] = isThenable(read) ? await read : read;
+        if (isThenable(read)) {
+          return finishAsyncRowDecode(result, { ...row }, operations, i, read);
+        }
+        result[operation.field] = read;
       }
       return result;
     },
@@ -528,6 +721,7 @@ export function describeCollectionFirstOrThrow<Row>(
 export interface CollectionQuery<Row> {
   /** What the read's cache key digests. */
   readonly hashInput: CallHashInput;
+  readonly singleStatement?: boolean;
   rows(scope: RuntimeScope): AsyncIterableResult<Row>;
 }
 
@@ -537,7 +731,11 @@ export function describeCollectionQuery<Row>(
   const { context, state, modelName, namespaceId } = options;
   if (state.includes.length === 0) {
     const query = describeExecutionRows<Row>(options);
-    return { hashInput: planHashInput(() => query.plan), rows: (scope) => runQuery(scope, query) };
+    return {
+      hashInput: planHashInput(() => query.plan),
+      singleStatement: true,
+      rows: (scope) => runQuery(scope, query),
+    };
   }
   resolvePolymorphismInfo(context.contract, namespaceId, modelName);
   let compiled: Preparable<Record<string, unknown>, AsyncIterableResult<Row>> | undefined;
@@ -547,6 +745,7 @@ export function describeCollectionQuery<Row>(
   };
   return {
     hashInput: planHashInput(() => query().plan),
+    singleStatement: true,
     rows: (scope) => {
       const generator = async function* (): AsyncGenerator<Row, void, unknown> {
         yield* runQuery(scope, query());
@@ -678,7 +877,7 @@ async function decodeIncludePayload(
   if (include.combine) {
     return decodeCombineIncludePayload(contract, context, include, include.combine, raw, bindings);
   }
-  const rawChildren = parseIncludedRows(include, raw);
+  const rawChildren = parseIncludedRows(include, raw, true);
   const polyInfo = resolvePolymorphismInfo(
     contract,
     include.relatedNamespaceId,
@@ -728,7 +927,8 @@ interface IncludeConsumer {
   readonly name: string;
   /** The value's name in the storage row. */
   readonly alias: string;
-  readonly consume: (raw: unknown) => Promise<unknown>;
+  readonly consume: (raw: unknown) => unknown;
+  readonly needsSnapshot?: () => boolean;
 }
 
 async function consumeRowInclude(
@@ -1103,7 +1303,11 @@ async function consumeScalarInclude(
   );
 }
 
-function parseIncludedRows(include: IncludeExpr, value: unknown): Record<string, unknown>[] {
+function parseIncludedRows(
+  include: IncludeExpr,
+  value: unknown,
+  copy: boolean,
+): Record<string, unknown>[] {
   if (value === null || value === undefined) {
     return [];
   }
@@ -1113,14 +1317,15 @@ function parseIncludedRows(include: IncludeExpr, value: unknown): Record<string,
     return [];
   }
 
-  const rows: Record<string, unknown>[] = [];
-  for (const item of parsed) {
+  const rows: Record<string, unknown>[] = new Array(parsed.length);
+  for (let i = 0; i < parsed.length; i++) {
+    const item = parsed[i];
     if (!isRecord(item)) {
       throw new InvariantError(
         `Include row envelope for relation "${include.relationName}" has unexpected shape (expected object, got ${describeEnvelopeShape(item)}); this indicates a planner or decoder bug.`,
       );
     }
-    rows.push({ ...item });
+    rows[i] = copy ? { ...item } : item;
   }
 
   return rows;

@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { callerField } from './collection-column-mapping';
@@ -246,16 +246,98 @@ export function mapModelDataToStorageRow(
   return mapped;
 }
 
+const EMPTY_ORM_GENERATOR: AsyncGenerator<never, void, unknown> = {
+  next: () => Promise.resolve({ done: true, value: undefined }),
+  return: () => Promise.resolve({ done: true, value: undefined }),
+  throw: (error: unknown) => Promise.reject(error),
+  [Symbol.asyncIterator]() {
+    return this;
+  },
+  [Symbol.asyncDispose]() {
+    return Promise.resolve();
+  },
+};
+
+export class BufferedOrmRowsResult<Row> extends AsyncIterableResult<Row> {
+  readonly #createGenerator: () => AsyncGenerator<Row, void, unknown>;
+  readonly #readAll: () => Promise<Row[]>;
+  #consumedBy: 'bufferedArray' | 'iterator' | undefined;
+  #bufferedArrayPromise: Promise<Row[]> | undefined;
+
+  constructor(
+    createGenerator: () => AsyncGenerator<Row, void, unknown>,
+    readAll: () => Promise<Row[]>,
+  ) {
+    super(EMPTY_ORM_GENERATOR);
+    this.#createGenerator = createGenerator;
+    this.#readAll = readAll;
+  }
+
+  override [Symbol.asyncIterator](): AsyncIterator<Row> {
+    if (this.#consumedBy !== undefined) {
+      throw runtimeError(
+        'RUNTIME.ITERATOR_CONSUMED',
+        `AsyncIterableResult iterator has already been consumed via ${this.#consumedBy === 'bufferedArray' ? 'toArray()/then()' : 'for-await loop'}. Each AsyncIterableResult can only be iterated once.`,
+        {
+          consumedBy: this.#consumedBy,
+          suggestion:
+            this.#consumedBy === 'bufferedArray'
+              ? 'If you need to iterate multiple times, store the results from toArray() in a variable and reuse that.'
+              : 'If you need to iterate multiple times, use toArray() to collect all results first.',
+        },
+      );
+    }
+    this.#consumedBy = 'iterator';
+    return this.#createGenerator();
+  }
+
+  override toArray(): Promise<Row[]> {
+    if (this.#consumedBy === 'iterator') {
+      return Promise.reject(
+        runtimeError(
+          'RUNTIME.ITERATOR_CONSUMED',
+          'AsyncIterableResult iterator has already been consumed via for-await loop. Each AsyncIterableResult can only be iterated once.',
+          {
+            consumedBy: this.#consumedBy,
+            suggestion:
+              'The iterator was already consumed by a for-await loop. Use toArray() or await the result before iterating.',
+          },
+        ),
+      );
+    }
+    if (this.#bufferedArrayPromise !== undefined) {
+      return this.#bufferedArrayPromise;
+    }
+    this.#consumedBy = 'bufferedArray';
+    try {
+      this.#bufferedArrayPromise = Promise.resolve(this.#readAll());
+    } catch (error) {
+      this.#bufferedArrayPromise = Promise.reject(error);
+    }
+    return this.#bufferedArrayPromise;
+  }
+}
+
 export function mapResultRows<TIn, TOut>(
   result: AsyncIterableResult<TIn>,
   mapper: (value: TIn) => TOut,
 ): AsyncIterableResult<TOut> {
-  const generator = async function* (): AsyncGenerator<TOut, void, unknown> {
-    for await (const value of result) {
-      yield mapper(value);
-    }
-  };
-  return new AsyncIterableResult(generator());
+  return new BufferedOrmRowsResult(
+    async function* (): AsyncGenerator<TOut, void, unknown> {
+      for await (const value of result) {
+        yield mapper(value);
+      }
+    },
+    async () => {
+      const items = await result.toArray();
+      const out = new Array<TOut>(items.length);
+      let i = 0;
+      for (const item of items) {
+        out[i++] = mapper(item);
+      }
+      return out;
+    },
+  );
 }
 
 export async function acquireRuntimeScope(

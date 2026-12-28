@@ -1,7 +1,7 @@
-import {
-  type AnnotationValue,
+import type {
+  AnnotationValue,
   AsyncIterableResult,
-  type OperationKind,
+  OperationKind,
 } from '@internal/framework-components/runtime';
 import type { Preparable, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -14,8 +14,24 @@ import {
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { isRecord } from '@internal/utils/guards';
 import { hashContent } from '@internal/utils/hash-content';
+import { BufferedOrmRowsResult } from './collection-runtime';
 import { ormError } from './orm-errors';
 import type { CollectionQueryable } from './types';
+
+const UNOBSERVED_ACTIVITY_SOURCE = Symbol.for('@internal/sql-runtime/unobserved-activity-source');
+
+function isUnobservedSource(source: ActivitySource): boolean {
+  const check: unknown = Reflect.get(source, UNOBSERVED_ACTIVITY_SOURCE);
+  return typeof check === 'function' && check() === true;
+}
+
+function isCollectionQueryable(scope: RuntimeScope): scope is CollectionQueryable {
+  return 'query' in scope && typeof scope.query === 'function';
+}
+
+function hasAnnotations(annotations: Annotations | undefined): boolean {
+  return annotations !== undefined && annotations.size > 0;
+}
 
 type Annotations = ReadonlyMap<string, AnnotationValue<unknown, OperationKind>>;
 
@@ -25,6 +41,8 @@ export interface OrmCall<Result> {
   /** What the call's content hash digests besides its kind and method. */
   readonly hashInput: (source: ActivitySource) => Promise<unknown>;
   readonly accepts: (value: unknown) => value is Result;
+  /** True only for single-statement reads, which do not need an activity handle's implicit transaction or multi-statement close admission when no middleware observes them. */
+  readonly singleStatementRead?: boolean;
 }
 
 export type CallHashInput = OrmCall<unknown>['hashInput'];
@@ -141,14 +159,89 @@ export async function runOrmCall<Result>(
   return result;
 }
 
+function lazyUnobservedGenerator<Row>(
+  source: ActivitySource,
+  queryable: CollectionQueryable,
+  call: OrmCall<Row[]>,
+  run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  let inner: AsyncIterator<Row, void, unknown> | undefined;
+  let finished = false;
+  const resolveInner = (): AsyncIterator<Row, void, unknown> => {
+    if (inner === undefined) {
+      inner = isUnobservedSource(source)
+        ? run(queryable)[Symbol.asyncIterator]()
+        : new OrmCallRows(source, call, run);
+    }
+    return inner;
+  };
+  return {
+    next() {
+      if (finished) return Promise.resolve(done);
+      try {
+        return resolveInner().next();
+      } catch (error) {
+        finished = true;
+        return Promise.reject(error);
+      }
+    },
+    return() {
+      finished = true;
+      if (inner === undefined) return Promise.resolve(done);
+      return inner.return?.() ?? Promise.resolve(done);
+    },
+    throw(error: unknown) {
+      finished = true;
+      if (inner === undefined) return Promise.reject(error);
+      return inner.throw?.(error) ?? Promise.reject(error);
+    },
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async [Symbol.asyncDispose]() {
+      await this.return();
+    },
+  };
+}
+
 /** The call ends when the caller reads to the end, stops early or the stream fails. Its result holds the rows only when it carries annotations, so an unannotated stream does not hold its rows. */
 export function streamOrmCall<Row>(
   queryable: RuntimeScope,
   call: OrmCall<Row[]>,
   run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(
-    new OrmCallRows(activitySourceOf(queryable, call.method), call, run),
+  const source = activitySourceOf(queryable, call.method);
+  const canBypass =
+    call.singleStatementRead === true &&
+    !hasAnnotations(call.annotations) &&
+    isCollectionQueryable(queryable);
+  return new BufferedOrmRowsResult(
+    () =>
+      canBypass
+        ? lazyUnobservedGenerator(source, queryable, call, run)
+        : new OrmCallRows(source, call, run),
+    async () => {
+      if (canBypass && isUnobservedSource(source)) {
+        return run(queryable).toArray();
+      }
+      const handle = await startOrmCall(source, call);
+      if (handle.intercepted !== undefined) {
+        return [...(await interceptedResult(handle, call, handle.intercepted))];
+      }
+      let result: Row[];
+      try {
+        result = await run(handle).toArray();
+      } catch (error) {
+        await endFailed(handle, error);
+        throw error;
+      }
+      await handle.end(
+        hasAnnotations(call.annotations)
+          ? { outcome: 'succeeded', result: [...result] }
+          : { outcome: 'succeeded' },
+      );
+      return result;
+    },
   );
 }
 
@@ -416,7 +509,13 @@ export function preparedRowsCall<DbRow, Row>(
   return (target, rows, hashInput) =>
     streamOrmCall(
       target,
-      { method, annotations, hashInput, accepts: ormResults.rows<Row> },
+      {
+        method,
+        annotations,
+        hashInput,
+        accepts: ormResults.rows<Row>,
+        singleStatementRead: true,
+      },
       (queryable) => consume(rows(queryable)),
     );
 }
@@ -427,8 +526,17 @@ export function preparedValueCall<DbRow, Result>(
   consume: (rows: AsyncIterableResult<DbRow>) => Promise<Result>,
   accepts: (value: unknown) => value is Result,
 ): PreparedOrmCall<DbRow, Promise<Result>> {
-  return (target, rows, hashInput) =>
-    runOrmCall(target, { method, annotations, hashInput, accepts }, (queryable) =>
+  return async (target, rows, hashInput) => {
+    const source = activitySourceOf(target, method);
+    if (
+      !hasAnnotations(annotations) &&
+      isUnobservedSource(source) &&
+      isCollectionQueryable(target)
+    ) {
+      return consume(rows(target));
+    }
+    return runOrmCall(target, { method, annotations, hashInput, accepts }, (queryable) =>
       consume(rows(queryable)),
     );
+  };
 }
