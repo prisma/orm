@@ -24,7 +24,7 @@ const correctStoredAmountsFirst = [
   },
   {
     kind: 'user-choice',
-    label: `Then, for every role that uses these columns, set ${setToC}`,
+    label: `Only after the stored amounts are corrected, for every role that uses these columns, set ${setToC} An amount that needed the correction and did not get it reads back wrong, with no error.`,
   },
   {
     kind: 'user-choice',
