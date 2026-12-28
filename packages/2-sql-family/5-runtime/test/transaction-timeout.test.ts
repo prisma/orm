@@ -392,3 +392,55 @@ it('clears timers on BEGIN failure', async () => {
   expect(vi.getTimerCount()).toBe(0);
   await runtime.close();
 });
+
+it('passes the timeout error to activityEnded when the connection is released after expiry', async () => {
+  const ended: unknown[] = [];
+  const { runtime } = createSetup({
+    middleware: [
+      {
+        name: 'observer',
+        familyId: 'sql',
+        async activityEnded(activity, result) {
+          if (activity.kind === 'transaction') ended.push(result);
+        },
+      },
+    ],
+  });
+  let received: unknown;
+  const run = withTransaction(runtime, async () => new Promise<void>(() => {}), {
+    timeout: 10,
+  }).catch((error: unknown) => {
+    received = error;
+  });
+  await vi.advanceTimersByTimeAsync(10);
+  await run;
+
+  expect(received).toMatchObject({
+    code: 'RUNTIME.TRANSACTION_TIMEOUT',
+    details: { timeout: 10 },
+  });
+  expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed', error: received }]);
+  await runtime.close();
+});
+
+it('leaves error absent when the connection is released before the deadline', async () => {
+  const ended: unknown[] = [];
+  const { runtime } = createSetup({
+    middleware: [
+      {
+        name: 'observer',
+        familyId: 'sql',
+        async activityEnded(activity, result) {
+          if (activity.kind === 'transaction') ended.push(result);
+        },
+      },
+    ],
+  });
+  const connection = await runtime.connection();
+  await connection.transaction({ timeout: 10 });
+  await connection.release();
+
+  expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed' }]);
+  expect(vi.getTimerCount()).toBe(0);
+  await runtime.close();
+});

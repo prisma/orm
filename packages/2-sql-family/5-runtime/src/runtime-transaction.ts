@@ -365,6 +365,7 @@ export class OuterTransaction extends TransactionBase {
           by: 'rollback',
           outcome: 'failed',
           commitAttempted: this.commitAttempted,
+          error: this.signal.reason,
         });
       }
     } catch (error) {
