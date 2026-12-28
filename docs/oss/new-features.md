@@ -18,7 +18,7 @@ The pull request that adds a feature can also add the decision. One sentence in 
 **These kinds of changes are no new feature, and need no decision:**
 
 1. corrected or clearer documentation
-2. repairs, so that what we have released works as its reference documentation describes
+2. bug fixes, as [Kinds of change](../releases/README.md#kinds-of-change) defines them
 3. code that is easier to understand, to change or to maintain
 4. new, faster or more reliable tests
 5. messages that say more clearly what is wrong and what to do
