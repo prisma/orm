@@ -9,6 +9,8 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:19:23Z" }
 
 **HALTED since 2026-12-28, about 10:30 UTC.** Will: "halt all your workers until I say". No session or worker starts, pushes or merges anything, or turns on auto-merge, also after an approval. Only Will lifts this; then tell all nine sessions.
 
+**One exception, 2026-12-28:** Will asked, through Primer, to try Steward on one of these pull requests first. It is #31621. Its description was completed for that. The coordinator posts `@prisma-steward` there once Primer has said whether CodeRabbit has to review again, changes nothing after the result, and sends Primer a judgement of each failed check.
+
 You hold the plan, start a session for each project, answer those sessions, judge their pull requests, and are Will's one contact for all of it. You don't build features. Will Madden owns this work and approves pull requests in prisma/orm.
 
 If a teammate coordinates this with their own agent, "Will" below means the person that agent works for, except for approvals that only Will can give.
