@@ -25,9 +25,9 @@ The first call stores `visits: 0`. The second makes it `1`. Four simultaneous fi
 | No document matches | The `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
 | A document matches | The document with `update` and the generated update values applied. Nothing from `create` |
 
-When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert. When the filter fixes `_id`, no generated id is sent, and the document gets the filter's.
+When the filter fixes `_id`, no generated id is sent, and the document gets the filter's.
 
-On a match, each operation in `update` gives what `updateFirst` gives, and fails where `updateFirst` fails, such as `inc` or `push` on a stored `null`. Reading that `null` as 0 or as an empty list could not be taken back once applications rely on it, while a failure can be loosened later, for both methods together.
+On a match, each operation in `update` gives what `updateFirst` gives, and fails where `updateFirst` fails, such as `inc` or `push` on a stored `null`. Reading that `null` as 0 or as an empty list could not be taken back once applications rely on it, while a failure can be loosened later, for both methods together. There is one exception: a `pull` of a value that a custom codec encodes to a document. `updateFirst` then removes the items whose members match that document, while `upsert` removes only an item that equals it as a whole.
 
 **One command.** `upsert` sends one `findAndModify` with an update pipeline: an update written as aggregation stages, which can compute each field. Simplified, the example sends:
 
@@ -52,11 +52,11 @@ An empty `update` has a second form, `{ $setOnInsert: create }`. That operator w
 **An insert is recognised by what MongoDB does, not by what the document holds.** The pipeline runs in both cases. While MongoDB inserts, the document has no `_id` yet, so a missing `_id` means an insert. When the filter names `_id`, MongoDB has already copied it, and that sign is gone. Then `upsert` adds a condition on a reserved field:
 
 ```js
-query: { $and: [{ _id: id }, { _prisma_upsert_inserting: null }] }
-// inserting: { $ne: [{ $type: '$_prisma_upsert_inserting' }, 'missing'] }
+query: { $and: [{ _id: id }, { prisma_upsert_inserting: null }] }
+// inserting: { $ne: [{ $type: '$prisma_upsert_inserting' }, 'missing'] }
 ```
 
-A condition of `null` also matches a document without the field, so every stored document still matches. When none does, MongoDB copies the `null` into the document it inserts, so the field is present only on an insert. The pipeline removes it, and it is never stored. The condition has a cost: it switches off MongoDB's own retry of a refused insert, which is one reason for the second attempt below. A contract that stores a field under that name is refused when it is emitted, built in TypeScript or loaded. That covers what Prisma writes. If another tool stored a field of that name, an `upsert` by `_id` goes wrong: with `null` in it, the values of `create` are written over the document and the field is removed, and with any other value the insert fails with a duplicate `_id`. The name carries our prefix and says what it is for, so that nobody stores it by accident.
+A condition of `null` also matches a document without the field, so every stored document still matches. When none does, MongoDB copies the `null` into the document it inserts, so the field is present only on an insert. The pipeline removes it, and it is never stored. The condition has a cost: it switches off MongoDB's own retry of a refused insert, which is one reason for the second attempt below. A contract that stores a field under that name is refused when it is emitted, built in TypeScript or loaded. That covers what Prisma writes. If another tool stored a field of that name, an `upsert` by `_id` goes wrong: with `null` in it, the values of `create` are written over the document and the field is removed, and with any other value the insert fails with a duplicate `_id`. The name begins with `prisma_`, as [ADR 338](ADR%20338%20-%20Names%20Prisma%20puts%20in%20a%20database%20or%20a%20query%20begin%20with%20prisma.md) requires of every name Prisma puts in a query, and says what it is for, so that nobody stores it by accident. ADR 338 also wants a collision with a user's object never to cost data. For a field in a contract that holds, because the contract is refused. For a field that another tool stored it does not, and we accept that, because the tool would have to store `null` under exactly this name.
 
 **One second attempt.**
 
@@ -95,6 +95,7 @@ To tell the first case from the third, our runtime records each error that the M
 
 ## Consequences
 
+- `create` can still contradict the `where`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert. This is a known gap and not a decision of this record: our SQL client refuses such a call ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)), and the MongoDB client is to refuse it too before it is generally available (TML-4475).
 - Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is how MongoDB works, and the method's documentation says so.
 - After an error in one operation, a MongoDB transaction [has to be aborted and run again](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/). When the client gets transactions, `upsert` must not make the second attempt inside one.
 - A value that both `create` and `update` give is sent twice, so a document of about half [MongoDB's size limit of 16 MiB](https://www.mongodb.com/docs/manual/reference/limits/#bson-documents) can make the command too large.

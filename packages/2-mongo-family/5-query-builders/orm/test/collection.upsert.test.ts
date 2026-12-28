@@ -143,9 +143,9 @@ describe('the command of an upsert', () => {
     const { filter, fields } = await commandOf(users.where({ _id: 'u1' }), plans);
     expect(filter).toMatchObject({
       kind: 'and',
-      exprs: [{ field: '_id' }, { field: '_prisma_upsert_inserting', op: '$eq', value: null }],
+      exprs: [{ field: '_id' }, { field: 'prisma_upsert_inserting', op: '$eq', value: null }],
     });
-    expect(fields['_prisma_upsert_inserting']).toMatchObject({ kind: 'fieldRef', path: '$REMOVE' });
+    expect(fields['prisma_upsert_inserting']).toMatchObject({ kind: 'fieldRef', path: '$REMOVE' });
   });
 });
 

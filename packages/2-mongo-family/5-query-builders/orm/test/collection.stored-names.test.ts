@@ -252,7 +252,7 @@ describe('a model whose fields are stored under other names', () => {
           }),
         },
       },
-      ['display_name', 'created_at', 'email', '_prisma_upsert_inserting'],
+      ['display_name', 'created_at', 'email', 'prisma_upsert_inserting'],
       userRow,
       userRow,
     ]);

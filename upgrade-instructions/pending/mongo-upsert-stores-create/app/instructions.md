@@ -56,7 +56,7 @@ A test that checks a document right after the first `upsert` shows the differenc
 - Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Return one operation with the combined result, such as `inc(3)` for `inc(1)` and `inc(2)`. Where there is none, [replace the `upsert`](#replacing-an-upsert). Don't send a second update after an `upsert` for this: when the `upsert` inserts, it ignores its own operation, but the second update still changes the new document. The entry `mongo-one-operation-per-field` covers this for every update method.
 - These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Set the whole field, or [replace the `upsert`](#replacing-an-upsert), because `updateFirst` alone inserts nothing.
 - A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. [Replace the `upsert`](#replacing-an-upsert) in that case.
-- A field or an embed relation can no longer be stored under the name `_prisma_upsert_inserting`.
+- A field or an embed relation can no longer be stored under the name `prisma_upsert_inserting`.
 
 ### Replacing an `upsert`
 

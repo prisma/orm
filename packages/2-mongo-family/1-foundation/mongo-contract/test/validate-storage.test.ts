@@ -770,23 +770,23 @@ describe('validateMongoStorage()', () => {
             fields: { id: objectId, label: text },
             storage: {
               collection: 'items',
-              fields: { id: { field: '_id' }, label: { field: '_prisma_upsert_inserting' } },
+              fields: { id: { field: '_id' }, label: { field: 'prisma_upsert_inserting' } },
             },
             relations: {},
           },
         },
       });
       expect(() => validateMongoStorage(contract)).toThrow(
-        'Model "unbound:Item" field "label" is stored as "_prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update',
+        'Model "unbound:Item" field "label" is stored as "prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update',
       );
     });
 
     it.each<[string, string, Pick<MongoModelStorage, 'relations'>]>([
-      ['its own name', '_prisma_upsert_inserting', {}],
+      ['its own name', 'prisma_upsert_inserting', {}],
       [
         'a mapped name',
         'comments',
-        { relations: { comments: { field: '_prisma_upsert_inserting' } } },
+        { relations: { comments: { field: 'prisma_upsert_inserting' } } },
       ],
     ])(
       'rejects an embed relation stored by %s under the name upsert reserves',
@@ -807,7 +807,7 @@ describe('validateMongoStorage()', () => {
           },
         });
         expect(() => validateMongoStorage(contract)).toThrow(
-          `Model "unbound:Item" embed relation "${name}" is stored as "_prisma_upsert_inserting", a name Prisma reserves`,
+          `Model "unbound:Item" embed relation "${name}" is stored as "prisma_upsert_inserting", a name Prisma reserves`,
         );
       },
     );

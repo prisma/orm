@@ -222,7 +222,7 @@ describe('Mongo contract names every object has as a property', () => {
   });
 
   it('refuses an embed relation whose own name upsert reserves, unless it is stored under another', () => {
-    const relationName = '_prisma_upsert_inserting';
+    const relationName = 'prisma_upsert_inserting';
     const models = (mapping: Pick<ModelNode, 'storageRelations'>): ModelNode[] => [
       {
         ...stored('User', 'users'),
@@ -242,7 +242,7 @@ describe('Mongo contract names every object has as a property', () => {
 
   it('accepts a reference relation with the name upsert reserves, because it is not stored', () => {
     const relation = {
-      relationName: '_prisma_upsert_inserting',
+      relationName: 'prisma_upsert_inserting',
       toModel: 'User',
       cardinality: 'N:1',
       nullable: undefined,

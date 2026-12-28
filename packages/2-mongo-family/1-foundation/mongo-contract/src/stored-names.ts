@@ -7,7 +7,7 @@ import { modelAndBasesOf } from './mongo-models';
 export const DOCUMENT_ID = '_id';
 
 /** A field the ORM's `upsert` adds to a filter that names `_id`. MongoDB copies it only into a document it inserts, which is how the update tells an insert from a match; the update removes it, so it is never stored. */
-export const UPSERT_INSERTING_FIELD = '_prisma_upsert_inserting';
+export const UPSERT_INSERTING_FIELD = 'prisma_upsert_inserting';
 
 type StoredNamesModel = Pick<ContractModel<MongoModelStorage>, 'fields' | 'storage'>;
 

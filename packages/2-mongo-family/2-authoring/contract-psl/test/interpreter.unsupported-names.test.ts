@@ -40,13 +40,13 @@ const reason =
 it('refuses a field stored under the name upsert reserves', () => {
   expect(
     diagnosticsOf(
-      'model Item {\n  id ObjectId @id @map("_id")\n  flag String @map("_prisma_upsert_inserting")\n}',
+      'model Item {\n  id ObjectId @id @map("_id")\n  flag String @map("prisma_upsert_inserting")\n}',
     ),
   ).toEqual([
     {
       code: 'PSL_STORED_NAME_UNSUPPORTED',
       message:
-        'Field "Item.flag" is stored as "_prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update. Give the field another stored name with @map.',
+        'Field "Item.flag" is stored as "prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update. Give the field another stored name with @map.',
     },
   ]);
 });

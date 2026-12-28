@@ -330,15 +330,15 @@ describe('buildMongoContractFromDefinition refusals', () => {
     ],
     [
       'a field called by the name upsert reserves',
-      { models: [user([scalar('_prisma_upsert_inserting')])] },
-      [{ kind: 'storedNameUnsupported', key: modelField('User', '_prisma_upsert_inserting') }],
+      { models: [user([scalar('prisma_upsert_inserting')])] },
+      [{ kind: 'storedNameUnsupported', key: modelField('User', 'prisma_upsert_inserting') }],
     ],
     [
       'a field of a variant called by the name upsert reserves',
       {
-        models: [task, { ...bug, fields: [scalar('_prisma_upsert_inserting')], indexes: [] }],
+        models: [task, { ...bug, fields: [scalar('prisma_upsert_inserting')], indexes: [] }],
       },
-      [{ kind: 'storedNameUnsupported', key: modelField('Bug', '_prisma_upsert_inserting') }],
+      [{ kind: 'storedNameUnsupported', key: modelField('Bug', 'prisma_upsert_inserting') }],
     ],
     [
       'two fields stored under one name',
