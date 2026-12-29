@@ -124,7 +124,7 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 
 ## How tools use the manifest
 
-### CI and preflight
+### CI
 - Diff `sqlFingerprint` and `resultSchema` across commits
 - Fail builds on unexpected SQL or shape changes for sensitive factories
 - Attribute diagnostics to factory origins and surface annotations in PRs
@@ -135,7 +135,6 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 
 ### PPg
 - Display provenance, contract binding, and annotations in PR dashboards
-- Power preflight-as-a-service without introspecting user bundles
 
 ## Privacy and safety
 

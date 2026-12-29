@@ -147,7 +147,7 @@ it('emits contract and verifies it matches on-disk artifacts', async () => {
 
 Package coverage policy lives in each Vitest project's adjacent `coverage.config.json`. `pnpm coverage:packages` first builds the same package-only prerequisites as `pnpm test:packages`, then runs every package Vitest project with coverage in one root process. Ordinary `pnpm test` and `pnpm test:packages` remain the faster noncoverage paths.
 
-CI divides that same root project set into four Vitest shards. Each shard uploads a native blob report with coverage thresholds disabled for the partial run. The `Coverage` job downloads all matching artifacts into one directory, verifies all four expected blobs are present, runs `pnpm coverage:packages:merge`, and only then applies the full coverage policy. A final lightweight `Test` job preserves the required status name and requires package shards, coverage, and examples to pass. In the merge queue it also requires the four `Integration Tests` shards to pass, unless the diff is inert; pull requests do not run them (see [CI pipeline](oss/ci-pipeline.md#integration-tests-run-only-in-the-merge-queue)). Missing or failed shards therefore cannot produce a passing gate.
+CI divides that same root project set into four Vitest shards. Each shard uploads a native blob report with coverage thresholds disabled for the partial run. The `Coverage` job downloads all matching artifacts into one directory, verifies all four expected blobs are present, runs `pnpm coverage:packages:merge`, and only then applies the full coverage policy. A final lightweight `Test` job preserves the required status name and requires package shards, coverage, examples, and the job "MongoDB 9.0 Tests" to pass. In the merge queue it also requires the four `Integration Tests` shards to pass, unless the diff is inert; of the integration suite, pull requests run only the MongoDB files, in that job (see [CI pipeline](oss/ci-pipeline.md#the-whole-integration-suite-runs-only-in-the-merge-queue)). Missing or failed shards therefore cannot produce a passing gate.
 
 Each entry in the merged `coverage/coverage-final.json` is attributed to the package that owns the entry's source path, not to a test project. Examples are not coverage projects and remain separately exercised by `pnpm test:examples`.
 
@@ -1077,6 +1077,10 @@ MongoDB tests use `mongodb-memory-server` to run a real MongoDB instance in-proc
 - `mongodb-memory-server` (via pnpm catalog) — in-process MongoDB server
 - `mongodb` (via pnpm catalog) — MongoDB driver
 - Listed in `pnpm-workspace.yaml` under `allowBuilds`, so `pnpm install` downloads the `mongod` binary once
+
+### The MongoDB version
+
+`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests run, locally and in CI. The CI job "MongoDB 9.0 Tests" overrides it with the environment variable `MONGOMS_VERSION`, and runs the tests that `scripts/test-mongodb.mjs` selects. To run a test file on another version locally, set the same variable: `MONGOMS_VERSION=9.0.9 pnpm test <file>` in the package's folder.
 
 ### The `mongod` binary in CI
 

@@ -57,13 +57,13 @@ Two distinct concepts, two distinct locations:
 
 Prisma Next has two workflows for creating contracts. The **emit workflow** runs the emitter to generate `contract.d.ts` from contract JSON. The **no-emit workflow** lets the developer construct a contract programmatically in TypeScript, with type-level inference producing the equivalent types without code generation. Both paths must produce correct output types for every field.
 
-Codecs already own three of the four representations of a type:
+Three of the four representations of a type already have one owner:
 
 | Representation | Owner | Method |
 |---|---|---|
 | Wire format (driver ↔ database) | Codec | `encode` / `decode` |
-| Contract JSON (serialized values) | Codec | `encodeJson` / `decodeJson` ([ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md)) |
-| DDL string (migration SQL) | Data type the codec represents | its written texts ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md), which superseded the `expandNativeType` hook of ADR 171) |
+| Contract JSON (serialized values) | Data type the codec represents | `toContract` / `fromContract`; the codec converts the value to and from the application with `toDataTypeValue` and `fromDataTypeValue` ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)) |
+| DDL string (migration SQL) | Data type the codec represents | its written texts ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)) |
 | **TypeScript type in contract.d.ts** | **Scattered** | See below |
 
 The fourth representation — the TypeScript output type in `contract.d.ts` — is currently spread across three systems: a `CodecTypes` type map (handles non-parameterized codecs), a `parameterized` renderer map in descriptor metadata (produces type expression strings at emit time), and a `parameterizedOutput` function type on `CodecTypes` (handles the no-emit path). These systems don't share an interface or abstraction.
@@ -213,7 +213,7 @@ Rejected because phantom types are gross, and mixing type-only metadata into the
 
 ### Make `renderOutputType` required with a default
 
-Like `encodeJson`/`decodeJson` on [ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md), make it required with a default provided by the `defineCodec()` factory.
+Make it required, with a default for the codecs that need nothing special.
 
 Deferred. Most codecs don't parameterize their output type — the default (`CodecTypes[codecId]['output']`) handles them. Optional with a well-defined fallback is cleaner for now.
 
@@ -229,7 +229,6 @@ Deferred. Most codecs don't parameterize their output type — the default (`Cod
 
 ## Related
 
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md) — established the pattern of codecs owning their representations
-- [ADR 171 — Parameterized native types in contracts](ADR%20171%20-%20Parameterized%20native%20types%20in%20contracts.md) — established `typeParams` on storage columns
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md) — which owner each other representation has, and `typeParams` on storage columns
 - [ADR 168 — Postgres JSON and JSONB typed columns](ADR%20168%20-%20Postgres%20JSON%20and%20JSONB%20typed%20columns.md) — introduced typed JSON columns with Standard Schema
 - [ADR 185 — SPI types live at the lowest consuming layer](ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md) — `EmissionSpi` placement and design

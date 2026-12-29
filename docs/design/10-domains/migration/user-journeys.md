@@ -178,7 +178,7 @@ Two distinct verification verbs, two distinct questions:
 | `db verify` | Live DB satisfies its contract | Yes (read-only) |
 | `migration check [<m>]` | Migration artifact / graph integrity | No |
 
-The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. There is no core sandbox-execution verb: the CLI never provisions a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). Rehearsal against a fork of a real database is a preflight hook a database extension may provide. See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
+The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. Prisma ORM does not use a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
 
 **Exercised by:** `migration-check.e2e.test.ts`.
 

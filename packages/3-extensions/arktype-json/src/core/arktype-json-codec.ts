@@ -3,7 +3,7 @@
  *
  * Spec § Case 3: method-level generic over `S extends ArktypeJsonSchema`. The schema's TypeScript-level inferred type `StandardSchemaV1.InferOutput<S>` is only available at the column-author site (where the user passes their typed schema), not at the descriptor's factory site (where only the serialized IR is available). This drives the shape:
  *
- * 1. {@link ArktypeJsonCodecClass} extends {@link CodecImpl} and is generic over `TInferred` — the application-level JS type the schema validates to. The constructor takes both the descriptor (for `id` proxy) and the rehydrated arktype `Type` (closure-captured so the wire and value methods can validate through it). 2. {@link ArktypeJsonDescriptor} extends {@link CodecDescriptorImpl} over {@link
+ * 1. {@link ArktypeJsonCodecClass} extends {@link SyncCodecImpl} and is generic over `TInferred` — the application-level JS type the schema validates to. The constructor takes both the descriptor (for `id` proxy) and the rehydrated arktype `Type` (closure-captured so the wire and value methods can validate through it). 2. {@link ArktypeJsonDescriptor} extends {@link CodecDescriptorImpl} over {@link
  * ArktypeJsonTypeParams}. Factory rehydrates the schema from `params.jsonIr` and returns `(ctx) => new ArktypeJsonCodecClass<unknown>(this, schema)` — `S` is erased to `unknown` because the descriptor only sees IR. The runtime path through `descriptor.factory(params)` always exists (e.g. for `family.deserializeContract` re-materialization); it just loses the typed inferred shape. 3. {@link arktypeJsonColumn} is the column-author
  * surface with the method-level generic over `S extends ArktypeJsonSchema`. It bypasses `descriptor.factory` because `S` is only available here, instead constructing the typed codec directly so `StandardSchemaV1.InferOutput<S>` flows through `codecFactory`'s return into the column site's resolved output type. Eager serialization at this call site captures `expression` (for the emit-path renderer) and `jsonIr` (for runtime rehydration).
  *
@@ -14,7 +14,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnSpec,
@@ -22,7 +21,7 @@ import {
   type DataTypeValue,
 } from '@internal/framework-components/codec';
 import { runtimeError } from '@internal/framework-components/runtime';
-import { CastExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
   PostgresCodecDescriptor,
@@ -185,11 +184,12 @@ function renderArktypeJsonOutputType(params: ArktypeJsonTypeParams): string {
   return expression.length > 0 ? expression : 'unknown';
 }
 
-export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
+export class ArktypeJsonCodecClass<TInferred> extends SyncCodecImpl<
   typeof ARKTYPE_JSON_CODEC_ID,
   readonly ['equality'],
-  string | JsonValue,
-  TInferred
+  string,
+  TInferred,
+  string | JsonValue
 > {
   constructor(
     descriptor: ArktypeJsonDescriptor,
@@ -198,11 +198,11 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
     super(descriptor, pgJsonb);
   }
 
-  async toWire(value: TInferred, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: TInferred, _ctx: CodecCallContext): string {
     return serializeWire(value);
   }
 
-  async fromWire(wire: string | JsonValue, _ctx: CodecCallContext): Promise<TInferred> {
+  fromWireSync(wire: string | JsonValue, _ctx: CodecCallContext): TInferred {
     return decodeWireValue<TInferred>(this.schema, wire);
   }
 

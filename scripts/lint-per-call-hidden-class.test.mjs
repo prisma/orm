@@ -111,6 +111,49 @@ export const store = (value: number) => ({ get: () => value });
     assert.deepEqual(reportedLines(source), []);
   });
 
+  it('accepts a function named get inside the value of a data property', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperty({}, 'x', { value: { get: () => value } });
+  const two = Object.defineProperties(one, { y: { value: { get: () => value } } });
+  return Object.create(two, { value: { value: { get: () => value } } });
+}
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
+  it('accepts a function named get in the object that receives the property', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperty({ get: () => value }, 'x', { value: 1 });
+  const two = Reflect.defineProperty({ get: () => value }, 'x', { value: 1 });
+  const three = Object.defineProperties({ get: () => value }, { x: { value: 1 } });
+  return [one, two, three, Object.create({ get: () => value }, { x: { value: 1 } })];
+}
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
+  it('reports a getter for a property that is itself named value', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperties({}, { value: { get: () => value } });
+  const two = Object.create(one, { value: { get: () => value } });
+  return Object.defineProperties(two, {
+    x: {
+      get: () => ({ value: { size: value } }),
+    },
+  });
+}
+`;
+    assert.deepEqual(reportedLines(source), [2, 3, 6]);
+  });
+
+  it('reports a descriptor whose call is itself the value of a property', () => {
+    const source = `export function make(value: number) {
+  return { value: Object.defineProperty({}, 'x', { get: () => value }) };
+}
+`;
+    assert.deepEqual(reportedLines(source), [2]);
+  });
+
   it('accepts class getters, class generator methods and module-level generator functions', () => {
     const source = `export class Rows {
   get size() {
