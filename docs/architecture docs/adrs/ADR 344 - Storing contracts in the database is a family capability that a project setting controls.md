@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Storing contracts in the database is a family capability that a project setting controls"
+description: "On PostgreSQL, each applied migration also stores its end contract in the database, before its row in the ledger, so that Prisma Studio can show what changed. `db.ledgerContracts: false` switches this off. `true` makes a command refuse if the database can't do it. Support is optional for each database's code, and readers must cope with a missing contract."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 344 — Storing contracts in the database is a family capability that a project setting controls
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-15

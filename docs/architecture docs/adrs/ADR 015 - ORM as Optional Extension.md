@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "ORM as an optional extension over the SQL query builder"
+description: "The ORM client is its own package above the SQL family, and no package of the family depends on it. It builds the same relational AST as the SQL query builder and writes no SQL. The builder has no models, relations or includes. Applications can use the builder or raw SQL alone, but the database packages always bundle the ORM."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 015 — ORM as an optional extension over the SQL query builder
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## At a glance
 

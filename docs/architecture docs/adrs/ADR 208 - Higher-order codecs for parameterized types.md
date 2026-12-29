@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Higher-order codecs for parameterized types"
+description: "Every codec has one descriptor with its ID, traits, parameter schema, and a factory that builds the codec from a column's parameters. So `vector(1536)` gives the same type and behaviour everywhere. The schema can come from any library with Standard Schema. A JSON column with a schema comes from an extension, such as the one for arktype. Lookup by table and column no longer holds (ADR 212)."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 208 — Higher-order codecs for parameterized types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Context
 

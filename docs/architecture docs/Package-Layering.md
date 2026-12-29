@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Package Layering & Naming Conventions"
+description: "Decides which package may import which, by domain, layer and plane, how internal packages are named, and what to register for a new one. Explains the folder tree under `packages/`, which package stands where, and how `pnpm lint:deps` checks imports. ADR 140 is newer where the two differ, for example on what targets may import."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # Package Layering & Naming Conventions
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 This document describes the package layering structure and naming conventions for Prisma 8, as decided in [ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md). [ADR 278](adrs/ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md) records why each database's packages share one folder.
 
@@ -292,7 +301,7 @@ Per-family runtime implementations that extend the abstract `RuntimeCore` from `
 **Mongo Domain (Runtime Plane):**
 - `packages/2-mongo-family/7-runtime/` → `@internal/mongo-runtime` – Mongo family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` with the Mongo adapter
 
-**Dependency Rules:** Family runtimes import the runtime SPI (`RuntimeCore`, `RuntimeMiddleware`, `RuntimeExecutor`, `runWithMiddleware`) from `@internal/framework-components/runtime` (core layer) and may also import from their family's lanes, transport, and adapter packages. There is no separate target-agnostic runtime package; per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md), the runtime kernel collapsed into `@internal/framework-components` and family runtimes extend it directly.
+**Dependency Rules:** Family runtimes import the runtime SPI (`RuntimeCore`, `RuntimeMiddleware`, `RuntimeExecutor`, `StatementRows`, `executeStatement`) from `@internal/framework-components/runtime` (core layer) and may also import from their family's lanes, transport, and adapter packages. There is no separate target-agnostic runtime package; per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md), the runtime kernel collapsed into `@internal/framework-components` and family runtimes extend it directly.
 
 ### Adapters Layer (Targets Domain, Multi-Plane)
 
@@ -389,7 +398,7 @@ In `architecture.config.json` the target pack and facade are registered in the `
 - **`2-sql-family/3-tooling/*`** → can import from `1-core/*` and `2-authoring/*` only
 - **`2-mongo-family/3-tooling/*`** and **`2-mongo-family/9-family`** → can import from `1-core/*` and `2-authoring/*` only
 - **`2-sql-family/4-lanes/*`** → can import from `1-core/*`, `2-authoring/*`, `2-sql-family/3-tooling/*` only
-- **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `runWithMiddleware`), `2-sql-family/3-tooling/*`, and `2-sql-family/4-lanes/*` only; it never imports a concrete database's packages
+- **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`), `2-sql-family/3-tooling/*`, and `2-sql-family/4-lanes/*` only; it never imports a concrete database's packages
 - **`2-mongo-family/4-query/*`, `5-query-builders/*`, `6-transport/*`, `7-runtime`** → follow the same downward-only rule within the Mongo family plus allowed framework imports (notably `1-framework/1-core/framework-components` for the runtime SPI)
 - **`3-targets/<db>/2-adapter`** (SQL databases) → can import from `2-sql-family/3-tooling/*` and `2-sql-family/5-runtime` only
 - **`3-targets/mongo/2-adapter`** → can import from Mongo family shared/runtime layers, not SQL family packages

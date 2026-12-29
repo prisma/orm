@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Custom operation loading via local packages + preflight bundles"
+description: "Own migration operations would be loaded as code from the project or its packages, and sent to a hosted preflight service in a bundle, with no registry and no network access. Later records decide otherwise: `ops.json` holds everything that `db migrate` executes, and no code is loaded then (ADR 192). A preflight service comes from the user's stack (ADR 365)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 041 — Custom operation loading via local packages + preflight bundles
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 
 ## Context

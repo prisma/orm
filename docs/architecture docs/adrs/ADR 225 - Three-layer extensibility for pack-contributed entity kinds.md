@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Three-layer extensibility for pack-contributed entity kinds"
+description: "An extension or target can add a new kind of thing to the contract, such as a row-level security policy. It registers a class, a factory and, if users write it in the Prisma schema language, a description of the block there. One string, the discriminator, connects the three, and loading fails if a block has no factory. The framework never contains the name of a contributed kind."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 225 — Three-layer extensibility for pack-contributed entity kinds
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-08

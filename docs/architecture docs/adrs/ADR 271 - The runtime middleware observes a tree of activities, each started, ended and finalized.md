@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The runtime middleware observes a tree of activities, each started, ended and finalized"
+description: "Middleware sees a tree of activities: statements, transactions, and calls that a client such as the ORM starts. Each is started, ended and finalized, and only the last says whether its effects were committed, rolled back or are unknown. These events observe. Interceptors can change, block or answer a statement. An annotation belongs to the activity that the user annotated."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 271 — The runtime middleware observes a tree of activities, each started, ended and finalized
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -61,7 +70,7 @@ Middleware has two kinds of hook: **lifecycle events**, which observe, and **int
 Every activity has the same three, and each is one hook whatever the activity's kind:
 
 - **`activityStarted(activity, ctx)`**: the act begins. If a middleware's `activityStarted` throws, the activity fails; the middleware after it never saw the activity start, so they receive no later lifecycle event for it.
-- **`activityEnded(activity, result, ctx)`**: the act ends, with the outcome as the actor saw it: `succeeded`, `failed`, or `stopped` when the caller stopped reading a row stream early. A statement's result also carries its latency, where its result came from (`source: 'driver' | 'middleware'`), and its row count or statistics, discriminated by `result.returns`. An error thrown from this hook fails the activity: the actor receives it. Every middleware that saw the activity start still receives its `activityEnded`; when several throw, the actor receives the first error. Finalization follows what the database did, not the hook: a statement that succeeded outside a transaction is finalized `committed` even when a hook failed it. For a transaction whose `COMMIT` or `ROLLBACK` the database has already settled, the hook's error cannot undo that outcome: the database outcome stands, and the transaction is finalized with it. A `commit()` then rejects with the hook's error, and a `rollback()` after a failed callback leaves the caller with the callback's original error; `rollback()` after a commit rejects with `RUNTIME.TRANSACTION_CLOSED` and sends nothing.
+- **`activityEnded(activity, result, ctx)`**: the act ends, with the outcome as the actor saw it: `succeeded`, `failed`, or `stopped` when the caller stopped reading a row stream early. When the caller stopped and closing the rows then fails, the statement ends `failed`, also when the caller gets only an error of their own, because the driver may not have given back what it held for the rows. A statement's result also carries its latency, where its result came from (`source: 'driver' | 'middleware'`), and its row count or statistics, discriminated by `result.returns`. An error thrown from this hook fails the activity: the actor receives it. Every middleware that saw the activity start still receives its `activityEnded`; when several throw, the actor receives the first error. Finalization follows what the database did, not the hook: a statement that succeeded outside a transaction is finalized `committed` even when a hook failed it. For a transaction whose `COMMIT` or `ROLLBACK` the database has already settled, the hook's error cannot undo that outcome: the database outcome stands, and the transaction is finalized with it. A `commit()` then rejects with the hook's error, and a `rollback()` after a failed callback leaves the caller with the callback's original error; `rollback()` after a commit rejects with `RUNTIME.TRANSACTION_CLOSED` and sends nothing.
 - **`activityFinalized(activity, result, ctx)`**: the act's effects are final, with `committed`, `rolled-back` or `unknown`. An error thrown from this hook is passed to `ctx.log.error` and swallowed; later middleware still run.
 
 A middleware that only cares about some kinds checks `activity.kind` at the top of the hook, and ignores kinds it does not know.

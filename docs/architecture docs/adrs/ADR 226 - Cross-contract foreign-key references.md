@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Cross-contract foreign-key references"
+description: "An application can declare a foreign key to a table that an extension owns, such as `supabase:auth.AuthUser`, in the same way as to its own. The database then enforces it. The ORM can't follow such a relation: this is a type error, and refused at run time. An extension can never refer to the application's models, and extensions can't depend on each other in a circle."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/queries.md"
+---
+
 # ADR 226 — Cross-contract foreign-key references
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Status
 
