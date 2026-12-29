@@ -1960,7 +1960,7 @@ On PostgreSQL, the text of a raw query holds several statements, such as `insert
 
 **The statements have already run when you get this error.** What they wrote is stored, unless they ran inside a transaction that is rolled back, which `db.transaction()` does when the error leaves its callback. So check what is stored before you send them again.
 
-Send one statement with each raw query, inside `db.transaction()` when they belong together. `execute` accepts such a text and runs all its statements, but reports `affectedRows: 0`. A query with parameters, one that is prepared on the server, or one on a client with the `cursor` option fails before any statement runs, with PostgreSQL's error `42601`. Payload: `results`, the number of results that PostgreSQL gave.
+Send one statement with each raw query, inside `db.transaction()` when they belong together. A query with parameters, one that is prepared on the server, or one on a client with the `cursor` option fails before any statement runs, with PostgreSQL's error `42601`. Payload: `results`, the number of results that PostgreSQL gave.
 
 ### DRIVER.NOT_CONNECTED
 
