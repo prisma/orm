@@ -10,12 +10,18 @@ const noMoreRows = { done: true, value: undefined } as const;
 /** The rows of the result that `open` returns, which is called on the first read. When it throws, that read rejects. */
 export class RowsOnFirstRead<Row> implements RowSource<Row> {
   readonly #open: () => AsyncIterableResult<Row>;
+  readonly #loop: (rows: AsyncIterableResult<Row>) => AsyncIterator<Row, void, unknown>;
   #result: AsyncIterableResult<Row> | undefined;
   #rows: AsyncIterator<Row, void, unknown> | undefined;
   #finished = false;
 
-  constructor(open: () => AsyncIterableResult<Row>) {
+  constructor(
+    open: () => AsyncIterableResult<Row>,
+    loop: (rows: AsyncIterableResult<Row>) => AsyncIterator<Row, void, unknown> = (rows) =>
+      rows[Symbol.asyncIterator](),
+  ) {
     this.#open = open;
+    this.#loop = loop;
   }
 
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
@@ -26,7 +32,7 @@ export class RowsOnFirstRead<Row> implements RowSource<Row> {
     if (this.#rows === undefined) {
       if (this.#finished) return Promise.resolve(noMoreRows);
       try {
-        this.#rows = this.#opened()[Symbol.asyncIterator]();
+        this.#rows = this.#loop(this.#opened());
       } catch (error) {
         this.#finished = true;
         return Promise.reject(error);
@@ -62,47 +68,32 @@ export class RowsOnFirstRead<Row> implements RowSource<Row> {
   }
 }
 
+/** Hands over the rows and calls `refuse` before it asks for another one, which ends them when it throws. */
+async function* refusedBetweenRows<Row>(
+  rows: AsyncIterableResult<Row>,
+  refuse: () => void,
+): AsyncGenerator<Row, void, unknown> {
+  for await (const row of rows) {
+    yield row;
+    refuse();
+  }
+}
+
 /** The rows of a statement sent in a transaction, refused once the transaction has closed: before the first read, when a row arrives, and before a loop reads on. */
 export class TransactionRows<Row> extends RowsOnFirstRead<Row> {
-  readonly #isClosed: () => boolean;
-  #reading = false;
-  #stopped = false;
-
   constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
-    super(() => {
+    const refuse = () => {
       if (isClosed()) throw transactionClosedError();
-      return mapRows(open(), (row) => {
-        if (isClosed()) throw transactionClosedError();
-        return row;
-      });
-    });
-    this.#isClosed = isClosed;
+    };
+    super(
+      () => {
+        refuse();
+        return mapRows(open(), (row) => {
+          refuse();
+          return row;
+        });
+      },
+      (rows) => refusedBetweenRows(rows, refuse),
+    );
   }
-
-  override next(): Promise<IteratorResult<Row, void>> {
-    if (this.#reading && !this.#stopped && this.#isClosed()) {
-      return this.throw(transactionClosedError());
-    }
-    return super.next().then(this.#read, this.#failed);
-  }
-
-  override return(): Promise<IteratorResult<Row, void>> {
-    this.#stopped = true;
-    return super.return();
-  }
-
-  override throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    this.#stopped = true;
-    return super.throw(error);
-  }
-
-  readonly #read = (result: IteratorResult<Row, void>): IteratorResult<Row, void> => {
-    this.#reading = result.done !== true;
-    return result;
-  };
-
-  readonly #failed = (error: unknown): never => {
-    this.#reading = false;
-    throw error;
-  };
 }
