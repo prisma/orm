@@ -1,11 +1,9 @@
 # ADR 166 — Referential actions for foreign keys
 
 ## Context
-Foreign keys in the contract IR declare structural relationships between tables (columns → referenced table/columns). ADR 161 added explicit knobs for whether FK constraints and supporting indexes are emitted. However, there is no way to express **referential actions** — the database behavior that fires when a referenced row is deleted or updated (`ON DELETE CASCADE`, `ON UPDATE SET NULL`, etc.).
+Foreign keys in the contract IR declare structural relationships between tables (columns → referenced table/columns). A foreign key and the index that backs it are discrete entities ([ADR 161](ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md)). However, there is no way to express **referential actions** — the database behavior that fires when a referenced row is deleted or updated (`ON DELETE CASCADE`, `ON UPDATE SET NULL`, etc.).
 
 Without referential actions in the contract, the migration planner omits `ON DELETE` and `ON UPDATE` clauses entirely. The database falls back to the SQL standard default (`NO ACTION`), which means any delete or update that would violate the FK constraint simply fails. Users cannot express intent for CASCADE, SET NULL, or other actions through the contract.
-
-[ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) (Migration Structure & Operations) anticipates referential action parameters (`onDelete?`, `onUpdate?`) in foreign key check signatures.
 
 ## Problem
 
@@ -16,7 +14,7 @@ Users need to declare referential actions per foreign key, and the planner must 
 - **ADR 003 (explicit over implicit):** referential actions must be visible in the contract, not inferred.
 - **ADR 010 (canonicalization):** new FK fields participate in the canonical representation and affect `storageHash`.
 - **ADR 009 (deterministic naming):** FK naming is unaffected; actions are properties of the constraint, not the name.
-- **ADR 161 (FK configuration):** referential actions compose with constraint/index knobs. When `constraints: false`, referential actions have no effect (no constraint DDL is emitted).
+- **ADR 161 (foreign keys and indexes):** a relation with `constraint: false` stores no foreign key, so its referential actions have no effect (no constraint DDL is emitted).
 
 ## Decision
 

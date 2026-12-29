@@ -13,7 +13,7 @@ In practice, we’ve been mixing responsibilities between adapters, codecs, and 
 
 - codec implementations start depending on what a particular underlying JS database library returns (`Date`, `string`, `number`, etc.)
 - driver swapping becomes “best effort”
-- features that need deterministic value serialization (for example, `storage.sets` in ADR 156) have no stable representation to build on
+- features that need deterministic value serialization (for example, the member values of an enum in the contract) have no stable representation to build on
 
 This ADR standardizes the boundaries so components remain composable and swappable.
 
@@ -162,9 +162,9 @@ Drivers (Prisma Next wrappers around DB libraries) are responsible for:
 - streaming row results
 - normalizing the underlying library’s parameter/row representations to a canonical boundary
 
-A driver can also hand over a whole result at once, through the optional method `queryAll()`: the column names, and each row as the list of its values in that order. The values are the canonical ones that `query()` gives; only the container differs. The PostgreSQL driver has the method because building an object for each row, which the decoder then takes apart again, was a large part of the cost of a query with many rows. A driver that lacks it works unchanged. One that has it returns `undefined`, having sent nothing, when it can't answer that way, as the PostgreSQL driver does when it reads through a cursor; the runtime then calls `query()`. An object that wraps a connection has to pass the method on, or its queries lose the gain without any error, so our wrappers have a type that requires it.
+A driver can also hand over a whole result at once, through the optional method `queryAll()`: the column names, and the rows, either all as lists of their values in that order or all as objects, as `query()` gives them. When they are objects, the keys of each row count, and the list of column names may be empty. The values are the canonical ones that `query()` gives; only the container differs. The method exists because the decoder takes each row apart again, so an object built for it is wasted work. A driver that lacks it works unchanged. One that has it returns `undefined`, having sent nothing, when it can't answer that way, as the PostgreSQL driver does when it reads through a cursor; the runtime then calls `query()`. An object that wraps a connection has to pass the method on, or its queries lose the gain without any error, so our wrappers have a type that requires it.
 
-A result can have two columns of one name. A row from `query()` is an object, which keeps only the last value under that name. A row from `queryAll()` has both values, and whoever reads it takes the last one, as the SQL runtime does.
+A result can have two columns of one name. A row that is an object keeps only the last value under that name. A row that is a list has both values, and whoever reads it takes the last one, as the SQL runtime does.
 
 Drivers do **not** lower AST and do **not** inject casts.
 
@@ -253,7 +253,7 @@ Examples in the current system:
 - `pg/vector@1` uses pgvector’s text format like `"[0.1,1,42]"`.
 - timestamp codecs already lean toward ISO strings for determinism (`Date` is accepted as input today but is not a desirable driver boundary type).
 
-Canonical string encoding is what we need later for deterministic contract literal serialization (for example `storage.sets`), because it is stable across driver libraries.
+Canonical string encoding is what we need later for deterministic contract literal serialization (for example the members of an enum), because it is stable across driver libraries.
 
 ### “Does this mean all types are sent as strings?”
 
@@ -432,7 +432,7 @@ Many MySQL libraries return DECIMAL columns as strings (to avoid precision loss)
 - Codec implementations stop depending on driver-library-specific boundary types.
 - Swapping drivers becomes realistic: conforming drivers work with the same codec registry.
 - Lowering remains the single owner of SQL text details (including casts), preserving parameterization and plan identity stability.
-- The canonical boundary representation becomes a stable foundation for deterministic literal serialization in future features (for example `storage.sets`).
+- The canonical boundary representation becomes a stable foundation for deterministic literal serialization in future features (for example the members of an enum).
 
 ### Costs
 

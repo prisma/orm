@@ -1,6 +1,6 @@
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import pg from 'pg';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -19,32 +19,39 @@ interface Scenario {
   readonly endingFails?: boolean;
 }
 
+const queryOfPg = vi.spyOn(pg.Client.prototype, 'query');
+
+afterAll(() => {
+  queryOfPg.mockRestore();
+});
+
 /** A client on a stand-in for pg. Its trace holds what is sent, and what middleware sees, in order. */
 function setup({ ids = ['1', '2', '3'], ...scenario }: Scenario) {
   const trace: string[] = [];
   const sent: (readonly unknown[])[] = [];
-  const client = Object.assign(new pg.Client(), {
-    release() {},
-    query: async (request: string | { text: string; rowMode?: string; values?: unknown[] }) => {
-      const {
-        text,
-        rowMode,
-        values = [],
-      } = typeof request === 'string' ? { text: request } : request;
-      sent.push(values);
-      trace.push(`sent ${/^\w+/.exec(text)?.[0].toLowerCase()}`);
-      const records = ids.map((id) => ({
-        id,
-        title: 'Hello',
-        user_id: '1',
-        views: '0',
-        comments: '[{"id":5,"body":"Hi","post_id":1}]',
-      }));
-      const fields = ['id', 'title', 'user_id', 'views', 'comments'].map((name) => ({ name }));
-      const rows = rowMode === 'array' ? records.map((row) => Object.values(row)) : records;
-      return { command: 'SELECT', rowCount: rows.length, fields, rows };
-    },
-  });
+  const query = async (
+    request: string | { text: string; rowMode?: string; values?: unknown[] },
+  ) => {
+    const {
+      text,
+      rowMode,
+      values = [],
+    } = typeof request === 'string' ? { text: request } : request;
+    sent.push(values);
+    trace.push(`sent ${/^\w+/.exec(text)?.[0].toLowerCase()}`);
+    const records = ids.map((id) => ({
+      id,
+      title: 'Hello',
+      user_id: '1',
+      views: '0',
+      comments: '[{"id":5,"body":"Hi","post_id":1}]',
+    }));
+    const fields = ['id', 'title', 'user_id', 'views', 'comments'].map((name) => ({ name }));
+    const rows = rowMode === 'array' ? records.map((row) => Object.values(row)) : records;
+    return { command: 'SELECT', rowCount: rows.length, fields, rows };
+  };
+  queryOfPg.mockImplementation(query as never);
+  const client = Object.assign(new pg.Client(), { release() {} });
   const middleware: SqlMiddleware = {
     name: 'trace',
     familyId: 'sql',

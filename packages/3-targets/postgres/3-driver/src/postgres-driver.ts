@@ -16,7 +16,6 @@ import type {
 import { validatePostgresIsolationLevel } from '@internal/target-postgres/transaction-isolation';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
 import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type {
   Client,
@@ -40,6 +39,7 @@ import {
 import {
   destroySocket,
   hasLostConnection,
+  hasQueryOfPg,
   hasStartedConnecting,
   markClientAbandoned,
   watchClientLoss,
@@ -265,13 +265,15 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const client = await this.acquireClient();
     let result: PgQueryResult;
     try {
-      result = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
+      // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects.
+      const rowMode = hasQueryOfPg(client) ? 'array' : undefined;
+      result = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
-    return valuesOf(result);
+    return { columns: result.fields?.map(({ name }) => name) ?? [], rows: result.rows };
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -604,6 +606,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       assertClientUsable(client);
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
+      if (Array.isArray(result)) throw multipleStatementsError(result.length);
       return result;
     } finally {
       releaseLock();
@@ -1215,23 +1218,27 @@ export function createBoundDriverFromBinding(
   }
 }
 
-/** The values of a result that was asked for in array mode. A client that ignores the mode, as some stand-ins for pg do, answers with records, which become lists here. */
-function valuesOf({ fields, rows }: PgQueryResult): SqlQueryResult {
-  const [first] = rows;
-  if (first === undefined || Array.isArray(first)) {
-    return { columns: fields?.map(({ name }) => name) ?? [], rows };
-  }
-  const columns = Object.keys(first);
-  const valuesOfRecord = (row: Record<string, unknown>, index: number) => {
-    const names = Object.keys(row);
-    if (names.length !== columns.length || !columns.every((column) => Object.hasOwn(row, column))) {
-      throw new InvariantError(
-        `Row ${index + 1} of the result has the columns ${JSON.stringify(names)}, and row 1 has ${JSON.stringify(columns)}. Every row of a result needs the same columns.`,
-      );
-    }
-    return columns.map((column) => row[column]);
-  };
-  return { columns, rows: rows.map(valuesOfRecord) };
+/** pg answers a text with several statements with a list of results, once the server has run them all. */
+function multipleStatementsError(results: number): DriverRuntimeError {
+  const advice =
+    'Send one statement with each raw query, inside db.transaction() when they belong together.';
+  return Object.assign(
+    driverError(
+      'DRIVER.MULTIPLE_STATEMENTS',
+      `The SQL text of this query holds several statements. PostgreSQL has run them and answered with ${results} results, but a query can return the rows of only one.`,
+      { results },
+    ),
+    {
+      fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
+      nextActions: [
+        {
+          kind: 'user-choice' as const,
+          label: 'Check what the statements have stored before you send them again',
+        },
+        { kind: 'edit-file' as const, label: advice },
+      ],
+    },
+  );
 }
 
 async function sendLivenessCheck(
