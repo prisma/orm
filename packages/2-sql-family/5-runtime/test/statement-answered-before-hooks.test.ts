@@ -79,6 +79,31 @@ describe('a savepoint opened from a hook that runs after the statement was answe
     expect(sent).toMatch(nested);
   });
 
+  it.each<[string, Parameters<typeof openSavepointFrom>[1]]>([
+    ['execute()', (_, tx) => tx.execute(rawPlan('insert outer'))],
+    ['query()', (_, tx) => tx.query(rawPlan('insert outer')).toArray()],
+    [
+      'a prepared execute()',
+      async ({ runtime }, tx) => (await runtime.prepare({}, () => affected)).execute(tx, {}),
+    ],
+    [
+      'a prepared query()',
+      async ({ runtime }, tx) => (await runtime.prepare({}, () => rows)).query(tx, {}).toArray(),
+    ],
+  ])('does not wait for %s that an activityStarted hook refused', async (_, send) => {
+    const failure = new Error('refused');
+    const sent = await openSavepointFrom(
+      (openSavepoint) => ({
+        ...afterEnd(openSavepoint),
+        async activityStarted(activity: { readonly kind: string }) {
+          if (activity.kind === 'statement') throw failure;
+        },
+      }),
+      (setup, tx) => expect(send(setup, tx)).rejects.toBe(failure),
+    );
+    expect(sent).toMatch(nested);
+  });
+
   it('does not wait for a query in onRow', async () => {
     const sent = await openSavepointFrom(
       (openSavepoint) => ({ onRow: openSavepoint }),

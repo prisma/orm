@@ -377,6 +377,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   #openActivityHandles = 0;
   #refusing = false;
   readonly #preparedStatementHandles = new WeakMap<object, unknown>();
+  readonly #canRefuseStart: boolean;
   // Decided once when the runtime is created: a transaction keeps its finished statements to finalize them only when some middleware implements activityFinalized.
   readonly #holdFinishedChildren: boolean;
   // Each transaction and savepoint this runtime began, keyed by its driver transaction, and each open transaction keyed by its connection until its commit() or rollback() is called. A statement sent on any of them is the transaction's child. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
@@ -458,6 +459,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
       );
     }
+    this.#canRefuseStart = this.middleware.some((mw) => mw.activityStarted !== undefined);
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;
@@ -1168,7 +1170,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       try {
         yield* streamStatement(
           {
-            middleware: self.middleware,
+            middleware: self.middlewareOf(operation),
             plan,
             context: contextFields,
             parent: self.parentOf(transaction, options),
@@ -1237,6 +1239,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
+  /** The middleware a statement runs with. When one can refuse it in `activityStarted`, the statement's own code never runs, so an entry of the runtime's own records it as answered before the `activityEnded` hooks of the others, which may open a savepoint and wait for it. */
+  private middlewareOf({ answered }: OperationRecord): readonly SqlMiddleware[] {
+    if (answered === undefined || !this.#canRefuseStart) return this.middleware;
+    const recordAnswer: SqlMiddleware = {
+      name: 'statement-answered',
+      familyId: 'sql',
+      activityEnded: async () => answered(),
+    };
+    return [recordAnswer, ...this.middleware];
+  }
+
   private executeOn(
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
@@ -1250,7 +1263,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): Promise<SqlStatementStats> {
     const transaction = this.#transactions.get(queryable);
     return executeStatement(
-      { middleware: this.middleware, plan, context, parent: this.parentOf(transaction, options) },
+      {
+        middleware: this.middlewareOf(operation),
+        plan,
+        context,
+        parent: this.parentOf(transaction, options),
+      },
       async (run) => {
         try {
           return await body(run, transaction);
@@ -1368,7 +1386,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       try {
         yield* streamStatement(
           {
-            middleware: self.middleware,
+            middleware: self.middlewareOf(operation),
             plan: ps,
             context: contextFields,
             parent: self.parentOf(transaction, options),
