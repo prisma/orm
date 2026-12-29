@@ -13,7 +13,7 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:19:23Z" }
 
 **Third exception, 2026-12-29, and the first in priority:** Will said "prioritize" prisma/orm#31629. neville-65 finishes it and puts it through CodeRabbit and Steward, without merging it. Steward's first result (2026-12-29) rejected it with six issues. Three came from the coordinator's idea to refuse `Bytes` ids until #31632, which contradicts ADR 306. Will then decided to put #31632 into #31629, so that neither waits for the other. neville-65 does it, zhenghe-92 answers its questions, and #31632 is closed afterwards. Two results are left.
 
-**Second exception, 2026-12-29:** Will allowed ceres-98 to update prisma/orm#31624 and put it through CodeRabbit and Steward, without merging it. #31646, #31648 and #31686 would follow, but Will hasn't lifted the halt for them.
+**Second exception, 2026-12-29:** Will allowed ceres-98 to update prisma/orm#31624 and put it through CodeRabbit and Steward, without merging it. #31646, #31648 and #31686 would follow, but Will hasn't lifted the halt for them. Steward passed eight checks at fa8767b858 on 2026-12-29 and escalated the ninth to an owner; Will has been asked to approve.
 
 You hold the plan, start a session for each project, answer those sessions, judge their pull requests, and are Will's one contact for all of it. You don't build features. Will Madden owns this work and approves pull requests in prisma/orm.
 
