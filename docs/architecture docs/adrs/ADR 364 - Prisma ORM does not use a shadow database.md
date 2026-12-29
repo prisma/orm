@@ -4,7 +4,7 @@
 
 ## Decision
 
-Prisma ORM does not use a shadow database, and no part of it creates one, manages one or connects to one. A shadow database is a temporary second database in which a migration tool runs migrations to learn what they do.
+Prisma ORM does not use a shadow database, and no part of it creates one, manages one or connects to one. A shadow database is a temporary second database that a migration tool sets up, to run migrations in it and learn what they do.
 
 Use this instead:
 
