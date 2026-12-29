@@ -170,7 +170,7 @@ const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percen
 db.orm.public.User.include('posts', (posts) => posts.percentile('views'));
 ```
 
-A custom collection class, passed in a client's `collections` option, sits outside that check, and its own members take precedence: a member whose name an operation also carries keeps the name, and the collection installs no reducer for that operation. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
+A custom collection class, passed in a client's `collections` option, sits outside that check, and its own members take precedence: a member whose name an operation also carries keeps the name, and the collection has no reducer for that operation. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
 
 ## What a consumer stamps
 
@@ -189,7 +189,7 @@ The aggregate map is emitted into `contract.d.ts` only; `contract.json` carries 
 TypeError: aggregate.bitOr is not a function
 ```
 
-An include reducer fails the same way — `posts.bitOr('weight')` — because the collection installs one reducer per operation the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
+An include reducer fails the same way — `posts.bitOr('weight')` — because a collection has one reducer per operation the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
 
 The fix is to make the two agree. Either compose the extension into the runtime that builds `db`, or re-emit the contract from a configuration that omits it, which withdraws the operation from the types as well.
 
