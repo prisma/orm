@@ -480,7 +480,7 @@ Dependency Cruiser:
 When adding a new package:
 
 1. **Choose the correct domain** (framework or target family like sql, or targets for extension packs)
-2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import
+2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import. Code that only several databases' packages share goes in `packages/3-targets/0-shared/`, not in the framework ([ADR 314](adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets'%20type%20implementations%20lives%20in%20one%20package.md))
 3. **Choose the correct plane** (migration, runtime, or shared)
 4. **Follow naming conventions** - use hyphenated names, encode family in prefix
 5. **Add package mapping** to `architecture.config.json` with domain/layer/plane
