@@ -101,6 +101,27 @@ export function hasQueryOfPg(client: ClientBase): boolean {
   );
 }
 
+const functionToString = Function.prototype.toString;
+
+/** Whether functions show their own source. Sentry, for one, replaces `Function.prototype.toString`, so that a wrapper shows the source of the function it wraps. */
+const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\s*\}$/.test(
+  functionToString.call(functionToString),
+);
+
+/** How pg's `query()` begins, also when a bundler has minified it: it refuses a missing query before it does or calls anything else. */
+const START_OF_QUERY_OF_PG =
+  /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
+
+/** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
+export function hasPatchedQuery(client: ClientBase): boolean {
+  const { query } = client;
+  return !(
+    functionsShowTheirSource &&
+    typeof query === 'function' &&
+    START_OF_QUERY_OF_PG.test(functionToString.call(query))
+  );
+}
+
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
 export function hasEndedOrBroken(client: object): boolean {
   return (

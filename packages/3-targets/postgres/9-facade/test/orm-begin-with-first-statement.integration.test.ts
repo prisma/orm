@@ -108,8 +108,7 @@ describe.each([
     return db;
   }
 
-  /** The first transaction of a connection sends its `BEGIN` separately, so tests of a joined one come after it. */
-  async function openAndLearn(...args: Parameters<typeof open>) {
+  async function openWithOrder(...args: Parameters<typeof open>) {
     const db = open(...args);
     await createOrder(db, 1);
     proxy.interfere();
@@ -123,7 +122,7 @@ describe.each([
     ])(
       'as the driver can: $read',
       async ({ cursor, sent }) => {
-        const db = await openAndLearn(cursor === undefined ? {} : { cursor });
+        const db = await openWithOrder(cursor === undefined ? {} : { cursor });
 
         const created = await createOrder(db, 2);
 
@@ -139,7 +138,7 @@ describe.each([
     it(
       'with a first statement that reads',
       async () => {
-        const db = await openAndLearn();
+        const db = await openWithOrder();
 
         await db.orm.public.Order.where((order) => order.freight.eq(1)).updateFirst({
           freight: 7,
@@ -156,7 +155,7 @@ describe.each([
     it(
       'by itself for db.transaction(), and a SAVEPOINT by itself for a write inside it',
       async () => {
-        const db = await openAndLearn();
+        const db = await openWithOrder();
 
         await db.transaction((tx) => createOrder(tx, 2));
 
@@ -176,7 +175,7 @@ describe.each([
     it(
       'on a connection the application holds',
       async () => {
-        const db = await openAndLearn();
+        const db = await openWithOrder();
         const held = await db.runtime().connection();
         try {
           const heldClient = { orm: orm({ context: db.context, runtime: held }) };
@@ -216,7 +215,7 @@ describe.each([
     ])(
       'when the server refuses the $which statement',
       async ({ order, sent }) => {
-        const db = await openAndLearn();
+        const db = await openWithOrder();
 
         await expect(createOrder(db, 2, order)).rejects.toMatchObject({ sqlState: '23514' });
 
@@ -232,7 +231,7 @@ describe.each([
       async () => {
         const refusal = new Error('refused');
         let refuse = false;
-        const db = await openAndLearn({
+        const db = await openWithOrder({
           middleware: [
             {
               name: 'refuser',
@@ -282,7 +281,7 @@ describe.each([
     ])(
       'when $what',
       async ({ interference, error }) => {
-        const db = await openAndLearn();
+        const db = await openWithOrder();
 
         proxy.interfere(interference);
         await expect(createOrder(db, 2)).rejects.toMatchObject(error);
@@ -300,7 +299,7 @@ describe.each([
     'shows a middleware the statement and the transaction that failed together',
     async () => {
       const events: string[] = [];
-      const db = await openAndLearn({ middleware: [recorder(events)] });
+      const db = await openWithOrder({ middleware: [recorder(events)] });
       events.length = 0;
 
       proxy.interfere({ text: 'BEGIN', does: 'cut before the server gets it' });

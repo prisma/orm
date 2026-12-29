@@ -24,7 +24,7 @@ On PostgreSQL, the application waits for the server's answer three times:
 | 2 | the `INSERT` of the item |
 | 3 | `COMMIT` |
 
-Before that, it waited four times, because the `BEGIN` went by itself. It still does for the first such write on each connection, which the driver uses to find out whether a tool that patches `pg`, such as a tracing library, gets in the way. A client that reads through cursors always waits four times.
+Before that, it waited four times, because the `BEGIN` went by itself. It still does in a client that reads through cursors, and in an application with a tool that patches `pg`, such as OpenTelemetry's or Datadog's tracing.
 
 ## Decision
 
@@ -34,6 +34,8 @@ Before that, it waited four times, because the `BEGIN` went by itself. It still 
 
 `db.transaction()` and a transaction that the application starts by hand send their `BEGIN` at once.
 
+**A driver joins the two only when no code but the database client's own stands between it and the socket.** In doubt, the `BEGIN` goes by itself.
+
 ## Why
 
 Without this, a write of several statements waits for the server once more than it has to. Creating the order above would take four round trips instead of three, and each one also costs CPU in the application. The user didn't ask for the transaction. Prisma opens it so that a failure halfway doesn't leave an order without its items, so its cost is Prisma's to keep low.
@@ -42,7 +44,9 @@ Without this, a write of several statements waits for the server once more than 
 
 **The caller has to ask, because it then learns later that the database is gone.** In `db.transaction()`, the application's callback runs between the `BEGIN` and the first statement. It may charge a card there, and it should not get that far when the database can't be reached. In the ORM's own transaction, no callback of the application runs in between, only what runs before every statement: middleware hooks and the codecs that encode the values. They never know whether the database will answer.
 
-**`COMMIT` is another matter, because it decides what an error means.** When a connection is lost during a statement, the caller knows that nothing was stored. When it is lost during the `COMMIT`, nobody knows. If the `COMMIT` travelled with the last statement, a connection lost during that statement would leave it open too. A last statement that waits a minute for a lock would then be a minute of uncertainty instead of a moment. Joining the `BEGIN` has no such price as long as the server follows the protocol: a transaction that never committed stored nothing. For a pooler that breaks it, see the last case under "How the parts work together".
+**`COMMIT` is another matter, because it decides what an error means.** When a connection is lost during a statement, the caller knows that nothing was stored. When it is lost during the `COMMIT`, nobody knows. If the `COMMIT` travelled with the last statement, a connection lost during that statement would leave it open too. A last statement that waits a minute for a lock would then be a minute of uncertainty instead of a moment. Joining the `BEGIN` has no such price as long as both reach the server together and the server follows the protocol: a transaction that never committed stored nothing. For a pooler that breaks it, see the last case under "How the parts work together".
+
+**Tools that patch the database client could separate the two.** Tracing libraries replace the `query()` method of `pg`'s class, and some applications do. Such a patch may build a new query from the one it is given, and that one lacks the `BEGIN`. The first statement is then stored on its own: an order without its items. Trying a patch out first doesn't help. One that passed on a `BEGIN` unchanged rebuilt the next query because it had parameters, and an order was stored without its item. So applications with such a tool don't gain anything from this decision. That is the price for never storing a write in part.
 
 ## How the parts work together
 
@@ -58,11 +62,12 @@ The field and the mark are properties under registered symbols (`Symbol.for`), b
 
 - **The PostgreSQL driver** has the option `beginWithFirstStatement`, which is off by default. `postgres()` and the Supabase client switch it on. `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.
 - **The MySQL and MariaDB drivers** send the `BEGIN` at once and ignore the request. MySQL's protocol has no message that skips the rest after an error, which the safety here rests on. **The SQLite driver** has no round trip to save.
-- **Some statements never take the `BEGIN` along,** such as one that is read through a cursor. The `BEGIN` then goes by itself just before them. The [driver's README](../../../packages/3-targets/postgres/3-driver/README.md#a-begin-together-with-the-first-statement) lists them, and says what the driver does about tools that change what it gives to `pg`.
+- **Some statements never take the `BEGIN` along,** such as one that is read through a cursor. The `BEGIN` then goes by itself just before them. The [driver's README](../../../packages/3-targets/postgres/3-driver/README.md#a-begin-together-with-the-first-statement) lists them, and says how the driver recognizes a patched `pg`.
 
 ## Consequences
 
-- An ORM write of several statements takes one round trip less, from the second one on each connection, when its first statement can take the `BEGIN` along.
+- An ORM write of several statements takes one round trip less when its first statement can take the `BEGIN` along and no tool has patched `pg`.
+- The driver recognizes `pg`'s own method by its source text. When a new version of `pg` changes that text, the `BEGIN` goes by itself again, and a test fails.
 - When the transaction can't start, middleware sees the first statement start and fail, and not only the transaction. The time of that statement includes the `BEGIN`.
 - Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first. All statements go through one file, and a test searches the driver's source for other senders.
 - A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. PgBouncer 1.26 and Supavisor 2.10.6 did in trials, in transaction mode. Behind one that doesn't, such writes would fail, and the first statement of each may have been stored.
@@ -72,4 +77,5 @@ The field and the mark are properties under registered symbols (`Symbol.for`), b
 
 - **Join the `COMMIT` to the last statement as well.** It saves another round trip, and makes errors say less, as described above.
 - **One statement for the whole write,** `WITH … INSERT … INSERT`. It needs one round trip and no transaction. But PostgreSQL then treats the user's tables differently: a row-level security policy that allows an item when its order is visible refuses the item, triggers run at another time, and a table with a rewrite rule (`CREATE RULE`) can refuse the statement. A contract doesn't list every policy, trigger and rule that a database has.
+- **Find out with a separate `BEGIN` whether a patch gets in the way,** and join afterwards. That would keep the gain for applications with a tracing library. But it shows only what the patch does with that one `BEGIN`, as described above.
 - **Hold the `BEGIN` back for `db.transaction()` too.** Its callback would run before anybody knows whether the database can be reached.

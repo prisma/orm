@@ -166,8 +166,7 @@ describe('an application that lists the Postgres facade and its platform shells'
 
         expect(JSON.parse(stdout)).toEqual([{ id: 1 }, { id: 2 }]);
         expect(proxy.sent()).toEqual([
-          'BEGIN',
-          'INSERT',
+          'BEGIN+INSERT',
           'INSERT',
           'COMMIT',
           'BEGIN+INSERT',

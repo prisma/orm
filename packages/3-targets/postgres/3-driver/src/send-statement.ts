@@ -1,4 +1,3 @@
-import { setImmediate as nextTurn } from 'node:timers/promises';
 import { blindCast } from '@internal/utils/casts';
 import { Client, type ClientBase, type QueryConfig, type QueryResult } from 'pg';
 import type Cursor from 'pg-cursor';
@@ -7,6 +6,7 @@ import { isPostgresError } from './normalize-error';
 import {
   hasConnected,
   hasLostConnection,
+  hasPatchedQuery,
   hasQueryOfPg,
   pipelinesStatements,
 } from './pg-client-state';
@@ -41,12 +41,6 @@ const unsafeClients = new WeakSet<ClientBase>();
 /** Clients on which the wait for a `BEGIN` that went with a statement ended without an answer. The server may still refuse it, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. */
 const unansweredStarts = new WeakSet<ClientBase>();
 
-/** The `query` method of each client that put a query object of ours on the wire. Found out with the first `BEGIN` of the client, which goes separately, and again when somebody patches pg's class meanwhile. */
-const passesQueryObjects = new WeakMap<ClientBase, ClientBase['query']>();
-
-/** Patched `query` methods that did not put a query object of ours on the wire, or did not take it as an ordinary query: some tracing libraries make a copy, which loses our `submit`. Kept for all clients, so that only one of them tries. */
-const refusingQueryMethods = new WeakSet<ClientBase['query']>();
-
 export function isUnsafe(client: ClientBase): boolean {
   return unsafeClients.has(client);
 }
@@ -69,23 +63,15 @@ function leftUnanswered(client: ClientBase, error: unknown): boolean {
   return !isPostgresError(error) && !hasLostConnection(client);
 }
 
-/** Whether a query object of ours goes to pg's own code. pg's native client, one of another copy of pg, a stand-in, a client in pipeline mode and one whose `query` somebody replaced get only what pg documents, so they never see such an object. A tool that patches `query` on pg's class does see it, which is why each client is tried first. */
-function takesQueryObjects(client: ClientBase): boolean {
+/** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in and a client in pipeline mode don't take such an object. */
+export function canHoldBegin(client: ClientBase): boolean {
   return (
     client instanceof Client &&
     hasConnected(client) &&
     !pipelinesStatements(client) &&
-    hasQueryOfPg(client)
-  );
-}
-
-/** Whether the client can take a `BEGIN` together with a statement. */
-export function canHoldBegin(client: ClientBase): boolean {
-  return (
-    passesQueryObjects.get(client) === client.query &&
-    !refusingQueryMethods.has(client.query) &&
-    !unansweredStarts.has(client) &&
-    takesQueryObjects(client)
+    hasQueryOfPg(client) &&
+    !hasPatchedQuery(client) &&
+    !unansweredStarts.has(client)
   );
 }
 
@@ -106,38 +92,11 @@ function settle(client: ClientBase, owed: OwedBegin, state: 'sent' | 'failed'): 
   if (state === 'failed') unsafeClients.add(client);
 }
 
-/** Sends a `BEGIN` as a query object of ours, to find out whether the client passes such objects on. Nothing goes wrong when it does not: a copy is an ordinary `BEGIN`, and when the object was refused, an ordinary one follows. Should the first be on its way after all, the server answers the second with a warning. */
-async function sendTrialBegin(client: ClientBase, sql: string): Promise<void> {
-  const { query: method } = client;
-  const query = new QueryAfterBegin(sql);
-  try {
-    await query.runOn(client);
-  } catch (error) {
-    if (!query.refused || isPostgresError(error) || hasLostConnection(client)) throw error;
-    refusingQueryMethods.add(method);
-    await client.query(sql);
-    return;
-  }
-  // What wraps query() may fail only once it has the answer.
-  await nextTurn();
-  if (query.submitted && !query.refused) passesQueryObjects.set(client, method);
-  else refusingQueryMethods.add(method);
-}
-
-/** Sends a `BEGIN` by itself. With `learns`, it also finds out whether the next one can go with a statement. */
-export async function sendBegin(client: ClientBase, sql: string, learns = false): Promise<void> {
+/** Sends a `BEGIN` by itself. */
+export async function sendBegin(client: ClientBase, sql: string): Promise<void> {
   if (unansweredStarts.has(client)) throw noLongerUsable();
   try {
-    if (
-      learns &&
-      passesQueryObjects.get(client) !== client.query &&
-      !refusingQueryMethods.has(client.query) &&
-      takesQueryObjects(client)
-    ) {
-      await sendTrialBegin(client, sql);
-    } else {
-      await client.query(sql);
-    }
+    await client.query(sql);
   } catch (error) {
     if (leftUnanswered(client, error)) unsafeClients.add(client);
     throw error;
@@ -203,7 +162,7 @@ export function sendStatement(client: ClientBase, config: QueryConfig): Promise<
   if (!isInHeldStart(client)) return client.query(config);
   const owed = owedBegins.get(client);
   const { name, values } = config;
-  // A named statement needs pg's own bookkeeping. A copy of a statement without values would run outside the transaction instead of being refused.
+  // A named statement needs pg's own bookkeeping. Without parameters, the text may hold several statements, which PostgreSQL takes only as a simple query.
   if (
     owed === undefined ||
     !canHoldBegin(client) ||
@@ -221,26 +180,20 @@ async function sendJoined(
   owed: OwedBegin,
   config: QueryConfig,
 ): Promise<QueryResult> {
-  const { query: method } = client;
   const query = new QueryAfterBegin(owed.sql, config);
   let result: QueryResult;
   owed.onSent();
   try {
     result = await query.runOn(client);
   } catch (error) {
-    if (!query.submitted && !hasLostConnection(client) && (query.refused || isPostgresError(error)))
-      refusingQueryMethods.add(method);
     if (query.beginAnswered) settle(client, owed, 'sent');
     else if (query.submitted && !query.answeredOtherwise && leftUnanswered(client, error)) {
       settle(client, owed, 'sent');
       unansweredStarts.add(client);
-    } else if (!query.submitted && isPostgresError(error) && !hasLostConnection(client)) {
-      throw queryCopiedError(error);
     } else settle(client, owed, 'failed');
     throw error;
   }
   if (!query.beginAnswered) {
-    if (!query.submitted) refusingQueryMethods.add(method);
     settle(client, owed, 'failed');
     throw driverError(
       'DRIVER.TRANSACTION_START_UNCONFIRMED',
@@ -249,14 +202,6 @@ async function sendJoined(
   }
   settle(client, owed, 'sent');
   return result;
-}
-
-function queryCopiedError(cause: unknown): Error {
-  const error = driverError(
-    'DRIVER.QUERY_COPIED',
-    'Something that wraps the query() method of the pg client, such as a tracing library, sent a copy of the query object the Postgres driver gave it, without the BEGIN that starts the transaction.',
-  );
-  return Object.assign(error, { cause });
 }
 
 /** Ends whatever transaction the server may still open, behind a statement that nobody waits for anymore. Without a time limit, because pg drops a statement that times out before it is sent. */

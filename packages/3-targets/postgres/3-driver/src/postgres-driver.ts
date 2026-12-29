@@ -775,19 +775,22 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
       start?.isolationLevel !== undefined
         ? statements[validatePostgresIsolationLevel(start.isolationLevel)]
         : 'BEGIN';
-    const wantsHeldBegin = this.options.beginWithFirstStatement && asksForHeldBegin(start);
     let heldBegin: HeldBegin | undefined;
     const releaseLock = await acquireClientQueryLock(this.client);
     try {
       assertClientUsable(this.client);
-      if (wantsHeldBegin && canHoldBegin(this.client)) {
+      if (
+        this.options.beginWithFirstStatement &&
+        asksForHeldBegin(start) &&
+        canHoldBegin(this.client)
+      ) {
         heldBegin = holdBegin(this.client, sql, () => {
           this.#txState.unfinishedOnServer = true;
         });
       } else {
         this.#txState.unfinishedOnServer = true;
         try {
-          await sendBegin(this.client, sql, wantsHeldBegin);
+          await sendBegin(this.client, sql);
         } catch (error) {
           if (isPostgresError(error)) this.#txState.unfinishedOnServer = false;
           throw normalizePgClientError(this.client, error);
