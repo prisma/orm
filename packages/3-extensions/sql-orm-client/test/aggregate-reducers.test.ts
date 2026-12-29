@@ -2,7 +2,7 @@ import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggre
 import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collection } from '../src/collection';
 import { createMockRuntime, getTestContext, type TestContract } from './helpers';
 
@@ -50,6 +50,8 @@ class Posts extends Collection<TestContract, 'Post'> {
 class PublishedPosts extends Posts {
   readonly tally = 'a field of the class';
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe.each(['constructed', 'derived'] as const)('the reducers of a %s collection', (which) => {
   it('reduce it, also when taken off it', () => {
@@ -170,5 +172,26 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
       [true, false],
       [false, true],
     ]);
+  });
+});
+
+describe('the copy that a query makes of a collection', () => {
+  it('has the prototype of the collection from the start, unless a custom class constructs it', () => {
+    const posts = collectionsOf(Collection, context).constructed;
+    const custom = collectionsOf(Posts as unknown as typeof Collection, context).constructed;
+    const setPrototype = vi.spyOn(Object, 'setPrototypeOf');
+
+    const copy = posts.limit(1).offset(2);
+    expect(setPrototype).not.toHaveBeenCalled();
+    const customCopy = custom.limit(1);
+    expect(setPrototype).toHaveBeenCalledTimes(1);
+
+    for (const [made, from] of [
+      [copy, posts],
+      [customCopy, custom],
+    ] as const) {
+      expect(Object.getPrototypeOf(made)).toBe(Object.getPrototypeOf(from));
+      expect(made.constructor).toBe(from.constructor);
+    }
   });
 });

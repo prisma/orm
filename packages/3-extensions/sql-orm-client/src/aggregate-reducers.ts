@@ -9,6 +9,8 @@ export interface AggregateReducersOptions {
   readonly reduce: (collection: object, operation: string, field: string | undefined) => unknown;
 }
 
+type NewTarget = () => void;
+
 /**
  * Gives collections one include-scalar reducer per operation the composed registry contributes: the runtime mirror of the contract's emitted aggregate map, which types the reducers as `AggregateIncludeReducers` on the public `Collection` surface. Their names are the registry's, so no class declares them.
  *
@@ -17,6 +19,7 @@ export interface AggregateReducersOptions {
 export class AggregateReducers {
   readonly #options: AggregateReducersOptions;
   readonly #prototypes = new WeakMap<SqlAggregateDescriptorRegistry, WeakMap<object, object>>();
+  readonly #targets = new WeakMap<object, NewTarget>();
 
   constructor(options: AggregateReducersOptions) {
     this.#options = options;
@@ -37,6 +40,11 @@ export class AggregateReducers {
       byClass.set(classPrototype, prototype);
     }
     return prototype;
+  }
+
+  /** What `Reflect.construct` takes as `new.target`, so that an object has `prototype` from the start and needs no `Object.setPrototypeOf`. `undefined` for a prototype that {@link prototypeFor} didn't make. */
+  newTargetFor(prototype: object): NewTarget | undefined {
+    return this.#targets.get(prototype);
   }
 
   #createPrototype(classPrototype: object, registry: SqlAggregateDescriptorRegistry): object {
@@ -63,6 +71,9 @@ export class AggregateReducers {
         configurable: true,
       });
     }
+    function target() {}
+    target.prototype = prototype;
+    this.#targets.set(prototype, target);
     return prototype;
   }
 
