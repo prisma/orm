@@ -133,7 +133,8 @@ globalThis.ballast = Array.from({ length: ballastObjects }, (_, index) => ({ ind
 
 const onlyCase = process.argv[2];
 if (onlyCase !== undefined && !Object.hasOwn(cases, onlyCase)) {
-  throw new Error(`No case is called ${onlyCase}. The cases are: ${Object.keys(cases).join(', ')}`);
+  console.error(`No case is called ${onlyCase}. The cases are: ${Object.keys(cases).join(', ')}`);
+  process.exit(1);
 }
 const results = {};
 for (const [name, call] of Object.entries(cases)) {
