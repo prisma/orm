@@ -43,6 +43,7 @@ import {
   type TransactionSettlementState,
   transactionSettlement,
 } from './transaction-state';
+import { UnansweredStatements } from './unanswered-statements';
 
 type TransactionRun = TransactionActivityRun<SqlMiddlewareContext>;
 
@@ -50,6 +51,10 @@ export interface OpenTransaction {
   readonly activity: TransactionRun;
   readonly assertAcceptsStatements: () => void;
   readonly assertOpen: () => void;
+  /** Called when the connection is released or destroyed. */
+  readonly connectionGivenUp: () => void;
+  /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
+  readonly beginStatement: () => () => void;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -153,6 +158,7 @@ abstract class TransactionBase
   protected readonly entry: StackEntry;
   protected readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
+  private readonly unanswered = new UnansweredStatements();
 
   constructor(
     runtime: TransactionRuntime,
@@ -170,6 +176,8 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
+      connectionGivenUp: () => stack.end.reach(),
+      beginStatement: () => this.unanswered.begin(),
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -258,7 +266,12 @@ abstract class TransactionBase
     entry.activity = activity;
     let driverSavepoint: SqlTransaction;
     try {
-      driverSavepoint = await this.runtime.trackInFlight(() => this.driverTx.savepoint(name));
+      driverSavepoint = await this.runtime.trackInFlight(async () => {
+        if (this.unanswered.active) await this.stack.end.orElse(this.unanswered.answered());
+        this.assertOpen();
+        if (this.stack.end.reached) throw transactionClosedError();
+        return this.driverTx.savepoint(name);
+      });
     } catch (error) {
       this.stack.pop();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
@@ -436,6 +449,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
+    this.stack.end.reach();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,
@@ -536,15 +550,6 @@ export function transactionClosedError(): Error {
   return runtimeError(
     'RUNTIME.TRANSACTION_CLOSED',
     'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls inside the transaction callback.',
-    {},
-  );
-}
-
-/** For a result that arrives after its transaction has ended. Its rows come from the database, or from a middleware that answered without sending the statement. */
-export function resultAfterTransactionClosedError(): Error {
-  return runtimeError(
-    'RUNTIME.TRANSACTION_CLOSED',
-    'The transaction ended before the result of this statement was read. The statement may have been sent, so check whether its changes are stored. Consume query results and await execute calls inside the transaction callback.',
     {},
   );
 }

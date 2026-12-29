@@ -11,6 +11,7 @@ export * from '../migration-modules';
 export * from '../operation-descriptors';
 export * from '../recording-proxy';
 export * from '../startup-parameters';
+export * from '../streamed-result-ends';
 export * from '../timeouts';
 
 function normalizeConnectionString(raw: string): string {

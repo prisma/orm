@@ -433,6 +433,82 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     timeouts.databaseOperation,
   );
 
+  it(
+    'when a library hands pg a plain copy of the cursor, and the transaction ends without waiting for the reader',
+    async () => {
+      const query = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        first: unknown,
+        ...rest: unknown[]
+      ) {
+        const isCursor = typeof first === 'object' && first !== null && 'read' in first;
+        return Reflect.apply(query, this, [isCursor ? { ...first } : first, ...rest]);
+      } as typeof query);
+      const driver = open('pool', { batchSize: 1 });
+      const connection = await driver.acquireConnection();
+      const transaction = await connection.beginTransaction();
+      const rows = transaction
+        .query<{ value: string }>({
+          sql: `INSERT INTO ${table} (value) VALUES ('a'), ('b') RETURNING value`,
+        })
+        [Symbol.asyncIterator]();
+      await rows.next();
+
+      await transaction.commit();
+
+      expect([await rows.next(), await rows.next()]).toEqual([
+        { done: false, value: { value: 'b' } },
+        { done: true, value: undefined },
+      ]);
+      await connection.release();
+      expect(await stored()).toEqual(['a', 'b']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'also when the server refuses the ROLLBACK after it, which closes the connection',
+    async () => {
+      const driver = open('pool', { disabled: true });
+      const session = async (on: SqlQueryable) => {
+        for await (const { pid } of on.query<{ pid: string }>({
+          sql: 'SELECT pg_backend_pid() AS pid',
+        })) {
+          return pid;
+        }
+        return undefined;
+      };
+      const connection = await driver.acquireConnection();
+      const before = await session(connection);
+      const transaction = await connection.beginTransaction();
+      await insert(transaction);
+      const query = pg.Client.prototype.query;
+      const refusing = vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        ...args: unknown[]
+      ) {
+        return args[0] === 'ROLLBACK'
+          ? Promise.reject(
+              Object.assign(new Error('canceling statement due to user request'), {
+                code: '57014',
+                severity: 'ERROR',
+              }),
+            )
+          : Reflect.apply(query, this, args);
+      } as typeof query);
+
+      await expect(transaction.rollback()).rejects.toMatchObject({ sqlState: '57014' });
+      refusing.mockRestore();
+      await connection.release();
+
+      expect(await session(driver)).not.toBe(before);
+      expect(await insert(driver)).toEqual(['written']);
+      expect(await storedInTheEnd()).toEqual(['written']);
+    },
+    timeouts.databaseOperation,
+  );
+
   it.each(['0A000', '26000'])(
     'when a prepared CALL commits its work and then fails with %s inside the procedure',
     async (code) => {

@@ -3768,6 +3768,7 @@
 ./relational-core/ast: function isMembershipInArray(expr: BinaryExpr): boolean
 ./relational-core/ast: function opaqueSql(text: string): OpaqueSql
 ./relational-core/ast: function renderOpaqueSql(sql: OpaqueSql): string
+./relational-core/ast: function resultAfterTransactionClosedError(): Error
 ./relational-core/ast: interface Adapter, readonly required property profile: AdapterProfile
 ./relational-core/ast: interface Adapter, required method lower(ast: Ast, context: LowererContext<TContract>): TBody
 ./relational-core/ast: interface Adapter<Ast = unknown, TContract = unknown, TBody = LoweredStatement>
@@ -4725,6 +4726,7 @@
 ./relational-core: function param<T>(value: T, opts: { codecId: string; }): ParamRef
 ./relational-core: function planFromAst<Row = unknown>(ast: AnyQueryAst, contract: Contract<SqlStorage>, laneId?: string): SqlQueryPlan<Row>
 ./relational-core: function renderOpaqueSql(sql: OpaqueSql): string
+./relational-core: function resultAfterTransactionClosedError(): Error
 ./relational-core: function returnsNullOnNullInput<CodecId extends string>(codecId: CodecId, operands: readonly unknown[]): { readonly codecId: CodecId; readonly nullable: never; }
 ./relational-core: function templatePartText(strings: TemplateStringsArray, part: number): string | undefined
 ./relational-core: function toExpr(value: unknown, codec?: CodecRef): AnyExpression
