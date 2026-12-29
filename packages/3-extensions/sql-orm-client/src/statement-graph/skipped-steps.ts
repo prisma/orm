@@ -1,7 +1,6 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ProjectionItem } from '@internal/sql-relational-core/ast';
-import { invariant } from '@internal/utils/assertions';
 import { hasContractCapability } from '../collection-contract';
 import { columnsReadWithoutJoins } from '../query-plan-select';
 import type { CollectionState } from '../types';
@@ -48,16 +47,10 @@ export function columnsReturnedByDelete(
   contract: Contract<SqlStorage>,
   modelName: string,
   state: CollectionState,
-  everyMatch: boolean,
+  { everyMatch }: { readonly everyMatch: boolean },
 ): readonly ProjectionItem[] | undefined {
-  if (!everyMatch) {
-    return undefined;
-  }
-  invariant(
-    state.cursor === undefined,
-    'a delete of every matching row has a cursor, which is not part of its condition, so it would also remove the rows before the cursor; refuse the call or choose the rows with a read',
-  );
-  return hasContractCapability(contract, 'db.returning') &&
+  return everyMatch &&
+    hasContractCapability(contract, 'db.returning') &&
     state.includes.length === 0 &&
     readsByConditionOnly(state)
     ? columnsReadWithoutJoins(contract, modelName, state)
