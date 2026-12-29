@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A serverless Postgres connection has the same query interface as a `postgres()` client"
+description: "Where code runs per request, `postgresServerless()` makes a client without a database connection, and `connect({ url })` opens one for each request. It has every member of a `postgres()` client except `connect`, and reaches the database before it returns. Closing waits for work in progress. Cursors are off by default in both. There is no factory for each platform, and none without the ORM."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 263 — A serverless Postgres connection has the same query interface as a `postgres()` client
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Implemented. Amended by [ADR 311](ADR%20311%20-%20connect%28%29%20on%20a%20client%20is%20safe%20to%20call%20again.md): `connect()` on a client may be called again; see the table in "`connect` on a client and on a serverless client".
 **Domain:** Adapters / Targets, Runtime

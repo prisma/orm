@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Serverless Deployment Guide"
+description: "How to run Prisma 8 where code runs per request, such as Cloudflare Workers with Hyperdrive, AWS Lambda and Vercel: one serverless client per isolate, one connection per request, streaming with a cursor, migrations from Node.js, and the known limits, such as cursors that hang behind Hyperdrive."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # Serverless Deployment Guide
+
+> **This page isn't binding.** It belongs to [Runtime and middleware](design/subjects/runtime-and-middleware.md), where you find what has been decided. <!-- recall -->
 
 How to deploy Prisma 8 to per-request runtimes — Cloudflare Workers + Hyperdrive as the primary worked path, with pointers for AWS Lambda (Node), Vercel Edge / Vercel Serverless, and Bun edge.
 

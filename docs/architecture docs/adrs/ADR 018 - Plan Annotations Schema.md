@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plan Annotations Schema and Validation"
+description: "Hardly anything of this is in force. A plan can carry annotations, but these are namespaced values made with `defineAnnotation`, such as the `cache` annotation of the cache middleware. The JSON schema, the reserved keys such as `intent` and `sensitivity`, and their validation in strict and permissive mode have no code that produces or reads them."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 018 — Plan Annotations Schema and Validation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Update — the hook is removed.** The middleware hook `beforeExecute` this ADR describes no longer exists. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced it with lifecycle events and interceptors on a tree of activities.
 
