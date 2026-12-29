@@ -834,8 +834,10 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     ] as const)(
       'on a %s, and starts to copy later, %s, one call fails, nothing is stored, and the BEGIN goes separately from then on',
       async (kind, _, change) => {
+        let copies = false;
+        wrap((statement) => (copies ? change(statement) : statement));
         const driver = await openAndLearn(kind);
-        wrap(change);
+        copies = true;
 
         await expect(
           inTransaction(driver, (tx) => tx.execute(insert('lost'))),
@@ -851,6 +853,223 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
 
         expect(proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
         expect(await stored()).toEqual(['a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    type Patch = (query: (...args: unknown[]) => unknown) => (...args: unknown[]) => unknown;
+    const isConfig = (value: unknown): value is { text: string; values?: unknown[] } =>
+      typeof value === 'object' && value !== null && 'text' in value;
+    const isFunction = (value: unknown) => typeof value === 'function';
+
+    /** Patches the class, and counts the query objects of the driver that the patch is given. */
+    function patchClass(patch: Patch): { queryObjects: number } {
+      const seen = { queryObjects: 0 };
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        ...args: unknown[]
+      ) {
+        const [first] = args;
+        if (typeof first === 'object' && first !== null && 'submit' in first) seen.queryObjects++;
+        return patch((...passed) => Reflect.apply(query, this, passed))(...args);
+      } as typeof query);
+      return seen;
+    }
+
+    const patchesOfPlainUse: Record<string, Patch> = {
+      'chains .then() on the answer':
+        (query) =>
+        (...args) =>
+          (query(...args) as Promise<unknown>).then((result) => result),
+      'chains .catch() and .finally() on the answer':
+        (query) =>
+        (...args) =>
+          (query(...args) as Promise<unknown>)
+            .catch((error: unknown) => {
+              throw error;
+            })
+            .finally(() => undefined),
+      'awaits the answer and reads its rows':
+        (query) =>
+        async (...args) => {
+          const result = (await query(...args)) as pg.QueryResult;
+          return { ...result, rows: result.rows.slice() };
+        },
+      'reads the values':
+        (query) =>
+        (...args) => {
+          const [first] = args;
+          if (isConfig(first) && first.values !== undefined) first.values.map(String);
+          return query(...args);
+        },
+      'counts the values without a check':
+        (query) =>
+        (...args) => {
+          const [first] = args;
+          if (typeof first === 'object') void (first as { values: unknown[] }).values.length;
+          return query(...args);
+        },
+      'answers with a promise of its own callback':
+        (query) =>
+        (first, ...rest) =>
+          new Promise((resolve, reject) => {
+            query(
+              first,
+              ...rest.filter((arg) => !isFunction(arg)),
+              (error: unknown, result: unknown) => (error ? reject(error) : resolve(result)),
+            );
+          }),
+      'sends one statement after another': (() => {
+        let last: Promise<unknown> = Promise.resolve();
+        return (query) =>
+          (...args) => {
+            const answer = last.then(() => query(...args));
+            last = answer.catch(() => undefined);
+            return answer;
+          };
+      })(),
+    };
+
+    it.each(Object.entries(patchesOfPlainUse))(
+      'and %s, the BEGIN still goes with the statement',
+      async (_, patch) => {
+        patchClass(patch);
+        const driver = await openAndLearn('pool');
+        await inTransaction(driver, (tx) => tx.execute(insert('a')));
+
+        expect(proxy.sent()).toEqual(['BEGIN+INSERT', 'COMMIT']);
+        await expect(
+          inTransaction(driver, (tx) => tx.execute(insert('refused'))),
+        ).rejects.toMatchObject({ sqlState: '23514' });
+        expect(await stored()).toEqual(['a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    const hasSubmit = (value: unknown) =>
+      typeof value === 'object' && value !== null && 'submit' in value;
+
+    const patchesThatStopObjects: Record<string, Patch> = {
+      'freezes the object it is given':
+        (query) =>
+        (first, ...rest) =>
+          query(isConfig(first) ? Object.freeze(first) : first, ...rest),
+      'copies the text and the values':
+        (query) =>
+        (first, ...rest) =>
+          query(isConfig(first) ? { text: first.text, values: first.values } : first, ...rest),
+      'throws on an object it does not know':
+        (query) =>
+        (first, ...rest) => {
+          if (hasSubmit(first)) throw new TypeError('what is this?');
+          return query(first, ...rest);
+        },
+      'rejects an object it does not know':
+        (query) =>
+        async (first, ...rest) => {
+          if (hasSubmit(first)) throw new TypeError('what is this?');
+          return query(first, ...rest);
+        },
+      'throws once it has passed the object on':
+        (query) =>
+        (first, ...rest) => {
+          const answer = query(first, ...rest);
+          if (hasSubmit(first)) throw new TypeError('what is this?');
+          return answer;
+        },
+      'rejects once the object has its answer':
+        (query) =>
+        async (first, ...rest) => {
+          const result = await query(first, ...rest);
+          if (hasSubmit(first)) throw new TypeError('what is this?');
+          return result;
+        },
+    };
+
+    it.each(
+      Object.entries(patchesThatStopObjects).flatMap(
+        ([name, patch]) =>
+          [
+            ['pool', name, patch],
+            ['client', name, patch],
+          ] as const,
+      ),
+    )(
+      'on a %s, and %s, every write succeeds with a separate BEGIN, and only the first connection tries',
+      async (kind, _, patch) => {
+        const seen = patchClass(patch);
+        for (const driver of [open(kind), open(kind)]) {
+          for (const value of ['a', 'b']) {
+            proxy.interfere();
+            await inTransaction(driver, (tx) => tx.execute(insert(value)));
+            expect(proxy.sent().slice(-3)).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
+          }
+        }
+
+        expect(seen.queryObjects).toBe(1);
+        expect(await stored()).toEqual(['a', 'b', 'a', 'b']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'and starts to copy the text and the values later, one call fails and says that its statement may be stored',
+      async () => {
+        let copies = false;
+        const copying = patchesThatStopObjects['copies the text and the values'] as Patch;
+        patchClass(
+          (query) =>
+            (...args) =>
+              (copies ? copying(query) : query)(...args),
+        );
+        const driver = await openAndLearn('pool');
+        copies = true;
+
+        await expect(
+          inTransaction(driver, (tx) =>
+            expect(tx.execute(insert('alone'))).rejects.toMatchObject({
+              code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
+            }),
+          ),
+        ).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+        expect(await stored()).toEqual(['alone']);
+
+        proxy.interfere();
+        await inTransaction(driver, (tx) => tx.execute(insert('a')));
+        expect(proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
+        expect(await stored()).toEqual(['alone', 'a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it.each(['pool', 'client'] as const)(
+      'and does so only after a client was tried, on a %s, the client is tried again and no call fails',
+      async (kind) => {
+        const driver = await openAndLearn(kind);
+        wrap(copy);
+
+        for (const value of ['a', 'b']) {
+          proxy.interfere();
+          await inTransaction(driver, (tx) => tx.execute(insert(value)));
+          expect(proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
+        }
+        expect(await stored()).toEqual(['a', 'b']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'and waits for a query_timeout, the first BEGIN is not sent a second time',
+      async () => {
+        patchClass(patchesOfPlainUse['chains .then() on the answer'] as Patch);
+        const driver = open('pool', { config: { query_timeout: 300 } });
+        proxy.interfere({ text: 'BEGIN', does: 'hold back', millis: 600 });
+
+        await expect(inTransaction(driver, (tx) => tx.execute(insert('a')))).rejects.toThrow(
+          'Query read timeout',
+        );
+        expect(proxy.sent().filter((message) => message.startsWith('BEGIN'))).toEqual(['BEGIN']);
+        expect(await stored()).toEqual([]);
       },
       timeouts.databaseOperation,
     );
@@ -915,21 +1134,23 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     it(
       'a statement that pg never sent, because the server ended the connection, is no copy',
       async () => {
-        const driver = await openAndLearn('pool');
-        const connection = await driver.acquireConnection();
-        const tx = await connection.beginTransaction(HOLD);
+        let ends = false;
         const shutdown = Object.assign(
           new pg.DatabaseError('terminating connection due to administrator command', 0, 'error'),
           { code: '57P01', severity: 'FATAL' },
         );
         vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
           this: pg.Client,
-          _config: unknown,
-          callback: (error: Error) => void,
+          ...args: unknown[]
         ) {
+          if (!ends) return Reflect.apply(query, this, args);
           this.emit('end');
-          callback(shutdown);
+          return (args[1] as (error: Error) => void)(shutdown);
         } as unknown as typeof query);
+        const driver = await openAndLearn('pool');
+        const connection = await driver.acquireConnection();
+        const tx = await connection.beginTransaction(HOLD);
+        ends = true;
 
         await expect(tx.execute(insert('a'))).rejects.toMatchObject({
           name: 'SqlConnectionError',

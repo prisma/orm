@@ -1953,7 +1953,7 @@ A prepared statement failed again after the PostgreSQL driver discarded a stale 
 
 ### DRIVER.QUERY_COPIED
 
-The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and something that wraps the `query()` method of the `pg` client, such as a tracing library, passed on a plain copy of the query object instead. The copy lacks the `BEGIN` and the values of the statement, so PostgreSQL refused it. Nothing was stored, and PostgreSQL's error is attached as `cause`. The driver sends the `BEGIN` of this client by itself from then on, so running the work again succeeds.
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and something that wraps the `query()` method of the `pg` client, such as a tracing library, passed on a plain copy of the query object instead. The copy lacks the `BEGIN` and the values of the statement, so PostgreSQL refused it. Nothing was stored, and PostgreSQL's error is attached as `cause`. The driver sends the `BEGIN` by itself from then on, so running the work again succeeds.
 
 When PostgreSQL ran the statement without confirming the `BEGIN`, the driver raises [`DRIVER.TRANSACTION_START_UNCONFIRMED`](#drivertransaction_start_unconfirmed) instead.
 
@@ -1967,7 +1967,7 @@ Let the statement's error reject the transaction callback, or, to continue after
 
 ### DRIVER.TRANSACTION_START_UNCONFIRMED
 
-The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it, or something replaced the `query()` method of the `pg` client. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Check the data before you run the work again. The driver closes the connection. Report which pooler or tool stands in between, because the driver does not work correctly behind it.
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it, or something that wraps the `query()` method of the `pg` client built a new query from the text and the values of the one it was given. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Check the data before you run the work again. The driver closes the connection. Report which pooler or tool stands in between, because the driver does not work correctly behind it. When it is a function around `query()`, the driver sends the `BEGIN` by itself from then on.
 
 ## MIGRATION
 

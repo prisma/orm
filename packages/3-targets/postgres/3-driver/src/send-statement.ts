@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { blindCast } from '@internal/utils/casts';
 import { Client, type ClientBase, type QueryConfig, type QueryResult } from 'pg';
 import type Cursor from 'pg-cursor';
@@ -40,8 +41,11 @@ const unsafeClients = new WeakSet<ClientBase>();
 /** Clients on which the wait for a `BEGIN` that went with a statement ended without an answer. The server may still refuse it, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. */
 const unansweredStarts = new WeakSet<ClientBase>();
 
-/** Whether a client puts a query object of ours on the wire, or a copy that lost our `submit`, as some tracing libraries make. Found out with the first `BEGIN` of the client, which goes separately. */
-const passesQueryObjects = new WeakMap<ClientBase, boolean>();
+/** The `query` method of each client that put a query object of ours on the wire. Found out with the first `BEGIN` of the client, which goes separately, and again when somebody patches pg's class meanwhile. */
+const passesQueryObjects = new WeakMap<ClientBase, ClientBase['query']>();
+
+/** Patched `query` methods that did not put a query object of ours on the wire, or did not take it as an ordinary query: some tracing libraries make a copy, which loses our `submit`. Kept for all clients, so that only one of them tries. */
+const refusingQueryMethods = new WeakSet<ClientBase['query']>();
 
 export function isUnsafe(client: ClientBase): boolean {
   return unsafeClients.has(client);
@@ -78,7 +82,8 @@ function takesQueryObjects(client: ClientBase): boolean {
 /** Whether the client can take a `BEGIN` together with a statement. */
 export function canHoldBegin(client: ClientBase): boolean {
   return (
-    passesQueryObjects.get(client) === true &&
+    passesQueryObjects.get(client) === client.query &&
+    !refusingQueryMethods.has(client.query) &&
     !unansweredStarts.has(client) &&
     takesQueryObjects(client)
   );
@@ -101,14 +106,35 @@ function settle(client: ClientBase, owed: OwedBegin, state: 'sent' | 'failed'): 
   if (state === 'failed') unsafeClients.add(client);
 }
 
-/** Sends a `BEGIN` by itself. With `learns`, it also finds out whether the client passes our query objects on: a copy of this one is an ordinary `BEGIN`, so nothing goes wrong when it does not. */
+/** Sends a `BEGIN` as a query object of ours, to find out whether the client passes such objects on. Nothing goes wrong when it does not: a copy is an ordinary `BEGIN`, and when the object was refused, an ordinary one follows. Should the first be on its way after all, the server answers the second with a warning. */
+async function sendTrialBegin(client: ClientBase, sql: string): Promise<void> {
+  const { query: method } = client;
+  const query = new QueryAfterBegin(sql);
+  try {
+    await query.runOn(client);
+  } catch (error) {
+    if (!query.refused || isPostgresError(error) || hasLostConnection(client)) throw error;
+    refusingQueryMethods.add(method);
+    await client.query(sql);
+    return;
+  }
+  // What wraps query() may fail only once it has the answer.
+  await nextTurn();
+  if (query.submitted && !query.refused) passesQueryObjects.set(client, method);
+  else refusingQueryMethods.add(method);
+}
+
+/** Sends a `BEGIN` by itself. With `learns`, it also finds out whether the next one can go with a statement. */
 export async function sendBegin(client: ClientBase, sql: string, learns = false): Promise<void> {
   if (unansweredStarts.has(client)) throw noLongerUsable();
   try {
-    if (learns && !passesQueryObjects.has(client) && takesQueryObjects(client)) {
-      const query = new QueryAfterBegin(sql);
-      await query.runOn(client);
-      passesQueryObjects.set(client, query.submitted);
+    if (
+      learns &&
+      passesQueryObjects.get(client) !== client.query &&
+      !refusingQueryMethods.has(client.query) &&
+      takesQueryObjects(client)
+    ) {
+      await sendTrialBegin(client, sql);
     } else {
       await client.query(sql);
     }
@@ -195,23 +221,26 @@ async function sendJoined(
   owed: OwedBegin,
   config: QueryConfig,
 ): Promise<QueryResult> {
+  const { query: method } = client;
   const query = new QueryAfterBegin(owed.sql, config);
   let result: QueryResult;
   owed.onSent();
   try {
     result = await query.runOn(client);
   } catch (error) {
+    if (!query.submitted && !hasLostConnection(client) && (query.refused || isPostgresError(error)))
+      refusingQueryMethods.add(method);
     if (query.beginAnswered) settle(client, owed, 'sent');
     else if (query.submitted && !query.answeredOtherwise && leftUnanswered(client, error)) {
       settle(client, owed, 'sent');
       unansweredStarts.add(client);
     } else if (!query.submitted && isPostgresError(error) && !hasLostConnection(client)) {
-      passesQueryObjects.set(client, false);
       throw queryCopiedError(error);
     } else settle(client, owed, 'failed');
     throw error;
   }
   if (!query.beginAnswered) {
+    if (!query.submitted) refusingQueryMethods.add(method);
     settle(client, owed, 'failed');
     throw driverError(
       'DRIVER.TRANSACTION_START_UNCONFIRMED',
