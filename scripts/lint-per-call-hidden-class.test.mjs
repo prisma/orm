@@ -111,6 +111,23 @@ export const store = (value: number) => ({ get: () => value });
     assert.deepEqual(reportedLines(source), []);
   });
 
+  it('accepts a function named get inside the value of a data property', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperty({}, 'x', { value: { get: () => value } });
+  return Object.defineProperties(one, { y: { value: { get: () => value } } });
+}
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
+  it('reports a descriptor whose call is itself the value of a property', () => {
+    const source = `export function make(value: number) {
+  return { value: Object.defineProperty({}, 'x', { get: () => value }) };
+}
+`;
+    assert.deepEqual(reportedLines(source), [2]);
+  });
+
   it('accepts class getters, class generator methods and module-level generator functions', () => {
     const source = `export class Rows {
   get size() {
