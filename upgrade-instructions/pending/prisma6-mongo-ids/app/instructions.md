@@ -19,6 +19,6 @@ This applies only to a project whose contract source is `prisma6Schema()`. A sch
 - If you removed an `Unsupported("...")` field from the schema to make `prisma contract emit` pass, put it back. Without it, Prisma 8 drops the value when it writes back an embedded document that holds it, and creates documents without it.
 - If you marked the other side of a relation `@ignore` only because the side that holds the key is, and `prisma contract emit` reported `PSL_ORPHANED_BACKRELATION`, you can remove it. The Prisma 6 client has the relation on neither side either way.
 - If you made a field required, or removed its `@default(now())` or `@updatedAt`, only because the two were refused together on an optional field, you can undo that.
-- If you moved `@@id([field])` to `@id`, or removed `type: BTree` or `ops` from an `@@index`, nothing has to change; both forms are read.
+- If you moved `@@id([field])` to `@id`, or removed `type: BTree` or `ops` from an `@@index`, nothing has to change; both forms are read. An index on the id alone, such as `@@index([id])`, is now left out of the contract, because Prisma 6's `db push` can't create it, so `prisma db verify` no longer reports it missing.
 
 After any of these edits to the schema, run `prisma contract emit` and `prisma db sign`.

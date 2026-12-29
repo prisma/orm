@@ -1,0 +1,30 @@
+=== validate
+Prisma schema loaded from main.prisma
+The schema at main.prisma is valid 🚀
+=== push
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `LooseOwner`
+[+] Collection `LooseThing`
+[+] Collection `StrictOwner`
+[+] Collection `StrictThing`
+[+] Collection `NullOwner`
+[+] Collection `NullThing`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 55ms
+Running generate... (Use --skip-generate to skip the generators)
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 37ms
+=== run
+=== an optional relation over a required key
+  delete the owner FAILS P2014 The change you are trying to make would violate the required relation 'LooseOwnerToLooseThing' between the `LooseThing` and `LooseOwner` models.
+  the thing after it {"id":1,"ownerId":1}
+  include an owner that is missing {"id":2,"ownerId":9,"owner":null}
+=== a required relation over a required key
+  delete the owner FAILS P2014 The change you are trying to make would violate the required relation 'StrictOwnerToStrictThing' between the `StrictThing` and `StrictOwner` models.
+  the thing after it {"id":1,"ownerId":1}
+  include an owner that is missing FAILS  Inconsistent query result: Field owner is required to return data, got `null` instead.
+=== an optional relation over an optional key
+  delete the owner {"id":1}
+  the thing after it {"id":1,"ownerId":null}
+  include an owner that is missing {"id":2,"ownerId":9,"owner":null}

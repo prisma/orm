@@ -42,6 +42,10 @@
     "Letter": {
       "namespace": "unbound",
       "model": "Letter"
+    },
+    "Employee": {
+      "namespace": "unbound",
+      "model": "Employee"
     }
   },
   "domain": {
@@ -358,6 +362,36 @@
                 }
               }
             }
+          },
+          "Employee": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "managerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Employee",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "managerId": {
+                  "field": "managerId"
+                }
+              }
+            }
           }
         }
       }
@@ -368,7 +402,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "c76199e9ae647c7ec4300713996e10bacc2dc9beae5ecb6fec019be74f5708c9",
+    "storageHash": "afe7ef42331be7ddf68ad24bf44c3f1dfdc67fab66895f03f615748e12f9de55",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -429,6 +463,9 @@
               "kind": "mongo-collection"
             },
             "Letter": {
+              "kind": "mongo-collection"
+            },
+            "Employee": {
               "kind": "mongo-collection"
             }
           }

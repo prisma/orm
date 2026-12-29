@@ -6,7 +6,7 @@ const text = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
 const bytes = new Uint8Array(Buffer.from(text.replaceAll('-', ''), 'hex'));
 
 const PRISMA_6 =
-  'In a Prisma 6 schema, leave the field out with select instead, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
+  'In a Prisma 6 schema, leave the field out with select instead, and load related documents with a query of their own, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
 
 const GUIDE =
   'How to: https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';

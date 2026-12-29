@@ -144,7 +144,11 @@ await client.close();
 - The database user needs `readWrite`, and also `dbAdmin`, for the right to bypass document validation.
 - Compare some of the plain values with UUIDs you know first: any 16 bytes, such as a hash, become a UUID.
 
-A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and ignore the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
+A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and the plan prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text, but it doesn't notice plain bytes.
+
+A change from `Bytes` to `Uuid` is not noticed at all, because to the collection validator both are binary data. `migration plan` has nothing to do for a field of a model. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but what that says about the validator doesn't hold here.
+
+So in each of these cases, first count what the field holds, with `count` of `mongo-uuids.mjs` or the query above, against each database. If there are plain bytes, rewrite them, with one of the two scripts, before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 
 **Subtype 3** is the older form of a UUID, whose byte order depends on the driver that wrote it. The instructions of `mongo-uuids.mjs` say how to find out the order and convert the values. MongoDB's documentation has [an example of each order](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/).
 

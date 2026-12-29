@@ -436,7 +436,7 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
 }
 
 const LEAVE_OUT_ON_PRISMA_6 =
-  'In a Prisma 6 schema, leave the field out with select instead, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
+  'In a Prisma 6 schema, leave the field out with select instead, and load related documents with a query of their own, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
 
 const UUID_GUIDE =
   'How to: https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';

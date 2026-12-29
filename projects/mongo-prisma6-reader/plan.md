@@ -53,7 +53,6 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
-- `nested-indexes` also decides what every source does with an index on the id alone, `@@index([id])`: Prisma 6's `validate` accepts it, its `db push` fails, and our reader emits it, so `db sign` reports it missing (found in slice 2's QA).
 - Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### After slice 7

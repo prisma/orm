@@ -10,6 +10,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `ignored-relation-side/` holds relations with `@ignore` on one side only, one-to-many and one-to-one: the client has none of them on either side.
 
+`optional-relations/` holds an optional relation over a required key and the two edits our message offers: the client refuses to delete the owner (P2014) until the key is optional, and an include fails over a missing owner once the relation is required.
+
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
 
 `nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
@@ -29,6 +31,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 | Default in a composite type | 3 (1%) |
 | One-to-many self-relation | 1 |
 | Index inside a composite type, `Unsupported`, `@map` in a composite type, `@db.Timestamp` | 0 |
+
+The types of the ids, counted by `count-id-types.py` in the same folder. It prints `180 schemas, 684 ids: {'String @db.ObjectId': 587, 'String': 97}`, so none of the ids is `Bytes`.
 
 A relation between a text key and an ObjectId id, counted by `count-key-types.py`: 11 schemas (6%), 22 relations of 436. In 5 of them it is the `userId` of an `Account` or `Session` model, copied from a sign-in library.
 

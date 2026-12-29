@@ -287,6 +287,32 @@ describe.each<[string, MongoClientOptions]>([
         ).rejects.toThrow('Document failed validation');
       }));
 
+    it.each([
+      ['a field', 'badge', { badge: new Binary(bytesOf(first)) }],
+      ['a list', 'tokens.1', { tokens: [new UUID(first), new Binary(bytesOf(second))] }],
+      [
+        'an embedded document',
+        'device.serial',
+        { device: { serial: new Binary(bytesOf(first)), slots: [] } },
+      ],
+      [
+        'a list in an embedded document',
+        'device.slots.0',
+        { device: { serial: new UUID(first), slots: [new Binary(bytesOf(second))] } },
+      ],
+    ])('refuses plain bytes in %s', (_place, path, value) =>
+      withClient(options, async ({ orm }, mongoDb) => {
+        await mongoDb
+          .collection<{ _id: UUID }>('owners')
+          .insertOne({ _id: new UUID(ada), name: 'Ada', tokens: [], ...value });
+
+        await expect(orm.owners.where({ id: ada }).first()).rejects.toMatchObject({
+          code: 'RUNTIME.DECODE_FAILED',
+          details: { path, collection: 'owners', received: 'binData', subtype: 0 },
+        });
+      }),
+    );
+
     it('leaves a Bytes field to subtype 0, and Bson keeps the subtype', () =>
       withClient(options, async ({ orm }, mongoDb) => {
         const bytes = bytesOf(ada);

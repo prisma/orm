@@ -60,3 +60,10 @@ model Letter {
   author   Person? @relation(name: "author", fields: [authorId], references: [id]) @ignore
   reader   Person? @relation("reader", fields: [readerId], references: [id])
 }
+
+model Employee {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  managerId String?    @db.ObjectId
+  manager   Employee?  @relation("manager", fields: [managerId], references: [id], onDelete: NoAction, onUpdate: NoAction) @ignore
+  reports   Employee[] @relation("manager")
+}
