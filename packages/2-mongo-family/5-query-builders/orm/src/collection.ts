@@ -29,7 +29,6 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
-import { isDriverErrorOf } from '@internal/mongo-query-ast/driver-errors';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -79,7 +78,6 @@ import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
 import { fixesDocumentId, matchesNullDocumentId } from './document-id';
-import { isDuplicateKeyError } from './duplicate-key-error';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -284,7 +282,8 @@ export interface MongoCollection<
    * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`.
    * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.
-   * When a simultaneous insert of the same unique key wins, the command is sent once more. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
+   * It updates whatever document it finds, also one that another call has just inserted. To look at a document before you change it, call `create`, catch the duplicate-key error (code 11000), and read the document.
+   * When several calls insert the same key at once, MongoDB lets all of them succeed if the `.where()` is nothing but equality on the `_id` or on the fields of one unique index. Otherwise all but one can fail with code 11000: with a further condition, through `variant()`, by the `_id` of a model whose other fields are all optional, or when `create` also gives a value for another unique index. Whether to call `upsert` again is then your choice. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
@@ -996,9 +995,15 @@ export class MongoCollectionImpl<
     const command =
       Object.keys(update).length === 0
         ? { filter, update: { $setOnInsert: allCreateFields } }
-        : upsertPipeline({ filter, update, create: allCreateFields });
-    const results = await this.#drainUpsert(
+        : upsertPipeline({
+            filter,
+            update,
+            create: allCreateFields,
+            storesMoreThanId: this.#storesMoreThanId(),
+          });
+    const results = await this.#drainPlan(
       new FindOneAndUpdateCommand(this.#collectionName, command.filter, command.update, true),
+      this.#modelResultShape(),
     );
     return blindCast<
       SelectedRow<TContract, ModelName, TIncludes, TSelected>,
@@ -1006,15 +1011,12 @@ export class MongoCollectionImpl<
     >(this.#rowOf(results[0]));
   }
 
-  /** Sends the command once more after the server refused it with a duplicate-key error: another write inserted the key first, so the second attempt finds that document. MongoDB itself retries only a filter that is nothing but equality on the unique key. A duplicate-key error that middleware throws is not a refusal of this command, which may have been stored. */
-  async #drainUpsert(command: FindOneAndUpdateCommand): Promise<unknown[]> {
-    const plan = this.#wrapCommand(command, this.#modelResultShape());
-    try {
-      return await this.#drain(plan);
-    } catch (error) {
-      if (!isDuplicateKeyError(error) || !isDriverErrorOf(error, plan)) throw error;
-      return this.#drain(plan);
-    }
+  /** Whether every document of the model holds a field besides its id, because one is required. */
+  #storesMoreThanId(): boolean {
+    const id = this.#documentIdField()?.name;
+    return Object.entries(this.#modelFields()).some(
+      ([name, field]) => name !== id && !field.nullable,
+    );
   }
 
   async #readMatchingIds(): Promise<unknown[]> {
@@ -1200,12 +1202,10 @@ export class MongoCollectionImpl<
   }
 
   async #drainPlan(command: AnyMongoCommand, resultShape?: MongoResultShape): Promise<unknown[]> {
-    return this.#drain(this.#wrapCommand(command, resultShape));
-  }
-
-  async #drain(plan: MongoQueryPlan): Promise<unknown[]> {
+    const plan = this.#wrapCommand(command, resultShape);
+    const result = this.#executor.query(plan);
     const rows: unknown[] = [];
-    for await (const row of this.#executor.query(plan)) {
+    for await (const row of result) {
       rows.push(row);
     }
     return rows;

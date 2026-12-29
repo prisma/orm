@@ -218,7 +218,27 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 - **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out, unless the schema generates it or it is an `id` that must be given: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
 - **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. To find or create, pass `update: {}`, which changes nothing. As in `updateFirst`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` fail on a stored `null`, so put 0 or `[]` in `create`, not `null`, for a field that `update` operates on. A `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED`; so does `pull` with a regular expression.
 
-With a unique index, an upsert that loses a race is sent once more, and updates the document if the filter still matches it, so do not add your own retry. A duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field, or that the filter has a further condition, such as `where({ id, count: 0 })`, which the document with that `id` does not meet.
+**Simultaneous upserts.** `upsert` sends one command and never retries. When several calls insert the same new key at once, all of them succeed if the `.where(...)` is nothing but equality on `id` or on the fields of one unique index: MongoDB lets the later ones update the document. Otherwise a call can fail with the driver's `MongoServerError`, `code` 11000, whose `keyPattern` names the index. That can happen with a further condition, such as `.where({ id, count: 0 })`, through `.variant(...)`, with `id` when every other field of the model is optional, and when `create` also gives a value for another unique index, such as an `id` beside `.where({ email })`. Calling `upsert` again is then your choice. The same error means that another document holds a unique value, or does not meet the further condition; then every new call fails too, so limit the attempts.
+
+**To look before you update, use `create`.** `upsert` updates whatever document it finds, also one that another call has just inserted. When that matters, as for an account that may belong to somebody else, create the document and read it when that fails:
+
+```typescript
+import { MongoServerError } from 'mongodb';
+
+async function openAccount(id: string, owner: string) {
+  try {
+    return await db.orm.accounts.create({ id, owner, balance: 0, version: 1 });
+  } catch (error) {
+    if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+  }
+  const found = await db.orm.accounts.where({ id }).first();
+  if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
+  // The version keeps this from overwriting a change made since the read; null means that there was one.
+  return db.orm.accounts
+    .where({ id, version: found.version })
+    .updateFirst({ balance: found.balance + 1, version: found.version + 1 });
+}
+```
 
 **Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`, which inserts nothing when no document matches.
 

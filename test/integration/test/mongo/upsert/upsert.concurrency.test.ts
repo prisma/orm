@@ -1,5 +1,5 @@
 import { timeouts } from '@repo/test-utils';
-import { MongoClient, ObjectId } from 'mongodb';
+import { MongoServerError, ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
@@ -8,23 +8,67 @@ const SIMULTANEOUS = 4;
 
 type Orm = ReturnType<typeof ormOver>['orm'];
 
+interface Case {
+  readonly collection: string;
+  readonly write: (orm: Orm, key: string) => Promise<unknown>;
+}
+
 const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: [] };
 
-const upsertDoc = (docs: Orm['docs'], id: string) =>
-  docs.upsert({ create: { ...values, id, key: id }, update: (u) => [u.int32.inc(1)] });
+const upsertDoc = (docs: Orm['docs'], key: string, id = new ObjectId().toHexString()) =>
+  docs.upsert({ create: { ...values, id, key }, update: (u) => [u.int32.inc(1)] });
 
-const cases: Record<
-  string,
-  { collection: string; write: (orm: Orm, id: string) => Promise<unknown> }
-> = {
-  _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id) },
+const settledByMongo: Record<string, Case> = {
+  _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id, id) },
   'a unique field': {
     collection: 'docs',
-    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }), id),
+    write: ({ docs }, key) => upsertDoc(docs.where({ key }), key),
+  },
+  'the fields of a compound unique index': {
+    collection: 'accounts',
+    write: ({ accounts }, key) =>
+      accounts.where({ owner: 'me', name: key }).upsert({
+        create: {
+          id: new ObjectId().toHexString(),
+          owner: 'me',
+          name: key,
+          balance: 0,
+          version: 1,
+        },
+        update: (u) => [u.balance.inc(1)],
+      }),
+  },
+};
+
+/** The example of the `prisma-8` skill: an application that looks at a document before it changes it. */
+async function openAccount({ accounts }: Orm, id: string, owner: string) {
+  try {
+    return await accounts.create({ id, owner, name: id, balance: 0, version: 1 });
+  } catch (error) {
+    if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+  }
+  const found = await accounts.where({ id }).first();
+  if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
+  return accounts
+    .where({ id, version: found.version })
+    .updateFirst({ balance: found.balance + 1, version: found.version + 1 });
+}
+
+const leftToTheCaller: Record<string, Case & { readonly keyPattern: Record<string, 1> }> = {
+  '_id and another condition': {
+    collection: 'docs',
+    write: ({ docs }, id) => upsertDoc(docs.where({ id }).where({ double: 0 }), id, id),
+    keyPattern: { _id: 1 },
   },
   'a unique field and another condition': {
     collection: 'docs',
-    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }).where({ double: 0 }), id),
+    write: ({ docs }, key) => upsertDoc(docs.where({ key }).where({ double: 0 }), key),
+    keyPattern: { key: 1 },
+  },
+  'a unique field, when every create gives the same _id': {
+    collection: 'docs',
+    write: ({ docs }, key) => upsertDoc(docs.where({ key }), key, key),
+    keyPattern: { _id: 1 },
   },
   'a unique field through variant()': {
     collection: 'tasks',
@@ -36,10 +80,19 @@ const cases: Record<
           create: { code, count: 0, severity: 'low' } as never,
           update: (u) => [u.count.inc(1)],
         }),
+    keyPattern: { code: 1 },
+  },
+  '_id of a model without another required field': {
+    collection: 'memos',
+    write: ({ memos }, id) =>
+      memos.where({ id }).upsert({ create: { id, visits: 0 }, update: (u) => [u.visits.inc(1)] }),
+    keyPattern: { _id: 1 },
   },
 };
 
-describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
+describe('simultaneous Mongo upserts of one new key', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
   let server: UpsertServer;
 
   beforeAll(async () => {
@@ -49,87 +102,90 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
 
   afterAll(() => server?.stop(), timeouts.spinUpMongoMemoryServer);
 
-  async function race(mongoClient: MongoClient, { collection, write }: (typeof cases)[string]) {
-    const outcomes: string[] = [];
-    const { orm } = ormOver(mongoClient, 'race', [
+  /** Runs the calls, and sends each refused one again until it succeeds, as an application may. */
+  async function race({ collection, write }: Case) {
+    let statements = 0;
+    const { orm } = ormOver(server.client, 'race', [
       {
-        name: 'outcomes',
+        name: 'statements',
         familyId: 'mongo',
-        activityEnded: async (_activity, result) => {
-          outcomes.push(result.outcome);
+        activityStarted: async () => {
+          statements++;
         },
       },
     ]);
-    const ids = Array.from({ length: ROUNDS }, () => new ObjectId().toHexString());
-    for (const id of ids) {
-      await Promise.all(Array.from({ length: SIMULTANEOUS }, () => write(orm, id)));
+    const errors: unknown[] = [];
+    let calls = 0;
+    const untilStored = async (key: string): Promise<void> => {
+      calls++;
+      try {
+        await write(orm, key);
+      } catch (error) {
+        errors.push(error);
+        if (errors.length > ROUNDS * SIMULTANEOUS) throw error;
+        await untilStored(key);
+      }
+    };
+    const keys = Array.from({ length: ROUNDS }, () => new ObjectId().toHexString());
+    for (const key of keys) {
+      await Promise.all(Array.from({ length: SIMULTANEOUS }, () => untilStored(key)));
     }
     const counted = await server.client
       .db('race')
-      .collection(collection)
+      .collection<{ _id: unknown }>(collection)
       .aggregate([
-        { $match: { $expr: { $in: [{ $ifNull: ['$code', '$key'] }, ids] } } },
-        { $group: { _id: { $ifNull: ['$int32', '$count'] }, documents: { $sum: 1 } } },
+        {
+          $match: {
+            $or: ['_id', 'key', 'code', 'name'].map((field) => ({ [field]: { $in: keys } })),
+          },
+        },
+        {
+          $group: {
+            _id: { $ifNull: ['$int32', '$count', '$visits', '$balance'] },
+            documents: { $sum: 1 },
+          },
+        },
       ])
       .toArray();
-    return { counted, outcomes };
+    return { counted, errors, calls, statements };
   }
 
   const everyCountRight = [{ _id: SIMULTANEOUS - 1, documents: ROUNDS }];
 
-  it.each(Object.entries(cases))('on one new key all succeed, by %s', async (_, each) => {
-    expect((await race(server.client, each)).counted).toEqual(everyCountRight);
+  it.each(Object.entries(settledByMongo))('all succeed, by %s', async (_, each) => {
+    const { counted, errors, statements } = await race(each);
+    expect(errors).toEqual([]);
+    expect(counted).toEqual(everyCountRight);
+    expect(statements).toBe(ROUNDS * SIMULTANEOUS);
   });
 
-  it('middleware sees each refused insert as a statement of its own', async () => {
-    const { outcomes } = await race(server.client, cases['_id'] ?? expect.unreachable());
-    const refused = outcomes.filter((outcome) => outcome === 'failed').length;
-    // Of 800 such calls, 586 were refused when this was measured, so none of these 200 being refused means the race did not happen.
-    expect(refused).toBeGreaterThan(0);
-    expect(outcomes).toHaveLength(ROUNDS * SIMULTANEOUS + refused);
-  });
-
-  it.each(['onRow', 'activityEnded'] as const)(
-    'a duplicate key that %s throws reaches the caller, and the update is applied once',
-    async (hook) => {
-      const id = new ObjectId().toHexString();
-      await upsertDoc(ormOver(server.client, 'race').orm.docs.where({ id }), id);
-      const audit = server.client.db('race').collection<{ _id: string }>('audit');
-      await audit.insertOne({ _id: id });
-      let statements = 0;
-      const failing = async () => {
-        await audit.insertOne({ _id: id });
-      };
-      const { orm } = ormOver(server.client, 'race', [
-        {
-          name: 'audit',
-          familyId: 'mongo',
-          activityStarted: async () => {
-            statements++;
-          },
-          [hook]: failing,
-        },
-      ]);
-      await expect(upsertDoc(orm.docs.where({ id }), id)).rejects.toMatchObject({
-        code: 11000,
-        message: expect.stringContaining('race.audit'),
-      });
-      const stored = await server.client
-        .db('race')
-        .collection<{ _id: string; int32: number }>('docs')
-        .findOne({ _id: id });
-      expect({ statements, int32: stored?.int32 }).toEqual({ statements: 1, int32: 1 });
-    },
-  );
-
-  it('succeeds with a client that does not promote BSON values', async () => {
-    const client = new MongoClient(server.uri, { promoteValues: false });
-    try {
-      expect((await race(client, cases['_id'] ?? expect.unreachable())).counted).toEqual(
-        everyCountRight,
-      );
-    } finally {
-      await client.close();
+  it('an application that has to look first uses create, and changes no document of another owner', async () => {
+    const { orm } = ormOver(server.client, 'race');
+    const ids = Array.from({ length: ROUNDS }, () => new ObjectId().toHexString());
+    for (const id of ids) {
+      const calls = ['me', 'you', 'me', 'you'].map(async (owner) => ({
+        owner,
+        account: await openAccount(orm, id, owner).catch((error: Error) => error.message),
+      }));
+      const results = await Promise.all(calls);
+      const stored = await orm.accounts.where({ id }).first();
+      for (const { owner, account } of results) {
+        if (owner === stored?.owner) expect(account).toMatchObject({ id, owner });
+        else expect(account).toBe(`Account ${id} belongs to somebody else`);
+      }
+      expect(stored).toMatchObject({ balance: 1, version: 2 });
     }
   });
+
+  it.each(Object.entries(leftToTheCaller))(
+    'a refused call gives its caller the error, which names the index, by %s',
+    async (_, { keyPattern, ...each }) => {
+      const { counted, errors, calls, statements } = await race(each);
+      expect(errors).toEqual(
+        errors.map(() => expect.objectContaining({ code: 11000, keyPattern })),
+      );
+      expect(counted).toEqual(everyCountRight);
+      expect(statements).toBe(calls);
+    },
+  );
 });

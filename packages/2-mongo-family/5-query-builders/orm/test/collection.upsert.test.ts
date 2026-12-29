@@ -1,5 +1,4 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
-import { recordDriverError } from '@internal/mongo-query-ast/driver-errors';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
@@ -17,18 +16,14 @@ const create = {
   homeAddress: { city: 'Paris', country: 'FR' },
 };
 
-/** An executor whose driver refuses the command with each of `errors` in turn, then returns one document. */
-function failingExecutor(...errors: unknown[]) {
+/** An executor that fails each command with `error`, or else returns one document. */
+function executorOver(error?: unknown) {
   const plans: MongoQueryPlan[] = [];
   const executor: MongoQueryExecutor = {
     query<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
       plans.push(plan as MongoQueryPlan);
       async function* rows(): AsyncGenerator<Row> {
-        if (errors.length > 0) {
-          const error = errors.shift();
-          recordDriverError(error, plan);
-          throw error;
-        }
+        if (error !== undefined) throw error;
         yield { _id: 'id-1', name: 'Alice' } as Row;
       }
       return new AsyncIterableResult(rows());
@@ -44,81 +39,15 @@ function usersOver(executor: MongoQueryExecutor) {
   });
 }
 
-const duplicateKey = (message: string, code: unknown = 11000) =>
-  Object.assign(new Error(message), { code });
-
-const int32 = (value: number) => ({ _bsontype: 'Int32', value, valueOf: () => value });
-
-describe('a second attempt of an upsert', () => {
+describe('an upsert that fails', () => {
   it.each([
     ['with an update', { name: 'Bob' }],
     ['with an empty update', {}],
-  ])('sends the same command once more after a duplicate key, %s', async (_, update) => {
-    const { executor, plans } = failingExecutor(duplicateKey('first'));
-    expect(await usersOver(executor).upsert({ create, update })).toEqual({
-      _id: 'id-1',
-      name: 'Alice',
-    });
-    expect(plans).toHaveLength(2);
-    expect(plans[1]?.command).toBe(plans[0]?.command);
-  });
-
-  it('recognises the code as a client that does not promote BSON values reports it', async () => {
-    const { executor, plans } = failingExecutor(duplicateKey('first', int32(11000)));
-    await usersOver(executor).upsert({ create, update: { name: 'Bob' } });
-    expect(plans).toHaveLength(2);
-  });
-
-  it('gives the caller the second duplicate key as it is', async () => {
-    const second = duplicateKey('second');
-    const { executor, plans } = failingExecutor(duplicateKey('first'), second);
-    await expect(usersOver(executor).upsert({ create, update: { name: 'Bob' } })).rejects.toBe(
-      second,
-    );
-    expect(plans).toHaveLength(2);
-  });
-
-  it.each([
-    ['another server error', duplicateKey('validation', 121)],
-    ['an error of ours', duplicateKey('closed', 'DRIVER.NOT_CONNECTED')],
-    ['a value that is not an error', 'text'],
-  ])('gives the caller %s as it is, after one attempt', async (_, error) => {
-    const { executor, plans } = failingExecutor(error);
-    await expect(usersOver(executor).upsert({ create, update: { name: 'Bob' } })).rejects.toBe(
-      error,
-    );
+  ])('gives the caller a duplicate-key error after one command, %s', async (_, update) => {
+    const error = Object.assign(new Error('duplicate'), { code: 11000 });
+    const { executor, plans } = executorOver(error);
+    await expect(usersOver(executor).upsert({ create, update })).rejects.toBe(error);
     expect(plans).toHaveLength(1);
-  });
-});
-
-describe('a duplicate key that is not a refusal of the command', () => {
-  it.each<[string, unknown[], (error: Error) => void]>([
-    ['thrown before the row arrives', [], () => {}],
-    ['thrown after the row arrived', [{ _id: 'id-1' }], () => {}],
-    [
-      'raised by the driver for another command',
-      [],
-      (error) => recordDriverError(error, { collection: 'audit' } as MongoQueryPlan),
-    ],
-  ])('reaches the caller after one attempt, %s', async (_, arrived, record) => {
-    const error = duplicateKey('audit');
-    record(error);
-    let attempts = 0;
-    const executor: MongoQueryExecutor = {
-      query<Row>(): AsyncIterableResult<Row> {
-        attempts++;
-        async function* rows(): AsyncGenerator<Row> {
-          yield* arrived as Row[];
-          throw error;
-        }
-        return new AsyncIterableResult(rows());
-      },
-      execute: () => expect.unreachable(),
-    };
-    await expect(usersOver(executor).upsert({ create, update: { name: 'Bob' } })).rejects.toBe(
-      error,
-    );
-    expect(attempts).toBe(1);
   });
 });
 
@@ -132,18 +61,32 @@ describe('the command of an upsert', () => {
   }
 
   it('leaves _id out when create holds none', async () => {
-    const { executor, plans } = failingExecutor();
+    const { executor, plans } = executorOver();
     const { fields } = await commandOf(usersOver(executor), plans);
     expect(Object.keys(fields)).toEqual(Object.keys(create));
   });
 
-  it('adds the reserved field to a filter that names _id, and removes it in the update', async () => {
-    const { executor, plans } = failingExecutor();
-    const users = createMongoCollection(collectionContext(contract, executor), 'User');
-    const { filter, fields } = await commandOf(users.where({ _id: 'u1' }), plans);
+  const users = (executor: MongoQueryExecutor) =>
+    createMongoCollection(collectionContext(contract, executor), 'User');
+
+  it('leaves a filter that is one equality on _id as it is', async () => {
+    const { executor, plans } = executorOver();
+    const { filter, fields } = await commandOf(users(executor).where({ _id: 'u1' }), plans);
+    expect(filter).toMatchObject({ kind: 'field', field: '_id', op: '$eq' });
+    expect(Object.keys(fields)).toEqual(Object.keys(create));
+  });
+
+  it('adds the reserved field to any other filter that names _id, and removes it in the update', async () => {
+    const { executor, plans } = executorOver();
+    const filtered = users(executor).where({ _id: 'u1' }).where({ name: 'Alice' });
+    const { filter, fields } = await commandOf(filtered, plans);
     expect(filter).toMatchObject({
       kind: 'and',
-      exprs: [{ field: '_id' }, { field: 'prisma_upsert_inserting', op: '$eq', value: null }],
+      exprs: [
+        { kind: 'and', exprs: [{ field: '_id' }, { field: 'name' }] },
+        { field: 'prisma_upsert_inserting', op: '$eq', value: null },
+        { kind: 'exists', field: 'prisma_upsert_inserting', exists: false },
+      ],
     });
     expect(fields['prisma_upsert_inserting']).toMatchObject({ kind: 'fieldRef', path: '$REMOVE' });
   });
@@ -172,7 +115,7 @@ describe('an operation an upsert refuses', () => {
       (u) => [u.tags.pull({ _bsontype: 'BSONRegExp', pattern: 'a' } as never)],
     ],
   ])('%s', async (message, update) => {
-    const { executor, plans } = failingExecutor();
+    const { executor, plans } = executorOver();
     await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
       code: 'ORM.OPERATION_UNSUPPORTED',
       message: expect.stringContaining(message),

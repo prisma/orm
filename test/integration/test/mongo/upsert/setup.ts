@@ -60,6 +60,7 @@ export async function createCollections(
         : {},
     );
   }
+  await db.collection('accounts').createIndex({ owner: 1, name: 1 }, { unique: true });
   await db.collection('docs').createIndex({ key: 1 }, { unique: true });
   await db.collection('tasks').createIndex({ code: 1 }, { unique: true });
 }

@@ -34,6 +34,25 @@ export const contract = defineContract({}, ({ field, gen, index, model, type, va
     },
     indexes: [index({ key: 1 }, { unique: true })],
   });
+  const Memo = model('Memo', {
+    collection: 'memos',
+    fields: {
+      id: field.scalar(type.String()).mongo({ field: '_id' }),
+      text: field.scalar(type.String()).optional(),
+      visits: field.scalar(type.Int32()).optional(),
+    },
+  });
+  const Account = model('Account', {
+    collection: 'accounts',
+    fields: {
+      id: field.scalar(type.String()).mongo({ field: '_id' }),
+      owner: field.scalar(type.String()),
+      name: field.scalar(type.String()),
+      balance: field.scalar(type.Int32()),
+      version: field.scalar(type.Int32()),
+    },
+    indexes: [index({ owner: 1, name: 1 }, { unique: true })],
+  });
   const Page = model('Page', {
     collection: 'pages',
     fields: {
@@ -60,5 +79,5 @@ export const contract = defineContract({}, ({ field, gen, index, model, type, va
     base: Task,
     fields: { severity: field.scalar(type.String()) },
   });
-  return { valueObjects: { Place, Item, Tagged }, models: { Doc, Page, Task, Bug } };
+  return { valueObjects: { Place, Item, Tagged }, models: { Account, Doc, Memo, Page, Task, Bug } };
 });

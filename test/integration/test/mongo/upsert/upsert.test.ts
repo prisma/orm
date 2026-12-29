@@ -360,22 +360,103 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     });
   });
 
-  it.each([['id'], ['key']] as const)(
-    'updates a stored document that holds only the fields of a filter on %s',
-    async (field) => {
+  describe('when a stored document holds only the fields of the filter', () => {
+    it('updates it for a filter on another field', async () => {
       const { docs, orm } = setup('plain');
       const id = uniqueId();
-      await docs.insertOne({ _id: id, ...(field === 'key' ? { key: id } : {}) });
+      await docs.insertOne({ _id: id, key: id });
       await orm.docs
-        .where({ [field]: id })
+        .where({ key: id })
         .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
       expect(await docs.findOne({ _id: id }, { promoteValues: true })).toEqual({
         _id: id,
-        ...(field === 'key' ? { key: id } : {}),
+        key: id,
         int32: 7,
       });
-    },
-  );
+    });
+
+    it('updates it for a filter on _id when every other field of the model is optional', async () => {
+      const { orm } = setup('plain');
+      const id = uniqueId();
+      await orm.memos.create({ id });
+      const updated = await orm.memos
+        .where({ id })
+        .upsert({ create: { id, visits: 0 }, update: { visits: 7 } });
+      expect(updated).toMatchObject({ id, visits: 7 });
+    });
+
+    it('stores create for a filter on _id when the model has a required field, which the document lacks', async () => {
+      const { docs, orm, read } = setup('plain');
+      const id = uniqueId();
+      await docs.insertOne({ _id: id });
+      await orm.docs
+        .where({ id })
+        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      expect(JSON.parse((await read(id)) ?? '')).toEqual(JSON.parse(text(inserted)));
+    });
+  });
+
+  describe.each<[string, unknown]>([
+    ['null', null],
+    ['a list with null', [null]],
+    ['another value', 5],
+  ])('when another tool stored %s under the reserved field', (_name, foreign) => {
+    const document = {
+      ...stored,
+      tags: ['x', 'y'],
+      place: { city: 'Paris', zip: '75001' },
+      note: 'old',
+      prisma_upsert_inserting: foreign,
+    };
+
+    async function storeForeign() {
+      const { docs, orm } = setup('plain');
+      const id = uniqueId();
+      await docs.insertOne({ _id: id, key: id, ...document });
+      const read = async () => text((await docs.findOne({ _id: id })) ?? {});
+      return { docs, orm, id, read, before: await read() };
+    }
+
+    it.each<[string, MongoFilterExpr, Partial<DocCreate>]>([
+      ['one item of a list', MongoFieldFilter.eq('tags', 'x'), { tags: [] }],
+      [
+        'one member of an embedded document',
+        MongoFieldFilter.eq('place.city', 'Paris'),
+        { place: { city: 'Paris', zip: null } },
+      ],
+      ['a value that create replaces', MongoFieldFilter.eq('note', 'old'), { note: 'new' }],
+    ])('fails and changes nothing, for a filter on _id and %s', async (_, filter, given) => {
+      const { orm, id, read, before } = await storeForeign();
+      await expect(
+        orm.docs
+          .where({ id })
+          .where(filter)
+          .upsert({ create: { ...create, ...given, id, key: uniqueId() }, update: { int32: 7 } }),
+      ).rejects.toMatchObject({ code: 11000, keyPattern: { _id: 1 } });
+      expect(await read()).toBe(before);
+    });
+
+    it('updates the document and keeps the field, for a filter on _id alone', async () => {
+      const { orm, id, read, before } = await storeForeign();
+      await orm.docs
+        .where({ id })
+        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      expect(JSON.parse(await read())).toEqual({
+        ...JSON.parse(before),
+        int32: { $numberInt: '7' },
+      });
+    });
+
+    it('inserts a new document, for a filter that does not fix one _id', async () => {
+      const { docs, orm, id, read, before } = await storeForeign();
+      const [other, created] = [uniqueId(), uniqueId()];
+      await orm.docs
+        .where(MongoFieldFilter.in('id', [id, other]))
+        .upsert({ create: { ...create, id: created, key: created }, update: { int32: 7 } });
+      expect(await read()).toBe(before);
+      expect(await docs.findOne({ _id: created })).not.toBeNull();
+    });
+  });
 
   describe.each(['plain', 'validated'])('in a %s collection, with null in the field', (dbName) => {
     const nulls = { rating: null, labels: null };
@@ -530,7 +611,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       expect(statements).toEqual(['succeeded']);
     });
 
-    it('fails with a duplicate key, twice refused, when the second field has another value', async () => {
+    it('fails with a duplicate key when the second field has another value', async () => {
       const { page, statements, upsert, stored, pages } = await storePage();
       const key = uniqueId();
       await expect(upsert({ id: page._id.toHexString(), key })).rejects.toMatchObject({
@@ -538,7 +619,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       });
       expect(await stored()).toEqual({ ...page, updatedAt: old });
       expect(await pages.countDocuments({ key })).toBe(0);
-      expect(statements).toEqual(['failed', 'failed']);
+      expect(statements).toEqual(['failed']);
     });
   });
 

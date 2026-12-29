@@ -370,7 +370,7 @@ describe('the document id of a MongoDB create', {
       expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
     });
 
-    it('is the one the filter names when simultaneous upserts insert it and some are sent again', async () => {
+    it('is the one the filter names when simultaneous upserts insert it', async () => {
       const days = Array.from({ length: 50 }, (_, day) => new Date(y2k.getTime() + day));
       for (const id of days) {
         const upsert = () =>
@@ -383,7 +383,7 @@ describe('the document id of a MongoDB create', {
       expect((await stored('dated')).map(({ _id, label }) => ({ _id, label }))).toEqual(
         days.map((_id) => ({ _id, label: 'old' })),
       );
-      expect(commands.length).toBeGreaterThan(days.length * 4);
+      expect(commands).toHaveLength(days.length * 4);
     });
 
     it('is the one the filter names on a variant whose create sets a field with an update default', async () => {

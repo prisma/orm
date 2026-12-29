@@ -42,30 +42,17 @@ Prisma 6 and our SQL client also store `create` and not `update`, and the parame
 
 **The command.** MongoDB's update operators cannot leave a field out on insert: `$set: { lastLoginAt }` writes it either way. So `upsert` sends an update pipeline, which chooses per field, whenever `update` holds a field or an operation. An empty `update` keeps `$setOnInsert`, and gets no generated update values, as an empty update gets none elsewhere. `upsert-pipeline.ts` does this today for generated fields only.
 
-**Knowing that it is an insert.** While MongoDB inserts, the document has no `_id` yet, unless the filter supplied one. So:
+**Knowing that it is an insert.** While MongoDB inserts, the document holds only what MongoDB copies from the filter. ADR 359 says how the pipeline uses that. A `where` that is one equality on `_id` is sent as it is when the model has another required field, because MongoDB settles a race only for such a filter. Other filters that name `_id` get two conditions on a reserved field, whose name is under our own prefix. A contract that stores a field under it is refused, and a stored document that has it never matches, so no stored data can be overwritten.
 
-- If the filter does not name `_id`, a missing `_id` means insert.
-- If it does, `upsert` adds a condition that a reserved field is null. MongoDB copies that null into the document only when it inserts. The pipeline reads it and removes it, so it is never stored.  
+**Simultaneous calls.** The ORM sends one command and never retries. MongoDB settles a race when the `where` is exactly the unique key that clashed. Every other duplicate-key error reaches the caller, who alone knows whether the document that another call inserted may be updated. The skill shows what an application does that has to look first: it calls `create` and reads the document when that fails.
 
-The reserved field has a name under our own prefix that explains itself in a log. A contract that stores a field under it is refused.
-
-**A second attempt.** When two upserts insert the same key at once, one gets a duplicate-key error (11000). MongoDB retries that itself only if the filter is nothing but equality on the unique key. The reserved field, `variant(...)` and any further condition all switch that off. So `upsert` sends its command once more when the server refuses it with 11000, whatever the filter: the same command, with the same generated values. A refused command stored nothing. An 11000 that middleware throws is not such a refusal: the document may be stored by then, so that error reaches the caller. A second 11000, and any other error, reaches the caller. Middleware sees two statements.
-
-This fixes [#30516](https://github.com/prisma/orm/issues/30516). Measured on MongoDB 8.2.6, four upserts at a time on 200 new keys:
-
-| Filter | Calls that failed, of 800 | Counts right |
-| --- | --- | --- |
-| A field with a unique index | 0 | yes |
-| `_id`, reserved field, no second attempt | 586 | no |
-| `_id`, reserved field, one more attempt | 0 | yes |
-
-The project's intent rules out hidden extra round trips. This one happens only after a refused insert, and the alternative is worse: today's comparison of field names needs no second attempt, but treats a stored document that holds only its `_id` as new, and overwrites it with `create`. Inside a transaction a second attempt cannot work, because the error ends the transaction. Transactions do not exist yet; their project lets the error through there.
+This fixes [#30516](https://github.com/prisma/orm/issues/30516), except for a document that holds nothing but its `_id` where the model requires more. Such a document counts as new.
 
 Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is MongoDB's behaviour and does not change. The method's documentation says it.
 
 **Field operations.** On a match, each gives what `updateFirst` gives. `pull` with a match document is refused by the pipeline form today. It has to be translated, because `create` must set every required list, so nearly every such `upsert` would be refused. If tests show a shape the pipeline cannot match as `$pull` does, such as `null` against an absent member or a value against a member that is a list, only that shape is refused. Where the stored value is `null`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` fail, as they do in `updateFirst`. Reading `null` as 0 or as an empty list could never be taken back after GA, while a failure can be loosened later, for both methods together. An integer past the 64-bit range must fail, as it does with `$inc`, and never be rounded. Dot paths stay refused as not supported yet; the message names the two ways out, which are to set the whole field or to use `updateFirst`.
 
-Rejected: two commands, which are not atomic; and documenting today's behaviour, because the names say otherwise.
+Rejected: two commands, which are not atomic; documenting today's behaviour, because the names say otherwise; and a second attempt by the ORM after a duplicate-key error, which hides a round trip and takes the choice from the application.
 
 ### 2. A client owns its runtime
 
@@ -176,8 +163,8 @@ Rejected: collection names in the ORM with a separate fix for TML-4377, because 
 ## Acceptance criteria
 
 1. On a real server, with and without a collection validator, `upsert` stores what the table in section 1 says, for a plain update and each field operation. A match gives what `updateFirst` gives, also where it fails, such as on a stored `null`. `pull` is tested with a match document whose value is `null`, whose member is absent and whose member is a list. This includes an `update` field that `create` does not set.
-2. A stored document that holds only the filter's fields is updated, not treated as new, whether or not the filter names `_id`. The reserved field is never stored or returned.
-3. Four simultaneous upserts on one new key, by `_id`, by a uniquely indexed field, and by that field through `variant(...)`, all succeed and leave one document with the right count.
+2. A stored document that holds only the filter's fields is updated, not treated as new. The one exception is a document with nothing but its `_id`, for a filter that is one equality on `_id` and a model with another required field. The reserved field is never stored or returned, and a document in which another tool stored it keeps its data.
+3. Four simultaneous upserts on one new key, by `_id` of a model with another required field and by a uniquely indexed field, all succeed and leave one document with the right count. With a further condition and through `variant(...)`, a refused call gives its caller error 11000 after one command, and calling again gives the right count.
 4. `db.runtime()` is not a promise, its type and value have no `close` or `prepare`, and each row of the error table has a test.
 5. Type tests: `uri`, two connection settings at once, `dbName` alone and `mongoClient` without `dbName` do not compile; `mongo({ contract })` followed by `db.connect({ url })` does.
 6. Type tests for ADR 265: a custom class keeps its methods after each keeping method; the declarations of a library with such a class compile in a consumer; a conditional between a filtered and an unfiltered collection refuses `deleteAll`; each of the seven writes is refused without `where`.

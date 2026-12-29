@@ -18,6 +18,13 @@ export function fixesDocumentId(filter: MongoFilterExpr): boolean {
   }
 }
 
+/** Whether `filter`, which names stored names, is one equality on `_id` and nothing else. */
+export function isDocumentIdEquality(filter: MongoFilterExpr): boolean {
+  return filter.kind === 'and'
+    ? filter.exprs.length === 1 && filter.exprs.every(isDocumentIdEquality)
+    : filter.kind === 'field' && filter.op === '$eq' && fixesDocumentId(filter);
+}
+
 /** Whether `filter`, which names stored names, compares `_id` with null through an operator whose value MongoDB can copy into the document an upsert inserts. */
 export function matchesNullDocumentId(filter: MongoFilterExpr): boolean {
   switch (filter.kind) {

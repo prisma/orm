@@ -10,11 +10,13 @@ import {
   MongoAggLiteral,
   MongoAggOperator,
   MongoAndExpr,
+  MongoExistsExpr,
   MongoFieldFilter,
   type MongoFilterExpr,
   type MongoUpdatePipelineStage,
 } from '@internal/mongo-query-ast/execution';
 import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
+import { isDocumentIdEquality } from './document-id';
 import { ormError } from './orm-errors';
 
 const REMOVE = MongoAggFieldRef.of('$REMOVE');
@@ -334,18 +336,46 @@ function updatedValues(
   return values;
 }
 
+/** How the pipeline tells a document MongoDB inserts from one it matched, and the filter that this needs. */
+interface InsertSign {
+  readonly filter: MongoFilterExpr;
+  readonly inserting: MongoAggExpr;
+  readonly removed?: Readonly<Record<string, MongoAggExpr>>;
+}
+
 /**
- * The filter and update pipeline of an upsert that stores `create` when it inserts and applies `update` when a document matches. MongoDB runs the same pipeline for both, on an insert over a document that holds only what it copies from the filter. That document has no `_id` unless the filter names it; then a reserved field, which the pipeline removes, tells the two apart.
+ * While MongoDB inserts, the document holds only what it copies from the filter. Three signs follow from that:
+ * - The filter does not name `_id`: the document has none.
+ * - The filter is one equality on `_id`, and every stored document has another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for such a filter.
+ * - Otherwise the filter gets two conditions on a reserved field. MongoDB copies the `null` of the first into the document it inserts. The second keeps out every stored document that has the field, so its presence always means an insert.
  */
+function insertSign(filter: MongoFilterExpr, storesMoreThanId: boolean): InsertSign {
+  const missing = (field: string) => hasType(MongoAggFieldRef.of(field), 'missing');
+  if (!namesDocumentId(filter)) return { filter, inserting: missing(DOCUMENT_ID) };
+  if (storesMoreThanId && isDocumentIdEquality(filter)) {
+    const fields = MongoAggOperator.of('$objectToArray', MongoAggFieldRef.of('$ROOT'));
+    return { filter, inserting: equal(MongoAggOperator.size(fields), MongoAggLiteral.of(1)) };
+  }
+  return {
+    filter: MongoAndExpr.of([
+      filter,
+      MongoFieldFilter.eq(UPSERT_INSERTING_FIELD, null),
+      MongoExistsExpr.notExists(UPSERT_INSERTING_FIELD),
+    ]),
+    inserting: not(missing(UPSERT_INSERTING_FIELD)),
+    removed: { [UPSERT_INSERTING_FIELD]: REMOVE },
+  };
+}
+
+/** The filter and update pipeline of an upsert that stores `create` when it inserts and applies `update` when a document matches. MongoDB runs the same pipeline for both. */
 export function upsertPipeline(input: {
   readonly filter: MongoFilterExpr;
   readonly update: Readonly<Record<string, Readonly<Record<string, MongoValue>>>>;
   readonly create: Readonly<Record<string, MongoValue>>;
+  readonly storesMoreThanId: boolean;
 }): { readonly filter: MongoFilterExpr; readonly update: ReadonlyArray<MongoUpdatePipelineStage> } {
-  const { filter, create } = input;
-  const marked = namesDocumentId(filter);
-  const missing = (field: string) => hasType(MongoAggFieldRef.of(field), 'missing');
-  const inserting = marked ? not(missing(UPSERT_INSERTING_FIELD)) : missing(DOCUMENT_ID);
+  const { create } = input;
+  const { filter, inserting, removed } = insertSign(input.filter, input.storesMoreThanId);
   const updated = updatedValues(input.update);
   const fields = Object.fromEntries(
     [...new Set([...Object.keys(create), ...updated.keys()])].map((field) => {
@@ -361,10 +391,5 @@ export function upsertPipeline(input: {
       ];
     }),
   );
-  return marked
-    ? {
-        filter: MongoAndExpr.of([filter, MongoFieldFilter.eq(UPSERT_INSERTING_FIELD, null)]),
-        update: [new MongoAddFieldsStage({ ...fields, [UPSERT_INSERTING_FIELD]: REMOVE })],
-      }
-    : { filter, update: [new MongoAddFieldsStage(fields)] };
+  return { filter, update: [new MongoAddFieldsStage({ ...fields, ...removed })] };
 }

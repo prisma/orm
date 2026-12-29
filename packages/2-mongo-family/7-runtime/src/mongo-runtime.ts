@@ -16,7 +16,6 @@ import {
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
-import { recordDriverError } from '@internal/mongo-query-ast/driver-errors';
 import type {
   AnyMongoCommand,
   MongoCodecLookup,
@@ -328,7 +327,7 @@ class MongoRuntimeImpl
             codecCtx,
             run,
           );
-          yield* self.#decodedRows<Row>(run, exec, codecCtx, () => self.runDriver(exec));
+          yield* self.#decodedRows<Row>(run, exec, codecCtx);
         },
       );
     };
@@ -370,37 +369,19 @@ class MongoRuntimeImpl
         { middleware: self.middleware, plan, context: contextFields, parent: undefined },
         async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
           const exec = await self.prepareOperation(plan, codecCtx, run);
-          yield* self.#decodedRows<Row>(run, exec, codecCtx, () =>
-            exec.command.kind === 'findOneAndUpdate'
-              ? self.#recordingDriverErrors(exec, plan)
-              : self.runDriver(exec),
-          );
+          yield* self.#decodedRows<Row>(run, exec, codecCtx);
         },
       );
     };
     return new AsyncIterableResult(generator());
   }
 
-  /** The ORM's `upsert` sends its command again after a duplicate key, but only when the server refused that very command. */
-  async *#recordingDriverErrors(
-    exec: MongoExecutionPlan,
-    plan: MongoQueryPlan,
-  ): AsyncGenerator<Record<string, unknown>, void, unknown> {
-    try {
-      yield* this.runDriver(exec);
-    } catch (error) {
-      recordDriverError(error, plan);
-      throw error;
-    }
-  }
-
   async *#decodedRows<Row>(
     run: MongoStatementActivityRun,
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
-    runDriver: () => AsyncIterable<Record<string, unknown>>,
   ): AsyncGenerator<Row, void, unknown> {
-    const stream = run.runQuery(exec, runDriver);
+    const stream = run.runQuery(exec, () => this.runDriver(exec));
     for await (const rawRow of stream) {
       checkAborted(codecCtx, 'stream');
       if (exec.resultShape === undefined) {
