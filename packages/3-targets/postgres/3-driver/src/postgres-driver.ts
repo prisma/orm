@@ -396,80 +396,110 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     return false;
   }
 
-  private async *runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
+  private runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
+    return this.options.cursorDisabled
+      ? this.runBuffered<Row>(request, name)
+      : this.runThroughCursor<Row>(request, this.options.cursorBatchSize, name);
+  }
+
+  private async *runBuffered<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
+    const client = this.heldClient() ?? (await this.acquireClient());
+    let rows: ReadonlyArray<Record<string, unknown>>;
+    try {
+      rows = await this.executeBuffered(client, request.sql, request.params, name);
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
+    }
+    for (const row of rows) {
+      yield blindCast<Row, 'postgres query rows are dynamically shaped'>(row);
+    }
+  }
+
+  private async *runThroughCursor<Row>(
+    request: SqlExecuteRequest,
+    cursorBatchSize: number,
+    name?: string,
+  ): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
     const endings = transactionEndingsOn(this.heldClient());
     let cursorFailure: unknown;
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
-      if (!this.options.cursorDisabled) {
-        // A cursor occupies the connection for the stream's whole lifetime,
-        // so the lock spans it (BEGIN…COMMIT included); released in `finally`
-        // on completion, stream error, and consumer abandonment — and before
-        // the buffered fallback below, which takes its own per-statement lock.
-        const releaseLock = await acquireClientQueryLock(client);
-        let onEnd = () => {};
-        const ended = new Promise<void>((resolve) => {
-          onEnd = resolve;
-        });
-        client.on('end', onEnd);
-        let inTransaction: HalfReadQuery | undefined;
-        const stream = this.streamWithPortalProtection(
-          client,
-          request,
-          this.options.cursorBatchSize,
-          name,
-          (cursor) => {
-            const closeUnlessLost = () => Promise.race([closeCursor(cursor), ended]);
-            inTransaction = new HalfReadQuery(client, closeUnlessLost, releaseLock);
-            return inTransaction;
-          },
-        )[Symbol.asyncIterator]();
-        let streams = clientStreams.get(client);
-        if (streams === undefined) {
-          streams = new Set();
-          clientStreams.set(client, streams);
-        }
-        const registered = streams;
-        let closing: Promise<void> | undefined;
-        const close = () =>
-          (closing ??= (async () => {
-            try {
-              await Promise.race([stream.return?.(), ended]);
-            } finally {
-              inTransaction?.forget();
-              registered.delete(close);
-              client.removeListener?.('end', onEnd);
-              releaseLock();
-            }
-          })());
-        registered.add(close);
-        try {
-          assertClientUsable(client);
-          while (true) {
-            if (!inTransaction?.closedByEnd) assertClientUsable(client);
-            const next = await stream.next();
-            if (!inTransaction?.closedByEnd) assertClientUsable(client);
-            if (next.done) break;
-            yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
+      // A cursor occupies the connection for the stream's whole lifetime,
+      // so the lock spans it (BEGIN…COMMIT included); released in `finally`
+      // on completion, stream error, and consumer abandonment — and before
+      // the buffered fallback below, which takes its own per-statement lock.
+      const releaseLock = await acquireClientQueryLock(client);
+      let onEnd = () => {};
+      const ended = new Promise<void>((resolve) => {
+        onEnd = resolve;
+      });
+      client.on('end', onEnd);
+      let inTransaction: HalfReadQuery | undefined;
+      const stream = this.streamWithPortalProtection(
+        client,
+        request,
+        cursorBatchSize,
+        name,
+        (cursor) => {
+          const closeUnlessLost = () => Promise.race([closeCursor(cursor), ended]);
+          inTransaction = new HalfReadQuery(client, closeUnlessLost, releaseLock);
+          return inTransaction;
+        },
+      )[Symbol.asyncIterator]();
+      let streams = clientStreams.get(client);
+      if (streams === undefined) {
+        streams = new Set();
+        clientStreams.set(client, streams);
+      }
+      const registered = streams;
+      let closing: Promise<void> | undefined;
+      const close = () =>
+        (closing ??= (async () => {
+          try {
+            await Promise.race([stream.return?.(), ended]);
+          } finally {
+            inTransaction?.forget();
+            registered.delete(close);
+            client.removeListener?.('end', onEnd);
+            releaseLock();
           }
-          if (!inTransaction?.closedByEnd) firstFailureSinceLastSuccess.delete(client);
-          return;
-        } catch (cursorError) {
-          // Non-pg cursor-specific errors fall through to the buffered path;
-          // real pg errors and errors from a lost connection propagate.
-          if (
-            inTransaction?.closedByEnd ||
-            hasLostConnection(client) ||
-            !(cursorError instanceof Error) ||
-            isPostgresError(cursorError)
-          ) {
-            throw cursorError;
-          }
-          cursorFailure = cursorError;
-        } finally {
-          await close();
+        })());
+      registered.add(close);
+      // Once the end of the transaction has closed the query, the client belongs to others.
+      const assertUsableWhileOpen = () => {
+        if (!inTransaction?.closedByEnd) assertClientUsable(client);
+      };
+      const noteSuccessWhileOpen = () => {
+        if (!inTransaction?.closedByEnd) firstFailureSinceLastSuccess.delete(client);
+      };
+      try {
+        assertClientUsable(client);
+        while (true) {
+          assertUsableWhileOpen();
+          const next = await stream.next();
+          assertUsableWhileOpen();
+          if (next.done) break;
+          yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
         }
+        noteSuccessWhileOpen();
+        return;
+      } catch (cursorError) {
+        // Non-pg cursor-specific errors fall through to the buffered path;
+        // real pg errors and errors from a lost connection propagate.
+        if (
+          inTransaction?.closedByEnd ||
+          hasLostConnection(client) ||
+          !(cursorError instanceof Error) ||
+          isPostgresError(cursorError)
+        ) {
+          throw cursorError;
+        }
+        cursorFailure = cursorError;
+      } finally {
+        await close();
       }
 
       if (transactionEndingsOn(this.heldClient()) !== endings) {
