@@ -268,6 +268,11 @@ const cases = {
   'spaces: an ideographic space': withField('v\u3000String'),
   'stored: a field stored as __proto__': withField('v String @map("__proto__")'),
   'stored: a collection named __proto__': withField('@@map("__proto__")'),
+  'relation: self, without NoAction': withField(
+    'bId String? @db.ObjectId',
+    'b A? @relation("m", fields: [bId], references: [id])',
+    'as A[] @relation("m")',
+  ),
   'relation: two lists without keys': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'us U[]')}`,
 };
 async function validate(body, index) {

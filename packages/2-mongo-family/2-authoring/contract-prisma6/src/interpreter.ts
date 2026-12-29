@@ -1523,6 +1523,11 @@ interface RelationSides {
   readonly optional: boolean;
 }
 
+/** Prisma 6 refuses a self-relation, and any other cycle of relations, without `NoAction`. */
+function noActionNeeded(label: string): string {
+  return ` But Prisma 6 needs NoAction on a self-relation, and on one relation of any other cycle. There, keep it and mark ${label.charAt(0).toLowerCase()}${label.slice(1)} with @ignore instead: the contract then has no such relation, and the Prisma 6 client loses it on both sides.`;
+}
+
 /**
  * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onDelete` is `Restrict` on a required relation (a delete fails with P2014) and `SetNull` on an optional one, and `onUpdate` is `Cascade`.
  */
@@ -1604,7 +1609,7 @@ function readRelationArguments(
             'PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED',
             key === 'map'
               ? `${label}: @relation argument "map" is not supported; it names a foreign key constraint, and MongoDB has none. Remove "map"; the Prisma 6 app has no foreign key on MongoDB either, so nothing changes there.`
-              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".`,
+              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${arg.value === 'NoAction' ? noActionNeeded(label) : ''}`,
             sourceId,
             arg.span,
           ),
