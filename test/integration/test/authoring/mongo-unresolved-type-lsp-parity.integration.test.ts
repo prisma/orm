@@ -48,7 +48,7 @@ describe('the language server and the provider agree on Mongo unresolved-type wo
       (diagnostic) => diagnostic.code === 'PSL_UNRESOLVED_REFERENCE',
     )?.message;
     expect(providerMessage).toBe(
-      'Field "Post.value" has type "Money", which is not a scalar type, an enum, a composite type or a model. The Mongo scalar types are Int, BigInt, Float, Decimal, Boolean, Bytes, String, Json, DateTime, Date, Time, Duration, ObjectId, Bson and Vector.',
+      'Field "Post.value" has type "Money", which is not a scalar type, an enum, a composite type or a model. The Mongo scalar types are Int, BigInt, Float, Decimal, Boolean, Bytes, String, Json, DateTime, Date, Time, Duration, ObjectId, Uuid, Bson and Vector.',
     );
 
     const project = new ProjectArtifacts({
