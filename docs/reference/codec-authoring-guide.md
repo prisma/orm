@@ -485,7 +485,7 @@ The PSL name, TS helper, BSON storage types and application type of every Mongo 
 
 A stored value in another form is refused with `RUNTIME.DECODE_FAILED` when the contract is read. `mongo/bson@1` refuses Extended JSON that is not canonical, such as a bare number or `{ "$numberInt": "abc" }`, which the `bson` reader would read as 0. The Mongo runtime reads documents through `fromWire` and never calls `fromDataTypeValue`; what `fromDataTypeValue` converts is a value a schema holds, such as a PSL enum member's value under `@@type`.
 
-A Mongo codec is built with `mongoCodec({ typeId, dataType, toWire, fromWire, toDataTypeValue, fromDataTypeValue })`. `toDataTypeValue` returns a value of the data type, as on every codec, built with `dataType.valueFrom(json, params)`; when it is left out, the factory builds the value from the application value. Both value functions may be left out when the application type is exactly `JsonValue`; `toDataTypeValue` may be left out for a narrower JSON type such as `string`; a codec whose application type is not JSON writes both: Never encode a value to a document whose keys are MongoDB operators, such as `$each` or `$gt`: an update sends the encoded value as it is, so MongoDB would run it as an operator.
+A Mongo codec is built with `mongoCodec({ typeId, dataType, toWire, fromWire, toDataTypeValue, fromDataTypeValue })`. `toDataTypeValue` returns a value of the data type, as on every codec, built with `dataType.valueFrom(json, params)`; when it is left out, the factory builds the value from the application value. Both value functions may be left out when the application type is exactly `JsonValue`; `toDataTypeValue` may be left out for a narrower JSON type such as `string`; a codec whose application type is not JSON writes both:
 
 ```ts
 import type { DataTypeValue } from '@internal/framework-components/codec';
@@ -501,6 +501,8 @@ export const mongoStringCodec = mongoCodec({
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 ```
+
+Never encode a value to a document whose keys are MongoDB operators, such as `$each` or `$gt`: an update sends the encoded value as it is, so MongoDB would run it as an operator.
 
 `Json` (`mongo/json@1`) means a JSON value, no more. `toWire` accepts exactly a plain JSON value (plain objects, arrays without holes, strings, finite numbers, booleans, `null`) and refuses anything else at any depth with `RUNTIME.ENCODE_FAILED`, naming its path. `fromWire` accepts a stored value whose every part is a BSON `object`, `array`, `string`, `double`, `int`, `bool`, `null`, or a `long` in the safe-integer range (returned as a `number`), and refuses anything else (a `Date`, `ObjectId`, `Decimal128`, `Binary`, regex, timestamp, a larger `long`, a non-finite double) with `RUNTIME.DECODE_FAILED`, naming its BSON type and path. The validator admits the same BSON types at the field's top level.
 
