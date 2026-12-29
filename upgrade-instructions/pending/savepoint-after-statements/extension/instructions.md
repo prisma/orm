@@ -30,7 +30,7 @@ changes:
         - '\.connection\([\s\S]*\.transaction\([\s\S]*\.commit\('
   - id: query-still-read-at-release
     summary: |
-      With the option `stream` on MySQL and MariaDB, a query on a connection from `db.runtime().connection()` that is still being read when `release()` is called now fails with `DRIVER.NOT_CONNECTED`, after the rows that had arrived. Before, the reader could lose rows without an error. Await the query before `release()`.
+      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `release()` on a connection from `db.runtime().connection()` now closes a query on it whose rows are still being read. The reader gets the rows that had arrived, and then the error `DRIVER.NOT_CONNECTED`. Before, on PostgreSQL the reader got all its rows, and the next caller to get the connection from the pool waited for it, possibly forever. On MySQL and MariaDB the reader could lose rows without an error. Await the query before `release()`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
@@ -122,7 +122,7 @@ This matters most for a `SELECT` that calls a function which writes. When the tr
 
 ## `query-still-read-at-release`
 
-This concerns only clients created with `stream: true` (MySQL and MariaDB). In each file matched by `detection`, look for a query on a connection from `connection()` that is still being read when `release()` is called, and await it first:
+This concerns only clients created with `cursor` (PostgreSQL) or `stream: true` (MySQL and MariaDB). In each file matched by `detection`, look for a query on a connection from `connection()` that is still being read when `release()` is called, and await it first:
 
 ```ts
 // before
