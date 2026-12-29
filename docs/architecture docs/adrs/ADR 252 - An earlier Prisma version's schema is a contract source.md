@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "An earlier Prisma version's schema is a contract source"
-description: "Prisma 8 reads the schema of a project that still runs Prisma 7 directly, with `prisma7Schema(path)`, or `prisma6Schema(path)` for MongoDB. So `db sign` accepts the existing database unchanged. Each construct is described exactly or refused with an error, never approximated. The rules of Prisma 8 aren't loosened for it. This lasts only as long as the older version is supported."
+description: "Prisma 8 reads the schema of a project that still runs Prisma 7 directly, with `prisma7Schema(path)`, or `prisma6Schema(path)` for MongoDB. So `db sign` accepts the existing database unchanged. Each construct is described exactly or refused with an error, never approximated. Only what the database doesn't hold may be left out, with a warning where Prisma 8 then behaves differently. The rules of Prisma 8 aren't loosened for it. This lasts only as long as the older version is supported."
 x-belongs-to: "/design/subjects/data-contract.md"
 ---
 

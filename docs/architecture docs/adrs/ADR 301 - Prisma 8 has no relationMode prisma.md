@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Prisma 8 has no `relationMode = \"prisma\"`"
-description: "Prisma 8 never imitates foreign keys in the client, as Prisma 7 does with `relationMode = \"prisma\"`. Use foreign keys in the database instead."
+description: "Prisma 8 never imitates foreign keys in the client, as Prisma 7 does with `relationMode = \"prisma\"`. Use foreign keys in the database instead. A Prisma 7 schema with this setting can still be a contract source."
 x-belongs-to: "/design/subjects/data-contract.md"
 x-concerns:
   - "/design/subjects/declined-features.md"
