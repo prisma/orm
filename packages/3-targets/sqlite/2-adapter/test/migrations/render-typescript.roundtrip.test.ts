@@ -216,7 +216,7 @@ describe('TypeScriptRenderableSqliteMigration round-trip', () => {
       cwd: tmpDir,
     });
     expect(stderr).toBe('');
-    expect(stdout).toContain('Wrote ops.json + migration.json to ');
+    expect(stdout).toContain('Wrote ops.json + migration.json + ops.source.json to ');
 
     const opsJson = await readFile(join(tmpDir, 'ops.json'), 'utf-8');
     const ops = JSON.parse(opsJson);

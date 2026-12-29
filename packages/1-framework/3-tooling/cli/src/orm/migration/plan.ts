@@ -260,7 +260,7 @@ function planNextActions(
         label: `Replace each placeholder(...) call in ${stubFiles.join(' and ') || migrationTs} with your query`,
       },
       runCommandAction(
-        'Run it to self-emit ops.json and attest the package',
+        'Run it to self-emit ops.json and ops.source.json, and attest the package',
         selfEmitCommand(invocation, resolve(invocation.cwd, migrationTs)),
       ),
     ];

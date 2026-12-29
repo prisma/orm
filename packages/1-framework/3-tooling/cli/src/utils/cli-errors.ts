@@ -43,7 +43,16 @@ import {
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
 import type { StatementText } from '../control-api/statements/statement-text';
-import { chooseAction, editFileAction, runCommandAction } from './next-actions';
+import {
+  chooseAction,
+  editFileAction,
+  INSTALL_UP_TO_DATE_OPS,
+  isInstalledPackageFolder,
+  OPS_OUT_OF_DATE,
+  opsOutOfDateReason,
+  runCommandAction,
+  writeOpsAgainActions,
+} from './next-actions';
 import {
   adoptFirstAction,
   type CliInvocation,
@@ -1542,6 +1551,27 @@ export function errorMigrationHasUnfilledPlaceholders(
       meta: { directory },
     },
   );
+}
+
+/** `MIGRATION.OPS_OUT_OF_DATE` from `db migrate`: the `migration.ts` of a migration to apply changed since its `ops.json` was written from it. */
+export function errorOpsOutOfDate(
+  directory: string,
+  invocation: CliInvocation,
+): ActionableCliError {
+  const nextActions = isInstalledPackageFolder(directory)
+    ? [INSTALL_UP_TO_DATE_OPS]
+    : [
+        ...writeOpsAgainActions(directory, invocation),
+        runCommandAction('Commit the folder, then deploy again or run', dbMigrateRerun(invocation)),
+      ];
+  return new ActionableCliError('MIGRATION.OPS_OUT_OF_DATE', OPS_OUT_OF_DATE, {
+    why: opsOutOfDateReason(directory, invocation.cwd),
+    fix: nextActions
+      .map(({ label, command }) => (command === undefined ? label : `${label}: \`${command}\``))
+      .join('. '),
+    nextActions,
+    meta: { directory },
+  });
 }
 
 /** `MIGRATION.PATH_UNREACHABLE` with the caller's advice; {@link planThenApply} builds the app space's. */

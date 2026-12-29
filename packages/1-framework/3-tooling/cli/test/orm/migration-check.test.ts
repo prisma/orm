@@ -5,6 +5,7 @@ import type { MigrationPlanOperation } from '@internal/framework-components/cont
 import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { writeOpsSource } from '@internal/migration-tools/migration-writing';
 import { blindCast } from '@internal/utils/casts';
 import type { PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
@@ -251,6 +252,122 @@ describe('migration check', () => {
             'Or, if no database has applied this migration, delete its migration.json if there is one and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash',
           command: 'node "migrations/app/20250102T0000_broken/migration.ts"',
         },
+      ]);
+    });
+
+    it.each([
+      { form: 'the project', target: [], config: [] },
+      { form: 'the migration alone', target: ['20250101T0000_initial'], config: [] },
+      { form: 'the project with --config', target: [], config: ['--config', 'custom.config.ts'] },
+      {
+        form: 'the migration alone with --config',
+        target: ['20250101T0000_initial'],
+        config: ['--config', 'custom.config.ts'],
+      },
+    ])(
+      'reports a migration.ts edited after ops.json was written, checking $form',
+      async ({ target, config }) => {
+        const dir = await projectDir();
+        const packageDir = await seedMigration(join(dir, 'migrations'));
+        const manifest = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
+        await writeOpsSource(packageDir, {
+          migrationHash: manifest.migrationHash,
+          migrationTs: 'export default [a()];\n',
+        });
+        await writeFile(join(packageDir, 'migration.ts'), 'export default [a(), b()];\n');
+
+        const run = await harness(ormConfig()).run(
+          ['migration', 'check', ...target, ...config, '--json'],
+          { cwd: dir },
+        );
+
+        const migration = 'migrations/app/20250101T0000_initial';
+        expect(run.exitCode).toBe(4);
+        expect(diagnosticsOf(run)).toEqual([
+          {
+            code: 'MIGRATION.CHECK_OPS_OUT_OF_DATE',
+            severity: 'error',
+            summary: `${migration}/migration.ts failed the check`,
+            why: `migration.ts has changed since ops.json was written from it. db migrate runs ${migration}/ops.json, so a change to the operations in migration.ts would not run.`,
+            where: { path: `${migration}/migration.ts` },
+            meta: { spaceId: 'app' },
+            nextActions: [
+              { kind: 'user-choice', label: expect.stringMatching(/^If a deployed database/) },
+              {
+                kind: 'run-command',
+                label: 'Otherwise write ops.json again',
+                command: [`node ${migration}/migration.ts`, ...config].join(' '),
+              },
+            ],
+          },
+        ]);
+      },
+    );
+
+    it.each([
+      { form: 'the project', target: [] },
+      { form: 'the migration alone', target: ['20250101T0000_initial'] },
+    ])('reports a damaged ops.source.json, checking $form', async ({ target }) => {
+      const dir = await projectDir();
+      const packageDir = await seedMigration(join(dir, 'migrations'));
+      await writeFile(join(packageDir, 'migration.ts'), 'export default [a()];\n');
+      await writeFile(join(packageDir, 'ops.source.json'), '<<<<<<< HEAD\n');
+
+      const run = await harness(ormConfig()).run(
+        ['migration', 'check', ...target, '--config', 'custom.config.ts', '--json'],
+        { cwd: dir },
+      );
+
+      const migration = 'migrations/app/20250101T0000_initial';
+      expect(run.exitCode).toBe(4);
+      expect(diagnosticsOf(run)).toEqual([
+        {
+          code: 'MIGRATION.CHECK_OPS_SOURCE_UNREADABLE',
+          severity: 'error',
+          summary: `${migration}/ops.source.json failed the check`,
+          why: 'ops.source.json cannot be read, so Prisma cannot tell whether migration.ts changed since ops.json was written from it.',
+          where: { path: `${migration}/ops.source.json` },
+          meta: { spaceId: 'app' },
+          nextActions: [
+            { kind: 'user-choice', label: 'Restore ops.source.json from version control' },
+            {
+              kind: 'user-choice',
+              label:
+                'If it cannot be restored and a deployed database already has this migration, stop: migration.ts may hold a change that database would never get. The prisma-8 skill\'s section "ops.json is out of date" says how to decide',
+            },
+            {
+              kind: 'run-command',
+              label: 'Otherwise write it again',
+              command: `node ${migration}/migration.ts --config custom.config.ts`,
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('says nothing about a damaged ops.source.json inside an installed package', async () => {
+      const dir = await projectDir();
+      const migrations = 'node_modules/@acme/orders/migrations';
+      const packageDir = await seedMigration(join(dir, migrations));
+      await writeFile(join(packageDir, 'migration.ts'), 'export default [a()];\n');
+      const check = () =>
+        harness(ormConfig({ migrations: { dir: migrations } })).run(
+          ['migration', 'check', '--json'],
+          { cwd: dir },
+        );
+
+      await writeFile(join(packageDir, 'ops.source.json'), '<<<<<<< HEAD\n');
+      const damaged = await check();
+      expect(diagnosticsOf(damaged)).toEqual([]);
+      expect(damaged.exitCode).toBe(0);
+
+      const manifest = JSON.parse(await readFile(join(packageDir, 'migration.json'), 'utf-8'));
+      await writeOpsSource(packageDir, {
+        migrationHash: manifest.migrationHash,
+        migrationTs: 'export default [];\n',
+      });
+      expect(diagnosticsOf(await check()).map(({ code }) => code)).toEqual([
+        'MIGRATION.CHECK_OPS_OUT_OF_DATE',
       ]);
     });
 

@@ -75,7 +75,7 @@ Each internal "package" under `packages/` follows the **contract-space package l
    pnpm exec prisma migration plan --name <slug>
    ```
 
-   Then hand-edit the generated `migrations/<dir>/migration.ts`'s `operations` getter so each op carries the package's stable `<pkg>:<change>-vN` `invariantId` (invariant IDs cannot be renamed once published). Re-emit `ops.json` + `migration.json`:
+   Then hand-edit the generated `migrations/<dir>/migration.ts`'s `operations` getter so each op carries the package's stable `<pkg>:<change>-vN` `invariantId` (invariant IDs cannot be renamed once published). Re-emit `ops.json`, `migration.json` and `ops.source.json`:
 
    ```sh
    node migrations/<dir>/migration.ts

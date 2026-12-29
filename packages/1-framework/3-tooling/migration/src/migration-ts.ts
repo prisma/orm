@@ -10,8 +10,7 @@
 import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'pathe';
 import { format } from 'prettier';
-
-const MIGRATION_TS_FILE = 'migration.ts';
+import { MIGRATION_TS_FILE } from './io';
 
 /**
  * Writes a pre-rendered `migration.ts` source string to the given package
@@ -27,8 +26,10 @@ const MIGRATION_TS_FILE = 'migration.ts';
  * can produce structurally-correct but loosely-indented source and rely on
  * a single canonical format on disk. Matches what `@internal/emitter`
  * already does for generated `contract.d.ts`.
+ *
+ * Returns the text it wrote.
  */
-export async function writeMigrationTs(packageDir: string, content: string): Promise<void> {
+export async function writeMigrationTs(packageDir: string, content: string): Promise<string> {
   const formatted = await formatMigrationTs(content);
   const isExecutable = formatted.startsWith('#!');
   await writeFile(
@@ -36,6 +37,7 @@ export async function writeMigrationTs(packageDir: string, content: string): Pro
     formatted,
     isExecutable ? { mode: 0o755 } : undefined,
   );
+  return formatted;
 }
 
 /** `source` as `writeMigrationTs` writes it: formatted by prettier. */

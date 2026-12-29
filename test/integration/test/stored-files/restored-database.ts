@@ -10,6 +10,8 @@ export interface Sample {
   readonly holds: {
     readonly contracts: number;
     readonly migrations: number;
+    /** The `ops.source.json` files. 8.0.1 wrote none. */
+    readonly opsSources?: number;
     readonly refs: number;
   };
 }

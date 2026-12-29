@@ -62,6 +62,7 @@ Every application that consumes Prisma 8 uses the same shape:
         └── <timestamp>_<slug>/
             ├── migration.json
             ├── ops.json
+            ├── ops.source.json       ← generated, commit it
             └── migration.ts
 ```
 

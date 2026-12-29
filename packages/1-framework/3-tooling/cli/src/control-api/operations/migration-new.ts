@@ -16,7 +16,7 @@ import { computeMigrationHash } from '@internal/migration-tools/hash';
 import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
-import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
+import { writeMigrationTs, writeOpsSource } from '@internal/migration-tools/migration-writing';
 import {
   EMPTY_CONTRACT_REF,
   isReservedContractRef,
@@ -299,7 +299,11 @@ export async function executeMigrationNewCommand(
       },
       APP_SPACE_ID,
     );
-    await writeMigrationTs(packageDir, emptyPlan.renderTypeScript(migrationModule.value));
+    const migrationTs = await writeMigrationTs(
+      packageDir,
+      emptyPlan.renderTypeScript(migrationModule.value),
+    );
+    await writeOpsSource(packageDir, { migrationHash: metadata.migrationHash, migrationTs });
 
     return ok({
       ok: true as const,

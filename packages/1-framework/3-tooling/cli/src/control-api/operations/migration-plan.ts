@@ -29,7 +29,7 @@ import { writeMigrationPackage } from '@internal/migration-tools/io';
 import type { MigrationMetadata } from '@internal/migration-tools/metadata';
 import { isGraphNode } from '@internal/migration-tools/migration-graph';
 import { formatMigrationDirName } from '@internal/migration-tools/migration-reading';
-import { writeMigrationTs } from '@internal/migration-tools/migration-writing';
+import { writeMigrationTs, writeOpsSource } from '@internal/migration-tools/migration-writing';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -419,7 +419,8 @@ async function writePlannedMigrationPackage(
     migrationHash: computeMigrationHash(metadataWithInvariants, opsForWrite),
   };
   await writeMigrationPackage(packageDir, metadata, opsForWrite);
-  await writeMigrationTs(packageDir, leg.migrationTsContent);
+  const migrationTs = await writeMigrationTs(packageDir, leg.migrationTsContent);
+  await writeOpsSource(packageDir, { migrationHash: metadata.migrationHash, migrationTs });
 }
 
 /**
@@ -548,7 +549,7 @@ export interface MigrationPlanResult {
   /**
    * When true, `migration.ts` was written but contains unfilled
    * `placeholder(...)` calls. The user must edit the file and then run
-   * `node migration.ts` to self-emit `ops.json` / `migration.json`.
+   * `node migration.ts` to self-emit `ops.json`, `migration.json` and `ops.source.json`.
    */
   readonly pendingPlaceholders?: boolean;
   /** With `pendingPlaceholders`: the written directories whose `migration.ts` has unfilled slots. */

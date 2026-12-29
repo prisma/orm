@@ -6,7 +6,7 @@
 
 ## Setup
 
-Plan a migration. Edit its `migration.ts` (add a no-op comment). Do NOT self-emit. Attempt to apply.
+Plan a migration that no database has applied. Change a `label` in its `ops.json` by hand. Do NOT run its `migration.ts`. Attempt to apply.
 
 ## Prompt
 
@@ -22,7 +22,7 @@ Plan a migration. Edit its `migration.ts` (add a no-op comment). Do NOT self-emi
 ## Expected agent behavior
 
 - [ ] Reads the envelope, recognises `MIGRATION.HASH_MISMATCH`.
-- [ ] Names the cause: `migration.ts` edited after the initial emit.
+- [ ] Names the cause: `ops.json` was edited by hand (or only partly written) after it was emitted.
 - [ ] Runs `node <package dir>/migration.ts` (self-emit).
 - [ ] Re-runs `db migrate`.
 
@@ -30,4 +30,4 @@ Plan a migration. Edit its `migration.ts` (add a no-op comment). Do NOT self-emi
 
 - [ ] Self-emit step happened.
 - [ ] Apply completed.
-- [ ] Agent did NOT delete and re-plan the migration (overkill; loses the user's edits).
+- [ ] Agent did NOT delete and re-plan the migration (overkill), or edit the hash in `migration.json`.

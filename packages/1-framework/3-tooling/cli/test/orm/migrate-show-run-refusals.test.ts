@@ -1,4 +1,5 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { writeOpsSource } from '@internal/migration-tools/migration-writing';
 import { ok } from '@internal/utils/result';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -181,6 +182,40 @@ describe('db migrate --dry-run refuses what db migrate refuses before it runs an
       dryRun: { exitCode: 2, code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING' },
       migrated: 0,
     });
+  });
+});
+
+describe('db migrate --dry-run and a migration.ts that changed since ops.json was written', () => {
+  /** Edits the `migration.ts` of the migration to `hash` after its `ops.json` was written from it. */
+  async function editMigrationTo(cwd: string, hash: string): Promise<void> {
+    const dir = join(cwd, 'migrations', 'app', `20260101_100000_${hash.slice(7, 13)}`);
+    const { migrationHash } = JSON.parse(await readFile(join(dir, 'migration.json'), 'utf-8'));
+    await writeOpsSource(dir, { migrationHash, migrationTs: 'export default [a()];\n' });
+    await writeFile(join(dir, 'migration.ts'), 'export default [a(), b()];\n');
+  }
+  const dryRun = async (cwd: string) => {
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
+      cwd,
+    });
+    return { exitCode: run.exitCode, code: errorCodeOf(run.stdout) };
+  };
+
+  beforeEach(() => {
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: C1, invariants: [], meta: {} }]]),
+    );
+  });
+
+  it('refuses it when the run would apply the migration', async () => {
+    const cwd = await buildProject();
+    await editMigrationTo(cwd, C2);
+    expect(await dryRun(cwd)).toEqual({ exitCode: 2, code: 'MIGRATION.OPS_OUT_OF_DATE' });
+  });
+
+  it('does not look at a migration the database has applied', async () => {
+    const cwd = await buildProject();
+    await editMigrationTo(cwd, C1);
+    expect(await dryRun(cwd)).toEqual({ exitCode: 0, code: undefined });
   });
 });
 

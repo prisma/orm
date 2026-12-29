@@ -20,7 +20,10 @@ import {
 import { MigrationToolsError } from '@internal/migration-tools/errors';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration-reading';
-import { verifyMigrationHash } from '@internal/migration-tools/migration-reading';
+import {
+  compareWithOpsSource,
+  verifyMigrationHash,
+} from '@internal/migration-tools/migration-reading';
 import {
   looksLikePath,
   parseMigrationRef,
@@ -60,10 +63,16 @@ import {
 import {
   chooseAction,
   DATABASE_REF,
+  INSTALL_UP_TO_DATE_OPS,
+  isInstalledPackageFolder,
   migrationPackageRepairActions,
+  OPS_OUT_OF_DATE,
+  opsOutOfDateReason,
+  opsSourceRepairActions,
   REF_MOVE_EFFECT,
   runCommandAction,
   snapshotRepairActions,
+  writeOpsAgainActions,
 } from '../../utils/next-actions';
 import { readFailureReportedAsItself, reasonOf } from './caught-errors';
 import { mapContractAtError } from './contract-at-errors';
@@ -97,6 +106,34 @@ function checkFileExists(
     };
   }
   return null;
+}
+
+/** The finding for a migration whose `migration.ts` changed since its `ops.json` was written from it, or whose `ops.source.json` is too damaged to tell. */
+async function checkOpsUpToDate(
+  space: CheckSpace,
+  { dirPath, metadata }: OnDiskMigrationPackage,
+): Promise<CheckFailure | null> {
+  const comparison = await compareWithOpsSource(dirPath, metadata.migrationHash);
+  if (comparison === 'unchanged') return null;
+  const installed = isInstalledPackageFolder(dirPath);
+  const invocation = { cwd: space.cwd, configPath: space.configPath, dbGiven: false };
+  if (comparison === 'unreadable') {
+    if (installed) return null;
+    return {
+      space: space.spaceId,
+      code: 'MIGRATION.CHECK_OPS_SOURCE_UNREADABLE',
+      where: migrationFileRelative(space.cwd, dirPath, 'ops.source.json'),
+      why: 'ops.source.json cannot be read, so Prisma cannot tell whether migration.ts changed since ops.json was written from it.',
+      nextActions: opsSourceRepairActions(dirPath, invocation),
+    };
+  }
+  return {
+    space: space.spaceId,
+    code: 'MIGRATION.CHECK_OPS_OUT_OF_DATE',
+    where: migrationFileRelative(space.cwd, dirPath, 'migration.ts'),
+    why: `${OPS_OUT_OF_DATE}. ${opsOutOfDateReason(dirPath, space.cwd)}`,
+    nextActions: installed ? [INSTALL_UP_TO_DATE_OPS] : writeOpsAgainActions(dirPath, invocation),
+  };
 }
 
 /**
@@ -239,6 +276,8 @@ export interface CheckSpace {
   readonly projectMigrationsDir: string;
   /** Directory the command was invoked from; every `where` path is relative to it. */
   readonly cwd: string;
+  /** The `--config` the command was given, which the commands a finding prints repeat. */
+  readonly configPath?: string;
   /**
    * Content check for snapshot-store entries; when present,
    * `checkSnapshotConsistency` recomputes each snapshot's storage hash and
@@ -264,6 +303,8 @@ export interface EnumerateCheckSpacesInputs {
   readonly projectMigrationsDir: string;
   /** Directory the command was invoked from; every `where` path is relative to it. */
   readonly cwd: string;
+  /** The `--config` the command was given, which the commands a finding prints repeat. */
+  readonly configPath?: string;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /** The family's contract reader, for the snapshots the check reads strictly. */
   readonly deserializeContract: (contractJson: unknown) => unknown;
@@ -306,6 +347,7 @@ export async function enumerateCheckSpaces(
       refsDir: spaceRefsDirectory(migrationsDir),
       projectMigrationsDir,
       cwd,
+      ...ifDefined('configPath', inputs.configPath),
       ...ifDefined('verifySnapshotContent', verifySnapshotContent),
       deserializeContract,
       headHash: space.headRef?.hash,
@@ -406,11 +448,12 @@ async function checkSpace(space: CheckSpace): Promise<readonly CheckFailure[]> {
   const snapshotFailures = await Promise.all(
     space.packages.map((pkg) => checkSnapshotConsistency(space, pkg, space.projectMigrationsDir)),
   );
+  const opsFailures = await Promise.all(space.packages.map((pkg) => checkOpsUpToDate(space, pkg)));
   const missingFiles = checkManifestFilesPresent(space);
   const graphReadInFull = space.unreadableMigrations.length === 0 && missingFiles.length === 0;
   return [
     ...missingFiles,
-    ...snapshotFailures.filter((f): f is CheckFailure => f !== null),
+    ...[...opsFailures, ...snapshotFailures].filter((f): f is CheckFailure => f !== null),
     ...(graphReadInFull ? [...checkReachability(space), ...checkDanglingRefs(space)] : []),
   ];
 }
@@ -429,7 +472,7 @@ export interface RunMigrationCheckInputs {
 /**
  * Policy core of the holistic `migration check`: validates `--space`,
  * narrows the pre-enumerated spaces, and runs the per-space explicit graph
- * checks (file-existence, snapshot consistency, reachability, dangling
+ * checks (file-existence, `ops.json` up to date with `migration.ts`, snapshot consistency, reachability, dangling
  * refs), aggregating every failure into one {@link MigrationCheckResult}.
  *
  * `--space` validation mirrors `migration list`: an invalid id →
@@ -750,6 +793,9 @@ export async function checkSingleTarget(
       }),
     });
   }
+
+  const opsFailure = await checkOpsUpToDate(matchedSpace, matchedPkg);
+  if (opsFailure) failures.push(opsFailure);
 
   const snapshotFailure = await checkSnapshotConsistency(
     matchedSpace,

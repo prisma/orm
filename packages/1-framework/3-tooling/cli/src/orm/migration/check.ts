@@ -100,7 +100,8 @@ export const migrationCheckCommand = defineOrmCommand({
     summary: 'Verify artifact and graph integrity',
     description:
       'Validates that on-disk migration packages are internally consistent\n' +
-      '(hashes match, manifests are complete) and that the graph is well-formed\n' +
+      '(hashes match, manifests are complete, ops.json is up to date with\n' +
+      'migration.ts) and that the graph is well-formed\n' +
       '(edges connect, refs point at valid nodes). The whole-graph check spans\n' +
       'every contract space by default; pass --space <id> to narrow to one. A\n' +
       'migration reference checks a single package, resolved across all contract\n' +
@@ -150,6 +151,7 @@ export const migrationCheckCommand = defineOrmCommand({
       aggregate: loaded.value.aggregate,
       projectMigrationsDir: migrationsDir,
       cwd: ctx.cwd,
+      ...ifDefined('configPath', ctx.configPath),
       ...ifDefined('verifySnapshotContent', verifySnapshotContent),
       deserializeContract: loaded.value.deserializeContract,
     });
