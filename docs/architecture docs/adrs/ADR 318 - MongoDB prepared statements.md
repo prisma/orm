@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "MongoDB prepared statements"
+description: "`db.prepare` on MongoDB takes codec ids by parameter name and a callback. The plan is built once, and each run fills in the values. A placeholder can stand for a value, `limit` or `skip`, but not in raw commands or ORM writes. ORM reads are prepared with `.prepared.all()`, `.first()` or `.firstOrThrow()`. A handle runs only against the runtime, not the client. Nothing is prepared on the server."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 318 — MongoDB prepared statements
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Builds on:** [ADR 210 — Prepared Statements: Author Surface and Driver SPI](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md), [ADR 271 — The runtime middleware observes a tree of activities](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)

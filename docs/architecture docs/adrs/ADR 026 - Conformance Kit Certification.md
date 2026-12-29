@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Conformance Kit & Certification Levels"
+description: "An official test kit is meant to prove that a community adapter for a database works, with three levels. L0 runs plans, L1 also supports migrations, and L2 adds advanced features. Every required test of a level has to pass, and an adapter publishes its result in a manifest."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 026 — Conformance Kit & Certification Levels
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 

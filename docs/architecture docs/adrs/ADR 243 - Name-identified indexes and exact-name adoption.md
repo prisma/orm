@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Name-identified indexes and exact-name adoption"
+description: "Every SQL index is identified by its name: a prefix, written or derived, and a hash of its content. So indexes on expressions and partial indexes can be declared and checked. With `map:`, an index keeps exactly the name that it has, and is compared by content. `contract infer` writes this, to adopt a database without changes. Primary keys, foreign keys and unique constraints are outside the rule."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 243 — Name-identified indexes and exact-name adoption
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**
 

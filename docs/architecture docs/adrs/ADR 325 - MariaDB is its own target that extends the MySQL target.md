@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "MariaDB is its own target that extends the MySQL target"
+description: "MariaDB is a target with the ID `mariadb` and its own packages, and not a mode of MySQL. So a contract for one is refused by the other. Its packages are built from MySQL's and copy no code: they pass what differs to MySQL's factories, or override single methods. It uses MySQL's data types and codecs. The same ORM tests run against both."
+x-belongs-to: "/design/subjects/databases/mysql-and-mariadb.md"
+---
+
 # ADR 325 — MariaDB is its own target that extends the MySQL target
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [MySQL and MariaDB](../../design/subjects/databases/mysql-and-mariadb.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18

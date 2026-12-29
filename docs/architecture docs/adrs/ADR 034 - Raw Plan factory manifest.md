@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Raw Plan factory manifest"
+description: "A tool that generates functions for queries, such as TypedSQL (ADR 019), may write a JSON file beside them, which says for each function where its SQL stands, which contract it needs, and which parameters and results it has. Only tools read it, never the runtime."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 034 — Raw Plan factory manifest
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

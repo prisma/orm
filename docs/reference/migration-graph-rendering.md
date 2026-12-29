@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "`migration graph` — condensed annotated-tree rendering"
+description: "How does the code draw the migration graph in the terminal? Its rows and lanes, the characters in Unicode and ASCII, the legend, and which module does what. Describes the renderer before ADR 229, so the characters and modules are partly outdated."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # `migration graph` — condensed annotated-tree rendering
+
+> **This page isn't binding.** It belongs to [Drawing the migration graph](../design/subjects/migrations/drawing-the-graph.md), where you find what has been decided. <!-- recall -->
 
 This document is the rendering contract for the human-readable `migration graph`
 output: how it draws the offline migration graph as a condensed annotated tree, the
