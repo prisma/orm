@@ -7,6 +7,7 @@ import type {
   GeneratorFunctionRegistry,
   GeneratorFunctionResolution,
 } from '@internal/framework-components/components';
+import { DOCUMENT_ID } from '@internal/mongo-contract';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -170,6 +171,10 @@ export function buildExecutionDefaults(input: {
         continue;
       }
       const storedName = storedNameOf(field);
+      if (storedName === DOCUMENT_ID && phases.onUpdate !== undefined) {
+        refusals.push({ kind: 'documentIdGeneratedOnUpdate', key });
+        continue;
+      }
       const refKey = JSON.stringify([entry, storedName]);
       const phasesKey = canonicalStringify(phases);
       const existing = byRef.get(refKey);

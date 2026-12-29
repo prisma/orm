@@ -21,7 +21,6 @@
     "@internal/mongo-wire": "workspace:8.0.1"
   },
   "devDependencies": {
-    "mongodb": "catalog:",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
     "tsdown": "catalog:",
@@ -29,13 +28,9 @@
     "vitest": "catalog:"
   },
   "peerDependencies": {
-    "mongodb": "^7.0.0",
     "typescript": ">=5.9"
   },
   "peerDependenciesMeta": {
-    "mongodb": {
-      "optional": true
-    },
     "typescript": {
       "optional": true
     }

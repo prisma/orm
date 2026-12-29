@@ -1119,7 +1119,7 @@ Update your database schema to match the currently emitted contract.
 - In `--dry-run` mode for SQL targets, prints a DDL preview derived from planned operations
 - Before an apply, asks what each operation that would lose data means and whether each that would change access may run (see **Questions before an apply** below)
 - Reports each warning the planner raises as a `warn` diagnostic under its own code, the `kind` the target wrote, such as `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, with its data in `meta`, as `migration plan` does, on a successful run and on a failed one. `db init` does the same
-- Says when the runner skipped operations whose postcheck already held: `Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing to do, since their postchecks already held`. `db init` does the same
+- Says when the runner skipped operations that had nothing left to do: `Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing left to do`. `db init` does the same
 
 **Command:**
 ```bash

@@ -1,15 +1,10 @@
 import type {
   CollModOptions,
-  CreateCollectionOptions as CreateCollectionCommandOptions,
+  CreateCollectionOptions,
   CreateIndexOptions,
   MongoIndexKeyDirection,
 } from '@internal/mongo-query-ast/control';
-import type { Document, RawPipeline } from '@internal/mongo-value';
-import type {
-  CollationOptions,
-  CreateCollectionOptions,
-  CreateIndexesOptions,
-} from '@internal/mongo-value/mongodb-types';
+import type { Document, MongoCollation, RawPipeline } from '@internal/mongo-value';
 
 abstract class MongoWireCommand {
   abstract readonly kind: string;
@@ -104,12 +99,12 @@ export class DeleteManyWireCommand extends MongoWireCommand {
   readonly kind = 'deleteMany' as const;
   readonly filter: Document;
   /** Present only when given, so every other delete keeps its fields and content hash. */
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
 
   constructor(
     collection: string,
     filter: Document,
-    options?: { readonly collation?: CollationOptions },
+    options?: { readonly collation?: MongoCollation },
   ) {
     super(collection);
     this.filter = filter;
@@ -167,14 +162,14 @@ export class AggregateWireCommand extends MongoWireCommand {
   /** Present only when `true`, so every other aggregate keeps its fields and content hash. */
   declare readonly bypassDocumentValidation?: true;
   /** Present only when given, as `bypassDocumentValidation` is. */
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
 
   constructor(
     collection: string,
     pipeline: RawPipeline,
     options?: {
       readonly bypassDocumentValidation?: boolean;
-      readonly collation?: CollationOptions;
+      readonly collation?: MongoCollation;
     },
   ) {
     super(collection);
@@ -185,10 +180,7 @@ export class AggregateWireCommand extends MongoWireCommand {
   }
 }
 
-export class CreateCollectionWireCommand
-  extends MongoWireCommand
-  implements CreateCollectionOptions
-{
+export class CreateCollectionWireCommand extends MongoWireCommand {
   readonly kind = 'createCollection' as const;
   declare readonly validator?: Record<string, unknown>;
   declare readonly validationLevel?: 'strict' | 'moderate';
@@ -201,7 +193,7 @@ export class CreateCollectionWireCommand
     metaField?: string;
     granularity?: 'seconds' | 'minutes' | 'hours';
   };
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
   declare readonly changeStreamPreAndPostImages?: { enabled: boolean };
   declare readonly clusteredIndex?: {
     key: Record<string, number>;
@@ -209,7 +201,7 @@ export class CreateCollectionWireCommand
     name?: string;
   };
 
-  constructor(collection: string, options: CreateCollectionCommandOptions) {
+  constructor(collection: string, options: CreateCollectionOptions) {
     super(collection);
     if (options.validator !== undefined) this.validator = options.validator;
     if (options.validationLevel !== undefined) this.validationLevel = options.validationLevel;
@@ -226,7 +218,7 @@ export class CreateCollectionWireCommand
   }
 }
 
-export class CreateIndexWireCommand extends MongoWireCommand implements CreateIndexesOptions {
+export class CreateIndexWireCommand extends MongoWireCommand {
   readonly kind = 'createIndex' as const;
   readonly key: Record<string, MongoIndexKeyDirection>;
   declare readonly unique?: boolean;
@@ -235,7 +227,7 @@ export class CreateIndexWireCommand extends MongoWireCommand implements CreateIn
   declare readonly partialFilterExpression?: Record<string, unknown>;
   declare readonly name?: string;
   declare readonly wildcardProjection?: Record<string, 0 | 1>;
-  declare readonly collation?: CollationOptions;
+  declare readonly collation?: MongoCollation;
   declare readonly weights?: Record<string, number>;
   declare readonly default_language?: string;
   declare readonly language_override?: string;
