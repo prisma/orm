@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `relationLoadStrategy`"
+description: "Users can't choose how related rows are loaded. The database does whatever it can: an include is one statement where the database runs that correctly, and otherwise one query per relation, with paging and aggregates still in SQL. Use `.include(...)`, and middleware to see which statements ran."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 296 — Prisma 8 has no `relationLoadStrategy`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

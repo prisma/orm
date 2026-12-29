@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "PSL extension namespacing & syntax"
+description: "An extension adds to the Prisma schema language under a namespace of its own, as in `pgvector.Vector(...)`. It is composed in `prisma.config.ts` and never activated in the schema, and emitting runs none of its code. The contract lists it with its version under `extensions`, which no hash covers. The attributes in its examples, such as `@vector.column`, no longer hold."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 104 — PSL extension namespacing & syntax
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 Historical note: the current SQL PSL provider exposes extension-owned storage types via constructor expressions such as `pgvector.Vector(...)`. The attribute-based examples below describe the generic namespaced extension syntax direction captured in this ADR.
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The client logs to the console when given no log"
+description: "A client without a `log` option writes errors, warnings and infos to the matching console method, unchanged, and drops debug events, because they come with every statement. For silence, pass a logger whose methods do nothing. A logger that throws never makes a call or the creation of a client fail. Which levels print, and where, stays the same throughout 8.x."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 340 — The client logs to the console when given no log
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-28

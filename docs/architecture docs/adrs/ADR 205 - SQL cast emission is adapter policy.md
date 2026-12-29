@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Postgres cast emission is adapter policy, codec metadata stays descriptive"
+description: "The adapter decides which parameters get a cast in the SQL, such as `$1::vector`, and a codec needs no setting for it. The PostgreSQL adapter lists the types that the database infers reliably, and casts all others, lists and enums included, to the plain name of their data type, without a length or precision. If a query uses a codec that isn't registered, it fails before it is sent."
+x-belongs-to: "/design/subjects/databases.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 205 — Postgres cast emission is adapter policy, codec metadata stays descriptive
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 > **Retrospective note.** This ADR's examples use the `defineCodec({...})` factory. That factory was retired in favor of class-based descriptors (`CodecDescriptorImpl`) and codecs (`CodecImpl`) as described in [ADR 208](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md). The decision this ADR records — that the SQL renderer reads `meta.db.sql.<adapter>.nativeType` as descriptive metadata and the adapter applies cast policy — is unchanged. `meta` is declared on the descriptor class today (`readonly meta = { db: { sql: { postgres: { nativeType: 'vector' } } } } as const;`). See [ADR 208](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) and the [Codec authoring guide](../../reference/codec-authoring-guide.md).
 

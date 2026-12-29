@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Atlas"
+description: "How does Atlas manage database schemas? Its concepts, terms and commands: desired and current state, declarative and versioned migrations, the dev database, the integrity file `atlas.sum`, and what this makes easy or hard."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # Atlas
+
+> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 > Atlas is a language-agnostic CLI and project model for database schema management that supports both declarative (state-based) planning/apply and versioned (change-based) migration directories, unified around URLs as load carriers for targets, sources, and migration artifacts.
 
@@ -157,5 +166,5 @@ Atlas’s own docs call out additional operational pressures—MySQL implicit co
 
 ## See also
 
-- [`../../10-domains/migration/`](../../10-domains/migration/) — the Prisma 8 migration domain model, which builds on the conventions surveyed here.
+- [`../../10-domains/migration/`](../../../design/10-domains/migration/) — the Prisma 8 migration domain model, which builds on the conventions surveyed here.
 - [`./README.md`](./README.md) — index of migration-system inspirations with one-line takeaways per system.

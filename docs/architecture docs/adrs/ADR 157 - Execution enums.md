@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Execution enums"
+description: "An enum is a set of allowed values together with how it is enforced, and the contract states both: a check derived from its members, a native enum type, or a native `enum` column on MySQL and MariaDB. The domain part has the names and values, the storage part the *value set* that columns refer to. Queries on SQL don't check values themselves. `db.enums` gives the members."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 157 — Execution enums
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted
 

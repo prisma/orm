@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Single-Path Async Codec Runtime"
+description: "Every codec's methods for reading and writing a value return a promise, so that a codec can wait, for example for a key. The interface has no mark for codecs that wait. Methods used to build a contract are synchronous, and so is creating a client. SQL codecs that never wait are now called without a promise (ADR 362). Nothing limits how many calls run at once."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 204 — Single-Path Async Codec Runtime
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Update — a SQL codec that never waits is used without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds the synchronous path this ADR left room for. The public `Codec` interface is as described here: both query-time methods return promises, and any caller may await them. In the SQL family, a value whose codec extends `SyncCodecImpl` is converted by a synchronous method instead of being awaited. Where this ADR says that the runtime always awaits, that holds for MongoDB, and in SQL for every other codec, for a subclass that overrides the asynchronous method, and for lists.
 

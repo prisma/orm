@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "MongoDB migration operation model: data-driven commands and checks"
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 188 — MongoDB migration operation model: data-driven commands and checks
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Update — 2026-10:** document rewrites the planner writes for `--rename` and `--delete` statements are classed by their effect, not as `data`. See § DML operations and unified check shape.
 
