@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**19 pull requests to approve, and 4 other things.** Updated 2026-12-29 16:20 UTC.
+**19 pull requests to approve, and 4 other things.** Updated 2026-12-29 16:30 UTC.
 
 ## Pull requests to approve
 
@@ -55,7 +55,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Waits for your answer about nested transactions, see above, and for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
-| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
+| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | First in priority, as you asked. Its author makes it ready for CodeRabbit and Steward |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | In work |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | In work |
 | [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | In work |
