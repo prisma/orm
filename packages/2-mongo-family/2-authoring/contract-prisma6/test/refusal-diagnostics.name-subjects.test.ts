@@ -8,7 +8,7 @@ function words(subject: string): string {
     { kind: 'nameUnsupported', key: { kind: 'model', model: 'User' }, subject, name: '__proto__' },
     sites,
     'schema.prisma',
-  ).message.replace(/.*cannot read or write (.*) of that name\.$/, '$1');
+  ).message.replace(/.*cannot read or write (.*) of that name\..*$/, '$1');
 }
 
 describe('the words for each subject whose name cannot be a key', () => {

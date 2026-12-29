@@ -225,7 +225,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
         message:
-          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name.',
+          'Model "User" is stored in collection "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a collection of that name. Rename the collection in the database, with db.getCollection("__proto__").renameCollection("<new name>"), and write the new name in @@map. Stop the Prisma 6 app while you do both.',
         line: undefined,
       },
     ]);
@@ -246,7 +246,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
     expect(await diagnosticsOf(caseName)).toEqual([
       {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a ${kind} of that name.`,
+        message: `${subject} is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write a ${kind} of that name. Prisma 6 refuses this name too. Rename it.`,
         line,
       },
     ]);

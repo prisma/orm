@@ -85,6 +85,9 @@ export function orphanedRelationMessage(
 ): string {
   const label = `"${modelName}.${field.name}"`;
   const opposite = oppositeField(other, modelName, field);
+  if (opposite?.list === true && field.list) {
+    return `Relation fields ${label} and "${other.name}.${opposite.name}" are both lists, and neither names a key. Prisma 6 refuses this on MongoDB too. Remove both, or make one of them a single field with @relation(fields: [...], references: [...]).`;
+  }
   if (opposite !== undefined) {
     return `Neither relation field ${label} nor "${other.name}.${opposite.name}" says which field holds the key. Prisma 6 refuses this on MongoDB too. Add @relation(fields: [...], references: [...]) to the one whose model stores the key.`;
   }

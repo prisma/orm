@@ -100,6 +100,13 @@ function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): strin
   }
 }
 
+/** Prisma 6 accepts such a name only for a collection: a name in its schema starts with a letter. */
+function unsupportedNameEdit({ key, name }: UnsupportedNameRefusal): string {
+  return key.kind === 'collectionSettings'
+    ? `Rename the collection in the database, with db.getCollection("${name}").renameCollection("<new name>"), and write the new name in @@map. Stop the Prisma 6 app while you do both.`
+    : 'Prisma 6 refuses this name too. Rename it.';
+}
+
 /**
  * The reader's diagnostic for one refusal of the builder, at the place in the schema it is about. A refusal the reader cannot place is reported as a bug in the reader, as a contract Prisma 8 rejects.
  */
@@ -115,7 +122,7 @@ export function refusalDiagnostic(
         key.kind === 'field' || key.kind === 'relation' ? fieldSiteOf(sites, key) : undefined;
       return {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `${unsupportedNameSubject(refusal)}, which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${unsupportedNameWords(refusal.subject)} of that name.`,
+        message: `${unsupportedNameSubject(refusal)}, which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${unsupportedNameWords(refusal.subject)} of that name. ${unsupportedNameEdit(refusal)}`,
         sourceId: site?.sourceId ?? fallbackSourceId,
         ...ifDefined('span', site?.span),
       };
@@ -127,7 +134,7 @@ export function refusalDiagnostic(
       if (site === undefined) break;
       return {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `Field "${key.owner.name}.${key.field}" ${refusal.reason}. Prisma 8 cannot read or write a field stored under that name.`,
+        message: `Field "${key.owner.name}.${key.field}" ${refusal.reason}. Prisma 8 cannot read or write a field stored under that name. Give the field another name in @map, and rename the key in every stored document, because the Prisma 6 client reads only the name in the schema. Stop the Prisma 6 app while you do both.`,
         sourceId: site.sourceId,
         span: site.span,
       };
@@ -145,7 +152,19 @@ export function refusalDiagnostic(
     }
     case 'indexShape': {
       const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
-      if (site === undefined || refusal.rule !== 'second-text-index') break;
+      if (site === undefined) break;
+      if (refusal.rule === 'document-id') {
+        const prisma6 = site.label.startsWith('@@index')
+          ? "Prisma 6's `db push` fails on this one too"
+          : 'Prisma 6 refuses this one too';
+        return prisma6Diagnostic(
+          'PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS',
+          `${site.label} has only the id. MongoDB always has an index on \`_id\`, and ${prisma6}. Remove it; nothing else changes.`,
+          site.sourceId,
+          site.span,
+        );
+      }
+      if (refusal.rule !== 'second-text-index') break;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
         `Model "${refusal.key.model}" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. ${SHARED_COLLECTION_EDIT}`,

@@ -249,6 +249,26 @@ const cases = {
   'datasource: another provider': {
     raw: `datasource db {\n  provider = "postgresql"\n  url = env("DATABASE_URL")\n}\nmodel A {\n  id Int @id\n}\n`,
   },
+  'names: a model named unbound': modelNamed('unbound', ID),
+  'names: a model named unbound, renamed': modelNamed('Unbound', ID, '@@map("unbound")'),
+  'names: a model named mixin': modelNamed('mixin', ID),
+  'names: a model named mixin, renamed': modelNamed('Mixin', ID, '@@map("mixin")'),
+  'names: a model named NaN': modelNamed('NaN', ID),
+  'names: an enum named mixin': `${withField('v mixin')}\nenum mixin {\n  X\n}`,
+  'names: a type named Infinity': `${withField('v Infinity')}\ntype Infinity {\n  a String\n}`,
+  'names: a field named NaN': withField('NaN String', '@@index([NaN])'),
+  'names: a field named NaN, renamed': withField('nan String @map("NaN")', '@@index([nan])'),
+  'names: an enum member named Infinity': `${withField('v E')}\nenum E {\n  Infinity\n}`,
+  'names: an enum member named Infinity, renamed': `${withField('v E')}\nenum E {\n  Unlimited @map("Infinity")\n}`,
+  'names: a field named true in an index': withField('true Boolean', '@@index([true])'),
+  'composite: field that starts with a digit': composite('1v String'),
+  'composite: field that starts with a digit, renamed': composite('v1 String'),
+  'composite: field named NaN': composite('NaN String'),
+  'spaces: a no-break space between the words': withField('v\u00a0String\u00a0@unique'),
+  'spaces: an ideographic space': withField('v\u3000String'),
+  'stored: a field stored as __proto__': withField('v String @map("__proto__")'),
+  'stored: a collection named __proto__': withField('@@map("__proto__")'),
+  'relation: two lists without keys': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'us U[]')}`,
 };
 async function validate(body, index) {
   const file = `case-${index}.prisma`;
