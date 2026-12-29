@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration structure & operations"
+description: "A migration is a directed step from one contract hash to another, not a place in an order of files. The graph is rebuilt from the migration files, with no ledger on disk. A hash of the content identifies each migration. Two migrations between the same contracts are kept. Each family writes checks in its own terms, and there is no common vocabulary of named checks. What the record says of squashing, pruning, `graph.index.json` and contracts inside `migration.json` no longer holds."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 028 — Migration structure & operations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

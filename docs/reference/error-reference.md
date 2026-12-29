@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Error reference"
+description: "Every published error code of Prisma ORM, grouped by namespace such as `CONTRACT`, `RUNTIME` and `MIGRATION`: when it is raised, which data the error carries, and what the exit code of a command says. prisma.io publishes this page."
+x-belongs-to: "/design/subjects/errors.md"
+---
+
 # Error reference
+
+> **This page isn't binding.** It belongs to [Errors](../design/subjects/errors.md), where you find what has been decided. <!-- recall -->
 
 Every user-facing Prisma 8 error is a structured envelope identified by a dotted `NAMESPACE.SUBCODE` code (see [ADR 239](../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) and [Error Handling](../Error%20Handling.md)). This page lists every published code. It is the canonical source for the hosted reference at `https://www.prisma.io/docs/orm/reference/error-reference` (each code has the address `<base>/<CODE>`, which the docs site redirects to the code's `#<CODE>` anchor), and CI verifies completeness on every PR: `pnpm check:error-reference` fails if any code in production source is missing from this page.
 
@@ -1755,7 +1764,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult` (the return value of `query()`) was iterated a second time: each result can be consumed only once, whether via a `for await` loop or via `toArray()`/`await`. Store the array from `toArray()` if you need to reuse the rows. Payload: `consumedBy`, `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 

@@ -13,6 +13,7 @@ import {
   AsyncIterableResult,
   type MutationDefaults,
   type MutationDefaultsOp,
+  mapRows,
   type RuntimeStatementStats,
   runtimeError,
 } from '@internal/framework-components/runtime';
@@ -1057,19 +1058,13 @@ export class MongoCollectionImpl<
     const rowOf = this.#rowMapper();
     return {
       plan,
-      consume: (documents) => {
-        async function* rows(): AsyncGenerator<
-          SelectedRow<TContract, ModelName, TIncludes, TSelected>
-        > {
-          for await (const document of documents) {
-            yield blindCast<
-              SelectedRow<TContract, ModelName, TIncludes, TSelected>,
-              'a document of the model read as its fields is a row of the model'
-            >(rowOf(document));
-          }
-        }
-        return new AsyncIterableResult(rows());
-      },
+      consume: (documents) =>
+        mapRows(documents, (document) =>
+          blindCast<
+            SelectedRow<TContract, ModelName, TIncludes, TSelected>,
+            'a document of the model read as its fields is a row of the model'
+          >(rowOf(document)),
+        ),
     };
   }
 

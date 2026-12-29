@@ -4,20 +4,25 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## Start Here
 
-- [Docs Index](docs/README.md) — How the docs are organized and what to read next
+- [Documents](docs/README.md) — Decisions and guides, by subject
 - [Architecture Overview](docs/Architecture%20Overview.md) — High-level design principles
 - [Testing Guide](docs/Testing%20Guide.md) — Philosophy, patterns, and commands
 - [Rules Index](.agents/rules/README.md) — All agent rules organized by topic
-- [ADRs](docs/architecture%20docs/adrs/) — Architecture Decision Records
+- Onboarding: [Getting Started](docs/onboarding/Getting-Started.md), [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md), [Conventions](docs/onboarding/Conventions.md), [Testing](docs/onboarding/Testing.md), [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md), [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md)
 
-### Modular Onboarding
+## What has been decided about Prisma ORM
 
-- [Getting Started](docs/onboarding/Getting-Started.md) — Build, test, and run demo
-- [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md) — Package organization and import rules
-- [Conventions](docs/onboarding/Conventions.md) — TypeScript, tooling, and code style
-- [Testing](docs/onboarding/Testing.md) — Test commands, patterns, and organization
-- [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md) — Add operation, split monolith, fix import
-- [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md) — Setup, secrets, lockfile discipline, snapshot management
+**Before you design, build or review something, search for what has been decided about it.**
+
+1. `recall search 'transaction'`, then again in other words: it finds only the text that you type. Each line is one decision, an *Entry*, with the cases for which it holds. Read them all: one for "every database" also applies to MongoDB.
+2. If the first line says `not in the model:`, also read the pages named at the end that concern your task.
+3. If nothing applies, follow the lists in [docs/README.md](docs/README.md) to the page of the subject.
+
+**If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
+
+If `recall` is missing: `uv tool install prisma-recall==0.9.0`. If that fails, search `docs/` as text, and say so.
+
+**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
 
 ## Project Overview
 
@@ -112,19 +117,12 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Frequent Tasks
 
-- Day-to-day playbook (add SQL operation, split monolith, fix import violation, etc.): [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
 - Shape and deliver a project (spec → plan → implement): run `drive-start-workflow`; methodology in [prisma/ignite](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md); project artifacts live under `projects/` (see [`projects/README.md`](projects/README.md))
 - Cut the next npm minor release: `.agents/skills/publish-npm-version/SKILL.md` ([`docs/oss/releasing.md`](docs/oss/releasing.md))
 
 ## Check requests and proposals against the vision
 
-Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
-
-## Subsystem Deep Dives
-
-See [`docs/architecture docs/subsystems/`](docs/architecture%20docs/subsystems/) — Data Contract, Contract Emitter & Types, Query Lanes, Runtime & Middleware Framework, Adapters & Targets, Error Handling, Migration System.
-
-- [Telemetry](docs/Telemetry.md) — user-facing reference for what the CLI collects, the consent prompt, opt-out signals, and the per-user config file.
+Before you judge a feature request or pull request, or propose a feature or solution, read the [purpose](docs/design/purpose.md), the [vision](docs/design/00-purpose/vision.md) and [Declined features](docs/design/subjects/declined-features.md), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
 
 ## Ask First
 

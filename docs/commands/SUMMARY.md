@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "`prisma db init` and `prisma db update`"
+description: "What `db init` and `db update` do, how they differ, which flags they share, and how `db update` reacts if the database already matches the contract, lacks something or conflicts with it. Also how to call both from code. It lacks that both move the `db` ref (ADR 343), and the flags for this."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # `prisma db init` and `prisma db update`
+
+> **This page isn't binding.** It belongs to [Migrations](../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 Two complementary commands for managing database schema lifecycle.
 

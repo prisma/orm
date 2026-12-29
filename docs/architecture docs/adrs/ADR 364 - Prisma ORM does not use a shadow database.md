@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma ORM does not use a shadow database"
+description: "No part of Prisma ORM creates, manages or connects to a temporary second database to try migrations out, because each migration names the contracts that it starts and ends at. Use `migration plan` to see what has to change, `migration check` to check the files, `db verify` to find drift, and `db migrate --dry-run` to preview a deploy."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 364 — Prisma ORM does not use a shadow database
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 
