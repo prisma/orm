@@ -1,4 +1,5 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { rowsOnFirstRead } from '../collection-runtime';
 import type { StorageRow } from './edge';
 import type { Executed, Run, StatementAst } from './node';
 
@@ -7,8 +8,5 @@ export function executeStatement(ast: StatementAst, run: Run): Executed {
 }
 
 export function rowsResult(rows: readonly StorageRow[]): AsyncIterableResult<StorageRow> {
-  const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-    yield* rows;
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(rowsOnFirstRead(() => rows));
 }

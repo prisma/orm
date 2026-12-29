@@ -18,7 +18,7 @@ discriminator: 'postgres-policy-select'
 
 A contribution provides all three under the same discriminator:
 
-1. **An IR class** following the three-layer polymorphic IR pattern ([`three-layer-polymorphic-ir.md`](../patterns/three-layer-polymorphic-ir.md)): framework interface → family abstract base → target concrete class, frozen in its constructor.
+1. **An IR class** following the [three-layer polymorphic IR](../subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy): framework interface → family abstract base → target concrete class, frozen in its constructor.
 2. **An `entityTypes` factory** carrying the `discriminator` and an `output.factory: (input, ctx) => IRNode` that constructs the IR instance from the lowering input.
 3. **A `pslBlockDescriptors` entry** — an `AuthoringPslBlockDescriptor` carrying the same `discriminator`, describing the PSL block as data ([ADR 126](ADR%20126%20-%20PSL%20top-level%20block%20SPI.md)).
 
@@ -46,7 +46,7 @@ family abstract base     → refines for the family's persistence model
 target concrete class    → the contributed entity kind; freezes itself in the constructor
 ```
 
-The concrete class freezes at construction — `freezeNode(this)` from the [frozen-class-ast pattern](../patterns/frozen-class-ast.md), or `Object.freeze(this)` directly. A kind needs no family intermediate layer if the family adds nothing for it; target-only kinds satisfy the framework interface directly.
+The concrete class freezes at construction — `freezeNode(this)`, or `Object.freeze(this)` directly. A kind needs no family intermediate layer if the family adds nothing for it; target-only kinds satisfy the framework interface directly.
 
 ### Layer 2 — `entityTypes` factory
 
@@ -90,9 +90,7 @@ The `entries[discriminator][name]` path mirrors the IR's coordinate model ([ADR 
 
 ## References
 
-- [Three-layer polymorphic IR pattern](../patterns/three-layer-polymorphic-ir.md)
-- [Frozen-class AST + visitor pattern](../patterns/frozen-class-ast.md)
-- [JSON-canonical / class-in-memory round-trip pattern](../patterns/json-canonical-class-in-memory.md)
+- [Data Contract](../subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy) — the class hierarchy in memory, and the JSON it is read from and written to
 - [ADR 126 — PSL top-level block SPI](ADR%20126%20-%20PSL%20top-level%20block%20SPI.md) — the descriptor SPI for layer 3
 - [ADR 221 — Contract IR two planes with uniform entity coordinate](ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md) — the coordinate model
 - [ADR 224 — Namespace concretions address entities by coordinate](ADR%20224%20-%20Namespace%20concretions%20address%20entities%20by%20coordinate.md) — `entries[kind][name]` in the IR and PSL AST

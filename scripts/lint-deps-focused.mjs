@@ -7,7 +7,7 @@
  * falling back to full check if no staged files or on error.
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,12 +19,12 @@ const repoRoot = join(__dirname, '..');
 // Get staged files from git
 function getStagedFiles() {
   try {
-    const output = execSync('git diff --cached --name-only --diff-filter=ACM', {
+    const output = execSync('git diff --cached --name-only -z --diff-filter=ACM', {
       encoding: 'utf-8',
       cwd: repoRoot,
     });
     return output
-      .split('\n')
+      .split('\0')
       .filter((line) => line.trim())
       .filter(
         (line) =>
@@ -119,8 +119,16 @@ console.log(
 
 try {
   // Run depcruise with --include-only on the affected packages
-  execSync(
-    `pnpm depcruise --config dependency-cruiser.config.mjs --include-only "${includePattern}" packages`,
+  execFileSync(
+    'pnpm',
+    [
+      'depcruise',
+      '--config',
+      'dependency-cruiser.config.mjs',
+      '--include-only',
+      includePattern,
+      'packages',
+    ],
     {
       stdio: 'inherit',
       cwd: repoRoot,

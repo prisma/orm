@@ -1,5 +1,9 @@
 import { runtimeError } from './runtime-error';
 
+async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown> {
+  yield* await Promise.reject<readonly Row[]>(error);
+}
+
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
   private readonly generator: AsyncGenerator<Row, void, unknown>;
   private consumed = false;
@@ -12,10 +16,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
 
   /** A result whose first read rejects with `error`, for a member that must report a failure through its result instead of throwing at the call. */
   static rejected<Row>(error: unknown): AsyncIterableResult<Row> {
-    async function* fail(): AsyncGenerator<Row, void, unknown> {
-      yield* await Promise.reject<readonly Row[]>(error);
-    }
-    return new AsyncIterableResult(fail());
+    return new AsyncIterableResult(failWith<Row>(error));
   }
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {

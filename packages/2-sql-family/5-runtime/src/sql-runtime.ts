@@ -39,9 +39,15 @@ import type {
   SqlTransaction,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
+import {
+  collectOrderedParamRefs,
+  resultAfterTransactionClosedError,
+} from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
-import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
+import {
+  type PreparedExecuteRequest,
+  sharedGetter,
+} from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,
@@ -53,6 +59,7 @@ import type { RuntimeScope, SqlOrmPlan } from '@internal/sql-relational-core/typ
 import { invariant } from '@internal/utils/assertions';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isThenable } from '@internal/utils/promise';
 import {
   isStructuredError,
   type StructuredError,
@@ -70,10 +77,11 @@ import {
   startActivityOn,
 } from './activity-handle';
 import {
+  awaitRowValues,
   buildDecodeContext,
   type DecodeContext,
-  decodeRow,
   type ListDecoder,
+  recordDecoder,
   sqlNativeArrayListDecoder,
 } from './codecs/decoding';
 import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
@@ -120,8 +128,8 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
-  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
+  TransactionQueryable,
   type TransactionRuntime,
   transactionClosedError,
 } from './runtime-transaction';
@@ -129,6 +137,7 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
+import { TransactionEnd } from './transaction-end';
 import {
   createTransactionStart,
   settlementOf,
@@ -136,6 +145,7 @@ import {
   transactionStart,
   wasRefusedBeforeBegin,
 } from './transaction-state';
+import { UnansweredStatements } from './unanswered-statements';
 
 export type Log = RuntimeLog;
 
@@ -300,6 +310,47 @@ function runtimeClosedError(): StructuredError {
   });
 }
 
+function releasedInTransactionError(cause?: unknown): StructuredError {
+  return structuredError(
+    'DRIVER.NOT_CONNECTED',
+    'The connection was given up before its transaction ended',
+    {
+      why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so the connection was closed.',
+      fix: 'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+      ...ifDefined('cause', cause),
+    },
+  );
+}
+
+/** An operation in the runtime, from its call on. */
+interface OperationRecord {
+  /** Records that the database answered the statement, or that it will not be sent. Absent for work that no transaction or savepoint waits for. */
+  readonly answered: (() => void) | undefined;
+  /** Ends the operation, and records it as answered. */
+  readonly end: () => void;
+}
+
+/** Calls `onAnswer` as soon as the driver answers, before a middleware sees the first row. */
+function onFirstAnswer<Row>(rows: AsyncIterable<Row>, onAnswer: () => void): AsyncIterable<Row> {
+  return {
+    [Symbol.asyncIterator]() {
+      const iterator = rows[Symbol.asyncIterator]();
+      let answered = false;
+      return {
+        next: () => {
+          if (answered) return iterator.next();
+          answered = true;
+          return iterator.next().finally(onAnswer);
+        },
+        return: async () => {
+          await iterator.return?.();
+          return { done: true, value: undefined };
+        },
+      };
+    },
+  };
+}
+
 /**
  * Abstract family-layer base for SQL runtimes. Subclass to build a target runtime
  * (e.g. `PostgresRuntimeImpl`); app code should consume the `Runtime` interface returned
@@ -330,17 +381,22 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   #openActivityHandles = 0;
   #refusing = false;
   readonly #preparedStatementHandles = new WeakMap<object, unknown>();
+  readonly #canRefuseStart: boolean;
   // Decided once when the runtime is created: a transaction keeps its finished statements to finalize them only when some middleware implements activityFinalized.
   readonly #holdFinishedChildren: boolean;
-  // Each transaction and savepoint this runtime began, keyed by its driver transaction, and each open transaction keyed by its connection until its commit() or rollback() is called. A statement sent on any of them is the transaction's child. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
+  // Each open transaction, keyed by its connection until its commit() or rollback() is called. The entry is always deleted then, because one left behind keeps the transaction in memory. A statement sent on the connection is the transaction's child, as one sent on a TransactionQueryable is. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
-  readonly #startingTransactions = new WeakSet<SqlConnection>();
+  readonly #startingTransactions = new WeakMap<SqlConnection, TransactionEnd>();
+  // The statements sent on each held connection outside a transaction that the database has not answered. A transaction begins there only when those sent before it are answered.
+  readonly #unansweredOnConnection = new WeakMap<SqlQueryable, UnansweredStatements>();
   readonly #transactionRuntime: TransactionRuntime = {
     route: (driverTx, transaction) =>
-      this.queryableRoute(driverTx, 'transaction', () => transaction.activity, {
-        transaction: savepointOn(transaction),
-        runtimeWork: false,
-      }),
+      this.queryableRoute(
+        new TransactionQueryable(driverTx, transaction),
+        'transaction',
+        () => transaction.activity,
+        { transaction: savepointOn(transaction), runtimeWork: false },
+      ),
     startActivity: (route, activity) => this.ea_startActivityOnRoute(route, activity, undefined),
     planContentHash: (plan, parent) => this.ea_planContentHashFor(plan, 'transaction', parent),
     startTransactionActivity: (parent) =>
@@ -351,11 +407,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         holdFinishedChildren: this.#holdFinishedChildren,
       }),
     trackInFlight: (operation) => this.#inFlight.track(operation),
-    register: (queryable, transaction) => {
-      this.#transactions.set(queryable, transaction);
+    register: (connection, transaction) => {
+      this.#transactions.set(connection, transaction);
     },
-    unregister: (queryable, transaction) => {
-      if (this.#transactions.get(queryable) === transaction) this.#transactions.delete(queryable);
+    unregister: (connection, transaction) => {
+      if (this.#transactions.get(connection) === transaction) this.#transactions.delete(connection);
     },
     onConnectionReleased: (connection, teardown) => {
       this.#transactionWorkOn.set(connection, teardown);
@@ -409,6 +465,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         { log: sqlCtx.log, ...ifDefined('verifyContractSignature', verifyContractSignature) },
       );
     }
+    this.#canRefuseStart = this.middleware.some((mw) => mw.activityStarted !== undefined);
     this.#holdFinishedChildren = this.middleware.some((mw) => mw.activityFinalized !== undefined);
 
     this.contract = context.contract;
@@ -771,9 +828,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       startActivity: source.startActivity,
       planContentHash: source.planContentHash,
       activity: run.activity,
-      get intercepted() {
-        return run.intercepted;
-      },
+      intercepted: run.intercepted,
       query<Row>(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
@@ -849,7 +904,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   protected async ea_acquireRawConnection(
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
   ): Promise<SqlConnection> {
-    const endOperation = this.beginOperation(this.driver, options);
+    const { end: endOperation } = this.beginOperation(this.driver, options);
     let connection: SqlConnection;
     try {
       await this.ensureSignatureChecked();
@@ -857,12 +912,15 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     } finally {
       endOperation();
     }
-    // A transaction still open when its connection is released or destroyed can no longer settle, so close() stops waiting for it.
+    // A transaction still open when its connection is released or destroyed can no longer settle, so close() stops waiting for it, and so does whatever waits to begin in it.
     const dispose = async (teardown: () => Promise<void>): Promise<void> => {
+      this.#startingTransactions.get(held)?.reach();
+      this.#transactions.get(held)?.connectionGivenUp();
       try {
         await this.#inFlight.track(teardown);
       } finally {
         const ending = this.#transactionWorkOn.get(held)?.();
+        this.#transactionWorkOn.delete(held);
         if (ending !== undefined) await ending;
       }
     };
@@ -871,7 +929,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       execute: (request) => this.#inFlight.track(() => connection.execute(request)),
       beginTransaction: (options) => connection.beginTransaction(options),
       ...ifDefined('explain', connection.explain?.bind(connection)),
-      release: () => dispose(() => connection.release()),
+      // A connection with a transaction open must not reach another caller, whose statements would run in that transaction.
+      release: () =>
+        this.#startingTransactions.has(held) || this.#transactions.has(held)
+          ? dispose(() => connection.destroy(releasedInTransactionError()))
+          : dispose(() => connection.release()),
       destroy: (reason) => dispose(() => connection.destroy(reason)),
     };
     return held;
@@ -910,7 +972,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
   // An open activity handle on the runtime is runtime work in flight until its end().
   private beginActivityWork(parent: ActivityParent | undefined): () => void {
-    const endOperation = this.beginOperation(this.driver, { activityParent: parent });
+    const { end: endOperation } = this.beginOperation(this.driver, { activityParent: parent });
     this.#openActivityHandles++;
     let ended = false;
     return () => {
@@ -934,16 +996,42 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     });
   }
 
-  // Called synchronously when an operation enters the runtime; returns the callback that ends its in-flight record. Work on the driver is runtime-scope work and throws once refusal has begun, unless it belongs to an open activity, which was admitted when it started and keeps close() waiting until it ends. Work on any other queryable holds a connection, so it is never refused, but it is recorded, so the runtime counts as busy while it runs.
+  // Called synchronously when an operation enters the runtime; returns its in-flight record. Work on the driver is runtime-scope work and throws once refusal has begun, unless it belongs to an open activity, which was admitted when it started and keeps close() waiting until it ends. Work on any other queryable holds a connection, so it is never refused, but it is recorded, so the runtime counts as busy while it runs. A statement on a held connection or a transaction is also recorded there until it is answered, because a transaction or savepoint that begins after it waits for it.
   private beginOperation(
     queryable: SqlQueryable,
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
-  ): () => void {
+  ): OperationRecord {
     const admittedParent = options?.activityParent?.acceptsChildren() === true;
     if (queryable === this.driver && this.#refusing && !admittedParent) {
       throw runtimeClosedError();
     }
-    return this.#inFlight.begin();
+    const endInFlight = this.#inFlight.begin();
+    if (queryable === this.driver) return { answered: undefined, end: endInFlight };
+    const answered =
+      this.#transactionOf(queryable)?.beginStatement() ??
+      this.beginStatementOnConnection(queryable);
+    return {
+      answered,
+      end: () => {
+        answered();
+        endInFlight();
+      },
+    };
+  }
+
+  private beginStatementOnConnection(connection: SqlQueryable): () => void {
+    let unanswered = this.#unansweredOnConnection.get(connection);
+    if (unanswered === undefined) {
+      unanswered = new UnansweredStatements();
+      this.#unansweredOnConnection.set(connection, unanswered);
+    }
+    return unanswered.begin();
+  }
+
+  #transactionOf(queryable: SqlQueryable): OpenTransaction | undefined {
+    return queryable instanceof TransactionQueryable
+      ? queryable.transaction
+      : this.#transactions.get(queryable);
   }
 
   // A statement sent through an activity handle is the activity's child; one sent on an open transaction, or on its connection, is the transaction's.
@@ -972,19 +1060,23 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     driverCall: () => AsyncIterable<Record<string, unknown>>,
     codecCtx: SqlCodecCallContext,
     transaction: OpenTransaction | undefined,
-    onDriverAnswered: () => void,
+    operation: OperationRecord,
   ): AsyncGenerator<Row, void, unknown> {
-    const rowDecodeContext = createDecodeContext();
+    const decodeCtx = createDecodeContext();
+    const decodeRow = recordDecoder(decodeCtx, codecCtx, this.getListDecoder());
     transaction?.assertOpen();
     await this.setupDriverExecution(exec);
 
     const startedAt = Date.now();
     let telemetryOutcome: TelemetryOutcome | null = null;
+    let fromDriver = false;
 
     try {
       const stream = run.runQuery(exec, () => {
         transaction?.assertOpen();
-        return driverCall();
+        fromDriver = true;
+        const rows = driverCall();
+        return operation.answered === undefined ? rows : onFirstAnswer(rows, operation.answered);
       });
 
       // Manually drive the driver's async iterator so the between-row
@@ -999,15 +1091,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           checkAborted(codecCtx, 'stream');
           const next = answered
             ? await iterator.next()
-            : await iterator.next().finally(onDriverAnswered);
+            : await iterator.next().finally(operation.end);
           answered = true;
           if (next.done) break;
-          const decodedRow = await decodeRow(
-            next.value,
-            rowDecodeContext,
-            codecCtx,
-            this.getListDecoder(),
-          );
+          const row = fromDriver
+            ? next.value
+            : await awaitRowValues(next.value, decodeCtx, codecCtx);
+          const decoded = decodeRow(row);
+          const decodedRow = isThenable(decoded) ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
         }
       } finally {
@@ -1082,39 +1173,76 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): AsyncIterableResult<Row> {
     this.ensureCodecRegistryValidated();
 
-    const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-      const endOperation = self.beginOperation(queryable, options);
-      const transaction = self.#transactions.get(queryable);
-      try {
-        yield* streamStatement(
-          {
-            middleware: self.middleware,
+    const contexts = this.createQueryContexts(options);
+    return new AsyncIterableResult(
+      this.#streamStatementOn(
+        queryable,
+        plan,
+        contexts.contextFields,
+        options,
+        (run, transaction, operation) =>
+          this.#streamPlanRows<Row>(
+            run,
             plan,
-            context: contextFields,
-            parent: self.parentOf(transaction, options),
-          },
-          async function* (run: SqlStatementActivityRun): AsyncGenerator<Row, void, unknown> {
-            const exec = await self.prepareOperation(plan, codecCtx, run);
-            yield* self.streamDecodedRows<Row>(
-              run,
-              exec,
-              () => buildDecodeContext(exec.ast, self.contractCodecs),
-              () =>
-                queryable.query<Record<string, unknown>>({ sql: exec.sql, params: exec.params }),
-              codecCtx,
-              transaction,
-              endOperation,
-            );
-          },
-        );
-      } finally {
-        endOperation();
-      }
-    };
+            queryable,
+            transaction,
+            contexts.codecCtx,
+            operation,
+          ),
+      ),
+    );
+  }
 
-    return new AsyncIterableResult(generator());
+  async *#streamStatementOn<Row>(
+    queryable: SqlQueryable,
+    plan: QueryPlan,
+    context: ActivityContextFields<SqlMiddlewareContext>,
+    options: ActivityExecuteOptions | undefined,
+    rows: (
+      run: SqlStatementActivityRun,
+      transaction: OpenTransaction | undefined,
+      operation: OperationRecord,
+    ) => AsyncIterable<Row>,
+  ): AsyncGenerator<Row, void, unknown> {
+    const operation = this.beginOperation(queryable, options);
+    const transaction = this.#transactionOf(queryable);
+    try {
+      yield* streamStatement(
+        {
+          middleware: this.middlewareOf(operation),
+          plan,
+          context,
+          parent: this.parentOf(transaction, options),
+        },
+        (run: SqlStatementActivityRun) => rows(run, transaction, operation),
+      );
+    } finally {
+      operation.end();
+    }
+  }
+
+  async *#streamPlanRows<Row>(
+    run: SqlStatementActivityRun,
+    plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
+    queryable: SqlQueryable,
+    transaction: OpenTransaction | undefined,
+    codecCtx: SqlCodecCallContext,
+    operation: OperationRecord,
+  ): AsyncGenerator<Row, void, unknown> {
+    try {
+      const exec = await this.prepareOperation(plan, codecCtx, run);
+      yield* this.streamDecodedRows<Row>(
+        run,
+        exec,
+        () => buildDecodeContext(exec.ast, this.contractCodecs),
+        () => queryable.query<Record<string, unknown>>({ sql: exec.sql, params: exec.params }),
+        codecCtx,
+        transaction,
+        operation,
+      );
+    } finally {
+      operation.answered?.();
+    }
   }
 
   /** Execute statistics against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
@@ -1123,11 +1251,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): Promise<SqlStatementStats> {
-    const endOperation = this.beginOperation(queryable, options);
+    const operation = this.beginOperation(queryable, options);
     try {
-      return await this.executeStatisticsInFlight(plan, queryable, options);
+      return await this.executeStatisticsInFlight(plan, queryable, options, operation);
     } finally {
-      endOperation();
+      operation.end();
     }
   }
 
@@ -1135,21 +1263,41 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
+    operation: OperationRecord,
   ): Promise<SqlStatementStats> {
     this.ensureCodecRegistryValidated();
 
     const { codecCtx, contextFields } = this.createQueryContexts(options);
-    return this.executeOn(queryable, options, plan, contextFields, async (run, transaction) => {
-      const exec = await this.prepareOperation(plan, codecCtx, run);
-      return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
-        queryable.execute({ sql: exec.sql, params: exec.params }),
-      );
-    });
+    return this.executeOn(
+      queryable,
+      options,
+      operation,
+      plan,
+      contextFields,
+      async (run, transaction) => {
+        const exec = await this.prepareOperation(plan, codecCtx, run);
+        return this.executeEncodedPlan(run, exec, transaction, codecCtx, () =>
+          queryable.execute({ sql: exec.sql, params: exec.params }),
+        );
+      },
+    );
+  }
+
+  /** The middleware a statement runs with. When one can refuse it in `activityStarted`, the statement's own code never runs, so an entry of the runtime's own records it as answered before the `activityEnded` hooks of the others, which may open a savepoint and wait for it. */
+  private middlewareOf({ answered }: OperationRecord): readonly SqlMiddleware[] {
+    if (answered === undefined || !this.#canRefuseStart) return this.middleware;
+    const recordAnswer: SqlMiddleware = {
+      name: 'statement-answered',
+      familyId: 'sql',
+      activityEnded: async () => answered(),
+    };
+    return [recordAnswer, ...this.middleware];
   }
 
   private executeOn(
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
+    operation: OperationRecord,
     plan: QueryPlan,
     context: ActivityContextFields<SqlMiddlewareContext>,
     body: (
@@ -1157,10 +1305,21 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       transaction: OpenTransaction | undefined,
     ) => Promise<SqlStatementStats>,
   ): Promise<SqlStatementStats> {
-    const transaction = this.#transactions.get(queryable);
+    const transaction = this.#transactionOf(queryable);
     return executeStatement(
-      { middleware: this.middleware, plan, context, parent: this.parentOf(transaction, options) },
-      (run) => body(run, transaction),
+      {
+        middleware: this.middlewareOf(operation),
+        plan,
+        context,
+        parent: this.parentOf(transaction, options),
+      },
+      async (run) => {
+        try {
+          return await body(run, transaction);
+        } finally {
+          operation.answered?.();
+        }
+      },
     );
   }
 
@@ -1262,37 +1421,25 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   ): AsyncIterableResult<Row> {
     this.ensureCodecRegistryValidated();
 
-    const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
-
-    const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-      const endOperation = self.beginOperation(queryable, options);
-      const transaction = self.#transactions.get(queryable);
-      try {
-        yield* streamStatement(
-          {
-            middleware: self.middleware,
-            plan: ps,
-            context: contextFields,
-            parent: self.parentOf(transaction, options),
-          },
-          (run: SqlStatementActivityRun) =>
-            self.streamPreparedRows<P, Row>(
-              run,
-              ps,
-              userParams,
-              queryable,
-              transaction,
-              codecCtx,
-              endOperation,
-            ),
-        );
-      } finally {
-        endOperation();
-      }
-    };
-
-    return new AsyncIterableResult(generator());
+    const contexts = this.createQueryContexts(options);
+    return new AsyncIterableResult(
+      this.#streamStatementOn(
+        queryable,
+        ps,
+        contexts.contextFields,
+        options,
+        (run, transaction, operation) =>
+          this.streamPreparedRows<P, Row>(
+            run,
+            ps,
+            userParams,
+            queryable,
+            transaction,
+            contexts.codecCtx,
+            operation,
+          ),
+      ),
+    );
   }
 
   private async *streamPreparedRows<P, Row>(
@@ -1302,58 +1449,62 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
-    onDriverAnswered: () => void,
+    operation: OperationRecord,
   ): AsyncGenerator<Row, void, unknown> {
-    checkAborted(codecCtx, 'stream');
+    try {
+      checkAborted(codecCtx, 'stream');
 
-    // Resolve slot order to unencoded values so `beforeEncode`'s
-    // mutator sees pre-encode user values for prepared-param slots
-    // and can override them before encode runs.
-    const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
-    const preEncodeExec: SqlExecutionPlan = {
-      sql: ps.sql,
-      params: preEncodeValues,
-      ast: ps.ast,
-      meta: ps.meta,
-    };
+      // Resolve slot order to unencoded values so `beforeEncode`'s
+      // mutator sees pre-encode user values for prepared-param slots
+      // and can override them before encode runs.
+      const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
+      const preEncodeExec: SqlExecutionPlan = {
+        sql: ps.sql,
+        params: preEncodeValues,
+        ast: ps.ast,
+        meta: ps.meta,
+      };
 
-    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
-    await run.beforeEncode(preEncodeExec, mutator);
+      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
+      await run.beforeEncode(preEncodeExec, mutator);
 
-    const encodedParams = await encodeParamsWithMetadata(
-      mutator.currentParams(),
-      ps.paramMetadata,
-      codecCtx,
-      this.contractCodecs,
-    );
-    const exec: SqlExecutionPlan = {
-      sql: ps.sql,
-      params: encodedParams,
-      ast: ps.ast,
-      meta: ps.meta,
-    };
+      const encodedParams = await encodeParamsWithMetadata(
+        mutator.currentParams(),
+        ps.paramMetadata,
+        codecCtx,
+        this.contractCodecs,
+      );
+      const exec: SqlExecutionPlan = {
+        sql: ps.sql,
+        params: encodedParams,
+        ast: ps.ast,
+        meta: ps.meta,
+      };
 
-    const handles = this.#preparedStatementHandles;
-    const request: PreparedExecuteRequest = {
-      sql: exec.sql,
-      params: exec.params,
-      preparedStatementHandle: {
-        get: () => handles.get(ps),
-        set: (value) => {
-          handles.set(ps, value);
+      const handles = this.#preparedStatementHandles;
+      const request: PreparedExecuteRequest = {
+        sql: exec.sql,
+        params: exec.params,
+        preparedStatementHandle: {
+          get: () => handles.get(ps),
+          set: (value) => {
+            handles.set(ps, value);
+          },
         },
-      },
-    };
+      };
 
-    yield* this.streamDecodedRows<Row>(
-      run,
-      exec,
-      () => ps.decodeContext,
-      () => queryable.query<Record<string, unknown>>(request),
-      codecCtx,
-      transaction,
-      onDriverAnswered,
-    );
+      yield* this.streamDecodedRows<Row>(
+        run,
+        exec,
+        () => ps.decodeContext,
+        () => queryable.query<Record<string, unknown>>(request),
+        codecCtx,
+        transaction,
+        operation,
+      );
+    } finally {
+      operation.answered?.();
+    }
   }
 
   /** Execute a prepared statement's statistics against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
@@ -1363,11 +1514,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): Promise<SqlStatementStats> {
-    const endOperation = this.beginOperation(queryable, options);
+    const operation = this.beginOperation(queryable, options);
     try {
-      return await this.runPreparedExecuteInFlight(ps, userParams, queryable, options);
+      return await this.runPreparedExecuteInFlight(ps, userParams, queryable, options, operation);
     } finally {
-      endOperation();
+      operation.end();
     }
   }
 
@@ -1376,11 +1527,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     userParams: unknown,
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
+    operation: OperationRecord,
   ): Promise<SqlStatementStats> {
     this.ensureCodecRegistryValidated();
 
     const { codecCtx, contextFields } = this.createQueryContexts(options);
-    return this.executeOn(queryable, options, ps, contextFields, (run, transaction) =>
+    return this.executeOn(queryable, options, operation, ps, contextFields, (run, transaction) =>
       this.executePrepared(run, ps, userParams, queryable, transaction, codecCtx),
     );
   }
@@ -1516,7 +1668,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`, and `BEGIN` waits until the database has answered the statements sent on `connection` before it; one that reached the database after `BEGIN` would be undone by a rollback. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
@@ -1530,7 +1682,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     owner[transactionStart].refusedBeforeBegin = false;
     const endTransactionWork = this.#openTransactionWork.begin();
     this.#transactionWorkOn.set(connection, endTransactionWork);
-    this.#startingTransactions.add(connection);
+    const end = new TransactionEnd();
+    this.#startingTransactions.set(connection, end);
+    const unanswered = this.#unansweredOnConnection.get(connection);
+    const earlierAnswered = unanswered?.active ? unanswered.answered() : undefined;
     let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
       activity = await startTransactionActivity<SqlMiddlewareContext>({
@@ -1547,14 +1702,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
+      if (earlierAnswered !== undefined) await end.orElse(earlierAnswered);
+      if (end.reached) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,
       );
+      if (end.reached) throw releasedInTransactionError();
     } catch (error) {
       endTransactionWork();
       this.#startingTransactions.delete(connection);
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
-      throw error;
+      throw end.reached && !isStructuredError(error) ? releasedInTransactionError(error) : error;
     }
     const transaction = new OuterTransaction(
       this.#transactionRuntime,
@@ -1849,14 +2007,27 @@ interface ConnectionState {
 }
 
 /**
- * Adds a client's members to the context `withTransaction` passes. The context is the prototype, not spread, so live accessors such as `invalidated` keep reading the transaction's state; spreading would copy their value once.
+ * Adds a client's members to the context `withTransaction` passes. The context's own members, except those that `members` replaces, are copied as they are defined, so an accessor such as `invalidated` keeps reading the transaction's state, and they are hidden from a spread. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because the memory of the finished transaction would then stay in use for much longer; see `docs/reference/freeing-query-memory.md`.
  */
 export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,
-  members: TMembers,
+  members: TMembers & { readonly invalidated?: never },
 ): TransactionContext & TMembers {
-  return Object.assign(castAs<TransactionContext>(Object.create(txCtx)), members);
+  const tx = Object.assign(
+    castAs<TransactionContext>(Object.create(Object.getPrototypeOf(txCtx))),
+    members,
+  );
+  for (const key of Reflect.ownKeys(txCtx)) {
+    if (Object.hasOwn(tx, key)) continue;
+    Object.defineProperty(tx, key, {
+      ...Object.getOwnPropertyDescriptor(txCtx, key),
+      enumerable: false,
+    });
+  }
+  return tx;
 }
+
+const withInvalidated = sharedGetter('invalidated', (isClosed: () => boolean) => isClosed());
 
 export async function withTransaction<R>(
   runtime: ConnectionProvider,
@@ -1934,6 +2105,24 @@ async function runInSavepoint<R>(
   }
 }
 
+async function* guardedStream<Row>(
+  isClosed: () => boolean,
+  open: () => AsyncIterable<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  if (isClosed()) {
+    throw transactionClosedError();
+  }
+  for await (const row of open()) {
+    if (isClosed()) {
+      throw resultAfterTransactionClosedError();
+    }
+    yield row;
+    if (isClosed()) {
+      throw resultAfterTransactionClosedError();
+    }
+  }
+}
+
 function guardedTransactionContext(
   transaction: RuntimeTransaction,
   isClosed: () => boolean,
@@ -1941,23 +2130,6 @@ function guardedTransactionContext(
   PreparedStatementQueryTarget &
   PreparedStatementExecuteTarget &
   ActivitySourceTarget {
-  async function* guardedStream<Row>(
-    open: () => AsyncIterable<Row>,
-  ): AsyncGenerator<Row, void, unknown> {
-    if (isClosed()) {
-      throw transactionClosedError();
-    }
-    for await (const row of open()) {
-      if (isClosed()) {
-        throw resultAfterTransactionClosedError();
-      }
-      yield row;
-      if (isClosed()) {
-        throw resultAfterTransactionClosedError();
-      }
-    }
-  }
-
   function guardedQueryable(
     target: RuntimeScope,
   ): RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
@@ -1966,7 +2138,9 @@ function guardedTransactionContext(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(guardedStream(() => target.query<Row>(plan, options)));
+        return new AsyncIterableResult(
+          guardedStream(isClosed, () => target.query<Row>(plan, options)),
+        );
       },
       async execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -1981,7 +2155,7 @@ function guardedTransactionContext(
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
         return new AsyncIterableResult(
-          guardedStream(() => runPreparedQuery(target, ps, params, options)),
+          guardedStream(isClosed, () => runPreparedQuery(target, ps, params, options)),
         );
       },
       async [preparedStatementExecute]<Params>(
@@ -2018,9 +2192,7 @@ function guardedTransactionContext(
       ...guardedQueryable(handle),
       [activitySource]: source,
       activity: handle.activity,
-      get intercepted() {
-        return handle.intercepted;
-      },
+      intercepted: handle.intercepted,
       inTransaction: () => handle.inTransaction(),
       async transaction(fn, options) {
         if (isClosed()) throw transactionClosedError();
@@ -2030,17 +2202,17 @@ function guardedTransactionContext(
     };
   }
 
-  return {
-    ...guardedQueryable(transaction),
-    get invalidated() {
-      return isClosed();
+  return withInvalidated(
+    {
+      ...guardedQueryable(transaction),
+      [activitySource]: guardedSource(transaction),
+      async transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R> {
+        if (isClosed()) throw transactionClosedError();
+        return runInSavepoint(() => transaction.transaction(), fn);
+      },
     },
-    [activitySource]: guardedSource(transaction),
-    async transaction<R>(fn: (tx: TransactionContext) => PromiseLike<R>): Promise<R> {
-      if (isClosed()) throw transactionClosedError();
-      return runInSavepoint(() => transaction.transaction(), fn);
-    },
-  };
+    isClosed,
+  );
 }
 
 async function runAndSettleTransaction<R>(

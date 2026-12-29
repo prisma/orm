@@ -5,7 +5,7 @@
 - Prisma 7 often mapped a single high-level call to multiple database round-trips
   - Examples include relation loading, pagination with count, and follow-up reads for computed results
 - Hidden multi-statement behavior makes performance unpredictable and is hard for agents to reason about
-- Our runtime middleware and preflight checks work best when a query has a single, verifiable statement boundary
+- Our runtime middleware works best when a query has a single, verifiable statement boundary
 - Postgres and other SQL engines already support powerful single-statement composition via joins, CTEs, lateral subqueries, and JSON aggregation
 
 ## Decision
@@ -24,7 +24,7 @@
   - For Postgres this is a single PREPAREd text/binary statement executed once
 - A statement may include CTEs, lateral joins, window functions, JSON aggregation, or RETURNING clauses
   - These are still one statement
-- Anonymous `DO $$ ... $$` blocks or stored procedures are considered one statement, but their use is a TypedSQL-only escape hatch and subject to stricter policies and preflight scrutiny
+- Anonymous `DO $$ ... $$` blocks or stored procedures are considered one statement, but their use is a TypedSQL-only escape hatch and subject to stricter policies
 
 ### Allowed lowerings in the DSL
 
@@ -61,7 +61,7 @@
 
 ### Positive
 
-- Strong alignment with verification and CI preflight
+- Strong alignment with verification
 - Easier to reason about performance and capacity
 - Clear, teachable mental model for users and agents
 
@@ -77,7 +77,6 @@
 
 - Enforce one Plan → one statement in the DSL and TypedSQL lanes
 - Provide transaction and pipeline APIs for explicit multi-statement workflows
-- Preflight operates at the statement boundary
 
 ### Out of scope for MVP
 
