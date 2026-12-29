@@ -215,32 +215,37 @@ class HeldRows<Resource, Row> implements DirectRows<Row> {
   ): Promise<Out[]> {
     if (this.#started) throw iteratorConsumedError('iterator');
     this.#started = true;
-    const held = await this.#holding.open();
-    this.#held = { resource: held, rows: undefined };
-    let read: Out[];
+    this.#queue.hold();
     let mapping = false;
     let closingFailure: RowsEnd | undefined;
     try {
-      read = await readAll(
-        sourceOf(this.#rowsOf(held)),
-        (row) => {
-          mapping = true;
-          const mapped = map(row);
-          mapping = false;
-          return mapped;
-        },
-        (error) => {
-          closingFailure = { outcome: 'failed', error };
-          closingFailed(error);
-        },
-      );
-    } catch (error) {
-      if (!mapping) return this.#endAfter(error);
-      if (closingFailure !== undefined) return this.#endAfter(error, closingFailure);
-      return this.#endAfter(error, { outcome: 'stopped' }, closingFailed);
+      const held = await this.#holding.open();
+      this.#held = { resource: held, rows: undefined };
+      let read: Out[];
+      try {
+        read = await readAll(
+          sourceOf(this.#rowsOf(held)),
+          (row) => {
+            mapping = true;
+            const mapped = map(row);
+            mapping = false;
+            return mapped;
+          },
+          (error) => {
+            closingFailure = { outcome: 'failed', error };
+            closingFailed(error);
+          },
+        );
+      } catch (error) {
+        if (!mapping) return await this.#endAfter(error);
+        if (closingFailure !== undefined) return await this.#endAfter(error, closingFailure);
+        return await this.#endAfter(error, { outcome: 'stopped' }, closingFailed);
+      }
+      await this.#end({ outcome: 'succeeded' });
+      return read;
+    } finally {
+      this.#queue.release();
     }
-    await this.#end({ outcome: 'succeeded' });
-    return read;
   }
 
   [nextRow](): RowResult<Row> | Promise<RowResult<Row>> {

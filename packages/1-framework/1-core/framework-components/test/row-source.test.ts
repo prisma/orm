@@ -149,7 +149,10 @@ describe('StatementRows', () => {
     expect(trace.filter((event) => event === 'onRow 1')).toHaveLength(1);
   });
 
-  it('starts no activity when begin throws, and still calls closed', async () => {
+  it.each([
+    ['', undefined],
+    [', whose error stays the one reported when closed throws too', new Error('closed failed')],
+  ])('starts no activity when begin throws, and still calls closed%s', async (_n, closedError) => {
     const refused = new Error('refused');
     const trace: string[] = [];
     const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
@@ -158,7 +161,10 @@ describe('StatementRows', () => {
       },
       open: () => Promise.reject(new Error('open was called')),
       ended: () => trace.push('ended'),
-      closed: () => trace.push('closed'),
+      closed: () => {
+        trace.push('closed');
+        if (closedError) throw closedError;
+      },
     });
 
     await expect(rows.next()).rejects.toBe(refused);
@@ -173,12 +179,99 @@ describe('StatementRows', () => {
       const settled: unknown[] = [];
 
       await Promise.all(
-        [rows.next(), rows.next(), rows.next(), rows.next()].map((read) =>
-          read.then((result) => settled.push(result.value?.id)),
+        [rows.next(), rows.next(), rows.next(), rows.next()].map((read, index) =>
+          read.then((result) => settled.push([index, result.value?.id])),
         ),
       );
 
-      expect(settled).toEqual([1, 2, undefined, undefined]);
+      expect(settled).toEqual([
+        [0, 1],
+        [1, 2],
+        [2, undefined],
+        [3, undefined],
+      ]);
+    },
+  );
+
+  it.each([false, true])(
+    'settles a failed read before those made after it (rows supplied: %s)',
+    async (supplied) => {
+      const mapped = mapRows(
+        new AsyncIterableResult(statement({ ids: [1, 2], supplied }).rows),
+        ({ id }) => {
+          if (id === 2) throw new Error('mapping failed');
+          return id;
+        },
+      );
+      const iterator = mapped[Symbol.asyncIterator]();
+      const settled: unknown[] = [];
+
+      await Promise.all(
+        [iterator.next(), iterator.next(), iterator.next()].map((read) =>
+          read.then(
+            (result) => settled.push(result.value),
+            (error: Error) => settled.push(error.message),
+          ),
+        ),
+      );
+
+      expect(settled).toEqual([1, 'mapping failed', undefined]);
+    },
+  );
+
+  it('sends the statement once when starting it asks for the next row', async () => {
+    const trace: string[] = [];
+    let nested: Promise<IteratorResult<Row, void>> | undefined;
+    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
+      begin: () => {
+        trace.push('begin');
+        nested ??= rows.next();
+        return { middleware: [], plan: exec, context: contextFields(), parent: undefined };
+      },
+      open: (run) => {
+        trace.push('open');
+        return run.openRows(
+          exec,
+          () => [{ id: 1 }, { id: 2 }],
+          (row) => ({ id: Number(row['id']) }),
+        );
+      },
+    });
+
+    expect(await rows.next()).toEqual({ done: false, value: { id: 1 } });
+    expect(await nested).toEqual({ done: false, value: { id: 2 } });
+    expect(trace).toEqual(['begin', 'open']);
+  });
+
+  it.each(['return', 'throw'] as const)(
+    'lets a reading of every row finish before %s()',
+    async (stop) => {
+      const { rows, trace } = statement({ ids: [1, 2] });
+      const failure = new Error('caller');
+
+      const reading = rows[RowSource](({ id }) => id);
+      const stopping = rows[stop](failure).then(
+        (result) => {
+          trace.push('stopped');
+          return result;
+        },
+        (error: unknown) => {
+          trace.push('stopped');
+          return error;
+        },
+      );
+
+      expect(await reading).toEqual([1, 2]);
+      expect(await stopping).toEqual(stop === 'return' ? done : failure);
+      expect(trace).toEqual([
+        'begin',
+        'onRow 1',
+        'onRow 2',
+        'rows succeeded',
+        'ended succeeded 2',
+        'done',
+        'stopped',
+      ]);
     },
   );
 

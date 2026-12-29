@@ -118,29 +118,39 @@ export class ReadQueue<Row> {
     if (this.#busy) {
       return new Promise((resolve, reject) => this.#waiting.push({ read, resolve, reject }));
     }
+    // Busy before it reads, because what it calls, such as a hook, may ask for the next row.
+    this.#busy = true;
     let result: RowResult<Row> | Promise<RowResult<Row>>;
     try {
       result = read();
     } catch (error) {
+      this.release();
       return Promise.reject(error);
     }
-    if (!isWaiting(result)) return Promise.resolve(result);
-    this.#busy = true;
+    if (!isWaiting(result)) {
+      this.release();
+      return Promise.resolve(result);
+    }
     return Promise.resolve(result).then(this.#pass, this.#fail);
   }
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> => {
-    this.#release();
+    this.release();
     return result;
   };
 
   readonly #fail = (error: unknown): never => {
-    this.#release();
+    this.release();
     throw error;
   };
 
+  /** Makes the reads that follow wait until `release`, for a reading that takes every row. */
+  hold(): void {
+    this.#busy = true;
+  }
+
   // The next read starts in a microtask of its own, so that the finished one settles first.
-  #release(): void {
+  release(): void {
     if (this.#waiting.length === 0) this.#busy = false;
     else queueMicrotask(this.#runWaiting);
   }
@@ -159,11 +169,11 @@ export class ReadQueue<Row> {
         Promise.resolve(result).then(
           (row) => {
             resolve(row);
-            this.#release();
+            this.release();
           },
           (error: unknown) => {
             reject(error);
-            this.#release();
+            this.release();
           },
         );
         return;
