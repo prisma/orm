@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "A nested transaction is a savepoint"
-description: "`tx.transaction(cb)` runs its callback in a savepoint, on every SQL database and to any depth. It never joins the outer transaction, and takes no isolation level or timeout. It starts once the database has answered the statements sent on the outer transaction before. While a savepoint is open, other work on the outer transaction is refused. An ORM write of several statements inside a transaction gets a savepoint too, so it is applied completely or not at all."
+description: "`tx.transaction(cb)` runs its callback in a savepoint, on every SQL database and to any depth. It never joins the outer transaction, and takes no isolation level or timeout. It starts once the statements sent on the outer transaction before have been answered or have failed. While a savepoint is open, other work on the outer transaction is refused. An ORM write of several statements inside a transaction gets a savepoint too, so it is applied completely or not at all."
 x-belongs-to: "/design/subjects/runtime-and-middleware.md"
 x-concerns:
   - "/design/subjects/queries.md"
@@ -144,13 +144,13 @@ The runtime therefore keeps, per transaction, a stack of the open levels: the ou
 
 `transaction()` pushes the new savepoint onto the stack before its first `await`, so the second of two concurrent `transaction()` calls on one level is refused as suspended, and `Promise.all([tx.transaction(a), tx.transaction(b)])` rejects for `b`. Only a level's own `commit()` or `rollback()` removes it from the stack.
 
-A statement that a level accepted before `transaction()` was called belongs in front of the savepoint, although it may not have reached the database yet: a middleware hook or the encoding of its parameters may still be running. `transaction()` therefore closes the level to new statements at once, waits until the database has answered every statement the level had accepted, and only then sends `SAVEPOINT`. Without the wait, such a statement could run inside the savepoint, and its `ROLLBACK TO` would undo a write whose caller was told that it is done.
+A statement that a level accepted before `transaction()` was called belongs in front of the savepoint, although it may not have reached the database yet: a middleware hook or the encoding of its parameters may still be running. `transaction()` therefore closes the level to new statements at once, waits until the database has answered every statement the level had accepted, or the statement has failed before it was sent, and only then sends `SAVEPOINT`. Without the wait, such a statement could run inside the savepoint, and its `ROLLBACK TO` would undo a write whose caller was told that it is done.
 
 A query counts as answered when its first row arrives, so a `for await` loop over rows of the enclosing transaction can run a nested one for each row. Where the driver streams rows, with `cursor` on PostgreSQL or `stream` on MySQL and MariaDB, it accepts no other statement on the connection until the loop ends, so there a nested transaction inside the loop waits for the loop, as any other statement does.
 
 The wait ends early when the outer transaction can send nothing more: at its timeout, when it is invalidated, and when its connection is released or destroyed. The nested call then rejects and sends nothing. A middleware hook that runs before its statement is answered must not await a nested transaction on the same transaction, because it would wait for itself.
 
-The outermost transaction follows the same rule on a connection the caller holds: `connection.transaction()` sends `BEGIN` only after the database has answered the statements sent on that connection before the call. Statements sent after the call don't hold it up. One that is sent on the connection before `transaction()` has resolved may run inside the new transaction, and a rollback then undoes it although its caller was told that it succeeded: await `transaction()` first. No timeout covers this wait, because a transaction's timeout starts after `BEGIN`; releasing or destroying the connection ends it.
+The outermost transaction follows the same rule on a connection the caller holds: `connection.transaction()` sends `BEGIN` only after the statements sent on that connection before the call have been answered or have failed. Statements sent after the call don't hold it up. One that is sent on the connection before `transaction()` has resolved may run inside the new transaction, and a rollback then undoes it although its caller was told that it succeeded: await `transaction()` first. No timeout covers this wait, because a transaction's timeout starts after `BEGIN`; releasing or destroying the connection ends it.
 
 A connection that is released while `transaction()` on it is pending, or while its transaction is open, is destroyed instead of returned to its pool. Otherwise the next caller's statements would run in a transaction that nobody commits.
 
