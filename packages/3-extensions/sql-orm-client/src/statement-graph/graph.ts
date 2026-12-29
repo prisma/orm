@@ -270,13 +270,7 @@ function edgesIn(slots: Slots): readonly Edge<unknown>[] {
 }
 
 function tablesReadBy(statements: readonly StatementAst[]): readonly TableStorageCoordinate[] {
-  return uniqueTables(statements.flatMap((ast) => tableSourcesOf(ast).map(storageOf)));
-}
-
-function tableSourcesOf(ast: StatementAst): readonly TableSource[] {
-  return ast.kind === 'insert' && ast.onConflict === undefined && ast.returning === undefined
-    ? [ast.table]
-    : collectTableSources(ast);
+  return uniqueTables(statements.flatMap((ast) => collectTableSources(ast).map(storageOf)));
 }
 
 function uniqueTables(

@@ -16,6 +16,12 @@ interface Sent {
   readonly rowMode?: string;
 }
 
+const queryOfPg = vi.spyOn(pg.Client.prototype, 'query');
+
+afterAll(() => {
+  queryOfPg.mockRestore();
+});
+
 function setup(middleware: SqlMiddleware[] = [], ids: readonly string[] = ['1']) {
   const sent: Sent[] = [];
   const stored = ids.map((id) => ({
@@ -25,16 +31,15 @@ function setup(middleware: SqlMiddleware[] = [], ids: readonly string[] = ['1'])
     views: '0',
     comments: '[]',
   }));
-  const client = Object.assign(new pg.Client(), {
-    release() {},
-    query: async (request: string | Sent) => {
-      if (typeof request === 'string') return { command: request, rows: [], fields: [] };
-      sent.push(request);
-      const fields = Object.keys(stored[0] ?? {}).map((name) => ({ name }));
-      const rows = request.rowMode === 'array' ? stored.map((row) => Object.values(row)) : stored;
-      return { command: 'SELECT', rowCount: rows.length, fields, rows };
-    },
-  });
+  const query = async (request: string | Sent) => {
+    if (typeof request === 'string') return { command: request, rows: [], fields: [] };
+    sent.push(request);
+    const fields = Object.keys(stored[0] ?? {}).map((name) => ({ name }));
+    const rows = request.rowMode === 'array' ? stored.map((row) => Object.values(row)) : stored;
+    return { command: 'SELECT', rowCount: rows.length, fields, rows };
+  };
+  queryOfPg.mockImplementation(query as never);
+  const client = Object.assign(new pg.Client(), { release() {} });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
   const db = postgres({ contract, pg: pool, verifyContractSignature: false, middleware });
   return { sent, db };

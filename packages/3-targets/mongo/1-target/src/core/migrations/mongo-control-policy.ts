@@ -37,7 +37,11 @@ export interface CollectionControl {
   readonly declared: ControlPolicy | undefined;
 }
 
-function declaredCollection(contract: Contract, collection: string): MongoCollection | undefined {
+/** The collection `contract` declares under the name `collection`. */
+export function declaredCollection(
+  contract: Contract,
+  collection: string,
+): MongoCollection | undefined {
   return Object.values(contract.storage.namespaces)
     .map((namespace) => namespace.entries['collection']?.[collection])
     .find((entry) => entry instanceof MongoCollection);

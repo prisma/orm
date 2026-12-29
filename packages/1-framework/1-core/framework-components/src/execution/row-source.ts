@@ -5,8 +5,11 @@ export const RowSource: unique symbol = Symbol.for('@prisma/row-source');
 
 /** Rows a caller either loops over or takes all at once. The first read decides which; the other is then refused. */
 export interface RowSource<Row> extends AsyncGenerator<Row, void, unknown> {
-  /** Reads every row and passes each through `map` before reading the next. When `map` throws, no further row is read and the source is closed as when a loop stops. */
-  [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>;
+  /** Reads every row and passes each through `map` before reading the next. When `map` throws, no further row is read and the source is closed as when a loop stops. The caller gets the error of `map`. When closing fails then too, `closingFailed` gets that error, so that a layer that has to give something back, such as a connection, learns of it. */
+  [RowSource]<Out>(
+    map: (row: Row) => Out,
+    closingFailed?: (error: unknown) => void,
+  ): Promise<Out[]>;
 }
 
 export type RowResult<Row> = IteratorResult<Row, void>;
@@ -49,13 +52,24 @@ export function sameRow<Row>(row: Row): Row {
   return row;
 }
 
+export function ignore(): void {}
+
+/** See {@link RowSource}. Any other generator is read row by row. */
 export async function readAll<Row, Out>(
   rows: AsyncGenerator<Row, void, unknown>,
   map: (row: Row) => Out,
+  closingFailed: (error: unknown) => void = ignore,
 ): Promise<Out[]> {
-  if (isRowSource(rows)) return rows[RowSource](map);
+  if (isRowSource(rows)) return rows[RowSource](map, closingFailed);
   const read: Out[] = [];
-  for await (const row of rows) read.push(map(row));
+  for (let next = await rows.next(); next.done !== true; next = await rows.next()) {
+    try {
+      read.push(map(next.value));
+    } catch (error) {
+      await rows.return().catch(closingFailed);
+      throw error;
+    }
+  }
   return read;
 }
 
@@ -172,9 +186,12 @@ export class MappedRows<In, Out> implements DirectRows<Out> {
     this.#map = map;
   }
 
-  [RowSource]<Mapped>(map: (row: Out) => Mapped): Promise<Mapped[]> {
+  [RowSource]<Mapped>(
+    map: (row: Out) => Mapped,
+    closingFailed?: (error: unknown) => void,
+  ): Promise<Mapped[]> {
     const first = this.#map;
-    return readAll(this.#rows, (row) => map(first(row)));
+    return readAll(this.#rows, (row) => map(first(row)), closingFailed);
   }
 
   [nextRow](): RowResult<Out> | Promise<RowResult<Out>> {

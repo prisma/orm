@@ -2,6 +2,7 @@ import { blindCast } from '@internal/utils/casts';
 import { AsyncIterableResult, takeRows } from './async-iterable-result';
 import {
   type DirectRows,
+  ignore,
   isWaiting,
   iteratorConsumedError,
   nextRow,
@@ -15,7 +16,7 @@ import {
 
 type Rows<Row> = AsyncIterableResult<Row> | readonly Row[];
 
-/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A mapping function that throws ends the reading as `stopped`, as in a loop. */
+/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A mapping function that throws ends the reading as `stopped`, as in a loop, or as `failed` with the closing error when closing the rows fails then. */
 type RowsEnd =
   | { readonly outcome: 'succeeded' | 'stopped' }
   | { readonly outcome: 'failed'; readonly error: unknown };
@@ -84,15 +85,22 @@ class OpenedRows<Row> implements DirectRows<Row> {
     this.#check = check;
   }
 
-  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
+  async [RowSource]<Out>(
+    map: (row: Row) => Out,
+    closingFailed?: (error: unknown) => void,
+  ): Promise<Out[]> {
     if (this.#open === undefined) throw iteratorConsumedError('iterator');
     const rows = this.#opened(this.#open);
     const check = this.#check;
-    if (check === undefined) return readAll(rows, map);
-    return readAll(rows, (row) => {
-      check();
-      return map(row);
-    });
+    if (check === undefined) return readAll(rows, map, closingFailed);
+    return readAll(
+      rows,
+      (row) => {
+        check();
+        return map(row);
+      },
+      closingFailed,
+    );
   }
 
   [nextRow](): RowResult<Row> | Promise<RowResult<Row>> {
@@ -201,22 +209,35 @@ class HeldRows<Resource, Row> implements DirectRows<Row> {
     this.#holding = holding;
   }
 
-  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
+  async [RowSource]<Out>(
+    map: (row: Row) => Out,
+    closingFailed: (error: unknown) => void = ignore,
+  ): Promise<Out[]> {
     if (this.#started) throw iteratorConsumedError('iterator');
     this.#started = true;
     const held = await this.#holding.open();
     this.#held = { resource: held, rows: undefined };
     let read: Out[];
     let mapping = false;
+    let closingFailure: RowsEnd | undefined;
     try {
-      read = await readAll(sourceOf(this.#rowsOf(held)), (row) => {
-        mapping = true;
-        const mapped = map(row);
-        mapping = false;
-        return mapped;
-      });
+      read = await readAll(
+        sourceOf(this.#rowsOf(held)),
+        (row) => {
+          mapping = true;
+          const mapped = map(row);
+          mapping = false;
+          return mapped;
+        },
+        (error) => {
+          closingFailure = { outcome: 'failed', error };
+          closingFailed(error);
+        },
+      );
     } catch (error) {
-      return this.#endAfter(error, mapping ? { outcome: 'stopped' } : undefined);
+      if (!mapping) return this.#endAfter(error);
+      if (closingFailure !== undefined) return this.#endAfter(error, closingFailure);
+      return this.#endAfter(error, { outcome: 'stopped' }, closingFailed);
     }
     await this.#end({ outcome: 'succeeded' });
     return read;
@@ -291,8 +312,12 @@ class HeldRows<Resource, Row> implements DirectRows<Row> {
 
   readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error);
 
-  async #endAfter(error: unknown, end: RowsEnd = { outcome: 'failed', error }): Promise<never> {
-    await this.#end(end).catch(() => undefined);
+  async #endAfter(
+    error: unknown,
+    end: RowsEnd = { outcome: 'failed', error },
+    closingFailed: (error: unknown) => void = ignore,
+  ): Promise<never> {
+    await this.#end(end).catch(closingFailed);
     throw error;
   }
 
@@ -310,7 +335,7 @@ class HeldRows<Resource, Row> implements DirectRows<Row> {
  *
  * With `holding`, that read first waits for `open`, and `rows` gets what it resolved to. `rows` stays a function of its own because a promise can't hold a result: it would read the rows of it. When `open` rejects, so does the read, and `close` is not called.
  *
- * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps the rows threw, and `failed` with the error when anything else failed or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
+ * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps the rows threw, and `failed` with the error when anything else failed, also closing the rows after such a function threw, or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
  */
 export function rowsOnFirstRead<Row>(
   rows: () => AsyncIterableResult<Row> | readonly Row[],

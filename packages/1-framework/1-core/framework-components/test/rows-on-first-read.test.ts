@@ -16,10 +16,18 @@ interface Options {
 function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
   let next = 1;
   const rows = {
-    async [RowSource]<Out>(map: (value: number) => Out): Promise<Out[]> {
+    async [RowSource]<Out>(
+      map: (value: number) => Out,
+      closingFailed?: (error: unknown) => void,
+    ): Promise<Out[]> {
       trace.push('read whole');
       if (rowFailure) throw rowFailure;
-      return [map(1), map(2)];
+      try {
+        return [map(1), map(2)];
+      } catch (error) {
+        if (returnFailure) closingFailed?.(returnFailure);
+        throw error;
+      }
     },
     async next() {
       trace.push('next');
@@ -378,6 +386,25 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
           'close session stopped',
         ]);
       }
+    });
+
+    it('tells close when a mapping throws and ending the rows fails too, through every layer', async () => {
+      const { result, trace } = held({ returnFailure: new Error('ending') });
+      const ends: string[] = [];
+      const checked = rowsOnFirstRead(() => result, { check() {} });
+      const outer = rowsOnFirstRead(() => rowsOnFirstRead(() => checked), {
+        open: async () => undefined,
+        close: async (_nothing, end) => {
+          ends.push(end.outcome === 'failed' ? (end.error as Error).message : end.outcome);
+        },
+      });
+      const mapped = mapRows(outer, () => {
+        throw new Error('mapping');
+      });
+
+      await expect(read(mapped)).rejects.toThrow('mapping');
+      expect(trace.at(-1)).toBe('close session failed: ending');
+      expect(ends).toEqual(['ending']);
     });
   });
 

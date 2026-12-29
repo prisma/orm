@@ -1,6 +1,7 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { ExecutionPlan } from './query-plan';
 import {
+  ignore,
   isWaiting,
   iteratorConsumedError,
   nextRow,
@@ -79,7 +80,10 @@ export class StatementRows<
     this.#body = body;
   }
 
-  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
+  async [RowSource]<Out>(
+    map: (row: Row) => Out,
+    closingFailed: (error: unknown) => void = ignore,
+  ): Promise<Out[]> {
     if (this.#state !== 'idle') {
       throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
     }
@@ -97,7 +101,7 @@ export class StatementRows<
         failedAs = 'failed';
       }
     } catch (error) {
-      return this.#endAfter(error, failedAs);
+      return this.#endAfter(error, failedAs, closingFailed);
     }
     await this.#end('succeeded');
     return read;
@@ -189,8 +193,12 @@ export class StatementRows<
   }
 
   /** Ends the activity because of `error` and rejects with it, also when closing the rows fails. */
-  async #endAfter(error: unknown, outcome: 'failed' | 'stopped'): Promise<never> {
-    await this.#end(outcome).catch(() => undefined);
+  async #endAfter(
+    error: unknown,
+    outcome: 'failed' | 'stopped',
+    closingFailed: (error: unknown) => void = ignore,
+  ): Promise<never> {
+    await this.#end(outcome).catch(closingFailed);
     throw error;
   }
 
