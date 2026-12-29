@@ -22,7 +22,7 @@ To change a decision, write a new ADR, and correct the old one in the same pull 
 - Correct every text that refers to the old one.
 - Add its number to the [numbers that are not used again](../architecture%20docs/adrs/README.md#numbers-that-are-not-used-again).
 
-Git keeps the old text.
+If a published package or skill links to the old ADR, keep a short page at its path that names the new one. Git keeps the old text.
 
 ## Contributor provenance
 

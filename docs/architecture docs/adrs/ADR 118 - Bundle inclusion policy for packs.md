@@ -6,7 +6,7 @@ Preflight-as-a-service (PPg), which is not built yet, and to which the CLI only 
 
 ## Problem
 
-- Hosted preflight needs a fork of the target database with the right extensions and versions
+- Hosted preflight needs a database with the right extensions and versions
 - Bundles must be self-contained, with no network or registry access, yet convey required packs
 - Results must be reproducible across runs and environments
 - Security boundary must prevent arbitrary code execution and supply-chain risks
@@ -25,7 +25,7 @@ A preflight bundle must include the following pack artifacts:
 - `plans/**/*.json` or ndjson for recorded Plans, each with annotations per ADR 018
 - `migrations/*/migration.json` migration definitions and node tasks with op IDs and args
 - `ops/*.js` custom operation implementations when present, plus `ops/*.manifest.json` per ADR 041
-- `fixtures/**` optional seed data for the fork
+- `fixtures/**` optional seed data for that database
 
 **No server extension binaries, installers, or network references allowed**
 
@@ -92,7 +92,7 @@ On bundle ingestion PPg performs:
 
 ## Preflight behavior matrix
 
-- **Apply mode**: PPg would apply the migrations to a fork of the target database with the required packs enabled. If a required pack is unavailable in the region, the job would fail with `E_PACK_UNAVAILABLE`
+- **Apply mode**: PPg would apply the migrations to a database with the required packs enabled. If a required pack is unavailable in the region, the job would fail with `E_PACK_UNAVAILABLE`
 - **EXPLAIN-only mode**: Would require the same packs to produce realistic plans. If packs were unavailable, PPg would fail with `E_PACK_UNAVAILABLE` rather than attempt a degraded parse-only mode
 
 ## Security and privacy

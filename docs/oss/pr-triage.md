@@ -87,7 +87,7 @@ CodeRabbit reviews PRs based on `main` and `v7`, but not `7.9.x`. On a `7.9.x` P
 
 ## Step 5 — Direction fit
 
-This applies to features and refactors on `main`, and to feature requests. Fixes rarely need it.
+This applies to features and refactors on `main`, to feature requests, and to what you are about to propose yourself. Fixes rarely need it.
 
 Before answering, check these, and cite what you found:
 
@@ -104,7 +104,7 @@ Give the PR, or the feature request, one of these four verdicts, with one senten
 | `unclear` | The documents do not clearly speak to it, or they point in different directions |
 | `not_applicable` | A bug, or anything else where direction means nothing |
 
-The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
+The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
 
 Questions that resolve most cases:
 
