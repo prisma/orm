@@ -1,9 +1,21 @@
+---
+type: ADR
+title: "A SQL driver does not resend a statement after its connection fails"
+description: "If a connection fails, or the wait for an answer ends, no SQL driver sends the statement again, because the server may have run it already. The only exception is a stale prepared statement (ADR 210). A connection is closed if the start or the end of a transaction got no answer. The caller gets a `SqlConnectionError`, and an application that wants a retry repeats its own unit of work. Instead, a driver with a pool checks a connection that sat idle before it uses it, and this can't be switched off. MongoDB's driver does resend, by its own protocol."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 337 — A SQL driver does not resend a statement after its connection fails
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-27
 **Domain:** Adapters / Targets
-**Related:** [ADR 159 — Driver Terminology and Lifecycle](ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md) (how a driver ensures a connection is its own choice), [ADR 210 — Prepared Statements](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) (the one statement a driver sends again: a re-prepare after the server lost a prepared statement), [ADR 003 — One Query One Statement](ADR%20003%20-%20One%20Query%20One%20Statement.md), [Project intent](../../design/00-purpose/project-intent.md) ("No hidden extra round-trips, fallbacks or guesses"), [Adapters & Targets](../subsystems/5.%20Adapters%20&%20Targets.md)
+**Related:** [ADR 159 — Driver Terminology and Lifecycle](ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md) (how a driver ensures a connection is its own choice), [ADR 210 — Prepared Statements](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) (the one statement a driver sends again: a re-prepare after the server lost a prepared statement), [ADR 003 — One Query One Statement](ADR%20003%20-%20One%20Query%20One%20Statement.md), [Project intent](../../design/purpose.md) ("No hidden extra round-trips, fallbacks or guesses"), [Adapters & Targets](../subsystems/5.%20Adapters%20&%20Targets.md)
 
 ## At a glance
 
@@ -43,9 +55,9 @@ Here the work is a read, which the application knows is safe to run twice. For a
 
 **A SQL driver does not resend a statement after its connection fails.** This covers every statement a caller sent, read or write, inside or outside a transaction.
 
-**The same holds when the connection lives and only the wait for the answer ended,** as when `pg`'s `query_timeout` passes, and when a cursor fails. The driver does not try the statement again without a cursor. The caller gets the error, and a write may have been stored. The one statement that a driver does send again is a prepared statement that the server refused before it ran, because it no longer has the statement or its plan ([ADR 210](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
+**The same holds when the connection lives and only the wait for the answer ended,** as when `pg`'s `query_timeout` passes, and when a cursor fails. The driver does not try the statement again without a cursor. The caller gets the error, and a write may have been stored. The one statement that a driver does send again is a prepared statement that failed because the server no longer has it, or because a plan is out of date, and only if it can't have committed anything ([ADR 210](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)).
 
-**A connection whose transaction may still be open is closed, not reused.** When the wait for the start or the end of a transaction ends without an answer, the driver cannot tell whether the transaction is open. A later write on that connection could be reported as done and never be committed.
+**A connection is closed, not reused, when the driver got no answer to the start or the end of a transaction that it sent, or when the server refused its `ROLLBACK`.** The driver cannot tell whether the transaction is open. A later write on that connection could be reported as done and never be committed.
 
 What to use instead:
 
@@ -64,7 +76,7 @@ What the check does not cover still fails with `SqlConnectionError`: a connectio
 
 ## How this fits the project intent
 
-The [project intent](../../design/00-purpose/project-intent.md) promises "no hidden extra round-trips, fallbacks or guesses", and [ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md) promises one statement per query.
+The [project intent](../../design/purpose.md) promises "no hidden extra round-trips, fallbacks or guesses", and [ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md) promises one statement per query.
 
 The check does not break that promise. It is driver behaviour that manages connection state in direct response to what the user asked for. The user wants to send a query, and the extra round trip makes sure that a connection whose state cannot be trusted still works before the query goes out on it. What the project intent forbids is the framework adding round trips for purposes other than the user's own.
 

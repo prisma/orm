@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Established Conventions in Migration Systems"
+description: "What do Rails, Liquibase, Django, Sqitch, Atlas and Prisma 5/6 call the parts of a migration system, where do they differ, and which of these terms and commands suit Prisma 8? A verdict for each concept, with reasons, from before the migration commands were settled."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # Established Conventions in Migration Systems
+
+> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 > Synthesis of six reference systems — ActiveRecord, Liquibase, Django, Sqitch, Atlas, Prisma 5/6 — identifying accepted convention, the points where reference systems genuinely disagree, and how each maps to a graph-based migration model.
 >
@@ -128,7 +137,7 @@ Linear systems treat **VCS merge conflicts** as the team's serialization mechani
 
 ### Fit to our model
 
-We're a **cyclic graph**. Per the [Migration System subsystem doc](../../../architecture%20docs/subsystems/7.%20Migration%20System.md): *"The graph tolerates cycles (e.g. rollback migrations like C1→C2→C1) — the pathfinder uses BFS with visited-node tracking to select the shortest path."*
+We're a **cyclic graph**. Per the [Migration System subsystem doc](../../subsystems/7.%20Migration%20System.md): *"The graph tolerates cycles (e.g. rollback migrations like C1→C2→C1) — the pathfinder uses BFS with visited-node tracking to select the shortest path."*
 
 This is a real divergence from every surveyed system. The vocabulary cost: "rollback" doesn't unrow the ledger; instead, the user applies a *forward* migration whose `to` happens to equal a prior state. Most users will arrive at this surface with "rollback" already meaning "undo the last forward step" (Rails / Liquibase) or "delete the row" (Django / Prisma). We owe a clear explanation that **our model has no `down` migration concept** — rollback is forward-applied to a destination of the user's choice.
 
@@ -277,7 +286,7 @@ Most surveyed systems answer #1 implicitly (during apply) and #2 only via shadow
 
 ### Verdict
 
-**Adopt `db verify` as a first-class verb; reject a preflight service built into the CLI.** An earlier draft proposed `migration preflight <id>` (shadow-DB apply locally, PPg hosted). Rejected for the CLI: diffing is fully offline against on-disk snapshots, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
+**Adopt `db verify` as a first-class verb; reject a preflight service built into the CLI.** An earlier draft proposed `migration preflight <id>` (shadow-DB apply locally, PPg hosted). Rejected for the CLI: diffing is fully offline against on-disk snapshots, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 
 ---
 
@@ -420,5 +429,5 @@ The final step of the audit walks this table against every existing CLI command 
 
 ## See also
 
-- [`../../10-domains/migration/`](../../10-domains/migration/) — the Prisma 8 migration domain model, which acts on the verdicts in this synthesis.
+- [`../../10-domains/migration/`](../../../design/10-domains/migration/) — the Prisma 8 migration domain model, which acts on the verdicts in this synthesis.
 - [`./atlas.md`](./atlas.md), [`./active-record.md`](./active-record.md) — per-system vocabulary summaries this synthesis drew from.

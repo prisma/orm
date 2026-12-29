@@ -205,7 +205,7 @@ The snippets above are illustrative. Before a slice treats one as fact, it re-ve
 - **SQL query builder and relational core** (`packages/2-sql-family/4-lanes`): the `Expression` type, `fns`, and the existing callback form of `table.update(...)`. [ADR 270](../../docs/architecture%20docs/adrs/ADR%20270%20-%20ORM%20queries%20use%20the%20query%20builder's%20functions%20and%20a%20model's%20indexes.md) is the source of the `{ fns, indexes }` argument. Decisions 15 and 16 change the type of every condition the query builder's `fns` returns and the type its `where` and join `on` callbacks return.
 - **Query operations.** [ADR 203](../../docs/architecture%20docs/adrs/ADR%20203%20-%20Trait-targeted%20operation%20arguments.md) and [ADR 206](../../docs/architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md) define how an operation is authored and dispatched on a codec or a trait. ADR 203 says the ORM returns a comparison-methods object for a non-predicate operation; decision 5 changes that sentence.
 - **Framework domain.** `packages/1-framework` does not change. The `numeric` trait already exists there, and the numeric operations are declared and typed by the SQL targets (decision 11).
-- **Product direction.** No entry on the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list) covers this. It belongs to the vision's Querying theme.
+- **Product direction.** No entry on the [steering list](../../docs/design/subjects/declined-features.md) covers this. It belongs to the vision's Querying theme.
 - **`projects/port-all-tests`** lists atomic number operations as inexpressible. This project makes them expressible; re-classifying those ports is that project's work.
 
 ### Contract impact

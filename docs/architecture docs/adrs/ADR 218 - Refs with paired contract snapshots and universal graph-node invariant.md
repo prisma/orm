@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Refs with paired contract snapshots and universal graph-node invariant"
+description: "A migration may start only at a contract that a migration on disk starts or ends at, or at the empty one. The exception is an empty graph: `migration plan` then also writes a first migration up to the `db` ref. Planning never opens a connection. `db` is a default name, not protected. No longer valid: snapshots beside each ref (ADR 240), and when commands move `db` (ADR 327, 343)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 218 — Refs with paired contract snapshots and universal graph-node invariant
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 

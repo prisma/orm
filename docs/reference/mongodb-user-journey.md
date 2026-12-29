@@ -1,4 +1,13 @@
+---
+type: Research
+title: "MongoDB User Journey"
+description: "Where a typical developer got stuck when using an ORM with an existing MongoDB database: introspection, polymorphic fields, moving data between collections, and vector search. It is a story based on input from MongoDB's Node.js driver team, with a table of what Prisma 8 meant to do about each point."
+x-belongs-to: "/design/subjects/databases/mongodb.md"
+---
+
 # MongoDB User Journey
+
+> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
 
 A narrative walkthrough of a typical developer's experience using an ORM with MongoDB, highlighting the friction points that Prisma 8 aims to solve. Based on input from MongoDB's Node.js Driver team.
 
