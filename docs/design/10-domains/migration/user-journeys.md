@@ -178,7 +178,7 @@ Two distinct verification verbs, two distinct questions:
 | `db verify` | Live DB satisfies its contract | Yes (read-only) |
 | `migration check [<m>]` | Migration artifact / graph integrity | No |
 
-The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. Prisma ORM does not use a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). A preflight, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md)). **Not built yet.** See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
+The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. Prisma ORM does not use a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). **Not built yet.** See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
 
 **Exercised by:** `migration-check.e2e.test.ts`.
 

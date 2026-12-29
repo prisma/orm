@@ -4,7 +4,7 @@
 
 ## Context
 
-Plans execute against heterogeneous targets and drivers that surface wire types not directly usable in JS/TS. Users expect stable, predictable JS values that respect the data contract's types and nullability. Lanes may request explicit casts or richer shapes (JSON aggregates, arrays), and a hosted PPg preflight, which is not built yet, must decode consistently for diagnostics. We need a single composition model for where decoding logic lives, how it is selected, and what happens on conflicts or failures.
+Plans execute against heterogeneous targets and drivers that surface wire types not directly usable in JS/TS. Users expect stable, predictable JS values that respect the data contract's types and nullability. Lanes may request explicit casts or richer shapes (JSON aggregates, arrays), and a hosted PPg preflight service, which is not built yet, must decode consistently for diagnostics. We need a single composition model for where decoding logic lives, how it is selected, and what happens on conflicts or failures.
 
 ## Decision
 
@@ -196,7 +196,7 @@ For each row:
 - Lane hints override confirmed by golden tests
 - Contract-declared codecs honored across all lanes
 - Adapter profiles document default codec mappings
-- A PPg preflight surfaces decoded diagnostics without executing untrusted codecs
+- A PPg preflight service surfaces decoded diagnostics without executing untrusted codecs
 
 ## Alternatives considered
 

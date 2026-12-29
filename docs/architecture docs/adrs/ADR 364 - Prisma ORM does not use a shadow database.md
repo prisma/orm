@@ -19,12 +19,12 @@ Use this instead:
 
 A tool that keeps only SQL scripts can't tell from a script what schema it leads to. So it runs all scripts in a shadow database and looks at the result. Prisma 7 did this in `migrate dev`, so users needed a second database, the right to create one, and the same extensions and versions in it.
 
-A Prisma 8 migration names the contract it starts from and the contract it leads to, and both are files in the repository. So the schema it leads to is known without running it.
+A Prisma 8 migration names the contract it starts from and the contract it leads to ([ADR 001](ADR%20001%20-%20Migrations%20as%20Edges.md)), and both are files in the repository. So the schema it leads to is known without running it.
 
 ## Consequences
 
 - Before a migration is applied, Prisma ORM can't tell whether an operation will fail on the real data. `db migrate` finds that out as it runs: it checks before and after each operation, and compares the result with the contract.
-- To try a migration earlier, run `db migrate` against a copy of the database that you made yourself. A service that does this for users would be a preflight, which [ADR 365](ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user%27s%20stack%2C%20not%20from%20the%20CLI.md) covers.
+- To try a migration earlier, run `db migrate` against a copy of the database that you made yourself. A preflight service would do this for users ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 - No condition for reopening this decision is recorded.
 
 ## Alternatives considered

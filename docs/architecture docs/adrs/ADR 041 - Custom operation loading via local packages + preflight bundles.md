@@ -53,7 +53,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted se
 
 ## Migration bundle for hosted services
 
-**Not built yet:** no command produces a bundle, and no hosted preflight reads one ([ADR 365](ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md)). This section and "PPg runner behavior" say what a bundle would have to be.
+**Not built yet:** no command produces a bundle, and no hosted preflight service reads one ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). This section and "PPg runner behavior" say what a bundle would have to be.
 
 ### Contents
 
@@ -142,5 +142,5 @@ For each executed op, record:
 - ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 040 — Node task execution environment & sandboxing
-- ADR 365 — A preflight comes from the user's stack, not from the CLI
+- ADR 365 — The CLI and Prisma ORM provide no preflight service
 

@@ -526,7 +526,7 @@ Operations fall into three categories:
 
 ### Checks before the apply
 
-- A corrective migration is checked with `migration check` and previewed where the target database can be reached with `db migrate --dry-run`, which changes nothing
+- A corrective migration is checked with `migration check`, and previewed with `db migrate --dry-run` where the target database can be reached
 - No recovery is tried in a shadow database first ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Audit Trail
