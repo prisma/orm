@@ -1366,7 +1366,7 @@ function idProblem(field: FieldSymbol, storedName: string): string | undefined {
     return `it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. ${edit} if the stored ids are ObjectIds, or remove @default(auto()).`;
   }
   if (field.typeName === 'Bytes' && !isStoredAsObjectId(field)) {
-    return 'its type is Bytes, which this contract source does not accept for an id yet. Another program may have stored UUIDs in it, which Prisma 8 would read as plain bytes: then no filter and no relation finds the document, and nothing reports an error. This model cannot use this contract source until a later release accepts such an id, or until the stored ids are rewritten with another type, along with every field that refers to them. The Prisma 6 client then uses that type too, so change its code, and stop the app while you replace the ids and deploy the change.';
+    return 'its type is Bytes, which this contract source does not accept for an id yet. Another program may have stored UUIDs in it, which Prisma 8 would read as plain bytes: then a filter by the id finds no document, and a key that Prisma 8 writes from it refers to none, without an error. This model cannot use this contract source until a later release accepts such an id, or until the stored ids are rewritten with another type, along with every field that refers to them. The Prisma 6 client then uses that type too, so change its code, and stop the app while you replace the ids and deploy the change.';
   }
   return undefined;
 }
