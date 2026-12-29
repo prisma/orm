@@ -201,6 +201,16 @@ describe('Mongo upsert, pull through a codec', {
       (u) => [u.entries.pull({ value: new Custom(red) })],
     ],
     [
+      'null in a member',
+      { entries: [{}, { value: null }, { value: [null] }, { value: 'apple' }] },
+      (u) => [u.entries.pull({ value: new Custom(null) })],
+    ],
+    [
+      'null of a custom codec',
+      { custom: [null, 'apple'] },
+      (u) => [u.custom.pull(new Custom(null))],
+    ],
+    [
       'an ObjectId',
       { objectIds: [objectId, new ObjectId()] },
       (u) => [u.objectIds.pull(objectId.toHexString())],

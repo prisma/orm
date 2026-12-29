@@ -502,7 +502,7 @@ export const mongoStringCodec = mongoCodec({
 });
 ```
 
-Never encode a value to a document whose keys are MongoDB operators, such as `$each` or `$gt`: an update sends the encoded value as it is, so MongoDB would run it as an operator.
+Never encode a value to a document whose keys are MongoDB operators, such as `$each` or `$gt`. The update operations `push`, `addToSet` and `pull` send the encoded value as it is, so MongoDB would add the items of an `$each`, and use a `$gt` as the condition of the `pull`.
 
 `Json` (`mongo/json@1`) means a JSON value, no more. `toWire` accepts exactly a plain JSON value (plain objects, arrays without holes, strings, finite numbers, booleans, `null`) and refuses anything else at any depth with `RUNTIME.ENCODE_FAILED`, naming its path. `fromWire` accepts a stored value whose every part is a BSON `object`, `array`, `string`, `double`, `int`, `bool`, `null`, or a `long` in the safe-integer range (returned as a `number`), and refuses anything else (a `Date`, `ObjectId`, `Decimal128`, `Binary`, regex, timestamp, a larger `long`, a non-finite double) with `RUNTIME.DECODE_FAILED`, naming its BSON type and path. The validator admits the same BSON types at the field's top level.
 

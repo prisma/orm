@@ -237,16 +237,17 @@ function unlessCondition(
 
 /** A member of a list item compared as a MongoDB query compares it: `null` also matches an absent member, and any value matches a list that contains it. */
 function memberMatches(path: string, member: MongoAggExpr, value: MongoValue): MongoAggExpr {
-  const isListWith = (item: MongoAggExpr) =>
-    both(MongoAggOperator.of('$isArray', member), MongoAggOperator.of('$in', [item, member]));
-  if (value === null) return either(isAbsentOrNull(member), isListWith(MongoAggLiteral.of(null)));
   return withValue(value, (bound) =>
     unlessCondition(
       path,
       member,
       bound,
       ['regex'],
-      either(equal(member, bound), isListWith(bound)),
+      either(
+        equal(member, bound),
+        both(hasType(bound, 'null'), hasType(member, 'missing')),
+        both(MongoAggOperator.of('$isArray', member), MongoAggOperator.of('$in', [bound, member])),
+      ),
     ),
   );
 }
