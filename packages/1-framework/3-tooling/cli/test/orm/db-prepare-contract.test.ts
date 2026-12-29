@@ -24,10 +24,10 @@ describe('readContractDocument, which db init and db update read the contract wi
     );
   }
 
-  it('reads a contract in a format version it knows', async () => {
-    await writeContract({ formatVersion: 1 });
+  it.each([1, 2])('reads a contract in format version %i, keeping it', async (formatVersion) => {
+    await writeContract({ formatVersion });
     const read = await readContractDocument(contractPath);
-    expect(read).toMatchObject({ ok: true, value: { formatVersion: 1, target: 'postgres' } });
+    expect(read).toMatchObject({ ok: true, value: { formatVersion, target: 'postgres' } });
   });
 
   it.each([
@@ -38,7 +38,7 @@ describe('readContractDocument, which db init and db update read the contract wi
       { schemaVersion: '2' },
       'CONTRACT.FORMAT_VERSION_MISSING',
     ],
-    ['a newer release wrote', { formatVersion: 2 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
+    ['a newer release wrote', { formatVersion: 3 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
   ])('refuses a contract %s, naming the file', async (_, version, code) => {
     await writeContract(version);
     const read = await readContractDocument(contractPath);

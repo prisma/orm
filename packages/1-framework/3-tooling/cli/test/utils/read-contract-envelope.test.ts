@@ -31,18 +31,21 @@ describe('readContractEnvelope', () => {
     );
   }
 
-  it('reads the envelope of a contract in a format version it knows', async () => {
-    await writeContract({ formatVersion: 1 });
-    expect(await readContractEnvelope({ contract: { output: contractPath } })).toMatchObject({
-      formatVersion: 1,
-      storageHash: STORAGE_HASH,
-      target: 'postgres',
-      targetFamily: 'sql',
-    });
-  });
+  it.each([1, 2])(
+    'reads the envelope of a contract in format version %i, keeping that version',
+    async (formatVersion) => {
+      await writeContract({ formatVersion });
+      expect(await readContractEnvelope({ contract: { output: contractPath } })).toMatchObject({
+        formatVersion,
+        storageHash: STORAGE_HASH,
+        target: 'postgres',
+        targetFamily: 'sql',
+      });
+    },
+  );
 
   it('refuses a contract written by a newer release, naming the file', async () => {
-    await writeContract({ formatVersion: 2 });
+    await writeContract({ formatVersion: 3 });
     await expect(
       readContractEnvelope({ contract: { output: contractPath } }),
     ).rejects.toMatchObject({

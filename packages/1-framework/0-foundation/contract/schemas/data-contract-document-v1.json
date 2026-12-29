@@ -12,7 +12,7 @@
     },
     "formatVersion": {
       "type": "integer",
-      "enum": [1],
+      "enum": [1, 2],
       "description": "The version of the contract file's format"
     },
     "target": {

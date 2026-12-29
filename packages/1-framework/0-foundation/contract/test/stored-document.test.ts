@@ -1,6 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
+  CONTRACT_FORMAT,
+  CONTRACT_FORMAT_VERSIONS_READ,
   convertContractDocument,
+  NEWEST_CONTRACT_FORMAT_VERSION,
   readStoredDocument,
   type StoredDocument,
   type StoredFormat,
@@ -82,10 +85,35 @@ describe('a stored format with a version and no conversion into it', () => {
   });
 });
 
+describe('the published contract versions that 8.0 families use', () => {
+  it('stay at version 1 while version 2 is read', () => {
+    expect(() => convertContractDocument({ formatVersion: 2 })).not.toThrow();
+    expect(CONTRACT_FORMAT_VERSIONS_READ).toEqual([1]);
+    expect(NEWEST_CONTRACT_FORMAT_VERSION).toBe(1);
+  });
+
+  it('give version 1 for a version 1 contract, and refuse version 2 as written by a newer release', () => {
+    expect(readStoredDocument({ formatVersion: 1 }, CONTRACT_FORMAT).formatVersion).toBe(1);
+    expect(caught(() => readStoredDocument({ formatVersion: 2 }, CONTRACT_FORMAT))).toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_NEWER',
+    });
+  });
+});
+
 describe('convertContractDocument', () => {
-  it('returns a version 1 contract as it is', () => {
-    const document = { formatVersion: 1, targetFamily: 'sql', storage: {} };
-    expect(convertContractDocument(document)).toBe(document);
+  it.each([1, 2])(
+    'returns a version %i contract as it is, with its own version',
+    (formatVersion) => {
+      const document = { formatVersion, targetFamily: 'sql', storage: {} };
+      expect(convertContractDocument(document)).toBe(document);
+    },
+  );
+
+  it('refuses a version 3 contract as written by a newer release', () => {
+    expect(caught(() => convertContractDocument({ formatVersion: 3 }))).toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_NEWER',
+      why: 'It is in format version 3, and this release of Prisma reads format versions 1, 2 only.',
+    });
   });
 
   it('refuses a contract with neither version field, naming the file and the extension', () => {
