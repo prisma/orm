@@ -34,7 +34,7 @@ export function mapSignatureCheckFailures(
         spaceId,
         remediation:
           spaceId === appSpaceId
-            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the contract signature, or roll the database back to the recorded hash.`
+            ? `Run \`${cliCommand(invocation, 'db update')}\` to advance the contract signature, or roll the database back to the recorded hash. db update drops what this contract does not have, which may be another branch's work.`
             : `Apply on-disk migrations under \`${migrationsDir}/${spaceId}/\` to advance the contract signature, or remove the conflicting signature row.`,
       });
       continue;

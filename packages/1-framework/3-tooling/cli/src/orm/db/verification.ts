@@ -341,7 +341,7 @@ export function schemaDriftNextActions(inputs: {
     ...(recovery.kind === 'db-update'
       ? [
           runCommandAction(
-            `Change the database to match the contract, then ${verb} again`,
+            `Change the database to match the contract, then ${verb} again. db update drops what this contract does not have, which may be another branch's work`,
             cliCommand(
               inputs.invocation,
               'db update',

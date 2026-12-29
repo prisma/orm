@@ -60,6 +60,9 @@ import {
   errorPathUnreachable,
   type PathUnreachable,
   type PathUnreachableMeta,
+  PLAN_ON_TOP_WHY,
+  type PlanOnTopReason,
+  planAgainThenApply,
   planThenApply,
 } from '../../utils/cli-errors';
 import {
@@ -101,9 +104,11 @@ import {
   checkRunPolicies,
   type DatabasePoliciesToWrite,
   databasePoliciesInForce,
+  declaredChangeOf,
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
+import { hasPassed, haveSeparateMigrations } from './graph-queries';
 import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
@@ -245,10 +250,8 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       : target.kind === 'ref'
         ? target.ref.hash
         : target.hash;
-  const inForce = databasePoliciesInForce(
-    await familyInstance.readDatabaseConfig({ driver }),
-    familyInstance.databaseConfigLocation,
-  );
+  const databaseConfig = await familyInstance.readDatabaseConfig({ driver });
+  const inForce = databasePoliciesInForce(databaseConfig, familyInstance.databaseConfigLocation);
 
   // Plan every space via graph-walk. App space targets `ref` when
   // provided, otherwise its own head; extensions always walk to their
@@ -268,6 +271,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     invocation: options.invocation,
     readLedger: (spaceId) => familyInstance.readLedger({ driver, space: spaceId }),
     change: inForce.change,
+    declaredChange: declaredChangeOf(databaseConfig, ref),
   });
   if (!planned.ok) {
     return notOk(planned.failure);
@@ -1028,6 +1032,8 @@ export async function planEverySpace(
     readonly readLedger: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
     /** The database's change policy in force, which decides the recoveries a mismatch gives. */
     readonly change: readonly ChangeStrategy[];
+    /** The change policy somebody declared, as `declaredChangeOf` finds it. */
+    readonly declaredChange: readonly ChangeStrategy[] | undefined;
   },
 ): Promise<Result<ReadonlyMap<string, PlannedSpaceOutcome>, CliStructuredError>> {
   const { aggregate } = args;
@@ -1056,6 +1062,7 @@ export async function planEverySpace(
         ledger: await readLedgerQuietly(() => args.readLedger(space.spaceId)),
         invocation: args.invocation,
         change: args.change,
+        declaredChange: args.declaredChange,
         targetRefName: args.appTarget.refName,
       }),
     );
@@ -1266,6 +1273,15 @@ export function unreachableSpaceFailure(
   },
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
+    if (haveSeparateMigrations(run.appSpace.graph, space.fromHash, space.targetHash)) {
+      return buildPlanOnTopFailure(space, run, 'separate');
+    }
+    if (
+      run.target?.kind === 'ref' &&
+      hasPassed(run.appSpace.graph, space.fromHash, space.targetHash)
+    ) {
+      return buildPlanOnTopFailure(space, run, 'passed');
+    }
     return buildPathNotFoundFailure(
       space.spaceId,
       space.fromHash,
@@ -1342,7 +1358,50 @@ export function buildPathNotFoundFailure(
   invocation: CliInvocation,
 ): CliStructuredError {
   const failure = pathNotFound(spaceId, fromHash, targetHash);
-  return errorPathUnreachable(failure, planThenApply(plan, invocation));
+  return errorPathUnreachable(
+    failure,
+    planThenApply(plan, invocation, { mayBePlannedBefore: plan.to.kind === 'default' }),
+  );
+}
+
+/**
+ * The `pathUnreachable` failure when a plan straight to the target would drop what the database has:
+ * each has migrations the other lacks (`separate`), or the target is a ref still at a contract the
+ * database has passed (`passed`).
+ */
+function buildPlanOnTopFailure(
+  space: { readonly spaceId: string; readonly fromHash: string; readonly targetHash: string },
+  run: {
+    readonly appSpace: PlanSpace;
+    readonly target: MigrateTarget | undefined;
+    readonly invocation: CliInvocation;
+    readonly change: readonly ChangeStrategy[] | undefined;
+  },
+  target: PlanOnTopReason,
+): CliStructuredError {
+  const failure = pathNotFound(space.spaceId, space.fromHash, space.targetHash);
+  const planTo = (end: PlanEnd) =>
+    migrationPlanArguments(
+      run.appSpace,
+      databasePositionOf(space.fromHash),
+      end,
+      signCommand(run.invocation, run.change),
+    );
+  return errorPathUnreachable(
+    {
+      ...failure,
+      why: `${failure.why} ${PLAN_ON_TOP_WHY[target]}`,
+    },
+    planAgainThenApply(
+      {
+        toEmitted: planTo({ kind: 'emitted' }),
+        toTarget: run.target === undefined ? undefined : planTo(planEndOf(run.target)),
+        refName: run.target?.kind === 'ref' ? run.target.ref.name : undefined,
+        reason: target,
+      },
+      run.invocation,
+    ),
+  );
 }
 
 function pathNotFound(spaceId: string, fromHash: string, targetHash: string): PathUnreachable {

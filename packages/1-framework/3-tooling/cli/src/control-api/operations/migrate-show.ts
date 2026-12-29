@@ -45,7 +45,7 @@ import {
   refuseContractSpaceIntegrity,
 } from './contract-space-aggregate-loader';
 import { contractStoringOfConfig } from './contract-storing';
-import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
+import { checkRunPolicies, databasePoliciesInForce, declaredChangeOf } from './database-policies';
 import { refuseUnknownInvariants } from './invariants';
 import {
   migratePathDecisionOf,
@@ -275,10 +275,8 @@ export async function executeMigrateShowPlan<TFailure = never>(
     if (liveTarget) {
       targetHash = contractHashAtSignature(appSignature);
     }
-    const inForce = databasePoliciesInForce(
-      await client.readDatabaseConfig(),
-      databaseConfigLocation,
-    );
+    const databaseConfig = await client.readDatabaseConfig();
+    const inForce = databasePoliciesInForce(databaseConfig, databaseConfigLocation);
     changeInForce = inForce.change;
     // The full signature records (storageHash + invariants) feed the path search, and are checked
     // against their graphs, exactly as db migrate does.
@@ -292,6 +290,7 @@ export async function executeMigrateShowPlan<TFailure = never>(
       invocation: options.invocation,
       readLedger: (spaceId) => client.readLedger(spaceId),
       change: inForce.change,
+      declaredChange: declaredChangeOf(databaseConfig, namedRef),
     });
     if (!checked.ok) {
       return notOk(checked.failure);

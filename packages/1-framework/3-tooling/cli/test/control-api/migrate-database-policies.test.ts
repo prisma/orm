@@ -281,7 +281,8 @@ describe('executeMigrate, database policies', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Reconcile the database',
+          label:
+            "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work",
           command: `{bin} db update --to ${APP_HEAD} --db <url>`,
         },
       ],

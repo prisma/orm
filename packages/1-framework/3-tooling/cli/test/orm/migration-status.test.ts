@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import {
   errorDatabasePoliciesReadFailed,
   errorSignatureRowCorrupt,
@@ -145,6 +145,134 @@ describe('migration status', () => {
     );
     expect(run.presented?.data).toMatchObject({
       spaces: [{ currentContract: HASH_HEAD, targetContract: HASH_HEAD }],
+    });
+  });
+
+  it.each([
+    { case: 'the merged contract is not planned', continues: false },
+    { case: 'a migration already continues from the database', continues: true },
+  ])(
+    'plans to the emitted contract, not to the ref, when the database and the ref are on two branches and $case',
+    async ({ continues }) => {
+      const project = await createOfflineProject({ storageHash: HASH_HEAD });
+      const own = 'c'.repeat(64);
+      const waitingList = 'd'.repeat(64);
+      const migrations = [
+        { dirName: DIR_BASE, from: null, to: HASH_BASE },
+        { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+        { dirName: '20260202T0000_own', from: HASH_BASE, to: own },
+        ...(continues
+          ? [{ dirName: '20260203T0000_own_again', from: waitingList, to: HASH_HEAD }]
+          : []),
+      ];
+      for (const migration of migrations) {
+        await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+      }
+      await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+        hash: own,
+        invariants: [],
+      });
+      const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+      const run = await harness(driverConfig(project, db)).run(
+        ['migration', 'status', '--to', 'production'],
+        { cwd: project.dir },
+      );
+
+      const plan = `\`prisma-test migration plan --from ${continues ? HASH_HEAD : waitingList} --name <name>\``;
+      const mayBeOnDisk = continues
+        ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
+        : '';
+      expect(statusHeadline(run)).toEqual(
+        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. If \`production\` does not deploy to this database, change nothing, and check \`--db\`. If it does: put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
+      );
+    },
+  );
+
+  it('plans on top, not back to the ref, when the database has already passed the contract the ref names', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    const waitingList = 'd'.repeat(64);
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+      hash: HASH_BASE,
+      invariants: [],
+    });
+    const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'production'],
+      { cwd: project.dir },
+    );
+
+    expect(statusHeadline(run)).toEqual(
+      `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)} via \`production\`). The database has already passed the target. If \`production\` does not deploy to this database, change nothing, and check \`--db\`. If it does: put what you want to deploy in the contract source, run \`prisma-test contract emit\`, then plan again with \`prisma-test migration plan --from ${waitingList} --name <name>\` (if the plan finds no changes, go on to the ref), and point the ref at it, or at a later migration that is already on disk, with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
+    );
+  });
+
+  it('does not say to point the db ref, which records where the database is, at the new migration', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    const own = 'c'.repeat(64);
+    const waitingList = 'd'.repeat(64);
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+      { dirName: '20260202T0000_own', from: HASH_BASE, to: own },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeRef(join(project.appMigrationsDir, 'refs'), 'db', { hash: own, invariants: [] });
+    const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+    const run = await harness(driverConfig(project, db)).run(
+      ['migration', 'status', '--to', 'db'],
+      { cwd: project.dir },
+    );
+
+    expect(statusHeadline(run)).toEqual(
+      expect.stringContaining('The database and the target each have migrations the other lacks.'),
+    );
+    expect(statusHeadline(run)).not.toEqual(expect.stringContaining('ref set'));
+    expect(statusHeadline(run)).not.toEqual(expect.stringContaining('does not deploy to'));
+  });
+
+  it('says to repair a migration the database applied that could not be read, not that this checkout lacks it', async () => {
+    const project = await createOfflineProject({ storageHash: HASH_HEAD });
+    for (const migration of [
+      { dirName: DIR_BASE, from: null, to: HASH_BASE },
+      { dirName: DIR_HEAD, from: HASH_BASE, to: HASH_HEAD },
+    ]) {
+      await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+    }
+    await writeFile(join(project.appMigrationsDir, DIR_HEAD, 'migration.json'), '{');
+    const row = (migrationName: string, from: string | null, to: string) => ({
+      space: 'app',
+      migrationName,
+      migrationHash: `sha256:${migrationName}`,
+      from,
+      to,
+      appliedAt: new Date(0),
+      operationCount: 1,
+    });
+    const db = fakeDatabase({
+      signatures: signaturesAt(HASH_HEAD),
+      ledger: [row(DIR_BASE, null, HASH_BASE), row(DIR_HEAD, HASH_BASE, HASH_HEAD)],
+    });
+
+    const run = await harness(driverConfig(project, db)).run(['migration', 'status'], {
+      cwd: project.dir,
+    });
+
+    expect(
+      run.presented?.diagnostics.find(({ code }) => code === 'MIGRATION.SIGNATURE_NOT_IN_GRAPH'),
+    ).toMatchObject({
+      summary: 'The database is at a contract that is not in the migration graph',
+      why: expect.stringContaining(`${DIR_HEAD}, which is on disk but could not be read.`),
+      nextActions: [{ label: expect.stringContaining('Repair the migration') }],
     });
   });
 

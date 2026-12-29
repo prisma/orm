@@ -6,14 +6,43 @@ import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
 } from '@internal/migration-tools/aggregate-verification';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
+import {
+  findPath,
+  findPathWithInvariants,
+  isGraphNode,
+} from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 
 /** True when the on-disk graph contains a path fromHash → toHash. */
 export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash: string): boolean {
   return findPath(graph, fromHash, toHash) !== null;
+}
+
+/**
+ * True when neither of two contracts of the graph reaches the other, as after a merge of two branches
+ * that each deployed or planned a migration. False when a rollback joins them: with A to B, B back to
+ * A, and A to W, B reaches W, though each has a migration the other lacks. The empty contract is
+ * where a history starts, so it is never one of them.
+ */
+export function haveSeparateMigrations(graph: MigrationGraph, a: string, b: string): boolean {
+  return (
+    [a, b].every((hash) => hash !== EMPTY_CONTRACT_HASH && isGraphNode(hash, graph)) &&
+    !hasMigrationPath(graph, a, b) &&
+    !hasMigrationPath(graph, b, a)
+  );
+}
+
+/** True when migrations lead from `target` to `at` and none lead back: a database at `at` has already passed `target`. The empty contract is where every history starts, so going there is always going back on purpose. */
+export function hasPassed(graph: MigrationGraph, at: string, target: string): boolean {
+  return (
+    target !== EMPTY_CONTRACT_HASH &&
+    at !== target &&
+    hasMigrationPath(graph, target, at) &&
+    !hasMigrationPath(graph, at, target)
+  );
 }
 
 /** The invariants `target` requires that the database at `signature` does not record. */
