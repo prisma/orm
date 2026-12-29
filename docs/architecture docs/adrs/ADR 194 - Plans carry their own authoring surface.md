@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plans carry their own authoring surface"
+description: "A migration class is itself a plan: it implements `MigrationPlan`, so the runner and the commands use it directly. A plan that the planner produces can also write itself as `migration.ts`, by `renderTypeScript()`. So the commands need no code for one database to write the file, and `migration new` calls `emptyMigration` for all of them."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 194 — Plans carry their own authoring surface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

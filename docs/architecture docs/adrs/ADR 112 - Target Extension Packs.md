@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Target Extension Packs"
+description: "Features of one database, such as pgvector, come in optional packages and not in the core. A pack exports plain descriptor objects, and importing it has no side effects. A pack isn't required to ship migrations, and declares no capabilities. If a contract needs a pack that is missing, the client fails with a clear error."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 112 — Target Extension Packs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 

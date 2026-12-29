@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `Prisma.skip`"
+description: "No special value means \"leave this filter out\", because a reader couldn't see which conditions may be missing. Write an optional filter with `with`, as in `.with((q) => status !== undefined && q.where({ status }))`. For several equality filters, the SQL ORM also has `with(optionalFilters({ status, published }))`."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 299 — Prisma 8 has no `Prisma.skip`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22
