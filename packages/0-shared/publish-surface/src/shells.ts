@@ -758,7 +758,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           entry: 'contract',
           subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
           unpublished: {
-            'reserved-names': 'only the ORM and the contract builder need these names',
+            'stored-names': 'only the ORM and the contract builder need these names',
           },
         },
         {

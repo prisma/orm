@@ -220,7 +220,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 With a unique index, an upsert that loses a race is sent once more, and updates the document if the filter still matches it, so do not add your own retry. A duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field, or that the filter has a further condition, such as `where({ id, count: 0 })`, which the document with that `id` does not meet.
 
-**Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
+**Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`, which inserts nothing when no document matches.
 
 **One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. What to write instead:
 

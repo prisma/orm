@@ -1,5 +1,5 @@
 import { DOCUMENT_ID } from '@internal/mongo-contract';
-import { UPSERT_INSERTING_FIELD } from '@internal/mongo-contract/reserved-names';
+import { UPSERT_INSERTING_FIELD } from '@internal/mongo-contract/stored-names';
 import {
   MongoAddFieldsStage,
   MongoAggArrayFilter,
@@ -183,12 +183,14 @@ function hasOperatorKey(value: unknown): boolean {
   return isPlainDocument(value) && Object.keys(value).some((key) => key.startsWith('$'));
 }
 
+function unsupportedOperand(method: string, field: string, reason: string): string {
+  return `upsert() cannot apply ${method} to "${field}": ${reason}. Set the whole field instead, or use updateFirst for this change, which inserts nothing when no document matches.`;
+}
+
 function refuseOperand(method: string, field: string, reason: string): never {
-  throw ormError(
-    'ORM.OPERATION_UNSUPPORTED',
-    `upsert() cannot apply ${method} to "${field}": ${reason}. Use updateFirst for this change, or set the whole field.`,
-    { meta: { method: 'upsert', field } },
-  );
+  throw ormError('ORM.OPERATION_UNSUPPORTED', unsupportedOperand(method, field, reason), {
+    meta: { method: 'upsert', field },
+  });
 }
 
 function refuseOperators(method: string, field: string, value: MongoValue): void {
@@ -215,18 +217,48 @@ function refusePattern(field: string, value: MongoValue): void {
   }
 }
 
+/** `matches`, unless `value` has one of `conditionTypes` once its codec has encoded it: `$pull` uses such a value as a condition, and an expression cannot. Only the server sees the encoded value. */
+function unlessCondition(
+  field: string,
+  current: MongoAggExpr,
+  value: MongoAggExpr,
+  conditionTypes: readonly string[],
+  matches: MongoAggExpr,
+): MongoAggExpr {
+  return MongoAggCond.of(
+    either(...conditionTypes.map((type) => hasType(value, type))),
+    refuseUpdate(
+      `${unsupportedOperand('pull', field, 'its codec encodes the value to a document or a regular expression, which it cannot match')} The value it was compared with is of type `,
+      MongoAggOperator.of('$type', current),
+    ),
+    matches,
+  );
+}
+
 /** A member of a list item compared as a MongoDB query compares it: `null` also matches an absent member, and any value matches a list that contains it. */
-function memberMatches(member: MongoAggExpr, value: MongoValue): MongoAggExpr {
+function memberMatches(path: string, member: MongoAggExpr, value: MongoValue): MongoAggExpr {
   const isListWith = (item: MongoAggExpr) =>
     both(MongoAggOperator.of('$isArray', member), MongoAggOperator.of('$in', [item, member]));
   if (value === null) return either(isAbsentOrNull(member), isListWith(MongoAggLiteral.of(null)));
-  return withValue(value, (bound) => either(equal(member, bound), isListWith(bound)));
+  return withValue(value, (bound) =>
+    unlessCondition(
+      path,
+      member,
+      bound,
+      ['regex'],
+      either(equal(member, bound), isListWith(bound)),
+    ),
+  );
 }
 
 function pullMatch(field: string, item: MongoAggExpr, value: MongoValue): MongoAggExpr {
   refuseOperators('pull', field, value);
   refusePattern(field, value);
-  if (!isPlainDocument(plainValueOf(value))) return equal(item, MongoAggLiteral.of(value));
+  if (!isPlainDocument(plainValueOf(value))) {
+    return withValue(value, (bound) =>
+      unlessCondition(field, item, bound, ['object', 'regex'], equal(item, bound)),
+    );
+  }
   if (!isPlainDocument(value)) {
     return refuseOperand(
       'pull',
@@ -241,7 +273,7 @@ function pullMatch(field: string, item: MongoAggExpr, value: MongoValue): MongoA
       if (key.includes('.')) refuseOperand('pull', path, 'it cannot match a member by a dot path');
       refuseOperators('pull', path, member);
       refusePattern(path, member);
-      return memberMatches(MongoAggFieldRef.of(`$item.${key}`), member);
+      return memberMatches(path, MongoAggFieldRef.of(`$item.${key}`), member);
     }),
   );
 }

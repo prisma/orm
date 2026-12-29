@@ -291,7 +291,7 @@ export interface MongoCollection<
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: UpdateInput<TContract, ModelName, TVariantValue>;
   }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Upsert whose `update` is a callback of field operations. Dot paths are not supported yet: set the whole field, or use `updateFirst`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
+  /** Upsert whose `update` is a callback of field operations. Dot paths are not supported yet: set the whole field, or use `updateFirst`, which inserts nothing when no document matches. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[];
@@ -970,7 +970,7 @@ export class MongoCollectionImpl<
       if (dotPathOp) {
         throw ormError(
           'ORM.OPERATION_UNSUPPORTED',
-          `upsert() does not support dot-path field operations yet (found "${dotPathOp.field}"). Set the whole field "${dotPathOp.field.split('.')[0]}" instead, or use updateFirst for this change.`,
+          `upsert() does not support dot-path field operations yet (found "${dotPathOp.field}"). Set the whole field "${dotPathOp.field.split('.')[0]}" instead, or use updateFirst for this change, which inserts nothing when no document matches.`,
           { meta: { method: 'upsert', field: dotPathOp.field } },
         );
       }

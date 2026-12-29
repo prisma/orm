@@ -13,6 +13,7 @@ changes:
         - '\bonRow\b'
         - 'activityEnded'
         - 'beforeEncode'
+        - '\bmongoCodec\('
 ---
 
 ## `mongo-upsert-is-a-pipeline`
@@ -24,4 +25,4 @@ This applies to middleware that runs on MongoDB. The code still compiles. The OR
 - **A filter that names `_id` has an extra condition**, `prisma_upsert_inserting: null`, unless `update` changes nothing. The `$addFields` stage then also has an entry for that field, `'$$REMOVE'`, which is not a `$cond`. The condition and that entry are both part of how `upsert` tells an insert from an update: leave both in place. The field is never stored or returned, so leave it out of what you show to users.
 - **One `upsert` can be two statements.** After the server refuses the command with a duplicate-key error (code 11000), the ORM sends it once more. Middleware sees a statement that failed, and then a second one. Do not report the first as a failed operation of the application, or count the two as two upserts. A duplicate-key error that your middleware itself throws goes to the caller, and nothing is sent again, because the document may already be stored.
 
-This concerns the author of a codec: `upsert` checks and compares the value of a `pull` as the application gives it, before the codec encodes it. If your codec encodes a value to a document, use `updateFirst` to `pull` it. MongoDB then matches the items by the members of that document, where `upsert` compares the whole item.
+This concerns the author of a codec: an `upsert` that finds a document can no longer `pull` a value that your codec encodes to a document or a regular expression. MongoDB's `$pull` uses such a value as a condition, which the pipeline cannot do. The server refuses the command, with a message that begins `upsert() cannot apply pull to`, and changes nothing. In a member of an embedded document, only a regular expression is refused. Use `updateFirst` for such a `pull`, which inserts nothing when no document matches, or set the whole field.

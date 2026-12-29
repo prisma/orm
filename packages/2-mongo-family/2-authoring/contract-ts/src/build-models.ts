@@ -14,7 +14,7 @@ import {
   type MongoModelStorage,
   unsupportedStoredNameReason,
 } from '@internal/mongo-contract';
-import { isUnusableAsKey } from '@internal/mongo-contract/reserved-names';
+import { isUnusableAsKey } from '@internal/mongo-contract/stored-names';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
 import {

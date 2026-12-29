@@ -1310,7 +1310,7 @@ describe('MongoCollection write methods', () => {
           update: (u) => [u('homeAddress.city').set('LA')],
         }),
       ).rejects.toThrow(
-        'upsert() does not support dot-path field operations yet (found "homeAddress.city"). Set the whole field "homeAddress" instead, or use updateFirst for this change.',
+        'upsert() does not support dot-path field operations yet (found "homeAddress.city"). Set the whole field "homeAddress" instead, or use updateFirst for this change, which inserts nothing when no document matches.',
       );
     });
   });
