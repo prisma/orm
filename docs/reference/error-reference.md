@@ -1753,7 +1753,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An extension that makes two results from one `StatementRows`, and reads both, gets this error for the second. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 
@@ -1955,7 +1955,7 @@ On PostgreSQL, the text of a raw query holds several statements, such as `insert
 
 **The statements have already run when you get this error.** What they wrote is stored, unless they ran inside a transaction that is rolled back, which `db.transaction()` does when the error leaves its callback. So check what is stored before you send them again.
 
-Send one statement with each raw query, inside `db.transaction()` when they belong together. `execute` accepts such a text and runs all its statements, but reports `affectedRows: 0`. With parameters in the text, or with the client's `cursor` option, PostgreSQL refuses several statements before it runs any, and the query fails with its error `42601` instead. Payload: `results`, the number of results that PostgreSQL gave.
+Send one statement with each raw query, inside `db.transaction()` when they belong together. `execute` accepts such a text and runs all its statements, but reports `affectedRows: 0`. With parameters in the text, as a prepared statement, or with the client's `cursor` option, PostgreSQL refuses several statements before it runs any, and the query fails with its error `42601` instead. Payload: `results`, the number of results that PostgreSQL gave.
 
 ### DRIVER.NOT_CONNECTED
 
