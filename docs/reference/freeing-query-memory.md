@@ -113,7 +113,7 @@ Every runtime that is built on V8. In a small test, the first four patterns kept
 - The lint rule [`no-per-call-hidden-class`](../../biome-plugins/no-per-call-hidden-class.grit) reports patterns 1, 2 and 5 in most packages that run for every SQL query. The last lines of the rule list the packages. It misses some cases, such as a getter function that is stored in a variable first. If the code runs only once, the rule's message says how to allow the exception.
 - The [memory test](../../packages/3-targets/postgres/9-facade/test/memory-kept-per-call.test.ts) runs queries in Node with the PostgreSQL client. A few lines of code stand in for the database. It fails when a finished query keeps 500 bytes or more in the large area, whatever the cause. It also runs statements through `pg` itself, where it allows 4,000 bytes, enough for the text and the parameters but not for the rows.
 
-Neither check covers MongoDB, whose ORM still creates generator functions for some calls. The advice applies to new code there, too.
+Neither check covers the MongoDB runtime, which still creates generator functions for each query. The advice applies to new code there, too.
 
 ## When the memory test fails
 
