@@ -24,7 +24,7 @@ On PostgreSQL, the application waits for the server's answer three times:
 | 2 | the `INSERT` of the item |
 | 3 | `COMMIT` |
 
-Before that, it waited four times, because the `BEGIN` went by itself. It still does in a client that reads through cursors, and in an application with a tool that patches `pg`, such as OpenTelemetry's or Datadog's tracing.
+Before that, it waited four times, because the `BEGIN` went by itself. It still does when the first statement is read through a cursor, and in an application with a tool that patches `pg`, such as OpenTelemetry's or Datadog's tracing.
 
 ## Decision
 
@@ -53,7 +53,7 @@ Without this, a write of several statements waits for the server once more than 
 - **The ORM** adds a field to the options of `beginTransaction()`.
 - **The driver** keeps the `BEGIN` with the connection until something is sent. Nothing that the driver sends goes to that connection before the `BEGIN`, whether it was sent on the transaction or on the connection itself. When nothing is ever sent, the `BEGIN` isn't either, and `commit()` and `rollback()` have nothing to send.
 - **When the `BEGIN` fails,** the first statement rejects with the error. The driver marks the transaction as failed to start, and accepts nothing more on the connection. The SQL runtime then tries to roll back, as it does after any error, and the driver refuses that too. Because of the mark, the runtime passes on the statement's error, where it would otherwise report the failed rollback. It destroys the connection.
-- **When the wait for a joined `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`. When the `BEGIN` went by itself, the connection is closed, as [ADR 337](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md) says.
+- **When the wait for a joined `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`, and keeps the connection when the server answers it. A `BEGIN` that went by itself closes the connection instead ([ADR 337](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)). Here that would close it whenever a first statement is slow, and a client with a single connection could not be used any more.
 - **When the statement succeeds but the server never confirms the `BEGIN`,** something in between has dropped or changed it. The statement may have run outside a transaction and be stored. The driver fails the write with an error that says so, and closes the connection.
 
 The field and the mark are properties under registered symbols (`Symbol.for`), because the ORM, the runtime and the driver are published in separate packages. [`SqlConnection.beginTransaction`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/driver-types.ts) describes both.
@@ -67,10 +67,9 @@ The field and the mark are properties under registered symbols (`Symbol.for`), b
 ## Consequences
 
 - An ORM write of several statements takes one round trip less when its first statement can take the `BEGIN` along and no tool has patched `pg`.
-- The driver recognizes `pg`'s own method by its source text. When a new version of `pg` changes that text, the `BEGIN` goes by itself again, and a test fails.
 - When the transaction can't start, middleware sees the first statement start and fail, and not only the transaction. The time of that statement includes the `BEGIN`.
-- Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first. All statements go through one file, and a test searches the driver's source for other senders.
-- A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. PgBouncer 1.26 and Supavisor 2.10.6 did in trials, in transaction mode. Behind one that doesn't, such writes would fail, and the first statement of each may have been stored.
+- Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first.
+- A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. Behind one that doesn't, such writes fail, and the first statement of each may have been stored. An application can make the driver send the `BEGIN` by itself; the driver's README says how.
 - The question of the `COMMIT` can be opened again if the ORM can ask the server, after a lost connection, whether its transaction was committed. PostgreSQL has a function for that, `pg_xact_status()`, but the caller needs the transaction's id beforehand.
 
 ## Alternatives considered

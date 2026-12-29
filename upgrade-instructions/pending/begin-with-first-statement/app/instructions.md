@@ -34,4 +34,12 @@ const lost = SqlConnectionError.is(error) || SqlConnectionError.is(error.cause);
 
 - **Code that handles `Query read timeout`,** the error of `pg`'s option `query_timeout`. When the time runs out before the server has answered the `BEGIN`, such a write can now reject with `RUNTIME.TRANSACTION_ROLLBACK_FAILED`, with that error as its `cause`, and take twice the limit. Before, it rejected with `Query read timeout` itself. Nothing is stored in either case.
 
-- **A connection pooler that has not been tried with this.** PgBouncer and Supavisor work. If yours drops the answer to the `BEGIN`, such a write fails with `DRIVER.TRANSACTION_START_UNCONFIRMED`. Its first statement may then have been stored, so check the data before you send the write again.
+- **A connection pooler that has not been tried with this.** PgBouncer 1.26 works, and so did Supavisor 2.10.6 with an earlier version of this change. If yours drops the answer to the `BEGIN`, such a write fails with `DRIVER.TRANSACTION_START_UNCONFIRMED`. Its first statement may then have been stored, so check the data before you send the write again. To make the driver send the `BEGIN` by itself, as before, give every `pg` client a `query()` of its own:
+
+```ts
+const pool = new pg.Pool({ connectionString });
+pool.on('connect', (client) => {
+  client.query = client.query.bind(client);
+});
+const db = postgres({ contract, pg: pool });
+```

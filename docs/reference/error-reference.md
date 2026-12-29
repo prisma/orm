@@ -1961,7 +1961,15 @@ Let the statement's error reject the transaction callback, or, to continue after
 
 ### DRIVER.TRANSACTION_START_UNCONFIRMED
 
-The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Check the data before you run the work again. The driver closes the connection. Report which pooler stands in between, because the driver does not work correctly behind it.
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Check the data before you run the work again. The driver closes the connection. Report which pooler stands in between, because the driver does not work correctly behind it. Until that is fixed, make the driver send the `BEGIN` by itself, by giving every `pg` client a `query()` of its own:
+
+```ts
+const pool = new pg.Pool({ connectionString });
+pool.on('connect', (client) => {
+  client.query = client.query.bind(client);
+});
+const db = postgres({ contract, pg: pool });
+```
 
 ## MIGRATION
 

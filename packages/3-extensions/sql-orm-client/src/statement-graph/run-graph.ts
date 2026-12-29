@@ -44,7 +44,8 @@ const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement')
 function startingWithFirstStatement(
   options: SqlTransactionOptions | undefined,
 ): SqlTransactionOptions {
-  const asked = { ...options, [beginWithFirstStatement]: true };
+  const asked: SqlTransactionOptions & { [beginWithFirstStatement]?: true } = { ...options };
+  asked[beginWithFirstStatement] = true;
   return asked;
 }
 

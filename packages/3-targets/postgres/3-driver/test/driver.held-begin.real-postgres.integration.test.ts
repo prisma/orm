@@ -517,6 +517,41 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     );
   });
 
+  it(
+    'goes with a first statement whose rows nobody reads, also on a client that reads through cursors',
+    async () => {
+      await inTransaction(open('pool', { cursor: true }), (tx) => tx.execute(insert('a')));
+
+      expect(proxy.sent()).toEqual(['BEGIN+INSERT', 'COMMIT']);
+      expect(await stored()).toEqual(['a']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    "goes separately when each client of a pool gets a query() of its own in the pool's connect event",
+    async () => {
+      const pool = new pg.Pool({
+        connectionString: proxy.url,
+        application_name: table,
+        max: 1,
+      });
+      pool.on('connect', (client) => {
+        client.query = client.query.bind(client);
+      });
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgPool', pool, ownedByDriver: true },
+        { disabled: true },
+        { beginWithFirstStatement: true },
+      );
+      cleanups.push(() => driver.close());
+      await inTransaction(driver, (tx) => tx.execute(insert('a')));
+
+      expect(proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
+    },
+    timeouts.databaseOperation,
+  );
+
   describe("when the application put its own query() in the place of pg's", () => {
     type Query = (...args: unknown[]) => unknown;
 
