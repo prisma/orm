@@ -23,7 +23,7 @@ Prisma ORM historically generates a large JavaScript client from PSL. In Prisma 
 
 #### contract.json
 - Canonical JSON per ADR 010 with coreHash and profileHash
-- Input to runtime, preflight, planner, and PPg
+- Input to runtime, planner, and PPg
 
 #### contract.d.ts
 - Declares `Contract.Tables`, `Contract.Relations`, codecs, branded types
@@ -98,7 +98,7 @@ const rows = await runtime.execute(plan)
 
 - Memoize `t` by contractHash and keep construction O(schema)
 - Provide a simple bundler transform for JSON import if needed
-- Encourage TS-first authoring with explicit emit of canonical JSON for tools per ADR 097–098
+- Encourage TS-first authoring with explicit emit of canonical JSON for tools per ADR 097
 
 ## Migration impact
 
@@ -126,4 +126,4 @@ const rows = await runtime.execute(plan)
 - ADR 021 — Contract signature storage & verification modes
 - ADR 025 — Plan caching & memoization
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON
+- ADR 274 — A client takes a typed contract value, so every other option is inferred

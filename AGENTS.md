@@ -118,7 +118,7 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Check requests and proposals against the vision
 
-Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then follow [`product-direction`](skills-contrib/product-direction/SKILL.md).
+Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
 
 ## Subsystem Deep Dives
 

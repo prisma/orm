@@ -63,7 +63,7 @@ An ORM lane that compiled each call to one Plan was designed and never built, so
 
 ### 8) Observability
 
-- Each Plan retains its own telemetry (timing, EXPLAIN output, row counts) per existing runtime hooks (ADR 014)
+- Each Plan retains its own telemetry (timing, EXPLAIN output, row counts) through the middleware that observes it ([ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md))
 - The repository layer aggregates Plan-level telemetry into an **operation-level summary** (total time, Plan count, statement list)
 - Plans produced for repository operations use `meta.lane = 'orm-client'` to distinguish them from direct lane usage
 - Operation-level tracing connects individual Plan spans under a parent repository-operation span
@@ -120,7 +120,7 @@ For includes on a database that cannot run the one-query include:
 - **ADR 003** — One Query → One Statement (lane-level guarantee this layer builds above)
 - **ADR 011** — Unified Plan Model (Plan structure used by dispatched queries)
 - **ADR 015** — ORM as Optional Extension (the ORM is a separate, optional layer; this record says how it runs a call)
-- **ADR 014** — Runtime Hook API (telemetry and lifecycle hooks for individual Plans)
+- **ADR 271** — The runtime middleware observes a tree of activities (telemetry and lifecycle events for individual Plans)
 - **ADR 335** — A contract lists the capabilities it requires (the capabilities strategy selection reads)
 - **ADR 140** — Package Layering & Target-Family Namespacing (layer ordering and dependency rules)
 - **ADR 155** — Driver/Codec boundary and lowering responsibilities (codec and driver boundary for Plan execution)

@@ -14,7 +14,7 @@ Target extensions like PostGIS and pgvector introduce functions (e.g., `ST_DWith
 ## Problem
 
 - Hardcoding functions/operators in core breaks modularity and pace of innovation
-- Free-form string calls ruin type safety, determinism, and preflight checks
+- Free-form string calls ruin type safety, determinism, and checks in CI
 - Dialects differ in naming, schema qualification, casting rules, and operator tokens
 - Agents and CI need a structured source of truth for what a function/operator does without running database introspection
 
@@ -36,7 +36,7 @@ Introduce an Extension Function & Operator Registry that packs can populate. The
 
 ### Non-goals
 
-- No runtime evaluation of functions in CI or preflight
+- No runtime evaluation of functions in CI
 - No global registry service or network resolution
 
 ## Scope
@@ -153,7 +153,9 @@ db.item
 - During build, the DSL validates that the requested symbol exists and arguments type-check
 - On execute, the adapter uses the renderer to produce SQL or raises `E_FN_RENDER_UNSUPPORTED`
 
-## Stable error codes extend ADR 027
+## Error codes
+
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_FN_UNKNOWN_SYMBOL**: no such symbol in loaded packs
 - **E_FN_NO_MATCHING_OVERLOAD**: arguments do not match any signature
@@ -169,7 +171,7 @@ db.item
 
 - Registry contents are pure data plus pure rendering functions
 - No network, no filesystem access, no introspection at runtime
-- CI and hosted preflight rely on registry metadata and annotations rather than DB introspection
+- CI and hosted services rely on registry metadata and annotations rather than DB introspection
 
 ## Performance
 

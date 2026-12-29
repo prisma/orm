@@ -8,7 +8,7 @@ We now support two authoring modes for the data contract
 - **PSL-first**, emitting a canonical contract.json and .d.ts types
 - **TS-first**, where a typed builder creates a pure data contract object used directly in app code
 
-Tooling such as the migration planner, preflight, ledger utilities, Studio, and PPg services must operate deterministically and securely across both modes. Evaluating application TypeScript in tooling pipelines introduces nondeterminism, security risk, and environment drift. Canonical JSON artifacts avoid these issues.
+Tooling such as the migration planner, ledger utilities, Studio, and PPg services must operate deterministically and securely across both modes. Evaluating application TypeScript in tooling pipelines introduces nondeterminism, security risk, and environment drift. Canonical JSON artifacts avoid these issues.
 
 ## Problem statement
 
@@ -106,7 +106,7 @@ The following components must accept canonical JSON and must not evaluate TS
 
 ## Open questions
 
-- Should PPg accept a signed canonical JSON upload for preflight to remove the need for any evaluation in PPg jobs
+- Should PPg accept a signed canonical JSON upload to remove the need for any evaluation in PPg jobs
 - Do we provide an optional remote artifact store for large repos to avoid committing contract blobs
 
 ## References
