@@ -11,7 +11,7 @@ import {
   readsBinary,
 } from './pg-client-state';
 import { QueryAfterBegin } from './query-after-begin';
-import { type RowsAnswer, runForRows } from './rows-query';
+import { type RowsAnswer, readsRowsByKnownMethods, runForRows } from './rows-query';
 
 /**
  * What became of a `BEGIN` the driver held back.
@@ -78,7 +78,7 @@ function takesQueryObjects(client: ClientBase): boolean {
   );
 }
 
-/** Sends a statement and returns its rows as pg's parser read them. `undefined`, having sent nothing, when the statement has to go another way: one that may hold several statements, one that a `BEGIN` goes with, and one for a client that takes no query object of ours or reads results as binary. */
+/** Sends a statement and returns its rows as pg's parser read them. `undefined`, having sent nothing, when the statement has to go another way: one that may hold several statements, one that a `BEGIN` goes with, and one for a client that takes no query object of ours or reads results as binary, and any with a pg whose `Query` receives rows by other methods. */
 export function sendForRows(
   client: ClientBase,
   config: QueryConfig,
@@ -88,7 +88,8 @@ export function sendForRows(
     !holdsOneStatement ||
     isInHeldStart(client) ||
     readsBinary(client) ||
-    !takesQueryObjects(client)
+    !takesQueryObjects(client) ||
+    !readsRowsByKnownMethods()
   ) {
     return undefined;
   }

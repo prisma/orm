@@ -36,7 +36,12 @@ const calls = [
   'aggregate',
   'groupedAggregate',
 ];
-const statementsOnPg = ['driverQueryAll', 'driverQuery', 'driverExecute'];
+const statementsOnPg = [
+  'driverQueryAll',
+  'driverQueryAllWithTimeout',
+  'driverQuery',
+  'driverExecute',
+];
 
 // The script measures the built packages, so run `pnpm build` after a change to the source.
 it('frees the memory of a finished query, and the rows of a statement on pg', {

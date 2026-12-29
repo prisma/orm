@@ -76,8 +76,12 @@ class StandInSocket extends EventEmitter {
 }
 
 /** A client of `pg` itself, connected to a stand-in server that answers with `rowCount` rows. */
-export async function clientOfStandInServer(rowCount) {
-  const client = new pg.Client({ stream: () => new StandInSocket(rowCount), ssl: false });
+export async function clientOfStandInServer(rowCount, options = {}) {
+  const client = new pg.Client({
+    ...options,
+    stream: () => new StandInSocket(rowCount),
+    ssl: false,
+  });
   await client.connect();
   return client;
 }

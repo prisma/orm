@@ -160,6 +160,88 @@ describe('the rows of a statement', { timeout: timeouts.databaseOperation }, () 
     });
   });
 
+  describe('from a pg that hands them over in another way', () => {
+    type ClientOfPg = { _activeQuery: object };
+    type Handler = (this: ClientOfPg, message: unknown) => void;
+    const clientOfPg = pg.Client.prototype as unknown as Record<string, Handler>;
+    const queryOfPg = pg.Query.prototype as unknown as Record<string, (message: unknown) => void>;
+
+    /** The client of pg passes this message to a method of `Query` that ours does not replace. */
+    const passToPg = (message: 'RowDescription' | 'DataRow') => {
+      const receive = queryOfPg[`handle${message}`];
+      vi.spyOn(clientOfPg, `_handle${message}`).mockImplementation(function (
+        this: ClientOfPg,
+        received,
+      ) {
+        receive?.call(this._activeQuery, received);
+      });
+    };
+    const drop = (message: 'RowDescription' | 'DataRow') =>
+      vi.spyOn(clientOfPg, `_handle${message}`).mockImplementation(() => undefined);
+
+    const expected = { columns: ['a', 'b'], rows: [['x', '2']] };
+
+    it('are those that pg collected, when neither method of ours is called', async () => {
+      passToPg('RowDescription');
+      passToPg('DataRow');
+
+      expect(await withClient((driver) => read(driver, request))).toEqual(expected);
+    });
+
+    it('have the column names of pg, when only the rows reach us', async () => {
+      passToPg('RowDescription');
+
+      expect(await withClient((driver) => read(driver, request))).toEqual(expected);
+    });
+
+    it('are built by pg, when its Query no longer has a method of that name', async () => {
+      const { handleDataRow } = queryOfPg;
+      const built = vi.fn();
+      vi.spyOn(clientOfPg, '_handleDataRow').mockImplementation(function (
+        this: ClientOfPg,
+        received,
+      ) {
+        built();
+        handleDataRow?.call(this._activeQuery, received);
+      });
+      Reflect.deleteProperty(queryOfPg, 'handleDataRow');
+      try {
+        expect(await withClient((driver) => read(driver, request))).toEqual(expected);
+      } finally {
+        Object.defineProperty(queryOfPg, 'handleDataRow', {
+          value: handleDataRow,
+          configurable: true,
+          writable: true,
+        });
+      }
+      expect(built).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['reach nobody', () => drop('DataRow')],
+      ['reach a pg that got no column names', () => passToPg('DataRow')],
+    ])('are an error and never an empty result, when they %s', async (_name, change) => {
+      change();
+
+      await expect(
+        withClient((driver) =>
+          read(driver, { sql: 'select null as a, $1::text as b', params: [null] }),
+        ),
+      ).rejects.toThrow('The server sent 1 rows, and pg gave none of them to Prisma');
+    });
+
+    it('are still none for a statement that only reports a count', async () => {
+      const insert = { sql: 'insert into t select generate_series(1, $1::int4)', params: [3] };
+
+      expect(
+        await withClient(async (driver) => {
+          await driver.execute({ sql: 'create temp table t (n int4)' });
+          return read(driver, insert);
+        }),
+      ).toEqual({ columns: [], rows: [] });
+    });
+  });
+
   describe('that fail', () => {
     const outcome = (driver: SqlQueryable, given: SqlExecuteRequest) =>
       read(driver, given).then(

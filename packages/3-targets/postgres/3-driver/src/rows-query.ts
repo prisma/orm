@@ -1,11 +1,8 @@
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { type ClientBase, Query, type QueryConfig } from 'pg';
-
-/** What pg's `Query` hands its callback when the server has answered. `command` is `null` for an empty statement. */
-interface PgAnswer {
-  readonly command: string | null;
-}
+import { InvariantError } from '@internal/utils/invariant-error';
+import { type ClientBase, Query, type QueryConfig, type QueryResult } from 'pg';
+import { takeRows } from './pg-result-rows';
 
 /** The methods of pg's `Query` that its client calls with what the server sends. `@types/pg` leaves them out. */
 interface RowReceiver {
@@ -20,9 +17,17 @@ export interface RowsAnswer extends SqlQueryResult {
 
 type DoneCallback = (error: Error | null | undefined, answer: unknown) => void;
 
+type Texts = readonly (string | null)[];
+
 interface RowsQuery extends Query {
   readonly columns: readonly string[];
-  readonly rowsRead: readonly (readonly (string | null)[])[];
+  /** Gives the rows and keeps none. */
+  takeRows(): readonly Texts[];
+}
+
+interface Answered {
+  readonly query: RowsQuery;
+  readonly result: QueryResult;
 }
 
 type RowsQueryClass = new (config: QueryConfig, done: DoneCallback) => RowsQuery;
@@ -34,7 +39,7 @@ function createRowsQueryClass(): RowsQueryClass {
   return class extends Query implements RowsQuery, RowReceiver {
     columns: readonly string[] = [];
     // pg's `Query` has a member `rows`, the number of rows to fetch at a time.
-    readonly rowsRead: (readonly (string | null)[])[] = [];
+    #rowsRead: Texts[] = [];
 
     constructor(config: QueryConfig, done: DoneCallback) {
       super(config, undefined, done);
@@ -45,12 +50,37 @@ function createRowsQueryClass(): RowsQueryClass {
     }
 
     handleDataRow({ fields }: Parameters<RowReceiver['handleDataRow']>[0]): void {
-      this.rowsRead.push(fields);
+      this.#rowsRead.push(fields);
+    }
+
+    takeRows(): readonly Texts[] {
+      const rows = this.#rowsRead;
+      this.#rowsRead = [];
+      return rows;
     }
   };
 }
 
 let rowsQueryClass: RowsQueryClass | undefined;
+
+/** Whether pg's `Query` still has the methods that ours replaces. An application chooses its version of pg, and a later one may name them otherwise. */
+export function readsRowsByKnownMethods(): boolean {
+  return 'handleRowDescription' in Query.prototype && 'handleDataRow' in Query.prototype;
+}
+
+/** The answer to `query`. A pg that hands rows over in another way than ours expects has collected in its own result what did not reach ours, so that is used, and rows that reached neither are an error: without them the result would look empty. */
+function answerOf(client: ClientBase, { query, result }: Answered): RowsAnswer {
+  const { command, rowCount, fields } = result;
+  const read = query.takeRows();
+  const rows: RowsAnswer['rows'] = read.length > 0 ? read : takeRows(client, result);
+  const columns = fields.length > 0 ? fields.map(({ name }) => name) : query.columns;
+  if (columns.length > 0 && rows.length === 0 && rowCount) {
+    throw new InvariantError(
+      `The server sent ${rowCount} rows, and pg gave none of them to Prisma. This version of pg works differently from those that Prisma knows. Install an earlier one. The statement has run.`,
+    );
+  }
+  return { columns, rows, command };
+}
 
 /**
  * Runs a statement on pg's own client as a {@link createRowsQueryClass} query. For a statement with parameters or a name, which can't hold several statements. Only pg's own code may get the query: a tool that patches `query()` may copy it, and the copy would have no methods.
@@ -60,16 +90,21 @@ export async function runForRows(client: ClientBase, config: QueryConfig): Promi
   rowsQueryClass ??= createRowsQueryClass();
   const RowsQuery = rowsQueryClass;
   try {
-    return await new Promise((resolve, reject) => {
-      const query: RowsQuery = new RowsQuery(config, (error, answer) => {
-        if (error) return reject(error);
-        const { command } = blindCast<PgAnswer, 'pg gives its result when it gives no error'>(
-          answer,
-        );
-        resolve({ columns: query.columns, rows: query.rowsRead, command });
+    // The promise gives the query and not its rows, because pg keeps the query and its callback in memory until a full garbage collection when a `query_timeout` is set. See docs/reference/freeing-query-memory.md.
+    const answered = await new Promise<Answered>((resolve, reject) => {
+      const query: RowsQuery = new RowsQuery(config, (error, result) => {
+        if (error) {
+          query.takeRows();
+          return reject(error);
+        }
+        resolve({
+          query,
+          result: blindCast<QueryResult, 'pg gives its result when it gives no error'>(result),
+        });
       });
       client.query(query);
     });
+    return answerOf(client, answered);
   } catch (error) {
     // As pg does for a query that it makes a promise for: the stack leads to the caller and not to the socket.
     if (error instanceof Error) Error.captureStackTrace(error);

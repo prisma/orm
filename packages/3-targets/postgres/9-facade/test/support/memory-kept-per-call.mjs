@@ -70,14 +70,17 @@ const db = postgres({
 const { Post } = db.orm.public;
 
 const rowsPerStatement = 50;
-const pgClients = await Promise.all(
-  Array.from({ length: concurrency }, async () => {
-    const driver = postgresDriver.create({ cursor: { disabled: true } });
-    const client = await clientOfStandInServer(rowsPerStatement);
-    await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
-    return driver;
-  }),
-);
+const driversOnPg = (options) =>
+  Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      const driver = postgresDriver.create({ cursor: { disabled: true } });
+      const client = await clientOfStandInServer(rowsPerStatement, options);
+      await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
+      return driver;
+    }),
+  );
+const pgClients = await driversOnPg();
+const pgClientsWithTimeout = await driversOnPg({ query_timeout: 60_000 });
 const statement = (id) => ({ sql: 'select * from things where id = $1', params: [id] });
 const driverFor = (id) => pgClients[id % concurrency];
 
@@ -109,6 +112,7 @@ const cases = {
       .having((having) => having.count().gt(1))
       .aggregate((a) => ({ id: a.count() })),
   driverQueryAll: (id) => driverFor(id).queryAll(statement(id)),
+  driverQueryAllWithTimeout: (id) => pgClientsWithTimeout[id % concurrency].queryAll(statement(id)),
   driverQuery: async (id) => {
     for await (const row of driverFor(id).query(statement(id))) row.column0.length;
   },

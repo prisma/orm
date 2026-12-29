@@ -17,6 +17,9 @@ const SELECT_ROW = `select
   '{"a":1}'::json as json,
   '{"a":1}'::jsonb as jsonb`;
 
+/** A parameter decides how the whole result is read: with one, as pg's parser read it, and without, by pg. */
+const SELECT_ROW_WITH_PARAMETER = `${SELECT_ROW}\n  where $1::int4 = 1`;
+
 const SERVER_TEXT = {
   bool: 't',
   int2: '1',
@@ -48,6 +51,9 @@ describe.each(['pgClient', 'pgPool'] as const)('%s server text transport', (bind
         close = opened.close;
 
         expect(await queryRowsInMode(opened.driver, mode, SELECT_ROW)).toEqual([SERVER_TEXT]);
+        expect(await queryRowsInMode(opened.driver, mode, SELECT_ROW_WITH_PARAMETER, [1])).toEqual([
+          SERVER_TEXT,
+        ]);
         expect({
           bool: pg.types.getTypeParser(pg.types.builtins.BOOL)('t'),
           int4: pg.types.getTypeParser(pg.types.builtins.INT4)('2'),
