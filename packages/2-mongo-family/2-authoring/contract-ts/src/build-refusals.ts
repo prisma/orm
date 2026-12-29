@@ -62,6 +62,8 @@ export type IndexShapeRule = NonExhaustive<
   | 'collation-without-locale'
   | 'text-or-2d-with-collation'
   | 'second-text-index'
+  /** On the field stored as `_id` and nothing else, where MongoDB creates no such index. */
+  | 'document-id'
 >;
 
 export interface JoinedFieldName {

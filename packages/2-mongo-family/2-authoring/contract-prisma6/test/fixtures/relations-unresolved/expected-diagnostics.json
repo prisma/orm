@@ -3,13 +3,13 @@
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 8,
-    "message": "Backrelation list field \"User.posts\" has no matching relation on model \"Post\". Give \"Post\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
+    "message": "Relation field \"User.posts\" has no opposite relation field on model \"Post\". Prisma 6 refuses this too. Add one there, with @relation(fields: [...], references: [...]), or remove \"User.posts\"."
   },
   {
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 9,
-    "message": "Backrelation list field \"User.profile\" has no matching relation on model \"Profile\". Give \"Profile\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
+    "message": "Neither relation field \"User.profile\" nor \"Profile.user\" says which field holds the key. Prisma 6 refuses this on MongoDB too. Add @relation(fields: [...], references: [...]) to the one whose model stores the key."
   },
   {
     "code": "PSL_REQUIRED_ONE_TO_ONE_BACKRELATION",
@@ -21,6 +21,12 @@
     "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
     "line": 20,
-    "message": "Backrelation list field \"Profile.user\" has no matching relation on model \"User\". Give \"User\" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many."
+    "message": "Neither relation field \"Profile.user\" nor \"User.profile\" says which field holds the key. Prisma 6 refuses this on MongoDB too. Add @relation(fields: [...], references: [...]) to the one whose model stores the key."
+  },
+  {
+    "code": "PSL_ORPHANED_BACKRELATION",
+    "file": "schema.prisma",
+    "line": 31,
+    "message": "Relation field \"Author.books\" has the relation name \"written\", but \"Book.author\" has no relation name, so they are not one relation. Prisma 6 refuses this too. Give both the same name in @relation, or neither a name."
   }
 ]

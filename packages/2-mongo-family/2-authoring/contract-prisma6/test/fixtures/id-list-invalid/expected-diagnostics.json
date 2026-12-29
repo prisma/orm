@@ -48,9 +48,9 @@
     "message": "Relation field \"Post.counted\": \"Post.count\" is an Int and \"Tag.code\" is a String. Prisma 6 refuses a relation between two types too. Give the key the type of the field it refers to."
   },
   {
-    "code": "PSL.PRISMA6_MONGO_ID_INVALID",
+    "code": "PSL_ORPHANED_BACKRELATION",
     "file": "schema.prisma",
-    "line": 31,
-    "message": "Field \"File.id\" is the model's @id, but its type is Bytes, which this contract source does not accept for an id yet. Another program may have stored UUIDs in it, which Prisma 8 would read as plain bytes: then a filter by the id finds no document, and a key that Prisma 8 writes from it refers to none, without an error. This model cannot use this contract source until a later release accepts such an id, or until the stored ids are rewritten with another type, along with every field that refers to them. The Prisma 6 client then uses that type too, so change its code, and stop the app while you replace the ids and deploy the change."
+    "line": 32,
+    "message": "Relation field \"Label.article\": \"Article.labels\" is a many-to-many relation over a list of ids, so \"Label\" needs a list of its own. Prisma 6 refuses the relation without it. Make \"article\" a list, add a list with the type of the \"Article\" id, such as \"articleIDs\", and name it in @relation(fields: [...], references: [...]) on \"article\"."
   }
 ]

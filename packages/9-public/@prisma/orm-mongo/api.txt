@@ -26,6 +26,7 @@
 ./bson: export MongoClient from mongodb
 ./bson: export ObjectId from mongodb
 ./bson: export Timestamp from mongodb
+./bson: export UUID from mongodb
 ./bson: export type FutureCase from @prisma/orm-framework/utils/types
 ./bson: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./components/runtime: everything from @prisma/orm-framework/components/runtime

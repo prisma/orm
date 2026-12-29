@@ -27,14 +27,13 @@ model Post {
   counted Tag      @relation("counted", fields: [count], references: [code])
 }
 
-model File {
-  id      Bytes  @id @map("_id")
-  noteIDs Int[]
-  notes   Note[] @relation(fields: [noteIDs], references: [id])
+model Label {
+  id      String @id @default(auto()) @map("_id") @db.ObjectId
+  article Article?
 }
 
-model Note {
-  id      Int     @id @map("_id")
-  fileIDs Bytes[]
-  files   File[]  @relation(fields: [fileIDs], references: [id])
+model Article {
+  id       String   @id @default(auto()) @map("_id") @db.ObjectId
+  labelIDs String[] @db.ObjectId
+  labels   Label[]  @relation(fields: [labelIDs], references: [id])
 }
