@@ -98,7 +98,7 @@ A developer plans a migration, applies it, and plans the next one. `db migrate` 
 | `--no-advance-ref` | None, and nothing is said[^POS-93687] |
 
 [^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the application's `db` ref to the contract that the database has reached if the connection comes from `prisma.config.ts`. *Applies to:* Successful runs outside CI, without `--db`, `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract leaves `db` as it is.
-[^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`. If `db migrate` ends at the empty contract, the warning about this takes the place of the notice about CI, and without a `db` ref nothing is said.
+[^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`. This includes a dry run of `db init` or `db update`, while a dry run of `db migrate` doesn't say so. If `db migrate` ends at the empty contract, the warning about this takes the place of the notice about CI, and without a `db` ref nothing is said.
 [^POS-74593]: **POS-74593.** `db init`, `db update` and `db migrate` must not move a ref if the database is named with `--db`, even if the URL is the one from the config. *Applies to:* Runs without `--advance-ref`. `db sign` moves its ref also with `--db`.
 [^POS-51277]: **POS-51277.** With `--advance-ref <name>`, `db init`, `db update`, `db migrate` and `db sign` must move the ref of this name and no other, also in CI and with `--db`. *Applies to:* Every target. `db sign` moves it in each contract space that it signed, and the others only in that of the application. `db migrate` refuses it if the run would end at the empty contract.
 [^POS-39445]: **POS-39445.** `--advance-ref` together with `--no-advance-ref` must be refused before anything runs. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`.
@@ -142,7 +142,7 @@ A developer plans a migration, applies it, and plans the next one. `db migrate` 
 
 #### A dry run
 
-A dry run of `db init`, `db update` or `db migrate` reports the ref that the run would move, by the same rule, and moves none.[^POS-90687]
+A dry run of `db init`, `db update` or `db migrate` reports the ref that the run would move, by the same rule, and moves none.[^POS-90687] If CI is the only reason that none would move, a dry run of `db init` or `db update` gives the notice about CI, and one of `db migrate` doesn't.[^POS-50413]
 
 [^POS-90687]: **POS-90687.** A dry run must report the ref that the run would move, by the same rule as the run, and write no ref. *Applies to:* `db init`, `db update` and `db migrate`.
 
