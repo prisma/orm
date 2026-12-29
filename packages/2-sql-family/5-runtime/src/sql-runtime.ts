@@ -18,9 +18,10 @@ import {
   runtimeError,
   type StartActivity,
   type StatementActivityRun,
+  StatementRows,
+  type StatementSteps,
   startClientActivity,
   startTransactionActivity,
-  streamStatement,
   type TransactionActivityRun,
 } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -34,15 +35,13 @@ import type {
   SqlCodecCallContext,
   SqlConnection,
   SqlDriver,
+  SqlExecuteRequest,
   SqlQueryable,
   SqlStatementStats,
   SqlTransaction,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
-import {
-  collectOrderedParamRefs,
-  resultAfterTransactionClosedError,
-} from '@internal/sql-relational-core/ast';
+import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import {
   type PreparedExecuteRequest,
@@ -59,7 +58,6 @@ import type { RuntimeScope, SqlOrmPlan } from '@internal/sql-relational-core/typ
 import { invariant } from '@internal/utils/assertions';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isThenable } from '@internal/utils/promise';
 import {
   isStructuredError,
   type StructuredError,
@@ -119,6 +117,7 @@ import type {
   PreparedFor,
   PreparedStatement,
 } from './prepared/types';
+import { RowsOnFirstRead, TransactionRows } from './rows-on-first-read';
 import type {
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
@@ -254,6 +253,13 @@ type SqlStatementActivityRun = StatementActivityRun<
   SqlParamRefMutator,
   SqlMiddlewareContext
 >;
+
+/** A query ready for the driver. */
+interface BoundQuery {
+  readonly exec: SqlExecutionPlan;
+  readonly request: SqlExecuteRequest;
+  readonly decodeContext: DecodeContext;
+}
 
 /**
  * The route a client activity's statements and transaction take to the database. A subclass whose statements run on its own sessions, such as role sessions, builds one and starts activities on it with `ea_startActivityOnRoute`.
@@ -1053,70 +1059,94 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return sqlNativeArrayListDecoder;
   }
 
-  private async *streamDecodedRows<Row>(
-    run: SqlStatementActivityRun,
-    exec: SqlExecutionPlan,
-    createDecodeContext: () => DecodeContext,
-    driverCall: () => AsyncIterable<Record<string, unknown>>,
-    codecCtx: SqlCodecCallContext,
-    transaction: OpenTransaction | undefined,
-    operation: OperationRecord,
-  ): AsyncGenerator<Row, void, unknown> {
-    const decodeCtx = createDecodeContext();
-    const decodeRow = recordDecoder(decodeCtx, codecCtx, this.getListDecoder());
-    transaction?.assertOpen();
-    await this.setupDriverExecution(exec);
+  /**
+   * The rows of a query, which is sent on the first read. `bind` calls `send` instead of returning what it bound, so that a query waits as often as `execute()` does before the driver is called, and statements that start together are sent in the order they start.
+   */
+  #statementRows<Row>(
+    plan: QueryPlan,
+    queryable: SqlQueryable,
+    options: ActivityExecuteOptions | undefined,
+    bind: (
+      run: SqlStatementActivityRun,
+      codecCtx: SqlCodecCallContext,
+      send: (bound: BoundQuery) => Promise<StatementSteps<Row>>,
+    ) => Promise<StatementSteps<Row>>,
+  ): AsyncIterableResult<Row> {
+    this.ensureCodecRegistryValidated();
+    const { codecCtx, contextFields } = this.createQueryContexts(options);
+    let operation: OperationRecord | undefined;
+    let transaction: OpenTransaction | undefined;
+    let sent: { readonly exec: SqlExecutionPlan; readonly at: number } | undefined;
+    let thrownIn = false;
 
-    const startedAt = Date.now();
-    let telemetryOutcome: TelemetryOutcome | null = null;
-    let fromDriver = false;
+    return new AsyncIterableResult(
+      new StatementRows<SqlExecutionPlan, SqlParamRefMutator, SqlMiddlewareContext, Row>({
+        begin: () => {
+          operation = this.beginOperation(queryable, options);
+          transaction = this.#transactionOf(queryable);
+          const parent = this.parentOf(transaction, options);
+          return { middleware: this.middleware, plan, context: contextFields, parent };
+        },
+        open: (run) =>
+          bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
+            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
+            transaction?.assertOpen();
+            await this.setupDriverExecution(exec);
+            sent = { exec, at: Date.now() };
+            checkAborted(codecCtx, 'stream');
 
-    try {
-      const stream = run.runQuery(exec, () => {
-        transaction?.assertOpen();
-        fromDriver = true;
-        const rows = driverCall();
-        return operation.answered === undefined ? rows : onFirstAnswer(rows, operation.answered);
-      });
+            let fromDriver = false;
+            const steps = await run.openRows(
+              exec,
+              () => {
+                transaction?.assertOpen();
+                fromDriver = true;
+                const rows = queryable.query<Record<string, unknown>>(request);
+                const answered = operation?.answered;
+                return answered === undefined ? rows : onFirstAnswer(rows, answered);
+              },
+              (row) => {
+                // The first row is here, so close() no longer waits for the statement.
+                operation?.end();
+                const decoded = fromDriver
+                  ? decodeRow(row)
+                  : awaitRowValues(row, decodeContext, codecCtx).then(decodeRow);
+                return blindCast<
+                  Row | Promise<Row>,
+                  'decoded SQL rows match the query plan result type'
+                >(decoded);
+              },
+            );
 
-      // Manually drive the driver's async iterator so the between-row
-      // abort check fires *before* requesting the next row. With a
-      // `for await...of` loop the runtime would await `iterator.next()`
-      // first, leaving a window where one extra row is pulled through
-      // the driver after the signal aborted.
-      const iterator = stream[Symbol.asyncIterator]();
-      let answered = false;
-      try {
-        while (true) {
-          checkAborted(codecCtx, 'stream');
-          const next = answered
-            ? await iterator.next()
-            : await iterator.next().finally(operation.end);
-          answered = true;
-          if (next.done) break;
-          const row = fromDriver
-            ? next.value
-            : await awaitRowValues(next.value, decodeCtx, codecCtx);
-          const decoded = decodeRow(row);
-          const decodedRow = isThenable(decoded) ? await decoded : decoded;
-          yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
-        }
-      } finally {
-        // Best-effort iterator cleanup so the driver can release its
-        // resources whether the stream finished normally, threw, or was
-        // abandoned by the consumer.
-        await iterator.return?.();
-      }
-
-      telemetryOutcome = 'success';
-    } catch (error) {
-      telemetryOutcome = 'runtime-error';
-      throw error;
-    } finally {
-      if (telemetryOutcome !== null) {
-        this.recordTelemetry(exec, telemetryOutcome, Date.now() - startedAt);
-      }
-    }
+            let readBefore = false;
+            return {
+              // Checked before the driver is asked for another row, so that none is read after an abort.
+              next: () => {
+                if (readBefore) checkAborted(codecCtx, 'stream');
+                readBefore = true;
+                return steps.next();
+              },
+              close: (thrown) => {
+                thrownIn = thrown !== undefined;
+                return steps.close(thrown);
+              },
+            };
+          }),
+        ended: (outcome) => {
+          // Before the `activityEnded` hooks, which may open a savepoint that waits for this statement.
+          operation?.answered?.();
+          if (sent === undefined) return;
+          operation?.end();
+          if (outcome === 'stopped' && !thrownIn) return;
+          this.recordTelemetry(
+            sent.exec,
+            outcome === 'succeeded' ? 'success' : 'runtime-error',
+            Date.now() - sent.at,
+          );
+        },
+        closed: () => operation?.end(),
+      }),
+    );
   }
 
   private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
@@ -1171,78 +1201,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): AsyncIterableResult<Row> {
-    this.ensureCodecRegistryValidated();
-
-    const contexts = this.createQueryContexts(options);
-    return new AsyncIterableResult(
-      this.#streamStatementOn(
-        queryable,
-        plan,
-        contexts.contextFields,
-        options,
-        (run, transaction, operation) =>
-          this.#streamPlanRows<Row>(
-            run,
-            plan,
-            queryable,
-            transaction,
-            contexts.codecCtx,
-            operation,
-          ),
-      ),
-    );
-  }
-
-  async *#streamStatementOn<Row>(
-    queryable: SqlQueryable,
-    plan: QueryPlan,
-    context: ActivityContextFields<SqlMiddlewareContext>,
-    options: ActivityExecuteOptions | undefined,
-    rows: (
-      run: SqlStatementActivityRun,
-      transaction: OpenTransaction | undefined,
-      operation: OperationRecord,
-    ) => AsyncIterable<Row>,
-  ): AsyncGenerator<Row, void, unknown> {
-    const operation = this.beginOperation(queryable, options);
-    const transaction = this.#transactionOf(queryable);
-    try {
-      yield* streamStatement(
-        {
-          middleware: this.middlewareOf(operation),
-          plan,
-          context,
-          parent: this.parentOf(transaction, options),
-        },
-        (run: SqlStatementActivityRun) => rows(run, transaction, operation),
-      );
-    } finally {
-      operation.end();
-    }
-  }
-
-  async *#streamPlanRows<Row>(
-    run: SqlStatementActivityRun,
-    plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
-    queryable: SqlQueryable,
-    transaction: OpenTransaction | undefined,
-    codecCtx: SqlCodecCallContext,
-    operation: OperationRecord,
-  ): AsyncGenerator<Row, void, unknown> {
-    try {
+    return this.#statementRows(plan, queryable, options, async (run, codecCtx, send) => {
       const exec = await this.prepareOperation(plan, codecCtx, run);
-      yield* this.streamDecodedRows<Row>(
-        run,
+      return send({
         exec,
-        () => buildDecodeContext(exec.ast, this.contractCodecs),
-        () => queryable.query<Record<string, unknown>>({ sql: exec.sql, params: exec.params }),
-        codecCtx,
-        transaction,
-        operation,
-      );
-    } finally {
-      operation.answered?.();
-    }
+        request: { sql: exec.sql, params: exec.params },
+        decodeContext: buildDecodeContext(exec.ast, this.contractCodecs),
+      });
+    });
   }
 
   /** Execute statistics against a caller-supplied queryable through the shared preparation pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
@@ -1419,92 +1385,60 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): AsyncIterableResult<Row> {
-    this.ensureCodecRegistryValidated();
-
-    const contexts = this.createQueryContexts(options);
-    return new AsyncIterableResult(
-      this.#streamStatementOn(
-        queryable,
-        ps,
-        contexts.contextFields,
-        options,
-        (run, transaction, operation) =>
-          this.streamPreparedRows<P, Row>(
-            run,
-            ps,
-            userParams,
-            queryable,
-            transaction,
-            contexts.codecCtx,
-            operation,
-          ),
-      ),
+    return this.#statementRows(ps, queryable, options, (run, codecCtx, send) =>
+      this.#bindPrepared(run, ps, userParams, codecCtx, send),
     );
   }
 
-  private async *streamPreparedRows<P, Row>(
+  async #bindPrepared<P, Row, Sent>(
     run: SqlStatementActivityRun,
     ps: PreparedStatementImpl<P, Row>,
     userParams: unknown,
-    queryable: SqlQueryable,
-    transaction: OpenTransaction | undefined,
     codecCtx: SqlCodecCallContext,
-    operation: OperationRecord,
-  ): AsyncGenerator<Row, void, unknown> {
-    try {
-      checkAborted(codecCtx, 'stream');
+    send: (bound: BoundQuery) => Promise<Sent>,
+  ): Promise<Sent> {
+    checkAborted(codecCtx, 'stream');
 
-      // Resolve slot order to unencoded values so `beforeEncode`'s
-      // mutator sees pre-encode user values for prepared-param slots
-      // and can override them before encode runs.
-      const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
-      const preEncodeExec: SqlExecutionPlan = {
-        sql: ps.sql,
-        params: preEncodeValues,
-        ast: ps.ast,
-        meta: ps.meta,
-      };
+    // Resolve slot order to unencoded values so `beforeEncode`'s
+    // mutator sees pre-encode user values for prepared-param slots
+    // and can override them before encode runs.
+    const preEncodeValues = resolvePreparedSlotValues(ps, userParams);
+    const preEncodeExec: SqlExecutionPlan = {
+      sql: ps.sql,
+      params: preEncodeValues,
+      ast: ps.ast,
+      meta: ps.meta,
+    };
 
-      const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
-      await run.beforeEncode(preEncodeExec, mutator);
+    const mutator: SqlRuntimeParamRefMutator = createSqlParamRefMutator(preEncodeExec);
+    await run.beforeEncode(preEncodeExec, mutator);
 
-      const encodedParams = await encodeParamsWithMetadata(
-        mutator.currentParams(),
-        ps.paramMetadata,
-        codecCtx,
-        this.contractCodecs,
-      );
-      const exec: SqlExecutionPlan = {
-        sql: ps.sql,
-        params: encodedParams,
-        ast: ps.ast,
-        meta: ps.meta,
-      };
+    const encodedParams = await encodeParamsWithMetadata(
+      mutator.currentParams(),
+      ps.paramMetadata,
+      codecCtx,
+      this.contractCodecs,
+    );
+    const exec: SqlExecutionPlan = {
+      sql: ps.sql,
+      params: encodedParams,
+      ast: ps.ast,
+      meta: ps.meta,
+    };
 
-      const handles = this.#preparedStatementHandles;
-      const request: PreparedExecuteRequest = {
-        sql: exec.sql,
-        params: exec.params,
-        preparedStatementHandle: {
-          get: () => handles.get(ps),
-          set: (value) => {
-            handles.set(ps, value);
-          },
+    const handles = this.#preparedStatementHandles;
+    const request: PreparedExecuteRequest = {
+      sql: exec.sql,
+      params: exec.params,
+      preparedStatementHandle: {
+        get: () => handles.get(ps),
+        set: (value) => {
+          handles.set(ps, value);
         },
-      };
+      },
+    };
 
-      yield* this.streamDecodedRows<Row>(
-        run,
-        exec,
-        () => ps.decodeContext,
-        () => queryable.query<Record<string, unknown>>(request),
-        codecCtx,
-        transaction,
-        operation,
-      );
-    } finally {
-      operation.answered?.();
-    }
+    return send({ exec, request, decodeContext: ps.decodeContext });
   }
 
   /** Execute a prepared statement's statistics against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */
@@ -1899,7 +1833,6 @@ function transactionAlreadyOpenError(
   );
 }
 
-// Rows of a handle's statement, refused at the first read when the handle no longer accepts children, before the route takes a connection or session.
 function noWork(): void {}
 
 function isConnectionFailure(error: unknown): error is Error {
@@ -1930,66 +1863,17 @@ function describeSignatureReadError(error: unknown): {
   return { message: error instanceof Error ? error.message : String(error) };
 }
 
+// Rows of a handle's statement, refused at the first read when the handle no longer accepts children, before the route takes a connection or session.
 function rowsBeneath<Row>(
   run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>,
-  rows: () => AsyncIterable<Row>,
+  rows: () => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(new RowsBeneath(run, rows));
-}
-
-/** The rows of a statement started beneath `run`, checked against `run` on the first `next()`. It forwards to the statement's own iterator rather than adding an async generator, so each row costs no extra turn. */
-class RowsBeneath<Row> implements AsyncGenerator<Row, void, unknown> {
-  readonly #run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>;
-  readonly #rows: () => AsyncIterable<Row>;
-  #inner: AsyncIterator<Row, void, unknown> | undefined;
-  #done = false;
-
-  constructor(
-    run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>,
-    rows: () => AsyncIterable<Row>,
-  ) {
-    this.#run = run;
-    this.#rows = rows;
-  }
-
-  next(): Promise<IteratorResult<Row, void>> {
-    if (this.#done) return Promise.resolve({ done: true, value: undefined });
-    if (this.#inner === undefined) {
-      try {
-        this.#run.assertAcceptsChildren();
-        this.#inner = this.#rows()[Symbol.asyncIterator]();
-      } catch (error) {
-        this.#done = true;
-        return Promise.reject(error);
-      }
-    }
-    return this.#inner.next();
-  }
-
-  return(): Promise<IteratorResult<Row, void>> {
-    const inner = this.#inner;
-    this.#done = true;
-    return inner?.return === undefined
-      ? Promise.resolve({ done: true, value: undefined })
-      : inner.return();
-  }
-
-  throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    const inner = this.#inner;
-    if (inner?.throw === undefined) {
-      this.#done = true;
-      return Promise.reject(error);
-    }
-    return inner.throw(error);
-  }
-
-  [Symbol.asyncIterator](): this {
-    return this;
-  }
-
-  async [Symbol.asyncDispose](): Promise<void> {
-    await this.return();
-  }
+  return new AsyncIterableResult(
+    new RowsOnFirstRead(() => {
+      run.assertAcceptsChildren();
+      return rows();
+    }),
+  );
 }
 
 /**
@@ -2105,24 +1989,6 @@ async function runInSavepoint<R>(
   }
 }
 
-async function* guardedStream<Row>(
-  isClosed: () => boolean,
-  open: () => AsyncIterable<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  if (isClosed()) {
-    throw transactionClosedError();
-  }
-  for await (const row of open()) {
-    if (isClosed()) {
-      throw resultAfterTransactionClosedError();
-    }
-    yield row;
-    if (isClosed()) {
-      throw resultAfterTransactionClosedError();
-    }
-  }
-}
-
 function guardedTransactionContext(
   transaction: RuntimeTransaction,
   isClosed: () => boolean,
@@ -2139,7 +2005,7 @@ function guardedTransactionContext(
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
         return new AsyncIterableResult(
-          guardedStream(isClosed, () => target.query<Row>(plan, options)),
+          new TransactionRows(isClosed, () => target.query<Row>(plan, options)),
         );
       },
       async execute(
@@ -2155,7 +2021,7 @@ function guardedTransactionContext(
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
         return new AsyncIterableResult(
-          guardedStream(isClosed, () => runPreparedQuery(target, ps, params, options)),
+          new TransactionRows(isClosed, () => runPreparedQuery(target, ps, params, options)),
         );
       },
       async [preparedStatementExecute]<Params>(

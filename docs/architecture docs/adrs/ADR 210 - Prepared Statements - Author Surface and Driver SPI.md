@@ -74,7 +74,7 @@ Without `prepare`, an ad-hoc `db.user.select(...).where(...).all()` (or `.build(
 
 3. **The runtime treats the handle as opaque.** The runtime has no concept of the handle's shape. It hands the driver a getter/setter slot and the driver fills it. This keeps the runtime agnostic to per-target preparation primitives, which differ widely across SQL dialects.
 
-4. **The framework pins the retry contract; the driver picks the trigger.** When a cached plan goes stale on the server, the framework guarantees the user-visible behaviour: clear the slot, allocate a fresh handle, retry the query exactly once, surface a stable error if the retry fails. *When* to do that — what signal counts as staleness — is per-target. The contract is symmetric across drivers; the trigger is asymmetric.
+4. **The framework pins the retry contract; the driver picks the trigger.** When a cached plan goes stale on the server, the framework guarantees the user-visible behaviour: clear the slot, allocate a fresh handle, retry the query exactly once, surface a stable error if the retry fails. [Stale-handle retry](#stale-handle-retry) names what is not retried. *When* to do that — what signal counts as staleness — is per-target. The contract is symmetric across drivers; the trigger is asymmetric.
 
 The rest of the document elaborates each principle.
 
@@ -243,11 +243,11 @@ Memory upper bound is roughly *(distinct PreparedStatements) × (live connection
 
 Server-side prepared plans outlive any single `.query()` call. A schema migration can change a column type, an administrator can reset the session, or a connection-internal eviction can drop the plan — any of which leaves the cached plan out of sync with the server's view.
 
-The framework guarantees one retry path:
+The framework guarantees one retry path, except for the statements that the points below exclude:
 
 - The driver detects the staleness signal — its mechanism, its detection sensitivity.
 - On detection, the driver clears the slot and allocates a fresh handle (calls `req.preparedStatementHandle.set(newHandle)` with a new value).
-- The driver retries the query exactly once.
+- The driver retries the query exactly once, unless a point below excludes it.
 - On retry success, the user observes one `.query()` call that succeeded.
 - On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). `DRIVER.PREPARE_FAILED` is used for nothing else.
 - The driver does not retry a statement whose transaction or savepoint has begun to end, because `commit()` or `rollback()` was called after the statement was sent: the retry would run outside the transaction. The driver still allocates a fresh handle, for the next use, and the statement rejects with the originating error.
