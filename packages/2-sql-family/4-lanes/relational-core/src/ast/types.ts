@@ -1630,7 +1630,11 @@ export class ProjectionItem extends AstNode {
   }
 }
 
-/** The key under which a list of {@link sharedColumns} holds what was made from it. It is registered, because an adapter is another published package and looks it up by its name, see `renderedOnce` in the PostgreSQL adapter. */
+/**
+ * The key under which a list of {@link sharedColumns} holds what was made from it: a `Map` from a use, such as `postgres select`, to the SQL text of the list for that use.
+ *
+ * The key is registered, because an adapter is another published package and looks it up by its name, see `renderedOnce` in the PostgreSQL adapter. The two packages can be installed in different patch versions. So within a major version, the name of the key and the meaning of each entry can't change; for another meaning, take another use. An adapter that finds no `Map` there writes the text itself.
+ */
 const madeFromColumns = Symbol.for('@prisma/made-from-columns');
 
 /**

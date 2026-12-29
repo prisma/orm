@@ -1,6 +1,6 @@
 import type { ProjectionItem } from '@internal/sql-relational-core/ast';
 
-/** Where the relational core keeps what was made from a list of columns that many queries share, see `sharedColumns` there. The key is registered, so that this package needs no published function for it. */
+/** Where the relational core keeps what was made from a list of columns that many queries share. Its `madeFromColumns` says what may not change, because the two packages can be installed in different patch versions. */
 const madeFromColumns = Symbol.for('@prisma/made-from-columns');
 
 /**
