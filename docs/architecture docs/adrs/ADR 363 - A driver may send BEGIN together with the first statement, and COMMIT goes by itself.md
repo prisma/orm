@@ -1,3 +1,13 @@
+---
+type: ADR
+title: "A driver may send BEGIN together with the first statement, and COMMIT goes by itself"
+description: "On PostgreSQL, the transaction that the ORM opens for its own write sends its `BEGIN` together with the first statement, which saves a round trip. A driver does so only if the caller asks for it, and only if no other code stands between it and the connection, such as a tracing library that patches `pg`. `COMMIT` always goes by itself, and `db.transaction()` sends its `BEGIN` at once."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/databases/postgresql.md"
+  - "/design/subjects/queries.md"
+---
+
 # ADR 363 — A driver may send BEGIN together with the first statement, and COMMIT goes by itself
 
 **Status:** Accepted

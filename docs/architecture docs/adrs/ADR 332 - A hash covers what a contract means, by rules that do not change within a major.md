@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A hash covers what a contract means, by rules that do not change within a major"
+description: "Each hash covers one section of the contract: the storage hash `storage`, the profile hash `requiredCapabilities`, the execution hash `execution`. Target, family and format version are in none. The rules for computing them don't change within a major version, also for families and targets built elsewhere. A mistake in them waits for the next major version."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+  - "/oss/versioning.md"
+---
+
 # ADR 332 — A hash covers what a contract means, by rules that do not change within a major
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-24

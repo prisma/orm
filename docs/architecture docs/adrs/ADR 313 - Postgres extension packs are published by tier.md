@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Postgres extension packs are published by tier"
+description: "Packs for the extensions that PostgreSQL ships and marks as trusted, such as `citext`, share one package, `@prisma/orm-postgres-contrib`, with entry points for each. Those for its other extensions share a second package. Each third-party extension, such as pgvector, has its own package. Once published, a pack never moves to another package."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 313 — Postgres extension packs are published by tier
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-29

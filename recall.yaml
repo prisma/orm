@@ -1,0 +1,392 @@
+# The configuration of Recall, which keeps the documents in docs/ consistent. docs/README.md says how they are arranged.
+format: 1
+documents: docs
+model: docs/model
+main: main
+entry_types:
+  Position: POS
+
+# Binding pages, in the order in which lists show them.
+governing_types:
+  Purpose:
+    at:
+      - docs/design/purpose.md
+      # Many pages link to the vision.
+      - docs/design/00-purpose/vision.md
+    has_pages_below: true
+  Principles:
+    at: docs/design/principles.md
+    has_pages_below: true
+  Glossary:
+    at: docs/design/glossary.md
+  Subject Page:
+    at:
+      - docs/design/overview.md
+      - docs/design/subjects/**
+    has_pages_below: true
+  Policy:
+    at:
+      - docs/design/policies/**
+      # Published packages link to this page.
+      - docs/oss/versioning.md
+    has_pages_below: true
+  ADR:
+    first_line: "This ADR is binding, except where a note in it or its description says that a part no longer holds."
+    at:
+      - docs/architecture docs/adrs/**
+      - docs/design/subjects/**
+    gives_reasons: true
+  # Pages from before this structure. No new page gets this type.
+  Undivided Page:
+    first_line: "This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it."
+
+# Pages that aren't binding. None of them stands in docs/design/.
+other_types:
+  Guide:
+    at:
+      - docs/*
+      - docs/onboarding/**
+      - docs/oss/**
+      - docs/reference/**
+  Reference:
+    at:
+      - docs/*
+      - docs/architecture docs/subsystems/**
+      - docs/commands/**
+      - docs/onboarding/**
+      - docs/reference/**
+  Research:
+    at:
+      - docs/architecture docs/perf/**
+      - docs/architecture docs/research/**
+      - docs/reference/**
+
+short_names: 'ADR ###'
+
+# Files outside docs/ whose links into it are checked, and a short page that names a new address.
+referring_files:
+  - '*.md'
+  - .github/**
+  - apps/**
+  - drive/**
+  - examples/**
+  - packages/**
+  - skills/**
+  - skills-contrib/**
+  - "docs/architecture docs/ADR-INDEX.md"
+
+# Release notes, and short pages that only name a new address.
+not_documents:
+  - "docs/releases/v*.md"
+  - "docs/architecture docs/ADR-INDEX.md"
+  - "docs/architecture docs/adrs/ADR 068 - Error mapping to RuntimeError.md"
+
+# Binding pages whose decisions Recall doesn't have yet, so a search only names the page. No page can be added.
+not_in_model:
+  - "docs/Architecture Overview.md"
+  - "docs/CLI Style Guide.md"
+  - "docs/Error Handling.md"
+  - "docs/architecture docs/Package-Layering.md"
+  - "docs/architecture docs/adrs/ADR 001 - Migrations as Edges.md"
+  - "docs/architecture docs/adrs/ADR 002 - Plans are Immutable.md"
+  - "docs/architecture docs/adrs/ADR 003 - One Query One Statement.md"
+  - "docs/architecture docs/adrs/ADR 004 - Storage Hash vs Profile Hash.md"
+  - "docs/architecture docs/adrs/ADR 005 - Thin Core Fat Targets.md"
+  - "docs/architecture docs/adrs/ADR 006 - Dual Authoring Modes.md"
+  - "docs/architecture docs/adrs/ADR 007 - Types Only Emission.md"
+  - "docs/architecture docs/adrs/ADR 008 - Dev Auto Emit CI Explicit Emit.md"
+  - "docs/architecture docs/adrs/ADR 009 - Deterministic Naming Scheme.md"
+  - "docs/architecture docs/adrs/ADR 010 - Canonicalization Rules.md"
+  - "docs/architecture docs/adrs/ADR 011 - Unified Plan Model.md"
+  - "docs/architecture docs/adrs/ADR 012 - Raw SQL Escape Hatch.md"
+  - "docs/architecture docs/adrs/ADR 013 - Lane Agnostic Plan Identity.md"
+  - "docs/architecture docs/adrs/ADR 015 - ORM as Optional Extension.md"
+  - "docs/architecture docs/adrs/ADR 016 - Adapter SPI for Lowering.md"
+  - "docs/architecture docs/adrs/ADR 017 - Extension Compatibility Policy.md"
+  - "docs/architecture docs/adrs/ADR 018 - Plan Annotations Schema.md"
+  - "docs/architecture docs/adrs/ADR 019 - TypedSQL as Separate CLI.md"
+  - "docs/architecture docs/adrs/ADR 020 - Result Typing Rules.md"
+  - "docs/architecture docs/adrs/ADR 021 - Contract Signature Storage.md"
+  - "docs/architecture docs/adrs/ADR 024 - Telemetry Schema.md"
+  - "docs/architecture docs/adrs/ADR 025 - Plan Caching Memoization.md"
+  - "docs/architecture docs/adrs/ADR 026 - Conformance Kit Certification.md"
+  - "docs/architecture docs/adrs/ADR 028 - Migration Structure & Operations.md"
+  - "docs/architecture docs/adrs/ADR 030 - Result decoding & codecs registry.md"
+  - "docs/architecture docs/adrs/ADR 032 - Dev Auto Emit Integration.md"
+  - "docs/architecture docs/adrs/ADR 034 - Raw Plan factory manifest.md"
+  - "docs/architecture docs/adrs/ADR 035 - Dual Authoring Conflict Resolution.md"
+  - "docs/architecture docs/adrs/ADR 037 - Transactional DDL Fallback.md"
+  - "docs/architecture docs/adrs/ADR 038 - Operation idempotency classification & enforcement.md"
+  - "docs/architecture docs/adrs/ADR 039 - Migration graph path resolution & integrity.md"
+  - "docs/architecture docs/adrs/ADR 040 - Node task execution environment & sandboxing.md"
+  - "docs/architecture docs/adrs/ADR 041 - Custom operation loading via local packages + preflight bundles.md"
+  - "docs/architecture docs/adrs/ADR 043 - Advisory lock domain & key strategy.md"
+  - "docs/architecture docs/adrs/ADR 096 - TS-authored contract parity & purity rules.md"
+  - "docs/architecture docs/adrs/ADR 097 - Tooling runs on canonical JSON only.md"
+  - "docs/architecture docs/adrs/ADR 099 - Contract authoring lint rules.md"
+  - "docs/architecture docs/adrs/ADR 100 - CI contract emission trust model.md"
+  - "docs/architecture docs/adrs/ADR 101 - Advisors Framework.md"
+  - "docs/architecture docs/adrs/ADR 102 - Squash-first policy & squash advisor.md"
+  - "docs/architecture docs/adrs/ADR 104 - PSL extension namespacing & syntax.md"
+  - "docs/architecture docs/adrs/ADR 105 - Contract extension encoding.md"
+  - "docs/architecture docs/adrs/ADR 106 - Canonicalization for extensions.md"
+  - "docs/architecture docs/adrs/ADR 112 - Target Extension Packs.md"
+  - "docs/architecture docs/adrs/ADR 113 - Extension function & operator registry.md"
+  - "docs/architecture docs/adrs/ADR 114 - Extension codecs & branded types.md"
+  - "docs/architecture docs/adrs/ADR 116 - Extension-aware migration ops.md"
+  - "docs/architecture docs/adrs/ADR 118 - Bundle inclusion policy for packs.md"
+  - "docs/architecture docs/adrs/ADR 121 - Contract.d.ts structure and relation typing.md"
+  - "docs/architecture docs/adrs/ADR 122 - Database Initialization & Adoption.md"
+  - "docs/architecture docs/adrs/ADR 123 - Drift Detection, Recovery & Reconciliation.md"
+  - "docs/architecture docs/adrs/ADR 124 - Unified Async Iterable Execution Surface.md"
+  - "docs/architecture docs/adrs/ADR 125 - Execution Mode Selection & Streaming Semantics.md"
+  - "docs/architecture docs/adrs/ADR 126 - PSL top-level block SPI.md"
+  - "docs/architecture docs/adrs/ADR 129 - Template-Tagged Literals for Extensions.md"
+  - "docs/architecture docs/adrs/ADR 131 - Codec typing separation.md"
+  - "docs/architecture docs/adrs/ADR 140 - Package Layering & Target-Family Namespacing.md"
+  - "docs/architecture docs/adrs/ADR 150 - Family-Agnostic CLI and Pack Entry Points.md"
+  - "docs/architecture docs/adrs/ADR 151 - Control Plane Descriptors and Instances.md"
+  - "docs/architecture docs/adrs/ADR 152 - Execution Plane Descriptors and Instances.md"
+  - "docs/architecture docs/adrs/ADR 153 - Extension Package Naming Convention.md"
+  - "docs/architecture docs/adrs/ADR 155 - Driver Codec Boundary and Lowering Responsibilities.md"
+  - "docs/architecture docs/adrs/ADR 157 - Execution enums.md"
+  - "docs/architecture docs/adrs/ADR 158 - Execution mutation defaults.md"
+  - "docs/architecture docs/adrs/ADR 159 - Definition-only contracts and type-only codec-operation maps.md"
+  - "docs/architecture docs/adrs/ADR 159 - Driver Terminology and Lifecycle.md"
+  - "docs/architecture docs/adrs/ADR 161 - Explicit foreign key constraint and index configuration.md"
+  - "docs/architecture docs/adrs/ADR 163 - Provider-invoked source interpretation packages.md"
+  - "docs/architecture docs/adrs/ADR 164 - Repository Layer.md"
+  - "docs/architecture docs/adrs/ADR 165 - ORM WhereArg literal normalization.md"
+  - "docs/architecture docs/adrs/ADR 166 - Referential actions for foreign keys.md"
+  - "docs/architecture docs/adrs/ADR 168 - Postgres JSON and JSONB typed columns.md"
+  - "docs/architecture docs/adrs/ADR 169 - Declared applicability for mutation default generators.md"
+  - "docs/architecture docs/adrs/ADR 169 - On-disk migration persistence.md"
+  - "docs/architecture docs/adrs/ADR 170 - Pack-provided type constructors and field presets.md"
+  - "docs/architecture docs/adrs/ADR 172 - Contract domain-storage separation.md"
+  - "docs/architecture docs/adrs/ADR 173 - Polymorphism via discriminator and variants.md"
+  - "docs/architecture docs/adrs/ADR 174 - Aggregate roots and relation strategies.md"
+  - "docs/architecture docs/adrs/ADR 175 - Shared ORM Collection interface.md"
+  - "docs/architecture docs/adrs/ADR 176 - Data migrations as invariant-guarded transitions.md"
+  - "docs/architecture docs/adrs/ADR 177 - Ownership replaces relation strategy.md"
+  - "docs/architecture docs/adrs/ADR 178 - Value objects in the contract.md"
+  - "docs/architecture docs/adrs/ADR 179 - Union field types.md"
+  - "docs/architecture docs/adrs/ADR 180 - Dot-path field accessor.md"
+  - "docs/architecture docs/adrs/ADR 181 - Contract authoring DSL for SQL TS authoring.md"
+  - "docs/architecture docs/adrs/ADR 182 - Unified contract representation.md"
+  - "docs/architecture docs/adrs/ADR 183 - Aggregation pipeline only, never find API.md"
+  - "docs/architecture docs/adrs/ADR 185 - SPI types live at the lowest consuming layer.md"
+  - "docs/architecture docs/adrs/ADR 186 - Codec-dispatched type rendering.md"
+  - "docs/architecture docs/adrs/ADR 187 - MongoDB schema representation for migration diffing.md"
+  - "docs/architecture docs/adrs/ADR 187 - Transaction-scoped streams use invalidation not buffering.md"
+  - "docs/architecture docs/adrs/ADR 188 - MongoDB migration operation model.md"
+  - "docs/architecture docs/adrs/ADR 189 - Structural index matching for MongoDB migrations.md"
+  - "docs/architecture docs/adrs/ADR 190 - CAS-based concurrency and migration state storage for MongoDB.md"
+  - "docs/architecture docs/adrs/ADR 191 - Generic three-phase migration operation envelope.md"
+  - "docs/architecture docs/adrs/ADR 192 - ops.json is the migration contract.md"
+  - "docs/architecture docs/adrs/ADR 193 - Class-flow as the canonical migration authoring strategy.md"
+  - "docs/architecture docs/adrs/ADR 194 - Plans carry their own authoring surface.md"
+  - "docs/architecture docs/adrs/ADR 195 - Planner IR with two renderers.md"
+  - "docs/architecture docs/adrs/ADR 196 - In-process emit for class-flow targets.md"
+  - "docs/architecture docs/adrs/ADR 197 - Migration packages snapshot their own contract.md"
+  - "docs/architecture docs/adrs/ADR 198 - Runner decoupled from driver via visitor SPIs.md"
+  - "docs/architecture docs/adrs/ADR 199 - Storage-only migration identity.md"
+  - "docs/architecture docs/adrs/ADR 200 - Placeholder utility for scaffolded migration slots.md"
+  - "docs/architecture docs/adrs/ADR 201 - State-machine pattern for typed DSL builders.md"
+  - "docs/architecture docs/adrs/ADR 202 - Codec trait system.md"
+  - "docs/architecture docs/adrs/ADR 203 - Trait-targeted operation arguments.md"
+  - "docs/architecture docs/adrs/ADR 204 - Domain actions vs composable primitives in the control plane.md"
+  - "docs/architecture docs/adrs/ADR 204 - Single-Path Async Codec Runtime.md"
+  - "docs/architecture docs/adrs/ADR 204 - Single-tier runtime.md"
+  - "docs/architecture docs/adrs/ADR 205 - Execution metadata lives on AST.md"
+  - "docs/architecture docs/adrs/ADR 205 - SQL cast emission is adapter policy.md"
+  - "docs/architecture docs/adrs/ADR 206 - Operations as TypeScript functions.md"
+  - "docs/architecture docs/adrs/ADR 207 - Codec call context per-query AbortSignal and column metadata.md"
+  - "docs/architecture docs/adrs/ADR 207 - Family-instance capability views for the framework CLI.md"
+  - "docs/architecture docs/adrs/ADR 208 - Higher-order codecs for parameterized types.md"
+  - "docs/architecture docs/adrs/ADR 208 - Invariant-aware migration routing.md"
+  - "docs/architecture docs/adrs/ADR 209 - Mongo result-shape as a structural plan field.md"
+  - "docs/architecture docs/adrs/ADR 210 - Index-type registry.md"
+  - "docs/architecture docs/adrs/ADR 210 - Prepared Statements - Author Surface and Driver SPI.md"
+  - "docs/architecture docs/adrs/ADR 212 - AST-bound codec resolution.md"
+  - "docs/architecture docs/adrs/ADR 212 - Contract spaces.md"
+  - "docs/architecture docs/adrs/ADR 213 - Codec lifecycle hooks.md"
+  - "docs/architecture docs/adrs/ADR 214 - Extension operator surface namespaced replacement operators.md"
+  - "docs/architecture docs/adrs/ADR 215 - Runtime middleware lifecycle beforeExecute before encodeParams.md"
+  - "docs/architecture docs/adrs/ADR 216 - CLI telemetry installation ID is a stored random UUID not a system fingerprint.md"
+  - "docs/architecture docs/adrs/ADR 217 - CLI telemetry runs in a detached subprocess spawned at command start.md"
+  - "docs/architecture docs/adrs/ADR 218 - Refs with paired contract snapshots and universal graph-node invariant.md"
+  - "docs/architecture docs/adrs/ADR 219 - Database driver coupling - framework owns user-facing types and driver is a single-major peer dependency.md"
+  - "docs/architecture docs/adrs/ADR 221 - Contract IR two planes with uniform entity coordinate and pack-contributed entity kinds.md"
+  - "docs/architecture docs/adrs/ADR 222 - Version support policy.md"
+  - "docs/architecture docs/adrs/ADR 223 - CLI telemetry defaults to opt-out with a first-run notice.md"
+  - "docs/architecture docs/adrs/ADR 223 - Target-owned default namespace.md"
+  - "docs/architecture docs/adrs/ADR 224 - Control Policy — framework-locked vocabulary and family-owned dispatch.md"
+  - "docs/architecture docs/adrs/ADR 224 - Namespace concretions address entities by coordinate.md"
+  - "docs/architecture docs/adrs/ADR 225 - Three-layer extensibility for pack-contributed entity kinds.md"
+  - "docs/architecture docs/adrs/ADR 226 - Cross-contract foreign-key references.md"
+  - "docs/architecture docs/adrs/ADR 227 - Migration read commands share one graphical renderer with command-specific annotations.md"
+  - "docs/architecture docs/adrs/ADR 228 - Migration apply ledger is a per-migration journal.md"
+  - "docs/architecture docs/adrs/ADR 229 - Migration graph renderer uses a line-plane-occlusion model.md"
+  - "docs/architecture docs/adrs/ADR 230 - Runtime target layer session-coupled connections.md"
+  - "docs/architecture docs/adrs/ADR 231 - Declarative attribute specifications.md"
+  - "docs/architecture docs/adrs/ADR 232 - A migration is authored against its start and end contract snapshots.md"
+  - "docs/architecture docs/adrs/ADR 233 - ContractView is a typed by-name accessor over a contract.md"
+  - "docs/architecture docs/adrs/ADR 234 - Content-addressed wire names for Postgres-normalized objects.md"
+  - "docs/architecture docs/adrs/ADR 235 - The schema differ walks two derived schema IRs.md"
+  - "docs/architecture docs/adrs/ADR 236 - Target-contributed model attributes.md"
+  - "docs/architecture docs/adrs/ADR 237 - Supabase-internal access is a service_role-only secondary root.md"
+  - "docs/architecture docs/adrs/ADR 238 - Always-qualified builder surface with per-facade default-namespace projection.md"
+  - "docs/architecture docs/adrs/ADR 239 - Errors are structural envelopes with dotted namespace codes.md"
+  - "docs/architecture docs/adrs/ADR 240 - Contract snapshots live in a content-addressed store.md"
+  - "docs/architecture docs/adrs/ADR 241 - Scalar types use the authoring type-constructor channel.md"
+  - "docs/architecture docs/adrs/ADR 242 - Public npm surface - single @prisma scope with consolidated publish packages.md"
+  - "docs/architecture docs/adrs/ADR 243 - Name-identified indexes and exact-name adoption.md"
+  - "docs/architecture docs/adrs/ADR 244 - Check constraints are opaque wire-named expressions.md"
+  - "docs/architecture docs/adrs/ADR 245 - Errors are structured at origin; results carry one ok discriminator.md"
+  - "docs/architecture docs/adrs/ADR 247 - Whole-query raw SQL is the fragment mechanism at statement position.md"
+  - "docs/architecture docs/adrs/ADR 248 - PostgreSQL floor lowered to 15.md"
+  - "docs/architecture docs/adrs/ADR 249 - Central attribute-spec registry.md"
+  - "docs/architecture docs/adrs/ADR 250 - Models and views are emitted from the contract.md"
+  - "docs/architecture docs/adrs/ADR 251 - Target-owned Postgres list framing.md"
+  - "docs/architecture docs/adrs/ADR 252 - An earlier Prisma version's schema is a contract source.md"
+  - "docs/architecture docs/adrs/ADR 253 - PSL red-root source ownership.md"
+  - "docs/architecture docs/adrs/ADR 254 - Data types and casts.md"
+  - "docs/architecture docs/adrs/ADR 255 - Relation ordering lowers to correlated subqueries.md"
+  - "docs/architecture docs/adrs/ADR 256 - Mutation-default generators are a framework runtime concern.md"
+  - "docs/architecture docs/adrs/ADR 257 - Scalar types are named after the target on every surface.md"
+  - "docs/architecture docs/adrs/ADR 258 - List cardinality has independent container and element nullability.md"
+  - "docs/architecture docs/adrs/ADR 259 - Query fragments are functions.md"
+  - "docs/architecture docs/adrs/ADR 261 - Row locks are a select clause named after the SQL, with one capability per strength or option.md"
+  - "docs/architecture docs/adrs/ADR 262 - Block specs bind top-level block values.md"
+  - "docs/architecture docs/adrs/ADR 263 - A serverless Postgres connection has the same query interface as a postgres client.md"
+  - "docs/architecture docs/adrs/ADR 264 - A model names its storage verbatim, and a rename is an operation.md"
+  - "docs/architecture docs/adrs/ADR 265 - A collection keeps its class through the chain.md"
+  - "docs/architecture docs/adrs/ADR 266 - The cache middleware passes data to its store, and the store decides how to cache.md"
+  - "docs/architecture docs/adrs/ADR 267 - A table may hold columns its model does not map.md"
+  - "docs/architecture docs/adrs/ADR 268 - Raw SQL is a value of the data type sql-expression.md"
+  - "docs/architecture docs/adrs/ADR 269 - PSL mixins.md"
+  - "docs/architecture docs/adrs/ADR 270 - ORM queries use the query builder's functions and a model's indexes.md"
+  - "docs/architecture docs/adrs/ADR 271 - The runtime middleware observes a tree of activities, each started, ended and finalized.md"
+  - "docs/architecture docs/adrs/ADR 272 - Packages contribute collection methods computed from a model.md"
+  - "docs/architecture docs/adrs/ADR 273 - A column of a type no data type claims is a raw column.md"
+  - "docs/architecture docs/adrs/ADR 274 - A client takes a typed contract value, so every other option is inferred.md"
+  - "docs/architecture docs/adrs/ADR 275 - Client generators are field attributes, and a type alias is expanded into each column.md"
+  - "docs/architecture docs/adrs/ADR 277 - An emitted contract gets its type from contractFromJson, not from a declaration file next to the JSON.md"
+  - "docs/architecture docs/adrs/ADR 278 - Each database's packages live in one folder.md"
+  - "docs/architecture docs/adrs/ADR 279 - Convenience types choose an explicit type from their arguments.md"
+  - "docs/architecture docs/adrs/ADR 286 - Prisma 8 does not fully manage native Postgres enums.md"
+  - "docs/architecture docs/adrs/ADR 287 - Prisma 8 has no db push to production.md"
+  - "docs/architecture docs/adrs/ADR 289 - Prisma 8 has no $extends client extensions.md"
+  - "docs/architecture docs/adrs/ADR 291 - Prisma 8 has no $on events.md"
+  - "docs/architecture docs/adrs/ADR 293 - Validations, soft delete and lifecycle hooks are not in the core.md"
+  - "docs/architecture docs/adrs/ADR 295 - New features do not land on Prisma 7.md"
+  - "docs/architecture docs/adrs/ADR 296 - Prisma 8 has no relationLoadStrategy.md"
+  - "docs/architecture docs/adrs/ADR 298 - Prisma 8 has no fluent relation API.md"
+  - "docs/architecture docs/adrs/ADR 299 - Prisma 8 has no Prisma.skip.md"
+  - "docs/architecture docs/adrs/ADR 300 - Prisma 8 has no omit under that name.md"
+  - "docs/architecture docs/adrs/ADR 301 - Prisma 8 has no relationMode prisma.md"
+  - "docs/architecture docs/adrs/ADR 302 - Prisma 8 does not split large IN lists.md"
+  - "docs/architecture docs/adrs/ADR 303 - Prisma 8 has no read replicas in the core.md"
+  - "docs/architecture docs/adrs/ADR 304 - Prisma 8 has no automatic batching.md"
+  - "docs/architecture docs/adrs/ADR 305 - Prisma 8 has no P2002-style error codes.md"
+  - "docs/architecture docs/adrs/ADR 306 - One plain-data definition and one builder per family.md"
+  - "docs/architecture docs/adrs/ADR 307 - No recovery resets or drops a database.md"
+  - "docs/architecture docs/adrs/ADR 308 - Community packages are named prisma-orm-name.md"
+  - "docs/architecture docs/adrs/ADR 309 - Value objects are storage entities, and a discriminator column names a value set.md"
+  - "docs/architecture docs/adrs/ADR 310 - Each generated identifier has a type alias for its column.md"
+  - "docs/architecture docs/adrs/ADR 311 - connect() on a client is safe to call again.md"
+  - "docs/architecture docs/adrs/ADR 312 - A Postgres extension is a contract entity, and db sign refuses a space with unmet invariants.md"
+  - "docs/architecture docs/adrs/ADR 313 - Postgres extension packs are published by tier.md"
+  - "docs/architecture docs/adrs/ADR 314 - Code shared by several targets' type implementations lives in one package.md"
+  - "docs/architecture docs/adrs/ADR 315 - Each target declares the convenience date and time types over its own explicit types.md"
+  - "docs/architecture docs/adrs/ADR 316 - PostgreSQL scalars get convenience types.md"
+  - "docs/architecture docs/adrs/ADR 317 - MongoDB indexes carry their names.md"
+  - "docs/architecture docs/adrs/ADR 318 - MongoDB prepared statements.md"
+  - "docs/architecture docs/adrs/ADR 319 - Prisma 8 never derives a back-reference.md"
+  - "docs/architecture docs/adrs/ADR 320 - Databases record a change policy and a data protection policy.md"
+  - "docs/architecture docs/adrs/ADR 321 - An extension in the unbound namespace is found through the search_path, never in Prisma's schema.md"
+  - "docs/architecture docs/adrs/ADR 322 - Each target declares the scalar convenience types over its own explicit types.md"
+  - "docs/architecture docs/adrs/ADR 323 - Prisma 8 is not a package manager and does not second-guess one.md"
+  - "docs/architecture docs/adrs/ADR 324 - Generated files import from the module the facade names.md"
+  - "docs/architecture docs/adrs/ADR 324 - The same coordinate is the same object.md"
+  - "docs/architecture docs/adrs/ADR 325 - MariaDB is its own target that extends the MySQL target.md"
+  - "docs/architecture docs/adrs/ADR 325 - init gets everything about a database from its facade.md"
+  - "docs/architecture docs/adrs/ADR 326 - A nested transaction is a savepoint.md"
+  - "docs/architecture docs/adrs/ADR 327 - db migrate advances the db ref when the connection comes from the config.md"
+  - "docs/architecture docs/adrs/ADR 328 - A library integration uses only published entrypoints and its models live in the application contract.md"
+  - "docs/architecture docs/adrs/ADR 329 - An application lists the platform packages and our packages name each other as peers.md"
+  - "docs/architecture docs/adrs/ADR 330 - A maturity level is written in a package's version and an API's name.md"
+  - "docs/architecture docs/adrs/ADR 331 - Stored files carry a format version, and a reader refuses one it does not know.md"
+  - "docs/architecture docs/adrs/ADR 332 - A hash covers what a contract means, by rules that do not change within a major.md"
+  - "docs/architecture docs/adrs/ADR 333 - The runtime's contract signature check only warns.md"
+  - "docs/architecture docs/adrs/ADR 334 - A person changes the policies a ref declares by hand or with migration ref policy.md"
+  - "docs/architecture docs/adrs/ADR 335 - A contract lists the capabilities it requires.md"
+  - "docs/architecture docs/adrs/ADR 336 - CI finds breaking and accidental API changes against the last release.md"
+  - "docs/architecture docs/adrs/ADR 337 - A SQL driver does not resend a statement after its connection fails.md"
+  - "docs/architecture docs/adrs/ADR 338 - Names Prisma puts in a database or a query begin with prisma.md"
+  - "docs/architecture docs/adrs/ADR 339 - Each target has a contract space for Prisma's own tables.md"
+  - "docs/architecture docs/adrs/ADR 340 - The client logs to the console when given no log.md"
+  - "docs/architecture docs/adrs/ADR 341 - A set of values that may grow is open, and its type says so.md"
+  - "docs/architecture docs/adrs/ADR 342 - A name we add never hides or breaks a name a user or an extension chose.md"
+  - "docs/architecture docs/adrs/ADR 343 - db init and db update advance the db ref by the rule db migrate follows.md"
+  - "docs/architecture docs/adrs/ADR 344 - Storing contracts in the database is a family capability that a project setting controls.md"
+  - "docs/architecture docs/adrs/ADR 345 - A package publishes what someone outside it uses, and only a facade passes on another package's names.md"
+  - "docs/architecture docs/adrs/ADR 346 - A PSL contract is every file its config's glob matches that opts in.md"
+  - "docs/architecture docs/adrs/ADR 347 - An aggregate's result type is contributed per operation and input.md"
+  - "docs/architecture docs/adrs/ADR 348 - Migration intent is stated on the command line, not in the contract.md"
+  - "docs/architecture docs/adrs/ADR 349 - A dry run takes exactly the inputs of the run it previews.md"
+  - "docs/architecture docs/adrs/ADR 350 - A person changes the invariants a ref requires with migration ref invariant, and a promotion keeps both refs' invariants.md"
+  - "docs/architecture docs/adrs/ADR 351 - A filter value that is undefined is refused.md"
+  - "docs/architecture docs/adrs/ADR 352 - init writes the package manager settings its packages need.md"
+  - "docs/architecture docs/adrs/ADR 353 - A variant model's collection is its base narrowed to the variant.md"
+  - "docs/architecture docs/adrs/ADR 362 - A SQL codec that never waits is used without a promise.md"
+  - "docs/architecture docs/adrs/ADR 363 - A driver may send BEGIN together with the first statement, and COMMIT goes by itself.md"
+  - "docs/architecture docs/adrs/ADR 364 - Prisma ORM does not use a shadow database.md"
+  - "docs/architecture docs/adrs/ADR 365 - The CLI and Prisma ORM provide no preflight service.md"
+  - "docs/architecture docs/subsystems/1. Data Contract.md"
+  - "docs/architecture docs/subsystems/10. MongoDB Family.md"
+  - "docs/architecture docs/subsystems/2. Contract Emitter & Types.md"
+  - "docs/architecture docs/subsystems/3. Query Lanes.md"
+  - "docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md"
+  - "docs/architecture docs/subsystems/5. Adapters & Targets.md"
+  - "docs/architecture docs/subsystems/6. Ecosystem Extensions & Packs.md"
+  - "docs/architecture docs/subsystems/7. Migration System.md"
+  - "docs/architecture docs/subsystems/8. CI Integration.md"
+  - "docs/design/00-purpose/vision.md"
+  - "docs/design/10-domains/migration/README.md"
+  - "docs/design/glossary.md"
+  - "docs/design/overview.md"
+  - "docs/design/policies/governance.md"
+  - "docs/design/policies/releases.md"
+  - "docs/design/policies/releases/supply-chain.md"
+  - "docs/design/principles.md"
+  - "docs/design/purpose.md"
+  - "docs/design/subjects/command-line.md"
+  - "docs/design/subjects/command-line/telemetry.md"
+  - "docs/design/subjects/data-contract.md"
+  - "docs/design/subjects/data-contract/prisma-schema-language.md"
+  - "docs/design/subjects/databases.md"
+  - "docs/design/subjects/databases/mongodb.md"
+  - "docs/design/subjects/databases/mysql-and-mariadb.md"
+  - "docs/design/subjects/databases/postgresql.md"
+  - "docs/design/subjects/databases/sqlite.md"
+  - "docs/design/subjects/declined-features.md"
+  - "docs/design/subjects/errors.md"
+  - "docs/design/subjects/extensions.md"
+  - "docs/design/subjects/migrations.md"
+  - "docs/design/subjects/migrations/drawing-the-graph.md"
+  - "docs/design/subjects/packages-and-layering.md"
+  - "docs/design/subjects/queries.md"
+  - "docs/design/subjects/runtime-and-middleware.md"
+  - "docs/design/subjects/supported-platforms.md"
+  - "docs/design/subjects/types-and-values.md"
+  - "docs/onboarding/Repo-Map-and-Layering.md"
+  - "docs/oss/ci-pipeline.md"
+  - "docs/oss/pr-triage.md"
+  - "docs/oss/releasing.md"
+  - "docs/oss/versioning.md"
+  - "docs/reference/Extension-Packs-Naming-and-Layout.md"
+  - "docs/reference/Migration Graph Visual Language.md"
+  - "docs/reference/Package Naming Conventions.md"
+  - "docs/reference/typescript-patterns.md"
+  - "docs/releases/README.md"

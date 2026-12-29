@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Framework Integration Analysis for Prisma 8"
+description: "What do frameworks such as Next.js, NestJS and Hono need from Prisma 8? A study from early 2026 on connections in servers, serverless functions and edge runtimes, React Server Components, streaming, and emitting the contract during development, with gaps and an order of priority. Several of the gaps have since been closed."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # Framework Integration Analysis for Prisma 8
+
+> **This page isn't binding.** It belongs to [Extensions](../design/subjects/extensions.md), where you find what has been decided. <!-- recall -->
 
 ## Purpose
 

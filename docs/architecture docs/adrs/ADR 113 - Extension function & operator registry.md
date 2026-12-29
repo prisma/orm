@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension function & operator registry"
+description: "Extensions contribute database functions and operators to a registry, with their types and the SQL that they produce, so the core contains none of them. Queries call them by a bare name, on a field or as `fns.<name>`. A function exists only if its pack is loaded. Two packs can use one name for different codecs, but not for the same one, and never the name of a built-in function (ADR 342)."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 113 — Extension function & operator registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 > **Note (2026-12-01).** [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) keys query operations by their name and the codec they apply to, so two packages may each bind one name on different codecs, while call sites keep bare names: a field calls the operation for its own codec, and `fns.<name>` the one for the codec of its first argument. A clash between two packages on one codec, and an operation named like a built-in function or field method, are refused when the client starts and when a command loads the configuration. Both are built.
 

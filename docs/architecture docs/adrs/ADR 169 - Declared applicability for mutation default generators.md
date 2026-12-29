@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Declared applicability for mutation default generators"
+description: "Whoever contributes a generator declares which columns it can fill, by codec ID. Prisma never infers this by comparing types. Targets, adapters and extensions contribute the generators, and two with the same name or ID are an error. Since ADR 275, the declaration stands on the binding of a generator function, and a client generator is written `@onCreate(uuid(7))`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 169 — Declared applicability for mutation default generators
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Amended by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md):** applicability is still keyed by codec id, but it is declared on a binding of a generator function, not on the generator descriptor; `applicableCodecIds` is removed. A client generator is written `@onCreate(uuid(7))`, not `@default(uuid(7))`, and a default function lowers to a database default only.
 
