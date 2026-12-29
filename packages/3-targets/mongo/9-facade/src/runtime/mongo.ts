@@ -80,13 +80,6 @@ export type MongoOptions<
     readonly contract: TContract;
   };
 
-async function* rowsOnFirstRead<Row>(
-  runtime: () => Promise<MongoRuntime>,
-  plan: MongoQueryPlan<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  yield* (await runtime()).query(plan);
-}
-
 /**
  * Creates a lazy Mongo client. The client infers its contract type from `contract`: a value from
  * `contractFromJson` for an emitted contract, or a TypeScript-authored contract. A contract is
@@ -176,7 +169,11 @@ export default function mongo<
   };
 
   function queryRows<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
-    return new AsyncIterableResult(rowsOnFirstRead(getRuntime, plan));
+    async function* iterate(): AsyncGenerator<Row, void, unknown> {
+      const runtime = await getRuntime();
+      yield* runtime.query(plan);
+    }
+    return new AsyncIterableResult(iterate());
   }
 
   async function executeStats(plan: MongoQueryPlan<unknown>) {
