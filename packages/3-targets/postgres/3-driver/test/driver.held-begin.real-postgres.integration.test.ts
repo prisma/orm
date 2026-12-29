@@ -781,6 +781,85 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     timeouts.databaseOperation,
   );
 
+  describe('with a later version of pg', () => {
+    function withConnections(change: (connection: pg.Connection) => void): Driver {
+      const pool = new pg.Pool({
+        connectionString: proxy.url,
+        application_name: table,
+        max: 1,
+      });
+      pool.on('connect', (client) => {
+        change(Reflect.get(client, 'connection'));
+      });
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgPool', pool, ownedByDriver: true },
+        { disabled: true },
+        { beginWithFirstStatement: true },
+      );
+      cleanups.push(() => driver.close());
+      return driver;
+    }
+
+    it(
+      'that lacks a method the message needs, the BEGIN goes separately',
+      async () => {
+        let hidden = false;
+        const driver = withConnections((connection) => {
+          const execute = connection.execute;
+          Object.defineProperty(connection, 'execute', {
+            configurable: true,
+            get: () => (hidden ? undefined : execute),
+          });
+        });
+        const connection = await driver.acquireConnection();
+        hidden = true;
+        const tx = await connection.beginTransaction(HOLD);
+        hidden = false;
+        await tx.execute(insert('a'));
+        await tx.commit();
+        await connection.release();
+
+        expect(proxy.sent().filter((words) => words !== 'SELECT')).toEqual([
+          'BEGIN',
+          'INSERT',
+          'COMMIT',
+        ]);
+        expect(await stored()).toEqual(['a']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'that sends the two apart, the write fails and the connection is closed, because each later answer would go to the wrong statement',
+      async () => {
+        const driver = withConnections((connection) => {
+          const execute = connection.execute.bind(connection);
+          let first = true;
+          connection.execute = (config, more) => {
+            execute(config, more);
+            if (first && more) {
+              first = false;
+              connection.sync();
+            }
+          };
+        });
+        const connection = await driver.acquireConnection();
+        const tx = await connection.beginTransaction(HOLD);
+
+        await expect(tx.execute(insert('a'))).rejects.toMatchObject({
+          code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
+          message: expect.stringContaining('without an answer to the statement'),
+        });
+
+        await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+        await connection.destroy();
+        await noOpenTransaction();
+        expect(await stored()).toEqual([]);
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
   describe("when somebody patched query() on pg's class, the BEGIN goes separately and every write is stored whole", () => {
     const query = pg.Client.prototype.query;
     type Query = (...args: unknown[]) => unknown;

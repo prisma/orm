@@ -9,7 +9,7 @@ import {
   hasPatchedQuery,
   pipelinesStatements,
 } from './pg-client-state';
-import { QueryAfterBegin } from './query-after-begin';
+import { QueryAfterBegin, takesQueryAfterBegin } from './query-after-begin';
 
 /**
  * What became of a `BEGIN` the driver held back.
@@ -62,13 +62,14 @@ function leftUnanswered(client: ClientBase, error: unknown): boolean {
   return !isPostgresError(error) && !hasLostConnection(client);
 }
 
-/** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in and a client in pipeline mode don't take such an object. */
+/** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in, a client in pipeline mode and a pg without the methods it needs don't take such an object. */
 export function canHoldBegin(client: ClientBase): boolean {
   return (
     client instanceof Client &&
     hasConnected(client) &&
     !pipelinesStatements(client) &&
     !hasPatchedQuery(client) &&
+    takesQueryAfterBegin(client) &&
     !unansweredStarts.has(client)
   );
 }
@@ -174,13 +175,16 @@ export function sendStatement(client: ClientBase, config: QueryConfig): Promise<
   return sendJoined(client, unsent, config);
 }
 
-function startUnconfirmed(): Error {
+function startUnconfirmed(beginAnswered: boolean): Error {
+  const missing = beginAnswered
+    ? 'pg reported the end of a BEGIN and the statement sent with it without an answer to the statement. The statement may have been stored.'
+    : 'The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction.';
   const fix =
-    "Check whether the statement was stored before you run the work again. A connection pooler that drops the answer to the BEGIN causes this. Until it is fixed, make the driver send the BEGIN by itself: give every pg client a query() of its own, for example with pool.on('connect', (client) => { client.query = client.query.bind(client); }).";
+    "Check whether the statement was stored before you run the work again. A connection pooler that drops an answer causes this, or a version of pg that sends the two apart. Until it is fixed, make the driver send the BEGIN by itself: give every pg client a query() of its own, for example with pool.on('connect', (client) => { client.query = client.query.bind(client); }).";
   return Object.assign(
     driverError(
       'DRIVER.TRANSACTION_START_UNCONFIRMED',
-      `The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction. The Postgres driver closed the connection. ${fix}`,
+      `${missing} The Postgres driver closed the connection. ${fix}`,
     ),
     { fix },
   );
@@ -204,9 +208,9 @@ async function sendJoined(
     } else settle(client, unsent, 'failed');
     throw error;
   }
-  if (!query.beginAnswered) {
+  if (!query.beginAnswered || !query.statementAnswered) {
     settle(client, unsent, 'failed');
-    throw startUnconfirmed();
+    throw startUnconfirmed(query.beginAnswered);
   }
   settle(client, unsent, 'sent');
   return result;
