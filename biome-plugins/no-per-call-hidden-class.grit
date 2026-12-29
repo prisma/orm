@@ -1,5 +1,5 @@
 // Report what gives an object made during a call a hidden class of its own, in
-// most packages a SQL or MongoDB call passes through:
+// the packages every SQL call passes through:
 //
 // - getters and setters in object literals;
 // - getters and setters written inline in a descriptor passed to
@@ -44,6 +44,6 @@ or {
     $message = "no-per-call-hidden-class: If this generator function is created during a call, it keeps the whole call in memory until a full garbage collection. Use a generator method on a class, or a module-level generator function. If it is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   }
 } where {
-  $filename <: r".*/packages/(?:1-framework/1-core/framework-components|2-sql-family/4-lanes/[^/]+|2-sql-family/5-runtime|2-mongo-family/(?:5-query-builders/[^/]+|6-transport/[^/]+|7-runtime)|3-extensions/(?:sql-orm-client|supabase|middleware-cache)|3-targets/(?:postgres|sqlite|mongo|mysql/[^/]+)/(?:2-adapter|3-driver|9-facade))/src/.*",
+  $filename <: r".*/packages/(?:1-framework/1-core/framework-components|2-sql-family/4-lanes/[^/]+|2-sql-family/5-runtime|3-extensions/(?:sql-orm-client|supabase|middleware-cache)|3-targets/(?:postgres|sqlite|mysql/[^/]+)/(?:2-adapter|3-driver|9-facade))/src/.*",
   register_diagnostic(span=$member, message=$message, severity="error")
 }
