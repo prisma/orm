@@ -2,7 +2,7 @@
 
 ## Context
 
-Preflight-as-a-service (PPg), which is not built yet ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)), would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
+Preflight-as-a-service (PPg, [ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)) would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
 
 ## Problem
 

@@ -53,7 +53,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted se
 
 ## Migration bundle for hosted services
 
-**Not built yet:** no command produces a bundle, and no hosted preflight service reads one ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). This section and "PPg runner behavior" say what a bundle would have to be.
+The bundle is meant for a hosted preflight service ([ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). It is produced in the user's CI or on a dev machine.
 
 ### Contents
 

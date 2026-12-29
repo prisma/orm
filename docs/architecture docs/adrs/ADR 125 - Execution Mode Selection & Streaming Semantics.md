@@ -202,7 +202,7 @@ interface ExecutionEvent {
 
 ### Hooks
 
-Not built: optional streaming lifecycle hooks. The middleware interface has only the lifecycle events and interceptors of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md).
+Optional streaming lifecycle hooks, beside the lifecycle events and interceptors of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md):
 
 ```typescript
 interface Plugin {

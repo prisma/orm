@@ -245,7 +245,7 @@ Atlas's parameterized model is the closer ancestor; we go one step further by gi
 
 **Reject the dev/deploy verb split.** `migrate --to <ref>` is the canonical and only forward-execution verb. `db update` (off-graph reconciliation) and `migrate --to <ref>` (graph walk, environment-agnostic) are two different operations, not two flavors of one.
 
-The shadow-DB concept does not surface in the core model: diffing is fully offline against on-disk contract snapshots, and Prisma ORM does not use a shadow database (§ 7b). A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). **Not built yet.**
+The shadow-DB concept does not surface in the core model: diffing is fully offline against on-disk contract snapshots, and Prisma ORM does not use a shadow database (§ 7b). A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 
 ---
 
@@ -277,7 +277,7 @@ Most surveyed systems answer #1 implicitly (during apply) and #2 only via shadow
 
 ### Verdict
 
-**Adopt `db verify` as a first-class verb; reject a preflight service built into the CLI.** An earlier draft proposed `migration preflight <id>` (shadow-DB apply locally, PPg hosted). Rejected for the CLI: diffing is fully offline against on-disk snapshots, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). **Not built yet.**
+**Adopt `db verify` as a first-class verb; reject a preflight service built into the CLI.** An earlier draft proposed `migration preflight <id>` (shadow-DB apply locally, PPg hosted). Rejected for the CLI: diffing is fully offline against on-disk snapshots, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 
 ---
 
@@ -413,7 +413,7 @@ The final step of the audit walks this table against every existing CLI command 
 | **contract spaces** | **Novel — keep** | Django's apps + Sqitch's foreign-project refs are closest analogs; neither is sufficient. |
 | **cyclic graph** | **Novel — don't expose** | Path-finding handles cycles internally; users see only refs and `migrate --to`. |
 | **emission** (canonical artifacts from authoring source) | **Adopt the underlying concept; keep `emit` as the verb** | Atlas's `migrate diff` is the closest analog. For migration source, use **`migration compile`** (TS → JSON) — `emit` reads wrong because `migration.ts` already *is* the migration. |
-| **shadow database** | **Reject (core)** | Atlas and Prisma both rely on shadow DBs for diff safety. We never need one for diffing: every migration's bookend contracts are on-disk snapshots, so diffing is fully offline, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). **Not built yet.** |
+| **shadow database** | **Reject (core)** | Atlas and Prisma both rely on shadow DBs for diff safety. We never need one for diffing: every migration's bookend contracts are on-disk snapshots, so diffing is fully offline, and Prisma ORM does not use a shadow database. A preflight service, which evaluates a migration before the deploy, comes from the user's stack ([ADR 365](../../../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)). |
 | **baseline** (the noun) | **Reject** | Atlas's baseline ≠ Prisma's baseline ≠ Django's `--fake-initial`. A migration from `∅` is just a regular migration. |
 
 ---

@@ -123,11 +123,11 @@ export interface CodecsSPI {
 
 - Tools operate on `contract.json` only, not packs
 - Hosted services do not load user packs to check queries or verify schemas
-- If migration node tasks depend on pack code, that code would travel in a separate migration bundle, which is not built yet ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
+- If migration node tasks depend on pack code, that is handled via separate migration bundles ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
 
 ## Error handling
 
-Error codes this record proposed. None exists in the code, and a new one would be a dotted code under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
+Error codes, which become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_PACK_NAMESPACE_UNKNOWN**: contract references an extension namespace for which no pack is installed in authoring context
 - **E_PACK_INCOMPATIBLE_PROFILE**: pack does not support the active adapter profile

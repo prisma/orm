@@ -1,6 +1,6 @@
 # ADR 365 — The CLI and Prisma ORM provide no preflight service
 
-**Status:** Accepted. The capability described here isn't built yet.
+**Status:** Accepted
 
 ## Decision
 
