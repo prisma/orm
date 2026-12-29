@@ -6,6 +6,7 @@ export interface DriverRuntimeError extends Error {
     | 'DRIVER.ALREADY_CONNECTED'
     | 'DRIVER.MULTIPLE_STATEMENTS'
     | 'DRIVER.PREPARE_FAILED'
+    | 'DRIVER.RESULT_ROWS_TAKEN'
     | 'DRIVER.TRANSACTION_ROLLED_BACK';
   readonly category: 'DRIVER';
   readonly severity: 'error';
