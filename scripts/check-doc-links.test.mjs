@@ -452,7 +452,7 @@ describe('isExcluded', () => {
       [
         'projects/foo/spec.md',
         'packages/3-targets/postgres/9-facade/src/init/init-readme.md',
-        'skills-contrib/product-direction/assets/vision.md',
+        'skills-contrib/some-skill/assets/template.md',
       ].map(isExcluded),
       [true, true, true],
     );

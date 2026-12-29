@@ -1,7 +1,7 @@
 /**
- * Prints, for each case, how many bytes of long-lived memory each call leaves behind until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop.
+ * Prints, for each case, how many bytes each finished query still keeps in use until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop.
  *
- * It measures the built packages, so run `pnpm build` after a change to the source.
+ * It measures the built packages, so run `pnpm build` after a change to the source. To measure one case only, pass its name as the argument.
  */
 import { constants, PerformanceObserver } from 'node:perf_hooks';
 import { getHeapSpaceStatistics } from 'node:v8';
@@ -68,6 +68,8 @@ const cases = {
   read: (id) => Post.where((p) => p.id.eq(id)).first(),
   write: (id) => Post.where({ id }).updateFirst({ title: 'Hello' }),
   transaction: (id) => db.transaction((tx) => tx.orm.public.Post.first({ id })),
+  transactionWithTimeout: (id) =>
+    db.transaction((tx) => tx.orm.public.Post.first({ id }), { timeout: 60_000 }),
   include: (id) => Post.where({ id }).include('comments').all(),
   nestedCreate: (id) =>
     Post.create({
@@ -129,6 +131,13 @@ async function measure(call) {
 // Objects that stay alive make the heap large, so full collections are rare.
 globalThis.ballast = Array.from({ length: ballastObjects }, (_, index) => ({ index }));
 
+const onlyCase = process.argv[2];
+if (onlyCase !== undefined && !Object.hasOwn(cases, onlyCase)) {
+  console.error(`No case is called ${onlyCase}. The cases are: ${Object.keys(cases).join(', ')}`);
+  process.exit(1);
+}
 const results = {};
-for (const [name, call] of Object.entries(cases)) results[name] = await measure(call);
+for (const [name, call] of Object.entries(cases)) {
+  if (onlyCase === undefined || onlyCase === name) results[name] = await measure(call);
+}
 process.stdout.write(JSON.stringify(results), () => process.exit(0));

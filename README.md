@@ -55,7 +55,7 @@ See the [`orm init`](https://www.prisma.io/docs/cli/orm-init) and [`skills`](htt
 
 ### 3. Use your AI agent for everything Prisma 8
 
-Both installers leave a top-level **`prisma-8.md`** primer at your project root for any agent to read first, and install one **`SKILL.md`** per workflow into the directories agent runtimes read:
+Both installers leave a **`prisma-8.md`** at your project root, a quick reference for people. The skills are installed into the directories agent runtimes read:
 
 - `.claude/skills/<skill-name>/SKILL.md` — Claude Code
 - `.cursor/skills/<skill-name>/SKILL.md` — Cursor
@@ -93,7 +93,7 @@ See [Using extensions](https://www.prisma.io/docs/orm/extensions/using-extension
 
 ## Supported databases
 
-Every package has a [maturity level](https://www.prisma.io/docs/versioning-and-support#maturity-levels), which tells you how far you can rely on it. An application built on what is Generally Available upgrades to any later 8.x release with no changes, apart from [four exceptions](./docs/oss/versioning.md#what-stays-compatible). At Early Access, any new version may change the package.
+Every package has a [maturity level](https://www.prisma.io/docs/versioning-and-support#maturity-levels), which tells you how far you can rely on it. An application built on what is Generally Available upgrades to any later 8.x release with no changes, apart from [five exceptions](./docs/oss/versioning.md#what-stays-compatible). At Early Access, any new version may change the package.
 
 - **PostgreSQL**: Generally Available
 - **MongoDB**: Early Access

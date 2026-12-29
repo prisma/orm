@@ -6,7 +6,7 @@ A minimal React Router v7 Framework Mode example that proves Prisma 8's Vite plu
 
 - `@internal/vite-plugin-contract-emit` auto-emits `contract.json` + `contract.d.ts` on dev-server startup and on every contract edit.
 - A React Router `loader` and `action` on `/` exercise the Prisma 8 runtime against Postgres via the emitted contract.
-- Editing `prisma/contract.prisma` (or `prisma/contract.ts`) while `pnpm dev` is running re-emits the artifacts — no manual `prisma contract emit`.
+- Editing `src/prisma/contract.prisma` (or `src/prisma/contract.ts`) while `pnpm dev` is running re-emits the artifacts — no manual `prisma contract emit`.
 
 ## Prerequisites
 
@@ -29,19 +29,14 @@ Open <http://localhost:5173>. Create a user via the form; the list revalidates a
 The same `prisma.config.ts` supports both PSL and TypeScript contract authoring, selected at dev-server startup by one env var:
 
 ```bash
-# PSL (default) — watches prisma/contract.prisma
+# PSL (default) — watches src/prisma/contract.prisma
 pnpm dev
 
-# TypeScript — re-emits when prisma/contract.ts (or anything else imported by
-# prisma.config.ts) changes
+# TypeScript — re-emits when src/prisma/contract.ts (or a file it imports) changes
 PRISMA_CONTRACT_SOURCE=ts pnpm dev
 ```
 
-The TypeScript surface does not declare an explicit watch path. Instead,
-`prisma.config.ts` imports `./prisma/contract.ts`, which puts that file in
-the config's module graph; the Vite plugin walks that graph and adds every
-non-`node_modules` file to its watch set, so editing any of them triggers a
-re-emit.
+`prisma.config.ts` names either contract by its path. For the TypeScript contract, the Vite plugin also watches the project files that it imports, so editing one of them triggers a re-emit. The [plugin's README](../../packages/1-framework/3-tooling/vite-plugin-contract-emit/README.md#what-a-re-emit-of-a-typescript-contract-runs-again) lists the edits that need a restart.
 
 Re-toggling mid-session requires restarting the dev server; the config is read once at startup.
 
@@ -49,11 +44,11 @@ Re-toggling mid-session requires restarting the dev server; the config is read o
 
 1. `pnpm dev`
 2. Load <http://localhost:5173> and submit the form once to confirm the runtime works.
-3. Edit `prisma/contract.prisma` — add a nullable column to `model User`, e.g. `nickname String?`.
+3. Edit `src/prisma/contract.prisma` — add a nullable column to `model User`, e.g. `nickname String?`.
 4. Save. The dev server emits a new `src/prisma/contract.json` and `src/prisma/contract.d.ts` without any command.
 5. Reload the page. The app still serves; types in your editor pick up the new field.
 
-For the TypeScript path, start with `PRISMA_CONTRACT_SOURCE=ts pnpm dev` and edit `prisma/contract.ts` instead.
+For the TypeScript path, start with `PRISMA_CONTRACT_SOURCE=ts pnpm dev` and edit `src/prisma/contract.ts` instead.
 
 ## HMR runtime cache
 

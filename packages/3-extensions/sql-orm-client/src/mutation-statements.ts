@@ -222,11 +222,9 @@ export function insertAst(
 ): InsertAst {
   const { namespaceId, tableName } = target.storage;
   const { rows: normalizedRows } = normalizeInsertRows(contract, namespaceId, tableName, rows);
-  return new InsertAst(
-    target.tableSource(contract),
-    normalizedRows,
-    conflictClause(contract, target, conflict),
-  );
+  return InsertAst.into(target.tableSource(contract))
+    .withRows(normalizedRows)
+    .withOnConflict(conflictClause(contract, target, conflict));
 }
 
 function stripUndefinedValues(row: Record<string, unknown>): Record<string, unknown> {
@@ -348,7 +346,7 @@ export function updateAst(
       return [column, isExpression(value) ? value.buildAst() : param];
     }),
   );
-  return new UpdateAst(root.tableSource(contract), set, where);
+  return UpdateAst.table(root.tableSource(contract)).withSet(set).withWhere(where);
 }
 
 export function deleteAst(
