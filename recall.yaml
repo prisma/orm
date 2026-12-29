@@ -340,7 +340,6 @@ not_in_model:
   - "docs/architecture docs/adrs/ADR 352 - init writes the package manager settings its packages need.md"
   - "docs/architecture docs/adrs/ADR 353 - A variant model's collection is its base narrowed to the variant.md"
   - "docs/architecture docs/adrs/ADR 362 - A SQL codec that never waits is used without a promise.md"
-  - "docs/architecture docs/adrs/ADR 363 - A driver may send BEGIN together with the first statement, and COMMIT goes by itself.md"
   - "docs/architecture docs/adrs/ADR 364 - Prisma ORM does not use a shadow database.md"
   - "docs/architecture docs/adrs/ADR 365 - The CLI and Prisma ORM provide no preflight service.md"
   - "docs/architecture docs/subsystems/1. Data Contract.md"
