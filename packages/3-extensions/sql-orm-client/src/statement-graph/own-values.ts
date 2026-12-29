@@ -11,6 +11,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import { hasContractCapability } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import {
+  type GeneratedKey,
   generatedKey,
   generatedKeyColumn,
   type InsertedRows,
@@ -122,21 +123,28 @@ export function insertGivingOwnValues(
     first === undefined
       ? undefined
       : generatedKey(insertedRowsOf(run.context, first.table, asts, returns, owner, []));
-  const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-    for (const ast of asts) {
-      const stats = await run.execute(ast.withReturning(undefined));
-      const generatedValues =
-        generated === undefined
-          ? {}
-          : {
-              [generated.column]: await generated.decode(reportedInsertId(stats, generated, owner)),
-            };
-      for (const row of ast.rows) {
-        yield columnsOf(returns, { ...valuesOf(row), ...generatedValues });
-      }
+  return new AsyncIterableResult(insertedValues(asts, returns, owner, generated, run));
+}
+
+async function* insertedValues(
+  asts: readonly InsertAst[],
+  returns: readonly ProjectionItem[],
+  owner: WrittenRowOwner,
+  generated: GeneratedKey | undefined,
+  run: Run,
+): AsyncGenerator<StorageRow, void, unknown> {
+  for (const ast of asts) {
+    const stats = await run.execute(ast.withReturning(undefined));
+    const generatedValues =
+      generated === undefined
+        ? {}
+        : {
+            [generated.column]: await generated.decode(reportedInsertId(stats, generated, owner)),
+          };
+    for (const row of ast.rows) {
+      yield columnsOf(returns, { ...valuesOf(row), ...generatedValues });
     }
-  };
-  return new AsyncIterableResult(generator());
+  }
 }
 
 function insertedRowsOf(

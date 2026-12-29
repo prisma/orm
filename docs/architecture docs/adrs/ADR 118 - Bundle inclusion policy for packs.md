@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Bundle inclusion policy for packs"
+description: "A bundle for a hosted preflight service would only list the extensions that a project needs, with their versions. It would contain no program files of database extensions, no code from packs except custom migration operations, and no network addresses. The host would have its own catalogue, and refuse a bundle whose extension is missing there."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 118 — Bundle inclusion policy for packs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 

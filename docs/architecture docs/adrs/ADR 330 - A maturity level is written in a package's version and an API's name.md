@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A maturity level is written in a package's version and an API's name"
+description: "Early Access, Preview and Release Candidate show in a package's version (`8.3.0-ea.0`) or at the start of an API's name (`preview_search`). There are no feature flags, and no other word such as \"experimental\". A GA package depends only on GA packages, and never goes below GA within a major version. The record also sets the version ranges between our packages and in applications, and the npm tags."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/policies/releases.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 330 — A maturity level is written in a package's version and an API's name
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-25

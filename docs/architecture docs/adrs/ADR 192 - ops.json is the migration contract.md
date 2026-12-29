@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "ops.json is the migration contract"
+description: "Only `ops.json` and `migration.json` count when a migration is applied. `migration.ts` is a tool for writing them, and `db migrate` never loads it. `ops.json` holds what the database receives, such as finished SQL with its parameters, so nothing is compiled at that time. The hash of the two files is checked first."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 192 — ops.json is the migration contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

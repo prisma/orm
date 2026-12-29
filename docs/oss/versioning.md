@@ -1,4 +1,13 @@
+---
+type: Policy
+title: "Versions and support"
+description: "What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to \"Releases\". Which versions of databases and runtimes are supported today belongs to \"Supported platforms\"."
+x-belongs-to: "/README.md"
+---
+
 # Versions and support
+
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
 This page is for people who work on Prisma ORM's repository. It says which versions are supported, what a version number tells you, what will not break when you upgrade, and how an application and an extension list Prisma's packages. Maintainers will find the release procedures in [Releasing](./releasing.md).
 
@@ -20,7 +29,7 @@ From Prisma 8 on, these rules apply to every major version:
 - **When a new major is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with 18 months.
 - **We aim for one new major a year.** That is an aim, not a promise.
 
-[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are on [their own page](../Supported%20Versions.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
+[`SECURITY.md`](../../SECURITY.md#supported-versions) says how to report a vulnerability and which versions receive security fixes. The supported versions of Node.js, TypeScript and each database are on [their own page](../design/subjects/supported-platforms.md). Release notes are published as [GitHub Releases](https://github.com/prisma/orm/releases) and kept in [`docs/releases/`](../releases/README.md).
 
 ## Version numbers
 
@@ -216,3 +225,30 @@ Version your own package as you see fit. We recommend taking the major and minor
 ## Reporting a regression
 
 If an upgrade within Prisma 8 breaks something that is GA, and it is not one of the five exceptions above, that is a bug. [Open an issue](https://github.com/prisma/orm/issues/new/choose) with the two versions and the smallest example that shows it. The fix is published in the newest release.
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**ADR**
+
+- [ADR 222: Version support policy](../architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md): The oldest supported version of a runtime, database or TypeScript is one that our tests run against. From release 8.0, it rises only in a new major version, or once its maker no longer supports it. The record lists all minimums, and where tests miss them. Deno isn't supported, and packages contain ES modules only. TypeScript is the only optional peer dependency that a package may declare.
+- [ADR 295: New features do not land on Prisma 7](../architecture%20docs/adrs/ADR%20295%20-%20New%20features%20do%20not%20land%20on%20Prisma%207.md): The maintainers build no new features for Prisma 7. Until 18 months after release 8.0, it gets fixes for bugs and security issues, and work on the tooling that builds, tests and releases it. A feature from the community may be accepted if it fits Prisma 7's design and meets the quality standards, and a maintainer decides. Propose other features for Prisma 8, on `main`.
+- [ADR 330: A maturity level is written in a package's version and an API's name](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package%27s%20version%20and%20an%20API%27s%20name.md): Early Access, Preview and Release Candidate show in a package's version (`8.3.0-ea.0`) or at the start of an API's name (`preview_search`). There are no feature flags, and no other word such as "experimental". A GA package depends only on GA packages, and never goes below GA within a major version. The record also sets the version ranges between our packages and in applications, and the npm tags.
+- [ADR 331: Stored files carry a format version, and a reader refuses one it does not know](../architecture%20docs/adrs/ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md): Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version, except for what is below GA (ADR 366). It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8.
+- [ADR 336: CI finds breaking and accidental API changes against the last release](../architecture%20docs/adrs/ADR%20336%20-%20CI%20finds%20breaking%20and%20accidental%20API%20changes%20against%20the%20last%20release.md): CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it.
+- [ADR 341: A set of values that may grow is open, and its type says so](../architecture%20docs/adrs/ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md): If users receive one of several values from us, such as an error code, the type says from its first release whether we may add more. If we may, it has a catch-all member (`NonExhaustive`), so users need a default branch, and a new value breaks no build. Other sets grow only in a major version. Values that users only pass in stay a plain union. CI refuses a set that isn't declared.
+- [ADR 342: A name we add never hides or breaks a name a user or an extension chose](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md): `db` holds only our names, and `db.orm`, `db.sql` and `db.enums` only those of the contract. Where names are shared, the one already written wins over one we add after 8.0. Two packages may use one operation name for different codecs, but not for the same one. Extensions can't take the names that 8.0 has. If a target later adds an extension's name on the same codec, the client refuses to start.
+- [ADR 366: What a family or target below GA stores is not final](../architecture%20docs/adrs/ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md): What only a family or target below GA writes into a stored file becomes final when it is GA. For a file written before that, a release may change the format without a new version, if an earlier release refuses the changed file or reads it with the same meaning. Advice may be to correct a migration that a database has applied, where a new one cannot help.
+
+**Pages of other subjects that concern this one**
+
+- [ADR 219: Database driver coupling: framework owns user-facing types; driver is a single-major peer dependency](../architecture%20docs/adrs/ADR%20219%20-%20Database%20driver%20coupling%20-%20framework%20owns%20user-facing%20types%20and%20driver%20is%20a%20single-major%20peer%20dependency.md) (Databases): The application installs the database driver, such as `pg` or `mongodb`, as a peer dependency, and we support one major version at a time. A new major is a breaking release of ours. We re-export driver classes that users exchange with us, such as `ObjectId`, without wrapping them, and build no published type from the driver's option types.
+- [ADR 332: A hash covers what a contract means, by rules that do not change within a major](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md) (Data contract): Each hash covers one section of the contract: the storage hash `storage`, the profile hash `requiredCapabilities`, the execution hash `execution`. Target, family and format version are in none. The rules for computing them don't change within a major version, also for families and targets built elsewhere. A mistake in them waits for the next major version.
+- [ADR 345: A package publishes what someone outside it uses, and only a facade passes on another package's names](../architecture%20docs/adrs/ADR%20345%20-%20A%20package%20publishes%20what%20someone%20outside%20it%20uses%2C%20and%20only%20a%20facade%20passes%20on%20another%20package%27s%20names.md) (Packages and layering): A package at General Availability publishes a path or name only if generated files, applications, our documentation or another package or product of ours use it, or a published signature names it. Only a facade re-exports names of our other packages. Exceptions need a listed reason, and `pnpm lint:deps` checks this. No published name contains "internal".
+
+**Pages that aren't binding**
+
+- [Public API compatibility checks](../Public%20API%20Compatibility.md): What to do when CI reports a change to the public API: which check failed, how to update `api.txt`, name a change in the description, record a deliberate break, promote an API to a higher maturity level, declare a set of values as open or closed, and record a removed error code. It also says what the checks don't see.
+
+<!-- recall:end -->

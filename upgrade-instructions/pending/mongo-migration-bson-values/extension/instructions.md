@@ -33,7 +33,7 @@ Read the filters, updates, pipelines, checks, validators and partial indexes of 
 
 ### Operations you build
 
-- **An operation the extension assembles itself, or changes after a factory returned it.** If it holds a BSON value, pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-target-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. Without it, running a `migration.ts` that holds such an operation stops with `MIGRATION.INVALID_OPERATION_ENTRY`. An operation that the `toOp()` of your own `OpFactoryCall` returns is converted for you when a plan is built. Still call `encodeBsonValues` in the factory your `renderTypeScript()` names, because running the generated `migration.ts` calls that factory directly.
+- **An operation the extension assembles itself, or changes after a factory returned it.** If it holds a BSON value, pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-target-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. Without it, running a `migration.ts` that holds such an operation stops with `MIGRATION.INVALID_OPERATION_ENTRY`. An operation that the `toOp()` of your own `OpFactoryCall` returns is converted for you when a plan is built. Still call `encodeBsonValues` in the factory your `renderTypeScript()` names, because running the generated `migration.ts` calls that factory directly.
 - **Code that reads the documents of an operation a factory returned.** When the operation has the field `valueFormat`, a value JSON cannot hold is in Extended JSON: a date in a filter is `{ $date: '…' }`. Read the values from what you gave the factory instead.
 
 ### Code that now stops

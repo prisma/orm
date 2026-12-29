@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Control Plane Descriptors and Instances"
+description: "For commands and migrations, each family, target, adapter, driver and extension is an immutable descriptor with a `create()` function that makes an instance. Each `./control` entry point exports its descriptor as default. The IDs of family and target are literal types, so a wrong combination doesn't compile. No descriptor here declares capabilities. ADR 152 does the same for the runtime."
+x-belongs-to: "/design/subjects/databases.md"
+---
+
 # ADR 151 - Control Plane Descriptors and Instances
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2025-11-18

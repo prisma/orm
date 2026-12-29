@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The runtime middleware observes a tree of activities, each started, ended and finalized"
+description: "Middleware sees a tree of activities: statements, transactions, and calls that a client such as the ORM starts. Each is started, ended and finalized, and only the last says whether its effects were committed, rolled back or are unknown. These events observe. Interceptors can change, block or answer a statement. An annotation belongs to the activity that the user annotated."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 271 — The runtime middleware observes a tree of activities, each started, ended and finalized
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 Status: **Accepted**
 

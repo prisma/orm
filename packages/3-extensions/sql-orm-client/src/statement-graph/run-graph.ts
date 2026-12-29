@@ -11,7 +11,7 @@ import {
   consumeRowsWithAttachedIncludes,
   type DescribeCollectionRowsOptions,
 } from '../collection-dispatch';
-import { mapResultRows, stripHiddenMappedFields } from '../collection-runtime';
+import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns, returningProjection } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -22,6 +22,7 @@ import type { Edge, NodeId, StorageRow } from './edge';
 import type { Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
+import { rowsResult } from './run-statement';
 import { StatementNode } from './statement-node';
 import { WrittenRowCheck } from './written-row-check';
 
@@ -49,11 +50,16 @@ export function queryGraph<Row>(
     );
     return shapeRows<Row>(graph, id, storageRows, callerRows);
   }
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const outcome = await runAllNodes<Row>(graph, ctx, callerRows);
-    yield* outcome.rows;
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
+}
+
+async function* rowsOfAllNodes<Row>(
+  graph: Graph,
+  ctx: Context,
+  callerRows: DescribeCollectionRowsOptions,
+): AsyncGenerator<Row, void, unknown> {
+  const outcome = await runAllNodes<Row>(graph, ctx, callerRows);
+  yield* outcome.rows;
 }
 
 export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlStatementStats> {
@@ -123,7 +129,7 @@ async function runNodesInOrder<Row>(
     const storageRows = rowsOf(executed);
     count = Array.isArray(executed) ? storageRows.length : executed.affectedRows;
     if (callerRows !== undefined) {
-      rows = await shapeRows<Row>(graph, id, streamOf(storageRows), callerRows).toArray();
+      rows = await shapeRows<Row>(graph, id, rowsResult(storageRows), callerRows).toArray();
     }
   }
 
@@ -155,11 +161,11 @@ function afterChecks(
   ctx: Context,
   rows: () => AsyncIterableResult<StorageRow>,
 ): AsyncIterableResult<StorageRow> {
-  const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
+  const checkedRows = () => {
     checkNodes(graph, ctx);
-    yield* rows();
+    return rows();
   };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(rowsOnFirstRead(checkedRows));
 }
 
 function runOn(ctx: Context, scope: RuntimeScope): Run {
@@ -238,12 +244,5 @@ function rowsOf(
 }
 
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
-  return executed instanceof AsyncIterableResult ? executed : streamOf([]);
-}
-
-function streamOf(rows: readonly StorageRow[]): AsyncIterableResult<StorageRow> {
-  const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-    yield* rows;
-  };
-  return new AsyncIterableResult(generator());
+  return executed instanceof AsyncIterableResult ? executed : rowsResult([]);
 }

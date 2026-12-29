@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Stored files carry a format version, and a reader refuses one it does not know"
+description: "Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version, except for what is below GA (ADR 366). It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 331 — Stored files carry a format version, and a reader refuses one it does not know
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-24
