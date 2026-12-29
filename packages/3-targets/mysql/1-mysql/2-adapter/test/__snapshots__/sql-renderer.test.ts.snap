@@ -161,6 +161,13 @@ exports[`MySQL lowering of a select > casts a decimal param to a DECIMAL that ho
 }
 `;
 
+exports[`MySQL lowering of a select > locks selected rows with a bare FOR UPDATE 1`] = `
+{
+  "params": [],
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` FOR UPDATE",
+}
+`;
+
 exports[`MySQL lowering of a select > numbers params in the order the runtime encodes them 1`] = `
 {
   "params": [
