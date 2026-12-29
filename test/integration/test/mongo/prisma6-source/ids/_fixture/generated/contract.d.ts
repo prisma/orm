@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'eeed381b0d0055ba17640ab03436afbe09f47090231b1cf7401975ae51858e51'>;
+  StorageHashBase<'d221c04d1965aeb70da86a6c5cd9d76285082d385a422ed7561a3b338200e3dd'>;
 export type ExecutionHash =
   ExecutionHashBase<'6f4ec0f321425e261bba7e58a3b06d5fa50de1c6eb444c3bbdf9a5ab829ca424'>;
 export type ProfileHash =
@@ -80,11 +80,6 @@ export namespace Models {
     label: FieldOutputTypes['unbound']['BooleanId']['label'];
     readonly [RelationKeys]?: never;
   };
-  export type unbound_BytesId = {
-    id: FieldOutputTypes['unbound']['BytesId']['id'];
-    label: FieldOutputTypes['unbound']['BytesId']['label'];
-    readonly [RelationKeys]?: never;
-  };
   export type unbound_DateId = {
     id: FieldOutputTypes['unbound']['DateId']['id'];
     label: FieldOutputTypes['unbound']['DateId']['label'];
@@ -140,7 +135,6 @@ export declare const models: {
   unbound: {
     BigIntId: Models.unbound_BigIntId;
     BooleanId: Models.unbound_BooleanId;
-    BytesId: Models.unbound_BytesId;
     DateId: Models.unbound_DateId;
     EnumId: Models.unbound_EnumId;
     Event: Models.unbound_Event;
@@ -165,7 +159,6 @@ type ContractBase = Omit<
           readonly collection: {
             readonly BigIntId: MongoCollection;
             readonly BooleanId: MongoCollection;
-            readonly BytesId: MongoCollection;
             readonly DateId: MongoCollection;
             readonly EnumId: MongoCollection;
             readonly Event: MongoCollection;
@@ -215,7 +208,6 @@ type ContractBase = Omit<
       readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'BooleanId';
     };
-    readonly BytesId: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'BytesId' };
     readonly DateId: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'DateId' };
     readonly EnumId: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'EnumId' };
     readonly Event: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
@@ -264,26 +256,6 @@ type ContractBase = Omit<
             readonly relations: Record<string, never>;
             readonly storage: {
               readonly collection: 'BooleanId';
-              readonly fields: {
-                readonly id: { readonly field: '_id' };
-                readonly label: { readonly field: 'label' };
-              };
-            };
-          };
-          readonly BytesId: {
-            readonly fields: {
-              readonly id: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/binary@1' };
-              };
-              readonly label: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
-              };
-            };
-            readonly relations: Record<string, never>;
-            readonly storage: {
-              readonly collection: 'BytesId';
               readonly fields: {
                 readonly id: { readonly field: '_id' };
                 readonly label: { readonly field: 'label' };

@@ -277,4 +277,3 @@ The extension descriptor has no field for capabilities. An extension's operation
 ## References
 
 - [ADR 335: A contract lists the capabilities it requires](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
-- [Capability gating](../architecture%20docs/patterns/capability-gating.md)

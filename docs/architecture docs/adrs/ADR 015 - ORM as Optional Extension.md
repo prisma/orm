@@ -42,3 +42,4 @@ ORM features that leak into the core query builder make it larger and harder to 
 
 - **Build ORM features into the SQL query builder.** One surface to learn, but the builder grows with every ORM concern and loses its portability.
 - **An ORM that writes its own SQL.** It would need its own dialect handling for every database, duplicating the adapters and bypassing what they guarantee.
+- **A lane for an outside query builder, Kysely, beside our own.** Users write queries as they know them, and the lane translates Kysely's tree into our relational AST, so that middleware sees one kind of plan. Each construct needs a translation, or is refused, and the SQL side has several builders that do the same work. There is one SQL query builder instead. A plan also never carries another library's tree, because every middleware would then have to know that library.

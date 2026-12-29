@@ -93,7 +93,7 @@ See [Using extensions](https://www.prisma.io/docs/orm/extensions/using-extension
 
 ## Supported databases
 
-Every package has a [maturity level](https://www.prisma.io/docs/versioning-and-support#maturity-levels), which tells you how far you can rely on it. An application built on what is Generally Available upgrades to any later 8.x release with no changes, apart from [four exceptions](./docs/oss/versioning.md#what-stays-compatible). At Early Access, any new version may change the package.
+Every package has a [maturity level](https://www.prisma.io/docs/versioning-and-support#maturity-levels), which tells you how far you can rely on it. An application built on what is Generally Available upgrades to any later 8.x release with no changes, apart from [five exceptions](./docs/oss/versioning.md#what-stays-compatible). At Early Access, any new version may change the package.
 
 - **PostgreSQL**: Generally Available
 - **MongoDB**: Early Access

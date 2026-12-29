@@ -1,7 +1,5 @@
 # ADR 242 — Public npm surface: single `@prisma` scope with consolidated publish packages
 
-> **Partially superseded by the S5 CLI cutover (2026-08).** The `prisma-next` bin distribution described below is retired: the bin-only shim package is deleted, the facades declare no launcher bins, and `@prisma/orm-toolchain` publishes the `orm` command family (`@prisma/orm-toolchain/cli`) with no bin. The user-facing command is the unified `prisma` binary of `@prisma/cli` (the prisma-cli repository), which mounts the family. The package split and facade structure below stand.
-
 > **Partially superseded by [ADR 324](ADR%20324%20-%20Generated%20files%20import%20from%20the%20module%20the%20facade%20names.md) (2026-11).** The emitter no longer picks an import root by reading the application's manifest, and a decomposed install is no longer read from it. The config names the modules generated files import from, and the facade puts them there; "Who each package is for" now says so. The sentence under "Decomposing a facade" that "the emitter reads that from the manifest" describes the earlier mechanism. The rule that generated code imports only from packages the application depends on directly stands.
 
 > **Amended (2026-11): library integrations.** Prisma also publishes packages that connect an outside library to an application's Prisma 8 client. Such a package is named `@prisma/orm-<library>`, after the library and with no word for the kind of package: `@prisma/orm-better-auth`. An application installs one beside its facade, as it does an extension pack. A package of this kind that someone else publishes follows [ADR 308](ADR%20308%20-%20Community%20packages%20are%20named%20prisma-orm-name.md).
@@ -41,7 +39,7 @@ Every published package lives under the single `@prisma` scope. Every other work
 | `@prisma/orm-extension-postgis`, `-pgvector`, `-supabase`, `-arktype-json`, `-middleware-cache`, `@prisma/orm-postgres-contrib` | optional extension packs, additive installs |
 | `@prisma/orm-better-auth` | library integration, an additive install, named `@prisma/orm-<library>` |
 | `@prisma/orm-framework` | target-agnostic runtime: contract, components, authoring surface |
-| `@prisma/orm-toolchain` | dev/build tooling: CLI (carries the bin), emitter, config-loader, language server, telemetry, vite plugin |
+| `@prisma/orm-toolchain` | dev/build tooling: CLI commands, emitter, config-loader, language server, telemetry, vite plugin |
 | `@prisma/orm-family-sql`, `@prisma/orm-family-mongo` | family domains |
 | `@prisma/orm-target-postgres`, `orm-target-sqlite`, `orm-target-mysql`, `orm-target-mariadb`, `orm-target-mongo` | target packages, each exposing entrypoints under `/target`, `/adapter` and `/driver`; `orm-target-mariadb` publishes only MariaDB's own packages and depends on `orm-target-mysql` for the MySQL packages it extends |
 
@@ -138,7 +136,7 @@ An application imports the runtime entries, as here, and not the `/driver` aggre
 
 Because the application already declares the platform packages the facade was built on, the decomposed install keeps exactly that combination, minus the part being replaced. (Every package has the same release number, such as `8.3`, and its own version within that release; see [ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md).)
 
-Decomposing means dropping the facade from the application's declarations; the platform packages are already there. Scaffolding a decomposed project is a different template rather than the same one under a different import root — `prisma-next init` writes an application around a facade's `runtime` entrypoint, which is that facade's own wiring code and has no counterpart in a layout that does the wiring itself.
+Decomposing means dropping the facade from the application's declarations; the platform packages are already there. Scaffolding a decomposed project is a different template rather than the same one under a different import root — `prisma orm init` writes an application around a facade's `runtime` entrypoint, which is that facade's own wiring code and has no counterpart in a layout that does the wiring itself.
 
 ## Why entrypoints, not bundles: module identity
 
@@ -178,13 +176,11 @@ The consolidation boundaries follow the domain directories, and the dependency g
 
 The split exists for deployment weight: a serverless bundle traces the runtime import graph and should not drag in a compiler toolchain.
 
-The split is a necessary condition for that, not yet a sufficient one. Packages in the runtime layers still reach tooling — the families and targets depend on the emitter and migration tooling, and the facades depend on the CLI to carry the `prisma-next` command — so today a deployed application's dependency graph does include `@prisma/orm-toolchain`, and bundle weight still relies on tree-shaking. Making the separation structural requires moving those runtime-bound surfaces out of the tooling layer, which is the emitter-placement question left open below. The package boundary is drawn where it will need to be; the dependencies have yet to follow it.
+The split is a necessary condition for that, not yet a sufficient one. Packages in the runtime layers still reach tooling — the families and targets depend on the emitter and migration tooling — so today a deployed application's dependency graph does include `@prisma/orm-toolchain`, and bundle weight still relies on tree-shaking. Making the separation structural requires moving those runtime-bound surfaces out of the tooling layer, which is the emitter-placement question left open below. The package boundary is drawn where it will need to be; the dependencies have yet to follow it.
 
-## The `prisma-next` bin
+## The `prisma` command
 
-The unscoped `prisma-next` package is a bin-only shim over `@prisma/orm-toolchain`'s CLI, using the mechanics of ADR 211: verbatim dist copy, mirrored runtime deps, a `bin` field, and no `exports`/`main`/`types` — it is a distribution vehicle for the `prisma-next` command, never an import target. Programmatic consumers import `@prisma/orm-toolchain` subpaths.
-
-The command ships as `prisma-next` everywhere today: the shim package, its `bin` field, and each facade's own launcher all use that one name. Taking over the shorter `prisma` name is a separate, pre-RC roadmap task, tracked as a deferred decision below; nothing in this ADR depends on it landing.
+No package of this repository publishes a command. `@prisma/orm-toolchain` publishes the `orm` command family as code, at `@prisma/orm-toolchain/cli`, and the unified `prisma` command, which has its own repository, mounts it. So a user has one command for all of Prisma's products. A workspace-local `prisma` command on `@internal/cli` serves only this repository's own examples and tests.
 
 ## Repository layout: `packages/9-public/`
 
@@ -192,7 +188,6 @@ Publishability is a directory property. Every publishable package lives under `p
 
 ```text
 packages/9-public/
-  prisma-next/             # bin-only shim (unscoped)
   @prisma/
     orm-postgres/          # facades (wiring code lives here)
     orm-sqlite/
@@ -221,9 +216,8 @@ packages/9-public/
 ## Deferred decisions
 
 1. **Emitter placement.** The emitter sits in the tooling layer, but the SQL family and config-loader depend on it and emitted contracts import it. Either it moves into `orm-framework`, or its type-only surface is split from its code-generating surface. Requires an inventory of what emitted code actually uses.
-2. **The `prisma` name.** The shorter `prisma` name is currently published by the classic Prisma ORM. Until the succession is coordinated, the shim and the command both ship as `prisma-next`. Renaming them is a pre-RC roadmap task on its own; nothing else in this ADR depends on the outcome.
 
-Language-server distribution was a third deferred question and is settled: the language server ships inside `orm-toolchain` as code, and publishes no module entrypoint of its own. An editor reaches it by spawning `prisma-next lsp` and speaking the protocol over stdio, which is how a language server is consumed — nothing imports it. A published entrypoint would have been surface with no importer, and the split from the CLI was for code organization rather than API. If a VS Code extension needs a standalone artifact, that is a build output of the extension, not an additional published package.
+Language-server distribution is settled: the language server ships inside `orm-toolchain` as code, and publishes no module entrypoint of its own. An editor reaches it by spawning the CLI's `lsp` command and speaking the protocol over stdio, which is how a language server is consumed — nothing imports it. A published entrypoint would have been surface with no importer, and the split from the CLI was for code organization rather than API. If a VS Code extension needs a standalone artifact, that is a build output of the extension, not an additional published package.
 
 ## Alternatives considered
 
@@ -263,3 +257,7 @@ Simpler by one package, and "the framework domain as a whole" is a clean concept
 ### Re-exporting whole type modules from `contract-builder`
 
 `export type * from '<module>'` for each module a contract's type draws on would cover a new codec or operation type without a new line. Rejected because it republishes whole platform modules rather than the types a contract names. The Postgres `contract-builder` would grow from about 90 exports to about 460, most of them internal functions and constants that would then fill the import completions of the entrypoint users write contracts with. The modules also clash: the SQL family's core and authoring layers each declare a different `SqlNamespaceFactory`, so the facade would have to pick one or invent a name for a platform type. And it does not remove the upkeep, since a type in a new module still needs a new line. The named list costs one line per new type, and the declaration-emit test fails when one is missing, because every SQL contract writes out the target's full codec and operation maps.
+
+### A command of the ORM's own, `prisma-next`
+
+An unscoped package `prisma-next` that held nothing but the command, with no `exports`, `main` or `types`. Its `dist` was a copy of the CLI's or a launcher for `@prisma/orm-toolchain`, and each facade carried a launcher as well. It gave users a short name to install. Rejected: the unified `prisma` command runs the same commands, so parsing, help and rendering would exist twice. Two other ways to publish that command also lost: renaming the CLI's workspace package would have put an unscoped name among the internal ones, and a package that starts another installed package adds a step at run time and a second install for one command.

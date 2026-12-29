@@ -12,10 +12,6 @@
       "model": "BooleanId",
       "namespace": "unbound"
     },
-    "BytesId": {
-      "model": "BytesId",
-      "namespace": "unbound"
-    },
     "DateId": {
       "model": "DateId",
       "namespace": "unbound"
@@ -122,36 +118,6 @@
             "relations": {},
             "storage": {
               "collection": "BooleanId",
-              "fields": {
-                "id": {
-                  "field": "_id"
-                },
-                "label": {
-                  "field": "label"
-                }
-              }
-            }
-          },
-          "BytesId": {
-            "fields": {
-              "id": {
-                "nullable": false,
-                "type": {
-                  "codecId": "mongo/binary@1",
-                  "kind": "scalar"
-                }
-              },
-              "label": {
-                "nullable": true,
-                "type": {
-                  "codecId": "mongo/string@1",
-                  "kind": "scalar"
-                }
-              }
-            },
-            "relations": {},
-            "storage": {
-              "collection": "BytesId",
               "fields": {
                 "id": {
                   "field": "_id"
@@ -499,9 +465,6 @@
             "BooleanId": {
               "kind": "mongo-collection"
             },
-            "BytesId": {
-              "kind": "mongo-collection"
-            },
             "DateId": {
               "kind": "mongo-collection"
             },
@@ -577,7 +540,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "eeed381b0d0055ba17640ab03436afbe09f47090231b1cf7401975ae51858e51"
+    "storageHash": "d221c04d1965aeb70da86a6c5cd9d76285082d385a422ed7561a3b338200e3dd"
   },
   "execution": {
     "executionHash": "6f4ec0f321425e261bba7e58a3b06d5fa50de1c6eb444c3bbdf9a5ab829ca424",
