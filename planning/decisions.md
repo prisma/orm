@@ -104,3 +104,7 @@ Decided by the coordinator and the product manager on 2026-12-24. None of these 
 | --- | --- |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |
+
+## Upsert: one command, no retry (Will, 2026-12-29)
+
+When two calls `upsert` the same new key at once, MongoDB can refuse one with a duplicate-key error. The ORM doesn't send the command again. MongoDB itself settles the race when the filter is exactly the unique key, and any other such error reaches the caller. Will: "If the database can offer this behavior, the ORM should not be doing it implicitly. Mongo themselves say the application should decide whether or not to retry." An application that must look at a document before it changes it uses `create`, and not `upsert`, because `upsert` updates whatever it finds. A retry could be added after GA, but not removed. ADR 359 in prisma/orm#31621 records it.
