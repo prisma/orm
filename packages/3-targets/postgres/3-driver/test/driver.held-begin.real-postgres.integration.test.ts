@@ -781,6 +781,34 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     timeouts.databaseOperation,
   );
 
+  it(
+    'closes a client the application supplied when the server does not confirm the BEGIN',
+    async () => {
+      const client = new pg.Client({ connectionString: proxy.url, application_name: table });
+      cleanups.push(() => client.end().catch(() => undefined));
+      await client.connect();
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: false },
+        { disabled: true },
+        { beginWithFirstStatement: true },
+      );
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction(HOLD);
+      proxy.interfere({ text: 'BEGIN', does: 'drop the answer to BEGIN' });
+
+      await expect(tx.execute(insert('a'))).rejects.toMatchObject({
+        code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
+        message: expect.stringContaining('closed the connection'),
+      });
+      await connection.destroy();
+      await driver.close();
+
+      await expect(client.query('SELECT 1 AS one')).rejects.toThrow();
+      await noOpenTransaction();
+    },
+    timeouts.databaseOperation,
+  );
+
   describe('with a later version of pg', () => {
     const config = () => ({ connectionString: proxy.url, application_name: table });
 
