@@ -203,9 +203,6 @@ function shapeRows<Row>(
     .map((column) => column.alias)
     .filter((column) => !selected.includes(column));
 
-  if (hiddenColumns.length === 0) {
-    return consumeCollectionRows<Row>(callerRows, storageRows);
-  }
   return mapResultRows(consumeCollectionRows<StorageRow>(callerRows, storageRows), (row) => {
     stripHiddenMappedFields(contract, namespaceId, modelName, row, hiddenColumns);
     return blindCast<Row, 'the row the read code shaped is the row the caller selected'>(row);
