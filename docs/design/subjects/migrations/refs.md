@@ -1,0 +1,226 @@
+---
+type: Subject Page
+title: "Refs"
+description: "What a ref is: a file that names the contract an environment should have, the data changes it must have had and its policies. Also how a command names a contract, which commands move a ref, and who edits what it declares. For example: `db migrate` moves the `db` ref only if its connection comes from the config and not in CI. What the policies mean belongs to \"Changing a database\", and where a migration may start to ADR 218."
+x-presents: [POS-90780, POS-50413, POS-74593]
+---
+
+# Refs
+
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+
+A *ref* is a file in the repository that gives a contract a name, such as `production`. It says to which contract the next deploy brings the database of this environment.[^POS-24573]
+
+[^POS-24573]: **POS-24573.** A ref must say which contract, data changes and policies the database of an environment should have, and never be taken as a record of what the database is. *Applies to:* Every ref of the application except `db`. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+```json
+// migrations/app/refs/production.json
+{
+  "formatVersion": 1,
+  "hash": "4b1c…e09a",
+  "invariants": ["backfill-user-phone"],
+  "policies": { "change": ["migrate"] }
+}
+```
+
+## What a ref says
+
+**A ref says what a database should be, and not what it is.**[^POS-24573] What it is stands in the database itself: the contract and the data changes in its signature, and the policies in its config. A pull request that changes `production.json` therefore proposes what the next deploy to production does.
+
+| Field | Meaning |
+| --- | --- |
+| `hash` | The contract that the database should have. The ref has no copy of the contract, which stands in the snapshot store under this hash[^POS-61292] |
+| `invariants` | The ids of the data changes that the database must have had. A deploy to the ref takes a route that runs those which are missing |
+| `policies` | Optional. The [change policy and the data protection policy](changing-a-database.md#which-changes-a-database-allows) that the database should have. A ref may leave out any setting, and then declares nothing about it[^POS-60968] |
+
+[^POS-61292]: **POS-61292.** A ref must name its contract by the storage hash only, and contain no copy of the contract, which stands in the snapshot store. *Applies to:* Every ref file, in every contract space.
+[^POS-60968]: **POS-60968.** Every setting in the `policies` of a ref is optional, and a ref declares nothing about a setting that it leaves out. *Applies to:* Every ref of the application. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**A ref is named after an environment,** such as `production` or `staging`, because it stands for what is deployed there.[^POS-91707] The names `db` and `head` have another meaning:
+
+[^POS-91707]: **POS-91707.** A ref is named after the environment whose deploy it describes, such as `production` or `staging`. *Applies to:* The refs that a team creates. `db` and `head` have a meaning of their own.
+
+- **`db` names the contract that the development database was last brought to.** `migration plan` starts there if it gets no `--from`.[^POS-13214] It is a default and nothing more. It isn't protected, and users may set, change or delete it like any other ref.[^POS-78151] To protect it would make the rules harder to learn, and `db` unlike every other ref.
+- **`head` belongs to the tools,** which keep the newest contract of a contract space there. The application's newest contract is the emitted `contract.json`, so an application has no use for a `head` ref. The commands that edit a ref's invariants or policies refuse it.[^POS-20814]
+
+[^POS-13214]: **POS-13214.** The `db` ref names the contract that the development database was last brought to, and `migration plan` must start from it if no `--from` is given. *Applies to:* Every project that has a `db` ref.
+[^POS-78151]: **POS-78151.** The name `db` must not be reserved or protected: users may set, change and delete this ref like any other. *Applies to:* Every `migration ref` command, and every command with `--advance-ref`.
+[^POS-20814]: **POS-20814.** The `head` ref is kept by the tools at the newest contract of a contract space, and commands must refuse to edit its invariants and policies. *Applies to:* `migration ref invariant` and `migration ref policy`.
+
+## How a command names a contract
+
+**Every argument that takes a contract accepts the same forms:** a full hash, the beginning of a hash with at least six characters, the name of a ref, or a migration's directory, as a name or a path. A directory stands for the contract at the end of its migration, and `<directory>^` for the one at its start.[^POS-24128] `HEAD`, `~2` and `@{1}` from Git don't exist, and `^` works only after a migration, because several migrations can lead to the same contract.[^POS-82256]
+
+[^POS-24128]: **POS-24128.** Every argument that takes a contract must accept the same forms: a full hash, at least six characters from the beginning of a hash, the name of a ref, and a migration directory by name or path, with `^` after it for the contract at its start. *Applies to:* Every command. A directory without `^` means the contract at the end of its migration. `@contract`, `@db` and `@empty` are accepted only by some arguments.
+[^POS-82256]: **POS-82256.** A contract reference has none of Git's forms `HEAD`, `~N` and `@{N}`, and `^` is allowed only after a migration, not after a ref or the hash of a contract. *Applies to:* Every argument that takes a contract.
+
+**If an input fits more than one form, the command refuses it and names the candidates.**[^POS-23371] A longer or different form decides it. Users choose the names of their migration directories, so one can look like the beginning of a hash.
+
+[^POS-23371]: **POS-23371.** A command must refuse an input that fits more than one contract or migration, and name the candidates. *Applies to:* Every argument that takes a contract or a migration.
+
+`@contract` stands for the emitted contract, `@db` for the one that the database's signature names, and `@empty` for the empty contract.[^POS-48709] Only some arguments take them:
+
+[^POS-48709]: **POS-48709.** In a contract reference, `@contract` means the emitted contract, `@db` the contract that the database's signature names, and `@empty` the empty contract. *Applies to:* Every argument that accepts them. If the database has no signature, `@db` means the empty contract.
+
+- `--to` of `db migrate`, its dry run and `migration status` takes all three.[^POS-18456]
+- `--from` of `migration plan` and `migration new` takes `@empty`.[^POS-57948]
+- `migration plan --to`, `db update --to`, `db sign` and `migration ref set` take none of them.[^POS-47831]
+
+[^POS-18456]: **POS-18456.** `db migrate --to`, `db migrate --dry-run --to` and `migration status --to` accept `@contract`, `@db` and `@empty`. *Applies to:* Every target.
+[^POS-57948]: **POS-57948.** `migration plan --from` and `migration new --from` accept `@empty`, and must refuse `@contract` and `@db`. *Applies to:* Every target.
+[^POS-47831]: **POS-47831.** `migration plan --to`, `db update --to`, `db sign` and `migration ref set` must refuse `@contract`, `@db` and `@empty`. *Applies to:* Every target. Without an argument, `db sign` and `db update` use the emitted contract.
+
+A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, or by its migration hash.[^POS-76672]
+
+[^POS-76672]: **POS-76672.** An argument that takes a migration accepts the name of its directory or its migration hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
+
+## Which commands move a ref
+
+### `db init`, `db update` and `db migrate`
+
+A developer plans a migration, applies it, and plans the next one. `db migrate` has moved the `db` ref to the contract that the database has now, so the second plan contains only the new change.
+
+**These three commands move a ref by one rule:**
+
+| Situation | Ref that moves |
+| --- | --- |
+| The connection comes from `prisma.config.ts`, and no CI is detected | `db`[^POS-90780] |
+| The connection comes from `prisma.config.ts`, in CI | None, and the run says so in one line[^POS-50413] |
+| `--db <url>` | None[^POS-74593] |
+| `--advance-ref <name>` | `<name>`, also in CI and with `--db`[^POS-51277] |
+| `--no-advance-ref` | None, and nothing is said[^POS-93687] |
+
+[^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the `db` ref to the contract that the database has reached if the connection comes from `prisma.config.ts`. *Applies to:* Outside CI, and without `--db`, `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract leaves `db` as it is.
+[^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`.
+[^POS-74593]: **POS-74593.** `db init`, `db update` and `db migrate` must not move a ref if the database is named with `--db`, even if the URL is the one from the config. *Applies to:* Runs without `--advance-ref`. `db sign` moves its ref also with `--db`.
+[^POS-51277]: **POS-51277.** With `--advance-ref <name>`, `db init`, `db update`, `db migrate` and `db sign` must move this ref and no other, also in CI and with `--db`. *Applies to:* Every target. `db migrate` refuses it if the run would end at the empty contract. Together with `--no-advance-ref` it is refused.
+[^POS-93687]: **POS-93687.** With `--no-advance-ref`, `db init`, `db update`, `db migrate` and `db sign` must write no ref, and no notice that none was moved. *Applies to:* Every target.
+
+**`dbInit`, `dbUpdate` and `migrate` in the control API write no ref.**[^POS-42459] So a deploy with Composer doesn't, either.
+
+[^POS-42459]: **POS-42459.** The methods `dbInit`, `dbUpdate` and `migrate` of the control API must not write a ref. *Applies to:* Every program that uses the control API, such as a Composer deploy.
+
+**Why the connection decides.** The connection in `prisma.config.ts` is what the project calls its development database, and `db` records where that one is. A run against any other database says nothing about it. An earlier design moved `db` only after `db init` and `db update`, because `db migrate` is also used for deploys. So the ref stayed behind after each `db migrate`, and the next `migration plan` repeated a change that was there already, without any warning.
+
+**Why CI is different.** A pipeline must not rewrite a file that Git tracks.[^POS-50413] On a checkout that stays, the next `git pull` would fail, and a job that commits its results would commit a ref for a database that isn't the development database.
+
+**CI is detected as the command line does everywhere:** if `CI` or a variable of a CI service, such as `GITHUB_ACTIONS`, is set, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice names no cause and no remedy, because every pipeline prints it on every run.[^POS-83455] The [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci) says what to do on a development machine.
+
+[^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable of a CI service is set, unless `CI` is `false`. *Applies to:* Every command that behaves differently in CI, such as for refs, prompts and telemetry.
+[^POS-83455]: **POS-83455.** The notice that no ref was moved because of CI must be one line, without an explanation or next actions. *Applies to:* `db init` and `db update`, also in a dry run, and `db migrate`.
+
+**A run in CI stores no snapshot, either.** `db init` and `db update` store the contract that they applied only together with a ref.[^POS-88368] Without it, a later `db update --rename` against the same database fails, and on PostgreSQL and SQLite a changed `@@map` is planned as a drop and a create instead of a rename. A pipeline that needs this passes `--advance-ref <name>` on the earlier run.
+
+[^POS-88368]: **POS-88368.** `db init` and `db update` store the contract that they applied in the snapshot store only if they also move a ref. *Applies to:* Every target.
+
+**A deploy from `prisma.config.ts` outside CI does write `db.json`,** for example at the start of a container or on a server with a checkout. Pass `--no-advance-ref` there, or name the database with `--db`.
+
+#### If the ref can't be written
+
+**A ref that can't be written after the database has changed is a warning, and the command exits 0.**[^POS-34483] The change to the schema has happened. An error would tell a pipeline to retry or to roll back, and neither fits: a repeated `db update --delete` fails, because its question no longer arises. The warning `MIGRATION.REF_NOT_WRITTEN` names a command that writes the ref later.
+
+[^POS-34483]: **POS-34483.** If `db init`, `db update` or `db migrate` can't write the ref after the database has changed, this must be a warning, and the command exits 0. *Applies to:* Every target. `db sign` fails instead.
+
+**What can be checked is checked before the database changes:** the ref's name, and whether the contract can be stored as a snapshot.[^POS-76766]
+
+[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the contract can be stored as a snapshot, before it changes the database. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. That a file can't be written is found only afterwards.
+
+#### The empty contract
+
+**No command writes a ref to the empty contract.**[^POS-50036] After `db migrate --to @empty`, `db` keeps its old value and the run warns, because the next plan would start from a contract that the database no longer has. The warning names `migration ref delete db`. The run doesn't delete the file itself, because this is a change to the repository that nobody asked for. With `--advance-ref <name>`, the run is refused before it applies anything.
+
+[^POS-50036]: **POS-50036.** No command may write a ref that points to the empty contract, or delete a ref because the database was brought to the empty contract. *Applies to:* `migration ref set` and `db migrate --advance-ref <name>` refuse it. Without the flag, `db migrate` leaves `db` as it is and warns.
+
+#### A dry run
+
+A dry run of `db init`, `db update` or `db migrate` reports the ref that the run would move, by the same rule, and moves none.[^POS-90687]
+
+[^POS-90687]: **POS-90687.** A dry run must report the ref that the run would move, by the same rule as the run, and write no ref. *Applies to:* `db init`, `db update` and `db migrate`.
+
+### `db sign`
+
+**`db sign` moves `db`, or the ref after `--advance-ref`, also with `--db` and in CI,** and only `--no-advance-ref` prevents it.[^POS-58525] Somebody who takes over an existing database usually names it with `--db`.
+
+[^POS-58525]: **POS-58525.** `db sign` must move the `db` ref also if the database is named with `--db`, and also in CI. *Applies to:* Runs without `--advance-ref`, which names another ref, and without `--no-advance-ref`.
+
+**If `db sign` can't write the ref, it fails.**[^POS-50903] It changes no schema. The signatures and the refs, which both record what the database is already, are all that it is there for. And it can be repeated: the same command finds the signatures and writes only the refs.
+
+[^POS-50903]: **POS-50903.** `db sign` must fail if it can't write the ref, although the database is signed. *Applies to:* Every target.
+
+### `migration ref set`
+
+**`migration ref set <ref> <contract>` points a ref to a contract that is in the migration graph,**[^POS-96249] and the user always has to name the contract.[^POS-52602] To move `production` by mistake is too dangerous for a default. The command is called `set` and not `move`, because a ref is a value that is written, and "to move along the graph" is what a database does.
+
+[^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+[^POS-52602]: **POS-52602.** `migration ref set` must not have a default for the contract. *Applies to:* Every ref.
+
+**If `<contract>` is another ref, this is a promotion, and the ref then requires the invariants of both.**[^POS-73218] For example, `production` already requires a hotfix that never went through `staging`. `migration ref set production staging` keeps it, adds what `staging` requires, and names what it added. A copy of `staging`'s list would silently drop the hotfix, and `production`'s own list alone would let a deploy skip a data change that `staging` required. The ref keeps its own policies.[^POS-64511] If `<contract>` is a hash or a migration, the invariants stay as they are.
+
+[^POS-73218]: **POS-73218.** `migration ref set <ref> <other ref>` must give the ref the contract of the other one and the invariants of both, and name those that it added. *Applies to:* Only if the second argument is a ref. For a hash or a migration, the invariants stay as they are.
+[^POS-64511]: **POS-64511.** A command that writes a ref must keep the fields `hash`, `invariants` and `policies` that it doesn't mean to change. *Applies to:* Every command that writes a ref. A file with a field that the format doesn't define is refused. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+### Designs that were turned down
+
+- **Move `db` only on request, and warn when it is behind.** The warning would come with the next `migration plan`, when the developer has moved on, and they would still need the flag.
+- **Move `db` also with `--db`, as `db sign` does.** `db migrate --db` is usually a deploy to another database, and `db` would then name a contract that the development database doesn't have.
+- **Fail if the ref can't be written.** `db sign` does this, because signing can be repeated. A migration has already happened.
+- **Move `db` for `db init` and `db update` in CI, too.** A run in CI isn't on the development database. And the three commands would have two rules for one question.
+- **Explain the notice in CI,** with a reason and next steps. Every pipeline would print it, to help the rare machine that only looks like CI.
+- **Store the snapshot in CI without a ref.** It would make `db update --rename` work later, and break no checkout. But every pipeline would then write into the repository. This is a separate decision that nobody has made.
+
+## Who changes what a ref declares
+
+**A person changes a ref's invariants and policies: in the file, or with `migration ref invariant` and `migration ref policy`.** No command changes them as a side effect,[^POS-63256] except that a promotion adds invariants.
+
+[^POS-63256]: **POS-63256.** No command may change the policies or invariants of a ref as a side effect of something else. *Applies to:* Every command that writes a ref, such as `db migrate`, `db update` and `db sign`. A promotion with `migration ref set <ref> <other ref>` adds the other ref's invariants.
+
+```text
+$ prisma migration ref policy set production --change migrate --data-loss forbidden
+✔ Updated the policies ref production declares (migrations/app/refs/production.json)
+
+change:                   migrate, reconcile (default)  →  migrate  tightens
+dataProtection.dataLoss:  data-loss-with-consent (default)  →  data-loss-forbidden  tightens
+```
+
+- **These commands change only the file, and never connect to a database.**[^POS-68309] The database takes on the policies [in a deploy with `--permit-policy-change`](changing-a-database.md#how-the-policies-change).
+- **They aren't part of the control API,** because a pipeline only deploys.[^POS-24100]
+- **Every command that writes a ref keeps the fields that it doesn't change,**[^POS-64511] and sorts the invariants, one on each line.[^POS-79730] So two branches that add the same ids write the same file.
+- **`migration ref policy set` labels each change `tightens` or `loosens`,** and refuses an invalid value before it touches the file.[^POS-19487]
+
+[^POS-68309]: **POS-68309.** `migration ref policy` and `migration ref invariant` must change only the file of the ref, and never connect to a database. *Applies to:* All of their subcommands.
+[^POS-24100]: **POS-24100.** What `migration ref policy` and `migration ref invariant` do must not be part of the control API. *Applies to:* All of their subcommands.
+[^POS-79730]: **POS-79730.** Every command that writes a ref must sort its invariants. *Applies to:* Every ref, also one that somebody edited by hand.
+[^POS-19487]: **POS-19487.** `migration ref policy set` must refuse an invalid value before it changes the file, and label each change that it makes to a policy as `tightens` or `loosens`. *Applies to:* Every setting. If the ref declared nothing, the change is compared with the default.
+
+**The commands for policies are no way around them.** They can do nothing that an editor can't. The policies stop mistakes and not intent, and these commands make a mistaken edit less likely.
+
+### Invariants
+
+**`migration ref invariant add` refuses an id that no migration provides.**[^POS-94753] A ref that requires such an id would make each deploy to it fail. So a typing error shows where it is made, and an agent that wrote a data change but hasn't run its `migration.ts` learns what is missing.
+
+[^POS-94753]: **POS-94753.** `migration ref invariant add` must refuse an id that no migration on disk provides, and leave the file as it is. *Applies to:* Every ref of the application. A migration provides an id once its `migration.ts` has been run.
+
+**A command that moves a ref adds no invariants to it.**[^POS-84377] The ref says what the team requires. Which data changes the database has had is in its signature.
+
+[^POS-84377]: **POS-84377.** A command that moves a ref to the contract that a database has reached must not add invariants to the ref. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`, also with `--advance-ref`.
+
+**No error, output or skill advises to delete an invariant that a migration provides.**[^POS-39032] A deploy that refuses because no route provides a data change protects the data. An agent that was just refused does whatever the error offers, and would so deploy without the change. Only for a misspelt id, `MIGRATION.UNKNOWN_INVARIANT` advises to delete it and to add the right one, because no migration provides it, and nothing is skipped. The help of the command also says that a refused deploy is no reason to delete an id. A check of the source files makes sure that no other one names `ref invariant delete`. What the skill and the documents advise, a reviewer has to check.
+
+[^POS-39032]: **POS-39032.** No error, next action, command output or skill may advise to delete an invariant that a migration provides from a ref. *Applies to:* Everything that Prisma 8 tells a user or agent. For a misspelt id, which no migration provides, `MIGRATION.UNKNOWN_INVARIANT` advises to replace it.
+
+### Designs that were turned down
+
+- **Flags on `migration ref set` for policies or invariants.** `ref set` points a ref to a contract. An agent that is sent there while it recovers from a refusal would see how to loosen a policy.
+- **Add the invariants when a migration is planned.** The id is usually written into `migration.ts` only after `migration plan` has created it.
+- **`db migrate --to <ref> --advance-ref <name>` copies the invariants of the ref.** To move a ref records where a database is, and is no promotion.
+- **Keep the formatting that somebody gave the file by hand.** Only these commands would do so, and every other one that writes a ref wouldn't. It would have to change for all of them.
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**ADR**
+
+- [ADR 218: A migration starts only at a contract in the migration graph](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+
+<!-- recall:end -->

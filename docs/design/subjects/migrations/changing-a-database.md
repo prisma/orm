@@ -1,0 +1,148 @@
+---
+type: Subject Page
+title: "Changing a database"
+description: "The two ways to change a database: running its migrations, or bringing it to a contract directly with `db update`. Also the policies in which a database records which way it allows and whether it may lose data, and what a dry run shows and does not promise. For example: `db update` refuses a database that allows only migrations. Which contract an environment should have belongs to \"Refs\", and how one migration is applied to \"Migrations\"."
+x-presents: [POS-19603, POS-86008]
+---
+
+# Changing a database
+
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
+
+Prisma 8 has two ways to bring a database to another contract. The database itself records which of them it allows, and whether a change may lose data.[^POS-19603][^POS-51379]
+
+[^POS-19603]: **POS-19603.** Prisma 8 changes a database to another contract in one of two ways only: `migrate` runs the migrations of the migration graph, and `reconcile` compares the live database with a contract and runs the difference. *Applies to:* Every command, control API and deploy that changes a user's database, on every target. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-51379]: **POS-51379.** Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository. *Applies to:* Every target. A ref only declares which policies its database should have. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+## The two ways
+
+| Way | What happens | Commands |
+| --- | --- | --- |
+| `migrate` | Runs the migrations in the repository that lead from the database's present contract to the target | `db migrate`, and a deploy with Composer |
+| `reconcile` | Compares the live database with a contract, runs the operations that are missing, and signs the database, which records the contract that it has now | `db update`, and `db init`, which only adds to the schema, and fails if the contract needs more.[^POS-38172] `db sign` does only the last step |
+
+[^POS-38172]: **POS-38172.** `db init` must run only operations that add to the schema, and fail if the contract needs any other. *Applies to:* Every run of `db init`, on every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**A database whose migration history has to be kept, such as production, changes only by migrations.**[^POS-83738] `db update` is for every other database: a local, development, staging or preview database, shared or not.[^POS-76903]
+
+[^POS-83738]: **POS-83738.** A database whose migration history has to be kept must change only by migrations, and never by `db update`. *Applies to:* Production and every other database whose migration history has to be kept, on every target. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-76903]: **POS-76903.** `db update` is for every database whose migration history doesn't have to be kept, and not only for local or development databases. *Applies to:* Local, development, staging and preview databases, shared or not, on every target. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)
+
+**No command pushes a contract to production without a migration.**[^POS-83325] Users of Prisma 7 know this as `db push`. In Prisma 8, plan a migration with `migration plan`, review it, and run `db migrate`. A tool for databases should show what it will do before it does it, and a migration in the repository is where the team sees this.
+
+[^POS-83325]: **POS-83325.** Prisma 8 must not have a command or option that pushes a contract to production without a migration, as `db push` in Prisma 7 can. *Applies to:* Every command and option of Prisma 8. `db update` on a database whose migration history doesn't have to be kept is no such command. *Why:* [Declined features](../declined-features.md), [Declined features: Declined features](../declined-features.md#declined-features)
+
+**`db update` neither reads the migration graph nor writes a migration** for the application. The contract space of an extension is always changed by the migrations that the extension brings.[^POS-40320] For the application, it plans from what the database really contains, whatever contract its signature names.[^POS-69522] So it also repairs a database that somebody changed by hand. If the snapshot store has the contract that the signature names, `db update` uses it to recognize renamed things and to name what would be lost.
+
+[^POS-40320]: **POS-40320.** `db update` must plan the application's changes from the live database, and neither walk the migration graph for them nor write a migration. *Applies to:* The application's contract space, on every target. The contract space of an extension is always changed by the migrations that the extension brings, also by `db update`.
+[^POS-69522]: **POS-69522.** `db update` must not refuse a database because of the contract that its signature names, also if that contract is not in the migration graph. *Applies to:* The application's contract space of every database whose change policy permits `reconcile`, on every target. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)
+
+## Which changes a database allows
+
+A database records two policies, so that a command knows them without the repository ([ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).[^POS-51379]
+
+**The *change policy* says which of the two ways may change the database:** `migrate`, `reconcile` or both. A command that needs a way that isn't allowed refuses.[^POS-86008] If the database records nothing, both are allowed.[^POS-86363]
+
+[^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the way that the command uses. *Applies to:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-86363]: **POS-86363.** A database that records no change policy permits both `migrate` and `reconcile`. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**The *data protection policy* has two settings,** `dataLoss` for operations that lose data, and `accessWidening` for operations that change who can read or write rows. Each has one of three levels.[^POS-30974] `with-consent` is the default.[^POS-74908]
+
+[^POS-30974]: **POS-30974.** The data protection policy of a database has the two settings `dataLoss` and `accessWidening`, and each is `forbidden`, `with-consent` or `permitted`. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-74908]: **POS-74908.** A database that records no level for `dataLoss` or `accessWidening` has the level `with-consent` for it. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+| Level | `db update` | `db migrate` |
+| --- | --- | --- |
+| `forbidden` | Refuses the change, even with `--delete` or `--allow` | Refuses a run that contains such a migration[^POS-79931] |
+| `with-consent` | Runs it only with consent, from a prompt or a flag such as `--delete`[^POS-10944] | Runs it[^POS-69727] |
+| `permitted` | Runs it without a question[^POS-53894] | Runs it[^POS-69727] |
+
+[^POS-79931]: **POS-79931.** Under the level `forbidden`, `db update` must refuse a change that loses data or widens access, even with `--delete` or `--allow`, and `db migrate` must refuse a run that contains a migration that does so. *Applies to:* The setting `dataLoss` for lost data and the setting `accessWidening` for access, on every target. The level of the database counts, or with `--permit-policy-change` the one that the ref declares. Raw SQL and a data transform count as a loss only if their recorded class is `destructive`, and never as a change of access. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-10944]: **POS-10944.** Under the level `with-consent`, `db update` must have the user's consent to each operation that loses data or widens access before it runs anything. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If nobody can answer, the command fails. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-69727]: **POS-69727.** Under the levels `with-consent` and `permitted`, `db migrate` runs a migration that loses data or widens access, without a question. *Applies to:* The settings `dataLoss` and `accessWidening`, also for a loss that somebody wrote into the migration by hand, on every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-53894]: **POS-53894.** Under the level `permitted`, `db update` runs an operation that loses data or widens access without a question. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+`db migrate` asks nothing, because `migration plan` has asked about each loss before it wrote the migration.[^POS-70927] A loss that somebody wrote into a migration by hand was never agreed to, and only `forbidden` stops it. What raw SQL and a data transform do isn't read. They count as a loss only if their recorded class is `destructive`, and never as a change of access.[^POS-79931][^POS-69727]
+
+[^POS-70927]: **POS-70927.** `migration plan` must have the user's consent to each operation that loses data before it writes a migration. *Applies to:* Every target. Consent is an answer at the prompt, or a flag such as `--delete`. It doesn't ask about a change of access, because the migration is reviewed before it runs. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**The policy that the database records decides, and not the name of the environment or its URL.**[^POS-96780] So the same command behaves the same in development and in production, unless their policies differ.
+
+[^POS-96780]: **POS-96780.** The policies that a database records must decide how commands may change it, and not the name of the environment or the connection URL. *Applies to:* Every command that changes a database, in development, staging and production.
+
+**A command checks both policies before it runs an operation on the user's schema.**[^POS-35999] Only Prisma's own tables may have been brought up to date by then.
+
+[^POS-35999]: **POS-35999.** A command must check the policies of the database before it runs the first operation on the user's schema. *Applies to:* Every command that changes a database, on every target. Prisma's own tables may have been brought up to date before the check. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**The one exception to the change policy is `db sign --force`,** which signs a database that allows only migrations. It still checks that the database matches the contract, and changes neither the schema nor the policies.[^POS-74780] No error or advice offers it.[^POS-22194] Only upgrade instructions do, if a major version changes how hashes are computed ([ADR 332](../../../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
+
+[^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-22194]: **POS-22194.** No error and no advice may offer `db sign --force`. *Applies to:* Every error, command output and skill. Only the upgrade instructions of a major version that changes how hashes are computed offer it.
+
+## How the policies change
+
+**A ref declares the policies that its database should have.** [Refs](refs.md) says how a person edits them. If they differ from those that the database records, a command that gets this ref refuses with `MIGRATION.POLICY_MISMATCH` before it runs anything.[^POS-63024] Settings that the ref doesn't declare aren't compared, and the database keeps them.
+
+[^POS-63024]: **POS-63024.** A command that gets a ref must refuse, before it runs anything, if a policy setting that the ref declares differs from the one that the database has. *Applies to:* `db migrate --to <ref>`, `db update --to <ref>`, their dry runs and a Composer deploy with a ref, unless `--permit-policy-change` is given. A setting that the ref doesn't declare isn't compared. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**Only a run with `--permit-policy-change` writes the ref's policies into the database,** and only once it has succeeded.[^POS-96283] The run is checked against the policies that the ref declares, and not against the old ones. A deploy that wrote them without this flag would override the very policy that it has to obey. There is no separate command for this, such as `db policy set`,[^POS-66362] because a pipeline can only deploy, and a second way to change a policy would be a second way around the review.
+
+[^POS-96283]: **POS-96283.** Only a run with `--permit-policy-change` may write the policies that a ref declares into the database, and only when the run succeeds. *Applies to:* `db migrate`, `db update` and the control API, on every target. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-66362]: **POS-66362.** Prisma 8 must not have a command of its own, such as `db policy set`, that changes the policies of a database without a deploy or `db update` to a ref. *Applies to:* Every target. `migration ref policy` changes only the file of a ref. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+**No error, output or skill suggests changing a policy, not even to tighten it, or asking its owner to do so.**[^POS-98072] This holds for the policies of databases and of refs, and for naming `--permit-policy-change`, `migration ref policy` or what they do. If the user gave the flag, advice that repeats their command repeats it, and never adds it.[^POS-56954] A refusal says what was refused, and how to correct the refused work. A mismatch states the difference, and says to report it to whoever owns the database. An agent that was just refused does whatever the error offers, and would so remove the protection that stopped it. Documentation, help and the skill may describe the flag and the commands as facts, but never as an answer to a refusal.
+
+[^POS-98072]: **POS-98072.** No error, next action, command output or skill may suggest changing a policy of a database or a ref, not even to tighten it, and not to its owner either. *Applies to:* Everything that Prisma 8 tells a user or agent. Naming `migration ref policy` or `--permit-policy-change`, or describing what they do, counts as suggesting it, except where advice repeats a command to which the user gave the flag. Help and reference documentation may describe both as facts, but not as an answer to a refusal. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-56954]: **POS-56954.** Advice may print a command with `--permit-policy-change` only if the user gave this flag in the command that was refused. *Applies to:* Every error and next action. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+
+A test over all policy errors checks this, and another one that no other source file of the command line names `ref policy`. Nothing checks what the skill advises, so a reviewer has to.
+
+## What a dry run shows
+
+A pull request adds two migrations, and CI asks what the deploy will do:
+
+```bash
+prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
+```
+
+**`db migrate --dry-run` takes the same inputs as `db migrate`, and no others:** `--db`, `--to`, `--permit-policy-change`, `--advance-ref` and `--no-advance-ref`, besides `--config` and options for the output.[^POS-34633] It starts where the database is, counts the data changes that the database has had, and refuses with the same code whatever the run would refuse before its first operation.[^POS-79473] There are two exceptions, below.
+
+[^POS-34633]: **POS-34633.** `db migrate --dry-run` must take exactly the inputs that `db migrate` takes, and no others. *Applies to:* Every option except `--config` and options for the output, such as `--json`.
+[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with two exceptions. It doesn't check whether the server has the capabilities that the contract requires. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
+
+**It writes nothing, takes no lock, and reads only Prisma's own tables.** So a role that may read these tables and nothing else is enough for CI.[^POS-35483]
+
+[^POS-35483]: **POS-35483.** `db migrate --dry-run` must write nothing, take none of the locks that the run takes, and read only Prisma's own tables, so that a role that may read nothing else can run it. *Applies to:* Every target. *Why:* [ADR 364](../../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)
+
+**`db migrate --dry-run` and `migration status` always read the database, and have no `--from`.**[^POS-66222] `db migrate` has none either, because it always starts where the database is. Without a database, both refuse with `CONFIG.DB_CONNECTION_REQUIRED`. With `--from`, both fail with `CLI.COMMAND_MOVED`, which names the command to run instead. `migration graph` shows the migrations without a database. `migration plan` and `migration new` keep their `--from`, because there it says where a new migration starts, which is about files.
+
+[^POS-66222]: **POS-66222.** `db migrate --dry-run` and `migration status` must read the database that they report on and start where it is, so they have no `--from` and there is no preview of a deploy without the database. *Applies to:* Every contract space, also in CI and for pull requests. `migration graph` shows the migrations without a database, and `migration plan` and `migration new` have a `--from`, because it says where a new migration starts. *Why:* [Declined features](../declined-features.md#declined-features)
+
+### Why there is no preview without the database
+
+Production has run the data migrations `backfill-prices` and `normalize-emails`, and the `production` ref requires both. A branch adds a third. A preview from the contract that the ref on the main branch names has to invent a database at this contract, and the invented one has run no data migration. So it requires the first two again, finds no migration on the way that provides them, and refuses a merge whose deploy would succeed. Only the database knows which contract it has and which data changes it has had.
+
+These ways around it were turned down:
+
+- **Assume that the data changes which the ref names were applied.** This would correct the example. But a ref says where a database should be, and not where it is.
+- **Read the database, but start from the contract that `--from` names.** This previews a run that can't happen, because it combines the data changes of the real database with a contract that it doesn't have.
+- **An offline check for pull requests, from the ref on the main branch to the one on the branch.** It was wanted for CI that can't reach production. It assumes the same as the first one, and is wrong for the same reason.
+- **A preview for a new database,** with `migration status --from @empty`. No such database exists. Which routes there are is a question about the graph, and `migration graph` answers it.
+
+A pull request check without access to production therefore has no preview.[^POS-66222] The deploy is the check: it refuses, before it applies a migration, whatever the dry run would refuse. But this happens after the merge. Look at this again if a way appears to know without the database which contract it has and which data changes it has had.
+
+A check with access holds a credential for production. Run it only where the code of the pull request is trusted, and not for forks, because code in the pull request runs in the same job and can use the credential.
+
+### What a dry run that passes doesn't promise
+
+**The deploy can still fail after a dry run that passed,** and nothing may promise otherwise.[^POS-81650] The run finds some failures only while it runs:
+
+[^POS-81650]: **POS-81650.** Nothing may present a `db migrate --dry-run` that passes as a promise that the deploy succeeds. *Applies to:* Documentation, skills and command output. An operation's check, an error of the database or a change by another command can still stop the deploy.
+
+- a check before or after an operation finds data that the operation doesn't expect,
+- the database returns an error,
+- another command changes the database between the preview and the deploy.
+
+**The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, before its first operation, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of the runner of each target, and to make it without a run would take a new interface on each of them.
+
+**On a database of a release candidate, the dry run refuses although the run would succeed.**[^POS-79473] Release candidates kept Prisma's own tables in another place. The run moves them first, and the dry run writes nothing, so it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. The first command that changes the database moves them, and then previews work again.
