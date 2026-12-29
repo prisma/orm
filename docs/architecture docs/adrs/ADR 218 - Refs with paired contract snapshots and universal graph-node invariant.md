@@ -27,22 +27,22 @@ The migration was wrong when it was written, and might have been committed befor
 
 ## Decision
 
-**A migration may start only at a contract that is in the migration graph, or at the empty contract.**[^POS-81724] A contract is in the graph if a migration on disk starts or ends there. A valid hash that no migration names isn't. The rule is the same whether the start comes from `--from` or from the `db` ref. If the graph has migrations, `migration plan` and `migration new` refuse any other start with `MIGRATION.HASH_NOT_IN_GRAPH`. `migration ref set` accepts only contracts in the graph, too.[^POS-96249]
+**A migration of the application may start only at a contract that is in the migration graph, or at the empty contract.**[^POS-81724] A contract is in the graph if a migration on disk starts or ends there. A valid hash that no migration names isn't. The rule is the same whether the start comes from `--from` or from the `db` ref. If the graph has migrations, `migration plan` and `migration new` refuse any other start with `MIGRATION.HASH_NOT_IN_GRAPH`. `migration ref set` accepts only contracts in the graph, too.[^POS-96249]
 
-[^POS-81724]: **POS-81724.** A migration must start at a contract that is in the migration graph, or at the empty contract, and a command that would write another one must refuse. *Applies to:* `migration plan` and `migration new`, whether the start comes from `--from` or the `db` ref. In the graph is each contract at which a migration on disk starts or ends, also if later migrations lead on from it. The only exception is `migration plan` on an empty graph.
+[^POS-81724]: **POS-81724.** A migration must start at a contract that is in the migration graph, or at the empty contract, and a command that would write another one must refuse. *Applies to:* The application's contract space, in `migration plan` and `migration new`, whether the start comes from `--from` or the `db` ref. In the graph is each contract at which a migration on disk starts or ends, also if later migrations lead on from it. The only exception is `migration plan` on an empty graph.
 [^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application.
 
-**On an empty graph, `migration plan` writes two migrations instead:** one from the empty contract to the start, and one from there to the target.[^POS-44908] This needs a snapshot of the start, which `db update` has stored together with the ref. So the example above works: the first migration leads to **B** and the second to **C**, and both are visible in `git status` before the commit.
+**On an empty graph, `migration plan` writes two migrations instead,** if the start comes from a ref: one from the empty contract to the start, and one from there to the target.[^POS-44908] This needs a snapshot of the start, which `db update` has stored together with the ref. So the example above works: the first migration leads to **B** and the second to **C**, and both are visible in `git status` before the commit.
 
-[^POS-44908]: **POS-44908.** If the migration graph is empty and the start is a contract with a snapshot, `migration plan` must write two migrations: one from the empty contract to this start, and one from there to the target. *Applies to:* A start that comes from a ref, such as `db`. In every other case, no command writes a migration that the user didn't ask for.
+[^POS-44908]: **POS-44908.** If the migration graph is empty and the start is a contract with a snapshot, `migration plan` must write two migrations: one from the empty contract to this start, and one from there to the target. *Applies to:* The application's contract space, if the start comes from a ref, such as `db`. `migration new` refuses instead.
 
 **`migration plan` never connects to a database.**[^POS-74183] Where the development database is, it learns from the `db` ref.
 
 [^POS-74183]: **POS-74183.** `migration plan` and `migration check` must work from files alone, and never connect to a database. *Applies to:* Every target.
 
-**`db migrate` refuses a database whose signature names a contract outside the graph,** with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, before it runs an operation.[^POS-62109] `migration plan` can't see such a database. If the signature is in the graph, but no path leads from there to the target, the code is `MIGRATION.PATH_UNREACHABLE`.
+**`db migrate` refuses a database whose signature names a contract outside the graph,** with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, before it runs an operation. This holds for the contract space of an extension, too, except for one that ships no migrations.[^POS-62109] `migration plan` can't see such a database. If the signature is in the graph, but no path leads from there to the target, the code is `MIGRATION.PATH_UNREACHABLE`.
 
-[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if the database's signature names a contract that is not in the migration graph. *Applies to:* The application's contract space, on every target, also in a dry run. `migration status` only warns.
+[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns.
 
 **The refusal of a ref outside the graph prints commands that lead back into it, and doesn't guess the cause.**[^POS-72737] `db update` may have moved the ref, `db.json` may come from another branch, or a migration was removed. The way back is the same:
 
@@ -65,5 +65,7 @@ The migration was wrong when it was written, and might have been committed befor
 
 - **`migration plan` reads the signature from the database.** Rejected: planning would no longer work without a database, and later features would read more and more from it. The `db` ref and its snapshot achieve the same.
 - **Refuse `--from` if it isn't at the end of the graph, once there are migrations.** Rejected: older projects often plan with `--from production` while the `db` ref is further on. This is a valid way to work.
-- **Write the missing migration whenever the start is outside the graph.** Rejected: somebody who forgot `--from` would get migrations that they didn't want. So it happens only if the graph is empty.
+- **Write the missing migration whenever the start is outside the graph.** Rejected: somebody who forgot `--from` would get migrations that they didn't want. So it happens only if the graph is empty.[^POS-64866]
 - **A folder for each ref, with its own copy of the contract.** Rejected: existing projects would have to move their files, and the shared store has the contract already.
+
+[^POS-64866]: **POS-64866.** If the start of a new migration is outside the migration graph, no command may write the missing migration to it without being asked. *Applies to:* The application's contract space. The only exception is `migration plan` on an empty graph.

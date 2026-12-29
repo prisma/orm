@@ -16,17 +16,17 @@ x-concerns:
 **Status:** Accepted
 **Date:** 2026-10-23
 
-Which of the two ways applies to a database is recorded by the database itself, as its change policy[^POS-51379], and the off-graph error gives the one way it permits. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).[^POS-10450]
+Which of the two ways applies to a database is recorded by the database itself, as its change policy[^POS-51379], and the off-graph error gives the one way it permits, except in the cases that ADR 320 names. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).[^POS-10450]
 
 [^POS-51379]: **POS-51379.** Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository. *Applies to:* Every target. A ref only declares which policies its database should have.
-[^POS-10450]: **POS-10450.** If the database's signature names a contract that is not in the migration graph, the error must give the one way that the change policy permits: `db update`, or otherwise migrations that lead back into the graph. *Applies to:* `db migrate`, its dry run and the warning of `migration status`.
+[^POS-10450]: **POS-10450.** If the database's signature names a contract that is not in the migration graph, the error must give the one way that the change policy permits: `db update` if it is permitted and can reach the target, or otherwise migrations that lead back into the graph. *Applies to:* The application's contract space, in `db migrate`, its dry run and the warning of `migration status`. For an extension, the error asks for a version of the extension that has the contract. If an earlier release gave the contracts other hashes, it leads to the upgrade instructions. If the policies can't be read, it recommends no command.
 
 ## Decision
 
 No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation.[^POS-37063] A database can always be moved, in one of two ways:[^POS-19603]
 
 [^POS-37063]: **POS-37063.** Prisma 8 must have no command that resets or drops a database, and no error, document or skill may recommend one to fix a problem with a migration, a signature or a contract. *Applies to:* Every database, also one whose data is disposable.
-[^POS-19603]: **POS-19603.** Prisma 8 changes a database to another contract in one of two ways only: `migrate` runs the migrations of the migration graph, and `reconcile` compares the live database with a contract and runs the difference. *Applies to:* Every command, control API and deploy that changes a user's database, on every target.
+[^POS-19603]: **POS-19603.** Prisma 8 changes a database to another contract in one of two ways only: `migrate` runs the migrations of the migration graph, and `reconcile` compares the live database with a contract and runs the difference. *Applies to:* The application's contract space, for every command, control API and deploy, on every target. The contract space of an extension is always changed by the extension's migrations.
 
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.[^POS-76903]
 - **Authored migrations**, for a database that changes only through migrations, such as production.[^POS-83738]
@@ -51,8 +51,8 @@ A reset loses data that no migration needs to lose. When any text allows one, an
 
 A reset is also never needed. `db update` moves a database to any contract it can name, whatever its contract signature says[^POS-69522], asking before it loses data[^POS-10944] unless the database's data protection policy permits the loss.[^POS-53894] Authored migrations move a database whose changes must be reviewed. Between them they cover every state a database can be in, including a signature outside the migration graph, the case where a reset most often looks like the only option, because no migration can start from a contract outside the graph.
 
-[^POS-69522]: **POS-69522.** `db update` must not refuse a database because of the contract that its signature names, also if that contract is not in the migration graph. *Applies to:* The application's contract space of every database whose change policy permits `reconcile`, on every target.
-[^POS-10944]: **POS-10944.** Under the level `with-consent`, `db update` must have the user's consent to each operation that loses data or widens access before it runs anything. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If nobody can answer, the command fails.
+[^POS-69522]: **POS-69522.** `db update` must not refuse a database because of the contract that its signature names, also if that contract is not in the migration graph. *Applies to:* The application's signature in every database whose change policy permits `reconcile`, on every target. An extension's signature has to be in the graph of the extension.
+[^POS-10944]: **POS-10944.** Under the level `with-consent`, `db update` must have the user's consent to each operation that loses data or widens access before it runs anything. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If nobody can answer, the command fails. In an extension's migrations, it asks only about lost data.
 [^POS-53894]: **POS-53894.** Under the level `permitted`, `db update` runs an operation that loses data or widens access without a question. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target.
 
 ## Consequences

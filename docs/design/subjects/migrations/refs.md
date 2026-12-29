@@ -9,9 +9,10 @@ x-presents: [POS-90780, POS-50413, POS-74593]
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-A *ref* is a file in the repository that gives a contract a name, such as `production`. It says to which contract the next deploy brings the database of this environment.[^POS-24573]
+A *ref* is a file in the repository that gives a contract a name, such as `production`. It says to which contract the next deploy brings the database of this environment. This page is about the refs of the application. An extension has only its own, which the tools write.[^POS-79266][^POS-24573]
 
-[^POS-24573]: **POS-24573.** A ref must say which contract, data changes and policies the database of an environment should have, and never be taken as a record of what the database is. *Applies to:* Every ref of the application except `db`. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-79266]: **POS-79266.** Planning a migration and every argument that names a contract or a ref concern only the contract space of the application. *Applies to:* `migration plan`, `migration new`, `migration ref`, `--from`, `--to` and `--advance-ref`. `db sign` is the exception: it moves the ref in each contract space that it signs. *Why:* [Migrations](../migrations.md#the-model)
+[^POS-24573]: **POS-24573.** A ref must say which contract, data changes and policies the database of an environment should have, and never be taken as a record of what the database is. *Applies to:* Every ref of the application except `db`. With `--advance-ref <name>`, a user can set a ref to the contract that a database has reached. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
 ```json
 // migrations/app/refs/production.json
@@ -29,7 +30,7 @@ A *ref* is a file in the repository that gives a contract a name, such as `produ
 
 | Field | Meaning |
 | --- | --- |
-| `hash` | The contract that the database should have. The ref has no copy of the contract, which stands in the snapshot store under this hash[^POS-61292] |
+| `hash` | The contract that the database should have. The ref has no copy of the contract, which stands under this hash in the snapshot store, `migrations/snapshots/` ([ADR 240](../../../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md))[^POS-61292] |
 | `invariants` | The ids of the data changes that the database must have had. A deploy to the ref takes a route that runs those which are missing |
 | `policies` | Optional. The [change policy and the data protection policy](changing-a-database.md#which-changes-a-database-allows) that the database should have. A ref may leave out any setting, and then declares nothing about it[^POS-60968] |
 
@@ -40,10 +41,11 @@ A *ref* is a file in the repository that gives a contract a name, such as `produ
 
 [^POS-91707]: **POS-91707.** A ref is named after the environment whose deploy it describes, such as `production` or `staging`. *Applies to:* The refs that a team creates. `db` and `head` have a meaning of their own.
 
-- **`db` names the contract that the development database was last brought to.** `migration plan` starts there if it gets no `--from`.[^POS-13214] It is a default and nothing more. It isn't protected, and users may set, change or delete it like any other ref.[^POS-78151] To protect it would make the rules harder to learn, and `db` unlike every other ref.
+- **`db` names the contract that the development database was last brought to.** `migration plan` and `migration new` start there if they get no `--from`.[^POS-13214] Without a `db` ref, both refuse and ask for a start, unless the project has no migrations yet.[^POS-28752] If there is a `db` ref but no migration, `migration new` refuses, and `migration plan` has to write the first one. `db` is a default and nothing more. It isn't protected, and users may set, change or delete it like any other ref.[^POS-78151] To protect it would make the rules harder to learn, and `db` unlike every other ref.
 - **`head` belongs to the tools,** which keep the newest contract of a contract space there. The application's newest contract is the emitted `contract.json`, so an application has no use for a `head` ref. The commands that edit a ref's invariants or policies refuse it.[^POS-20814]
 
-[^POS-13214]: **POS-13214.** The `db` ref names the contract that the development database was last brought to, and `migration plan` must start from it if no `--from` is given. *Applies to:* Every project that has a `db` ref.
+[^POS-13214]: **POS-13214.** The `db` ref names the contract that the development database was last brought to, and `migration plan` and `migration new` must start from it if no `--from` is given. *Applies to:* Every project that has a `db` ref. On an empty migration graph, `migration new` refuses.
+[^POS-28752]: **POS-28752.** Without a `db` ref and without `--from`, `migration plan` and `migration new` must refuse and ask for a start if the project has migrations. *Applies to:* The application's contract space. If the project has no migrations, they start at the empty contract.
 [^POS-78151]: **POS-78151.** The name `db` must not be reserved or protected: users may set, change and delete this ref like any other. *Applies to:* Every `migration ref` command, and every command with `--advance-ref`.
 [^POS-20814]: **POS-20814.** The `head` ref is kept by the tools at the newest contract of a contract space, and commands must refuse to edit its invariants and policies. *Applies to:* `migration ref invariant` and `migration ref policy`.
 
@@ -70,9 +72,13 @@ A *ref* is a file in the repository that gives a contract a name, such as `produ
 [^POS-57948]: **POS-57948.** `migration plan --from` and `migration new --from` accept `@empty`, and must refuse `@contract` and `@db`. *Applies to:* Every target.
 [^POS-47831]: **POS-47831.** `migration plan --to`, `db update --to`, `db sign` and `migration ref set` must refuse `@contract`, `@db` and `@empty`. *Applies to:* Every target. Without an argument, `db sign` and `db update` use the emitted contract.
 
-A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, or by its migration hash.[^POS-76672]
+A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, or by its migration hash or at least the first six characters of it.[^POS-76672]
 
-[^POS-76672]: **POS-76672.** An argument that takes a migration accepts the name of its directory or its migration hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
+[^POS-76672]: **POS-76672.** An argument that takes a migration accepts the name of its directory, its migration hash, or at least six characters from the beginning of this hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
+
+Help and documentation write `<contract>` for an argument that takes a contract and `<migration>` for one that takes a migration, and have no word for both.[^POS-21422]
+
+[^POS-21422]: **POS-21422.** Help and documentation must write `<contract>` for an argument that takes a contract and `<migration>` for one that takes a migration, and no common word for both. *Applies to:* Every command that takes a contract or a migration.
 
 ## Which commands move a ref
 
@@ -88,15 +94,17 @@ A developer plans a migration, applies it, and plans the next one. `db migrate` 
 | The connection comes from `prisma.config.ts`, in CI | None, and the run says so in one line[^POS-50413] |
 | `--db <url>` | None[^POS-74593] |
 | `--advance-ref <name>` | `<name>`, also in CI and with `--db`[^POS-51277] |
+| `--advance-ref` and `--no-advance-ref` together | The command is refused before anything runs[^POS-39445] |
 | `--no-advance-ref` | None, and nothing is said[^POS-93687] |
 
-[^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the `db` ref to the contract that the database has reached if the connection comes from `prisma.config.ts`. *Applies to:* Outside CI, and without `--db`, `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract leaves `db` as it is.
-[^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`.
+[^POS-90780]: **POS-90780.** `db init`, `db update` and `db migrate` must move the application's `db` ref to the contract that the database has reached if the connection comes from `prisma.config.ts`. *Applies to:* Successful runs outside CI, without `--db`, `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract leaves `db` as it is.
+[^POS-50413]: **POS-50413.** `db init`, `db update` and `db migrate` must not move a ref in CI, and must say so. *Applies to:* Runs whose connection comes from `prisma.config.ts`, without `--advance-ref` and `--no-advance-ref`. A run that ends at the empty contract doesn't say so.
 [^POS-74593]: **POS-74593.** `db init`, `db update` and `db migrate` must not move a ref if the database is named with `--db`, even if the URL is the one from the config. *Applies to:* Runs without `--advance-ref`. `db sign` moves its ref also with `--db`.
-[^POS-51277]: **POS-51277.** With `--advance-ref <name>`, `db init`, `db update`, `db migrate` and `db sign` must move this ref and no other, also in CI and with `--db`. *Applies to:* Every target. `db migrate` refuses it if the run would end at the empty contract. Together with `--no-advance-ref` it is refused.
+[^POS-51277]: **POS-51277.** With `--advance-ref <name>`, `db init`, `db update`, `db migrate` and `db sign` must move the ref of this name and no other, also in CI and with `--db`. *Applies to:* Every target. `db sign` moves it in each contract space that it signed, and the others only in that of the application. `db migrate` refuses it if the run would end at the empty contract.
+[^POS-39445]: **POS-39445.** `--advance-ref` together with `--no-advance-ref` must be refused before anything runs. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`.
 [^POS-93687]: **POS-93687.** With `--no-advance-ref`, `db init`, `db update`, `db migrate` and `db sign` must write no ref, and no notice that none was moved. *Applies to:* Every target.
 
-**`dbInit`, `dbUpdate` and `migrate` in the control API write no ref.**[^POS-42459] So a deploy with Composer doesn't, either.
+**In the control API, by which programs do what these commands do, `dbInit`, `dbUpdate` and `migrate` write no ref.**[^POS-42459] So a deploy with Composer doesn't, either.
 
 [^POS-42459]: **POS-42459.** The methods `dbInit`, `dbUpdate` and `migrate` of the control API must not write a ref. *Applies to:* Every program that uses the control API, such as a Composer deploy.
 
@@ -104,7 +112,7 @@ A developer plans a migration, applies it, and plans the next one. `db migrate` 
 
 **Why CI is different.** A pipeline must not rewrite a file that Git tracks.[^POS-50413] On a checkout that stays, the next `git pull` would fail, and a job that commits its results would commit a ref for a database that isn't the development database.
 
-**CI is detected as the command line does everywhere:** if `CI` or a variable of a CI service, such as `GITHUB_ACTIONS`, is set, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice names no cause and no remedy, because every pipeline prints it on every run.[^POS-83455] The [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci) says what to do on a development machine.
+**CI is detected as the command line does everywhere:** if `CI` or a variable of a CI service, such as `GITHUB_ACTIONS`, is set, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice is one line. It says that CI was detected and how to silence it, but not what to do on a development machine, because every pipeline prints it on every run.[^POS-83455] The [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci) says what to do on a development machine.
 
 [^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable of a CI service is set, unless `CI` is `false`. *Applies to:* Every command that behaves differently in CI, such as for refs, prompts and telemetry.
 [^POS-83455]: **POS-83455.** The notice that no ref was moved because of CI must be one line, without an explanation or next actions. *Applies to:* `db init` and `db update`, also in a dry run, and `db migrate`.
@@ -117,19 +125,20 @@ A developer plans a migration, applies it, and plans the next one. `db migrate` 
 
 #### If the ref can't be written
 
-**A ref that can't be written after the database has changed is a warning, and the command exits 0.**[^POS-34483] The change to the schema has happened. An error would tell a pipeline to retry or to roll back, and neither fits: a repeated `db update --delete` fails, because its question no longer arises. The warning `MIGRATION.REF_NOT_WRITTEN` names a command that writes the ref later.
+**A ref that can't be written after the database has changed is a warning, and the command exits 0.**[^POS-34483] The change to the schema has happened. An error would tell a pipeline to retry or to roll back, and neither fits: a repeated `db update --delete` fails, because its question no longer arises. The warning `MIGRATION.REF_NOT_WRITTEN` names a command that writes the ref later.[^POS-80913]
 
 [^POS-34483]: **POS-34483.** If `db init`, `db update` or `db migrate` can't write the ref after the database has changed, this must be a warning, and the command exits 0. *Applies to:* Every target. `db sign` fails instead.
+[^POS-80913]: **POS-80913.** The warning that a ref couldn't be written must name a command that writes it later. *Applies to:* `db init`, `db update` and `db migrate`.
 
-**What can be checked is checked before the database changes:** the ref's name, and whether the contract can be stored as a snapshot.[^POS-76766]
+**What can be checked is checked before the database changes:** the ref's name, and whether the types of the contract can be written for its snapshot.[^POS-76766] A snapshot store that can't be read stops `db migrate` at this point, because it reads the store to plan. `db init` and `db update` find it only afterwards, and report it as the warning above.
 
-[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the contract can be stored as a snapshot, before it changes the database. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. That a file can't be written is found only afterwards.
+[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the types of the contract can be written for its snapshot, before it changes the database. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. That a ref or snapshot can't be written is found only afterwards, and so is a snapshot store that can't be read, except by `db migrate`, which reads it to plan and refuses.
 
 #### The empty contract
 
-**No command writes a ref to the empty contract.**[^POS-50036] After `db migrate --to @empty`, `db` keeps its old value and the run warns, because the next plan would start from a contract that the database no longer has. The warning names `migration ref delete db`. The run doesn't delete the file itself, because this is a change to the repository that nobody asked for. With `--advance-ref <name>`, the run is refused before it applies anything.
+**No command writes a ref to the empty contract.**[^POS-50036] After `db migrate --to @empty`, `db` keeps its old value, and the next plan would start from a contract that the database no longer has. So the run warns if there is a `db` ref, the connection comes from the config, and `--no-advance-ref` isn't given. This warning takes the place of the notice about CI. The warning names `migration ref delete db`. The run doesn't delete the file itself, because this is a change to the repository that nobody asked for. With `--advance-ref <name>`, the run is refused before it applies anything.
 
-[^POS-50036]: **POS-50036.** No command may write a ref that points to the empty contract, or delete a ref because the database was brought to the empty contract. *Applies to:* `migration ref set` and `db migrate --advance-ref <name>` refuse it. Without the flag, `db migrate` leaves `db` as it is and warns.
+[^POS-50036]: **POS-50036.** No command may write a ref that points to the empty contract, or delete a ref because the database was brought to the empty contract. *Applies to:* `migration ref set` and `db migrate --advance-ref <name>` refuse it. Without this flag, `db migrate` leaves `db` as it is. It warns if a `db` ref exists, the connection comes from `prisma.config.ts` and `--no-advance-ref` isn't given.
 
 #### A dry run
 
@@ -139,13 +148,13 @@ A dry run of `db init`, `db update` or `db migrate` reports the ref that the run
 
 ### `db sign`
 
-**`db sign` moves `db`, or the ref after `--advance-ref`, also with `--db` and in CI,** and only `--no-advance-ref` prevents it.[^POS-58525] Somebody who takes over an existing database usually names it with `--db`.
+**`db sign` moves `db`, or the ref after `--advance-ref`, also with `--db` and in CI,** and only `--no-advance-ref` prevents it. It signs the contract spaces of extensions, too, and moves the ref of this name in each one that it signed. The other three commands move only the application's.[^POS-58525] Somebody who takes over an existing database usually names it with `--db`.
 
-[^POS-58525]: **POS-58525.** `db sign` must move the `db` ref also if the database is named with `--db`, and also in CI. *Applies to:* Runs without `--advance-ref`, which names another ref, and without `--no-advance-ref`.
+[^POS-58525]: **POS-58525.** `db sign` must move the `db` ref of each contract space that it signed, also if the database is named with `--db`, and also in CI. *Applies to:* The application's contract space and those of extensions. Runs without `--advance-ref`, which names another ref, and without `--no-advance-ref`.
 
-**If `db sign` can't write the ref, it fails.**[^POS-50903] It changes no schema. The signatures and the refs, which both record what the database is already, are all that it is there for. And it can be repeated: the same command finds the signatures and writes only the refs.
+**If `db sign` can't write one of these refs, it fails.**[^POS-50903] It changes no schema. The signatures and the refs, which both record what the database is already, are all that it is there for. And it can be repeated: the same command finds the signatures and writes only the refs.
 
-[^POS-50903]: **POS-50903.** `db sign` must fail if it can't write the ref, although the database is signed. *Applies to:* Every target.
+[^POS-50903]: **POS-50903.** `db sign` must fail if it can't write a ref, although the database is signed. *Applies to:* Every target, and the ref of every contract space that it signed.
 
 ### `migration ref set`
 
@@ -166,7 +175,7 @@ A dry run of `db init`, `db update` or `db migrate` reports the ref that the run
 - **Fail if the ref can't be written.** `db sign` does this, because signing can be repeated. A migration has already happened.
 - **Move `db` for `db init` and `db update` in CI, too.** A run in CI isn't on the development database. And the three commands would have two rules for one question.
 - **Explain the notice in CI,** with a reason and next steps. Every pipeline would print it, to help the rare machine that only looks like CI.
-- **Store the snapshot in CI without a ref.** It would make `db update --rename` work later, and break no checkout. But every pipeline would then write into the repository. This is a separate decision that nobody has made.
+- **Store the snapshot in CI without a ref.** It would make `db update --rename` work later, and break no checkout. But every pipeline would then write into the repository.
 
 ## Who changes what a ref declares
 
