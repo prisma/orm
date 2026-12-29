@@ -36,6 +36,33 @@ export const RUN_MIGRATION_TS: NextAction = {
   command: 'node <migration folder>/migration.ts',
 };
 
+/** What to do about an error, as prose and as steps. */
+export interface Advice {
+  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
+}
+
+export const EXTENSION_MIGRATION_TEXT =
+  'This migration belongs to an extension, so only a new version of the extension can change its operations';
+
+/** For a migration an extension ships: the project's copy has no `migration.ts`, and `contract emit` writes a migration only where its folder is missing. */
+export const ASK_EXTENSION_AUTHOR: Advice = {
+  fix: `${EXTENSION_MIGRATION_TEXT}. Report this error to the author of the extension. When a version with a corrected migration is out, install it, delete the folder of this migration in your project, run contract emit, and run the command again.`,
+  nextActions: [
+    { kind: 'user-choice', label: 'Report this error to the author of the extension' },
+    {
+      kind: 'user-choice',
+      label:
+        'When a version of the extension with a corrected migration is out, install it, and delete the folder of this migration in your project',
+    },
+    {
+      kind: 'run-command',
+      label: 'Write the corrected migration into your project, and then run the command again',
+      command: '{bin} contract emit',
+    },
+  ],
+};
+
 export function mongoTargetError(
   code: MongoTargetErrorCode,
   message: string,

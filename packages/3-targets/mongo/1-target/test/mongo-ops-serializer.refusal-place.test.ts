@@ -68,6 +68,26 @@ describe('a refused Mongo operation names where it is', () => {
     );
   });
 
+  it('names no migration.ts for a migration that an extension ships', () => {
+    let caught: unknown;
+    try {
+      deserializeMongoOps([{ ...fill, laterField: true }], { ...location, space: 'audit' });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toMatchObject({
+      fix: expect.stringContaining('Report this error to the author of the extension'),
+      nextActions: [
+        { label: expect.stringContaining('restore it from version control') },
+        { label: expect.stringContaining('upgrade Prisma') },
+        { label: 'Report this error to the author of the extension' },
+        { label: expect.stringContaining('delete the folder of this migration') },
+        { command: '{bin} contract emit' },
+      ],
+    });
+    expect(JSON.stringify(caught)).not.toContain('migration.ts');
+  });
+
   it('counts operations from the start of the list when it is given no migrations', () => {
     expect(() => deserializeMongoOps([fill, withUnknownIndexKey(index)])).toThrow(
       expect.objectContaining({

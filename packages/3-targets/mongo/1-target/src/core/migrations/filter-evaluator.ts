@@ -15,8 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import type { NextAction } from '@internal/utils/structured-error';
-import { mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
+import { type Advice, mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -107,24 +106,31 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
-const LET_MONGODB_COMPARE =
-  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
+const NEW_HASH_ELSEWHERE =
+  'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.';
 
-const LET_MONGODB_COMPARE_ACTIONS: readonly NextAction[] = [
-  {
-    kind: 'edit-file',
-    label:
-      "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
-    reason:
-      'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.',
-  },
-  RUN_MIGRATION_TS,
-];
+function changeCheck(change: string): Advice {
+  return {
+    fix: `In migration.ts, ${change}, and run the file again. ${NEW_HASH_ELSEWHERE}`,
+    nextActions: [
+      { kind: 'edit-file', label: `In migration.ts, ${change}`, reason: NEW_HASH_ELSEWHERE },
+      RUN_MIGRATION_TS,
+    ],
+  };
+}
+
+const LET_MONGODB_COMPARE = changeCheck(
+  "put the condition in the $match of the check's query, where MongoDB evaluates it",
+);
+
+/** For a check on the list of indexes or collections, which has no query to put a condition in. */
+export const COMPARE_LISTED = changeCheck(
+  'write the condition with $exists, $eq, $ne or $in, or with $gt, $gte, $lt or $lte and a number, a string, a boolean, a date, an ObjectId, a timestamp or binary data, which a check on a list of indexes or collections can compare',
+);
 
 function unsupported(message: string, operator: string) {
   return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {
-    fix: LET_MONGODB_COMPARE,
-    nextActions: LET_MONGODB_COMPARE_ACTIONS,
+    ...LET_MONGODB_COMPARE,
     meta: { operator },
   });
 }
