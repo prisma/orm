@@ -21,6 +21,7 @@ const customCodec = mongoCodec({
   dataType: customType,
   toWire: (value: Custom) => value.wire,
   fromWire: (wire: unknown) => new Custom(wire),
+  toDataTypeValue: (value) => customType.valueFrom(String(value.wire), {}),
   fromDataTypeValue: (value) => new Custom(value.value),
 });
 
