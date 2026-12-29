@@ -19,8 +19,8 @@ const contract = defineContract({
   },
 });
 
-const open = (pool: pg.Pool, cursor: PostgresCursorOptions | undefined) =>
-  postgres({ contract, pg: pool, verifyContractSignature: false, cursor });
+const open = (pool: pg.Pool, reads: { readonly cursor?: PostgresCursorOptions }) =>
+  postgres({ contract, pg: pool, verifyContractSignature: false, ...reads });
 type Transaction = Parameters<Parameters<ReturnType<typeof open>['transaction']>[0]>[0];
 
 const failure = new Error('callback failed');
@@ -32,9 +32,9 @@ async function takeTurns(count: number): Promise<void> {
 }
 
 describe.each([
-  ['without a cursor', undefined],
-  ['with a cursor', {}],
-])('a write that is not awaited in a transaction whose callback throws, %s', (_kind, cursor) => {
+  ['without a cursor', {}],
+  ['with a cursor', { cursor: {} }],
+])('a write that is not awaited in a transaction whose callback throws, %s', (_, reads) => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let pool: pg.Pool;
   let db: ReturnType<typeof open>;
@@ -52,7 +52,7 @@ describe.each([
       }) as typeof client.query);
     });
     await pool.query('CREATE TABLE items (id INT PRIMARY KEY)');
-    db = open(pool, cursor);
+    db = open(pool, reads);
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {
