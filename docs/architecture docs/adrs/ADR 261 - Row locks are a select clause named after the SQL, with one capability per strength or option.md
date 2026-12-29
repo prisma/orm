@@ -249,7 +249,7 @@ export class LockingClause extends AstNode {
 - **`of`** holds table names or aliases exactly as they appear in `FROM`. An empty list is stored as `undefined`.
 - **`waitPolicy`** is one field rather than two booleans, so the tree cannot hold `nowait` and `skipLocked` at once. Postgres's own source code uses the same name for this choice.
 - **`SelectAst.locking` is a list**, because Postgres allows several clauses on one select, each naming different tables. `withLocking(clauses)` replaces it.
-- **`LockingClause` is a frozen node** with a static `of(strength, { of, waitPolicy })` factory, following the [frozen-class AST pattern](<../patterns/frozen-class-ast.md>).
+- **`LockingClause` is a frozen node** with a static `of(strength, { of, waitPolicy })` factory, like the tree's other nodes.
 
 `rewrite()` leaves the clause unchanged, because a clause holds names, not expressions. A rewriter that renamed a table source would therefore leave an `of` entry naming the old table. No rewriter that renames tables runs on a select that can carry a lock.
 

@@ -106,10 +106,10 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
 {
   readonly activity: ClientActivity<K>;
   readonly ctx: TContext;
-  private interceptedResult: { readonly result: ClientActivityResult<K> } | undefined;
   readonly #record: ActivityRecord<TContext>;
   readonly #children: ActivityChildren;
   readonly #slot: ActivityChildSlot | undefined;
+  #intercepted: { readonly result: ClientActivityResult<K> } | undefined;
   #ended = false;
   #everythingBeneathCommitted = true;
 
@@ -145,7 +145,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
   }
 
   get intercepted(): { readonly result: ClientActivityResult<K> } | undefined {
-    return this.interceptedResult;
+    return this.#intercepted;
   }
 
   start(): Promise<void> {
@@ -153,7 +153,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
   }
 
   intercept(result: unknown): void {
-    this.interceptedResult = {
+    this.#intercepted = {
       result: blindCast<
         ClientActivityResult<K>,
         'the framework types intercepted results unknown; the client checks what it receives'
@@ -197,7 +197,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
         );
       });
     }
-    const intercepted = this.interceptedResult;
+    const intercepted = this.#intercepted;
     if (end.result === undefined && intercepted !== undefined) {
       return this.finish({
         outcome: end.outcome,

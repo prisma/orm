@@ -87,7 +87,7 @@ CodeRabbit reviews PRs based on `main` and `v7`, but not `7.9.x`. On a `7.9.x` P
 
 ## Step 5 — Direction fit
 
-This applies to features and refactors on `main`. Fixes rarely need it.
+This applies to features and refactors on `main`, to feature requests, and to what you are about to propose yourself. Fixes rarely need it.
 
 Before answering, check these, and cite what you found:
 
@@ -95,7 +95,16 @@ Before answering, check these, and cite what you found:
 - The [`prisma-8` skill](../../skills/prisma-8/), which says what Prisma 8 does today. Most of its references (queries, migrations, contract and others) include a "What Prisma 8 doesn't do yet" section. Read each entry for what it actually says: it may name a whole feature, only part of one, or a way Prisma 8 already covers the need, and some entries also say whether the feature can be requested. For example, the contract reference says model validations stay out of the core (ADR 293), while scopes can be requested. Where an entry says nothing about requests, check the decision records before treating the feature as an open request.
 - The specs and plans under [`projects/`](../../projects/). They describe work in progress, not a roadmap.
 
-Give the PR one of the four verdicts in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md): `aligned`, `rejected`, `unclear` or `not_applicable`, with one sentence and the record it rests on. The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
+Give the PR, or the feature request, one of these four verdicts, with one sentence and the record it rests on:
+
+| Direction | When |
+| --- | --- |
+| `aligned` | It advances a value or a durable theme of the vision |
+| `rejected` | It conflicts with a value or an accepted ADR, or it belongs elsewhere: in an extension, in user code or in another repository |
+| `unclear` | The documents do not clearly speak to it, or they point in different directions |
+| `not_applicable` | A bug, or anything else where direction means nothing |
+
+The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
 
 Questions that resolve most cases:
 
