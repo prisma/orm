@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -14,19 +14,24 @@ interface Sent {
   readonly rowMode?: string;
 }
 
+const queryOfPg = vi.spyOn(pg.Client.prototype, 'query');
+
+afterAll(() => {
+  queryOfPg.mockRestore();
+});
+
 function setup() {
   const sent: Sent[] = [];
   const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
-  const client = Object.assign(new pg.Client(), {
-    release() {},
-    query: async (request: string | Sent) => {
-      if (typeof request === 'string') return { command: request, rows: [], fields: [] };
-      sent.push(request);
-      const fields = Object.keys(row).map((name) => ({ name }));
-      const rows = [request.rowMode === 'array' ? Object.values(row) : row];
-      return { command: 'SELECT', rowCount: 1, fields, rows };
-    },
-  });
+  const query = async (request: string | Sent) => {
+    if (typeof request === 'string') return { command: request, rows: [], fields: [] };
+    sent.push(request);
+    const fields = Object.keys(row).map((name) => ({ name }));
+    const rows = [request.rowMode === 'array' ? Object.values(row) : row];
+    return { command: 'SELECT', rowCount: 1, fields, rows };
+  };
+  queryOfPg.mockImplementation(query as never);
+  const client = Object.assign(new pg.Client(), { release() {} });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
   return { sent, db: postgres({ contract, pg: pool, verifyContractSignature: false }) };
 }

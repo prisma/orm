@@ -3899,7 +3899,7 @@
 ./relational-core/ast: interface SqlExplainResult<Row = Record<string, unknown>>
 ./relational-core/ast: interface SqlQueryResult
 ./relational-core/ast: interface SqlQueryResult, readonly required property columns: readonly string[]
-./relational-core/ast: interface SqlQueryResult, readonly required property rows: ReadonlyArray<readonly unknown[]>
+./relational-core/ast: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core/ast: interface SqlQueryable
 ./relational-core/ast: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
 ./relational-core/ast: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
@@ -4913,7 +4913,7 @@
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
 ./relational-core: interface SqlQueryResult
 ./relational-core: interface SqlQueryResult, readonly required property columns: readonly string[]
-./relational-core: interface SqlQueryResult, readonly required property rows: ReadonlyArray<readonly unknown[]>
+./relational-core: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core: interface SqlQueryable
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
 ./relational-core: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
