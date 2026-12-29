@@ -9,7 +9,7 @@ We want a first-class way to add target-specific features like PostGIS, pgvector
 - Core cannot and should not embed every target feature
 - Ad-hoc metadata leads to non-determinism and hash churn if not canonicalized
 - Lanes and runtimes need a stable way to discover what features are present and how to handle them
-- CI and hosted preflight must not execute arbitrary code or resolve package dependencies
+- CI and hosted services must not execute arbitrary code or resolve package dependencies
 
 ## Decision
 
@@ -119,15 +119,15 @@ export interface CodecsSPI {
 - Runtime inspects `contract.extensions` and ensures matching packs are present for namespaces that require runtime participation (e.g., codecs)
 - If a required pack is missing or incompatible, runtime fails early with a stable error code
 
-### CI/Preflight
+### CI and hosted services
 
 - Tools operate on `contract.json` only, not packs
-- Hosted services do not load user packs for preflight of queries or schema verification
-- If migration node tasks depend on pack code, that is handled via separate migration bundles per ADR 051
+- Hosted services do not load user packs to check queries or verify schemas
+- If migration node tasks depend on pack code, that is handled via separate migration bundles ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
 
 ## Error handling
 
-Error codes this record proposed, to be mapped via ADR 027 and ADR 068; none exists in the code, and a new one would be a dotted code under ADR 239:
+Error codes, which become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_PACK_NAMESPACE_UNKNOWN**: contract references an extension namespace for which no pack is installed in authoring context
 - **E_PACK_INCOMPATIBLE_PROFILE**: pack does not support the active adapter profile
@@ -200,5 +200,4 @@ The Conformance Kit (ADR 026) will include pack tests:
 - ADR 105 Contract extension encoding
 - ADR 106 Canonicalization for extensions
 - ADR 026 Conformance Kit & Certification Levels
-- ADR 027 Error envelope & stable codes
-- ADR 068 Error mapping to RuntimeError
+- ADR 239 Errors are structural envelopes with dotted namespace codes

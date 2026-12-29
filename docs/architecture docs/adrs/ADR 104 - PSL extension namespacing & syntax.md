@@ -8,7 +8,7 @@ Historical note: the current SQL PSL provider exposes extension-owned storage ty
 
 We need a stable way for database and domain feature packs to extend PSL while keeping the emitted data contract deterministic and code-free. Examples include vector types and operators (pgvector), geospatial types and functions (PostGIS), and custom index strategies.
 
-Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted preflight, without executing arbitrary code during contract emission.
+Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted services, without executing arbitrary code during contract emission.
 
 ## Problem
 
@@ -158,7 +158,7 @@ Extension attributes attach **extra meaning** to a field (for example, “this `
 - `EMIT_EXT_VERSION_MISSING`
 - `EMIT_EXT_CANONICALIZATION_FAILURE`
 
-Errors map to `RuntimeError` codes per ADR 027 and ADR 068.
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ### TS-first parity
 
