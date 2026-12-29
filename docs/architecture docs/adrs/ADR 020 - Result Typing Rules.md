@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Result Typing and Projection Inference Rules"
+description: "The type of a query's rows follows from what it selects, how it joins, and its aggregates. A left join makes the joined columns nullable. `count` and `sum` over integers give a `number` and throw if it can't be exact, while `countBigInt` and `sumBigInt` are always exact. Databases and extensions can add aggregates. Parts on nested results name query functions that no longer exist."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 020 — Result Typing and Projection Inference Rules
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 
