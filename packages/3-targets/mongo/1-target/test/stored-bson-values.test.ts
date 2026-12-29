@@ -286,7 +286,7 @@ describe('the documents an operation factory is given', () => {
       expect.objectContaining({
         message:
           'At validator.$jsonSchema.properties, setValidation of collection events holds a field with the name "$date", which Prisma cannot store.',
-        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again.',
+        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again. If a database has applied this migration, correct it only where a new migration cannot help: that changes its hash, and `migration status` no longer shows it as applied there.',
         nextActions: [
           {
             kind: 'edit-file',
@@ -301,6 +301,7 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'edit-file',
             label: 'Or, if you wrote the validator in migration.ts, change the name there',
+            reason: expect.stringContaining('no longer shows it as applied there'),
           },
           {
             kind: 'run-command',
@@ -554,7 +555,9 @@ describe('encodeBsonValues', () => {
     expect(() => dataTransform('t', { run })).toThrow(
       expect.objectContaining({
         message: expect.stringMatching(/^At run\[0\]\.command\.filter\.value, /),
-        fix: expect.stringContaining('rawUpdateMany(…) or rawAggregate(…)'),
+        fix: expect.stringMatching(
+          /rawUpdateMany\(…\) or rawAggregate\(…\), or delete with deleteDocuments\(/,
+        ),
       }),
     );
   });

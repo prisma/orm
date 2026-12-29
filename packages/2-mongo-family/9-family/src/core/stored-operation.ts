@@ -184,7 +184,7 @@ function refuseValuesElsewhere(operation: unknown, owner: string): void {
     ...(/^(?:precheck|run|postcheck)\b.*\.command\./.test(lost)
       ? {
           found: 'a BSON value where a query of the typed query builder does not store one',
-          fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), which take a BSON value anywhere',
+          fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), or delete with deleteDocuments({ collection, filter }), which take a BSON value anywhere',
         }
       : {
           found:
@@ -232,7 +232,7 @@ function changeMigrationTs(change: string): Advice {
 }
 
 const RENAME_FIELD: Advice = {
-  fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again.',
+  fix: `In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again. ${IF_APPLIED}`,
   nextActions: [
     {
       kind: 'edit-file',
@@ -247,6 +247,7 @@ const RENAME_FIELD: Advice = {
     {
       kind: 'edit-file',
       label: 'Or, if you wrote the validator in migration.ts, change the name there',
+      reason: IF_APPLIED,
     },
     RUN_MIGRATION_TS,
   ],
