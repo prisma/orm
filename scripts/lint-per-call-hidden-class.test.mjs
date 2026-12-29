@@ -114,10 +114,25 @@ export const store = (value: number) => ({ get: () => value });
   it('accepts a function named get inside the value of a data property', () => {
     const source = `export function make(value: number) {
   const one = Object.defineProperty({}, 'x', { value: { get: () => value } });
-  return Object.defineProperties(one, { y: { value: { get: () => value } } });
+  const two = Object.defineProperties(one, { y: { value: { get: () => value } } });
+  return Object.create(two, { value: { value: { get: () => value } } });
 }
 `;
     assert.deepEqual(reportedLines(source), []);
+  });
+
+  it('reports a getter for a property that is itself named value', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperties({}, { value: { get: () => value } });
+  const two = Object.create(one, { value: { get: () => value } });
+  return Object.defineProperties(two, {
+    x: {
+      get: () => ({ value: { size: value } }),
+    },
+  });
+}
+`;
+    assert.deepEqual(reportedLines(source), [2, 3, 6]);
   });
 
   it('reports a descriptor whose call is itself the value of a property', () => {

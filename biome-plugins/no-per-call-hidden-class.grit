@@ -33,8 +33,16 @@ or {
     JsPropertyObjectMember(name=$name, value=or { JsArrowFunctionExpression(), JsFunctionExpression() })
   } as $member where {
     $name <: r"get|set",
-    $member <: within JsCallExpression(callee=r"Object\.(?:definePropert(?:y|ies)|create)|Reflect\.defineProperty"),
-    not $member <: within JsPropertyObjectMember(name=r"value") until JsCallExpression(),
+    or {
+      and {
+        $member <: within JsCallExpression(callee=r"(?:Object|Reflect)\.defineProperty"),
+        not $member <: within JsPropertyObjectMember(name=r"value") until JsCallExpression()
+      },
+      and {
+        $member <: within JsCallExpression(callee=r"Object\.(?:defineProperties|create)"),
+        not $member <: within JsPropertyObjectMember(value=JsObjectExpression(members=some JsPropertyObjectMember(name=r"value", value=contains $member))) until JsCallExpression()
+      }
+    },
     $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
     $message = "no-per-call-hidden-class: If this object is created for each query, its getter or setter keeps the memory of the finished query in use for much longer; see docs/reference/freeing-query-memory.md. Use a plain property, a getter or setter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL packages. If the object is created only once, say so above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   },
