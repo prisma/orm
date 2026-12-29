@@ -8,7 +8,7 @@ import {
   postgres18,
   postgresDriver,
 } from '../src/exports/contract-builder';
-import postgres from '../src/exports/runtime';
+import postgres, { type PostgresCursorOptions } from '../src/exports/runtime';
 
 const contract = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
@@ -19,7 +19,8 @@ const contract = defineContract({
   },
 });
 
-const open = (pool: pg.Pool) => postgres({ contract, pg: pool, verifyContractSignature: false });
+const open = (pool: pg.Pool, cursor: PostgresCursorOptions | undefined) =>
+  postgres({ contract, pg: pool, verifyContractSignature: false, cursor });
 type Transaction = Parameters<Parameters<ReturnType<typeof open>['transaction']>[0]>[0];
 
 const failure = new Error('callback failed');
@@ -30,7 +31,10 @@ async function takeTurns(count: number): Promise<void> {
   for (let turn = 0; turn < count; turn++) await undefined;
 }
 
-describe('a write that is not awaited in a transaction whose callback throws', () => {
+describe.each([
+  ['without a cursor', undefined],
+  ['with a cursor', {}],
+])('a write that is not awaited in a transaction whose callback throws, %s', (_kind, cursor) => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let pool: pg.Pool;
   let db: ReturnType<typeof open>;
@@ -48,7 +52,7 @@ describe('a write that is not awaited in a transaction whose callback throws', (
       }) as typeof client.query);
     });
     await pool.query('CREATE TABLE items (id INT PRIMARY KEY)');
-    db = open(pool);
+    db = open(pool, cursor);
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {

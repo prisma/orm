@@ -22,6 +22,7 @@ const nested = /SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, commit$/;
 async function openSavepointFrom(
   hook: (openSavepoint: () => Promise<void>) => Omit<SqlMiddleware, 'name' | 'familyId'>,
   send: (setup: ReturnType<typeof createSetup>, tx: RuntimeTransaction) => Promise<unknown>,
+  answersWithWholeResults = false,
 ) {
   let current: RuntimeTransaction | undefined;
   const openSavepoint = async () => {
@@ -31,6 +32,7 @@ async function openSavepointFrom(
   };
   const setup = createSetup({
     middleware: [{ name: 'opens-savepoint', familyId: 'sql', ...hook(openSavepoint) }],
+    failures: { answersWithWholeResults },
   });
   const connection = await setup.runtime.connection();
   const transaction = await connection.transaction({ timeout: 500 });
@@ -104,11 +106,20 @@ describe('a savepoint opened from a hook that runs after the statement was answe
     expect(sent).toMatch(nested);
   });
 
-  it('does not wait for a query in onRow', async () => {
+  it.each([
+    ['row by row', false],
+    ['with all rows at once', true],
+  ])('does not wait for a query in onRow that the driver answers %s', async (_, whole) => {
+    let readAll = 0;
     const sent = await openSavepointFrom(
       (openSavepoint) => ({ onRow: openSavepoint }),
-      (_, tx) => tx.query(rawPlan('insert outer')).toArray(),
+      async ({ driver }, tx) => {
+        await tx.query(rawPlan('insert outer')).toArray();
+        readAll = driver.queryAll === undefined ? 0 : vi.mocked(driver.queryAll).mock.calls.length;
+      },
+      whole,
     );
+    expect(readAll).toBe(whole ? 1 : 0);
     expect(sent).toMatch(nested);
   });
 });
