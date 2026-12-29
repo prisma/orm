@@ -36,5 +36,6 @@ type Shape {
   1v   String  @default("x")
   2nd  String  @map("second")
   3rd  String  @map(name: "_third")
+  4th  String  // was @map("fourth")
   NaN  Int?
 }

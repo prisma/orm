@@ -81,6 +81,9 @@ function memberLines(body: string): readonly { readonly line: string; readonly o
 /** Reads what Prisma 6.19.3 accepts and the parser does not where that is possible, and reports each name where it is not, with an edit that Prisma 6.19.3 accepts. */
 export function readableSchema(source: string): ReadableSchema {
   const masked = source.replace(COMMENT_OR_STRING, blank);
+  const uncommented = source.replace(COMMENT_OR_STRING, (text) =>
+    text.startsWith('"') ? text : blank(text),
+  );
   const code = masked.replace(/\p{Zs}/gu, ' ');
   const characters = source.split('');
   for (const { index, 0: space } of masked.matchAll(/\p{Zs}/gu)) {
@@ -98,6 +101,8 @@ export function readableSchema(source: string): ReadableSchema {
     const start = block.index + lead.length;
     const bodyStart = start + name.length + open.length;
     if (keyword !== 'model' && keyword !== 'type' && keyword !== 'enum') {
+      const isClosed = !body.includes('{');
+      if (!isClosed) continue;
       const isNameRead = !RESERVED_BLOCK_NAMES.includes(name);
       if (isNameRead) blankOut(bodyStart, bodyStart + body.length);
       else blankOut(block.index, block.index + text.length);
@@ -116,7 +121,7 @@ export function readableSchema(source: string): ReadableSchema {
       const isDigitFirst = keyword === 'type' && /^[0-9]/.test(member);
       if (!isDigitFirst && !NUMBER_WORDS.includes(member)) continue;
       const lineStart = bodyStart + offset;
-      const written = source.slice(lineStart, lineStart + line.length);
+      const written = uncommented.slice(lineStart, lineStart + line.length);
       unreadable.push({
         code:
           keyword === 'enum' ? 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' : 'PSL_INVALID_MODEL_MEMBER',

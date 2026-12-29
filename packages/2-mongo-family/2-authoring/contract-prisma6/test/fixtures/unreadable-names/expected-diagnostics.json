@@ -51,6 +51,12 @@
     "code": "PSL_INVALID_MODEL_MEMBER",
     "file": "schema.prisma",
     "line": 39,
+    "message": "Field \"Shape.4th\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
+  },
+  {
+    "code": "PSL_INVALID_MODEL_MEMBER",
+    "file": "schema.prisma",
+    "line": 40,
     "message": "Field \"Shape.NaN\": Prisma 6 accepts this name, and Prisma 8 does not. Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change."
   }
 ]

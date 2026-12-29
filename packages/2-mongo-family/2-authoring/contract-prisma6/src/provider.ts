@@ -147,15 +147,12 @@ export function prisma6Contract(
           documents.push({ document, sources, sourceFile, sourceId: file.sourceId });
         }
 
-        if (unreadableNames.length > 0) {
-          return notOk({ summary: INTERPRETATION_FAILED, diagnostics: unreadableNames });
-        }
-
         let contract: Contract;
         try {
           const interpreted = interpretPrisma6Documents({
             documents,
             seedDiagnostics,
+            unreadableNames,
             binding: options.binding,
             generatorFunctions: context.generatorFunctions,
             authoringContributions: context.authoringContributions,

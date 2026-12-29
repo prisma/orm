@@ -1,0 +1,14 @@
+[
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 9,
+    "message": "Invalid block entry"
+  },
+  {
+    "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "Invalid block entry"
+  }
+]

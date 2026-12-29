@@ -110,6 +110,8 @@ export interface Prisma6Document {
 export interface InterpretPrisma6DocumentsInput {
   readonly documents: readonly Prisma6Document[];
   readonly seedDiagnostics: readonly ContractSourceDiagnostic[];
+  /** The names the parser does not read. A schema with one is refused for them alone, once its provider is known to be right. */
+  readonly unreadableNames: readonly ContractSourceDiagnostic[];
   readonly binding: Prisma6TargetBinding;
   readonly generatorFunctions: GeneratorFunctionRegistry;
   readonly authoringContributions: AssembledAuthoringContributions;
@@ -362,6 +364,10 @@ export function interpretPrisma6Documents(
       summary: INTERPRETATION_FAILED,
       diagnostics: inSourceOrder([...input.seedDiagnostics, providerMismatch], input.documents),
     });
+  }
+
+  if (input.unreadableNames.length > 0) {
+    return notOk({ summary: INTERPRETATION_FAILED, diagnostics: input.unreadableNames });
   }
 
   const enums = new Map<string, EnumTypeHandle>();
