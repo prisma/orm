@@ -1788,7 +1788,7 @@ type Writable<T> = { -readonly [Member in keyof T]: T[Member] };
 
 type SqlRecord = Record<string, unknown>;
 
-/** What a driver answers a query with: records from `query()`, or lists of values from `queryAll()`. */
+/** What a driver answers a query with: records from `query()`, or lists of values or records from `queryAll()`. */
 type DriverAnswer = AsyncIterable<SqlRecord> | ReadonlyArray<SqlRecord | readonly unknown[]>;
 
 function isValues(row: SqlRecord | readonly unknown[]): row is readonly unknown[] {
@@ -1854,11 +1854,11 @@ interface ConnectionState {
 }
 
 /**
- * Adds a client's members to the context `withTransaction` passes. The context's own members are copied as they are defined, hidden from a spread, so an accessor such as `invalidated` keeps reading the transaction's state. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because V8 would then keep the whole transaction; see "What a call may leave behind" in the runtime subsystem doc.
+ * Adds a client's members to the context `withTransaction` passes. The context's own members, except those that `members` replaces, are copied as they are defined, so an accessor such as `invalidated` keeps reading the transaction's state, and they are hidden from a spread. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because the memory of the finished transaction would then stay in use for much longer; see `docs/reference/freeing-query-memory.md`.
  */
 export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,
-  members: TMembers,
+  members: TMembers & { readonly invalidated?: never },
 ): TransactionContext & TMembers {
   const tx = Object.assign(
     castAs<TransactionContext>(Object.create(Object.getPrototypeOf(txCtx))),
@@ -1968,7 +1968,7 @@ function guardedTransactionContext(
   function guardedQueryable(
     target: RuntimeScope,
   ): RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
-    return {
+    const members: RuntimeScope = {
       query<Row>(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
@@ -1982,22 +1982,29 @@ function guardedTransactionContext(
         if (isClosed()) throw transactionClosedError();
         return target.execute(plan, options);
       },
-      [preparedStatementQuery]<Params, Row>(
-        ps: PreparedStatement<Params, Row>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): AsyncIterableResult<Row> {
-        return rowsOnFirstRead(() => runPreparedQuery(target, ps, params, options), refusal);
-      },
-      async [preparedStatementExecute]<Params>(
-        ps: PreparedExecution<Params>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): Promise<SqlStatementStats> {
-        if (isClosed()) throw transactionClosedError();
-        return runPreparedExecute(target, ps, params, options);
-      },
     };
+    const queryPrepared = <Params, Row>(
+      ps: PreparedStatement<Params, Row>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): AsyncIterableResult<Row> =>
+      rowsOnFirstRead(() => runPreparedQuery(target, ps, params, options), refusal);
+    const executePrepared = async <Params>(
+      ps: PreparedExecution<Params>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): Promise<SqlStatementStats> => {
+      if (isClosed()) throw transactionClosedError();
+      return runPreparedExecute(target, ps, params, options);
+    };
+    // Assigned and not written in the literal, as in `activityHandle`.
+    const guarded = blindCast<
+      Writable<RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
+      'the members it lacks are assigned next'
+    >(members);
+    guarded[preparedStatementQuery] = queryPrepared;
+    guarded[preparedStatementExecute] = executePrepared;
+    return guarded;
   }
 
   function guardedSource(target: RuntimeScope): ActivitySource {
@@ -2022,11 +2029,11 @@ function guardedTransactionContext(
     PreparedStatementExecuteTarget {
     const source = guardedSource(handle);
     const queryable = guardedQueryable(handle);
-    return {
-      ...source,
-      ...queryable,
-      ...(hasOwnQuery(handle) ? { [ownQuery]: queryable.query } : {}),
-      [activitySource]: source,
+    const members: Omit<ActivityHandle<K>, typeof activitySource> = {
+      startActivity: source.startActivity,
+      planContentHash: source.planContentHash,
+      query: queryable.query,
+      execute: queryable.execute,
       activity: handle.activity,
       intercepted: handle.intercepted,
       inTransaction: () => handle.inTransaction(),
@@ -2036,6 +2043,20 @@ function guardedTransactionContext(
       },
       end: (end) => handle.end(end),
     };
+    const guarded = blindCast<
+      Writable<
+        ActivityHandle<K> &
+          Partial<OwnQueryTarget> &
+          PreparedStatementQueryTarget &
+          PreparedStatementExecuteTarget
+      >,
+      'the members it lacks are assigned next'
+    >(members);
+    guarded[activitySource] = source;
+    if (hasOwnQuery(handle)) guarded[ownQuery] = queryable.query;
+    guarded[preparedStatementQuery] = queryable[preparedStatementQuery];
+    guarded[preparedStatementExecute] = queryable[preparedStatementExecute];
+    return guarded;
   }
 
   return withInvalidated(

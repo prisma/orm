@@ -1,4 +1,4 @@
-import { StatementRows } from '@internal/framework-components/runtime';
+import { mapRows, rowsOnFirstRead, StatementRows } from '@internal/framework-components/runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   answers,
@@ -102,6 +102,31 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
         expect(setup.trace).toEqual(
           trace('sent', 'driver 1', 'onRow 1', 'decode 1', 'closed', 'ended failed 1 driver'),
         );
+      });
+
+      it('tell a layer that holds something for them when a mapping function throws and closing fails too', async () => {
+        const closeError = new Error('close failed');
+        const setup = setupWith({ closeError });
+        const ends: unknown[] = [];
+
+        await way(setup, async (query) => {
+          const held = rowsOnFirstRead(() => query(), {
+            open: async () => undefined,
+            close: async (_nothing, end) => {
+              ends.push(end);
+            },
+          });
+          const mapped = mapRows(held, () => {
+            throw new Error('mapping failed');
+          });
+          await expect(read(mapped)).rejects.toThrow('mapping failed');
+        });
+
+        expect(ends).toEqual([
+          answer === 'one by one'
+            ? { outcome: 'failed', error: closeError }
+            : { outcome: 'stopped' },
+        ]);
       });
 
       it('do not count row 2 when its onRow throws, and report that error when closing fails too', async () => {

@@ -120,7 +120,7 @@ Extension packs require multiple entries in `architecture.config.json` to map ea
 ## Integration Points
 - **Authoring/Targets**: packs contribute ops/types manifests via control plane entrypoint
 - **Lanes/Runtime**: packs expose codecs and are auto-registered via runtime entrypoint
-- **Tooling (Migration Plane)**: optional planner/preflight hooks via control plane
+- **Tooling (Migration Plane)**: optional planner hooks via control plane
 
 ## Guardrails
 - Packs import only via documented SPI of framework/sql packages

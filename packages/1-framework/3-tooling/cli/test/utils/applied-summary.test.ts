@@ -10,7 +10,7 @@ describe('appliedSummary', () => {
 
   it('says why it ran fewer operations than the migrations hold', () => {
     expect(appliedSummary({ migrations: 1, planned: 24, executed: 16, spaces: 1 })).toBe(
-      'Applied 1 migration(s) (16 of 24 operation(s); the other 8 had nothing to do, since their postchecks already held) across 1 contract space(s)',
+      'Applied 1 migration(s) (16 of 24 operation(s); the other 8 had nothing left to do) across 1 contract space(s)',
     );
   });
 });

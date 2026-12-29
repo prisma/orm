@@ -3,7 +3,7 @@
 
 ## Context
 
-We added a "squash advisor" concept to nudge teams toward keeping a small active migration graph. The same pattern appears in other areas like graph hygiene, preflight effectiveness, and drift hygiene. Rather than hard-coding warnings in individual commands, we want a thin, reusable Advisors framework that evaluates project state and emits actionable, low-noise suggestions
+We added a "squash advisor" concept to nudge teams toward keeping a small active migration graph. The same pattern appears in other areas like graph hygiene and drift hygiene. Rather than hard-coding warnings in individual commands, we want a thin, reusable Advisors framework that evaluates project state and emits actionable, low-noise suggestions
 
 ## Problem
 
@@ -57,7 +57,6 @@ interface AdvisorContext {
   contract?: object                         // optional JSON contract
   graph?: MigrationGraphSummary             // reconstructed or from index
   ledger?: MigrationLedgerSummary
-  preflight?: PreflightSummary              // cached rollup, not raw artifacts
   config: AdvisorsConfig
   clock: () => Date
 }
@@ -89,7 +88,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 - `migrate graph status`
 - `migrate plan` and `migrate apply --dry-run`
-- Preflight in CI and PPg
+- CI and PPg
 
 ## Surfacing and UX
 
@@ -99,7 +98,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 ## Scope and performance guardrails
 
-- Advisors must run in O(V+E) over the active migration graph and use summaries for preflight
+- Advisors must run in O(V+E) over the active migration graph
 - No heavy SQL parsing, DB sampling, or network calls beyond local context
 - Advisors produce small JSON payloads and avoid logging raw params or PII
 
@@ -144,7 +143,6 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 ## References
 
 - ADR 047 — Diagnostics artifacts & formats
-- ADR 051 — PPg preflight-as-a-service contract
 - ADR 028 — Migration structure & operations
 - ADR 039 — Migration graph path resolution & integrity
 
