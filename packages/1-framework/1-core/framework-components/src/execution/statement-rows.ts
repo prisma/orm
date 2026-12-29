@@ -87,6 +87,7 @@ export class StatementRows<
       throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
     }
     this.#readWhole = true;
+    this.#queue.hold();
     const steps = await this.#open();
     const read: Out[] = [];
     let failedAs: 'failed' | 'stopped' = 'failed';
@@ -164,7 +165,12 @@ export class StatementRows<
     } catch (error) {
       this.#state = 'finished';
       this.#body = undefined;
-      body.closed?.();
+      try {
+        body.closed?.();
+      } catch {
+        // The caller gets the first error.
+      }
+      if (this.#readWhole) this.#queue.release();
       throw error;
     }
     this.#run = run;
@@ -229,6 +235,7 @@ export class StatementRows<
     } catch (error) {
       failure ??= thrown ?? { error };
     }
+    if (this.#readWhole) this.#queue.release();
     if (failure !== undefined) throw failure.error;
   }
 }
