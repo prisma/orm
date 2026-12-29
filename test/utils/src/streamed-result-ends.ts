@@ -155,7 +155,7 @@ export async function faultsOfResultEnd(
   };
   // Before the reader reads on: nobody else may have to wait for it.
   const next = await inTime(finish().catch(codeOf), 'waits forever');
-  const rest = await inTime(underWay ?? failedAtOnce ?? readOn(), {
+  const rest = await inTime(Promise.resolve(underWay ?? failedAtOnce ?? readOn()), {
     end: 'waits forever',
     rows: read,
   });
