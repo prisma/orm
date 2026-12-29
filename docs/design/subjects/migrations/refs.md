@@ -212,7 +212,7 @@ dataProtection.dataLoss:  data-loss-with-consent (default)  →  data-loss-forbi
 
 [^POS-94753]: **POS-94753.** `migration ref invariant add` must refuse an id that no migration on disk provides, and leave the file as it is. *Applies to:* Every ref of the application. A migration provides an id once its `migration.ts` has been run.
 
-**A command that moves a ref adds no invariants to it.**[^POS-84377] They say what the team requires. Which data invariants the database has is in its signature.
+**Except for a promotion, a command that moves a ref adds no invariants to it.**[^POS-84377] They say what the team requires. Which data invariants the database has is in its signature.
 
 [^POS-84377]: **POS-84377.** A command that moves a ref to the contract that a database has reached must not add invariants to the ref. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`, also with `--advance-ref`.
 

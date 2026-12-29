@@ -88,9 +88,9 @@ In the database and in a ref file, a level has a prefix, such as `data-loss-forb
 
 ### `db sign --force`
 
-A project changes the list of capabilities that its contract requires. This needs no migration, but the signature of each database has a hash of the list, so each has to be signed again.[^POS-34207] `db migrate` signs a database only if it applies a migration. If none is pending, `db sign` has to do it, and a database that allows only migrations refuses that.
+A project changes the list of capabilities that its contract requires. This needs no migration, but the signature of each SQL database has a hash of the list, so each has to be signed again. (A MongoDB contract lists no capabilities.)[^POS-34207] `db migrate` signs a database only if it applies a migration. If none is pending, `db sign` has to do it, and a database that allows only migrations refuses that.
 
-[^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every target. `db migrate` signs a database only if it applies a migration. Otherwise `db sign` does it, or `db update` where the change policy permits `reconcile`.
+[^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every SQL database. `db migrate` signs a database only if it applies a migration. Otherwise `db sign` does it, or `db update` where the change policy permits `reconcile`.
 
 **For this, `db sign --force` signs such a database, as the one exception to the change policy.** It still checks that the database matches the contract, and changes neither the schema nor the policies.[^POS-74780] The other use is an upgrade of Prisma ORM after which databases have to be signed again, for example because it changes how hashes are computed ([ADR 332](../../../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
 
