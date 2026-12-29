@@ -1652,6 +1652,13 @@ export function isSharedColumns(columns: ReadonlyArray<ProjectionItem>): boolean
   return madeFromColumns.has(columns);
 }
 
+/** The items that may hold a parameter: none of a list of plain columns. */
+function paramsPossibleIn(
+  columns: ReadonlyArray<ProjectionItem> | undefined,
+): ReadonlyArray<ProjectionItem> {
+  return columns === undefined || isSharedColumns(columns) ? [] : columns;
+}
+
 /** `make(columns)` for a list that queries share, called once for each list and `make`. `undefined` for any other list. `make` may depend on nothing but the list. */
 export function onceFromColumns<T>(
   columns: ReadonlyArray<ProjectionItem>,
@@ -2000,7 +2007,7 @@ export class SelectAst extends QueryAst {
       }
     }
 
-    for (const projection of isSharedColumns(this.projection) ? [] : this.projection) {
+    for (const projection of paramsPossibleIn(this.projection)) {
       if (!(projection.expr.kind === 'literal')) {
         pushRefs(projection.expr.collectParamRefs());
       }
@@ -2191,7 +2198,7 @@ export class InsertAst extends QueryAst {
         refs.push(...value.collectParamRefs());
       }
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }
@@ -2258,7 +2265,7 @@ export class UpdateAst extends QueryAst {
     if (this.where) {
       refs.push(...this.where.collectParamRefs());
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }
@@ -2314,7 +2321,7 @@ export class DeleteAst extends QueryAst {
     if (this.where) {
       refs.push(...this.where.collectParamRefs());
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }

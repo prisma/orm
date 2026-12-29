@@ -1,11 +1,16 @@
 import type { AnyQueryAst } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { createCollectionFor } from './collection-fixtures';
+import { createCollectionFor, withReturningCapability } from './collection-fixtures';
 import { isSelectAst } from './helpers';
 
 function columnsOf(ast: AnyQueryAst | undefined) {
   if (ast === undefined || !isSelectAst(ast)) throw new Error('Expected a select');
   return ast.projection;
+}
+
+function returnedBy(ast: AnyQueryAst | undefined) {
+  if (ast === undefined || !('returning' in ast)) throw new Error('Expected a write');
+  return ast.returning;
 }
 
 describe('the columns of a read', () => {
@@ -38,5 +43,27 @@ describe('the columns of a read', () => {
 
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
+  });
+});
+
+describe('the columns a write returns', () => {
+  it('are one list for every write that returns all columns of a model', async () => {
+    const { collection, runtime } = createCollectionFor('User', withReturningCapability());
+    const stored = { id: 1, name: 'Alice', email: 'a@example.com' };
+    runtime.setNextResults([[stored], [stored], [stored]]);
+    await collection.create({ id: 1, name: 'Alice', email: 'a@example.com' });
+    await collection.create({ id: 2, name: 'Bob', email: 'b@example.com' });
+    await collection.where({ id: 1 }).updateFirst({ name: 'Carol' });
+    const [first, ...others] = runtime.executions.map(({ plan }) => returnedBy(plan.ast));
+
+    expect(first?.map(({ alias }) => alias)).toEqual([
+      'address',
+      'email',
+      'id',
+      'invited_by_id',
+      'name',
+    ]);
+    expect(others).toHaveLength(2);
+    for (const other of others) expect(other).toBe(first);
   });
 });

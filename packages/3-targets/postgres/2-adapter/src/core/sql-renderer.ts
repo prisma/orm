@@ -391,14 +391,26 @@ function renderReturning(
   contract: PostgresContract,
   pim: ParamIndexMap,
 ): string {
+  return onceFromColumns(items, renderReturnedColumns) ?? renderReturnedItems(items, contract, pim);
+}
+
+function renderReturnedColumns(columns: ReadonlyArray<ColumnItem>): string {
+  return columns.map(({ expr, alias }) => renderReturnedColumn(expr, alias)).join(', ');
+}
+
+function renderReturnedColumn(column: ColumnRef, alias: string): string {
+  const rendered = renderColumn(column);
+  return column.column === alias ? rendered : `${rendered} AS ${quoteIdentifier(alias)}`;
+}
+
+function renderReturnedItems(
+  items: ReadonlyArray<ProjectionItem>,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
   return items
     .map((item) => {
-      if (item.expr.kind === 'column-ref') {
-        const rendered = renderColumn(item.expr);
-        return item.expr.column === item.alias
-          ? rendered
-          : `${rendered} AS ${quoteIdentifier(item.alias)}`;
-      }
+      if (item.expr.kind === 'column-ref') return renderReturnedColumn(item.expr, item.alias);
       if (item.expr.kind === 'literal') {
         return `${renderLiteral(item.expr)} AS ${quoteIdentifier(item.alias)}`;
       }
