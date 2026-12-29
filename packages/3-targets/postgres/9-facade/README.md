@@ -312,7 +312,7 @@ const tx = await connection.transaction();
 const rows = tx.query(plan)[Symbol.asyncIterator]();
 await rows.next(); // the database answers: without `cursor`, all rows are here now
 await tx.commit();
-await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSACTION_CLOSED once the rows that had arrived are read
+await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSACTION_CLOSED once the rows that had arrived are read, if more were still at the server
 ```
 
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.

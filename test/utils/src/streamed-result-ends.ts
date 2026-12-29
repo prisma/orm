@@ -112,13 +112,16 @@ export async function faultsOfResultEnd(
   let failedAtOnce: Outcome | undefined;
   if (reader === 'the first read just called') underWay = readOn();
   else if (reader === 'a loop that goes on reading') {
-    const first = await readOn(1);
+    const first = await inTime(readOn(1), { end: 'waits forever', rows: 0 });
     if (first.end === 'more') underWay = readOn();
     else failedAtOnce = first;
     await new Promise((resolve) => setImmediate(resolve));
   } else {
     const returned = statement.failsLateWith === undefined ? statement.rows : statement.rows - 1;
-    const first = await readOn(reader === 'one row read' ? 1 : returned);
+    const first = await inTime(readOn(reader === 'one row read' ? 1 : returned), {
+      end: 'waits forever',
+      rows: 0,
+    });
     if (first.end !== 'more') failedAtOnce = first;
     // Time for a small result to arrive whole.
     await new Promise((resolve) => setTimeout(resolve, 25));

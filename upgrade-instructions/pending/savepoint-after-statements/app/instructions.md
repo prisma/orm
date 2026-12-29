@@ -96,7 +96,7 @@ SQLite, MySQL and MariaDB keep the transaction after such an error, so nothing c
 
 ## `connection-released-before-its-transaction-ended`
 
-In each file matched by `detection`, look for a connection from `connection()` on which the code calls `transaction()`. On every path to `release()`, also when a statement fails, await `transaction()` first, and then `commit()` or `rollback()`:
+In each file matched by `detection`, look for a connection from `connection()` on which the code calls `transaction()`. On every path to `release()`, also when a statement fails, await `transaction()` first, and then `commit()` or `rollback()`. When one of these three fails itself, nobody knows whether the transaction is still open, so call `destroy()` and not `release()`:
 
 ```ts
 // before
@@ -110,18 +110,20 @@ try {
 }
 // after
 const connection = await db.runtime().connection();
+const closeAndThrow = async (error: unknown): Promise<never> => {
+  await connection.destroy(error);
+  throw error;
+};
+const tx = await connection.transaction().catch(closeAndThrow);
 try {
-  const tx = await connection.transaction();
-  try {
-    await tx.execute(plan);
-  } catch (error) {
-    await tx.rollback();
-    throw error;
-  }
-  await tx.commit();
-} finally {
+  await tx.execute(plan);
+} catch (error) {
+  await tx.rollback().catch(closeAndThrow);
   await connection.release();
+  throw error;
 }
+await tx.commit().catch(closeAndThrow);
+await connection.release();
 ```
 
 If the code needs the connection only for the transaction, `db.transaction()` does all of this. A client that was closed this way can't be used again: create a new one, with a new `pg.Client` if you passed one.

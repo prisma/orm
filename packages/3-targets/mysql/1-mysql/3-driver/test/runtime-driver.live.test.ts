@@ -1834,8 +1834,12 @@ function describeRuntimeDriver(server: DriverServer): void {
                 await driver.execute({ sql: 'CREATE TABLE u (n INT PRIMARY KEY)' });
                 const connection = await driver.acquireConnection();
                 const rows = connection.query({ sql })[Symbol.asyncIterator]();
-                await rows.next();
-                await fn({ driver, rows, release: () => connection.release() });
+                try {
+                  await rows.next();
+                  await fn({ driver, rows, release: () => connection.release() });
+                } finally {
+                  await connection.destroy();
+                }
               },
               single,
             ),
