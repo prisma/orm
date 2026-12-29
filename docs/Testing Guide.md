@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Testing Guide"
+description: "How to write tests in this repository: unit, integration, end-to-end and type tests, shared helpers and fixtures, common mistakes, and tests on MongoDB. It also explains which commands run them, how package coverage is measured, and how CI combines the results. Many examples import from packages that no longer exist."
+x-belongs-to: "/design/overview.md"
+---
+
 # Testing Guide
+
+> **This page isn't binding.** It belongs to [Overview](design/overview.md), where you find what has been decided. <!-- recall -->
 
 ## Testing Philosophy
 

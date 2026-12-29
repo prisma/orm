@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A collection keeps its class through the chain"
+description: "In the SQL ORM, an application's own collection class stays available after `where`, `orderBy` or `include`, but not after `select` or `variant`. The type also records whether a filter or order was applied. Updates and deletes need a filter: they don't compile without `where`, and both ORM clients refuse an empty one at run time. `where(all())` says every row."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 265 — A collection keeps its class through the chain
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-09-30

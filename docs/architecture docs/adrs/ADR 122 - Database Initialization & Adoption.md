@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Database initialization & adoption"
+description: "A database comes under Prisma's management in one of three ways: new and empty, existing and taken over at once, or existing and taken over table by table. Reading an existing schema never changes the database, and later tables come with normal migrations. `migration check` verifies a baseline without a database, and `db migrate --dry-run` previews the deploy where the database can be reached."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 122 — Database Initialization & Adoption
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Relation ordering lowers to correlated subqueries"
+description: "In the SQL ORM, `orderBy` can use a field of a to-one relation or the `count(predicate?)` of a to-many relation. Each becomes a subquery in `ORDER BY`, not a join, so rows never multiply. `nulls: 'first' | 'last'` places nulls, and an adapter may never drop it. `cursor()` refuses orders that aren't plain columns or set `nulls`, and `distinctOn()` refuses expressions among its leading orders."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 255 — Relation ordering lowers to correlated subqueries
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-09-24

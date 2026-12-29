@@ -1,8 +1,17 @@
+---
+type: Guide
+title: "Migration user journeys"
+description: "Which commands does a user run, in which order, to start a project, change the contract, plan and review a migration, deploy it, promote a data change, adopt an existing database, or go back to an earlier contract? Each with the user's question and the tests that cover it. Two commands in it don't exist: `migration compile` and `migration plan --advance`."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # Migration user journeys
+
+> **This page isn't binding.** It belongs to [Migrations](../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 The load-bearing user journeys the migration surface is designed around. Each names the persona, the question they are trying to answer, the verb sequence, and where the journey is exercised end-to-end.
 
-Treat this doc as a companion to the [domain README](./README.md): the README defines the vocabulary; this doc shows the vocabulary in use, sequenced into the workflows real users walk through. Pathological / single-feature regression scenarios (drift edge cases, resolver internals, single-verb integration probes) live in the `test/integration/test/cli-journeys/` suite but are not catalogued here — they are not load-bearing as user stories.
+Treat this doc as a companion to the [domain README](../design/10-domains/migration/README.md): the README defines the vocabulary; this doc shows the vocabulary in use, sequenced into the workflows real users walk through. Pathological / single-feature regression scenarios (drift edge cases, resolver internals, single-verb integration probes) live in the `test/integration/test/cli-journeys/` suite but are not catalogued here — they are not load-bearing as user stories.
 
 The journeys are grouped by the user's *posture*, not by namespace:
 
@@ -12,7 +21,7 @@ The journeys are grouped by the user's *posture*, not by namespace:
 - **Adopting** — bringing pre-existing state into the migration graph
 - **Recovering** — undoing or reconciling history
 
-The CLI verb taxonomy ([namespacing rule](./README.md#namespacing-rule-subject-not-surface)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
+The CLI verb taxonomy ([namespacing rule](../design/10-domains/migration/README.md#namespacing-rule-subject-not-surface)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
 
 ---
 
@@ -44,7 +53,7 @@ contract emit
 db update               # off-graph reconciliation; rebuild from desired state
 ```
 
-`db update` is *not* the dev-DB equivalent of `migrate`. It does not produce a migration and does not walk the graph. It compares the live database with the contract and applies the difference, asking before any operation that would lose data, and against the configured URL outside CI it advances the `db` ref to record the contract the dev database now satisfies — the checkpoint `migration plan` chains from (see [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). That makes it the right verb during iteration (no junk migrations in the PR) and the wrong verb for a database that changes only through migrations, such as production (it leaves no migration behind).
+`db update` is *not* the dev-DB equivalent of `migrate`. It does not produce a migration and does not walk the graph. It compares the live database with the contract and applies the difference, asking before any operation that would lose data, and against the configured URL outside CI it advances the `db` ref to record the contract the dev database now satisfies — the checkpoint `migration plan` chains from (see [ADR 218](../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). That makes it the right verb during iteration (no junk migrations in the PR) and the wrong verb for a database that changes only through migrations, such as production (it leaves no migration behind).
 
 A rewind during iteration is also `db update --to <contract>` — same verb, parameterised by target.
 
@@ -87,7 +96,7 @@ migration ref set production staging                     # production takes stag
 db migrate --to production --db $PRODUCTION_DATABASE_URL # runs the data changes production has not had
 ```
 
-A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../../../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
+A ref's `invariants` say which data changes a database must have had to reach its contract; a deploy to the ref takes a route that runs the ones the database has not had. `ref invariant add` refuses an id no migration provides. A promotion takes the union of both refs' ids, so it never drops a data change production required, such as a hotfix's. Deleting an id takes `ref invariant delete`, and a refused deploy is not a reason for it ([ADR 350](../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)).
 
 **Exercised by:** `ref-invariant-add.test.ts`, `ref-invariant-delete.test.ts`, `ref-set.test.ts` (the ref commands; the deploys are covered by the `db migrate --to <ref>` journeys above).
 
@@ -105,7 +114,7 @@ migrate --to <ref>      # walk the graph from contract signature to the ref's co
                         # execute each migration on the path
 ```
 
-This is the dominant CD operation. The verb is dead-simple by design: the *only* question the verb answers is "what state should the DB be in?", and the answer is a ref name. The directional vocabulary (`--to`) is reserved for `migrate`; signing the database is a static claim and uses different vocabulary ([see `db sign`](./README.md#verbs-commands-users-can-perform)).
+This is the dominant CD operation. The verb is dead-simple by design: the *only* question the verb answers is "what state should the DB be in?", and the answer is a ref name. The directional vocabulary (`--to`) is reserved for `migrate`; signing the database is a static claim and uses different vocabulary ([see `db sign`](../design/10-domains/migration/README.md#verbs-commands-users-can-perform)).
 
 `migrate` is forward-only. It walks the directed graph from the current signature to the ref. Backward motion is not a `migrate` mode — that's `db update --to <contract>` (off-graph reconciliation, which asks before losing data).
 
@@ -178,7 +187,7 @@ Two distinct verification verbs, two distinct questions:
 | `db verify` | Live DB satisfies its contract | Yes (read-only) |
 | `migration check [<m>]` | Migration artifact / graph integrity | No |
 
-The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. Prisma ORM does not use a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
+The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. Prisma ORM does not use a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). See the [glossary entry for `migration check`](../design/glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
 
 **Exercised by:** `migration-check.e2e.test.ts`.
 
@@ -267,7 +276,7 @@ The graph is content-addressed: migration hashes change when ancestry changes, b
 
 ## What this doc deliberately does not cover
 
-- **Mechanics of individual verbs.** Argument grammars, exit codes, output shapes — see the [domain README](./README.md) and `prisma orm <verb> --help`.
+- **Mechanics of individual verbs.** Argument grammars, exit codes, output shapes — see the [domain README](../design/10-domains/migration/README.md) and `prisma orm <verb> --help`.
 - **The full e2e test suite.** Drift edge cases, resolver internals, single-verb regression probes, error-envelope golden tests — these live in `test/integration/test/cli-journeys/` but are not load-bearing as user stories.
 - **Extension-author workflows.** Authors of new contract spaces follow a parallel surface (contract-space namespaces, pinned mirrors). That surface is captured separately in `docs/architecture docs/subsystems/7. Migration System.md`.
 - **Disaster recovery and squashing.** Squashing the migration graph, baselining from `∅`, recovering from a corrupted ledger — these are operational topics tracked separately and not part of the day-to-day user surface.

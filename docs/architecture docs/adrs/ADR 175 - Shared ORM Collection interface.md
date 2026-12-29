@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Shared ORM Collection interface"
+description: "The ORM clients for SQL and MongoDB have the same way to write queries: a collection per model, whose methods such as `where` and `include` each return a new collection, and which runs at `all()` or `first()`. There is no `findMany({ where })` with one options object. Custom collection classes and `optionalFilters` are in the SQL client only."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 175 — Shared ORM Collection interface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Note (later supersession):** this ADR was written before [ADR 183 — Aggregation pipeline only, never find API](ADR%20183%20-%20Aggregation%20pipeline%20only,%20never%20find%20API.md). On the Mongo family, ORM reads compile to aggregation pipelines (`AggregateCommand`) only — `FindCommand` is not a peer compilation target. Wherever this ADR pairs `FindCommand / AggregateCommand`, read `AggregateCommand` only.
 
