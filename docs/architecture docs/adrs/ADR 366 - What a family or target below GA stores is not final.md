@@ -52,7 +52,7 @@ A mistake in a stored format can also be in a migration that one database has ap
 ## Consequences
 
 - A release that reads format version 1 may refuse a file in version 1. `8.0.1` does not say to upgrade then, so the upgrade instructions have to say it.[^POS-12001] They also have to say what a correction of a defect changes.[^POS-49878]
-- `migration status` no longer shows a corrected migration as applied on a database that applied the old one. Nothing runs again there, as long as the correction keeps the migration's `invariantId` and no rollback takes the database back to before the migration.
+- `migration status` no longer shows a corrected migration as applied on a database that applied the old one. The correction does not make the migration run again there, as long as it keeps the `invariantId`, because `db migrate` goes by contracts and invariants and not by the hash. If it runs again for another reason, such as a rollback, the corrected one runs.
 - Running an unchanged `migration.ts` again can write another hash. So a damaged file of an applied migration is restored from version control.[^POS-19583] An error that offers to run `migration.ts` for every database does not know this case.
 - No condition for reopening this decision is recorded.
 
