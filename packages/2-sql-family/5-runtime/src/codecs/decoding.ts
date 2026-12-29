@@ -535,7 +535,16 @@ export function recordOf(
 ): Record<string, unknown> {
   const record: Record<string, unknown> = {};
   columns.forEach((column, index) => {
-    record[column] = values[index];
+    const value = values[index];
+    // Assigning it would set the prototype of the record, and the column would be missing.
+    if (column === '__proto__') {
+      Object.defineProperty(record, column, {
+        value,
+        configurable: true,
+        enumerable: true,
+        writable: true,
+      });
+    } else record[column] = value;
   });
   return record;
 }
