@@ -643,9 +643,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         return;
       }
       await closeCursor(client, query);
-      throw new InvariantError(
-        'The pg client returned neither the cursor nor a result. Something that wraps its query() method does not pass the answer on.',
-      );
+      throw cursorNotReturnedError();
     }
 
     try {
@@ -1491,6 +1489,18 @@ function rethrowStatementError(client: PoolClient | Client): (error: unknown) =>
   return (error) => {
     throw normalizeStatementError(client, error);
   };
+}
+
+function cursorNotReturnedError(): DriverRuntimeError {
+  const fix =
+    "Let the wrapper return what pg's query() returned, or create the Prisma client without the cursor option.";
+  return Object.assign(
+    driverError(
+      'DRIVER.CURSOR_NOT_RETURNED',
+      `The pg client was given a cursor, and its query() returned neither the cursor nor a result. Something that wraps query() does not return what pg returned. The statement may have run. ${fix}`,
+    ),
+    { fix },
+  );
 }
 
 function transactionRolledBackError(cause: StatementFailure | undefined): DriverRuntimeError {

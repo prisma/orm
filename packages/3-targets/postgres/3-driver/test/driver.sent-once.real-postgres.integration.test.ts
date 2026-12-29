@@ -123,6 +123,32 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     return stored();
   }
 
+  it(
+    'a client the application supplied is in no transaction after the driver gave it up while its BEGIN ran',
+    async () => {
+      const client = new pg.Client({ connectionString: serverUrl });
+      await client.connect();
+      cleanups.push(() => client.end());
+      const query = vi.spyOn(client, 'query');
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: false },
+        { disabled: true },
+      );
+      const connection = await driver.acquireConnection();
+      const starting = connection.beginTransaction().catch(() => undefined);
+      const begins = () => query.mock.calls.filter(([sql]) => sql === 'BEGIN').length;
+      for (let turn = 0; turn < 100 && begins() === 0; turn++) await undefined;
+      expect(begins()).toBe(1);
+
+      await connection.destroy();
+      await starting;
+      await client.query(`INSERT INTO ${table} (value) VALUES ('kept')`);
+
+      expect(await stored()).toEqual(['kept']);
+    },
+    timeouts.databaseOperation,
+  );
+
   describe.each(['pool', 'client'] as const)('on a %s', (kind) => {
     describe.each([
       ['a cursor', { batchSize: 1 }, false],
@@ -386,7 +412,11 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       const driver = open('pool', { batchSize: 1 });
 
       if (what === 'nothing') {
-        await expect(insert(driver)).rejects.toThrow('returned neither the cursor nor a result');
+        await expect(insert(driver)).rejects.toMatchObject({
+          code: 'DRIVER.CURSOR_NOT_RETURNED',
+          message: expect.stringContaining('returned neither the cursor nor a result'),
+          fix: expect.stringContaining('return what'),
+        });
         await insert(driver).catch(() => undefined);
       } else {
         expect(await insert(driver)).toEqual(['written']);
