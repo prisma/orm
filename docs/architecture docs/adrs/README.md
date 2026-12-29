@@ -1,6 +1,8 @@
 # Architecture decision records
 
-Each ADR in this folder says what holds now, why, and which designs lost. The [ADR index](../ADR-INDEX.md) lists them by subject, and says when to write one and how to change a decision.
+An ADR records a decision, why it was made, and which designs lost. The [ADR index](../ADR-INDEX.md) lists the ADRs by subject, and says when to write one and how to change a decision.
+
+**Some ADRs hold only in part, or describe something that was never built.** A note at the top of an ADR or a section wins over the text below it. Not every such ADR has a note yet, so before you rely on a command, a setting or an API that an ADR names, check that it exists.
 
 ## Numbers that are not used again
 

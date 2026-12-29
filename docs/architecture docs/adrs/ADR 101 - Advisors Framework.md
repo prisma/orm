@@ -1,5 +1,6 @@
 # ADR 101 — Advisors framework
 
+**Not built.** No advisor, no `advisors` setting and no `migrate graph status` command exists.
 
 ## Context
 

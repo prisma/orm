@@ -202,7 +202,7 @@ The PostgreSQL target ships two type aliases (ADR 275), in the namespace `tempor
 
 **One codec per concept, with the database type as a parameter.** A codec converts values of exactly one data type (ADR 254); a codec whose data type depends on a parameter breaks that. Picking among existing codecs gives the same schema.
 
-**A type constructor whose codec is a select over option arguments** . A select has no default case and no way to refuse a combination, so a bare `DateTime` would resolve to nothing.
+**A type constructor whose codec is a select over option arguments.** A select has no default case and no way to refuse a combination, so a bare `DateTime` would resolve to nothing.
 
 **Type aliases with arguments.** An alias attaches attributes such as `@onCreate` to one fixed type (ADR 275); picking which type a field has is a different job.
 

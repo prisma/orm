@@ -1,5 +1,7 @@
 # ADR 102 — Squash-first policy & squash advisor
 
+**Not built.** The squash advisor, the settings `advisors` and `squashPolicy`, and the commands `migrate graph status` and `migrate baseline create` do not exist.
+
 ## Context
 
 Migration histories tend to accumulate branches and long paths, increasing pathfinding complexity and review burden. Our model supports baselines that collapse a set of edges into a single ∅ → H_latest edge embedding the destination contract. We want a default squash-first posture that nudges teams toward a small active migration history while keeping history auditable
