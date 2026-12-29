@@ -72,9 +72,9 @@ A *ref* is a file in the repository that gives a contract a name, such as `produ
 [^POS-57948]: **POS-57948.** `migration plan --from` and `migration new --from` accept `@empty`, and must refuse `@contract` and `@db`. *Applies to:* Every target.
 [^POS-47831]: **POS-47831.** `migration plan --to`, `db update --to`, `db sign` and `migration ref set` must refuse `@contract`, `@db` and `@empty`. *Applies to:* Every target. Without an argument, `db sign` and `db update` use the emitted contract.
 
-A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, or by its migration hash or at least the first six characters of it.[^POS-76672]
+A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, as a name or a path, or by its migration hash or at least the first six characters of it.[^POS-76672]
 
-[^POS-76672]: **POS-76672.** An argument that takes a migration accepts the name of its directory, its migration hash, or at least six characters from the beginning of this hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
+[^POS-76672]: **POS-76672.** An argument that takes a migration accepts its directory by name or path, its migration hash, or at least six characters from the beginning of this hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
 
 Help and documentation write `<contract>` for an argument that takes a contract and `<migration>` for one that takes a migration, and have no word for both.[^POS-21422]
 
