@@ -53,7 +53,7 @@ Prisma Next supports three adoption paths:
 - Introspection is read-only and non-destructive
 - Baseline can be created without applying it
 - Signature initialization only happens when baseline would successfully apply
-- Preflight validates readiness before production deployment
+- `migration check` and `db migrate --dry-run` check readiness before production deployment
 
 ### 3. Brownfield-Incremental Adoption
 
@@ -118,7 +118,7 @@ Prisma Next supports three adoption paths:
 **Purpose:** Record in database that it is now under Prisma Next management.
 
 **Process:**
-1. After baseline validation and preflight
+1. After baseline validation
 2. Write the contract signature (on PostgreSQL, a row of `prisma.signatures`):
    - `core_hash` ← H0's coreHash
    - `profile_hash` ← H0's profileHash
@@ -127,7 +127,7 @@ Prisma Next supports three adoption paths:
 3. Optionally initialize `prisma_contract.ledger` with first applied edge
 
 **Safety:**
-- Only happens after successful preflight validation
+- Only happens after successful baseline validation
 - Atomic write (single INSERT or UPDATE)
 - Rollback: remove signature row (reverts to unmanaged state)
 
@@ -210,7 +210,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
    - Edge: H0 → H1
    - Operation: CREATE TABLE posts (...)
    - Embedded contracts: H0 source, H1 destination
-5. Preflight validates migration in shadow database
+5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy; no shadow database is used ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
 6. Deploy: application code + migration
 7. Runner applies migration: updates signature to H1, continues application
 
@@ -240,7 +240,7 @@ Follow ADR 038 (Operation Idempotency):
 1. Introspect database, detect posts table
 2. Update contract to include posts definition
 3. Create migration: H0 → H1 with CREATE TABLE IF NOT EXISTS posts
-4. Preflight validates (operation is idempotent, so preconditions flexible)
+4. `migration check` verifies the migration (operation is idempotent, so preconditions flexible)
 5. Runner applies: contract signature updated to H1, application continues
 6. If posts already exists: CREATE TABLE IF NOT EXISTS is no-op (success)
 7. If posts doesn't exist: CREATE TABLE IF NOT EXISTS creates it (success)
@@ -272,7 +272,7 @@ Week 3: H2 → H3 (add likes)
 
 **Workflow:**
 1. Each week: update contract, create migration
-2. Run preflight for that week's migration
+2. Run `migration check` for that week's migration
 3. Deploy and apply
 4. Proceed to next week
 
@@ -391,12 +391,11 @@ const db_b = connect({
 - Safe to run repeatedly
 - Can introspect production without risk
 
-### Preflight Validation
+### Checks before the apply
 
-- All initialization operations validated in shadow database before applied
-- Baseline migration tested end-to-end
-- Contract signature initialization only after successful preflight
-- Ability to cancel before any changes committed
+- `migration check` verifies the baseline and every later migration offline
+- `db migrate --dry-run` previews the apply against the target database and changes nothing
+- Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths
 
@@ -410,7 +409,7 @@ const db_b = connect({
 - Signature not written (only written after successful apply)
 
 **If adoption abandoned:**
-- No data loss (introspection and preflight are read-only)
+- No data loss (introspection and the checks before the apply are read-only)
 - Database remains in previous state
 - Can retry at any time
 
@@ -433,7 +432,7 @@ const db_b = connect({
 
 - Strict: require contract signature, no auto-init
 - Detailed diagnostics on drift
-- Preflight required before any migration
+- `migration check` and `db migrate --dry-run` required before any migration
 - Production-like safety but easier debugging
 
 ### Production
@@ -448,6 +447,6 @@ const db_b = connect({
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
 - **ADR 021** — Contract Signature Storage (signature initialization, multi-service locator)
-- **ADR 029** — Shadow DB Preflight Semantics (preflight validation of baselines)
+- **ADR 364** — The command line never uses a shadow database (what checks a baseline instead)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
 - **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, signature inconsistencies)

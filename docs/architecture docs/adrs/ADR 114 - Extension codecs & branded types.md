@@ -150,7 +150,7 @@ export type Embedding = Vector<1536>
 
 ## Error semantics
 
-Stable error codes extend ADR 027 and ADR 068:
+Stable error codes, in the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_CODEC_NOT_FOUND**: no codec matches contract type for current profile
 - **E_CODEC_DECODE_FAILED**: wire payload does not decode to expected JS type
@@ -164,7 +164,6 @@ Configurable policy determines whether to warn or error on lossy conversions.
 
 - Codecs are pure, synchronous functions with no IO or side effects
 - No dynamic imports, eval, or network access
-- In hosted preflight bundles, codecs must be included explicitly by packs
 
 ## Performance
 

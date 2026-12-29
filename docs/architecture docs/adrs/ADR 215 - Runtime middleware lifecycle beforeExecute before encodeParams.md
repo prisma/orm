@@ -2,7 +2,7 @@
 
 ## Current status
 
-Status: **Amended by [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)**. This ADR's decision stands: the hook that may change parameters runs after lowering and before encoding, and receives a parameter mutator over user-domain values. ADR 271 renames the hooks: `beforeQuery` and `beforeExecute` are now `beforeEncode`; `interceptQuery` and `interceptExecute` are `intercept.onQuery` and `intercept.onExecute`; `afterQuery` and `afterExecute` are `activityEnded`. The sections below use the names of their time: the August 2026 amendment, then the original May 2026 decision and its rationale.
+Status: **Amended by [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)**. This ADR's decision stands: the hook that may change parameters runs after lowering and before encoding, and receives a parameter mutator over user-domain values. ADR 271 renames the hooks: `beforeQuery` and `beforeExecute` are now `beforeEncode`; `interceptQuery` and `interceptExecute` are `intercept.onQuery` and `intercept.onExecute`; `afterQuery` and `afterExecute` are `activityEnded`; the context's `planExecutionId` is `activity.id`. The sections below use the names of their time: the August 2026 amendment, then the original May 2026 decision and its rationale.
 
 ## Amendment (August 12, 2026) — operation-specific lifecycle
 
@@ -291,7 +291,7 @@ The SQL and Mongo stacks differ in *where* the two lowering phases and the param
 - [ADR 204 — Single-tier runtime](./ADR%20204%20-%20Single-tier%20runtime.md) — the family runtime composition this ADR refines.
 - [ADR 207 — Codec call context per-query AbortSignal and column metadata](./ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) — the per-operation signal threaded through middleware and codecs.
 - [ADR 210 — Prepared Statements](./ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md) — prepared row requests use the optional opaque handle on the SQL request.
-- [ADR 220 — Plan execution identity for middleware correlation](./ADR%20220%20-%20Plan%20execution%20identity%20for%20middleware%20correlation.md) — the `planExecutionId` carried by the shared context.
+- [ADR 271 — The runtime middleware observes a tree of activities](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) — the current names of these hooks, and `activity.id`, which identifies one execution in every hook.
 - [ADR 239 — Errors are structural envelopes with dotted namespace codes](./ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) — the current structured error vocabulary.
 - [ADR 214 — Extension operator surface](./ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md) — the cipherstash operator surface that depends on the pre-encode lifecycle.
 - [ADR 213 — Codec lifecycle hooks](./ADR%20213%20-%20Codec%20lifecycle%20hooks.md) — the plan-time analogue of this runtime hook.

@@ -1,7 +1,5 @@
 # ADR 096 — TS-authored contract parity & purity rules
 
-**Amended by [ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md):** the rule that the runtime accepts `{ contract }` or `{ contractJson }` is superseded. A client takes only `{ contract }`; emitted JSON becomes that value through `contractFromJson<Contract>(json)`.
-
 ## Context
 
 We support two authoring modes for the data contract
@@ -24,7 +22,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 ## Goals
 
 - TS-authored contracts are pure data and deterministically canonicalize to the same coreHash as PSL for equivalent schemas
-- Runtime can accept either a TS object or canonical JSON, with identical verification behavior
+- A client treats a TS contract and an emitted one alike, with identical verification behavior
 - Tools and CI operate on canonical JSON only
 - Great DX: no explicit emit required in day-to-day dev, instant types from the TS object
 
@@ -58,13 +56,13 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 
 ### Runtime acceptance
 
-- Runtime accepts `{ contract }` (TS object) or `{ contractJson }`
+- A client takes only `{ contract }`; emitted JSON becomes that value through `contractFromJson<Contract>(json)` ([ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md))
 - When given a TS object, runtime canonicalizes at startup, validates, and computes coreHash
 - Contract signature verification operates identically regardless of input form
 
 ### Tooling consumption
 
-- Planner, preflight, ledger tools, PPg services, and Studio consume canonical JSON only
+- Planner, ledger tools, PPg services, and Studio consume canonical JSON only
 - In TS-first projects, CI may run an isolated emit step that imports the contract module and calls `canonicalize(contract)`
 - Hosted services do not evaluate TS by default
 
@@ -105,7 +103,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 ## Implementation notes
 
 - Add @prisma/contract-core with defineContract, target helpers, validateContract, and canonicalize
-- Update runtime to accept TS object or JSON with the same verification path
+- Give a TS contract and an emitted one the same verification path
 - Ship ESLint rules for purity and immutability
 - Provide a tiny CLI prisma-next contract emit and dev plugin integration for auto-emit on watch
 - Extend ADR 010 and ADR 021 to carry canonicalVersion and optional DB-side contract JSON

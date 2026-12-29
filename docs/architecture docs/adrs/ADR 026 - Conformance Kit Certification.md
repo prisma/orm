@@ -14,7 +14,7 @@ Ship an official Conformance Kit and define Certification Levels L0, L1, L2 for 
 ## Scope of conformance
 - **Lane-agnostic Plan contract compliance and hashing rules** (References ADR 011 and ADR 013)
 - **Lowering determinism and golden rendering policy** (References ADR 016 and ADR 067)
-- **Driver execution semantics and error mapping to RuntimeError** (References ADR 027 and ADR 068)
+- **Driver execution semantics and error mapping to RuntimeError** (References ADR 239)
 - **Migration runner op executors and idempotency classes** (References ADR 037, ADR 038, ADR 041, ADR 028, ADR 188)
 - **Capabilities a target and driver provide**, checked against their declared lists (References [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
 - **Privacy and redaction for diagnostics and telemetry** (References ADR 024 and ADR 085)
@@ -41,7 +41,7 @@ Minimum to run Plans safely:
   - Runtime overhead ≤ 5% vs raw driver for tiny CRUD
 
 ### L1 — Schema
-Required for migrations and PPg preflight:
+Required for migrations:
 - Additive DDL ops executors: create table/collection, add nullable column/field, create index, add FK or equivalent relation construct
 - Idempotency checks and pre/post verification vocabulary implemented
 - Contract signature storage and verification modes supported (References ADR 021)
@@ -103,7 +103,7 @@ Enables advanced platform features:
 ## Policy and gating
 - Features are refused when the contract does not require their capability; certification is a separate check
 - Migrations require L1
-- PPg services require L1 for preflight-as-a-service and L2 for advanced advisors
+- PPg services require L2 for advanced advisors
 - Strict mode in runtime can reject adapters below declared project policy
 
 ## Publishing guidance

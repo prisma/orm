@@ -299,7 +299,7 @@ Developers can manually run introspection:
    - Diff current schema to target contract
    - Generate migration: current → target
    - Review for correctness
-   - Apply via preflight
+   - Check with `migration check` and `db migrate --dry-run`, then apply
 
 2. **Reset and Reapply**
    - Drop database or schema
@@ -382,7 +382,7 @@ Developers can manually run introspection:
    - Generate migration operations
 
 3. **Validate and Apply**
-   - Preflight new migration
+   - Check with `migration check` and `db migrate --dry-run`
    - Apply via runner
    - Signature updated to target
 
@@ -464,7 +464,7 @@ Operations fall into three categories:
 **Staging:**
 - Retry idempotent operations only
 - Classify operation idempotency beforehand
-- Require preflight validation
+- Require `migration check` and `db migrate --dry-run`
 - Detailed logging of retry attempts
 
 **Production:**
@@ -501,7 +501,7 @@ Operations fall into three categories:
 - Detect manual DDL
 
 **Recovery:** Guided
-- Preflight required before any migration
+- `migration check` and `db migrate --dry-run` required before any migration
 - Detailed diagnostics on drift
 - Suggest corrective actions
 
@@ -536,11 +536,10 @@ Operations fall into three categories:
 - Only structural changes (schema modifications)
 - Rollback always possible (if backups available)
 
-### Preflight Validation
+### Checks before the apply
 
-- All recovery operations validated in shadow DB first
-- No changes committed until validation succeeds
-- Ability to cancel before applying
+- A corrective migration is checked with `migration check` and previewed with `db migrate --dry-run`, which changes nothing
+- No recovery is tried in a shadow database first ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Audit Trail
 
@@ -559,7 +558,7 @@ Operations fall into three categories:
 
 - **ADR 001** — Migrations as Edges (foundation for graph-level drifts)
 - **ADR 021** — Contract Signature Storage (signature drifts, verification modes)
-- **ADR 029** — Shadow DB Preflight Semantics (preflight for corrective migrations)
+- **ADR 364** — The command line never uses a shadow database (what checks a corrective migration instead)
 - **ADR 037** — Transactional DDL Fallback (atomic signature updates, transaction drifts)
 - **ADR 038** — Operation Idempotency (classification for recovery)
 - **ADR 043** — Advisory Lock Domain & Key Strategy (concurrent apply prevention)

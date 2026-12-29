@@ -37,7 +37,7 @@ Adopt a squash-first default posture with a Squash Advisor implemented on the Ad
 - Suggest squashing when the newest edge since the last baseline is older than 14 days
 - Suggest squashing when >20 edges exist since the last baseline
 - Do not suggest until there are at least 5 edges since the last baseline
-- Require green preflight on a shadow DB and shadow proof that applying the current migration history yields the same destination contract as the proposed baseline before suggesting automation
+- Suggest automation only when `migration check` passes and the proposed baseline ends at the same contract, by storage hash, as the current migration history. Both are in the files, so neither needs a shadow database ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
 
 Teams can tune or disable these defaults
 
@@ -73,9 +73,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
     }
   },
   "squashPolicy": {
-    "exemptLabels": ["long-lived", "regulatory"],
-    "requireGreenPreflight": true,
-    "requireShadowProof": true
+    "exemptLabels": ["long-lived", "regulatory"]
   }
 }
 ```
@@ -105,7 +103,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ### Mitigations
 
 - Advisor defaults are gentle and configurable
-- Baseline creation is opt-in and requires green preflight and shadow proof by default
+- Baseline creation is opt-in, and is suggested only when `migration check` passes and the baseline ends at the same contract
 - Archived edges remain available for audit and visualization
 
 ## Alternatives considered
@@ -124,7 +122,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ## Testing
 
 - Fixtures with and without baselines, varying migration counts and ages
-- Preflight gating tests to ensure we only suggest when safe
+- Gating tests to ensure we only suggest when safe
 - PPg PR flow tests creating a baseline PR from advisories
 
 ## References
@@ -132,4 +130,4 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 - ADR 101 — Advisors framework
 - ADR 028 — Migration ledger & squash semantics
 - ADR 039 — Migration graph path resolution & integrity
-- ADR 051 — PPg preflight-as-a-service contract
+- ADR 364 — The command line never uses a shadow database

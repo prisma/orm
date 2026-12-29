@@ -66,14 +66,14 @@ bestSolution: <the best end state for the project, in one or two sentences>
 5. **A `Proposed` record never grounds a verdict.** It is not a decision yet. Say it exists, and ask a maintainer to accept it or delete it.
 6. **If the request already exists, say so and name the feature.** When a shipped feature covers the central ask, the answer is "already exists, use X". Start `bestSolution` with "Already exists:" and name X exactly. Judge `visionFit` as usual. If X covers only part of the ask, say what it does and does not do. This is not a decline, and it needs no record: the feature named is the citation.
 7. **An earlier not-planned decision is precedent only if its reasoning covers the full scope of the new request.** If it covers part, it decides nothing.
-8. **Never decline a change that a maintainer in the thread proposed or accepted,** unless a later maintainer comment in the thread declines it. Name the maintainer's direction in `bestSolution`. The verdict is never `rejected`. If a record says no, give `unclear` and flag the conflict; the record changes only when a maintainer supersedes it.
+8. **Never decline a change that a maintainer in the thread proposed or accepted,** unless a later maintainer comment in the thread declines it. Name the maintainer's direction in `bestSolution`. The verdict is never `rejected`. If a record says no, give `unclear` and flag the conflict; the record changes only when a maintainer changes the decision.
 9. **Two maintainers who contradict each other, in the same thread or in different ones, are not an established position.** Give `unclear` and flag the conflict.
 10. **Never propose a decline for an item a maintainer filed, an item with a milestone, or a security item.** An item a maintainer filed is one whose author GitHub shows as `MEMBER`, `OWNER` or `COLLABORATOR`. The verdict still follows the record; only the proposal to decline is barred.
 11. **If the thing to use instead does not exist yet, say so.** Do not point at a feature that is not shipped.
 12. **A decline reply has five parts, in this order:** the verdict in one sentence; the evidence, linked (the record, or the maintainer's earlier comment); a workaround the person can use today; what the maintainers would accept instead; and an invitation to reopen, with what would change the answer.
 13. **The verdict is evidence, not the decision.** Propose; do not act. Give the verdict and any draft reply to a maintainer. Do not close, label or comment unless a maintainer asked you to.
 
-For your own proposal: if an accepted record covers it, use what the record names instead. If a maintainer asks you to build something an accepted record rules out, quote the record and ask whether they want to supersede it.
+For your own proposal: if an accepted record covers it, use what the record names instead. If a maintainer asks you to build something an accepted record rules out, quote the record and ask whether they want to change the decision.
 
 Five worked verdicts on prisma/orm requests are in [references/worked-example.md](references/worked-example.md).
 
@@ -87,7 +87,7 @@ When anyone declines a request for a reason no record covers, whoever declines d
 4. Set the status to `Proposed`. Open a pull request, in the same pull request as the change that carries the decision when there is one.
 5. A maintainer's approval of that pull request accepts it. Set the status to `Accepted` and add a one-line entry to the steering list.
 
-After acceptance, never edit a record. To change a decision, write a new record and mark the old one superseded.
+A record says what holds now. To change a decision, write a new record, and in the same pull request correct the old one wherever it no longer holds. If nothing of it holds any more, delete it: move what is still valid, and the old answer with the reason against it, to the new record, and correct every reference to the old one. Don't use its number again. A change needs a maintainer's approval, as a new record does. A repository's own rule for changing records wins.
 
 ## Set up the record
 

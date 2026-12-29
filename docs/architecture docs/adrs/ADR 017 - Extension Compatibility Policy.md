@@ -56,7 +56,7 @@ A runtime is any executor that accepts Plans and talks to a database.
 ### Must
 
 - Verify `meta.coreHash` against the active data contract signature before execution
-- Implement the Hook API v1 contract per ADR 014 and call registered plugins in order
+- Run the lifecycle events and interceptors of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md), calling registered middleware in order
 - Treat Plans as immutable inputs and only return derived results
 - Compute and attach `planId` and `sqlFingerprint` per ADR 013 for telemetry
 - Respect canonicalization rules from ADR 010 when reading the data contract

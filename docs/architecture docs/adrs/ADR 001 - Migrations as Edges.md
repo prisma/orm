@@ -77,7 +77,7 @@ The storage overhead is minimal (contracts are small JSON files) while providing
 
 ### Ledger
 - append-only records of applied edges and tasks with timestamps, actor, and plan hash
-- enables auditability and safe replays in preflight
+- enables auditability and safe replays
 
 ### Planner responsibilities
 - compute minimal, deterministic ops for a pair of contracts
@@ -118,7 +118,7 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 ### Positive
 - deterministic applicability based on contract signatures
 - straightforward squashing and baselines
-- safer changes through preflight and per-operation verification
+- safer changes through per-operation verification
 - agents and CI can reason about paths and safety using machine-readable artifacts
 - decouples collaboration from file order and merge timing
 
@@ -132,7 +132,7 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 
 ### In scope for MVP
 - additive schema changes on Postgres
-- contract signature, ledger, advisory locking, and preflight
+- contract signature, ledger and advisory locking
 - squashing and baselines
 - node tasks for simple backfills
 
@@ -155,7 +155,7 @@ The naive “never allow self-edges” rule appeared in earlier drafts to avoid 
 
 ## Decision record
 
-We adopt a contract-graph model where migrations are edges from `fromHash` to `toHash`, with node tasks for data work. Applicability is enforced by a contract signature and per-operation verifications. This enables deterministic planning, safe application, squashing and baselines, and a preflight-first CI story suitable for both humans and agents.
+We adopt a contract-graph model where migrations are edges from `fromHash` to `toHash`, with node tasks for data work. Applicability is enforced by a contract signature and per-operation verifications. This enables deterministic planning, safe application, squashing and baselines, and migrations that CI checks without a database, suitable for both humans and agents.
 
 ## References
 

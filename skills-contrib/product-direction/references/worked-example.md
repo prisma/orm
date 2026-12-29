@@ -78,13 +78,13 @@ This example is hypothetical. It has no issue number, and the maintainer comment
 
 Someone asks for read replicas in the core: route reads to a replica and writes to the primary. The steering list has ADR 303, "Prisma 8 has no read replicas in the core", status Accepted. Its decision says to create a separate `db` client for each data store. A maintainer then replies in the thread that they would take the change.
 
-An accepted record covers the request, so on its own it would ground a decline. But a maintainer in the thread accepted the change, and no later maintainer comment declines it. A decline is off the table, and the verdict cannot be `rejected`. The record and the maintainer disagree, so the verdict is `unclear` and the conflict is flagged. The record changes only when a maintainer supersedes it.
+An accepted record covers the request, so on its own it would ground a decline. But a maintainer in the thread accepted the change, and no later maintainer comment declines it. A decline is off the table, and the verdict cannot be `rejected`. The record and the maintainer disagree, so the verdict is `unclear` and the conflict is flagged. The record changes only when a maintainer changes the decision.
 
 ```text
 visionFit: unclear
 visionFitReason: An accepted ADR says no read replicas in the core, but a maintainer in the thread accepted the change, so the record and the maintainer disagree.
 visionFitEvidence: ADR 303 (Accepted), "Prisma 8 has no read replicas in the core"; the maintainer's comment in the thread, linked.
-bestSolution: Keep the request open and follow the maintainer: read replicas in the core. Conflict: ask the maintainer to write a record that supersedes ADR 303 before the work starts.
+bestSolution: Keep the request open and follow the maintainer: read replicas in the core. Conflict: ask the maintainer to write a record that replaces ADR 303 before the work starts.
 ```
 
 No decline is drafted.

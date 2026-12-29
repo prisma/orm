@@ -4,20 +4,18 @@
 
 ## Context
 
-Prisma Next supports target extensions like pgvector and PostGIS. Schema evolution for these features requires migration operations that understand extension types, indexes, operator families, and catalog state. We need a first-class way to plan and run extension-aware migrations with safety guarantees, deterministic names, and parity between local and hosted preflight.
+Prisma Next supports target extensions like pgvector and PostGIS. Schema evolution for these features requires migration operations that understand extension types, indexes, operator families, and catalog state. We need a first-class way to plan and run extension-aware migrations with safety guarantees, and deterministic names.
 
-## Update (v1 implementation)
+## Database extensions
 
-For v1, database-side prerequisites required by components (for example enabling `CREATE EXTENSION …`) are modeled as **component-owned database dependencies** declared on framework component descriptors and verified via pure schema-IR hooks. This avoids hardcoding ecosystem knowledge in targets and avoids inferring prerequisites from `contract.extensions`.
-
-See [ADR 154 — Component-owned database dependencies](ADR%20154%20-%20Component-owned%20database%20dependencies.md). Both mechanisms are gone: a Postgres extension is now a contract entity that the planner creates and the verifier checks ([ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)).
+A Postgres extension that these operations need is a contract entity: the planner creates it, and the verifier checks it ([ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md)). No target knows a list of extensions, and nothing infers one from `contract.extensions`.
 
 ## Problem
 
 - Extensions introduce nonstandard DDL and catalog requirements that generic ops cannot capture safely
 - Incorrect ordering or a missing extension can brick environments or degrade performance
 - We need deterministic, idempotent, verifiable ops that integrate with pre/post checks
-- The same migration package must run in local CI and PPg preflight without network access or repository cloning
+- The same migration package must run in CI and in production without network access or repository cloning
 
 ## Decision
 
@@ -95,7 +93,7 @@ Every extension op serialized in a migration edge must follow this shape:
 - **enableExtension**: Ensures `CREATE EXTENSION IF NOT EXISTS vector`
 - **createVectorColumn**: Adds `vector(dim)` with optional default and nullability
 - **createVectorIndex**: Creates ivfflat or hnsw index with metric, lists/M, and opclass
-- **alterVectorMetric**: Changes index metric by drop-and-create with preflight warning
+- **alterVectorMetric**: Changes index metric by drop-and-create with a warning
 - **validateVectorDim**: Adds a constraint check function for dimension consistency
 
 ### PostGIS examples
@@ -121,12 +119,11 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 - Acquire advisory lock per ADR 043 with a domain including `extId` to reduce contention
 - Execute ops respecting `requiresTx`, committing between groups if transactional DDL is not supported
 - Evaluate post checks, writing ledger events per ADR 028
-- Abort on first non-idempotent failure and surface stable errors per ADR 027
+- Abort on first non-idempotent failure and surface stable errors per ADR 239
 
-## Preflight and EXPLAIN
+## Before the apply
 
-- Shadow mode preferred for post-checks requiring catalog validation or planner stability
-- EXPLAIN-only permitted for index existence and operator class checks when shadow is disabled, with downgraded confidence
+- No extension op runs in a shadow database first ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). Post-checks that need the catalog run during the real apply
 
 ## Security and isolation
 
@@ -143,7 +140,7 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 ## Testing
 
 - Golden migration fixtures per pack exercising create and idempotent replay
-- Shadow DB preflight tests verifying post checks
+- Tests against a database with the extension installed, verifying post checks
 - Deterministic naming snapshot tests
 - Negative tests for misconfigured dimensions, SRIDs, and metrics
 
@@ -160,7 +157,6 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 
 - Safer, deterministic evolution for extension workloads
 - Clear separation of planning and execution
-- Parity between local and hosted preflight without source checkout
 
 ### Negative
 

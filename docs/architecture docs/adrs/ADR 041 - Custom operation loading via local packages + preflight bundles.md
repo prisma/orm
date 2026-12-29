@@ -3,23 +3,23 @@
 
 ## Context
 
-Migration edges can include custom operations for data moves, backfills, or target-specific DDL not covered by core ops. We want a safe, simple way to author and run these ops locally and in PPg's hosted preflight without introducing a remote registry or resolving monorepos in PPg
+Migration edges can include custom operations for data moves, backfills, or target-specific DDL not covered by core ops. We want a safe, simple way to author and run these ops locally, and in a hosted service such as PPg, without introducing a remote registry or resolving monorepos in PPg
 
 ## Problem
 
 - Arbitrary scripts are unsafe and unverifiable
-- Hosted preflight cannot evaluate users' package managers, workspaces, or monorepos
+- A hosted service cannot evaluate users' package managers, workspaces, or monorepos
 - We need deterministic execution with clear privilege and resource limits
 
 ## Decision
 
-Adopt a local-only ops model plus a deterministic migration bundle for hosted preflight
+Adopt a local-only ops model plus a deterministic migration bundle for hosted services
 
 - Ops are loaded only from the project's filesystem
 - Installed packages in the repo (e.g. node_modules) or repo-local files under a configured ops/ directory
 - No WASM engines and no network egress from ops
 - Ops are shipped as self-contained ESM JavaScript with all runtime deps inlined
-- For PPg preflight and CI cloud workers, users submit a migration bundle artifact that contains the contract, the migration graph edges, and the compiled ops
+- For PPg and CI cloud workers, users would submit a migration bundle artifact that contains the contract, the migration graph edges, and the compiled ops
 - PPg never resolves your repo or package manager
 
 ## Scope
@@ -51,9 +51,9 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted pr
 - Runner loads ops by file path or package entry in-process
 - A byte-level content digest of the compiled op is recorded in the migration ledger
 
-## Migration bundle for hosted preflight
+## Migration bundle for hosted services
 
-Produced by prisma-next migrate bundle in the user's CI or dev machine
+Not built: no command produces a bundle, and no hosted service reads one. The core CLI has no preflight either ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). This section and "PPg runner behavior" say what a bundle would have to be.
 
 ### Contents
 
@@ -62,7 +62,6 @@ Produced by prisma-next migrate bundle in the user's CI or dev machine
 - migrations/*/migration.json migration definitions with pinned op refs and arguments
 - ops/*.js self-contained ESM files for each op used by edges
 - ops/*.manifest.json corresponding manifests
-- fixtures/* optional seed or fixtures for shadow DB
 
 ### Constraints
 
@@ -117,7 +116,7 @@ For each executed op, record:
 ### Positive
 
 - Deterministic, reviewable custom ops with no registry
-- Straightforward hosted preflight via a single bundle
+- A hosted service would need only a single bundle
 - Works offline and in air-gapped CI
 
 ### Negative
@@ -143,6 +142,5 @@ For each executed op, record:
 - ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 040 — Node task execution environment & sandboxing
-- ADR 029 — Shadow DB preflight semantics
-- ADR 051 — PPg preflight-as-a-service contract
+- ADR 364 — The command line never uses a shadow database
 

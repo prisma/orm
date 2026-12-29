@@ -182,7 +182,7 @@ Decorations are sorted by the following comparator:
 - `EMIT_EXT_DUP_ENTRY`: duplicate construct name or duplicate decoration ref
 - `EMIT_EXT_UNSUPPORTED_NUMERIC`: non-finite or non-canonical number encountered
 
-Errors map to the common envelope per ADR 027 and to adapter-specific contexts per ADR 068.
+Errors use the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md), with the adapter's context in `meta` and the original error in `cause`.
 
 ## Test strategy
 

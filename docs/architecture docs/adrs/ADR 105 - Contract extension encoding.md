@@ -6,7 +6,7 @@
 
 We need a precise, deterministic way to encode third-party and target-specific features in the canonical data contract JSON. Examples include pgvector dimensions and distance metrics, PostGIS geometry metadata and index strategies, custom operator families, and pack-defined codecs.
 
-This encoding must be safe to parse without executing code, round-trip from both PSL-first and TS-first authoring, and be consumable by adapters, lowerers, the runtime, and external services like PPg preflight.
+This encoding must be safe to parse without executing code, round-trip from both PSL-first and TS-first authoring, and be consumable by adapters, lowerers, the runtime, and external services like PPg.
 
 ## Problem
 
@@ -142,7 +142,7 @@ Emitter validates three layers:
 - JSON Schema for each decoration and construct kind
 - Reference resolution to existing core nodes
 
-New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
+New error codes (in the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)):
 - `EMIT_EXT_REF_NOT_FOUND` when a ref does not resolve
 - `EMIT_EXT_DUP_REF` when the same ref appears twice in a decoration array
 - `EMIT_EXT_CONSTRUCT_DUP_NAME` duplicate construct name within a namespace

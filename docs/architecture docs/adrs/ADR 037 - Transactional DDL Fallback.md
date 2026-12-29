@@ -131,11 +131,10 @@ These are properties of the target's migration runner, not capabilities a contra
 
 - Adapters map concrete DDL into op semantics for accurate `txSemantics` defaults when not specified by the planner
 
-## Preflight and shadow
+## Before the apply
 
-- For edges with high risk, preflight in a shadow database is required by default
-- Preflight validates pre/post checks and exercises `nonTx` paths without production impact
-- PPg can enforce this as a gate
+- No migration runs in a shadow database first, however high its risk ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). `migration check` checks the files offline, and `db migrate --dry-run` previews the deploy
+- The runner enforces the pre and post checks during the real apply, which is also the first time a `nonTx` path runs
 
 ## Configuration
 
@@ -144,7 +143,6 @@ These are properties of the target's migration runner, not capabilities a contra
 - `--allow-non-tx`: allow non-transactional boundaries in non-interactive runs
 - `--allow-irreversible`: required when any op declares `compensation: none`
 - `--fail-on-risk=medium|high`: set risk threshold
-- `--shadow-url=...`: enable preflight on a shadow database
 
 ### Project policy
 
@@ -171,7 +169,7 @@ Emit on each boundary:
 ## Alternatives considered
 
 - **Hard-block non-transactional edges**: rejected for practicality, too many real-world engines require allowances
-- **Always shadow-first then apply blindly**: still leaves production-only differences and does not address mid-run failures
+- **Always shadow-first then apply blindly**: still leaves production-only differences and does not address mid-run failures. No command uses a shadow database for anything else either ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
 
 ## Open questions
 

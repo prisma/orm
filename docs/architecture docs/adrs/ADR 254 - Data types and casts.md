@@ -60,7 +60,7 @@ One entity, the data type, owning its values and declaring what it takes, answer
 
 ## Values
 
-A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores:
+A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores. It carries no type tag there, because the data type of the column is always known where a value is read:
 
 | Data type | Stored form |
 | --- | --- |
@@ -468,8 +468,12 @@ model Place {
 - **Keeping `nativeType` in `contract.json` as a copy derived from the data type.** Two fields would state one fact for as long as the format lasts. Prisma 8 had not shipped, so this was the last change to the format that needed no major version.
 - **Databases signed with old hashes keep working through a map from old hashes to new ones, or a one-time command that rewrites them.** A map is code that every hash comparison must consult forever, and a rewrite command is a migration of Prisma's own tables that only exists for this change. Re-signing with `db sign` uses a command that already exists. Its cost is that the migration ledger keeps the old hashes, so `migration status` no longer marks earlier migrations as applied.
 - **The codec defines the stored form.** Several codecs represent one type, so the form would depend on the codec an application chose, and moving from `Date` to `Temporal` would change the contract.
+- **A type tag on every stored value JSON can't represent,** such as `{ "$type": "bigint", "value": "42" }`, with namespaced tags for extensions. The tag repeats what the column already says. A user's document that has a `$type` key would be read as a tagged value, so such documents need a wrapper of their own. And each new type needs a branch at every stage: writing, loading, verifying and rendering.
+- **An interface for default values beside the codec,** with its own `encode`, `decode`, `render` and `normalize`. A default is a value like any other, so what owns the type's values handles it too.
+- **The parameters inside the type's name,** such as `"vector(1536)"` in the contract. Planning and verification would compare and quote text that looks like SQL. The contract keeps `dataType` and structured `typeParams` apart.
+- **A hook on each codec that writes the type's name with its parameters** (`expandNativeType`). Several codecs represent one database type, so each would state the same fact about it.
 - **A canonical-form function per type that codecs and verification call, separate from the type's reader.** It is a second definition of a value beside the tag's `parse`. The type's `spell` does this job inside the type, after its `read`, so the value keeps one owner. Where two kinds of value share one type, as a date and a document would share `sqlite/text`, it has to live on the codec, which gives the value two owners and a helper that chooses between them.
-- **Codec methods that receive PSL text** (`encodePsl` and `decodePsl`, sketched in [ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md)). Every codec becomes coupled to PSL's tokenizer and escaping, and nothing checks a value before a codec fails on it.
+- **Codec methods that receive PSL text** (`encodePsl` and `decodePsl`). Every codec becomes coupled to PSL's tokenizer and escaping, and nothing checks a value before a codec fails on it.
 - **Conversion inside the codec**, each codec listing the types it takes and converting them itself. Two codecs of one type repeat the same fact and the same conversion, and each ends up accepting shapes it never writes.
 - **Dates as quoted strings, read through a cast from the text type.** A cast from text that parses is a parser in a cast's clothing: it exists for no other reason, and it makes every date column take any string until the cast refuses it. A tag says what the value is.
 - **A data type that reads the database's text for defaults.** A data type would then parse SQL value literals. The database's text is wire text, and the codec already reads it for every row.
@@ -507,13 +511,12 @@ model Place {
 
 ## Not decided here
 
-- Whether a codec writes the `sql` representation of a value (the DDL half of ADR 184).
+- Whether a codec writes the `sql` representation of a value.
 - Mongo validator enums, which use a stored value as a database value without a codec. Every Mongo member can be written, but a collection validator still cannot list the members of an enum whose codec stores `long`, `date`, `decimal`, `binData` or `objectId`, or a `double` member that is `NaN` or infinite, so those enums are refused on a collection the contract manages. An enum CHECK lists stored forms the same way; "Codecs" says which members it can list and how it compares them.
 - Whether the families' default readers are built on `readWrittenValueIntoCodec`.
 
 ## Related
 
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md): superseded. A value and its stored form belong to the data type, and a codec converts the value to and from the application and the wire.
 - [ADR 129 — Tagged literals](ADR%20129%20-%20Template-Tagged%20Literals%20for%20Extensions.md): the tag syntax and its canonical text; a tag is how PSL writes a value of a data type.
 - [ADR 268 — Raw SQL is a value of the data type `sql/expression`](ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md): every place that holds raw SQL receives `sql/expression` through `dataTypeValue`.
 - [ADR 208 — Higher-order codecs for parameterized types](ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md): a data type declares and checks its parameters; a codec instance checks only the parameters it keeps for itself.

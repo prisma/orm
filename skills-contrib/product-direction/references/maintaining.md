@@ -22,7 +22,7 @@ Do not copy the reading rules into the repository. The vision page links to this
 
 ## Keep it current
 
-Record a new no, and supersede an old one, as [Record a new no](../SKILL.md#record-a-new-no) says. Two steps that page does not cover:
+Record a new no, and change an old one, as [Record a new no](../SKILL.md#record-a-new-no) says. Two steps that page does not cover:
 
-- When a record is superseded, move the old one from the steering list to Historical.
+- When a record is deleted, take it off the steering list, and add its number to the numbers that are not used again.
 - When a record no longer changes what the next agent would propose, move it from the steering list to Historical, with the reason.

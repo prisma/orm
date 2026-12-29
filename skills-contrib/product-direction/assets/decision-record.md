@@ -2,7 +2,7 @@
 
 Date: [YYYY-MM-DD]
 
-Status: [Proposed | Accepted | Superseded by [NNNN](./NNNN-slug.md)]
+Status: [Proposed | Accepted]
 
 ## Context
 

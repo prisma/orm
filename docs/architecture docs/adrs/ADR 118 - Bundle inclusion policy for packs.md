@@ -2,13 +2,13 @@
 
 ## Context
 
-Preflight-as-a-service (PPg), which is not built, would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
+Preflight-as-a-service (PPg), which is not built and would not belong to the core CLI ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)), would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
 
 ## Problem
 
-- Hosted preflight needs to provision shadows with the right extensions and versions
+- Hosted preflight needs a fork of the target database with the right extensions and versions
 - Bundles must be self-contained, with no network or registry access, yet convey required packs
-- Results must be consistent with local preflight and reproducible across runs and environments
+- Results must be reproducible across runs and environments
 - Security boundary must prevent arbitrary code execution and supply-chain risks
 
 ## Decision
@@ -25,7 +25,7 @@ A preflight bundle must include the following pack artifacts:
 - `plans/**/*.json` or ndjson for recorded Plans, each with annotations per ADR 018
 - `migrations/*/migration.json` migration definitions and node tasks with op IDs and args
 - `ops/*.js` custom operation implementations when present, plus `ops/*.manifest.json` per ADR 041
-- `fixtures/**` optional seed for shadow runs
+- `fixtures/**` optional seed data for the fork
 
 **No server extension binaries, installers, or network references allowed**
 
@@ -92,20 +92,20 @@ On bundle ingestion PPg performs:
 
 ## Preflight behavior matrix
 
-- **Shadow mode**: PPg provisions a shadow DB with required packs enabled. If a required pack is unavailable in the region, the job fails with `E_PACK_UNAVAILABLE`
+- **Apply mode**: PPg would apply the migrations to a fork of the target database with the required packs enabled. If a required pack is unavailable in the region, the job would fail with `E_PACK_UNAVAILABLE`
 - **EXPLAIN-only mode**: Would require the same packs to produce realistic plans. If packs were unavailable, PPg would fail with `E_PACK_UNAVAILABLE` rather than attempt a degraded parse-only mode
 
 ## Security and privacy
 
 - No network or registry access during preflight
 - Only declared ESM custom ops run in a sandbox per ADR 040
-- Bundle content is signed per ADR 051 combined and verified before execution
+- Bundle content would be signed, and verified before execution
 - No raw data persisted beyond diagnostics allowed by ADR 024
 
 ## Local parity
 
 - The same `packs/manifest.json` is produced locally by the CLI when building a bundle
-- A local preflight would check the developer database's version against the same `db.` capabilities, so local and PPg results agree
+- `prisma db sign` checks the developer database's version against the same `db.` capabilities, so local and PPg results agree
 
 ## Alternatives considered
 

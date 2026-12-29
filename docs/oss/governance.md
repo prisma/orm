@@ -12,7 +12,7 @@ Membership in the maintainer team is at Prisma's discretion. There is no documen
 
 Decisions are reached by **maintainer consensus on the relevant PR or issue thread**. There is no formal "lazy consensus" 72-hour silence-equals-assent rule — concretely, a maintainer reviews and approves, and that's the merge signal. CODEOWNERS enforces that at least one approving review from the maintainer team is required to merge to `main`.
 
-Architectural decisions — anything that changes the system's design, public surface, or cross-cutting behaviour — are recorded as **Architecture Decision Records** (ADRs) under [`docs/architecture docs/adrs/`](../architecture%20docs/adrs/). ADRs are append-only and serve as the durable record of *why* something was done. If a decision is contentious, large, or affects how external consumers will use Prisma 8, write an ADR; if a decision is small and local, a PR description is sufficient.
+Architectural decisions — anything that changes the system's design, public surface, or cross-cutting behaviour — are recorded as **Architecture Decision Records** (ADRs) under [`docs/architecture docs/adrs/`](../architecture%20docs/adrs/). Each ADR says what holds now, and why. When a decision changes, the old ADR is corrected, or deleted if nothing of it holds any more; the [ADR index](../architecture%20docs/ADR-INDEX.md#when-to-add-a-record) says how. Git keeps the earlier text. If a decision is contentious, large, or affects how external consumers will use Prisma 8, write an ADR; if a decision is small and local, a PR description is sufficient.
 
 ## Contributor provenance
 

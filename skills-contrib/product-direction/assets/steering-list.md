@@ -10,7 +10,7 @@ Do not write one for every pull request, or for a layout tweak or a library choi
 
 Whoever declines a request for a reason no record covers drafts the record from the maintainer's words, with status `Proposed`. A maintainer's approval of that pull request accepts it: the drafter then sets the status to `Accepted` and adds the entry below.
 
-To change a decision, write a new record and mark the old one `Superseded by NNNN`. Never edit or delete the old one. Move it to [Historical](#historical).
+To change a decision, write a new record, and correct the old one wherever it no longer holds. If nothing of it holds any more, delete it: its valid parts, and the old answer with the reason against it, move to the new record, every reference to it is corrected, and its number goes under [Numbers not used again](#numbers-not-used-again).
 
 ## Steering list
 
@@ -20,6 +20,10 @@ Each entry is an accepted no and what to use instead. Proposed records are not d
 
 ## Historical
 
-Accepted or superseded records that do not change the next proposal.
+Accepted records that no longer change the next proposal.
 
-- [NNNN: Short title](./NNNN-slug.md). Superseded by [NNNN](./NNNN-slug.md).
+- [NNNN: Short title](./NNNN-slug.md). [Why it no longer steers.]
+
+## Numbers not used again
+
+- NNNN, deleted. See [NNNN](./NNNN-slug.md).
