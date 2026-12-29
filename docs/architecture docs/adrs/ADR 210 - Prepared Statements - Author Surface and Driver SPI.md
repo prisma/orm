@@ -213,7 +213,9 @@ interface SqlExecuteRequest {
 
 interface SqlQueryResult {
   readonly columns: readonly string[];
-  readonly rows: readonly unknown[];
+  readonly rows:
+    | ReadonlyArray<readonly unknown[]>
+    | ReadonlyArray<Readonly<Record<string, unknown>>>;
 }
 
 interface SqlQueryable {
