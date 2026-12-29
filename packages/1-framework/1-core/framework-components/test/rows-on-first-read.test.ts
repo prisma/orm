@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { AsyncIterableResult, mapRows, takeRows } from '../src/execution/async-iterable-result';
 import { RowSource } from '../src/execution/row-source';
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 
@@ -10,6 +10,12 @@ const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 interface Options {
   readonly rowFailure?: Error;
   readonly returnFailure?: Error;
+}
+
+function assertRowSource<Row>(
+  rows: AsyncGenerator<Row, void, unknown>,
+): asserts rows is RowSource<Row> {
+  if (!(RowSource in rows)) throw new Error('not a row source');
 }
 
 /** The rows 1 and 2, and a trace of how they are read. */
@@ -317,6 +323,21 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       'close session succeeded',
     ]);
   });
+
+  it.each(['return', 'throw'] as const)(
+    'closes after a reading of every row and not before, when %s() comes during it',
+    async (stop) => {
+      const { result, trace } = held();
+      const rows = takeRows(result);
+      assertRowSource(rows);
+
+      const reading = rows[RowSource]((value) => value);
+      const stopping = rows[stop](new Error('caller')).catch(() => done);
+
+      expect([await reading, await stopping]).toEqual([[1, 2], done]);
+      expect(trace).toEqual(['open', 'rows of session', 'read whole', 'close session succeeded']);
+    },
+  );
 
   it('ends the rows before it closes when the caller stops, once', async () => {
     const { result, trace } = held();

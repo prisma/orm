@@ -6,21 +6,28 @@ import {
 } from '@internal/framework-components/runtime';
 import { transactionClosedError } from './runtime-transaction';
 
-const noMoreRows = { done: true, value: undefined } as const;
+/** Hands over the rows and calls `refuse` before it asks for another one, which ends them when it throws. */
+async function* refusedBetweenRows<Row>(
+  rows: AsyncIterableResult<Row>,
+  refuse: () => void,
+): AsyncGenerator<Row, void, unknown> {
+  for await (const row of rows) {
+    yield row;
+    refuse();
+  }
+}
 
 /** The rows of a statement sent in a transaction, refused once the transaction has closed: before the first read, when a row arrives, and before a loop reads on. */
 export class TransactionRows<Row> implements RowSource<Row> {
-  readonly #isClosed: () => boolean;
+  readonly #refuse: () => void;
   readonly #rows: AsyncIterableResult<Row>;
-  #iterator: AsyncIterator<Row, void, unknown> | undefined;
-  #reading = false;
-  #stopped = false;
+  #loop: AsyncGenerator<Row, void, unknown> | undefined;
 
   constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
-    this.#isClosed = isClosed;
     const refuse = () => {
       if (isClosed()) throw transactionClosedError();
     };
+    this.#refuse = refuse;
     this.#rows = rowsOnFirstRead(() => {
       refuse();
       return mapRows(open(), (row) => {
@@ -35,21 +42,15 @@ export class TransactionRows<Row> implements RowSource<Row> {
   }
 
   next(): Promise<IteratorResult<Row, void>> {
-    if (this.#reading && !this.#stopped && this.#isClosed()) {
-      return this.throw(transactionClosedError());
-    }
-    return this.#each().next().then(this.#read, this.#failed);
+    return this.#looped().next();
   }
 
-  async return(): Promise<IteratorResult<Row, void>> {
-    this.#stopped = true;
-    await this.#each().return?.();
-    return noMoreRows;
+  return(): Promise<IteratorResult<Row, void>> {
+    return this.#looped().return();
   }
 
   throw(error: unknown): Promise<IteratorResult<Row, void>> {
-    this.#stopped = true;
-    return this.#each().throw?.(error) ?? Promise.reject(error);
+    return this.#looped().throw(error);
   }
 
   [Symbol.asyncIterator](): this {
@@ -60,18 +61,8 @@ export class TransactionRows<Row> implements RowSource<Row> {
     await this.return();
   }
 
-  #each(): AsyncIterator<Row, void, unknown> {
-    this.#iterator ??= this.#rows[Symbol.asyncIterator]();
-    return this.#iterator;
+  #looped(): AsyncGenerator<Row, void, unknown> {
+    this.#loop ??= refusedBetweenRows(this.#rows, this.#refuse);
+    return this.#loop;
   }
-
-  readonly #read = (result: IteratorResult<Row, void>): IteratorResult<Row, void> => {
-    this.#reading = result.done !== true;
-    return result;
-  };
-
-  readonly #failed = (error: unknown): never => {
-    this.#reading = false;
-    throw error;
-  };
 }
