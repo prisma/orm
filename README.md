@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**21 pull requests to approve, and 4 other things.** Updated 2026-12-29 05:20 UTC.
+**21 pull requests to approve, and 4 other things.** Updated 2026-12-29 05:25 UTC.
 
 ## Pull requests to approve
 
@@ -50,7 +50,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | Not ready: Steward found a wrong name and a wrong rule in ADR 359. They are fixed when you say so; its author is judging the report first |
+| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | Not ready: Steward found a wrong name and a wrong rule in ADR 359. Its author is fixing both, then Steward looks again |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Waits for your answer about nested transactions, see above |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for your permission above |
