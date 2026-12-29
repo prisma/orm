@@ -8,7 +8,7 @@ This document provides a comprehensive index of all Architectural Decision Recor
 - If an ADR already records the decision, add that ADR to the steering list instead of writing a second one.
 - The title states the no. The decision names what to use instead, or says that nothing exists. The consequences say what would reopen the decision, or that no revisit-if condition is recorded. Half a page is enough. Take the next free number; the number of a deleted ADR is never free ([list](adrs/README.md#numbers-that-are-not-used-again)).
 - Whoever declines a request for a reason no ADR records drafts the ADR from the maintainer's words, with status `Proposed`. The same pull request adds it to the steering list and to the [Product scope](#product-scope) table. A maintainer's approval of that pull request is consensus under the [governance](../oss/governance.md#decision-making), so the drafter then sets the status to `Accepted`.
-- To change a decision, write a new ADR, and correct the old one in the same pull request wherever it no longer holds. If nothing of the old one holds any more, delete it: move what is still valid, and the rejected design with the reason against it, to the new ADR, correct every text that refers to the old one, and add its number to the [numbers that are not used again](adrs/README.md#numbers-that-are-not-used-again). Git keeps the old text.
+- To change a decision, write a new ADR, and correct or delete the old one, as the [governance page](../oss/governance.md#changing-a-decision) says.
 
 ## Steering list
 
