@@ -36,6 +36,6 @@ const rows = new StatementRows({
 return new AsyncIterableResult(rows);
 ```
 
-A `StatementRows` can be read once. An object from `streamStatement` ran the statement again for each loop over it, so where you loop over one twice, make a new `StatementRows` for each. Make only one `AsyncIterableResult` from each `StatementRows`, too: when the first read of one result is still sending the statement, a read of another over the same `StatementRows` rejects with `RUNTIME.ITERATOR_CONSUMED`. `begin` is called on the first read. Work that belongs after the last row goes into the optional `ended`, and work that has to run in any case, also when `begin` threw, into the optional `closed`.
+A `StatementRows` can be read once. An object from `streamStatement` ran the statement again for each loop over it, so where you loop over one twice, make a new `StatementRows` for each. Make only one `AsyncIterableResult` from each `StatementRows`, too: a read of a second one rejects with `RUNTIME.ITERATOR_CONSUMED`. `begin` is called on the first read. Work that belongs after the last row goes into the optional `ended`, and work that has to run in any case, also when `begin` threw, into the optional `closed`.
 
 Releases before this one have no `StatementRows`, so a package that uses it no longer accepts them.

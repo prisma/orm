@@ -198,7 +198,7 @@ The aggregate map is emitted into `contract.d.ts` only; `contract.json` carries 
 TypeError: aggregate.bitOr is not a function
 ```
 
-An include reducer fails the same way — `posts.bitOr('weight')` — because a collection has one reducer per operation the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
+An include reducer fails the same way — `posts.bitOr('weight')` — because a collection has reducers only for the operations the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
 
 The fix is to make the two agree. Either compose the extension into the runtime that builds `db`, or re-emit the contract from a configuration that omits it, which withdraws the operation from the types as well.
 

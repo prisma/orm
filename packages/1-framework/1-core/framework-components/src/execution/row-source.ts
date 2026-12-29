@@ -88,6 +88,10 @@ const consumers = {
     by: 'another result that was made from it',
     suggestion: 'Read the result that was made from this one.',
   },
+  otherResult: {
+    by: 'another result made from the same rows',
+    suggestion: 'Make only one result from each StatementRows.',
+  },
 } as const;
 
 export type RowConsumer = keyof typeof consumers;

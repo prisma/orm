@@ -131,22 +131,66 @@ describe('StatementRows', () => {
     expect(trace).not.toContain('closed');
   });
 
-  it.each([
-    ['looped over', (rows: AsyncIterableResult<Row>) => rows[Symbol.asyncIterator]().next()],
-    ['awaited', (rows: AsyncIterableResult<Row>) => rows.toArray()],
-  ])('sends its statement once for two results, the first one %s', async (_name, readFirst) => {
+  describe('from which two results are made', () => {
+    const refusedToSecond = { ...consumed, details: { consumedBy: 'otherResult' } };
+    const itself = (result: AsyncIterableResult<Row>) => result;
+    const mapped = (result: AsyncIterableResult<Row>) => mapRows(result, (row) => row);
+    const layered = (result: AsyncIterableResult<Row>) => rowsOnFirstRead(() => result);
+    const next = async (result: AsyncIterableResult<Row>) => result[Symbol.asyncIterator]().next();
+
+    describe.each([
+      ['directly', itself],
+      ['with mapRows', mapped],
+      ['with rowsOnFirstRead', layered],
+    ])('%s', (_layer, layer) => {
+      it.each<[string, (result: AsyncIterableResult<Row>) => Promise<unknown>, boolean]>([
+        ['is asked for its first row', next, false],
+        ['got its first row', next, true],
+        ['is awaited', (result) => result.toArray(), false],
+        ['was awaited', (result) => result.toArray(), true],
+        ['was looped over', collect, true],
+      ])('refuse every read of the second while or after the first %s', async (_n, read, wait) => {
+        const { rows, trace } = statement();
+        const first = layer(new AsyncIterableResult(rows));
+        const second = layer(new AsyncIterableResult(rows));
+
+        const reading = read(first);
+        if (wait) await reading;
+
+        await expect(collect(second)).rejects.toMatchObject(refusedToSecond);
+        await expect(layer(new AsyncIterableResult(rows)).toArray()).rejects.toMatchObject(
+          refusedToSecond,
+        );
+        await reading;
+        expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
+      });
+    });
+
+    it('give the first every row, also when the second is read in between', async () => {
+      const { rows } = statement();
+      const first = new AsyncIterableResult(rows);
+      const read: Row[] = [];
+
+      for await (const row of first) {
+        read.push(row);
+        await expect(new AsyncIterableResult(rows).toArray()).rejects.toMatchObject(consumed);
+      }
+
+      expect(read).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    });
+  });
+
+  it('sends its statement once when its first row is also asked for by hand', async () => {
     const { rows, trace } = statement();
-    const results = [0, 1].map(() => mapRows(new AsyncIterableResult(rows), (row) => row));
-    const [first, second] = [results[0]!, results[1]!];
 
-    const reading = readFirst(first);
-    const refused = second[Symbol.asyncIterator]().next();
+    const byHand = rows.next();
+    const byResult = mapRows(new AsyncIterableResult(rows), (row) => row)
+      [Symbol.asyncIterator]()
+      .next();
 
-    await expect(refused).rejects.toMatchObject(consumed);
-    await reading;
-    await expect(second.toArray()).rejects.toMatchObject(consumed);
+    await expect(byResult).rejects.toMatchObject(consumed);
+    expect(await byHand).toEqual({ done: false, value: { id: 1 } });
     expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
-    expect(trace.filter((event) => event === 'onRow 1')).toHaveLength(1);
   });
 
   it.each([

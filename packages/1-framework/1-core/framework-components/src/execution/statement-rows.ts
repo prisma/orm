@@ -57,6 +57,9 @@ export interface StatementRowsBody<
   closed?(): void;
 }
 
+/** Says that a result reads `rows` from now on. Throws when they are a statement's and another result already does, because each of the two would get only a part of the rows. */
+export let claimRows: (rows: object) => void;
+
 /**
  * The rows of one `query()` statement, run as an activity. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
  *
@@ -69,6 +72,15 @@ export class StatementRows<
   Row,
 > implements RowSource<Row>
 {
+  static {
+    claimRows = (rows) => {
+      if (!(#claimed in rows)) return;
+      if (rows.#claimed) throw iteratorConsumedError('otherResult');
+      rows.#claimed = true;
+    };
+  }
+
+  #claimed = false;
   #body: StatementRowsBody<TExec, TMutator, TContext, Row> | undefined;
   readonly #queue = new ReadQueue<Row>();
   #state: 'idle' | 'running' | 'finished' = 'idle';
@@ -162,7 +174,7 @@ export class StatementRows<
   readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
-    // Two results made from the same rows may both read first.
+    // A result may read rows that somebody also reads by hand.
     if (this.#state !== 'idle') throw iteratorConsumedError('iterator');
     const body = this.#body;
     if (body === undefined) throw new InvariantError('The rows of a statement are opened once');
