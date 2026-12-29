@@ -154,16 +154,12 @@ class StatementActivityRunImpl<
 
   constructor(options: StatementOptions<TExec, TMutator, TContext>, returns: 'rows' | 'stats') {
     const { plan } = options;
-    let annotations: StatementActivity['annotations'] | undefined;
     this.activity = {
       id: crypto.randomUUID(),
       kind: 'statement',
       returns,
       plan,
-      get annotations() {
-        annotations ??= brandedAnnotations(plan.meta.annotations);
-        return annotations;
-      },
+      annotations: brandedAnnotations(plan.meta.annotations),
     };
     this.#middleware = options.middleware;
     this.#parent = options.parent;
