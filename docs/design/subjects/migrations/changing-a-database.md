@@ -88,7 +88,7 @@ In the database and in a ref file, a level has a prefix, such as `data-loss-forb
 
 ### `db sign --force`
 
-A project changes the list of capabilities that its contract requires. This needs no migration, but each database records the list when it is signed, so each has to be signed again.[^POS-34207] `db migrate` signs a database only if it applies a migration. If none is pending, `db sign` has to do it, and a database that allows only migrations refuses that.
+A project changes the list of capabilities that its contract requires. This needs no migration, but the signature of each database has a hash of the list, so each has to be signed again.[^POS-34207] `db migrate` signs a database only if it applies a migration. If none is pending, `db sign` has to do it, and a database that allows only migrations refuses that.
 
 [^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every target. `db migrate` signs a database only if it applies a migration. Otherwise `db sign` does it, or `db update` where the change policy permits `reconcile`.
 
@@ -119,7 +119,7 @@ A project changes the list of capabilities that its contract requires. This need
 [^POS-42899]: **POS-42899.** The published skill must describe the `migration ref policy` commands, although no error may name them. *Applies to:* The skill `prisma-8`, as reference beside the format of a ref file, and never as an answer to a refusal.
 [^POS-75188]: **POS-75188.** The help of `migration ref policy set` and `migration ref policy delete` must say that a refused deploy or plan is no reason to change the policies of a ref. *Applies to:* These two commands.
 
-A test over all policy errors checks this. Another one checks that in our packages, only the commands' own files and the places where the command line registers them name `ref policy`. Nothing checks what the skill advises, so a reviewer has to.
+A test over all policy errors checks this. Another one searches the source files of our packages (`src`), and allows only the commands' own files and the three that register them to name `ref policy`. Nothing checks what the skill advises, so a reviewer has to.
 
 ## What a dry run shows
 
