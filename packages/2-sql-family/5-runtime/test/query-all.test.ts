@@ -77,6 +77,25 @@ describe('a driver that answers with every row at once', () => {
     });
   });
 
+  it.each([
+    ['with an onRow middleware', false],
+    ['without one', true],
+  ])(
+    'may give records, which are read as those of query() are: %s',
+    async (_case, withoutOnRow) => {
+      const { rows } = await first({
+        ...answer([{ id: 1, other: 'x' }, { id: 2 }], []),
+        withoutOnRow,
+      });
+
+      expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+      await expect(first({ ...answer([{ other: 'x' }], []), withoutOnRow })).rejects.toMatchObject({
+        code: 'RUNTIME.RAW_ROW_COLUMN_MISSING',
+        details: { column: 'id', resultColumns: ['other'] },
+      });
+    },
+  );
+
   it('reads rows whose codec waits', async () => {
     const { rows } = await first({ ...answer([[1], [null]]), withoutOnRow: true, waits: true });
 

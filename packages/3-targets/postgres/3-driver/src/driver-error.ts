@@ -1,13 +1,17 @@
+import type { NextAction } from '@internal/utils/structured-error';
+
 export interface DriverRuntimeError extends Error {
   readonly code:
     | 'DRIVER.NOT_CONNECTED'
     | 'DRIVER.ALREADY_CONNECTED'
+    | 'DRIVER.MULTIPLE_STATEMENTS'
     | 'DRIVER.PREPARE_FAILED'
     | 'DRIVER.RESULT_ROWS_TAKEN'
     | 'DRIVER.TRANSACTION_ROLLED_BACK';
   readonly category: 'DRIVER';
   readonly severity: 'error';
   readonly fix?: string;
+  readonly nextActions?: readonly NextAction[];
   readonly details?: Record<string, unknown>;
 }
 

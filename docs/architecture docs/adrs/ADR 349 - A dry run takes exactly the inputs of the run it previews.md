@@ -1,6 +1,6 @@
 # ADR 349 — A dry run takes exactly the inputs of the run it previews
 
-**Status:** Proposed
+**Status:** Accepted
 
 ## A worked example
 

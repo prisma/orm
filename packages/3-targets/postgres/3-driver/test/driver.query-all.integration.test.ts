@@ -40,9 +40,10 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
       pool: pg.Pool,
     ) => Promise<T>,
     options: PostgresDriverCreateOptions = { cursor: { disabled: true } },
+    Client = pg.Client,
   ): Promise<T> {
     const { connectionString } = database;
-    const pool = new pg.Pool({ connectionString, max: 1 });
+    const pool = new pg.Pool({ connectionString, max: 1, Client });
     const driver = postgresRuntimeDriverDescriptor.create(options);
     await driver.connect(
       kind === 'pgPool'
@@ -135,6 +136,55 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     });
   });
 
+  describe.each([
+    ["pg's own client", (query: unknown) => query],
+    [
+      'a client with a wrapper',
+      (query: unknown) =>
+        (...args: unknown[]) =>
+          (query as (...all: unknown[]) => unknown)(...args),
+    ],
+  ])('several statements in one text, on %s', (_client, around) => {
+    const sql = 'create table if not exists twice (id int); insert into twice values (1), (2)';
+
+    async function onPool<T>(use: (driver: SqlQueryable) => Promise<T>): Promise<T> {
+      return withDriver('pgPool', async (driver, pool) => {
+        pool.on('connect', (client) => {
+          const query = client.query.bind(client);
+          const wrapped = around(query);
+          if (wrapped !== query) Object.assign(client, { query: wrapped });
+        });
+        await driver.execute({ sql: 'drop table if exists twice' });
+        return use(driver);
+      });
+    }
+    const stored = (driver: SqlQueryable) => queryRows(driver, 'select id from twice');
+
+    it.each([
+      ['query()', (driver: SqlQueryable) => queryRows(driver, sql)],
+      ['queryAll()', (driver: SqlQueryable) => all(driver, { sql })],
+    ])('are run and then refused by %s, with an error that says both', async (_name, read) => {
+      await onPool(async (driver) => {
+        await expect(read(driver)).rejects.toMatchObject({
+          code: 'DRIVER.MULTIPLE_STATEMENTS',
+          category: 'DRIVER',
+          message: expect.stringContaining('PostgreSQL has run them'),
+          fix: expect.stringContaining('one statement'),
+          nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
+          details: { results: 2 },
+        });
+        expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
+      });
+    });
+
+    it('are run by execute(), which counts no rows for them', async () => {
+      await onPool(async (driver) => {
+        expect(await driver.execute({ sql })).toEqual({ affectedRows: 0 });
+        expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
+      });
+    });
+  });
+
   it('gives its connection back to the pool, also after an error', async () => {
     await withDriver('pgPool', async (driver, pool) => {
       await all(driver, { sql: 'select 1' });
@@ -150,44 +200,59 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     ).toBeUndefined();
   });
 
-  describe('with a client that ignores the array mode', () => {
-    async function answeredWith(rows: readonly Record<string, unknown>[]) {
+  describe('gives rows as objects, as query() does, from', () => {
+    const request = { sql: "select 1 as id, 'x' as name" };
+    const answer = { columns: ['id', 'name'], rows: [{ id: '1', name: 'x' }] };
+
+    it('a client with a function in the place of its query(), which gets objects too', async () => {
+      const seen: unknown[] = [];
+      const read = await withDriver('pgPool', async (driver, pool) => {
+        pool.on('connect', (client) => {
+          const query = client.query.bind(client);
+          const watched = async (statement: string) => {
+            const result = await query(statement);
+            seen.push(...result.rows);
+            return result;
+          };
+          Object.assign(client, { query: watched });
+        });
+        return all(driver, request);
+      });
+
+      expect({ read, seen }).toEqual({ read: answer, seen: answer.rows });
+    });
+
+    it('a client whose class extends the one of pg, with a query() of its own', async () => {
+      const seen: unknown[] = [];
+      class WatchedClient extends pg.Client {}
+      Object.assign(WatchedClient.prototype, {
+        async query(this: pg.Client, ...args: unknown[]) {
+          const result = await Reflect.apply(pg.Client.prototype.query, this, args);
+          seen.push(...result.rows);
+          return result;
+        },
+      });
+      const read = await withDriver(
+        'pgPool',
+        (driver) => all(driver, request),
+        { cursor: { disabled: true } },
+        WatchedClient,
+      );
+
+      expect({ read, seen }).toEqual({ read: answer, seen: answer.rows });
+    });
+
+    it('a stand-in for pg, also when its rows have different columns and it names none', async () => {
+      const rows = [{ id: '1', name: null }, { name: 'x', id: '2' }, { id: '3' }];
       const client = Object.assign(new pg.Client(), {
         release() {},
-        query: async ({ text }: { text: string }) => ({
-          rows: text === '' ? [] : rows,
-          fields: [],
-        }),
+        query: async ({ text }: { text: string }) => ({ rows: text === '' ? [] : rows }),
       });
       const pool = Object.assign(new pg.Pool(), { connect: async () => client });
       const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
       await driver.connect({ kind: 'pgPool', pool, ownedByDriver: false });
-      return all(driver, { sql: 'select id, name from t' });
-    }
 
-    it('reads its records, in whichever order their columns are', async () => {
-      const rows = [
-        { id: '1', name: null },
-        { name: 'x', id: '2' },
-      ];
-
-      expect(await answeredWith(rows)).toEqual({
-        columns: ['id', 'name'],
-        rows: [
-          ['1', null],
-          ['2', 'x'],
-        ],
-      });
-    });
-
-    it.each([
-      ['lacks a column', { id: '2' }],
-      ['has a column more', { id: '2', name: 'x', city: 'Oslo' }],
-      ['has another column', { id: '2', city: 'Oslo' }],
-    ])('refuses a record that %s', async (_case, second) => {
-      await expect(answeredWith([{ id: '1', name: 'x' }, second])).rejects.toThrow(
-        'Row 2 of the result has the columns',
-      );
+      expect(await all(driver, request)).toEqual({ columns: [], rows });
     });
   });
 });

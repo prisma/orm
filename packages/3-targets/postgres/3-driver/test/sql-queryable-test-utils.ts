@@ -37,7 +37,9 @@ export async function queryRows<Row>(
 /** The rows of a `queryAll()` answer as `query()` gives them. */
 export function recordsOf({ columns, rows }: SqlQueryResult): Record<string, unknown>[] {
   return rows.map((row) =>
-    Object.fromEntries(columns.map((column, index) => [column, row[index]])),
+    Array.isArray(row)
+      ? Object.fromEntries(columns.map((column, index) => [column, row[index]]))
+      : { ...row },
   );
 }
 

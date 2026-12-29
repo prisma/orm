@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import type { SqlQueryable } from '@internal/sql-relational-core/ast';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg, { type QueryResult } from 'pg';
@@ -16,6 +17,7 @@ const query = (driver: SqlQueryable) => queryRows(driver, request.sql, request.p
 const execute = (driver: SqlQueryable) => driver.execute(request);
 
 const answers = { columns: ['id'], rows: [['7']] };
+const answersAsRecords = { columns: ['id'], rows: [{ id: '7' }] };
 const reads: readonly [string, (driver: SqlQueryable) => Promise<unknown>, unknown][] = [
   ['queryAll()', queryAll, answers],
   ['query()', query, [{ id: '7' }]],
@@ -123,6 +125,10 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
     const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
     await driver.connect({ kind: 'pgPool', pool, ownedByDriver: false });
     try {
+      // The server takes one connection at a time, and may still be closing that of the last test.
+      await vi.waitFor(() => driver.execute({ sql: 'select 1' }), {
+        timeout: timeouts.databaseOperation,
+      });
       return await use(driver);
     } finally {
       await driver.close();
@@ -131,17 +137,32 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
   }
 
   describe.each(waysAround)('with %s around query', (_way, clientWith) => {
-    it.each(reads)('%s leaves them there', async (_name, read, answer) => {
-      const results: QueryResult[] = [];
+    it('are records, as pg gives them unless it is asked for lists', async () => {
+      const seen: unknown[] = [];
       const Client = clientWith((run) => async (statement) => {
         const result = await run(statement);
-        if (isRequest(statement)) results.push(result);
+        if (isRequest(statement)) seen.push(...result.rows);
         return result;
       });
 
-      expect(await withPool(Client, read)).toEqual(answer);
-      expect(results.map(({ rows }) => rows.length)).toEqual([1]);
+      expect(await withPool(Client, queryAll)).toEqual(answersAsRecords);
+      expect(seen).toEqual([{ id: '7' }]);
     });
+
+    it.each([['queryAll()', queryAll, answersAsRecords], ...reads.slice(1)] as const)(
+      '%s leaves them there',
+      async (_name, read, answer) => {
+        const results: QueryResult[] = [];
+        const Client = clientWith((run) => async (statement) => {
+          const result = await run(statement);
+          if (isRequest(statement)) results.push(result);
+          return result;
+        });
+
+        expect(await withPool(Client, read)).toEqual(answer);
+        expect(results.map(({ rows }) => rows.length)).toEqual([1]);
+      },
+    );
 
     it.each(caches)('a cache that gives %s answers as before', async (_name, cache) => {
       const twice = await withPool(clientWith(cache), async (driver) => [
@@ -149,7 +170,7 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         await queryAll(driver),
       ]);
 
-      expect(twice).toEqual([answers, answers]);
+      expect(twice).toEqual([answersAsRecords, answersAsRecords]);
     });
   });
 
@@ -194,6 +215,88 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         }
       },
     );
+
+    it('takes the rows of explain() too', async () => {
+      const results: QueryResult[] = [];
+      const own = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(async function (
+        this: pg.Client,
+        ...args: unknown[]
+      ) {
+        const result = await (own.bind(this) as (...all: unknown[]) => Promise<QueryResult>)(
+          ...args,
+        );
+        if (String(args[0]).startsWith('EXPLAIN')) results.push(result);
+        return result;
+      } as never);
+
+      const explained = await withPool(pg.Client, async (driver) => driver.explain?.(request));
+
+      expect(explained?.rows).toHaveLength(1);
+      expect(results).toHaveLength(1);
+      expect(() => results[0]?.rows.length).toThrow(
+        expect.objectContaining({ code: 'DRIVER.RESULT_ROWS_TAKEN' }),
+      );
+    });
+
+    it('says in console.log what became of the rows, and lets nobody take that text for one', async () => {
+      const results: QueryResult[] = [];
+      replaceQuery((run) => async (statement) => {
+        const result = await run(statement);
+        if (isRequest(statement)) results.push(result);
+        return result;
+      });
+      await withPool(pg.Client, queryAll);
+      const [result] = results;
+      const rows = result?.rows ?? [];
+
+      expect(inspect(result)).toContain(
+        "rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]",
+      );
+      const attempts: Record<string, () => unknown> = {
+        index: () => rows[0],
+        destructuring: () => {
+          const [first] = rows;
+          return first;
+        },
+        at: () => rows.at(0),
+        map: () => rows.map((row) => row),
+        forEach: () => rows.forEach(() => {}),
+        concat: () => [].concat(rows as never),
+        spread: () => ({ ...rows }),
+        entries: () => Object.entries(rows),
+        values: () => Object.values(rows),
+        in: () => 0 in rows,
+        hasOwn: () => Object.hasOwn(rows, 0),
+        descriptor: () => Object.getOwnPropertyDescriptor(rows, 0),
+        names: () => Object.getOwnPropertyNames(rows),
+        from: () => Array.from(rows),
+        json: () => JSON.stringify(rows),
+        text: () => String(rows),
+        clone: () => structuredClone(rows),
+        apply: () => Math.max.apply(null, rows),
+        write: () => {
+          rows[0] = {};
+        },
+        empty: () => {
+          rows.length = 0;
+        },
+        remove: () => Reflect.deleteProperty(rows, 0),
+        define: () => Object.defineProperty(rows, 0, { value: {} }),
+        freeze: () => Object.freeze(rows),
+        preventExtensions: () => Object.preventExtensions(rows),
+        setPrototypeOf: () => Object.setPrototypeOf(rows, null),
+      };
+      const answered = Object.keys(attempts).filter((name) => {
+        try {
+          attempts[name]?.();
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      expect(answered).toEqual([]);
+    });
 
     it.each(caches)('never answers empty from a cache that gives %s', async (_name, cache) => {
       let around: Query | undefined;
