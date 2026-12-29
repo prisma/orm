@@ -494,15 +494,6 @@ export function transactionClosedError(): Error {
   );
 }
 
-/** For a result that arrives after its transaction has ended. Its rows come from the database, or from a middleware that answered without sending the statement. */
-export function resultAfterTransactionClosedError(): Error {
-  return runtimeError(
-    'RUNTIME.TRANSACTION_CLOSED',
-    'The transaction ended before the result of this statement was read. The statement may have been sent, so check whether its changes are stored. Consume query results and await execute calls inside the transaction callback.',
-    {},
-  );
-}
-
 export function savepointOptionsUnsupportedError(options: RuntimeTransactionOptions): Error {
   return runtimeError(
     'RUNTIME.SAVEPOINT_OPTIONS_UNSUPPORTED',

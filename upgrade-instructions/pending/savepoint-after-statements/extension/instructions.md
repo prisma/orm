@@ -21,6 +21,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\.connection\([\s\S]*\.release\('
+  - id: loop-beside-commit-of-a-held-transaction
+    summary: |
+      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED`. Await the loop first.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\.connection\([\s\S]*\.transaction\([\s\S]*\.commit\('
 ---
 
 ## `savepoint-waits-for-earlier-statements`
@@ -89,3 +96,19 @@ try {
 ```
 
 If the code needs the connection only for the transaction, `db.transaction()` does all of this. A client that was closed this way can't be used again: create a new one, with a new `pg.Client` if you passed one.
+
+## `loop-beside-commit-of-a-held-transaction`
+
+This concerns only clients created with `cursor` (PostgreSQL) or `stream: true` (MySQL and MariaDB), and only a transaction from `connection.transaction()`. In `db.transaction()`, such a loop failed with the same error before. In each file matched by `detection`, look for a query on the transaction that is still being read when `commit()` or `rollback()` is called, and await it first:
+
+```ts
+// before
+const reading = readAll(tx.query(plan));
+await tx.commit();
+await reading;
+// after
+await readAll(tx.query(plan));
+await tx.commit();
+```
+
+A driver of your own that hands over rows while the query still runs should do the same: when `commit()` or `rollback()` is called, close the query, and let a later read reject with `resultAfterTransactionClosedError()` from `@prisma/orm-family-sql/relational-core/ast`.

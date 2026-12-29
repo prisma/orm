@@ -59,6 +59,29 @@ const titles = async (q: Pick<SqliteTransactionContext<Contract>, 'orm'>) =>
   ).map((post) => post.title);
 
 describe('tx.transaction on sqlite', () => {
+  it('ends a transaction and a nested one while a query in each is half read, and refuses to read on', async () => {
+    const readPosts = (q: Pick<SqliteTransactionContext<Contract>, 'orm'>) =>
+      q.orm.Post.select('id').all()[Symbol.asyncIterator]();
+    const { outer, nested } = await db.transaction(async (tx) => {
+      const nested = await tx.transaction(async (inner) => {
+        await create(inner, 1, 'A');
+        await create(inner, 2, 'B');
+        const reading = readPosts(inner);
+        await reading.next();
+        return { reading };
+      });
+      await create(tx, 3, 'C');
+      const outer = readPosts(tx);
+      await outer.next();
+      return { outer: { reading: outer }, nested };
+    });
+
+    for (const { reading } of [outer, nested]) {
+      await expect(reading.next()).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_CLOSED' });
+    }
+    expect(await titles(db)).toEqual(['A', 'B', 'C']);
+  });
+
   it('passes the facade context to the nested callback and commits the work around the nested transaction that threw', async () => {
     let inside: string[] = [];
     await db.transaction(async (tx) => {

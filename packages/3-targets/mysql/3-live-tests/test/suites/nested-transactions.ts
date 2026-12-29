@@ -57,6 +57,41 @@ export function describeNestedTransactions(server: LiveServer): void {
       });
     });
 
+    it.each([true, false])(
+      'ends a transaction and a nested one while a query in each is half read, and refuses to read on, with stream: %s',
+      async (stream) => {
+        await withSeededDatabase(server, exampleDatabase, async (url) => {
+          await using db = server.client({
+            url,
+            verifyContractSignature: false,
+            poolOptions: { max: 1 },
+            stream,
+          });
+          const readUsers = (q: Pick<Tx, 'orm'>) =>
+            q.orm.User.select('id').all()[Symbol.asyncIterator]();
+          const { outer, nested } = await db.transaction(async (tx) => {
+            const nested = await tx.transaction(async (inner) => {
+              await create(inner, 10, 'a@nested.example');
+              const reading = readUsers(inner);
+              await reading.next();
+              return { reading };
+            });
+            await create(tx, 11, 'b@nested.example');
+            const outer = readUsers(tx);
+            await outer.next();
+            return { outer: { reading: outer }, nested };
+          });
+
+          for (const { reading } of [outer, nested]) {
+            await expect(reading.next()).rejects.toMatchObject({
+              code: 'RUNTIME.TRANSACTION_CLOSED',
+            });
+          }
+          expect(await emails(db)).toEqual(['a@nested.example', 'b@nested.example']);
+        });
+      },
+    );
+
     it('rolls back the innermost of three nested transactions and commits the middle and outer ones', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
         await using db = server.client({

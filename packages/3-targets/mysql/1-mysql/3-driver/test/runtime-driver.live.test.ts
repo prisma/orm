@@ -1,5 +1,6 @@
 import { connect, createServer, type Socket } from 'node:net';
 import { inspect } from 'node:util';
+import type { SqlTransaction } from '@internal/sql-relational-core/ast';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it, vi } from 'vitest';
@@ -50,6 +51,40 @@ function describeRuntimeDriver(server: DriverServer): void {
 
   const twoHundredNumbers =
     'WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < 200) SELECT n FROM s';
+
+  const closed = { code: 'RUNTIME.TRANSACTION_CLOSED' };
+
+  /** Runs `fn` with an open transaction whose queries stream, on a table `t` with a number `n`. */
+  async function withTransactionOnStream(
+    fn: (on: {
+      readonly transaction: SqlTransaction;
+      readonly stored: () => Promise<number[]>;
+    }) => Promise<void>,
+  ): Promise<void> {
+    await withMysqlDatabase(
+      ({ url }) =>
+        withDriver(
+          url,
+          async (driver) => {
+            await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
+            const connection = await driver.acquireConnection();
+            const stored = async () =>
+              (
+                await collect(
+                  connection.query<{ n: string }>({ sql: 'SELECT n FROM t ORDER BY n' }),
+                )
+              ).map(({ n }) => Number(n));
+            try {
+              await fn({ transaction: await connection.beginTransaction(), stored });
+            } finally {
+              await connection.release();
+            }
+          },
+          single,
+        ),
+      server.urlVariable,
+    );
+  }
 
   /** MySQL's names for the commands a client sends, by the first byte of the command packet. */
   const COMMAND_NAMES: Readonly<Record<number, string>> = {
@@ -1548,46 +1583,144 @@ function describeRuntimeDriver(server: DriverServer): void {
       );
     });
 
-    it('runs a statement sent on a transaction while a stream on it is still arriving after the stream ends, and a commit sent after it after it, as the Postgres driver does with a cursor', async () => {
-      await withMysqlDatabase(
-        ({ url }) =>
-          withDriver(
-            url,
-            async (driver) => {
-              await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
-              const connection = await driver.acquireConnection();
-              const transaction = await connection.beginTransaction();
-              let lastRowAt = 0;
-              let insertedAt = 0;
-              let inserted: Promise<unknown> | undefined;
-              let committed: Promise<void> | undefined;
-              for await (const _row of transaction.query({ sql: tenSlowRows })) {
-                lastRowAt = performance.now();
-                inserted ??= transaction
-                  .execute({ sql: 'INSERT INTO t VALUES (?1)', params: [1] })
-                  .then((stats) => {
-                    insertedAt = performance.now();
-                    return stats;
-                  });
-                committed ??= transaction.commit();
-              }
-              const stats = await inserted;
-              await committed;
-              await connection.release();
-              expect({
-                insertedAfterLastRow: insertedAt >= lastRowAt,
-                stats,
-                after: await collect(driver.query({ sql: 'SELECT n FROM t' })),
-              }).toEqual({
-                insertedAfterLastRow: true,
-                stats: { affectedRows: 1 },
-                after: [{ n: '1' }],
-              });
-            },
-            streaming,
-          ),
-        server.urlVariable,
-      );
+    it('runs a statement sent on a transaction while a stream on it is still arriving, and a commit sent after it closes the stream, runs after the statement and stores it', async () => {
+      await withTransactionOnStream(async ({ transaction, stored }) => {
+        const rows = transaction.query<{ n: string }>({ sql: manyRows })[Symbol.asyncIterator]();
+        expect(await rows.next()).toMatchObject({ done: false });
+        const inserted = transaction.execute({ sql: 'INSERT INTO t VALUES (?1)', params: [1] });
+
+        await transaction.commit();
+
+        expect(await inserted).toEqual({ affectedRows: 1 });
+        await expect(rows.next()).rejects.toMatchObject(closed);
+        expect(await stored()).toEqual([1]);
+      });
+    });
+
+    describe.each(['commit', 'rollback'] as const)(
+      'with a stream in the transaction that the caller has half read, %s()',
+      (end) => {
+        it('does not wait for the caller, and a later read rejects instead of ending', async () => {
+          await withTransactionOnStream(async ({ transaction, stored }) => {
+            await transaction.execute({ sql: 'INSERT INTO t VALUES (1)' });
+            const rows = transaction.query({ sql: manyRows })[Symbol.asyncIterator]();
+            await rows.next();
+
+            await transaction[end]();
+
+            await expect(rows.next()).rejects.toMatchObject(closed);
+            await expect(rows.next()).resolves.toMatchObject({ done: true });
+            expect(await stored()).toEqual(end === 'commit' ? [1] : []);
+          });
+        });
+
+        it('ends a loop that runs beside it with the same error', async () => {
+          await withTransactionOnStream(async ({ transaction, stored }) => {
+            const refused = expect(
+              drain(transaction.query({ sql: manyRows })[Symbol.asyncIterator]()),
+            ).rejects.toMatchObject(closed);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+
+            await transaction[end]();
+
+            await refused;
+            expect(await stored()).toEqual([]);
+          });
+        });
+
+        it('leaves a result readable that had arrived whole, as without streaming', async () => {
+          await withTransactionOnStream(async ({ transaction }) => {
+            const rows = transaction.query<{ n: string }>({ sql: numbers })[Symbol.asyncIterator]();
+            await rows.next();
+            await new Promise((resolve) => setTimeout(resolve, 50));
+
+            await transaction[end]();
+
+            expect([await rows.next(), await rows.next(), await rows.next()]).toEqual([
+              { done: false, value: { n: '2' } },
+              { done: false, value: { n: '3' } },
+              { done: true, value: undefined },
+            ]);
+          });
+        });
+
+        it('does the same for a savepoint, and the transaction goes on', async () => {
+          await withTransactionOnStream(async ({ transaction, stored }) => {
+            const savepoint = await transaction.savepoint('sp_1');
+            await savepoint.execute({ sql: 'INSERT INTO t VALUES (1)' });
+            const rows = savepoint.query({ sql: manyRows })[Symbol.asyncIterator]();
+            await rows.next();
+
+            await savepoint[end]();
+            await transaction.execute({ sql: 'INSERT INTO t VALUES (2)' });
+            await expect(rows.next()).rejects.toMatchObject(closed);
+            await transaction.commit();
+
+            expect(await stored()).toEqual(end === 'commit' ? [1, 2] : [2]);
+          });
+        });
+      },
+    );
+
+    it.runIf(server.displayName === 'MariaDB')(
+      'stores every row of a write that returns rows and that a commit finds half read or not yet started',
+      async () => {
+        await withTransactionOnStream(async ({ transaction, stored }) => {
+          const write = (from: number) =>
+            transaction
+              .query({
+                sql: `INSERT INTO t SELECT ${from} + seq FROM seq_1_to_30000 RETURNING n, REPEAT('x', 200) AS pad`,
+              })
+              [Symbol.asyncIterator]();
+          const halfRead = write(0);
+          await halfRead.next();
+          const notStarted = write(30000).next();
+
+          await transaction.commit();
+
+          expect(await notStarted).toMatchObject({ done: false, value: { n: '30001' } });
+          expect((await stored()).length).toBe(60000);
+        });
+      },
+    );
+
+    it.runIf(server.displayName === 'MariaDB').each(['on a pooled connection', 'in a transaction'])(
+      'stores every row of a write that returns rows when its caller stops reading them early, %s',
+      async (where) => {
+        await withMysqlDatabase(
+          ({ url }) =>
+            withDriver(
+              url,
+              async (driver) => {
+                await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
+                const connection = await driver.acquireConnection();
+                const transaction = await connection.beginTransaction();
+                const on = where === 'in a transaction' ? transaction : driver;
+                const sql =
+                  "INSERT INTO t SELECT seq FROM seq_1_to_60000 RETURNING n, REPEAT('x', 200) AS pad";
+                for await (const _row of on.query({ sql })) break;
+                await transaction.commit();
+                await connection.release();
+
+                expect(await collect(driver.query({ sql: 'SELECT COUNT(*) AS n FROM t' }))).toEqual(
+                  [{ n: '60000' }],
+                );
+              },
+              streaming,
+            ),
+          server.urlVariable,
+        );
+      },
+    );
+
+    it('keeps the error of a statement that fails while the transaction ends', async () => {
+      await withTransactionOnStream(async ({ transaction }) => {
+        const failing = expect(
+          drain(transaction.query({ sql: 'SELECT * FROM missing' })[Symbol.asyncIterator]()),
+        ).rejects.toMatchObject({ name: 'SqlQueryError', sqlState: '42S02' });
+        await transaction.commit();
+        await failing;
+      });
     });
 
     it('runs statements on a transaction in the order they are sent, so a statement with values sent before a rollback is rolled back', async () => {

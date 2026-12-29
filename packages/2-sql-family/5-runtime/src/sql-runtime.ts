@@ -39,7 +39,10 @@ import type {
   SqlTransaction,
   SqlTransactionOptions,
 } from '@internal/sql-relational-core/ast';
-import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
+import {
+  collectOrderedParamRefs,
+  resultAfterTransactionClosedError,
+} from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
 import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
 import {
@@ -122,7 +125,6 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
-  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
   type TransactionRuntime,
   transactionClosedError,
