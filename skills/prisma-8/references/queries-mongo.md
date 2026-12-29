@@ -219,7 +219,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 - **Inside an embedded document,** which is written as a whole, a value written without the field deletes it. Update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x'), u('reading.count').inc(1)])`.
 - **Use a path only where the embedded document exists.** MongoDB refuses the update where it is null, and where it is missing it stores a document with those keys alone. There, write the whole value.
 - **To write a value yourself,** wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one.
-- **For an `Unsupported` field,** the Prisma 6 client hid the value, so use `select` where a row leaves the application.
+- **For an `Unsupported` field,** the Prisma 6 client hid the value, so use `select` where a row leaves the application. `select` takes whole top-level fields: a field inside an embedded document stays in it, so remove that key from the object, or leave out the embedded document.
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
