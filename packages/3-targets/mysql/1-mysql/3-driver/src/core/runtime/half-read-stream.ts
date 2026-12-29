@@ -30,6 +30,7 @@ export class HalfReadStream {
   #failure: unknown;
   #kept: unknown[] = [];
   #closing: Promise<void> | undefined;
+  #stopping: Promise<unknown> | undefined;
   #ending: TransactionEnding | undefined;
 
   /** `stop` ends the statement and drops the rest of its rows, and resolves with the error of a write that failed meanwhile. */
@@ -77,6 +78,12 @@ export class HalfReadStream {
     return reading;
   }
 
+  /** Ends the statement and drops the rest of its rows. Whoever asks first, a caller that stops reading, the end of the transaction or the release of the connection, the others get the same stop: a second cancel could reach the next statement on the connection. Resolves with the error of a write that failed on a row nobody had read. */
+  stop(): Promise<unknown> {
+    this.#stopping ??= this.#stop();
+    return this.#stopping;
+  }
+
   /** Closes the stream for the end of the transaction, after the row that is on its way, and frees the client. */
   close(ending: TransactionEnding): Promise<void> {
     if (this.#closing === undefined) {
@@ -101,7 +108,7 @@ export class HalfReadStream {
           this.#kept.push(row);
         }
       }
-      this.#failure = await this.#stop();
+      this.#failure = await this.stop();
       ending.failure ??= this.#failure;
     } finally {
       this.#freeClient();

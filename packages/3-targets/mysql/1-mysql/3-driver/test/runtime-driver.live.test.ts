@@ -1754,6 +1754,128 @@ function describeRuntimeDriver(server: DriverServer): void {
       },
     );
 
+    it.each(['commit', 'release'] as const)(
+      'with a stream that is half read, release and commit cancel it once when its caller stops reading while %s() is called',
+      async (end) => {
+        await withMysqlDatabase(
+          ({ url }) =>
+            withCountingProxy(url, async (proxyUrl, counts) => {
+              await withDriver(
+                proxyUrl.href,
+                async (driver) => {
+                  await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
+                  const connection = await driver.acquireConnection();
+                  const transaction = await connection.beginTransaction();
+                  await transaction.execute({ sql: 'INSERT INTO t VALUES (1)' });
+                  const rows = transaction.query({ sql: slowRows })[Symbol.asyncIterator]();
+                  await rows.next();
+
+                  const stopping = rows.return?.();
+                  if (end === 'commit') await transaction.commit();
+                  await connection.release();
+                  await stopping;
+
+                  expect(counts.kills()).toHaveLength(1);
+                  expect(await collect(driver.query({ sql: 'SELECT n FROM t' }))).toEqual(
+                    end === 'commit' ? [{ n: '1' }] : [],
+                  );
+                },
+                streaming,
+              );
+            }),
+          server.urlVariable,
+        );
+      },
+    );
+
+    describe('with a stream on a held connection that the caller has half read, release()', () => {
+      async function withHalfRead(
+        sql: string,
+        fn: (on: {
+          readonly driver: ReturnType<typeof server.runtime.create>;
+          readonly rows: AsyncIterator<unknown>;
+          readonly release: () => Promise<void>;
+        }) => Promise<void>,
+      ): Promise<void> {
+        await withMysqlDatabase(
+          ({ url }) =>
+            withDriver(
+              url,
+              async (driver) => {
+                await driver.execute({ sql: 'CREATE TABLE u (n INT PRIMARY KEY)' });
+                const connection = await driver.acquireConnection();
+                const rows = connection.query({ sql })[Symbol.asyncIterator]();
+                await rows.next();
+                await fn({ driver, rows, release: () => connection.release() });
+              },
+              single,
+            ),
+          server.urlVariable,
+        );
+      }
+
+      it('makes a later read reject instead of ending', async () => {
+        await withHalfRead(manyRows, async ({ rows, release }) => {
+          await release();
+          await expect(rows.next()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+        });
+      });
+
+      it('leaves no cancel behind for the statement of the next caller', async () => {
+        await withMysqlDatabase(
+          ({ url }) =>
+            withDriver(
+              url,
+              async (driver) => {
+                await driver.execute({ sql: 'CREATE TABLE t (n INT)' });
+                for (let round = 1; round <= 200; round++) {
+                  const connection = await driver.acquireConnection();
+                  const rows = connection.query({
+                    sql: `WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < ${150 + round}) SELECT n, REPEAT('x', 200) AS pad FROM s`,
+                  });
+                  await rows[Symbol.asyncIterator]().next();
+                  await connection.release();
+                  await driver.execute({ sql: `INSERT INTO t VALUES (${round})` });
+                }
+                expect(await collect(driver.query({ sql: 'SELECT COUNT(*) AS n FROM t' }))).toEqual(
+                  [{ n: '200' }],
+                );
+              },
+              single,
+            ),
+          server.urlVariable,
+        );
+      });
+
+      it.runIf(server.displayName === 'MariaDB')(
+        'stores every row of a write that returns rows',
+        async () => {
+          const write =
+            "INSERT INTO u SELECT seq FROM seq_1_to_60000 RETURNING n, REPEAT('x', 200) AS pad";
+          await withHalfRead(write, async ({ driver, release }) => {
+            await release();
+            expect(await collect(driver.query({ sql: 'SELECT COUNT(*) AS n FROM u' }))).toEqual([
+              { n: '60000' },
+            ]);
+          });
+        },
+      );
+
+      it.runIf(server.displayName === 'MariaDB')(
+        'reports the error of a write that fails on a later row, and returns the connection',
+        async () => {
+          const failsLate =
+            "INSERT INTO u SELECT IF(seq = 60000, 1, seq) FROM seq_1_to_60000 RETURNING n, REPEAT('x', 200) AS pad";
+          await withHalfRead(failsLate, async ({ driver, release }) => {
+            await expect(release()).rejects.toMatchObject({ sqlState: '23505' });
+            expect(await collect(driver.query({ sql: 'SELECT COUNT(*) AS n FROM u' }))).toEqual([
+              { n: '0' },
+            ]);
+          });
+        },
+      );
+    });
+
     it('keeps the error of a statement that fails while the transaction ends', async () => {
       await withTransactionOnStream(async ({ transaction }) => {
         const failing = expect(

@@ -284,7 +284,11 @@ abstract class MysqlQueryable implements SqlQueryable {
           const next = await stream.next();
           const end = this.waitingEnd;
           if (end !== undefined) void stream.close(end);
-          if (next.done) break;
+          if (next.done) {
+            // The driver took the rest of the rows when it gave the connection back, so this is not their end.
+            if (this.handedBack && !stream.closedByEnd) throw connectionReleased(this.displayName);
+            break;
+          }
           yield blindCast<
             Row,
             'the package streams the rows the statement produces, shaped by the query'
@@ -294,11 +298,13 @@ abstract class MysqlQueryable implements SqlQueryable {
       } catch (error) {
         settled = true;
         if (stream.closedByEnd && isTransactionClosedError(error)) throw error;
+        if (this.handedBack && isQueryInterrupted(error))
+          throw connectionReleased(this.displayName);
         settle(error, outcome, this.server);
       } finally {
         if (stream.closedByEnd) await stream.closed();
         else if (!settled && !this.handedBack) {
-          const failure = await this.#stopEarly(client, rows, request.sql, outcome);
+          const failure = await stream.stop();
           if (failure !== undefined) stoppedEarlyOn = { failure };
         }
         if (outcome.destroy) rows.destroy();
@@ -544,19 +550,21 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
   }
 
   /**
-   * Returns the connection to the pool, as the Postgres driver's `release()` does. From then on the connection refuses every statement, those still waiting for its lock included, so none runs later in another caller's session. A statement that is not a stream and is already running finishes, as on Postgres. A stream still open, such as one the caller dropped, is cancelled and read to its end by the driver: the package's release sends `ROLLBACK` behind that statement and waits for it, which would otherwise never finish, where `pg`'s release does not wait on the server.
+   * Returns the connection to the pool, as the Postgres driver's `release()` does. From then on the connection refuses every statement, those still waiting for its lock included, so none runs later in another caller's session. A statement that is not a stream and is already running finishes, as on Postgres. A stream still open, such as one the caller dropped, is cancelled and read to its end by the driver, or only read to its end when it may write, and `release()` rejects when such a write failed on a row nobody had read: the package's release sends `ROLLBACK` behind that statement and waits for it, which would otherwise never finish, where `pg`'s release does not wait on the server.
    */
   async release(): Promise<void> {
     if (this.held.handedBack.done) return;
     this.held.handedBack.refuse();
+    let failure: unknown;
     try {
-      if (this.held.streams.size > 0) await this.#cancelRunning();
+      for (const stream of this.held.streams.values()) failure ??= await stream.stop();
       await this.#runningSettled();
       if (this.held.cancelUnconfirmed) await this.#close();
       else await this.client.release();
     } finally {
       this.#released();
     }
+    if (failure !== undefined) throw normalizeMysqlError(failure, this.server);
   }
 
   /** Closes the connection instead of returning it. It refuses every statement from then on, cancels whatever still runs and waits for it to end, so the package's `destroy()` never sends a `KILL` of its own. */
