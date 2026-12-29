@@ -37,6 +37,7 @@ This directory contains the primary documentation for the repository.
 - [How MySQL and MariaDB store, report and compare scalar columns](./reference/mysql-mariadb-scalar-column-behaviour.md) — measured wire values, catalog text, defaults, comparisons, include JSON and aggregate result types for each scalar column type on MySQL 8.4 and MariaDB 10.11
 - [Aggregate descriptor guide](./reference/aggregate-descriptor-guide.md) — how a target or extension declares aggregate operations and their result codecs (`SqlAggregateDescriptor` on `types.aggregateDescriptors`)
 - [PSL editor tooling for tagged literals](./reference/psl-editor-tooling-tagged-literals.md) — what the language server, formatter and highlighting do for `` sql`...` `` and `` json`...` `` literals, and what is not done yet
+- [Freeing the memory of a finished query](./reference/freeing-query-memory.md) — four ways of writing JavaScript to avoid in code that runs for every query, and what to do when the memory test fails
 - [TypeScript module settings for Prisma 8 projects](./reference/typescript-module-settings.md) — the `tsconfig.json` settings a Prisma 8 project needs, which fit which kind of project, and what `prisma orm init` writes
 - [Naming model and result types](./reference/model-and-result-types.md) — `Models`, `Scalars`, `Shape`, and `ResultType` on ORM queries
 - [Mongo Pipeline Builder](./reference/Mongo%20Pipeline%20Builder.md) — typed builder for MongoDB aggregation pipelines, reads, writes, and find-and-modify

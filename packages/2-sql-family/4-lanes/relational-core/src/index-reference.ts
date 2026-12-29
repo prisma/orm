@@ -160,7 +160,7 @@ export function createIndexReferences(
 
 const ambiguousNameGetters = new WeakMap<IndexReferencesInput['table'], Map<string, () => never>>();
 
-/** One getter per table and name, not per query; see "How to let Node free the memory of a finished query" in the runtime subsystem doc. */
+/** One getter per table and name, not per query; see `docs/reference/freeing-query-memory.md`. */
 function refuseAmbiguousName(
   { namespaceId, tableName, table }: IndexReferencesInput,
   authoredName: string,

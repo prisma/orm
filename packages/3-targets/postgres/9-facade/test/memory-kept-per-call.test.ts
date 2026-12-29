@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 const script = fileURLToPath(new URL('./support/memory-kept-per-call.mjs', import.meta.url));
 
-/** A finished query used to keep 8,000 bytes or more in use. Now it is about 20. */
+/** A finished query used to keep 8,000 bytes or more in use. Now it is less than 200. */
 const allowedBytesPerCall = 500;
 
 // Without the flag, V8 may allocate objects of the call in long-lived memory because earlier ones survived a while during warm-up, which hides whether anything refers to them.
@@ -18,7 +18,7 @@ function median(values: readonly number[]): number {
 }
 
 // The script measures the built packages, so run `pnpm build` after a change to the source.
-it('lets Node free the memory of a finished query', {
+it('frees the memory of a finished query', {
   timeout: timeouts.repeatedScriptRuns,
 }, async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [...nodeOptions, script], {
@@ -42,7 +42,7 @@ it('lets Node free the memory of a finished query', {
     ).toBeGreaterThanOrEqual(2);
     expect(
       median(bytesPerCall),
-      `${name}: bytes that each finished query still keeps in use. The causes, and what to write instead, are under "How to let Node free the memory of a finished query" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md. This measures the built packages: run pnpm build after a change to the source.`,
+      `${name}: bytes that each finished query still keeps in use. The causes, and what to write instead, are in docs/reference/freeing-query-memory.md. This measures the built packages: run pnpm build after a change to the source.`,
     ).toBeLessThan(allowedBytesPerCall);
   }
 });

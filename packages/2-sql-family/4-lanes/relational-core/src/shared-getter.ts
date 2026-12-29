@@ -3,7 +3,7 @@ import { blindCast } from '@internal/utils/casts';
 /**
  * Makes a function that adds the listed property `name` to an object. Reading the property calls `read` with the state the object was given, so its value can change, and a spread copies the value it has then.
  *
- * Call it once per property, at module level: all objects then share one getter function. If each object had its own, Node could not free the memory of a finished query soon; see "How to let Node free the memory of a finished query" in the runtime subsystem doc.
+ * Call it once per property, at module level: all objects then share one getter function. If each object had its own, the memory of a finished query would stay in use for much longer; see `docs/reference/freeing-query-memory.md`.
  */
 export function sharedGetter<Name extends string, State, Value>(
   name: Name,
