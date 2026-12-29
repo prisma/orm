@@ -314,7 +314,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 We could have invented check-specific types: `{ kind: 'indexExists', collection: 'users', keys: { email: 1 } }`. We chose `MongoFilterExpr` instead because:
 
-- **Already exists.** The filter expression AST is fully defined, tested, and serializable.
+- **Already exists.** A shared vocabulary for all databases (`tableExists`, `indexCovers`, …) was designed too, and no target used it. The filter expression AST is fully defined, tested, and serializable.
 - **Familiar.** The same expressions appear in MongoDB queries (`$match`, `find()`).
 - **Expressive.** `$eq`, `$gt`, `$in`, `$and`, `$or`, `$not`, `$exists` — far richer than any purpose-built vocabulary we would realistically build.
 
