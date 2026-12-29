@@ -15,8 +15,9 @@ import {
   type MongoFilterExpr,
   type MongoUpdatePipelineStage,
 } from '@internal/mongo-query-ast/execution';
-import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
-import { isDocumentIdEquality } from './document-id';
+import type { MongoValue } from '@internal/mongo-value';
+import { isOneDocumentId } from './document-id';
+import { isPlainDocument, isRegularExpression, plainValueOf } from './given-values';
 import { ormError } from './orm-errors';
 
 const REMOVE = MongoAggFieldRef.of('$REMOVE');
@@ -171,16 +172,6 @@ function addedToSet(field: string, value: MongoValue): MongoAggExpr {
   );
 }
 
-function plainValueOf(value: MongoValue): unknown {
-  return value instanceof MongoParamRef ? value.value : value;
-}
-
-function isPlainDocument(value: unknown): value is Readonly<Record<string, unknown>> {
-  if (typeof value !== 'object' || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
 function hasOperatorKey(value: unknown): boolean {
   return isPlainDocument(value) && Object.keys(value).some((key) => key.startsWith('$'));
 }
@@ -199,18 +190,6 @@ function refuseOperators(method: string, field: string, value: MongoValue): void
   if (hasOperatorKey(plainValueOf(value))) {
     refuseOperand(method, field, 'its value has a key that starts with "$", a MongoDB operator');
   }
-}
-
-/** A JavaScript `RegExp` or the `BSONRegExp` of the `bson` package, recognised by its tag because the driver loads its own copy of `bson`. A plain object with a `_bsontype` key is a document. */
-function isRegularExpression(value: unknown): boolean {
-  return (
-    value instanceof RegExp ||
-    (typeof value === 'object' &&
-      value !== null &&
-      !isPlainDocument(value) &&
-      '_bsontype' in value &&
-      value._bsontype === 'BSONRegExp')
-  );
 }
 
 function refusePattern(field: string, value: MongoValue): void {
@@ -346,13 +325,13 @@ interface InsertSign {
 /**
  * While MongoDB inserts, the document holds only what it copies from the filter. Three signs follow from that:
  * - The filter does not name `_id`: the document has none.
- * - The filter is one equality on `_id`, and the model requires another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for a filter that is nothing but the unique key. A stored document that holds nothing but its `_id` counts as new, too. Nothing may add an equality to it on the way to the server: MongoDB would copy that field too, and the insert would be taken for a match.
- * - Otherwise the filter gets two conditions on a reserved field. MongoDB copies the `null` of the first into the document it inserts. The second keeps out every stored document that has the field, so its presence always means an insert.
+ * - The filter is one `_id` and nothing else, and the model requires another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for a filter that is nothing but the unique key. A stored document that holds nothing but its `_id` counts as new, too. Nothing may add an equality to it on the way to the server: MongoDB would copy that field too, and the insert would be taken for a match.
+ * - Otherwise the filter gets two conditions on a reserved field. MongoDB copies the `null` of the first into the document it inserts. The second keeps out every stored document that has the field, because another tool wrote it, so its presence always means an insert and no such document can be overwritten. These conditions end MongoDB's own retry, so they are added only where nothing else tells the two apart.
  */
 function insertSign(filter: MongoFilterExpr, requiresMoreThanId: boolean): InsertSign {
   const missing = (field: string) => hasType(MongoAggFieldRef.of(field), 'missing');
   if (!namesDocumentId(filter)) return { filter, inserting: missing(DOCUMENT_ID) };
-  if (requiresMoreThanId && isDocumentIdEquality(filter)) {
+  if (requiresMoreThanId && isOneDocumentId(filter)) {
     const fields = MongoAggOperator.of('$objectToArray', MongoAggFieldRef.of('$ROOT'));
     return { filter, inserting: equal(MongoAggOperator.size(fields), MongoAggLiteral.of(1)) };
   }

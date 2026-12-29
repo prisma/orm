@@ -325,7 +325,7 @@ db.users.updateOne(
 
 `$setOnInsert` only applies if the document is being inserted (not updated). This is idiomatic for "ensure this document exists with these defaults."
 
-**PN implication**: The SQL ORM already has `upsert()`. The Mongo version stores `create` on an insert and applies `update` on a match. `$setOnInsert` alone cannot do that, because `$set` also writes to a new document, so it sends an update pipeline, and uses `$setOnInsert` only when `update` is empty. See [Upsert](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md#upsert).
+**PN implication**: `$setOnInsert` alone is not enough for `upsert()`, because `$set` also writes to a new document. See [ADR 359](../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md).
 
 ### Bulk writes
 

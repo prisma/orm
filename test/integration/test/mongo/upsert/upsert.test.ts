@@ -386,6 +386,24 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     });
   });
 
+  it.each<[string, (pattern: string) => unknown]>([
+    ['a RegExp', (pattern) => new RegExp(pattern)],
+    ['a BSONRegExp', (pattern) => new BSONRegExp(pattern)],
+  ])(
+    'stores create for a filter that is $all with %s on _id, which is a pattern and no id',
+    async (_, patternOf) => {
+      const { orm, read } = setup('plain');
+      const id = uniqueId();
+      const upsert = () =>
+        orm.docs
+          .where(MongoFieldFilter.of('id', '$all', [patternOf(`^${id}$`) as never]))
+          .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      await upsert();
+      expect(JSON.parse((await read(id)) ?? 'null')).toEqual(JSON.parse(text(inserted)));
+      expect(await upsert()).toMatchObject({ id, int32: 7 });
+    },
+  );
+
   describe('when a stored document holds only the fields of the filter', () => {
     it('updates it for a filter on another field', async () => {
       const { docs, orm } = setup('plain');
@@ -411,15 +429,29 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       expect(updated).toMatchObject({ id, visits: 7 });
     });
 
-    it('stores create for a filter on _id when the model has a required field, which the document lacks', async () => {
-      const { docs, orm, read } = setup('plain');
-      const id = uniqueId();
-      await docs.insertOne({ _id: id });
-      await orm.docs
-        .where({ id })
-        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
-      expect(JSON.parse((await read(id)) ?? '')).toEqual(JSON.parse(text(inserted)));
-    });
+    it.each<[string, (id: string) => MongoFilterExpr]>([
+      ['an equality', (id) => MongoFieldFilter.eq('id', id)],
+      ['$in with one value', (id) => MongoFieldFilter.in('id', [id])],
+      ['$all with one value', (id) => MongoFieldFilter.of('id', '$all', [id])],
+      ['$or with one branch', (id) => MongoOrExpr.of([MongoFieldFilter.eq('id', id)])],
+    ])(
+      'stores create when the filter is one _id, by %s, and the document lacks a required field',
+      async (_, filterOn) => {
+        const { docs, orm, read } = setup('plain');
+        const id = uniqueId();
+        await docs.insertOne({ _id: id });
+        const upsert = () =>
+          orm.docs
+            .where(filterOn(id))
+            .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+        await upsert();
+        expect(JSON.parse((await read(id)) ?? '')).toEqual(JSON.parse(text(inserted)));
+        await upsert();
+        expect(JSON.parse((await read(id)) ?? '')).toEqual(
+          JSON.parse(text({ ...inserted, int32: new Int32(7) })),
+        );
+      },
+    );
   });
 
   describe.each<[string, unknown]>([

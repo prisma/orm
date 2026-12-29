@@ -1,5 +1,10 @@
+import {
+  MongoFieldFilter,
+  type MongoFilterExpr,
+  MongoOrExpr,
+} from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
-import { MongoServerError, ObjectId } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
@@ -18,7 +23,15 @@ const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: 
 const upsertDoc = (docs: Orm['docs'], key: string, id = new ObjectId().toHexString()) =>
   docs.upsert({ create: { ...values, id, key }, update: (u) => [u.int32.inc(1)] });
 
+const byFilter = (filterOn: (id: string) => MongoFilterExpr): Case => ({
+  collection: 'docs',
+  write: ({ docs }, id) => upsertDoc(docs.where(filterOn(id)), id, id),
+});
+
 const settledByMongo: Record<string, Case> = {
+  '$in with one _id': byFilter((id) => MongoFieldFilter.in('id', [id])),
+  '$all with one _id': byFilter((id) => MongoFieldFilter.of('id', '$all', [id])),
+  '$or with one branch on _id': byFilter((id) => MongoOrExpr.of([MongoFieldFilter.eq('id', id)])),
   _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id, id) },
   'a unique field': {
     collection: 'docs',
@@ -44,7 +57,8 @@ async function openAccount({ accounts }: Orm, id: string, owner: string) {
   try {
     return await accounts.create({ id, owner, name: id, balance: 0 });
   } catch (error) {
-    if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+    const duplicate = error instanceof Error && 'code' in error && error.code === 11000;
+    if (!duplicate) throw error;
   }
   const found = await accounts.where({ id }).first();
   if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
@@ -52,6 +66,10 @@ async function openAccount({ accounts }: Orm, id: string, owner: string) {
 }
 
 const leftToTheCaller: Record<string, Case & { readonly keyPattern: Record<string, 1> }> = {
+  '$in with two values of _id': {
+    ...byFilter((id) => MongoFieldFilter.in('id', [id, `${id}-other`])),
+    keyPattern: { _id: 1 },
+  },
   '_id and another condition': {
     collection: 'docs',
     write: ({ docs }, id) => upsertDoc(docs.where({ id }).where({ double: 0 }), id, id),

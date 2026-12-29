@@ -1,5 +1,12 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
-import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import {
+  MongoAndExpr,
+  MongoFieldFilter,
+  type MongoFilterExpr,
+  MongoOrExpr,
+  type MongoQueryExecutor,
+  type MongoQueryPlan,
+} from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
 import ormContractJson from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract.json';
@@ -51,6 +58,14 @@ describe('an upsert that fails', () => {
   });
 });
 
+class BSONRegExp {
+  readonly _bsontype = 'BSONRegExp';
+  constructor(
+    readonly pattern: string,
+    readonly options = '',
+  ) {}
+}
+
 describe('the command of an upsert', () => {
   async function commandOf(users: ReturnType<typeof usersOver>, plans: MongoQueryPlan[]) {
     await users.upsert({ create, update: { name: 'Bob' } });
@@ -69,21 +84,40 @@ describe('the command of an upsert', () => {
   const users = (executor: MongoQueryExecutor) =>
     createMongoCollection(collectionContext(contract, executor), 'User');
 
-  it('leaves a filter that is one equality on _id as it is', async () => {
+  const id = (value: string) => MongoFieldFilter.eq('_id', value);
+
+  it.each<[string, MongoFilterExpr]>([
+    ['an equality', id('u1')],
+    ['$in with one value', MongoFieldFilter.in('_id', ['u1'])],
+    ['$all with one value', MongoFieldFilter.of('_id', '$all', ['u1'])],
+    ['$or with one branch', MongoOrExpr.of([id('u1')])],
+    ['$and with one $in', MongoAndExpr.of([MongoFieldFilter.in('_id', ['u1'])])],
+  ])('leaves a filter that is one _id as it is, by %s', async (_, one) => {
     const { executor, plans } = executorOver();
-    const { filter, fields } = await commandOf(users(executor).where({ _id: 'u1' }), plans);
-    expect(filter).toMatchObject({ kind: 'field', field: '_id', op: '$eq' });
+    const { filter, fields } = await commandOf(users(executor).where(one), plans);
+    expect(JSON.stringify(filter)).not.toContain('prisma_upsert_inserting');
+    expect(filter.kind).toBe(one.kind);
     expect(Object.keys(fields)).toEqual(Object.keys(create));
   });
 
-  it('adds the reserved field to any other filter that names _id, and removes it in the update', async () => {
+  it.each<[string, MongoFilterExpr]>([
+    [
+      'one _id and another condition',
+      MongoAndExpr.of([id('u1'), MongoFieldFilter.eq('name', 'A')]),
+    ],
+    ['$in with two values', MongoFieldFilter.in('_id', ['u1', 'u2'])],
+    ['$or with two branches', MongoOrExpr.of([id('u1'), id('u2')])],
+    ['a range', MongoFieldFilter.gte('_id', 'u1')],
+    ['the same value twice in $in', MongoFieldFilter.in('_id', ['u1', 'u1'])],
+    ['$all with a RegExp', MongoFieldFilter.of('_id', '$all', [/^u/ as never])],
+    ['$all with a BSONRegExp', MongoFieldFilter.of('_id', '$all', [new BSONRegExp('^u') as never])],
+  ])('adds the reserved field to %s, and removes it in the update', async (_, named) => {
     const { executor, plans } = executorOver();
-    const filtered = users(executor).where({ _id: 'u1' }).where({ name: 'Alice' });
-    const { filter, fields } = await commandOf(filtered, plans);
+    const { filter, fields } = await commandOf(users(executor).where(named), plans);
     expect(filter).toMatchObject({
       kind: 'and',
       exprs: [
-        { kind: 'and', exprs: [{ field: '_id' }, { field: 'name' }] },
+        { kind: named.kind },
         { field: 'prisma_upsert_inserting', op: '$eq', value: null },
         { kind: 'exists', field: 'prisma_upsert_inserting', exists: false },
       ],
@@ -93,14 +127,6 @@ describe('the command of an upsert', () => {
 });
 
 describe('an operation an upsert refuses', () => {
-  class BSONRegExp {
-    readonly _bsontype = 'BSONRegExp';
-    constructor(
-      readonly pattern: string,
-      readonly options = '',
-    ) {}
-  }
-
   type Update = Parameters<ReturnType<typeof usersOver>['upsert']>[0]['update'];
 
   it.each<[string, Update]>([

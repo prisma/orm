@@ -29,7 +29,7 @@ For everything this project covers, what a developer learned about the client on
 
 ## Design
 
-PostgreSQL's client is the reference. Where MongoDB differs, the reason comes from how MongoDB works, and is given here. Section 1 is recorded in ADR 359. Sections 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
+PostgreSQL's client is the reference. Where MongoDB differs, the reason comes from how MongoDB works, and is given here. What section 1 says about simultaneous calls is recorded in ADR 359. Sections 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
 
 ### 1. `upsert` inserts what `create` says
 
@@ -44,7 +44,7 @@ Prisma 6 and our SQL client also store `create` and not `update`, and the parame
 
 **The command.** MongoDB's update operators cannot leave a field out on insert: `$set: { lastLoginAt }` writes it either way. So `upsert` sends an update pipeline, which chooses per field, whenever `update` holds a field or an operation. An empty `update` keeps `$setOnInsert`, and gets no generated update values, as an empty update gets none elsewhere. Before this slice, `upsert-pipeline.ts` did this for generated fields only.
 
-**Knowing that it is an insert.** While MongoDB inserts, the document holds only what MongoDB copies from the filter. ADR 359 says how the pipeline uses that. A `where` that is one equality on `_id` is sent as it is when the model has another required field, because MongoDB settles a race only for a filter that is nothing but the unique key. Other filters that name `_id` get two conditions on a reserved field, whose name is under our own prefix. A contract that stores a field under it is refused, and a stored document that has it never matches, so no stored data can be overwritten.
+**Knowing that it is an insert.** While MongoDB inserts, the document holds only what MongoDB copies from the filter. `upsert-pipeline.ts` says how the pipeline uses that. A `where` that is one `_id` and nothing else, also as an `$in` with one value, is sent as it is when the model has another required field, because MongoDB settles a race only for a filter that is nothing but the unique key. Other filters that name `_id` get two conditions on a reserved field, whose name is under our own prefix. A contract that stores a field under it is refused, and a stored document that has it never matches, so no stored data can be overwritten.
 
 **Simultaneous calls.** The ORM sends one command and never retries. MongoDB settles a race when the `where` is nothing but equality on the fields of the unique index that clashed, `_id` included, and `update` does not change them. For `_id` and an `update` that is not empty, this also takes a model with another required field, because otherwise the filter gets the reserved field. Every other duplicate-key error reaches the caller, who alone knows whether the document that another call inserted may be updated. The skill shows what an application does that has to look first: it calls `create` and reads the document when that fails.
 
@@ -165,7 +165,7 @@ Rejected: collection names in the ORM with a separate fix for TML-4377, because 
 ## Acceptance criteria
 
 1. On a real server, with and without a collection validator, `upsert` stores what the table in section 1 says, for a plain update and each field operation. A match gives what `updateFirst` gives, also where it fails, such as on a stored `null`, or the operation is refused. `pull` is tested with a match document whose value is `null`, whose member is absent and whose member is a list. This includes an `update` field that `create` does not set.
-2. A stored document that holds only the filter's fields is updated, not treated as new. The one exception is a document with nothing but its `_id`, for a filter that is one equality on `_id`, an `update` that is not empty and a model with another required field. The reserved field is never stored or returned, and a document in which another tool stored it keeps its data.
+2. A stored document that holds only the filter's fields is updated, not treated as new. The one exception is a document with nothing but its `_id`, for a filter that is one `_id` and nothing else, an `update` that is not empty and a model with another required field. The reserved field is never stored or returned, and a document in which another tool stored it keeps its data.
 3. Four simultaneous upserts on one new key, by `_id` of a model with another required field and by a uniquely indexed field, all succeed and leave one document with the right count. With a further condition and through `variant(...)`, a refused call gives its caller error 11000 after one command, and calling again gives the right count.
 4. `db.runtime()` is not a promise, its type and value have no `close` or `prepare`, and each row of the error table has a test.
 5. Type tests: `uri`, two connection settings at once, `dbName` alone and `mongoClient` without `dbName` do not compile; `mongo({ contract })` followed by `db.connect({ url })` does.

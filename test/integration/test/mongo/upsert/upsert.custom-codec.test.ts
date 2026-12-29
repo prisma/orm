@@ -177,6 +177,34 @@ describe('Mongo upsert, pull through a codec', {
     },
   );
 
+  it.each<[string, Document, Update, Document]>([
+    [
+      'push',
+      { custom: ['a'] },
+      (u) => [u.custom.push(new Custom({ $each: ['b'] }))],
+      { custom: ['a', { $each: ['b'] }] },
+    ],
+    [
+      'addToSet',
+      { custom: ['a'] },
+      (u) => [u.custom.addToSet(new Custom({ $each: ['b'] }))],
+      { custom: ['a', { $each: ['b'] }] },
+    ],
+    [
+      'pull by a member',
+      { entries: [{ value: 'a' }, { value: { $ne: 'b' } }] },
+      (u) => [u.entries.pull({ value: new Custom({ $ne: 'b' }) })],
+      { entries: [{ value: 'a' }] },
+    ],
+  ])(
+    'takes a value stored as an operator as data, in a %s',
+    async (_, document, update, expected) => {
+      const id = await store(document);
+      await upsert(id, update);
+      expect(JSON.parse(await storedText(id))).toEqual({ ...empty, ...expected });
+    },
+  );
+
   it('inserts create when the pull is one it refuses on a match', async () => {
     const id = new ObjectId().toHexString();
     await upsert(id, (u) => [u.custom.pull(new Custom(red))]);
