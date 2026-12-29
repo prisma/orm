@@ -53,7 +53,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted se
 
 ## Migration bundle for hosted services
 
-**Not built yet:** no command produces a bundle, and no hosted service reads one. The service that would is a preflight service, to which the CLI only delivers the migration ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). This section and "PPg runner behavior" say what a bundle would have to be.
+**Not built yet:** no command produces a bundle, and no hosted preflight reads one ([ADR 365](ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md)). This section and "PPg runner behavior" say what a bundle would have to be.
 
 ### Contents
 
@@ -142,5 +142,5 @@ For each executed op, record:
 - ADR 037 — Transactional DDL fallback & compensation
 - ADR 038 — Operation idempotency classification & enforcement
 - ADR 040 — Node task execution environment & sandboxing
-- ADR 364 — The command line never uses a shadow database
+- ADR 365 — A preflight comes from the user's stack, not from the CLI
 

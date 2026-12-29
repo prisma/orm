@@ -527,7 +527,7 @@ Operations fall into three categories:
 ### Checks before the apply
 
 - A corrective migration is checked with `migration check` and previewed where the target database can be reached with `db migrate --dry-run`, which changes nothing
-- No recovery is tried in a shadow database first ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
+- No recovery is tried in a shadow database first ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Audit Trail
 
@@ -546,7 +546,7 @@ Operations fall into three categories:
 
 - **ADR 001** — Migrations as Edges (foundation for graph-level drifts)
 - **ADR 021** — Contract Signature Storage (signature drifts, verification modes)
-- **ADR 364** — The command line never uses a shadow database (what checks a corrective migration instead)
+- **ADR 364** — Prisma ORM does not use a shadow database (what checks a corrective migration instead)
 - **ADR 037** — Transactional DDL Fallback (atomic signature updates, transaction drifts)
 - **ADR 038** — Operation Idempotency (classification for recovery)
 - **ADR 043** — Advisory Lock Domain & Key Strategy (concurrent apply prevention)

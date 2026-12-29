@@ -210,7 +210,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
    - Edge: H0 → H1
    - Operation: CREATE TABLE posts (...)
    - Embedded contracts: H0 source, H1 destination
-5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy where the target database can be reached; no shadow database is used ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
+5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy where the target database can be reached; no shadow database is used ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md))
 6. Deploy: application code + migration
 7. Runner applies migration: updates signature to H1, continues application
 
@@ -395,7 +395,7 @@ const db_b = connect({
 
 - `migration check` verifies the baseline and every later migration offline
 - `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md))
-- Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
+- Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths
 
@@ -447,6 +447,6 @@ const db_b = connect({
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
 - **ADR 021** — Contract Signature Storage (signature initialization, multi-service locator)
-- **ADR 364** — The command line never uses a shadow database (what checks a baseline instead)
+- **ADR 364** — Prisma ORM does not use a shadow database (what checks a baseline instead)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
 - **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, signature inconsistencies)

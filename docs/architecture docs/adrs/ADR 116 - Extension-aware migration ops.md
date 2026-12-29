@@ -122,7 +122,7 @@ Each op lives in its pack and comes with JSON schemas for args and pre/post reci
 
 ## Before the apply
 
-- No extension op runs in a shadow database first ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). Post-checks that need the catalog run during the real apply
+- No extension op runs in a shadow database first ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)). Post-checks that need the catalog run during the real apply
 
 ## Security and isolation
 

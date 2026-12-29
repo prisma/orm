@@ -221,7 +221,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 ### Notes and guardrails
 
 - Any edit to `ops`, checks, or referenced contracts changes `edgeId`; run `migration verify` to update deterministically
-- No command runs a migration in a shadow database or anywhere else before the real apply ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
+- Prisma ORM runs no migration in a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md))
 - Runner always halts if contract signature != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
 
 ## Integrity and validation

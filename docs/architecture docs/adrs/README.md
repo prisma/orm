@@ -12,10 +12,10 @@ These ADRs were deleted because nothing in them holds any more. The ADR on the r
 | --- | --- |
 | 014 | [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) |
 | 027 | [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) |
-| 029 | [ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md) |
+| 029 | [ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md) and [ADR 365](ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md) |
 | 042 | [ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma's%20own%20tables.md) |
 | 044 | [ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) and [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) |
-| 051 | [ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md) |
+| 051 | [ADR 365](ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md) |
 | 068 | [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) |
 | 098 | [ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md) |
 | 154 | [ADR 212 (Contract spaces)](ADR%20212%20-%20Contract%20spaces.md) and [ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md) |
