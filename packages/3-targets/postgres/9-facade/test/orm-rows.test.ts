@@ -225,30 +225,54 @@ describe.each(Object.keys(calls))('the rows of %s, read by hand', (call) => {
   });
 });
 
-describe('calls that start together in a transaction', () => {
-  const starts: Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>> = {
+/** Calls that send one statement, by what they give. */
+const single: Record<
+  'one record' | 'a list' | 'a count',
+  Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>>
+> = {
+  'one record': {
+    'first()': (tx, id) => tx.orm.public.Post.where({ id }).first(),
+    'create()': (tx, id) => tx.orm.public.Post.create(post(id)),
+    'updateFirst()': (tx, id) => tx.orm.public.Post.where({ id }).updateFirst({ views: 0 }),
+    'deleteFirst()': (tx, id) => tx.orm.public.Post.where({ id }).deleteFirst(),
+    'upsert()': (tx, id) =>
+      tx.orm.public.Post.upsert({ create: post(id), update: { title: 'Hello' } }),
+  },
+  'a list': {
     'an awaited all()': (tx, id) => tx.orm.public.Post.where({ id }).all().toArray(),
     'a looped all()': async (tx, id) => {
       for await (const _row of tx.orm.public.Post.where({ id }).all());
     },
     'an awaited all() with a relation': (tx, id) =>
       tx.orm.public.Post.where({ id }).include('comments').all().toArray(),
-    'an awaited updateAll()': (tx, id) =>
-      tx.orm.public.Post.where({ id }).updateAll({ views: 0 }).toArray(),
-  };
-  const names = Object.keys(starts);
+    'createAll()': (tx, id) => tx.orm.public.Post.createAll([post(id)]).toArray(),
+    'updateAll()': (tx, id) => tx.orm.public.Post.where({ id }).updateAll({ views: 0 }).toArray(),
+    'deleteAll()': (tx, id) => tx.orm.public.Post.where({ id }).deleteAll().toArray(),
+  },
+  'a count': {
+    'createAndCount()': (tx, id) => tx.orm.public.Post.createAndCount([post(id)]),
+    'updateAndCount()': (tx, id) => tx.orm.public.Post.where({ id }).updateAndCount({ views: 0 }),
+    'deleteAndCount()': (tx, id) => tx.orm.public.Post.where({ id }).deleteAndCount(),
+  },
+};
 
-  it.each(names.flatMap((first) => names.map((second) => [first, second] as const)))(
-    'are sent in the order they start: %s, then %s',
-    async (first, second) => {
-      const { db, sent } = setup({});
+/** Nothing promises this order, but an application that starts two calls at once stores or reads something else when it changes. */
+describe('calls that start together in a transaction', () => {
+  const starts = Object.values(single).flatMap((calls, group) =>
+    Object.entries(calls).map(([name, start]) => ({ name, group, start })),
+  );
 
-      await db.transaction((tx) =>
-        Promise.all([starts[first]!(tx, 701), starts[second]!(tx, 702)]),
+  it.each(starts.flatMap((first) => starts.map((second) => ({ first, second }))))(
+    'send what gives one record first, then lists, then counts, and else keep their order: $first.name, then $second.name',
+    async ({ first, second }) => {
+      const { db, sent } = setup({ ids: ['1'] });
+
+      await db.transaction((tx) => Promise.all([first.start(tx, 701), second.start(tx, 702)]));
+
+      const ids = sent.flatMap(
+        (values) => values.find((value) => value === 701 || value === 702) ?? [],
       );
-
-      const ids = sent.flat().filter((value) => value === 701 || value === 702);
-      expect(ids).toEqual([701, 702]);
+      expect(ids).toEqual(second.group < first.group ? [702, 701] : [701, 702]);
     },
   );
 });
