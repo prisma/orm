@@ -1,7 +1,5 @@
 # Agents — Prisma 8
 
-Welcome. This is a contract‑first, agent‑friendly data layer.
-
 ## Start Here
 
 - [Docs Index](docs/README.md) — How the docs are organized and what to read next
@@ -112,13 +110,13 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Frequent Tasks
 
-- Day-to-day playbook (add SQL operation, split monolith, fix import violation, etc.): [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
+- Day-to-day playbook: [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
 - Shape and deliver a project (spec → plan → implement): run `drive-start-workflow`; methodology in [prisma/ignite](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md); project artifacts live under `projects/` (see [`projects/README.md`](projects/README.md))
 - Cut the next npm minor release: `.agents/skills/publish-npm-version/SKILL.md` ([`docs/oss/releasing.md`](docs/oss/releasing.md))
 
 ## Check requests and proposals against the vision
 
-Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then follow [`product-direction`](skills-contrib/product-direction/SKILL.md).
+Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then follow [`product-direction`](skills-contrib/product-direction/SKILL.md). [A new feature needs a decision in the governing documents](docs/oss/new-features.md).
 
 ## Subsystem Deep Dives
 

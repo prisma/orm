@@ -47,7 +47,7 @@ Read the **base branch**, not the title and not the paths. [Supported versions](
 
 | Base branch | Line | What we accept |
 | --- | --- | --- |
-| `main` | Prisma 8 (8.x) | Bug fixes and directionally aligned features |
+| `main` | Prisma 8 (8.x) | Bug fixes, and features that a [governing document](./new-features.md) contains the decision for |
 | `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after release 8.0 was published |
 
 A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If the base branch looks wrong for the change, that is the first thing to ask about — a rebase onto the right base is cheaper than a review against the wrong one.
@@ -56,7 +56,7 @@ A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If 
 
 **Prisma 7 (`v7`, `7.9.x`): fixes and security updates, tooling work, and community features that fit.** Corrections to, improvements to, and maintenance of Prisma 7's tooling are in scope: its test runner, CI workflows, build scripts and dependencies. The line has to stay buildable, testable and releasable for eighteen months, and this work changes nothing users run, so judge it on whether it is correct and leaves the build and CI green, not on design fit. Do not close it because it is not a bug fix. A contributed feature is in scope when it is in line with Prisma 7's design direction and passes the [mechanical requirements](#step-4--mechanical-requirements); a maintainer decides the first ([versioning](./versioning.md#supported-versions)). When it does not fit, direct the contributor to `main` or explain why it does not fit Prisma 7. Be specific about which it is — "this does not fit Prisma 7's design, but it would be welcome against `main`" is a useful reply, and "no thanks" is not.
 
-**Prisma 8 (`main`): fixes are in scope by default, features need a direction call.** See step 5.
+**Prisma 8 (`main`): fixes are in scope by default, features need a decision in the governing documents.** [Our policy on new features](./new-features.md) says what counts as a feature and which documents these are. See [step 5](#step-5--direction-fit).
 
 **Any line: is this a beginner asking for direction rather than proposing a change?** The signals are a PR that describes an idea instead of implementing one, an empty or near-empty diff, a body that asks what to do next, or a change that restates something the docs already cover. Close it politely with a link to [`CONTRIBUTING.md`](../../CONTRIBUTING.md) and the [Discord](https://pris.ly/discord), where open-ended questions belong. Thank them and be concrete about where the conversation should continue. This is not a rejection of the person.
 
@@ -97,6 +97,8 @@ Before answering, check these, and cite what you found:
 
 Give the PR one of the four verdicts in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md): `aligned`, `rejected`, `unclear` or `not_applicable`, with one sentence and the record it rests on. The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
 
+**A feature merges only when a governing document contains the decision to have it** ([policy](./new-features.md)). An `aligned` verdict or a maintainer's yes in a comment is a reason to add that decision, and doesn't replace it. When a maintainer wants the feature, add the text to the same pull request, or ask the contributor to. One sentence in an existing document is enough. Until a maintainer has said that they want the feature, the PR is **Blocked on us**; once the contributor has been asked to add the sentence, it is **Blocked on contributor**.
+
 Questions that resolve most cases:
 
 - **Does it complete a symmetry that already exists?** An addition that fills an obvious gap in a surface we already ship — a bulk form of an operation whose siblings already have one — is a much easier yes than a new concept.
@@ -122,7 +124,7 @@ This matters more than it sounds. Contributors reasonably assume that a confiden
 
 - Verify permission before recording feedback as a review signal, and say so in the triage note when a review came from outside the team.
 - If an outside comment has clearly misdirected a contributor, say so on the thread. The contributor is not at fault and should not absorb the cost.
-- Decisions that matter get recorded on the PR by a maintainer, in their own words. Nothing else is a decision.
+- Decisions that matter get recorded on the PR by a maintainer, in their own words. No other comment is a decision. For a new feature, that comment is not enough either: the decision also has to be in a [governing document](./new-features.md) before the feature merges.
 
 ## Recording the verdict
 
@@ -135,6 +137,6 @@ Every triaged PR ends in exactly one of:
 | **Blocked on contributor** | Wants DCO sign-off, a rebase, a fix for failing CI, or an answer. Say precisely what, in one comment. |
 | **Blocked on us** | Wants a direction call, a maintainer review, or CI approval. Name who decides. |
 | **Approve CI and review** | Safe to run, in scope, worth a maintainer's reading time. |
-| **Merge candidate** | Reviewed, verified, green, and directionally fine. |
+| **Merge candidate** | Reviewed, verified, green, and directionally fine. For a Prisma 8 feature, a governing document contains the decision, or this pull request adds it and a maintainer has said that they want the feature. |
 
 Give the reason and the evidence for it — a file and line, an issue number, an ADR — not just the label. A verdict a contributor cannot act on is not a verdict.

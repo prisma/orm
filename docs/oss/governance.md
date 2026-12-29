@@ -14,6 +14,8 @@ Decisions are reached by **maintainer consensus on the relevant PR or issue thre
 
 Architectural decisions — anything that changes the system's design, public surface, or cross-cutting behaviour — are recorded as **Architecture Decision Records** (ADRs) under [`docs/architecture docs/adrs/`](../architecture%20docs/adrs/). ADRs are append-only and serve as the durable record of *why* something was done. If a decision is contentious, large, or affects how external consumers will use Prisma 8, write an ADR; if a decision is small and local, a PR description is sufficient.
 
+For a new feature, a PR description is never sufficient: it needs a decision in the governing documents, as [our policy on new features](./new-features.md) says. One sentence in an existing one is enough, unless building the feature changes the system's design or cross-cutting behaviour, which needs an ADR. An addition to the public surface alone, such as a new option, needs none. A maintainer can say in a comment that they want a feature, but it merges only once a governing document says so. The same pull request can add that text, and a maintainer's approval of it is the decision.
+
 ## Contributor provenance
 
 Prisma 8 uses the [Developer Certificate of Origin (DCO) 1.1](https://developercertificate.org/), not a Contributor License Agreement. Every commit on a PR must include a `Signed-off-by:` trailer matching the commit author. The full mechanics are in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#developer-certificate-of-origin-dco).
