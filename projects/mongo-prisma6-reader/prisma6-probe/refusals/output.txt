@@ -397,6 +397,49 @@ datasource: no url
   error: Argument "url" is missing in data source block "db".
 datasource: another provider
   error: Error validating datasource `db`: the URL must start with the protocol `postgresql://` or `postgres://`.
+names: a model named unbound
+  valid
+names: a model named unbound, renamed
+  valid
+names: a model named mixin
+  valid
+names: a model named mixin, renamed
+  valid
+names: a model named NaN
+  valid
+names: an enum named mixin
+  valid
+names: a type named Infinity
+  valid
+names: a field named NaN
+  valid
+names: a field named NaN, renamed
+  valid
+names: an enum member named Infinity
+  valid
+names: an enum member named Infinity, renamed
+  valid
+names: a field named true in an index
+  valid
+composite: field that starts with a digit
+  valid
+composite: field that starts with a digit, renamed
+  valid
+composite: field named NaN
+  valid
+spaces: a no-break space between the words
+  valid
+spaces: an ideographic space
+  valid
+stored: a field stored as __proto__
+  valid
+stored: a collection named __proto__
+  valid
+relation: self, without NoAction
+  error: Error validating: A self-relation must have `onDelete` and `onUpdate` referential actions set to `NoAction` in one of the @relation attributes. (Implicit default `onDelete`: `SetNull`, and `onUpdate`: `Cascade`) Read more at https://pris.ly/d/cyclic-referential-actions
+relation: two lists without keys
+  error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
+  error: Error validating: Implicit many-to-many relations are not supported on MongoDB. Please use the syntax defined in https://pris.ly/d/document-database-many-to-many
 === push fulltext
 Prisma schema loaded from fulltext.prisma
 Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"

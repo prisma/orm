@@ -303,7 +303,7 @@ describe.each<[string, MongoClientOptions]>([
     ])('refuses plain bytes in %s', (_place, path, value) =>
       withClient(options, async ({ orm }, mongoDb) => {
         await mongoDb
-          .collection<{ _id: UUID }>('owners')
+          .collection<{ _id: UUID; name: string; [field: string]: unknown }>('owners')
           .insertOne({ _id: new UUID(ada), name: 'Ada', tokens: [], ...value });
 
         await expect(orm.owners.where({ id: ada }).first()).rejects.toMatchObject({

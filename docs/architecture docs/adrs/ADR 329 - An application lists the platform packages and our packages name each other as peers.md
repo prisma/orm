@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "An application lists the platform packages, and our packages name each other as peers"
+description: "Our packages name each other as peer dependencies, never as ordinary ones, and the application lists them all, so that it has one copy of each. `prisma orm init` writes the lines. An extension names the platform packages, not a facade, except Supabase's. The engine of the `prisma` tool isn't listed. The tool refuses ORM commands if its copy of our packages isn't the application's."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/design/subjects/command-line.md"
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 329 — An application lists the platform packages, and our packages name each other as peers
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-24

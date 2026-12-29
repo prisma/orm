@@ -24,7 +24,6 @@ import {
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
-import { DOCUMENT_ID } from '@internal/mongo-contract';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
@@ -1526,6 +1525,11 @@ interface RelationSides {
   readonly optional: boolean;
 }
 
+/** Prisma 6 refuses a self-relation, and any other cycle of relations, without `NoAction`. */
+function noActionNeeded(label: string): string {
+  return ` But Prisma 6 needs NoAction on a self-relation, and on one relation of any other cycle. There, keep it and mark ${label.charAt(0).toLowerCase()}${label.slice(1)} with @ignore instead: the contract then has no such relation, and the Prisma 6 client loses it on both sides.`;
+}
+
 /**
  * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onDelete` is `Restrict` on a required relation (a delete fails with P2014) and `SetNull` on an optional one, and `onUpdate` is `Cascade`.
  */
@@ -1607,7 +1611,7 @@ function readRelationArguments(
             'PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED',
             key === 'map'
               ? `${label}: @relation argument "map" is not supported; it names a foreign key constraint, and MongoDB has none. Remove "map"; the Prisma 6 app has no foreign key on MongoDB either, so nothing changes there.`
-              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".`,
+              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${arg.value === 'NoAction' ? noActionNeeded(label) : ''}`,
             sourceId,
             arg.span,
           ),
@@ -1664,6 +1668,20 @@ function ignoredFieldReferenced(
   );
 }
 
+function uniqueFieldSets(model: ModelSymbol): readonly (readonly string[])[] {
+  const ofFields = Object.values(model.fields)
+    .filter((field) => field.attributes.some((attribute) => attribute.name === 'unique'))
+    .map((field) => [field.name]);
+  const ofModel = model.attributes
+    .filter((attribute) => attribute.name === 'unique')
+    .flatMap((attribute) => {
+      const list = attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'fields');
+      const names = list === undefined ? undefined : identifierList(list);
+      return names === undefined || names.length === 0 ? [] : [names];
+    });
+  return [...ofFields, ...ofModel];
+}
+
 /** Why an optional relation over a required key is refused, and what each edit does to the Prisma 6 app. */
 function optionalOverRequiredKey(
   label: string,
@@ -1674,11 +1692,15 @@ function optionalOverRequiredKey(
 ): string {
   const keys = keyNames.map((name) => `"${name}"`).join(', ');
   const required = keyNames.length === 1 ? `its key ${keys} is` : `its key fields ${keys} are`;
+  /** MongoDB's unique index takes null for a value, so only one document could be without it. */
+  const isKeyUnique = uniqueFieldSets(model).some((fields) =>
+    fields.every((name) => keyNames.includes(name)),
+  );
   const canBeOptional = keyNames.filter((name) => {
     const key = model.fields[name];
     const isId =
       name === blockIdField || key?.attributes.some((attribute) => attribute.name === 'id');
-    return key !== undefined && !key.list && !isId;
+    return key !== undefined && !key.list && !isId && !isKeyUnique;
   });
   const [only, ...others] = canBeOptional;
   const optionalKey =
@@ -1878,13 +1900,6 @@ function storedPathOf(build: ModelBuild, path: string): readonly string[] {
   return [build.storedNames.get(root) ?? root, ...nested];
 }
 
-/** Whether the only field of an index is the one stored as `_id`. Prisma 6 accepts such an index, but its `db push` fails to create it, so no database holds one. */
-function isDocumentIdAlone(build: ModelBuild, { fields }: IndexAttribute): boolean {
-  const [first, ...rest] = fields;
-  if (first === undefined || rest.length > 0) return false;
-  return storedPathOf(build, first.name).join('.') === DOCUMENT_ID;
-}
-
 /** A model's indexes as the builder takes them, with where each is written. */
 function buildIndexes(
   build: ModelBuild,
@@ -1977,7 +1992,6 @@ function buildIndexes(
         continue;
       }
     }
-    if (!text && isDocumentIdAlone(build, attribute)) continue;
     const keys = attribute.fields.map((field) => [
       field.name,
       field.direction ?? (text ? 'text' : 1),

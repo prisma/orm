@@ -18,8 +18,6 @@ model Shop {
   @@unique([address.geo.lng])
   @@unique([items.note])
   @@fulltext([items.note, name])
-  @@index([id])
-  @@index([id(sort: Desc)], map: "by_id")
   @@index([id, name])
 }
 

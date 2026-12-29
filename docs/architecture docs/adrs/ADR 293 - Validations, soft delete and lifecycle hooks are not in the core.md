@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Validations, soft delete and lifecycle hooks are not in the core"
+description: "The core never gets validation rules on models, soft delete or hooks such as `beforeSave`, because an extension or the application can provide them. Validate in the application, for example with arktype. For soft delete, use a nullable `deletedAt` column and a scope that hides deleted rows. Instead of hooks, use middleware on the lifecycle events."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 293 — Validations, soft delete and lifecycle hooks are not in the core
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

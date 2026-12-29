@@ -3,6 +3,7 @@ import { nodePslSpan, type PslSpan, type ResolvedAttribute } from '@internal/psl
 import {
   ArrayLiteralAst,
   type AttributeArgAst,
+  BooleanLiteralExprAst,
   type ExpressionAst,
   FunctionCallAst,
   IdentifierAst,
@@ -142,6 +143,14 @@ export function listElements(expression: ExpressionAst): readonly ExpressionAst[
   return array === undefined ? [expression] : [...array.elements()];
 }
 
+/** The field a list names. Prisma 6 also takes a field named `true` or `false` there, which the parser reads as a boolean. */
+export function fieldNameOf(expression: ExpressionAst): string | undefined {
+  const name = IdentifierAst.cast(expression.syntax)?.name();
+  if (name !== undefined) return name;
+  const boolean = BooleanLiteralExprAst.cast(expression.syntax)?.value();
+  return boolean === undefined ? undefined : String(boolean);
+}
+
 function readFields(
   attribute: ResolvedAttribute,
   expression: ExpressionAst | undefined,
@@ -153,7 +162,7 @@ function readFields(
   }
   const fields: IndexField[] = [];
   for (const element of listElements(expression)) {
-    const fieldName = IdentifierAst.cast(element.syntax)?.name();
+    const fieldName = fieldNameOf(element);
     if (fieldName !== undefined) {
       fields.push({ name: fieldName, direction: undefined });
       continue;

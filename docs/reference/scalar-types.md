@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Scalar types"
+description: "Every scalar type of PostgreSQL, SQLite, MySQL, MariaDB and MongoDB: its name in PSL and TypeScript, its codec id, what the database stores and what the application reads. The page also compares the types across databases and with the names in Prisma 6 and 7, and explains what each type refuses, how defaults are written, and how to work with a `BigNumber`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # Scalar types
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 Each target names its scalar types after what the database stores ([ADR 257](../architecture%20docs/adrs/ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)). This page lists every scalar type per target, then maps the types across targets by concept, with the Prisma 6/7 name for readers migrating a schema. Other docs link here rather than repeat the lists.
 
@@ -146,7 +155,7 @@ await client.close();
 
 A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and the plan prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text, but it doesn't notice plain bytes.
 
-A change from `Bytes` to `Uuid` is not noticed at all, because to the collection validator both are binary data. `migration plan` has nothing to do for a field of a model. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but what that says about the validator doesn't hold here.
+No plan or validator checks the stored values when a field changes from `Bytes` to `Uuid`, because to MongoDB both are binary data. `migration plan` has nothing to do for a field of a model. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`.
 
 So in each of these cases, first count what the field holds, with `count` of `mongo-uuids.mjs` or the query above, against each database. If there are plain bytes, rewrite them, with one of the two scripts, before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 

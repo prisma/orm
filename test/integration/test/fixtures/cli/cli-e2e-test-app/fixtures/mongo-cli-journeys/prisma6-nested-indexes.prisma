@@ -16,7 +16,6 @@ model Shop {
   @@index([second.city])
   @@index([items.sku, items.note])
   @@index([items.sku], map: "mine")
-  @@index([id])
   @@index([id, name])
   @@unique([address.geo.lng])
   @@unique([second.city, name])

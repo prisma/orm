@@ -25,6 +25,15 @@ const attempt = async (label, call) => {
       p[thing].findUnique({ where: { id: 2 }, include: { owner: true } }),
     );
   }
+  console.log('=== a one-to-one relation over an optional key, which is unique');
+  for (const id of [1, 2]) {
+    await p.oneOwner.create({ data: { id } });
+    await p.oneThing.create({ data: { id, ownerId: id } });
+  }
+  for (const id of [1, 2]) {
+    await attempt(`  delete owner ${id}`, () => p.oneOwner.delete({ where: { id } }));
+  }
+  await attempt('  the things after it', () => p.oneThing.findMany());
   await p.$disconnect();
 })().catch((error) => {
   console.error(error);

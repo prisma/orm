@@ -55,7 +55,7 @@ If the contract comes from `prisma6Schema(...)`, go to "The contract comes from 
 
 Declare the fields `Uuid` (`type.Uuid()` in TypeScript) in the same change as the upgrade, and emit the contract. A field of a model needs no migration. For a field inside an embedded document, plan and apply one; it has no operations.
 
-`migration plan` doesn't notice that stored values may not fit. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, but what that says about the validator doesn't hold here: to the validator, both types are binary data. So go by `count`, for every one of these fields and against each database. If it shows plain bytes, follow "Rewrite the stored values" before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
+`migration plan` doesn't notice that stored values may not fit. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, and the validator can't tell either, because to it both types are binary data. So go by `count`, for every one of these fields and against each database. If it shows plain bytes, follow "Rewrite the stored values" before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 
 If your application writes one of these fields, its old version writes plain bytes. Stop it before you deploy the new one, and run `count` once more in between.
 

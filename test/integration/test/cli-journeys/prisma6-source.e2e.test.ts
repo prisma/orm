@@ -15,10 +15,8 @@
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
  * through the Prisma 8 client.
  *
- * A third schema has indexes on fields inside composite types, and one on the id
- * alone. Its indexes are those Prisma 6.19.3 `db push` created for the same
- * schema without the index on the id alone, on which `db push` fails
- * (`journey-output.txt` in `projects/mongo-prisma6-reader/prisma6-probe/nested-indexes`).
+ * A third schema has indexes on fields inside composite types. Its indexes are
+ * those Prisma 6.19.3 `db push` created for it (`journey-output.txt` in `projects/mongo-prisma6-reader/prisma6-probe/nested-indexes`).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
@@ -291,7 +289,7 @@ withTempDir(({ createTempDir }) => {
       expect(verify.exitCode, `db verify --strict\n${output(verify)}`).toBe(0);
     });
 
-    it('accepts the indexes Prisma 6 built inside composite types, and none for an index on the id alone', async () => {
+    it('accepts the indexes Prisma 6 built inside composite types', async () => {
       await client.db(dbName).dropDatabase();
       const shops = await client.db(dbName).createCollection('Shop');
       await shops.createIndexes([

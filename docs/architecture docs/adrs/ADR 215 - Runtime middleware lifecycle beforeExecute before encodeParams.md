@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Runtime middleware lifecycle: operation-specific query and execute hooks"
+description: "A middleware can change the parameters of a statement before they are encoded for the database, for example to encrypt all of them in one call. Interceptors run after the encoding, so a cache sees what is really sent. The hook is now called `beforeEncode` (ADR 271). `query()` returns rows and `execute()` statistics, and neither is derived from the other. Other names of hooks in the record are old."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 215 — Runtime middleware lifecycle: operation-specific query and execute hooks
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 ## Current status
 

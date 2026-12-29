@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Database driver coupling: framework owns user-facing types; driver is a single-major peer dependency"
+description: "The application installs the database driver, such as `pg` or `mongodb`, as a peer dependency, and we support one major version at a time. A new major is a breaking release of ours. We re-export driver classes that users exchange with us, such as `ObjectId`, without wrapping them, and build no published type from the driver's option types."
+x-belongs-to: "/design/subjects/databases.md"
+x-concerns:
+  - "/oss/versioning.md"
+  - "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 219 — Database driver coupling: framework owns user-facing types; driver is a single-major peer dependency
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 ## At a glance
 
