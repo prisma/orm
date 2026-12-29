@@ -1,6 +1,6 @@
 # Vision
 
-This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](./project-intent.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) too, and then follow the [`product-direction` skill](../../../skills-contrib/product-direction/SKILL.md).
+This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](./project-intent.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) too, and then judge it by [direction fit](../../oss/pr-triage.md#step-5--direction-fit).
 
 ## Values
 

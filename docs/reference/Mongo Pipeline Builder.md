@@ -334,7 +334,7 @@ The full reasoning, including the criteria the decision was evaluated against, i
 
 - [Subsystem 10 — MongoDB Family](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md) — architectural overview, lane contract, runtime layering.
 - [ADR 183 — Aggregation pipeline only, never `find()` API](../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only,%20never%20find%20API.md) — the read-API decision.
-- [ADR 184 — Codec-owned value serialization](../architecture%20docs/adrs/ADR%20184%20-%20Codec-owned%20value%20serialization.md) — how codecs encode values.
+- [ADR 254 — Data types and casts](../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md) — how codecs convert values.
 - [ADR 201 — State-machine pattern for typed DSL builders](../architecture%20docs/adrs/ADR%20201%20-%20State-machine%20pattern%20for%20typed%20DSL%20builders.md) — the marker types behind state transitions.
 - [Codec authoring guide](./codec-authoring-guide.md) — author codecs that flow through the builder.
 - [MongoDB primitives reference](./mongodb-primitives-reference.md) — wire-level filter, expression, and accumulator nodes.

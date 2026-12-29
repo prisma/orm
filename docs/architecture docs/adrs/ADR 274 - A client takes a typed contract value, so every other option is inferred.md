@@ -111,6 +111,10 @@ ADR 263 lists `orm` among the members that need a database connection. That is a
 
 ## Alternatives considered
 
+### Take the contract as an object or as JSON
+
+`createRuntime({ contract })` for a TypeScript contract, or `{ contractJson }` for an emitted one, which the runtime would parse, bring into canonical form and hash. An application needs no call of its own, but a client has two ways to receive the same thing. An imported JSON file has lost its literal types, so the application has to name `Contract` on the client call, and TypeScript then infers no other option from its value (see [Why](#why)).
+
 ### A chained call: `postgres<Contract>({ ... }).withCollections({ ... })`
 
 A second call has no explicit type argument, so inference works. It was rejected because it works around the explicit type argument instead of removing it. Every later option typed from its value would need another chained call, and a client would have two ways to receive options.

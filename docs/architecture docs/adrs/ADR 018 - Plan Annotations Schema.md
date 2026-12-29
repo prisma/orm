@@ -125,8 +125,7 @@
 - **ADR 011**: annotations live under `Plan.meta.annotations`
 - **ADR 012**: raw Plans must provide the minimal set because they carry no AST
 - **ADR 013**: annotations are excluded from plan identity and hashing to avoid churn across lanes
-- **ADR 014**: hooks may read and enrich annotations but must not mutate in place
-  - Plugins return a derived Plan with updated annotations if needed
+- **ADR 271**: a middleware reads an activity's annotations through the annotation's handle, and doesn't change them
 
 ## Error semantics
 

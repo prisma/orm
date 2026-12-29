@@ -21,7 +21,7 @@ This directory contains the primary documentation for the repository.
 
 ## Architecture deep dives
 
-- [ADRs](./architecture%20docs/adrs/) — decisions (append-only)
+- [ADRs](./architecture%20docs/adrs/) — decisions, with their reasons and the designs they reject; [how to change one](./oss/governance.md#changing-a-decision)
 - [Subsystems](./architecture%20docs/subsystems/) — deeper technical guides by subsystem
 - [Package Layering](./architecture%20docs/Package-Layering.md) — package boundaries and import constraints
 

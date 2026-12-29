@@ -236,7 +236,7 @@ A contribution has two halves with the same id, both typed in `@internal/sql-rel
 
 `orm()` asks each contribution for each model's methods once per execution context. It refuses, with `ORM.ARGUMENT_INVALID`, two contributions with the same id, two contributions that give one model a method with the same name, a contribution that throws (naming it and the model, with its error as the cause), and a method that is not a function. In the types, a name two contributions give is a `CollectionMethodNameClash`, which cannot be called.
 
-The registry is global to a program: if anything in the program imports a package, every client in it shows that package's methods. See the [declaration-merging registries](../../../docs/architecture%20docs/patterns/declaration-merging-registries.md) pattern and [ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md).
+The registry is global to a program: if anything in the program imports a package, every client in it shows that package's methods. See [ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md).
 
 ## Custom collections
 
