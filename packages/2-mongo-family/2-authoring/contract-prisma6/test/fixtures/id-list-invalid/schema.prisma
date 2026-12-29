@@ -26,3 +26,15 @@ model Post {
   count   Int
   counted Tag      @relation("counted", fields: [count], references: [code])
 }
+
+model File {
+  id      Bytes  @id @map("_id")
+  noteIDs Int[]
+  notes   Note[] @relation(fields: [noteIDs], references: [id])
+}
+
+model Note {
+  id      Int     @id @map("_id")
+  fileIDs Bytes[]
+  files   File[]  @relation(fields: [fileIDs], references: [id])
+}

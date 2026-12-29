@@ -16,6 +16,7 @@ const CASES: readonly string[] = [
   'fulltext',
   'generator-ignored',
   'id-invalid',
+  'id-json',
   'id-list-invalid',
   'id-lists',
   'ids',

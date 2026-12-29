@@ -2,7 +2,7 @@
 changes:
   - id: prisma6-binding-unsupported-type-codec
     summary: |
-      `Prisma6TargetBinding`, which a target passes to `prisma6Contract`, no longer has `objectIdCodecId`, because the Prisma 6 MongoDB reader accepts an id of any type that MongoDB allows as `_id`. It requires `unsupportedTypeCodecId` instead: the codec for any BSON value, which a field of type `Unsupported("...")` gets.
+      `Prisma6TargetBinding`, which a target passes to `prisma6Contract`, no longer has `objectIdCodecId`, because the Prisma 6 MongoDB reader accepts ids of types other than ObjectId. It requires `unsupportedTypeCodecId` instead: the codec for any BSON value, which a field of type `Unsupported("...")` gets.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:

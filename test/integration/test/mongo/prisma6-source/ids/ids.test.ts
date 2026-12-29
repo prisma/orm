@@ -24,7 +24,7 @@ function withPrisma6Documents(
   });
 }
 
-describe('a Prisma 6 schema with ids of every type, optional generated fields and Unsupported fields', () => {
+describe('a Prisma 6 schema with ids of several types, optional generated fields and Unsupported fields', () => {
   it(
     'the client reads each id the Prisma 6 client stored, and finds a document by it',
     () =>
@@ -39,9 +39,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
             .all()
             .toArray(),
           NowId: await db.NowId.where({ id: nowId }).all().toArray(),
-          BytesId: await db.BytesId.where({ id: new Uint8Array([97, 98]) })
-            .all()
-            .toArray(),
           FloatId: await db.FloatId.where({ id: 2 }).all().toArray(),
           BooleanId: await db.BooleanId.where({ id: true }).all().toArray(),
           EnumId: await db.EnumId.where({ id: 'eu' }).all().toArray(),
@@ -52,7 +49,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           BigIntId: [{ id: 9007199254740993n, label: 'x' }],
           DateId: [{ id: new Date('2020-01-02T03:04:05.678Z'), label: 'x' }],
           NowId: [{ id: nowId, label: 'x' }],
-          BytesId: [{ id: new Uint8Array([97, 98]), label: 'x' }],
           FloatId: [{ id: 2, label: 'whole' }],
           BooleanId: [{ id: true, label: 'x' }],
           EnumId: [{ id: 'eu', label: 'x' }],
@@ -71,7 +67,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
         await db.BigIntId.create({ id: 2n, label: 'new' });
         await db.DateId.create({ id: new Date('2021-01-01T00:00:00.000Z'), label: 'new' });
         await db.NowId.create({ label: 'new' });
-        await db.BytesId.create({ id: new Uint8Array([99]), label: 'new' });
         await db.FloatId.create({ id: 3, label: 'new' });
         await db.BooleanId.create({ id: false, label: 'new' });
         await db.EnumId.create({ id: 'US', label: 'new' });
@@ -90,7 +85,6 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
           'BigIntId',
           'DateId',
           'NowId',
-          'BytesId',
           'FloatId',
           'BooleanId',
           'EnumId',

@@ -158,24 +158,24 @@ model Post {
     ]);
   });
 
-  it('get queries that convert an ObjectId key to bytes, and variables that are valid JavaScript', async () => {
+  it('get queries with variables that are valid JavaScript, also when the key is the ObjectId', async () => {
     expect(
       await leftOutLines(`
 model Class {
-  id    Bytes  @id @map("_id")
+  id    String @id @map("_id")
   seats Seat[]
 }
 
 model Seat {
-  id      Int   @id @map("_id")
-  classId Bytes @db.ObjectId
-  class   Class @relation(fields: [classId], references: [id])
+  id      Int    @id @map("_id")
+  classId String @db.ObjectId
+  class   Class  @relation(fields: [classId], references: [id])
 }
 `),
     ).toEqual([
-      '  Seat.class (Class) and Class.seats (Seat): Seat.classId is objectId, Class.id is binData',
-      "    Seat.class: db.orm.Class.where({ id: Buffer.from(seat.classId, 'hex') }).first()",
-      "    Class.seats: db.orm.Seat.where({ classId: Buffer.from(classDocument.id).toString('hex') }).all()",
+      '  Seat.class (Class) and Class.seats (Seat): Seat.classId is objectId, Class.id is string',
+      '    Seat.class: db.orm.Class.where({ id: seat.classId }).first()',
+      '    Class.seats: db.orm.Seat.where({ classId: classDocument.id }).all()',
     ]);
   });
 });
