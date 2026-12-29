@@ -29,6 +29,7 @@ import type {
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import { type DriverRuntimeError, driverError } from './driver-error';
+import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
 import {
@@ -79,7 +80,8 @@ export type QueryResult<T extends QueryResultRow = QueryResultRow> = PgQueryResu
  * while fetching; row iteration is lock-free, so a nested query on the same
  * client inside `for await` works. Cursor-enabled streams hold the lock for
  * the stream's entire lifetime — a nested query on the same client inside
- * stream iteration deadlocks, exactly as under pg@8's queue.
+ * stream iteration deadlocks, exactly as under pg@8's queue. The end of a
+ * transaction closes the streams in it and does not wait for their callers.
  */
 export type PostgresBinding =
   | { readonly kind: 'url'; readonly url: string }
@@ -184,9 +186,9 @@ function isStalePreparedStatementError(error: unknown): boolean {
 const UNDONE_WHEN_IT_FAILS = /^\s*(?:select|insert|update|delete|merge|with|values|table)\b/i;
 
 /**
- * Whether the server refused a stale prepared statement before it ran any of it, so that sending it again cannot repeat work. A function or procedure that the statement calls can fail with the same codes, and even in the same routine of the server. The server then gives the error a context. It gives a refusal a context too when it logs parameters, so a `CALL` that is refused on such a server is not sent again, which is the safe side.
+ * Whether a statement that failed as stale can be sent again without repeating work, because the server refused it before it ran, or because it leaves nothing behind when it fails. A function or procedure that the statement calls can fail with the same codes, and even in the same routine of the server. The server then gives the error a context. It gives a refusal a context too when it logs parameters, so a `CALL` that is refused on such a server is not sent again, which is the safe side.
  */
-function wasRefusedBeforeItRan(error: unknown, sql: string): boolean {
+function isSafeToSendAgain(error: unknown, sql: string): boolean {
   const cause = SqlQueryError.is(error) ? error.cause : undefined;
   if (!isPostgresError(cause) || cause.where === undefined) return true;
   return cause.routine === 'RevalidateCachedQuery' && UNDONE_WHEN_IT_FAILS.test(sql);
@@ -253,6 +255,7 @@ function clearFailureUnlessEmptyStatement(
 }
 
 function normalizeStatementError(client: ClientBase, error: unknown): Error {
+  if (isTransactionClosedError(error)) return error;
   const normalized = normalizePgClientError(client, error);
   if (
     (SqlQueryError.is(normalized) || SqlConnectionError.is(normalized)) &&
@@ -267,7 +270,7 @@ function normalizeStatementError(client: ClientBase, error: unknown): Error {
 
 function unansweredTransactionClosure(): SqlConnectionError {
   return new SqlConnectionError(
-    'The Postgres driver closed a connection on which a transaction may still be open: the server did not answer its start or its end in time.',
+    'The Postgres driver closed a connection on which a transaction may still be open: the server did not confirm its start or its end.',
   );
 }
 
@@ -290,19 +293,23 @@ function transactionEndingsOn(client: ClientBase | undefined): number {
   return client === undefined ? 0 : (transactionEndings.get(client) ?? 0);
 }
 
-/** Sends a statement that ends a transaction or savepoint. It takes its place on the client when it is called, behind the statements sent before it, and from then on none of those is sent a second time: it would run after the end, outside the transaction. */
+/** Sends a statement that ends a transaction or savepoint. It takes its place on the client when it is called, behind the statements sent before it, and closes the queries that are still being read. From then on none of those is sent a second time: it would run after the end, outside the transaction. */
 async function endTransactionOn(
   client: ClientBase,
   send: () => Promise<void>,
   onSettled: () => void = () => {},
 ): Promise<void> {
   transactionEndings.set(client, transactionEndingsOn(client) + 1);
-  const releaseLock = await acquireClientQueryLock(client);
+  const locking = acquireClientQueryLock(client);
+  const ending = closeHalfReadQueries(client);
+  const releaseLock = await locking;
+  ending.turnHasCome();
   try {
     assertClientUsable(client);
     await send();
   } finally {
     onSettled();
+    ending.settled();
     releaseLock();
   }
 }
@@ -427,7 +434,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       // forces pg to re-Parse on this Client.
       const retryName = this.options.handleAllocator.mint();
       preparedStatementHandle.set(retryName);
-      if (!wasRefusedBeforeItRan(error, sql)) {
+      if (!isSafeToSendAgain(error, sql)) {
         throw error;
       }
       if (transactionEndingsOn(this.heldClient()) !== endings) {
@@ -515,54 +522,16 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     return false;
   }
 
-  private async *runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
+  private runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
+    return this.options.cursorDisabled
+      ? this.runBuffered<Row>(request, name)
+      : this.runThroughCursor<Row>(request, this.options.cursorBatchSize, name);
+  }
+
+  private async *runBuffered<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
-      if (!this.options.cursorDisabled) {
-        // A cursor occupies the connection for the stream's whole lifetime,
-        // so the lock spans it (BEGIN…COMMIT included); released in `finally`
-        // on completion, stream error, and consumer abandonment.
-        const releaseLock = await acquireClientQueryLock(client);
-        const stream = this.streamWithPortalProtection(
-          client,
-          request,
-          this.options.cursorBatchSize,
-          name,
-        )[Symbol.asyncIterator]();
-        let streams = clientStreams.get(client);
-        if (streams === undefined) {
-          streams = new Set();
-          clientStreams.set(client, streams);
-        }
-        const registered = streams;
-        let closing: Promise<void> | undefined;
-        const close = () =>
-          (closing ??= (async () => {
-            try {
-              await stream.return?.();
-            } finally {
-              registered.delete(close);
-              releaseLock();
-            }
-          })());
-        registered.add(close);
-        try {
-          assertClientUsable(client);
-          while (true) {
-            assertClientUsable(client);
-            const next = await stream.next();
-            assertClientUsable(client);
-            if (next.done) break;
-            yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
-          }
-          firstFailureSinceLastSuccess.delete(client);
-          return;
-        } finally {
-          await close();
-        }
-      }
-
       const answer = await this.fetchBuffered(client, request.sql, request.params, name);
       rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
         answer.rows,
@@ -574,6 +543,78 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
     for (const row of rows) {
       yield blindCast<Row, 'postgres query rows are dynamically shaped'>(row);
+    }
+  }
+
+  private async *runThroughCursor<Row>(
+    request: SqlExecuteRequest,
+    cursorBatchSize: number,
+    name?: string,
+  ): AsyncIterable<Row> {
+    const client = this.heldClient() ?? (await this.acquireClient());
+    try {
+      // A cursor occupies the connection for the stream's whole lifetime,
+      // so the lock spans it (BEGIN…COMMIT included); released in `finally`
+      // on completion, stream error, and consumer abandonment.
+      const releaseLock = await acquireClientQueryLock(client);
+      let inTransaction: HalfReadQuery | undefined;
+      const leaveClient = () => {
+        registered.delete(close);
+        releaseLock();
+      };
+      const closeWithTransaction = (cursor: Cursor<unknown>) => {
+        inTransaction = new HalfReadQuery(client, () => closeCursor(client, cursor), leaveClient);
+        return inTransaction;
+      };
+      const stream = this.streamWithPortalProtection(
+        client,
+        request,
+        cursorBatchSize,
+        name,
+        // A query sent on a driver with a single client is not in the transaction that is open on that client.
+        this.heldClient() === undefined ? undefined : closeWithTransaction,
+      )[Symbol.asyncIterator]();
+      let streams = clientStreams.get(client);
+      if (streams === undefined) {
+        streams = new Set();
+        clientStreams.set(client, streams);
+      }
+      const registered = streams;
+      let closing: Promise<void> | undefined;
+      const close = () =>
+        (closing ??= (async () => {
+          try {
+            await stream.return?.();
+          } finally {
+            inTransaction?.forget();
+            leaveClient();
+          }
+        })());
+      registered.add(close);
+      // Once the end of the transaction has closed the query, the client belongs to others.
+      const assertUsableWhileOpen = () => {
+        if (!inTransaction?.closedByEnd) assertClientUsable(client);
+      };
+      const noteSuccessWhileOpen = () => {
+        if (!inTransaction?.closedByEnd) firstFailureSinceLastSuccess.delete(client);
+      };
+      try {
+        assertClientUsable(client);
+        while (true) {
+          assertUsableWhileOpen();
+          const next = await stream.next();
+          assertUsableWhileOpen();
+          if (next.done) break;
+          yield blindCast<Row, 'postgres cursor rows are dynamically shaped'>(next.value);
+        }
+        noteSuccessWhileOpen();
+      } finally {
+        await close();
+      }
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
     }
   }
 
@@ -616,10 +657,18 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     client: ClientBase,
     request: SqlExecuteRequest,
     cursorBatchSize: number,
-    name?: string,
+    name: string | undefined,
+    openInTransaction: ((cursor: Cursor<unknown>) => HalfReadQuery) | undefined,
   ): AsyncIterable<Record<string, unknown>> {
     if (this.inExplicitTransaction()) {
-      yield* this.executeWithCursor(client, request.sql, request.params, cursorBatchSize, name);
+      yield* this.executeWithCursor(
+        client,
+        request.sql,
+        request.params,
+        cursorBatchSize,
+        name,
+        openInTransaction,
+      );
       return;
     }
 
@@ -664,7 +713,8 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     sql: string,
     params: readonly unknown[] | undefined,
     cursorBatchSize: number,
-    name?: string,
+    name: string | undefined,
+    openInTransaction?: (cursor: Cursor<unknown>) => HalfReadQuery,
   ): AsyncIterable<Record<string, unknown>> {
     const values = blindCast<
       unknown[],
@@ -685,17 +735,27 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const cursor: unknown = await sent.answer;
     if (!isOpenCursor(cursor)) {
       if (hasRows(cursor)) {
-        yield* cursor.rows;
+        const all = [...cursor.rows];
+        // The rows are here, so the end of the transaction needs no cursor to close, and must not wait for the caller either.
+        await openInTransaction?.(query).read(Number.POSITIVE_INFINITY, async () => all);
+        yield* all;
         return;
       }
       await closeCursor(client, query);
       throw cursorNotReturnedError();
     }
 
+    const inTransaction = openInTransaction?.(cursor);
+    const read = async (size: number) => {
+      const rows = await readCursor(client, cursor, size);
+      if (failure !== undefined) throw failure.error;
+      return rows;
+    };
     try {
       while (true) {
-        const rows = await readCursor(client, cursor, cursorBatchSize);
-        if (failure !== undefined) throw failure.error;
+        const rows = await (inTransaction === undefined
+          ? read(cursorBatchSize)
+          : inTransaction.read(cursorBatchSize, read));
         if (rows.length === 0) {
           break;
         }
@@ -705,7 +765,8 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
       }
     } finally {
-      await closeCursor(client, cursor);
+      if (inTransaction?.closedByEnd) await inTransaction.closed();
+      else await closeCursor(client, cursor);
     }
   }
 

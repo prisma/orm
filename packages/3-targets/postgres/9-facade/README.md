@@ -305,11 +305,21 @@ The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connectio
 
 Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
 
+Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
+
+```ts
+const tx = await connection.transaction();
+const rows = tx.query(plan)[Symbol.asyncIterator]();
+await rows.next(); // the database answers: without `cursor`, all rows are here now
+await tx.commit();
+await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSACTION_CLOSED once the rows that had arrived are read, if more were still at the server
+```
+
 If your pool, client or URL also sets `query_timeout`, an option of `pg`, know this before you turn `cursor` on:
 
 - **A write that fails with `Query read timeout` may still be stored,** with `cursor` or without it, because the timeout does not stop the statement on the server. Check before you run it again. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
 - **With `cursor`, the time also runs while your code works on the rows.** A read that takes longer in all fails with that error. The error arrives only once the server has finished the statement.
-- **A client made from a single `pg.Client` closes** when the time runs out while a transaction starts or ends, the one the driver opens around a cursor included. Later calls fail with `DRIVER.NOT_CONNECTED`, and you have to create a new client. A pool replaces the connection.
+- **A client made from a single `pg.Client`, or a serverless connection, closes** when the time runs out while a transaction starts or ends, the one the driver opens around a cursor included. Later calls fail with `DRIVER.NOT_CONNECTED`, and you have to create a new client or connect again. A pool replaces the connection.
 
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.
 

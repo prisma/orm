@@ -4,13 +4,14 @@ import type Cursor from 'pg-cursor';
 import { driverError } from './driver-error';
 import { isPostgresError } from './normalize-error';
 import {
+  destroySocket,
   hasConnected,
   hasLostConnection,
   hasPatchedQuery,
   pipelinesStatements,
   readsBinary,
 } from './pg-client-state';
-import { QueryAfterBegin } from './query-after-begin';
+import { QueryAfterBegin, takesQueryAfterBegin } from './query-after-begin';
 import { type RowsAnswer, readsRowsByKnownMethods, runForRows } from './rows-query';
 
 /**
@@ -36,7 +37,7 @@ interface UnsentBegin {
 /** The `BEGIN` of each client that has not been sent yet. Read and changed only under the client's query lock. No byte goes to such a client unless the `BEGIN` goes first, so every statement of the driver is sent by a function of this file. */
 const unsentBegins = new WeakMap<ClientBase, UnsentBegin>();
 
-/** Clients on which the server may hold a transaction open that nobody will end, because the wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes. pg may not even have sent it: it drops a statement that times out while an earlier one still runs. Also clients on which a transaction that a caller holds did not start, because its held `BEGIN` failed. A write on such a client would be reported as done and never be stored, or be stored outside its transaction, so the client takes no more statements and is closed instead of released. The caller of a function here holds the client's query lock, so a statement that waits for the lock already finds the client marked. */
+/** Clients on which the server may hold a transaction open that nobody will end, because the wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes, or because the server refused the `ROLLBACK`, as when a late cancel hits it. pg may not even have sent it: it drops a statement that times out while an earlier one still runs. Also clients on which a transaction that a caller holds did not start, because its held `BEGIN` failed. A write on such a client would be reported as done and never be stored, or be stored outside its transaction, so the client takes no more statements and is closed instead of released. The caller of a function here holds the client's query lock, so a statement that waits for the lock already finds the client marked. */
 const unsafeClients = new WeakSet<ClientBase>();
 
 /** Clients on which the wait for a `BEGIN` that went with a statement ended without an answer. The server may still refuse it, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. Once the server has answered that, no transaction is open and the client can be used again. A lone `BEGIN` without an answer closes the client instead; here that would close it whenever a first statement is slow. */
@@ -64,9 +65,9 @@ function leftUnanswered(client: ClientBase, error: unknown): boolean {
   return !isPostgresError(error) && !hasLostConnection(client);
 }
 
-/** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in and a client in pipeline mode don't take such an object. */
+/** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in, a client in pipeline mode and a pg without the methods it needs don't take such an object. */
 export function canHoldBegin(client: ClientBase): boolean {
-  return takesQueryObjects(client) && !unansweredStarts.has(client);
+  return takesQueryObjects(client) && takesQueryAfterBegin(client) && !unansweredStarts.has(client);
 }
 
 function takesQueryObjects(client: ClientBase): boolean {
@@ -134,7 +135,8 @@ export async function sendTransactionStatement(
   try {
     return await sendAlone(client, sql);
   } catch (error) {
-    if (leftUnanswered(client, error)) unsafeClients.add(client);
+    const refused = isPostgresError(error) && sql !== 'ROLLBACK';
+    if (!refused && !hasLostConnection(client)) unsafeClients.add(client);
     throw error;
   }
 }
@@ -196,13 +198,16 @@ export function sendStatement(client: ClientBase, config: QueryConfig): Promise<
   return sendJoined(client, unsent, config);
 }
 
-function startUnconfirmed(): Error {
+function startUnconfirmed(beginAnswered: boolean): Error {
+  const missing = beginAnswered
+    ? 'pg reported the end of a BEGIN and the statement sent with it without an answer to the statement. The statement may have been stored.'
+    : 'The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction.';
   const fix =
-    "Check whether the statement was stored before you run the work again. A connection pooler that drops the answer to the BEGIN causes this. Until it is fixed, make the driver send the BEGIN by itself: give every pg client a query() of its own, for example with pool.on('connect', (client) => { client.query = client.query.bind(client); }).";
+    "Check whether the statement was stored before you run the work again. A connection pooler that drops an answer causes this, or a version of pg that sends the two apart. Until it is fixed, make the driver send the BEGIN by itself: give every pg client a query() of its own, for example with pool.on('connect', (client) => { client.query = client.query.bind(client); }).";
   return Object.assign(
     driverError(
       'DRIVER.TRANSACTION_START_UNCONFIRMED',
-      `The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction. The Postgres driver closed the connection. ${fix}`,
+      `${missing} The Postgres driver closed the connection. ${fix}`,
     ),
     { fix },
   );
@@ -226,9 +231,11 @@ async function sendJoined(
     } else settle(client, unsent, 'failed');
     throw error;
   }
-  if (!query.beginAnswered) {
+  if (!query.beginAnswered || !query.statementAnswered) {
     settle(client, unsent, 'failed');
-    throw startUnconfirmed();
+    // pg would take each answer still to come for the answer to the next statement, also to one the application sends on a client it supplied.
+    if (query.beginAnswered) destroySocket(client);
+    throw startUnconfirmed(query.beginAnswered);
   }
   settle(client, unsent, 'sent');
   return result;

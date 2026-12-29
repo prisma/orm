@@ -1,8 +1,9 @@
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
-import { InvariantError } from '@internal/utils/invariant-error';
 import { type ClientBase, Query, type QueryConfig, type QueryResult } from 'pg';
+import { driverError } from './driver-error';
 import { takeRows } from './pg-result-rows';
+import { hasMethods } from './query-after-begin';
 
 /** The methods of pg's `Query` that its client calls with what the server sends. `@types/pg` leaves them out. */
 interface RowReceiver {
@@ -65,7 +66,19 @@ let rowsQueryClass: RowsQueryClass | undefined;
 
 /** Whether pg's `Query` still has the methods that ours replaces. An application chooses its version of pg, and a later one may name them otherwise. */
 export function readsRowsByKnownMethods(): boolean {
-  return 'handleRowDescription' in Query.prototype && 'handleDataRow' in Query.prototype;
+  return hasMethods(Query.prototype, ['handleRowDescription', 'handleDataRow']);
+}
+
+function rowsNotReceived(rowCount: number): Error {
+  const fix =
+    'Install the version of pg that you used before, and report the newer one to Prisma. Check whether a statement that writes was stored before you run it again.';
+  return Object.assign(
+    driverError(
+      'DRIVER.ROWS_NOT_RECEIVED',
+      `The server reported ${rowCount} row${rowCount === 1 ? '' : 's'}, but the installed version of pg passed none of them to Prisma. The statement has run.`,
+    ),
+    { fix, nextActions: [{ kind: 'edit-file' as const, label: fix }] },
+  );
 }
 
 /** The answer to `query`. A pg that hands rows over in another way than ours expects has collected in its own result what did not reach ours, so that is used, and rows that reached neither are an error: without them the result would look empty. */
@@ -75,9 +88,7 @@ function answerOf(client: ClientBase, { query, result }: Answered): RowsAnswer {
   const rows: RowsAnswer['rows'] = read.length > 0 ? read : takeRows(client, result);
   const columns = fields.length > 0 ? fields.map(({ name }) => name) : query.columns;
   if (columns.length > 0 && rows.length === 0 && rowCount) {
-    throw new InvariantError(
-      `The server sent ${rowCount} rows, and pg gave none of them to Prisma. This version of pg works differently from those that Prisma knows. Install an earlier one. The statement has run.`,
-    );
+    throw rowsNotReceived(rowCount);
   }
   return { columns, rows, command };
 }

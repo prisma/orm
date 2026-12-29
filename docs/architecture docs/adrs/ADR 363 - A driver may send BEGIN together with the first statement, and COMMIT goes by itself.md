@@ -1,3 +1,14 @@
+---
+type: ADR
+title: "A driver may send BEGIN together with the first statement, and COMMIT goes by itself"
+description: "On PostgreSQL, the transaction that the ORM opens for its own write sends its `BEGIN` together with the first statement, which saves a round trip. A driver does so only if the caller asks for it, and only if no other code stands between it and the connection, such as a tracing library that patches `pg`. `COMMIT` always goes by itself, and `db.transaction()` sends its `BEGIN` at once."
+x-presents: [POS-66692, POS-28404, POS-37351, POS-79570, POS-88326]
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/databases/postgresql.md"
+  - "/design/subjects/queries.md"
+---
+
 # ADR 363 — A driver may send BEGIN together with the first statement, and COMMIT goes by itself
 
 **Status:** Accepted
@@ -28,13 +39,13 @@ Before that, it waited four times, because the `BEGIN` went by itself. It still 
 
 ## Decision
 
-**A driver may hold a `BEGIN` back: `beginTransaction()` resolves before the `BEGIN` is sent, and the driver sends it together with the transaction's first statement.** It does so only when the caller asks for it. The ORM asks for it, and only for a transaction that it opens for its own write. A driver that doesn't know the request sends the `BEGIN` at once.
+**A driver may hold a `BEGIN` back: `beginTransaction()` resolves before the `BEGIN` is sent, and the driver sends it together with the transaction's first statement.**[^POS-28404] It does so only when the caller asks for it. The ORM asks for it, and only for a transaction that it opens for its own write.[^POS-66692] A driver that doesn't know the request sends the `BEGIN` at once.
 
-**`COMMIT` is always sent by itself,** after the last statement has been answered.
+**`COMMIT` is always sent by itself,** after the last statement has been answered.[^POS-79570]
 
-`db.transaction()` and a transaction that the application starts by hand send their `BEGIN` at once.
+`db.transaction()` and a transaction that the application starts by hand send their `BEGIN` at once.[^POS-88326]
 
-**A driver joins the two only when no code but the database client's own stands between it and the socket.** In doubt, the `BEGIN` goes by itself.
+**A driver joins the two only when no code but the database client's own stands between it and the socket.** In doubt, the `BEGIN` goes by itself.[^POS-37351]
 
 ## Why
 
@@ -53,14 +64,14 @@ Without this, a write of several statements waits for the server once more than 
 - **The ORM** adds a field to the options of `beginTransaction()`.
 - **The driver** keeps the `BEGIN` with the connection until something is sent. Nothing that the driver sends goes to that connection before the `BEGIN`, whether it was sent on the transaction or on the connection itself. When nothing is ever sent, the `BEGIN` isn't either, and `commit()` and `rollback()` have nothing to send.
 - **When the `BEGIN` fails,** the first statement rejects with the error. The driver marks the transaction as failed to start, and accepts nothing more on the connection. The SQL runtime then tries to roll back, as it does after any error, and the driver refuses that too. Because of the mark, the runtime passes on the statement's error, where it would otherwise report the failed rollback. It destroys the connection.
-- **When the wait for a joined `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`, and keeps the connection when the server answers it. A `BEGIN` that went by itself closes the connection instead ([ADR 337](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)). Here that would close it whenever a first statement is slow, and a client with a single connection could not be used any more.
-- **When the statement succeeds but the server never confirms the `BEGIN`,** something in between has dropped or changed it. The statement may have run outside a transaction and be stored. The driver fails the write with an error that says so, and closes the connection.
+- **When the wait for a joined `BEGIN` ends without an answer,** as when `pg`'s `query_timeout` passes, the transaction may or may not have started. The driver then accepts only a `ROLLBACK`, and keeps the connection when the server confirms it.[^POS-37158] A `BEGIN` that went by itself closes the connection instead ([ADR 337](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)). Here that would close it whenever a first statement is slow, and a client with a single connection could not be used any more.
+- **When the statement succeeds but the server never confirms the `BEGIN`,** something in between has dropped or changed it. The statement may have run outside a transaction and be stored. The driver fails the write with an error that says so, and closes the connection.[^POS-81363]
 
 The field and the mark are properties under registered symbols (`Symbol.for`), because the ORM, the runtime and the driver are published in separate packages. [`SqlConnection.beginTransaction`](../../../packages/2-sql-family/4-lanes/relational-core/src/ast/driver-types.ts) describes both.
 
 ## Who does it
 
-- **The PostgreSQL driver** has the option `beginWithFirstStatement`, which is off by default. `postgres()` and the Supabase client switch it on. `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.
+- **The PostgreSQL driver** has the option `beginWithFirstStatement`, which is off by default. `postgres()` and the Supabase client switch it on.[^POS-36633] `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.[^POS-39968]
 - **The MySQL and MariaDB drivers** send the `BEGIN` at once and ignore the request. MySQL's protocol has no message that skips the rest after an error, which the safety here rests on. **The SQLite driver** has no round trip to save.
 - **Some statements never take the `BEGIN` along,** such as one that is read through a cursor. The `BEGIN` then goes by itself just before them. The [driver's README](../../../packages/3-targets/postgres/3-driver/README.md#a-begin-together-with-the-first-statement) lists them, and says how the driver recognizes a patched `pg`.
 

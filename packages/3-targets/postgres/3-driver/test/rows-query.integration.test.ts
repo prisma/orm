@@ -227,7 +227,11 @@ describe('the rows of a statement', { timeout: timeouts.databaseOperation }, () 
         withClient((driver) =>
           read(driver, { sql: 'select null as a, $1::text as b', params: [null] }),
         ),
-      ).rejects.toThrow('The server sent 1 rows, and pg gave none of them to Prisma');
+      ).rejects.toMatchObject({
+        code: 'DRIVER.ROWS_NOT_RECEIVED',
+        message: expect.stringContaining('The server reported 1 row, but'),
+        fix: expect.stringContaining('pg'),
+      });
     });
 
     it('are still none for a statement that only reports a count', async () => {

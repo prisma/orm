@@ -10,45 +10,75 @@ import {
 
 type Callback = (error: Error | null | undefined, result?: QueryResult) => void;
 
-/** The methods pg's client calls on the query it runs. `@types/pg` declares only `submit`. */
-interface RunningQuery {
+/** The parts of pg's own query object that this file uses. `@types/pg` declares only `submit`. */
+interface PgQuery {
+  callback: Callback | undefined;
   submit(connection: Connection): Error | null | undefined;
-  handleRowDescription(message: unknown): void;
-  handleDataRow(message: unknown): void;
-  handlePortalSuspended(connection: Connection): void;
   handleEmptyQuery(connection: Connection): void;
   handleCommandComplete(message: { readonly text?: string }, connection: Connection): void;
-  handleCopyInResponse(connection: Connection): void;
-  handleCopyData(message: unknown, connection: Connection): void;
   handleError(error: Error, connection: Connection): void;
   handleReadyForQuery(connection: Connection): void;
 }
 
+const OwnQueryOfPg = blindCast<
+  new (
+    config: QueryConfig & { readonly queryMode: 'extended' },
+  ) => PgQuery,
+  'pg exports the class of the query objects that its client makes'
+>(Query);
+
 const UNNAMED = '';
 const NO_VALUES: BindConfig = {};
 
+/** The methods of pg that {@link QueryAfterBegin} calls or overrides. */
+const QUERY_METHODS = [
+  'submit',
+  'handleEmptyQuery',
+  'handleCommandComplete',
+  'handleError',
+  'handleReadyForQuery',
+];
+const CONNECTION_METHODS = ['parse', 'bind', 'execute', 'sync'];
+
+export function hasMethods(target: unknown, names: readonly string[]): boolean {
+  return (
+    typeof target === 'object' &&
+    target !== null &&
+    names.every((name) => typeof Reflect.get(target, name) === 'function')
+  );
+}
+
+const queryHasItsMethods = hasMethods(OwnQueryOfPg.prototype, QUERY_METHODS);
+
+/** Whether the client's pg still has the methods by which a `BEGIN` is sent with a statement. The application chooses its version of pg. */
+export function takesQueryAfterBegin(client: ClientBase): boolean {
+  return (
+    queryHasItsMethods &&
+    'connection' in client &&
+    hasMethods(client.connection, CONNECTION_METHODS)
+  );
+}
+
 /**
  * A query object that sends a `BEGIN` and a statement in one message. The server gets one `Sync` after both, so it runs the statement only when the `BEGIN` succeeded. Only pg's own code may get this object: a copy of it would lack the `BEGIN`.
+ *
+ * It extends pg's own query object, so that whatever else pg's client asks of a query is there.
  */
-export class QueryAfterBegin {
+export class QueryAfterBegin extends OwnQueryOfPg {
   readonly #begin: string;
-  readonly #statement: QueryConfig;
-  #running: RunningQuery | undefined;
+  #submitted = false;
   #beginAnswered = false;
   #answeredOtherwise = false;
-  /** Set by pg from the callback `runOn` passes, and replaced by pg when a `query_timeout` applies. */
-  callback: Callback | undefined;
-  /** Set by pg on a client that reads results as binary. */
-  binary: boolean | undefined;
+  #statementAnswered = false;
 
   constructor(begin: string, statement: QueryConfig) {
+    super({ ...statement, queryMode: 'extended' });
     this.#begin = begin;
-    this.#statement = statement;
   }
 
   /** pg put the message on the wire. */
   get submitted(): boolean {
-    return this.#running !== undefined;
+    return this.#submitted;
   }
 
   /** The server started the transaction. */
@@ -59,6 +89,11 @@ export class QueryAfterBegin {
   /** The server answered something else where the `BEGIN` should have been. */
   get answeredOtherwise(): boolean {
     return this.#answeredOtherwise;
+  }
+
+  /** The server answered the statement, and not only the `BEGIN`. When pg reports the end of the message without it, the answers that follow belong to earlier statements than pg takes them for. */
+  get statementAnswered(): boolean {
+    return this.#statementAnswered;
   }
 
   runOn(client: ClientBase): Promise<QueryResult> {
@@ -76,63 +111,32 @@ export class QueryAfterBegin {
     });
   }
 
-  submit(connection: Connection): Error | null | undefined {
-    const config = { ...this.#statement, queryMode: 'extended', binary: this.binary };
-    const running = blindCast<RunningQuery, 'pg runs its own query objects by these methods'>(
-      new Query(config, undefined, (error, result) =>
-        this.callback?.(error, blindCast<QueryResult, 'pg names its result builder'>(result)),
-      ),
-    );
-    this.#running = running;
-
+  override submit(connection: Connection): Error | null | undefined {
+    this.#submitted = true;
     connection.stream.cork?.();
     try {
       connection.parse({ text: this.#begin, name: UNNAMED, types: [] }, true);
       connection.bind(NO_VALUES, true);
       connection.execute({}, true);
-      return running.submit(connection);
+      return super.submit(connection);
     } finally {
       connection.stream.uncork?.();
     }
   }
 
-  handleCommandComplete(message: { readonly text?: string }, connection: Connection): void {
-    if (this.#beginAnswered) this.#running?.handleCommandComplete(message, connection);
-    else if (message.text === 'BEGIN') this.#beginAnswered = true;
+  override handleCommandComplete(
+    message: { readonly text?: string },
+    connection: Connection,
+  ): void {
+    if (this.#beginAnswered) {
+      this.#statementAnswered = true;
+      super.handleCommandComplete(message, connection);
+    } else if (message.text === 'BEGIN') this.#beginAnswered = true;
     else this.#answeredOtherwise = true;
   }
 
-  // pg reports an error of a query it never submitted, as on a client that was closed, to the query as well.
-  handleError(error: Error, connection: Connection): void {
-    if (this.#running === undefined) this.callback?.(error);
-    else this.#running.handleError(error, connection);
-  }
-
-  handleRowDescription(message: unknown): void {
-    this.#running?.handleRowDescription(message);
-  }
-
-  handleDataRow(message: unknown): void {
-    this.#running?.handleDataRow(message);
-  }
-
-  handlePortalSuspended(connection: Connection): void {
-    this.#running?.handlePortalSuspended(connection);
-  }
-
-  handleEmptyQuery(connection: Connection): void {
-    this.#running?.handleEmptyQuery(connection);
-  }
-
-  handleCopyInResponse(connection: Connection): void {
-    this.#running?.handleCopyInResponse(connection);
-  }
-
-  handleCopyData(message: unknown, connection: Connection): void {
-    this.#running?.handleCopyData(message, connection);
-  }
-
-  handleReadyForQuery(connection: Connection): void {
-    this.#running?.handleReadyForQuery(connection);
+  override handleEmptyQuery(connection: Connection): void {
+    this.#statementAnswered = true;
+    super.handleEmptyQuery(connection);
   }
 }
