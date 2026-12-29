@@ -4,37 +4,25 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## Start Here
 
-- [Documents](docs/README.md) — What has been decided about Prisma ORM, and guides, by subject
+- [Documents](docs/README.md) — Decisions and guides, by subject
 - [Architecture Overview](docs/Architecture%20Overview.md) — High-level design principles
 - [Testing Guide](docs/Testing%20Guide.md) — Philosophy, patterns, and commands
 - [Rules Index](.agents/rules/README.md) — All agent rules organized by topic
-- [ADRs](docs/architecture%20docs/adrs/) — Architecture Decision Records
-
-### Modular Onboarding
-
-- [Getting Started](docs/onboarding/Getting-Started.md) — Build, test, and run demo
-- [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md) — Package organization and import rules
-- [Conventions](docs/onboarding/Conventions.md) — TypeScript, tooling, and code style
-- [Testing](docs/onboarding/Testing.md) — Test commands, patterns, and organization
-- [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md) — Add operation, split monolith, fix import
-- [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md) — Setup, secrets, lockfile discipline, snapshot management
+- Onboarding: [Getting Started](docs/onboarding/Getting-Started.md), [Repo Map & Layering](docs/onboarding/Repo-Map-and-Layering.md), [Conventions](docs/onboarding/Conventions.md), [Testing](docs/onboarding/Testing.md), [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md), [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md)
 
 ## What has been decided about Prisma ORM
 
-The [documents](docs/README.md) say what Prisma ORM is meant to do, how it has to be built, and what may change. The first line of each page says whether it is binding. The command `recall` searches them.
+**Before you design, build or review something, search for what has been decided about it.**
 
-**Before you design, build, review or evaluate something, search for what has been decided about it:**
+1. `recall search 'transaction'`, then again in other words: it finds only the text that you type. Each line is one decision, an *Entry*, with the cases for which it holds. Read them all: one for "every database" also applies to MongoDB.
+2. If the first line says `not in the model:`, also read the pages named at the end that concern your task.
+3. If nothing applies, follow the lists in [docs/README.md](docs/README.md) to the page of the subject.
 
-1. `recall search 'transaction'`, with a word of your task. Each line is one decision, called an *Entry*, with its *Scope*, the cases for which it holds. Read all of them, and don't filter them by a word of your case: an Entry for "every database" also applies to MongoDB.
-2. Search again in several other words. The search finds only the text that you type: `cancel`, `abort` and `roll back` find different Entries.
-3. If the first line has a field `not in the model:`, decisions can also stand in pages without Entries. The last lines name those that contain your text and fit best. Read one if its subject concerns your task.
-4. If nothing applies, open [docs/README.md](docs/README.md), and follow the lists to the page of the subject. It lists the decision records (ADRs) and guides on this subject.
+**If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
 
-**If your task conflicts with a decision, stop and tell your user,** with the page or the ID of the Entry. That it stands in the way is no reason to change it. To evaluate a pull request, search in a checkout of `main`, because the pull request can have changed the decisions.
+If `recall` is missing: `uv tool install prisma-recall==0.9.0`. If that fails, search `docs/` as text, and say so.
 
-If `recall` is missing, install it with [uv](https://docs.astral.sh/uv/): `uv tool install prisma-recall==0.9.0`. If you can't, search the files in `docs/` as text, and tell your user that you worked without Recall.
-
-**Before you change a page in `docs/` or record a decision,** read [How to search for decisions and record them](docs/onboarding/Knowledge-Base.md). A change to a decision needs somebody who may decide it. A new binding page needs an Entry for each of its decisions from the beginning, also on a subject whose other pages have none.
+**Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
 
 ## Project Overview
 
@@ -129,19 +117,12 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Frequent Tasks
 
-- Day-to-day playbook (add SQL operation, split monolith, fix import violation, etc.): [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md)
 - Shape and deliver a project (spec → plan → implement): run `drive-start-workflow`; methodology in [prisma/ignite](https://github.com/prisma/ignite/blob/main/docs/engineering/drive-process.md); project artifacts live under `projects/` (see [`projects/README.md`](projects/README.md))
 - Cut the next npm minor release: `.agents/skills/publish-npm-version/SKILL.md` ([`docs/oss/releasing.md`](docs/oss/releasing.md))
 
 ## Check requests and proposals against the vision
 
 Before you judge a feature request or pull request, or propose a feature or solution, read the [purpose](docs/design/purpose.md), the [vision](docs/design/00-purpose/vision.md) and [Declined features](docs/design/subjects/declined-features.md), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
-
-## Subsystem Deep Dives
-
-See [`docs/architecture docs/subsystems/`](docs/architecture%20docs/subsystems/) — Data Contract, Contract Emitter & Types, Query Lanes, Runtime & Middleware Framework, Adapters & Targets, Error Handling, Migration System.
-
-- [Telemetry](docs/Telemetry.md) — user-facing reference for what the CLI collects, the consent prompt, opt-out signals, and the per-user config file.
 
 ## Ask First
 
