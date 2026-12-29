@@ -1884,7 +1884,7 @@ interface ConnectionState {
 }
 
 /**
- * Adds a client's members to the context `withTransaction` passes. The context's own members are copied as they are defined, hidden from a spread, so an accessor such as `invalidated` keeps reading the transaction's state. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because V8 would then keep the whole transaction; see "What a call may leave behind" in the runtime subsystem doc.
+ * Adds a client's members to the context `withTransaction` passes. The context's own members are copied as they are defined, hidden from a spread, so an accessor such as `invalidated` keeps reading the transaction's state. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because Node could then not free the memory of the finished transaction soon; see "How to let Node free the memory of a finished query" in the runtime subsystem doc.
  */
 export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,

@@ -1,5 +1,5 @@
 /**
- * Prints, for each case, how many bytes of long-lived memory each call leaves behind until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop.
+ * Prints, for each case, how many bytes each finished query still keeps in use until a full garbage collection. The database is a stand-in that answers on a later turn of the event loop.
  *
  * It measures the built packages, so run `pnpm build` after a change to the source.
  */
