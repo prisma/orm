@@ -43,8 +43,7 @@ export function isKeySideIgnored(
 ): boolean {
   const keySide = oppositeField(keyHolder, modelName, field);
   return (
-    keySide !== undefined &&
-    keySide.attributes.some((attribute) => attribute.name === 'ignore') &&
+    keySide?.attributes.some((attribute) => attribute.name === 'ignore') === true &&
     keyNames(keySide, 'fields').length > 0
   );
 }

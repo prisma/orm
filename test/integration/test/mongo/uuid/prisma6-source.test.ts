@@ -89,7 +89,9 @@ describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
 
   it('fails on read, naming the id', () =>
     withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-      await mongoDb.collection<{ _id: UUID }>('Device').insertOne({ _id: device, label: 'uuid' });
+      await mongoDb
+        .collection<{ _id: UUID; label: string }>('Device')
+        .insertOne({ _id: device, label: 'uuid' });
 
       await expect(db.Device.where({ label: 'uuid' }).first()).rejects.toMatchObject(idRefused);
       expect(await db.Device.where({ label: 'uuid' }).select('label').first()).toEqual({
@@ -99,7 +101,7 @@ describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
 
   it('is not found by a filter, so an upsert inserts a second document', () =>
     withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-      const devices = mongoDb.collection<{ _id: UUID | Binary }>('Device');
+      const devices = mongoDb.collection<{ _id: UUID | Binary; label: string }>('Device');
       await devices.insertOne({ _id: device, label: 'uuid' });
 
       expect(await db.Device.where({ id: bytes }).first()).toBeNull();
@@ -115,7 +117,9 @@ describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
 
   it('fails in an include, where the key holds the same UUID', () =>
     withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-      await mongoDb.collection<{ _id: UUID }>('Device').insertOne({ _id: device, label: 'uuid' });
+      await mongoDb
+        .collection<{ _id: UUID; label: string }>('Device')
+        .insertOne({ _id: device, label: 'uuid' });
       await mongoDb.collection('Reading').insertOne({ value: 1, deviceId: device });
 
       await expect(
