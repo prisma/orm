@@ -4,8 +4,9 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | MongoDB 9.0 works, and CI runs it (TML-4452, TML-4466) | Requirement 8, and a CI job for 9.0 that takes the server version as an input | | In review, prisma/orm#31622 |
+| 1 | MongoDB 9.0 works, and CI runs it (TML-4452, TML-4466) | Requirement 8, and a CI job for 9.0 that takes the server version as an input | | Merged in prisma/orm#31622 |
 | 1b | The advice on an interrupted copy is right on every server (TML-4481) | A user is never told that a copy has ended while it still runs. Found while testing 9.0 | 1 | In progress |
+| 1c | Copies between collections with different collations work on 9.0 (TML-4497) | A migration that moves documents, and the documented way to copy them back, don't fail with MongoDB's error 51183 | 1, 1b | Not started |
 | 2 | Our published types no longer depend on one driver major (TML-4102) | Requirement 4 | | Merged in prisma/orm#31630 |
 | 2b | Our packages bring no `bson` of their own (TML-4102) | Requirement 11, and one `bson` in requirement 1 | The project on migration values, which builds BSON values in the family package | Drafted |
 | 3 | Drivers 7 and 8 are accepted (TML-4265) | Requirements 1, 2, 3 and 5, and the drivers in 9 and 10 | 2, 2b | Not started |
@@ -16,6 +17,8 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 - Slice 2 was split after its review: the types can start at once, the values wait for another branch. Both land before the release that makes MongoDB GA.
 - Until slice 4, every ordinary job runs 8.2.6, so tests of index use run on an 8.x server already. Slice 4 moves those jobs to 7.0, and adds the `explain` tests on 8.0 in the same pull request, so that no gap opens between.
 - Slice 3 tells extension authors that the driver's `CreateIndexesOptions` no longer holds index options in version 8, and that `IndexOptions` does. The upgrade trial of slice 2 ran into it.
+- Slice 3 also runs the transaction tests on version 8 of the driver. They come with prisma/orm#31627.
+- The upsert tests of prisma/orm#31621 start a replica set that MongoDB 9.0 refuses. The transaction fixtures of prisma/orm#31627 have a `startReplicaSet` that works there. The job for 9.0 needs the upsert tests to use it, so whichever of slice 1 and prisma/orm#31621 merges second makes that change.
 - Slices 2 and 3 change what the three packages publish, so the project that reduces the published names has to know about them.
 
 ## Close-out
