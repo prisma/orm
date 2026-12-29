@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -90,6 +90,12 @@ describe('ops.source.json beside a migration', () => {
     expect(await compareWithOpsSource(dir, HASH)).toBe('unreadable');
     await rm(join(dir, 'migration.ts'));
     expect(await compareWithOpsSource(dir, HASH)).toBe('unchanged');
+  });
+
+  it('says that ops.source.json is unreadable when it is there and cannot be opened', async () => {
+    await rm(join(dir, 'ops.source.json'));
+    await mkdir(join(dir, 'ops.source.json'));
+    expect(await compareWithOpsSource(dir, HASH)).toBe('unreadable');
   });
 
   it('still compares the texts when ops.source.json has a field it does not know', async () => {

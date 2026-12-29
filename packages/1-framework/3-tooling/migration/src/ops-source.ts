@@ -22,7 +22,7 @@ export async function deleteOpsSource(packageDir: string): Promise<boolean> {
   return true;
 }
 
-/** `'unreadable'`: `ops.source.json` is damaged, so nothing can be said about `migration.ts`. */
+/** `'unreadable'`: `ops.source.json` is damaged or cannot be opened, so nothing can be said about `migration.ts`. */
 export type OpsSourceComparison = 'unchanged' | 'changed' | 'unreadable';
 
 /**
@@ -32,11 +32,13 @@ export async function compareWithOpsSource(
   packageDir: string,
   migrationHash: string,
 ): Promise<OpsSourceComparison> {
+  const storedPath = join(packageDir, OPS_SOURCE_FILE);
   const [stored, current] = await Promise.all([
-    textOf(join(packageDir, OPS_SOURCE_FILE)),
+    textOf(storedPath),
     textOf(join(packageDir, MIGRATION_TS_FILE)),
   ]);
-  if (stored === undefined || current === undefined) return 'unchanged';
+  if (current === undefined) return 'unchanged';
+  if (stored === undefined) return existsSync(storedPath) ? 'unreadable' : 'unchanged';
   const source = parseOpsSourceDocument(parsedJson(stored));
   if (source === 'damaged') return 'unreadable';
   if (source === 'newer' || source.migrationHash !== migrationHash) return 'unchanged';

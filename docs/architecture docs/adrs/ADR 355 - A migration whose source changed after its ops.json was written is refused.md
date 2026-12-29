@@ -14,7 +14,7 @@
 { "formatVersion": 1, "migrationHash": "093a…", "migrationTs": "#!/usr/bin/env -S node\nimport …" }
 ```
 
-A developer adds a step to `migration.ts` that copies `name` into the new column `displayName`, and forgets to run the file. The two texts differ, so the deploy stops before any migration runs:
+A developer adds a step to `migration.ts` that copies `name` into the new column `displayName`, and forgets to run the file. The two texts differ, so the deploy stops before any of the project's migrations runs:
 
 ```text
 ✘ [MIGRATION.OPS_OUT_OF_DATE] migration.ts has changed since ops.json was written from it
@@ -26,8 +26,8 @@ A developer adds a step to `migration.ts` that copies `name` into the new column
 
 ## Decision
 
-1. **Whoever writes `ops.json` writes `ops.source.json` after it.** `migration plan`, `migration new` and running `migration.ts` do. The file holds the text of `migration.ts` and the hash of the migration written with it. Running `migration.ts` reads its own text before it does anything else, so an edit saved during the run is noticed the next time. The text of another file, such as a compiled `migration.js`, can't be compared with `migration.ts`, so running one deletes `ops.source.json`.
-2. **`db migrate` refuses a migration it would apply whose `migration.ts` no longer matches that text.** Its dry run and the control API's `migrate` do the same. A migration the database has already applied is not looked at.
+1. **Whoever writes `ops.json` writes `ops.source.json` after it.** `migration plan`, `migration new` and running `migration.ts` do. The file holds the text of `migration.ts` and the hash of the migration written with it. `migration.ts` reads its own text when its `MigrationCLI.run` is called, so an edit saved after that is noticed the next time. The text of another file, such as a compiled `migration.js`, can't be compared with `migration.ts`, so running one deletes `ops.source.json`.
+2. **`db migrate` refuses a migration it would apply whose `migration.ts` no longer matches that text.** Its dry run and the control API's `migrate` do the same. A migration that the run would not apply is not looked at. One that the database applied before a rollback, and would apply again, is.
 3. **`migration check` reports every such migration,** applied or not, as `MIGRATION.CHECK_OPS_OUT_OF_DATE`. It also reports a damaged `ops.source.json`, as `MIGRATION.CHECK_OPS_SOURCE_UNREADABLE`.
 4. **The files are compared as text and syntax, and neither is run.**
 5. **Prisma refuses only when it is certain that the program in `migration.ts` changed.** Whatever it cannot compare passes.
@@ -84,6 +84,8 @@ ADR 331's rule protects against acting on an instruction that is only partly und
 
 - An edit to a file that `migration.ts` imports, such as a helper of the project's own.
 - An edit to a migration that has no `ops.source.json`, until its `migration.ts` is run once.
+- An edit saved while Node is still loading `migration.ts` and its imports, before `MigrationCLI.run` is called. `ops.json` then comes from the earlier text and `ops.source.json` holds the later one. Node does not give a program the text it loaded, and a file's modification time does not prove which text that was.
+- An edit to imports that changes only whether or when another module runs: their order, or `import { type T }` in place of `import type { T }`, for which Node runs the module. Linters and editors can make both changes by themselves, so they do not count.
 - An out-of-date migration in an extension author's own repository. Its folders are directly under `migrations/`, where `migration check` does not look. An application that installs the extension gets no `migration.ts`, so nothing is compared there either.
 
 One false alarm is known: somebody edits the file without changing its operations, and runs it with an earlier release, which writes no `ops.source.json`. The hash stays, so the earlier text is compared. One run with the newer release clears it.

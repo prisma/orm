@@ -29,8 +29,8 @@
  *    `buildMigrationArtifacts` from `@internal/migration-tools` to
  *    produce in-memory `ops.json` + `migration.json` content. Persists
  *    the result to disk (or prints in dry-run mode), then writes
- *    `ops.source.json` with the text the file had when the run started,
- *    so that an edit saved during the run is noticed later.
+ *    `ops.source.json` with the text the file had when `run` was called,
+ *    so that an edit saved after that is noticed later.
  *
  * File I/O lives here, in `@internal/cli`: this is the only place
  * that legitimately combines config loading, stack assembly, and
