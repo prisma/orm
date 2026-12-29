@@ -1,0 +1,34 @@
+name: Knowledge base
+
+# Checks with Recall that the documents in docs/ are consistent. docs/onboarding/Knowledge-Base.md says what to do when it fails.
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Knowledge base
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The state of the main branch that this pull request is merged into.
+      BASE: ${{ github.event.merge_group.base_sha || 'HEAD^1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Recall
+        run: |
+          python3 -m venv "$RUNNER_TEMP/recall"
+          "$RUNNER_TEMP/recall/bin/pip" install --quiet --require-hashes --only-binary :all: -r .github/recall-requirements.txt
+      - name: Check the documents
+        run: '"$RUNNER_TEMP/recall/bin/recall" check --base "$BASE"'

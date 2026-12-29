@@ -1,10 +1,18 @@
+---
+type: Subject Page
+title: "MongoDB"
+description: "What users of MongoDB are promised as a whole, what they give up, and how Prisma 8 compares with the `mongodb` driver, Mongoose and Prisma ORM 6. For example: Prisma 8 is meant to support transactions on MongoDB, and it does not enforce referential integrity there. Not here: how MongoDB differs in one respect, such as its indexes in migrations or what its queries can express. This belongs to the subject of that respect. Which versions of MongoDB are supported is in Supported platforms."
+---
+
 # MongoDB in Prisma 8 — The User Promise
+
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Databases](../databases.md). <!-- recall -->
 
 What does Prisma 8 offer a MongoDB user, and why would they choose it over the `mongodb` driver or Mongoose? This document states the value proposition from the user's perspective: what they get, what they give up, and where Prisma 8 sits between "raw driver" and "full ORM". Every example uses the API as it ships; `examples/mongo-demo` is the worked application.
 
-See also: [MongoDB primitives reference](mongodb-primitives-reference.md), [MongoDB Family subsystem](../architecture%20docs/subsystems/10.%20MongoDB%20Family.md).
+See also: [MongoDB primitives reference](../../../reference/mongodb-primitives-reference.md), [MongoDB Family subsystem](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md).
 
-**External input**: The MongoDB Node.js Driver team provided a [feature gap analysis](mongodb-feature-support-priorities.md) of Prisma ORM 6 and a [user journey narrative](mongodb-user-journey.md) that informed this document.
+**External input**: The MongoDB Node.js Driver team provided a [feature gap analysis](../../../reference/mongodb-feature-support-priorities.md) of Prisma ORM 6 and a [user journey narrative](../../../reference/mongodb-user-journey.md) that informed this document.
 
 ---
 
@@ -226,3 +234,20 @@ Prisma ORM 6 had transactions on MongoDB. Until Prisma 8 has them, an applicatio
 | Plugin/middleware | ❌ None | 🟡 Mongoose plugins | 🟡 Limited | ✅ Middleware chain on `mongo()` |
 
 Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none — ➖ not applicable
+
+<!-- recall:begin -->
+
+## More on this subject
+
+**Undivided Page**
+
+- [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md): Decides how MongoDB fits into Prisma ORM: a family of its own, one storage location per model, what the contract builder refuses, which collections get validators, how generated values and ids are filled, and that each contract space is migrated by itself. Explains the packages, the query builder's states, the runtime and how migrations are written.
+
+**Pages that aren't binding**
+
+- [MongoDB Feature Support Priorities](../../../reference/mongodb-feature-support-priorities.md): Which MongoDB features matter most to users, by the judgement of MongoDB's Node.js driver team, and which of them Prisma ORM 6 supported. It was input for the design of Prisma 8 and doesn't say what Prisma 8 supports.
+- [MongoDB Idioms](../../../reference/mongodb-idioms.md): Which patterns experienced MongoDB developers use for modelling data, queries, updates and operation, each with an example, such as embedding what is read together, and what each would mean for Prisma 8. Written before most of the MongoDB support was built, so it doesn't say what Prisma 8 supports.
+- [MongoDB Primitives Reference](../../../reference/mongodb-primitives-reference.md): How MongoDB itself works, for readers who know SQL: documents, BSON types, embedding and references, indexes, reads and writes, aggregation, transactions, change streams and views, with a table of SQL terms and their equivalents. It ends with what this meant for the first design of Prisma 8 on MongoDB.
+- [MongoDB User Journey](../../../reference/mongodb-user-journey.md): Where a typical developer got stuck when using an ORM with an existing MongoDB database: introspection, polymorphic fields, moving data between collections, and vector search. It is a story based on input from MongoDB's Node.js driver team, with a table of what Prisma 8 meant to do about each point.
+
+<!-- recall:end -->
