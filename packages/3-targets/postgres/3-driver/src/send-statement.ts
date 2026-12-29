@@ -4,6 +4,7 @@ import type Cursor from 'pg-cursor';
 import { driverError } from './driver-error';
 import { isPostgresError } from './normalize-error';
 import {
+  destroySocket,
   hasConnected,
   hasLostConnection,
   hasPatchedQuery,
@@ -210,6 +211,8 @@ async function sendJoined(
   }
   if (!query.beginAnswered || !query.statementAnswered) {
     settle(client, unsent, 'failed');
+    // pg would take each answer still to come for the answer to the next statement, also to one the application sends on a client it supplied.
+    if (query.beginAnswered) destroySocket(client);
     throw startUnconfirmed(query.beginAnswered);
   }
   settle(client, unsent, 'sent');
