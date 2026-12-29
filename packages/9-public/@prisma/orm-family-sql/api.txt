@@ -5049,7 +5049,7 @@
 ./runtime: function startActivityOn<K extends ClientActivityKind>(target: RuntimeScope, activity: StartActivity<K>): Promise<ActivityHandle<K>>
 ./runtime: function toRuntimeOptions<TTargetId extends string>(options: SqlExecutionOptions<TTargetId>): RuntimeExecutionOptions
 ./runtime: function withTransaction<R>(runtime: ConnectionProvider, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions, parent?: ActivityParent): Promise<R>
-./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers & { readonly invalidated?: never }): TransactionContext & TMembers
+./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers & { readonly invalidated?: never; }): TransactionContext & TMembers
 ./runtime: interface ActivityExecuteOptions extends RuntimeExecuteOptions
 ./runtime: interface ActivityExecuteOptions, readonly optional property activityParent?: ActivityParent | undefined
 ./runtime: interface ActivityHandle, readonly required property activity: ClientActivity<K>
