@@ -1,9 +1,9 @@
 ---
 type: ADR
 title: "What a family or target below GA stores is not final"
-description: "What only a family or target below GA writes into a stored file becomes final when it is GA. For a file written before that, a release may change the format without a new version, if an earlier release refuses the changed file or reads it with the same meaning. Advice may be to correct a migration that a database has applied, where a new one cannot help."
+description: "What only a family or target below GA writes into a stored file becomes final when it is GA. For a file written before that, a release may change the format without a new version, if an earlier release refuses the changed file or reads it with the same meaning, and a later one reads earlier files with the same meaning, except to correct a defect. Advice may be to correct a migration that a database has applied, where a new one cannot help."
 x-belongs-to: "/oss/versioning.md"
-x-presents: [POS-94643, POS-82869, POS-21359]
+x-presents: [POS-94643, POS-82869, POS-64936, POS-21359]
 x-concerns:
   - "/design/subjects/data-contract.md"
   - "/design/subjects/migrations.md"
@@ -22,7 +22,7 @@ From `8.0.0`, the format of the files Prisma stores in a repository is final: an
 [^POS-29825]: **POS-29825.** Any change to the format of a stored file must be a new format version. *Applies to:* contract, snapshot, migration and ref files that a release from 8.0.0 on writes, except what only a family or target below GA writes.
 [^POS-94643]: **POS-94643.** The format of what a family or target below GA writes becomes final when that family or target is GA. *Applies to:* what only that family or target writes into a contract, snapshot, migration or ref file.
 
-1. **A release may change the format without a new format version,** if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning.[^POS-82869] [^POS-64936] A meaning may change only to correct a defect: a reading that contradicts our documentation or the database.[^POS-20609]
+1. **A release may change the format without a new format version,** if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning.[^POS-82869] [^POS-64936] The only exception to both conditions is the correction of a defect, which is a reading that contradicts our documentation or the database.[^POS-20609]
 2. **Our advice may be to correct a migration that a database has applied,** which gives it a new hash, where a new migration cannot help.[^POS-21359] The advice says what that costs.[^POS-34985]
 
 [^POS-82869]: **POS-82869.** A release may change the format of a stored file without a new format version only if an earlier release refuses the changed file or reads it with the same meaning. *Applies to:* what only a family or target below GA writes into a contract, snapshot, migration or ref file, in a file written before that family or target is GA, except to correct a defect.
@@ -31,10 +31,10 @@ From `8.0.0`, the format of the files Prisma stores in a repository is final: an
 [^POS-21359]: **POS-21359.** Our advice may be to correct a migration that a database has applied, which gives it a new hash, only where a new migration cannot help. *Applies to:* a migration for a family or target that was below GA when the migration was written.
 [^POS-34985]: **POS-34985.** Advice to correct a migration that a database has applied must say what that costs. *Applies to:* a migration for a family or target that was below GA when the migration was written.
 
-What counts is the level when the file was written. A release in which the family or target is GA still reads the older files, and still gives the advice about them.[^POS-92870] For a file written at GA, neither rule holds.[^POS-37443]
+What counts is the level when the file was written. A release in which the family or target is GA still reads the older files, and still gives the advice about them.[^POS-92870] For a file written at GA, neither rule holds, and ADR 331 applies unchanged: what a command advises when it refuses a file never gives an applied migration a new hash.[^POS-37443]
 
 [^POS-92870]: **POS-92870.** A release in which a family or target is GA must still read the files written before that, and give the advice about them. *Applies to:* what only a family or target below GA writes into a contract, snapshot, migration or ref file, in a file written before that family or target is GA.
-[^POS-37443]: **POS-37443.** No advice may lead to a new hash for a migration that a database has applied. *Applies to:* a migration for a family and target that were both GA when the migration was written.
+[^POS-37443]: **POS-37443.** What a command advises when it refuses a stored file never leads to a new hash for a migration that a database has applied. *Applies to:* a migration for a family and target that were both GA when the migration was written.
 
 For example, a MongoDB operation that holds a date has the field `"valueFormat": "extendedJson"`, and its `migration.json` stays at format version 1. `8.0.1` does not know that field, so it refuses the operation.
 
@@ -63,4 +63,4 @@ A mistake in a stored format can also be in a migration that one database has ap
 ## Alternatives considered
 
 - **Raise the format version for every change.** The framework's migration writer would have to ask the family which version an operation needs. That is a new framework interface, for a period that ends at GA.
-- **Correct an applied migration only with a new one, as for GA.** It leaves the wrong migration in place for every database that has not applied it, where it can change or delete the wrong documents.
+- **Correct an applied migration only with a new one.** It leaves the wrong migration in place for every database that has not applied it, where it can change or delete the wrong documents.

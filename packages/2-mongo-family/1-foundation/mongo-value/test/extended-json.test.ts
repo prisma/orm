@@ -180,8 +180,13 @@ describe('toExtendedJson', () => {
     ['a circular reference', circular, /circular reference/, 'self', /does not contain itself/],
     ['a Code that is its own scope', { a: ownScope }, /circular/, 'a.$scope', /contain itself/],
     ['two Codes in a circle', { a: first }, /circular/, 'a.$scope.$scope', /contain itself/],
-    // biome-ignore lint/suspicious/noSparseArray: a hole is what is refused
-    ['a sparse array', { a: [1, , 2] }, /hole in a sparse array/, 'a.1', /write null/],
+    [
+      'a sparse array',
+      { a: Object.assign(new Array(3), { 0: 1, 2: 2 }) },
+      /hole in a sparse array/,
+      'a.1',
+      /write null/,
+    ],
     ['an invalid date', { a: new Date(Number.NaN) }, /an invalid date/, 'a', /a valid date/],
     ['a bigint outside 64 bits', { a: 2n ** 63n }, /does not fit in 64 bits/, 'a', /Decimal128/],
     ['a class', { a: new Money() }, /the class Money/, 'a', /@prisma\/orm-mongo\/bson/],
