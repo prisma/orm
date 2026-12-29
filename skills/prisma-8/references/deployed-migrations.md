@@ -4,7 +4,7 @@
 
 This reference covers what to do once a migration has reached a deployed database: a deploy that refuses because someone changed the database by hand, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
 
-**A project whose contract source is `prisma6Schema` or `prisma7Schema` has no migrations.** The earlier Prisma owns its database: change it with that one, then run only `prisma contract emit` and `prisma db sign`, never `db init` or `db update`.
+**While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the project has no Prisma 8 migrations yet, and the earlier Prisma owns the database.** Change the database with that one; its own migrations, such as `prisma/migrations/` of a Prisma 7 project, stay in use. Then run only `prisma contract emit` and `prisma db sign`, never `db init` or `db update`, until the user hands the migrations over to Prisma 8. Once Prisma 8 has applied a migration, this file applies as usual, and `prisma7 migrate` must never run again.
 
 ## When to Use
 

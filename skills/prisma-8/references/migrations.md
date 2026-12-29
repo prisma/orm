@@ -9,7 +9,7 @@ The three-step user model:
 2. **Prisma 8 plans the migration for you.** ← this skill
 3. **If a data transform is needed, you edit `migration.ts` and self-emit.** ← this skill
 
-**A project whose contract source is `prisma6Schema` or `prisma7Schema` has no migrations.** The earlier Prisma owns its database: change it with that one, then run only `prisma contract emit` and `prisma db sign`, never `db init` or `db update`.
+**While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the project has no Prisma 8 migrations yet, and the earlier Prisma owns the database.** Change the database with that one; its own migrations, such as `prisma/migrations/` of a Prisma 7 project, stay in use. Then run only `prisma contract emit` and `prisma db sign`, never `db init` or `db update`, until the user hands the migrations over to Prisma 8. Once Prisma 8 has applied a migration, this file applies as usual, and `prisma7 migrate` must never run again.
 
 Once the contract changes, you choose how the change reaches the database. This skill covers the two paths (`db update` and `migration plan` + `db migrate`), the migration-package contract, the `migration.ts` authoring API, and the failure modes you recover from without leaving the loop.
 
@@ -91,7 +91,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | `MIGRATION.CONTRACT_STORE_UNSUPPORTED` | `db init`, `db update` (dry runs included), `db migrate` and `db migrate --dry-run`, with `db.ledgerContracts: true` | The target cannot store contracts in the database; only Postgres can. Nothing was changed. Remove `db.ledgerContracts` from `prisma.config.ts`, or set it to `false`. Do not switch targets to satisfy it. |
 | `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` | `db migrate` (and, for an extension's migration, `db init` and `db update`) with `db.ledgerContracts: true` | A migration's contract snapshot is missing or malformed, so its contract cannot be stored; `meta.spaceId` and `meta.dirName` name the migration, and `meta.path` the snapshot's file (or where it was expected). None of the project's migrations was applied. For an extension's migration (`meta.spaceId` is not `app`) whose snapshot is missing (no `meta.reason`), run `prisma contract emit`, which writes the snapshots the installed extension ships where none exists. For one whose snapshot is present but malformed, restore it from version control, or delete the folder that holds `meta.path` and run `prisma contract emit`. For an application migration, restore the snapshot from version control. If the person wants the migration applied without its stored contract, run once with `db.ledgerContracts` set to `false`, then put the setting back. |
 | `MIGRATION.INSTALLED_SPACE_UNREACHABLE` | `db init`, `db update`, `db migrate`, `db sign`, `db verify` | The Prisma contract space is at a contract this release cannot follow: `meta.reason` is `laterMajor` when a later major version of Prisma changed it, `unknownContract` when a release of another major version or a change by hand did. Use the release that last changed the database, or a newer one. Do not edit its tables by hand. |
-| `CONTRACT.SIGNATURE_MISSING` | `db verify` (finding, exit 4), runtime startup (warning) | The DB has no signature yet. Run `prisma db init --db <url>` to baseline an empty database, `db update --db <url>` to apply the current contract directly, or `db sign --db <url>` if the schema already matches the contract. With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one. |
+| `CONTRACT.SIGNATURE_MISSING` | `db verify` (finding, exit 4), runtime startup (warning) | The DB has no signature yet. Run `prisma db init --db <url>` to baseline an empty database, `db update --db <url>` to apply the current contract directly, or `db sign --db <url>` if the schema already matches the contract. While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`. |
 | `MIGRATION.STATEMENT_INVALID` | `migration plan` / `db update` with `--rename` | The statement is malformed, mixes a model and a field, renames something to itself, swaps two names, or repeats a name. The error's next step is the statement to type instead; use it. |
 | `MIGRATION.STATEMENT_UNRESOLVED` | `migration plan` / `db update` with `--rename` | A name is not where a rename needs it. The error lists the names it found and says what to type: the statement the right way round, the order that works, or to leave out a rename that has already happened. |
 | `MIGRATION.CHANGE_POLICY_FORBIDS` | `db init`, `db update`, `db sign`, `db migrate` | The database's change policy does not include what the command does (`meta.change` lists what it permits). When `db init`, `db update` or `db sign` is refused, the database changes only through migrations: follow its advice, which says to apply the migrations on disk that already lead to the target with `db migrate`, or to author one (with `migration plan`, or with `migration new` when the database is already at the target and lacks only invariants) and apply it with `db migrate`. Do not look for a way round the policy. |
@@ -100,7 +100,7 @@ Treat the rendered import lines as framework-managed on both targets:
 
 ## Decision — which path do you take?
 
-With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one. Otherwise:
+While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`. Otherwise:
 
 | Situation | Path | Why |
 |---|---|---|
@@ -114,7 +114,7 @@ With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contra
 
 ## Dev → ship transition (the `db` ref pattern)
 
-With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one.
+While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`.
 
 Example — iterate locally with `db update`, then publish the first real migration:
 
@@ -190,7 +190,7 @@ Canonical detail: [Migration System § Contract resolution through the snapshot 
 
 ## Workflow — `db update` (quick path)
 
-With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one.
+While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`.
 
 The concept: `db update` resolves the destination (`emitted contract`) against the live DB and applies the difference. Preview with `--dry-run`, which asks nothing and lists the questions an apply would ask under `dataLoss` and `accessChanges`. An apply that would lose data or change access asks first (see *Answer the data-loss questions*). The path excludes operations of the `data` class entirely — if the diff requires a data transform, `db update` fails with a planning error and you switch to `migration plan` to author the transform.
 
@@ -678,7 +678,7 @@ pnpm prisma db sign --db $DATABASE_URL
 
 **The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
 
-With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one. The steps below don't apply.
+While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`. The steps below don't apply then.
 
 **Never reset or drop the database.** It can always be moved. The error reads the database's change policy and gives the recovery it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
 
@@ -714,7 +714,7 @@ Do not `db sign` the database to a contract you inferred: that rewrites its sign
 
 ## Workflow — Recover from drift
 
-With `prisma6Schema` or `prisma7Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: the earlier Prisma owns the database, so change it with that one.
+While the contract source is `prisma6Schema` or `prisma7Schema` and `migrations/app/` holds no migration, the earlier Prisma owns the database: change it with that one, and run only `contract emit` and `db sign`, never `db init` or `db update`.
 
 The concept: drift means `db verify` reports the live DB schema doesn't match what the contract signature says it should be. Two valid moves, picked by which side is correct:
 
