@@ -79,6 +79,7 @@ import { isDate } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { adapterError } from './adapter-errors';
+import { renderedOnce } from './rendered-once';
 import type { PostgresContract } from './types';
 
 /**
@@ -356,6 +357,14 @@ function renderProjection(
   contract: PostgresContract,
   pim: ParamIndexMap,
 ): string {
+  return renderedOnce(projection, 'postgres select', () => renderItems(projection, contract, pim));
+}
+
+function renderItems(
+  projection: ReadonlyArray<ProjectionItem>,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
   return projection
     .map((item) => {
       const alias = quoteIdentifier(item.alias);
@@ -371,6 +380,14 @@ function renderProjection(
 }
 
 function renderReturning(
+  items: ReadonlyArray<ProjectionItem>,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  return renderedOnce(items, 'postgres returning', () => renderReturnedItems(items, contract, pim));
+}
+
+function renderReturnedItems(
   items: ReadonlyArray<ProjectionItem>,
   contract: PostgresContract,
   pim: ParamIndexMap,

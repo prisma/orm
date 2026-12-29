@@ -17,11 +17,15 @@ import {
   UpdateAst,
 } from '@internal/sql-relational-core/ast';
 import { isExpression } from '@internal/sql-relational-core/expression';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
+import {
+  codecRefForStorageColumn,
+  sharedColumns,
+} from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
 import type { CollectionTables } from './collection-tables';
+import { cachedFor } from './contract-cache';
 import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
 import { storageTableForContract } from './storage-resolution';
@@ -56,13 +60,22 @@ export function returningProjection(
   target: AliasedTable,
   returningColumns: readonly string[] | undefined,
 ): ReadonlyArray<ProjectionItem> {
+  if (returningColumns && returningColumns.length > 0) {
+    return projectTableColumns(contract, target, returningColumns);
+  }
   const { namespaceId, tableName } = target.storage;
-  const columns =
-    returningColumns && returningColumns.length > 0
-      ? [...returningColumns]
-      : getColumnsReadOnTable(contract, namespaceId, modelName, tableName);
-
-  return projectTableColumns(contract, target, columns);
+  return cachedFor(
+    contract,
+    ['allReturnedColumns', namespaceId, modelName, tableName, target.alias],
+    () =>
+      sharedColumns(
+        projectTableColumns(
+          contract,
+          target,
+          getColumnsReadOnTable(contract, namespaceId, modelName, tableName),
+        ),
+      ),
+  );
 }
 
 function toParamAssignments(

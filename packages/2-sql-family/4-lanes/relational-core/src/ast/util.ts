@@ -30,9 +30,11 @@ export function collectOrderedParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyPara
 }
 
 function walkParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyParamRef> {
+  const refs = ast.collectParamRefs();
+  if (refs.length < 2) return Object.freeze([...refs]);
   const seen = new Set<AnyParamRef>();
   const ordered: AnyParamRef[] = [];
-  for (const ref of ast.collectParamRefs()) {
+  for (const ref of refs) {
     if (seen.has(ref)) continue;
     seen.add(ref);
     ordered.push(ref);

@@ -109,6 +109,7 @@ export function withColumns(
   returned: readonly ProjectionItem[],
   columns: readonly ProjectionItem[],
 ): readonly ProjectionItem[] {
+  if (returned.length === 0) return columns;
   const present = new Set(returned.map((item) => item.alias));
   return [...returned, ...columns.filter((column) => !present.has(column.alias))];
 }

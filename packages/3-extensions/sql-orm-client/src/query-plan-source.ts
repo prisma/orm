@@ -212,7 +212,7 @@ function buildDedupedTableSource(
   contract: Contract<SqlStorage>,
   state: CollectionState,
   where: AnyExpression | undefined,
-  wrapProjection: ReadonlyArray<ProjectionItem>,
+  wrapProjection: () => ReadonlyArray<ProjectionItem>,
   joins?: ReadonlyArray<JoinAst>,
 ): {
   readonly source: TableSource | DerivedTableSource;
@@ -229,7 +229,7 @@ function buildDedupedTableSource(
     : distinctColumnRefs.map((expr) => OrderByItem.asc(expr));
 
   let inner = SelectAst.from(root.tableSource(contract)).withProjection([
-    ...wrapProjection,
+    ...wrapProjection(),
     ProjectionItem.of(
       '__prisma_distinct_rn',
       WindowFuncExpr.rowNumber({ partitionBy: distinctColumnRefs, orderBy: rankingOrderBy }),
@@ -371,7 +371,7 @@ function buildAggregateInput(
     contract,
     state,
     where,
-    [...projection, ...(aboveDistinct?.hidden ?? [])],
+    () => [...projection, ...(aboveDistinct?.hidden ?? [])],
     variantJoins,
   );
 

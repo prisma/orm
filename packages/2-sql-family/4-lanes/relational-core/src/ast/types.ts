@@ -164,8 +164,9 @@ export type JsonObjectEntry = {
   readonly value: AnyJsonValueProjection;
 };
 
+/** `values` itself when nobody can change it any more, otherwise a frozen copy. */
 function frozenArrayCopy<T>(values: readonly T[]): ReadonlyArray<T> {
-  return Object.freeze([...values]);
+  return Object.isFrozen(values) ? values : Object.freeze([...values]);
 }
 
 function frozenRecordCopy<T>(record: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
@@ -1629,6 +1630,36 @@ export class ProjectionItem extends AstNode {
   }
 }
 
+/**
+ * The key under which a list of {@link sharedColumns} holds what was made from it: a `Map` from a use, such as `postgres select`, to the SQL text of the list for that use.
+ *
+ * The key is registered, because an adapter is another published package and looks it up by its name, see `renderedOnce` in the PostgreSQL adapter. The two packages can be installed in different patch versions. So within a major version, the name of the key and the meaning of each entry can't change; for another meaning, take another use. An adapter that finds no `Map` there writes the text itself.
+ */
+const madeFromColumns = Symbol.for('@prisma/made-from-columns');
+
+/**
+ * A frozen list of plain columns that many queries use, such as all columns of a model. What is made from it, such as its SQL text, is made once and kept with it. Only for lists that the contract decides, because each stays in memory as long as its owner keeps it.
+ */
+export function sharedColumns(columns: readonly ProjectionItem[]): ReadonlyArray<ProjectionItem> {
+  if (!columns.every(({ expr }) => expr.kind === 'column-ref')) {
+    throw new InvariantError('A shared list holds plain columns only');
+  }
+  const shared = [...columns];
+  Object.defineProperty(shared, madeFromColumns, { value: new Map<string, string>() });
+  return Object.freeze(shared);
+}
+
+export function isSharedColumns(columns: ReadonlyArray<ProjectionItem>): boolean {
+  return madeFromColumns in columns;
+}
+
+/** The items that may hold a parameter: none of a list of plain columns. */
+function paramsPossibleIn(
+  columns: ReadonlyArray<ProjectionItem> | undefined,
+): ReadonlyArray<ProjectionItem> {
+  return columns === undefined || isSharedColumns(columns) ? [] : columns;
+}
+
 export type LimitOffsetValue = number | AnyExpression;
 
 export function checkLimitOffset(
@@ -1959,7 +1990,7 @@ export class SelectAst extends QueryAst {
       }
     }
 
-    for (const projection of this.projection) {
+    for (const projection of paramsPossibleIn(this.projection)) {
       if (!(projection.expr.kind === 'literal')) {
         pushRefs(projection.expr.collectParamRefs());
       }
@@ -2150,7 +2181,7 @@ export class InsertAst extends QueryAst {
         refs.push(...value.collectParamRefs());
       }
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }
@@ -2217,7 +2248,7 @@ export class UpdateAst extends QueryAst {
     if (this.where) {
       refs.push(...this.where.collectParamRefs());
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }
@@ -2273,7 +2304,7 @@ export class DeleteAst extends QueryAst {
     if (this.where) {
       refs.push(...this.where.collectParamRefs());
     }
-    for (const item of this.returning ?? []) {
+    for (const item of paramsPossibleIn(this.returning)) {
       if (item.expr.kind !== 'literal') {
         refs.push(...item.expr.collectParamRefs());
       }
