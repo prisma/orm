@@ -34,11 +34,29 @@ export interface FieldSite extends Site {
   readonly storedName: string;
 }
 
+type WordedKind =
+  | 'relationNullability'
+  | 'generatedList'
+  | 'generatedOnValueObject'
+  | 'valueObjectFieldStoredName';
+
+/** What the reader says if the builder refuses a field for one of these reasons, whose words depend on how the schema writes the field. */
+export type RefusalWords = Map<string, () => ContractSourceDiagnostic>;
+
+export function refusalWordsKey(kind: WordedKind, owner: string, field: string): string {
+  return JSON.stringify([kind, owner, field]);
+}
+
 export interface Prisma6Sites {
   readonly fields: Map<string, FieldSite>;
   /** Each model's indexes, in the order the definition lists them. */
   readonly indexes: Map<string, readonly IndexSite[]>;
   readonly enums: ReadonlyMap<string, EnumBlockSite>;
+  /** Each model, composite type and enum. */
+  readonly declarations: ReadonlyMap<string, Site>;
+  /** Where each model names its collection: its `@@map`, or the model without one. */
+  readonly collections: ReadonlyMap<string, Site>;
+  readonly words: RefusalWords;
 }
 
 export function fieldSiteKey(model: string, field: string): string {
@@ -49,6 +67,34 @@ function fieldSiteOf(sites: Prisma6Sites, key: FieldKey | RelationKey): FieldSit
   return key.kind === 'field'
     ? sites.fields.get(fieldSiteKey(key.owner.name, key.field))
     : sites.fields.get(fieldSiteKey(key.model, key.relation));
+}
+
+function nameSite(sites: Prisma6Sites, { key }: UnsupportedNameRefusal): Site | undefined {
+  switch (key.kind) {
+    case 'field':
+    case 'relation':
+      return fieldSiteOf(sites, key);
+    case 'collectionSettings':
+      return sites.collections.get(key.model);
+    case 'model':
+      return sites.declarations.get(key.model);
+    case 'valueObject':
+      return sites.declarations.get(key.valueObject);
+    case 'enum':
+      return sites.declarations.get(key.enumName);
+  }
+}
+
+/** Whether another refusal already tells the user to change the same name. */
+export function isToldByAnother(refusal: BuildRefusal): boolean {
+  switch (refusal.kind) {
+    case 'generatedConflict':
+      return refusal.key.owner.name === refusal.otherModel;
+    case 'nameUnsupported':
+      return refusal.key.kind === 'collectionSettings' && refusal.key.model === refusal.name;
+    default:
+      return false;
+  }
 }
 
 function unexplained(refusal: BuildRefusal, sourceId: string): ContractSourceDiagnostic {
@@ -117,9 +163,7 @@ export function refusalDiagnostic(
 ): ContractSourceDiagnostic {
   switch (refusal.kind) {
     case 'nameUnsupported': {
-      const { key } = refusal;
-      const site =
-        key.kind === 'field' || key.kind === 'relation' ? fieldSiteOf(sites, key) : undefined;
+      const site = nameSite(sites, refusal);
       return {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
         message: `${unsupportedNameSubject(refusal)}, which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${unsupportedNameWords(refusal.subject)} of that name. ${unsupportedNameEdit(refusal)}`,
@@ -145,7 +189,7 @@ export function refusalDiagnostic(
       const model = refusal.key.owner.name;
       return {
         code: 'PSL_DUPLICATE_STORED_NAME',
-        message: `Fields "${model}.${refusal.firstField}" and "${model}.${refusal.key.field}" are both stored as "${refusal.storedName}".`,
+        message: `Fields "${model}.${refusal.firstField}" and "${model}.${refusal.key.field}" are both stored as "${refusal.storedName}". Prisma 6 refuses this too. Give each field its own stored name with @map.`,
         sourceId: site.sourceId,
         span: site.span,
       };
@@ -165,12 +209,34 @@ export function refusalDiagnostic(
         );
       }
       if (refusal.rule !== 'second-text-index') break;
+      const hasOther = sites.indexes
+        .get(refusal.key.model)
+        ?.slice(0, refusal.key.position)
+        .some(({ label }) => label.startsWith('@@fulltext'));
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT',
-        `Model "${refusal.key.model}" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. ${SHARED_COLLECTION_EDIT}`,
+        hasOther === true
+          ? `Model "${refusal.key.model}" has more than one @@fulltext; MongoDB allows one text index per collection, and Prisma 6 refuses this too. Merge the fields into one @@fulltext.`
+          : `Model "${refusal.key.model}" has a @@fulltext, but another model stored in the same collection has one too; MongoDB allows one text index per collection. ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );
+    }
+    case 'relationNullability': {
+      const worded = sites.words.get(
+        refusalWordsKey(refusal.kind, refusal.key.model, refusal.key.relation),
+      );
+      if (worded === undefined) break;
+      return worded();
+    }
+    case 'generatedList':
+    case 'generatedOnValueObject':
+    case 'valueObjectFieldStoredName': {
+      const worded = sites.words.get(
+        refusalWordsKey(refusal.kind, refusal.key.owner.name, refusal.key.field),
+      );
+      if (worded === undefined) break;
+      return worded();
     }
     case 'indexDuplicate': {
       const site = sites.indexes.get(refusal.key.model)?.[refusal.key.position];
@@ -223,13 +289,9 @@ export function refusalDiagnostic(
     case 'generatedConflict': {
       const site = fieldSiteOf(sites, refusal.key);
       if (site === undefined) break;
-      const edit =
-        refusal.key.owner.name === refusal.otherModel
-          ? 'Give each field its own stored name with @map.'
-          : SHARED_COLLECTION_EDIT;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
-        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". ${edit}`,
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". ${SHARED_COLLECTION_EDIT}`,
         site.sourceId,
         site.span,
       );

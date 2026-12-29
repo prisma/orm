@@ -60,7 +60,8 @@ describe('a Prisma 6 schema that uses a mixin', () => {
       },
       {
         code: 'PSL_INVALID_MODEL_MEMBER',
-        message: 'Unsupported mixin inclusion "+Timestamps"',
+        message:
+          'Unsupported mixin inclusion "+Timestamps". Prisma 6 has no mixins. Write its members here, and remove the inclusion.',
         line: 11,
         column: 3,
       },

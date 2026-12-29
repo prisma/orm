@@ -1149,7 +1149,7 @@ The schema path could not be read, or the schema directory holds no `.prisma` fi
 
 ### PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT
 
-Two models stored in one collection generate a value for the same stored field differently, such as `@default(now())` on one and `@updatedAt` on the other: `Field "<Model>.<field>" generates its value differently from "<Other>.<field>", which is stored in the same field "<stored>" of collection "<collection>". Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.` A generated value applies to every document in the collection. Two fields of one model stored under one name are reported here too, beside `PSL_DUPLICATE_STORED_NAME`: give each its own stored name with `@map`. Reported at the second field by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. Payload: none.
+Two models stored in one collection generate a value for the same stored field differently, such as `@default(now())` on one and `@updatedAt` on the other: `Field "<Model>.<field>" generates its value differently from "<Other>.<field>", which is stored in the same field "<stored>" of collection "<collection>". Prisma 6 refuses two models stored in one collection. Give each model its own collection with @@map.` A generated value applies to every document in the collection. Reported at the second field by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. Payload: none.
 
 ### PSL.PRISMA6_MONGO_TEXT_INDEX_LIMIT
 

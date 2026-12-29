@@ -3,6 +3,6 @@
     "code": "PSL_INVALID_EXTENSION_BLOCK_MEMBER",
     "file": "schema.prisma",
     "line": 8,
-    "message": "datasource \"db\": the value of \"url\" holds the dotted path env.DATABASE_URL, which Prisma 6 does not accept in a datasource block."
+    "message": "datasource \"db\": the value of \"url\" holds the dotted path env.DATABASE_URL, which Prisma 6 does not accept in a datasource block. Write a quoted string, or env(\"DATABASE_URL\")."
   }
 ]

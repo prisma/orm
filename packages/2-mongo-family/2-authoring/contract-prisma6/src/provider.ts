@@ -11,7 +11,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
-import { prisma6Diagnostic } from './diagnostics';
+import { parserDiagnostic, prisma6Diagnostic } from './diagnostics';
 import {
   INTERPRETATION_FAILED,
   interpretPrisma6Documents,
@@ -35,12 +35,9 @@ function mapParseDiagnostics(
   sourceFile: SourceFile,
   sourceId: string,
 ): ContractSourceDiagnostic[] {
-  return diagnostics.map((diagnostic) => ({
-    code: diagnostic.code,
-    message: diagnostic.message,
-    sourceId,
-    span: sourceFile.rangeToPslSpan(diagnostic.range),
-  }));
+  return diagnostics.map((diagnostic) =>
+    parserDiagnostic(diagnostic, sourceId, sourceFile.rangeToPslSpan(diagnostic.range)),
+  );
 }
 
 interface SchemaFile {
@@ -68,6 +65,9 @@ async function listSchemaFiles(absolutePath: string, displayPath: string): Promi
   }
   return files;
 }
+
+const CHECK_PATH =
+  'Check that prisma6Schema() in prisma.config.ts names your Prisma 6 schema, and that you can read it.';
 
 function isMissingPath(error: unknown): boolean {
   return error instanceof Error && Reflect.get(error, 'code') === 'ENOENT';
@@ -110,13 +110,13 @@ export function prisma6Contract(
           const cause = String(error);
           const message = isMissingPath(error)
             ? `There is no file or directory at "${schemaPath}". Fix the path passed to prisma6Schema() in prisma.config.ts.`
-            : cause;
+            : `${cause}. ${CHECK_PATH}`;
           return readFailure(schemaPath, message, { schemaPath, absolutePath, cause });
         }
         if (files.length === 0) {
           return readFailure(
             schemaPath,
-            `The schema directory "${schemaPath}" contains no .prisma file.`,
+            `The schema directory "${schemaPath}" contains no .prisma file. ${CHECK_PATH}`,
             { schemaPath, absolutePath },
           );
         }
@@ -129,7 +129,7 @@ export function prisma6Contract(
             schema = await readFile(file.absolutePath, 'utf-8');
           } catch (error) {
             const message = String(error);
-            return readFailure(file.sourceId, message, {
+            return readFailure(file.sourceId, `${message}. ${CHECK_PATH}`, {
               schemaPath: file.sourceId,
               absoluteSchemaPath: file.absolutePath,
               cause: message,
