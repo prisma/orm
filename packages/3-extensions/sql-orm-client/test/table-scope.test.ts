@@ -54,6 +54,15 @@ describe('TableScope', () => {
     expect(scope.alias('posts')).toBe('posts_3');
   });
 
+  it('counts the bytes of a name that has fewer characters than an alias may have bytes', () => {
+    const [fits, tooLong] = [21, 22].map((length) => '€'.repeat(length));
+
+    expect([fits, tooLong].map((name) => createTableScope().alias(name ?? ''))).toEqual([
+      fits,
+      fits,
+    ]);
+  });
+
   it('keeps a 63-byte alias as it is', () => {
     const preferred = 'a'.repeat(63);
 

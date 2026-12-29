@@ -232,6 +232,8 @@ describe('the answer of a driver', () => {
   const answers: ReadonlyArray<readonly [string, () => Answer | Promise<Answer>]> = [
     ['rows it fetches as they are read', fetched],
     ['every row at once', () => values],
+    // As `for await` does over an iterable that is not asynchronous.
+    ['every row at once, as promises', () => values.map(async (row) => row) as never],
     ['a promise of rows it fetches', async () => fetched()],
     ['a promise of every row', async () => values],
     ['the result of another query', () => new AsyncIterableResult(fetched())],

@@ -26,6 +26,8 @@ export interface TableScope {
 const encoder = new TextEncoder();
 
 function shortenToBytes(value: string, maxBytes: number): string {
+  // A UTF-16 code unit takes at most three bytes in UTF-8.
+  if (value.length * 3 <= maxBytes || encoder.encode(value).length <= maxBytes) return value;
   let shortened = '';
   let bytes = 0;
   for (const character of value) {

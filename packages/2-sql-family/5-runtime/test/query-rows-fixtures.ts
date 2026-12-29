@@ -196,13 +196,15 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     adapter: createTestAdapterDescriptor(adapter),
     extensions: [],
   });
-  const runtime = createTestRuntime({
-    stackInstance: instantiateExecutionStack(stack),
+  const stackInstance = instantiateExecutionStack(stack);
+  const runtimeOptions = {
     context: createTestContext(contract, adapter),
+    adapter: stackInstance.adapter,
     driver,
-    verifyContractSignature: false,
+    verifyContractSignature: false as const,
     middleware: [middleware],
-  });
+  };
+  const runtime = createTestRuntime({ ...runtimeOptions, stackInstance });
   const plan: SqlQueryPlan<Row> = planFromAst(
     RawQueryAst.rows(['select id from t'], {
       id: { codecId: 'test/traced@1', nullable: false },
@@ -210,7 +212,7 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     contract,
   );
   const query: Mock = queryable.query;
-  return { runtime, plan, trace, query, queryAll: queryAll as Mock | undefined };
+  return { runtime, runtimeOptions, plan, trace, query, queryAll: queryAll as Mock | undefined };
 }
 
 export type QueryRowsSetup = ReturnType<typeof queryRowsSetup>;
