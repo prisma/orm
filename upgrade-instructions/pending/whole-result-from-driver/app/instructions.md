@@ -27,7 +27,7 @@ await readUsers(); // from the cache
 expect(sent).toHaveBeenCalledTimes(1);
 ```
 
-A spy on `query()` of the Prisma runtime, or of a `pg` client or pool, still sees every query. To log or measure queries outside tests, use middleware, which is not affected.
+A spy on `query()` of a single `pg` client that you give to Prisma still sees every statement. One on a `pg` pool sees none, because the driver takes a client from the pool. One on the Prisma runtime sees no ORM call and no query in a transaction. This was so before, too. To log or measure queries outside tests, use middleware, which is not affected.
 
 - **Code that replaces `query` for all clients of `pg`** (`Client.prototype.query`) **and reads the values in the rows**, or a hook that you give to a tool that does this, such as `responseHook` of OpenTelemetry's `PgInstrumentation`. In the result of a query, `result.rows` now holds a list of values for each row, in the order of `result.fields`, and no longer an object. `result.rowCount`, `result.rows.length` and `result.fields` are as before. A hook that reads a column by its name gets `undefined`, without an error:
 
