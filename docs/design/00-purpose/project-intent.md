@@ -42,5 +42,5 @@ It does not need to optimise for:
 If you are an agent working in this repo:
 
 - Read this file before making product-level decisions.
-- Before you judge a feature request or a pull request, or propose a feature, follow [How to use this page](./vision.md#how-to-use-this-page) on the vision page.
+- Before you judge a feature request or a pull request, or propose a feature, read the [vision](./vision.md) too, and judge it by [direction fit](../../oss/pr-triage.md#step-5--direction-fit).
 - Open the [steering list](../../architecture%20docs/ADR-INDEX.md#steering-list) before you propose a new surface. If an ADR on it covers the request, cite it.

@@ -87,7 +87,7 @@ If a required annotation is omitted, the runtime fails fast in strict mode or wa
 
 Adapters may offer an opt-in enrichment step:
 - Light parsing to infer refs for common cases
-- EXPLAIN sampling in shadow DBs or preflight to derive shape hints
+- EXPLAIN sampling to derive shape hints
 - None of this is required by core and must not be on the hot path by default
 
 ## Validation and modes
