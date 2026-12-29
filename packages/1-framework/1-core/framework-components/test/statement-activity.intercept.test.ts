@@ -148,7 +148,9 @@ describe('intercept.onQuery', () => {
       ),
     ).rejects.toBe(boom);
 
-    expect(results).toMatchObject([{ outcome: 'failed', source: 'middleware', rowCount: 1 }]);
+    expect(results).toMatchObject([
+      { outcome: 'failed', source: 'middleware', rowCount: 1, error: boom },
+    ]);
   });
 
   it('is not consulted by an execute', async () => {
@@ -234,6 +236,7 @@ describe('intercept.onExecute', () => {
         returns: 'stats',
         latencyMs: expect.any(Number),
         source: 'middleware',
+        error: boom,
       },
     ]);
   });

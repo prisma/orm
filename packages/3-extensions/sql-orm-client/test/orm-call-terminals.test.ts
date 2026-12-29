@@ -124,7 +124,12 @@ describe('read terminals run as one orm-call', () => {
     await expect(recorded.collection.firstOrThrow({ id: 2 }, cached)).rejects.toMatchObject({
       code: 'RUNTIME.NO_ROWS',
     });
-    expect(summary(recorded)).toEqual(oneCall(['cache'], 1, { outcome: 'failed' }));
+    expect(summary(recorded)).toEqual(
+      oneCall(['cache'], 1, {
+        outcome: 'failed',
+        error: expect.objectContaining({ code: 'RUNTIME.NO_ROWS' }),
+      }),
+    );
   });
 
   it('aggregate() ends with the aggregate object', async () => {

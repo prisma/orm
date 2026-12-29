@@ -3,6 +3,7 @@ import type { ActivityParent } from '../src/execution/activity-lifecycle';
 import type {
   Activity,
   ActivityContext,
+  ActivityEndedResult,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
 import {
@@ -240,6 +241,22 @@ describe('transaction activity', () => {
     release();
     await running;
     expect(events.at(-1)).toBe('A:finalized:statement:rolled-back');
+  });
+
+  it('passes the failure the settlement reports to activityEnded', async () => {
+    const results: ActivityEndedResult[] = [];
+    const observer: RuntimeMiddleware<MockExec> = {
+      name: 'observer',
+      async activityEnded(_activity, result) {
+        results.push(result);
+      },
+    };
+    const failure = new Error('commit failed');
+    const transaction = await openTransaction([observer]);
+
+    await transaction.end({ by: 'commit', outcome: 'failed', error: failure });
+
+    expect(results).toEqual([{ kind: 'transaction', outcome: 'failed', error: failure }]);
   });
 
   it('ends and finalizes only once when end is called twice', async () => {

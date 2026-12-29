@@ -49,15 +49,31 @@ describe('a statement outside a transaction', () => {
       ]);
     });
 
-    it('finalizes a query unknown when the driver throws', async () => {
-      const setup = createSetup({ failures: { query: new Error('query failed') } });
+    it('finalizes a query unknown and passes the driver error when the driver throws', async () => {
+      const failure = new Error('query failed');
+      const results: unknown[] = [];
+      const setup = createSetup({
+        failures: { query: failure },
+        middleware: [
+          {
+            name: 'observer',
+            familyId: 'sql',
+            async activityEnded(_activity, result) {
+              results.push(result);
+            },
+          },
+        ],
+      });
       const queryable = await queryableOf(setup);
 
-      await expect(queryable.query(rawPlan('select 1')).toArray()).rejects.toThrow('query failed');
+      await expect(queryable.query(rawPlan('select 1')).toArray()).rejects.toBe(failure);
 
       expect(afterHookNames(setup.events)).toEqual([
         'ended:statement:failed',
         'finalized:statement:unknown',
+      ]);
+      expect(results).toEqual([
+        expect.objectContaining({ kind: 'statement', outcome: 'failed', error: failure }),
       ]);
     });
 

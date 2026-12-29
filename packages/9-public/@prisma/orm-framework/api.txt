@@ -1750,9 +1750,11 @@
 ./components/runtime: interface ClientActivity, readonly required property kind: K
 ./components/runtime: interface ClientActivity, required method contentHash(): Promise<string>
 ./components/runtime: interface ClientActivity<K extends ClientActivityKind = ClientActivityKind> extends ActivityBase
+./components/runtime: interface ClientActivityEnd, readonly optional property error?: unknown
 ./components/runtime: interface ClientActivityEnd, readonly optional property result?: ClientActivityResult<K>
 ./components/runtime: interface ClientActivityEnd, readonly required property outcome: 'failed' | 'stopped' | 'succeeded'
 ./components/runtime: interface ClientActivityEnd<K extends ClientActivityKind>
+./components/runtime: interface ClientActivityEnded, readonly optional property error?: unknown
 ./components/runtime: interface ClientActivityEnded, readonly optional property result?: ClientActivityResult<K>
 ./components/runtime: interface ClientActivityEnded, readonly required property kind: K
 ./components/runtime: interface ClientActivityEnded, readonly required property outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>
@@ -1860,6 +1862,7 @@
 ./components/runtime: interface TransactionActivityRun, required method stopAcceptingChildren(): void
 ./components/runtime: interface TransactionActivityRun<TContext extends ActivityContext = ActivityContext> extends ActivityParent
 ./components/runtime: interface TransactionEnded
+./components/runtime: interface TransactionEnded, readonly optional property error?: unknown
 ./components/runtime: interface TransactionEnded, readonly required property kind: 'transaction'
 ./components/runtime: interface TransactionEnded, readonly required property outcome: NonExhaustive<'failed' | 'succeeded'>
 ./components/runtime: type Activity = NonExhaustive<ClientActivity | StatementActivity | TransactionActivity, 'kind', keyof ActivityBase>
@@ -1880,8 +1883,8 @@
 ./components/runtime: type Scalars<M> = M extends { readonly [RelationKeys]?: unknown; } ? Omit<M, Rel<M> | typeof RelationKeys> : M
 ./components/runtime: type Shape<M, Spec extends ShapeSpec<M, Spec> = Record<never, never>> = ShapeOf<M, Spec>
 ./components/runtime: type ShapeSpec<M, Spec> = { readonly [K in keyof Spec]: K extends '+' ? Exclude<PlusNames<M, Spec>, keyof Spec> : K extends '-' ? ScalarNamesOf<M> : K extends RelationNamesOf<M> ? ShapeSpec<RelatedModel<M, K>, Spec[K]> : UnknownSpecKey<M, K>; }
-./components/runtime: type StatementEnded = { readonly kind: 'statement'; readonly outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>; readonly latencyMs: number; readonly source: NonExhaustive<'driver' | 'middleware'>; } & NonExhaustive<{ readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; }, 'returns'>
-./components/runtime: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; }
+./components/runtime: type StatementEnded = { readonly kind: 'statement'; readonly outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>; readonly latencyMs: number; readonly source: NonExhaustive<'driver' | 'middleware'>; readonly error?: unknown; } & NonExhaustive<{ readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; }, 'returns'>
+./components/runtime: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; readonly error?: unknown; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; readonly error?: unknown; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; readonly error?: unknown; }
 ./components/runtime: type ValidAnnotations<K extends OperationKind, As extends readonly AnnotationValue<unknown, OperationKind>[]> = { readonly [I in keyof As]: As[I] extends AnnotationValue<infer P, infer Kinds> ? K extends Kinds ? AnnotationValue<P, Kinds> : never : never; }
 ./components/utils: function canonicalizeJson(value: unknown): string
 ./components: abstract class CodecDescriptorImpl<TParams = void> extends CodecDescriptorTemplateImpl<TParams> implements CodecDescriptor<TParams>
@@ -2387,9 +2390,11 @@
 ./components: interface ClientActivity, readonly required property kind: K
 ./components: interface ClientActivity, required method contentHash(): Promise<string>
 ./components: interface ClientActivity<K extends ClientActivityKind = ClientActivityKind> extends ActivityBase
+./components: interface ClientActivityEnd, readonly optional property error?: unknown
 ./components: interface ClientActivityEnd, readonly optional property result?: ClientActivityResult<K>
 ./components: interface ClientActivityEnd, readonly required property outcome: 'failed' | 'stopped' | 'succeeded'
 ./components: interface ClientActivityEnd<K extends ClientActivityKind>
+./components: interface ClientActivityEnded, readonly optional property error?: unknown
 ./components: interface ClientActivityEnded, readonly optional property result?: ClientActivityResult<K>
 ./components: interface ClientActivityEnded, readonly required property kind: K
 ./components: interface ClientActivityEnded, readonly required property outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>
@@ -3369,6 +3374,7 @@
 ./components: interface TransactionActivityRun, required method stopAcceptingChildren(): void
 ./components: interface TransactionActivityRun<TContext extends ActivityContext = ActivityContext> extends ActivityParent
 ./components: interface TransactionEnded
+./components: interface TransactionEnded, readonly optional property error?: unknown
 ./components: interface TransactionEnded, readonly required property kind: 'transaction'
 ./components: interface TransactionEnded, readonly required property outcome: NonExhaustive<'failed' | 'succeeded'>
 ./components: interface TypeLookups, readonly required property codecLookup: Codecs
@@ -3527,11 +3533,11 @@
 ./components: type SpaceSignConflict = NonExhaustive<SpaceDatabasePoliciesConflict | SpaceSignatureHashConflict, 'reason'>
 ./components: type SpaceSignOutcome = NonExhaustive<SpaceSignConflict | SpaceSigned, 'status', 'space'>
 ./components: type SpaceSigned = { readonly status: 'created' | 'unchanged'; readonly space: string; readonly contract: ContractSignatureHashes; } | { readonly status: 'updated'; readonly space: string; readonly contract: ContractSignatureHashes; readonly previous: ContractSignatureHashes; }
-./components: type StatementEnded = { readonly kind: 'statement'; readonly outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>; readonly latencyMs: number; readonly source: NonExhaustive<'driver' | 'middleware'>; } & NonExhaustive<{ readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; }, 'returns'>
+./components: type StatementEnded = { readonly kind: 'statement'; readonly outcome: NonExhaustive<'failed' | 'stopped' | 'succeeded'>; readonly latencyMs: number; readonly source: NonExhaustive<'driver' | 'middleware'>; readonly error?: unknown; } & NonExhaustive<{ readonly returns: 'rows'; readonly rowCount: number; } | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats; }, 'returns'>
 ./components: type TaggedLiteralCanonicalization = NonExhaustive<{ readonly ok: false; readonly reason: 'nul' | 'too-large'; readonly offset: number; }, 'reason'> | { readonly ok: true; readonly text: string; }
 ./components: type TargetBoundComponentDescriptor<TFamilyId extends string, TTargetId extends string> = AdapterDescriptor<TFamilyId, TTargetId> | DriverDescriptor<TFamilyId, TTargetId> | ExtensionDescriptor<TFamilyId, TTargetId> | TargetDescriptor<TFamilyId, TTargetId>
 ./components: type TargetPackRef<TFamilyId extends string = string, TTargetId extends string = string> = PackRefBase<'target', TFamilyId> & { readonly targetId: TTargetId; readonly defaultNamespaceId: string; readonly supportsNamespaces?: boolean; readonly displayName?: string; }
-./components: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; }
+./components: type TransactionSettlement = { readonly by: 'commit'; readonly outcome: 'failed' | 'succeeded'; readonly error?: unknown; } | { readonly by: 'release'; readonly outcome: 'failed' | 'succeeded'; readonly error?: unknown; } | { readonly by: 'rollback'; readonly outcome: 'failed' | 'succeeded'; readonly commitAttempted: boolean; readonly error?: unknown; }
 ./components: type ValidAnnotations<K extends OperationKind, As extends readonly AnnotationValue<unknown, OperationKind>[]> = { readonly [I in keyof As]: As[I] extends AnnotationValue<infer P, infer Kinds> ? K extends Kinds ? AnnotationValue<P, Kinds> : never : never; }
 ./components: type ValueInputAggregateDescriptor = AggregateDescriptorBase & { readonly input: { readonly kind: 'codec'; readonly codecId: string; } | { readonly kind: 'trait'; readonly trait: CodecTrait; }; readonly output: AggregateOutputCodec; }
 ./components: type VerificationStatus = NonExhaustive<'fail' | 'pass' | 'warn'>

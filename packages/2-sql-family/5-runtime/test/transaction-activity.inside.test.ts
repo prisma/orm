@@ -144,6 +144,50 @@ describe('a transaction activity driven by hand', () => {
     ]);
   });
 
+  it('passes the COMMIT error to activityEnded', async () => {
+    const failure = new Error('commit failed');
+    const ended: unknown[] = [];
+    const setup = createSetup({
+      failures: { commit: failure },
+      middleware: [
+        {
+          name: 'observer',
+          familyId: 'sql',
+          async activityEnded(_activity, result) {
+            if (result.kind === 'transaction') ended.push(result);
+          },
+        },
+      ],
+    });
+    const transaction = await begin(setup);
+
+    await expect(transaction.commit()).rejects.toBe(failure);
+
+    expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed', error: failure }]);
+  });
+
+  it('passes the ROLLBACK error to activityEnded', async () => {
+    const failure = new Error('rollback failed');
+    const ended: unknown[] = [];
+    const setup = createSetup({
+      failures: { rollback: failure },
+      middleware: [
+        {
+          name: 'observer',
+          familyId: 'sql',
+          async activityEnded(_activity, result) {
+            if (result.kind === 'transaction') ended.push(result);
+          },
+        },
+      ],
+    });
+    const transaction = await begin(setup);
+
+    await expect(transaction.rollback()).rejects.toBe(failure);
+
+    expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed', error: failure }]);
+  });
+
   it('ends failed, finalizes rolled-back once and rethrows when rollback rejects', async () => {
     const setup = createSetup({ failures: { rollback: new Error('rollback failed') } });
     const transaction = await begin(setup);

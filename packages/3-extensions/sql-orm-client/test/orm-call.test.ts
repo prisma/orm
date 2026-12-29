@@ -87,7 +87,7 @@ describe('runOrmCall', () => {
     );
   });
 
-  it('ends the call failed with no result when the terminal throws', async () => {
+  it('ends the call failed with its error and no result when the terminal throws', async () => {
     const { runtime, calls } = createActivityRuntime();
     const failure = new Error('statement failed');
 
@@ -96,7 +96,7 @@ describe('runOrmCall', () => {
         throw failure;
       }),
     ).rejects.toBe(failure);
-    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed', error: failure }]);
   });
 
   it('rejects with the error that failed the call, with the end error as its cause, when ending it also rejects', async () => {
@@ -111,7 +111,7 @@ describe('runOrmCall', () => {
     ).rejects.toBe(failure);
     expect({ cause: failure.cause, ended: calls.map(({ ended }) => ended) }).toEqual({
       cause: endError,
-      ended: [{ outcome: 'failed' }],
+      ended: [{ outcome: 'failed', error: failure }],
     });
   });
 
@@ -164,7 +164,12 @@ describe('runOrmCall', () => {
       code: 'ORM.INTERCEPTED_RESULT_INVALID',
       meta: { method: 'count' },
     });
-    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+    expect(calls.map(({ ended }) => ended)).toEqual([
+      {
+        outcome: 'failed',
+        error: expect.objectContaining({ code: 'ORM.INTERCEPTED_RESULT_INVALID' }),
+      },
+    ]);
   });
 });
 
@@ -220,7 +225,7 @@ describe('streamOrmCall', () => {
     await expect(
       streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }], failure)).toArray(),
     ).rejects.toBe(failure);
-    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed', error: failure }]);
   });
 
   it('rejects with the stream error when ending the failed call also rejects', async () => {
@@ -230,7 +235,7 @@ describe('streamOrmCall', () => {
     await expect(
       streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }], failure)).toArray(),
     ).rejects.toBe(failure);
-    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed', error: failure }]);
   });
 
   it('streams intercepted rows without running and ends the call with no result', async () => {
@@ -360,7 +365,7 @@ describe('streamOrmCall', () => {
       await rows.next();
 
       await expect(rows.throw(failure)).rejects.toBe(failure);
-      expect(endedOf(calls)).toEqual([{ outcome: 'failed' }]);
+      expect(endedOf(calls)).toEqual([{ outcome: 'failed', error: failure }]);
     });
   });
 
@@ -370,6 +375,11 @@ describe('streamOrmCall', () => {
     await expect(
       streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }])).toArray(),
     ).rejects.toMatchObject({ code: 'ORM.INTERCEPTED_RESULT_INVALID' });
-    expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+    expect(calls.map(({ ended }) => ended)).toEqual([
+      {
+        outcome: 'failed',
+        error: expect.objectContaining({ code: 'ORM.INTERCEPTED_RESULT_INVALID' }),
+      },
+    ]);
   });
 });
