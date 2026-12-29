@@ -265,7 +265,7 @@ This ADR does not require us to implement type-specific binary encodings for eve
 
 Each Prisma Next driver is allowed to configure its underlying library and/or post-process values so the driver outputs only `string | Uint8Array | null`.
 
-For example, if an underlying library returns timestamps as `Date`, the wrapper would convert them to ISO strings before the codec layer sees them. The Postgres driver takes the simpler route: it configures `pg` with a type parser that returns the server's text for every type OID, so there is nothing to convert back.
+For example, if an underlying library returns timestamps as `Date`, the wrapper would convert them to ISO strings before the codec layer sees them. The Postgres driver takes the simpler route: it configures `pg` with a type parser that returns the server's text for every type OID, so there is nothing to convert back. For a whole result on `pg`'s own client, it takes the texts as `pg`'s protocol parser read them, and no type parser runs.
 
 ## Worked example: `pg/vector@1`
 
