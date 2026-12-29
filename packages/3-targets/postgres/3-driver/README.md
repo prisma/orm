@@ -94,6 +94,17 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 - **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A test may mock `Client.prototype.query` and give one object for every statement. The results of `pg`'s native client have no such method either.
 - **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it. Tracing tools replace `Client.prototype.query` and read the rows at once, which works. Code there that keeps a result and reads it later, or gives it again, gets the error and not an empty list.
 
+### Rows as pg's parser read them
+
+`queryAll()` gives `pg` a query object of its own (`src/rows-query.ts`), which keeps each row as the list of texts that `pg`'s parser read from the server. `pg`'s own `Query` would run a type parser over each value, build a row of the results, announce it to listeners and add it to a result. The driver needs none of that, because the runtime decodes the texts itself.
+
+The query object goes only to `pg`'s own code, by the same check as a `BEGIN` that goes together with a statement ([below](#a-begin-together-with-the-first-statement)). In these cases `pg` builds the rows, as before:
+
+- a client whose `query()` was replaced or patched, for example by a tracing tool, because such code may copy the query, and the copy would lack its methods;
+- a client with `pg`'s option `pipeline` or `binary`;
+- a statement without parameters and without a name, because its text may hold several statements;
+- the first statement after a `BEGIN` that the driver held back.
+
 ### A statement is sent once
 
 With one exception, which the last point below describes, the driver sends a caller's statement once, whatever goes wrong with it, because it cannot tell whether the server ran it ([ADR 337](../../../../docs/architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
