@@ -60,7 +60,7 @@ An operation named like a member we add after 8.0 is installed and wins on that 
 
 No such member exists yet, so nothing in the code or the types describes one. What we know now about the first one:
 
-- It must be a method on the class, not a field. The installer leaves alone any name the collection already owns when it is built, so a new field would keep its name and silently stop an extension's reducer from being installed, while the types promise the reducer.
+- It must be a method on the class, not a field. A field is the collection's own property and comes before an inherited reducer, so a new field would silently hide an extension's reducer, while the types promise the reducer.
 - Our own code calls its implementation directly, not through a collection, so an extension's reducer under that name cannot change what our code does.
   For example, if a later release adds `median` to collections:
 
@@ -77,7 +77,7 @@ We did not move contributed operations under `using`, the member [ADR 272](ADR%2
 
 ### A user's collection class
 
-A collection class an application registers keeps every member it declares. No reducer is installed over a method it declares. A field it declares is assigned after the base constructor has installed reducers, so the field replaces any reducer of its name. A member we add later to the base class does not replace the user's member either, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. The compatibility policy accepts exactly this case for code that implements our interfaces: "an implementation that already has a member with the new member's name and a different type stops compiling. We accept this, as Rust does." A new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
+A collection class an application registers keeps every member it declares. There is no reducer for a method it declares. A field it declares is the collection's own property, so it comes before a reducer of its name. A member we add later to the base class does not replace the user's member either, because the user's class overrides it. If the user's member has the same name as one we add later and a different type, their class stops compiling. The compatibility policy accepts exactly this case for code that implements our interfaces: "an implementation that already has a member with the new member's name and a different type stops compiling. We accept this, as Rust does." A new member cannot avoid every name a user may already have chosen, and a compile error at the upgrade is better than a silent change.
 
 ### Registries our packages and extensions both add to
 
