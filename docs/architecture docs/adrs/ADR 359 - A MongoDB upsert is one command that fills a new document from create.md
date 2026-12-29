@@ -18,7 +18,7 @@ The first call stores `visits: 0`. The second makes it `1`. If `key` has a uniqu
 
 ## Decision
 
-**What is stored.** `upsert` returns the stored document, inserted or updated. Generated values are those the contract's `@onCreate` and `@onUpdate` give, such as a creation time.
+**What is stored.** Generated values are those the contract's `@onCreate` and `@onUpdate` give, such as a creation time.
 
 | | Stored |
 | --- | --- |
