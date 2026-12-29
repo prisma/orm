@@ -1,5 +1,6 @@
 import { createHook } from 'node:async_hooks';
-import { describe, expect, it, vi } from 'vitest';
+import type { SyncCodecImpl } from '@internal/sql-relational-core/ast';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dispatchCollectionRows } from '../src/collection-dispatch';
 import { createCollectionFor } from './collection-fixtures';
 import { getTestContract, withCapabilities } from './helpers';
@@ -59,6 +60,8 @@ async function promisesStartedBy(work: () => Promise<unknown>): Promise<number> 
   return started;
 }
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('the rows of an include', () => {
   it('start no promises of their own when no codec has to wait', async () => {
     const { read } = usersWithPosts();
@@ -89,7 +92,8 @@ describe('the rows of an include', () => {
 
   it('have the value of a codec that returns something with a then() of its own, which returns nothing', async () => {
     const { read, codecOf } = usersWithPosts();
-    vi.spyOn(codecOf('posts', 'views'), 'fromWire').mockImplementation(
+    const views = codecOf('posts', 'views') as SyncCodecImpl;
+    vi.spyOn(views, 'fromWireSync').mockImplementation(
       (value) =>
         ({
           // biome-ignore lint/suspicious/noThenProperty: stands for a library whose promises are not chained
