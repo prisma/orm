@@ -7,7 +7,6 @@ import {
   hasConnected,
   hasLostConnection,
   hasPatchedQuery,
-  hasQueryOfPg,
   pipelinesStatements,
 } from './pg-client-state';
 import { QueryAfterBegin } from './query-after-begin';
@@ -69,7 +68,6 @@ export function canHoldBegin(client: ClientBase): boolean {
     client instanceof Client &&
     hasConnected(client) &&
     !pipelinesStatements(client) &&
-    hasQueryOfPg(client) &&
     !hasPatchedQuery(client) &&
     !unansweredStarts.has(client)
   );

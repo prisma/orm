@@ -84,23 +84,6 @@ export function pipelinesStatements(client: object): boolean {
   return 'pipeline' in client && client.pipeline === true;
 }
 
-/** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
-export function hasQueryOfPg(client: ClientBase): boolean {
-  let pgPrototype: object | undefined;
-  for (
-    let prototype: object | null = Object.getPrototypeOf(client);
-    prototype !== null;
-    prototype = Object.getPrototypeOf(prototype)
-  ) {
-    if (Object.hasOwn(prototype, 'query')) pgPrototype = prototype;
-  }
-  return (
-    pgPrototype !== undefined &&
-    Object.hasOwn(pgPrototype, 'getTypeParser') &&
-    Reflect.get(pgPrototype, 'query') === client.query
-  );
-}
-
 const functionToString = Function.prototype.toString;
 
 /** Whether functions show their own source. Sentry, for one, replaces `Function.prototype.toString`, so that a wrapper shows the source of the function it wraps. */
@@ -112,7 +95,7 @@ const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\
 const START_OF_QUERY_OF_PG =
   /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
 
-/** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
+/** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class, or a function that somebody put on this client, on a subclass or in a Proxy. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
 export function hasPatchedQuery(client: ClientBase): boolean {
   const { query } = client;
   return !(
