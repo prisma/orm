@@ -754,7 +754,8 @@ function setValue(
   value: unknown,
 ): PromiseLike<void> | undefined {
   if (isThenable(value)) {
-    return value.then((read) => {
+    // Not `value.then()`: a value that is no promise of ours may return nothing from it.
+    return Promise.resolve(value).then((read) => {
       row[name] = read;
     });
   }

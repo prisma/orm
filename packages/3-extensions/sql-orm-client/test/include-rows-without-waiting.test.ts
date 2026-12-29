@@ -86,4 +86,21 @@ describe('the rows of an include', () => {
     expect(await read(posts)).toEqual(direct);
     expect(log).toEqual([0, 1, 2].flatMap((n) => [`views ${n} starts`, `views ${n} ends`]));
   });
+
+  it('have the value of a codec that returns something with a then() of its own, which returns nothing', async () => {
+    const { read, codecOf } = usersWithPosts();
+    vi.spyOn(codecOf('posts', 'views'), 'fromWire').mockImplementation(
+      (value) =>
+        ({
+          // biome-ignore lint/suspicious/noThenProperty: stands for a library whose promises are not chained
+          then(resolve: (read: unknown) => void) {
+            setImmediate(() => resolve(`read ${value}`));
+          },
+        }) as never,
+    );
+
+    expect(await read(postsOf(2))).toMatchObject([
+      { posts: [{ views: 'read 0' }, { views: 'read 1' }] },
+    ]);
+  });
 });
