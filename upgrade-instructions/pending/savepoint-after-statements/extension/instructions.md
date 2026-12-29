@@ -28,6 +28,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\.connection\([\s\S]*\.transaction\([\s\S]*\.commit\('
+  - id: query-still-read-at-release
+    summary: |
+      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `release()` on a connection from `db.runtime().connection()` now closes a query on it whose rows are still being read. The reader gets the rows that had arrived, and then the error `DRIVER.NOT_CONNECTED`. Before, on PostgreSQL the reader got all its rows, and the next caller to get the connection from the pool waited for it, possibly forever. On MySQL and MariaDB the reader could lose rows without an error. Await the query before `release()`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\.connection\([\s\S]*\.release\('
 ---
 
 ## `savepoint-waits-for-earlier-statements`
@@ -112,5 +119,20 @@ await tx.commit();
 ```
 
 This matters most for a `SELECT` that calls a function which writes. When the transaction ends first, writes are missing although it commits: on PostgreSQL those of the rows that were not fetched, on MySQL and MariaDB all of them. In `db.transaction()`, await such a query before the callback returns.
+
+## `query-still-read-at-release`
+
+This concerns only clients created with `cursor` (PostgreSQL) or `stream: true` (MySQL and MariaDB). In each file matched by `detection`, look for a query on a connection from `connection()` that is still being read when `release()` is called, and await it first:
+
+```ts
+// before
+const rows = connection.query(plan).toArray();
+await connection.release();
+return rows;
+// after
+const rows = await connection.query(plan).toArray();
+await connection.release();
+return rows;
+```
 
 A driver of your own that hands over rows while the query still runs should do the same: when `commit()` or `rollback()` is called, close the query, and let a later read reject with `resultAfterTransactionClosedError()` from `@prisma/orm-family-sql/relational-core/ast`.

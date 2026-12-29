@@ -1593,7 +1593,7 @@ function describeRuntimeDriver(server: DriverServer): void {
         await transaction.commit();
 
         expect(await inserted).toEqual({ affectedRows: 1 });
-        await expect(rows.next()).rejects.toMatchObject(closed);
+        await expect(drain(rows)).rejects.toMatchObject(closed);
         expect(await stored()).toEqual([1]);
       });
     });
@@ -1601,7 +1601,7 @@ function describeRuntimeDriver(server: DriverServer): void {
     describe.each(['commit', 'rollback'] as const)(
       'with a stream in the transaction that the caller has half read, %s()',
       (end) => {
-        it('does not wait for the caller, and a later read rejects instead of ending', async () => {
+        it('does not wait for the caller, and reading on gives the rows that had arrived and then rejects', async () => {
           await withTransactionOnStream(async ({ transaction, stored }) => {
             await transaction.execute({ sql: 'INSERT INTO t VALUES (1)' });
             const rows = transaction.query({ sql: manyRows })[Symbol.asyncIterator]();
@@ -1609,7 +1609,7 @@ function describeRuntimeDriver(server: DriverServer): void {
 
             await transaction[end]();
 
-            await expect(rows.next()).rejects.toMatchObject(closed);
+            await expect(drain(rows)).rejects.toMatchObject(closed);
             await expect(rows.next()).resolves.toMatchObject({ done: true });
             expect(await stored()).toEqual(end === 'commit' ? [1] : []);
           });
@@ -1618,9 +1618,9 @@ function describeRuntimeDriver(server: DriverServer): void {
         it('ends a loop that runs beside it with the same error', async () => {
           await withTransactionOnStream(async ({ transaction, stored }) => {
             const refused = expect(
-              drain(transaction.query({ sql: manyRows })[Symbol.asyncIterator]()),
+              drain(transaction.query({ sql: slowRows })[Symbol.asyncIterator]()),
             ).rejects.toMatchObject(closed);
-            await new Promise((resolve) => setTimeout(resolve, 20));
+            await new Promise((resolve) => setTimeout(resolve, 100));
 
             await transaction[end]();
 
@@ -1654,7 +1654,7 @@ function describeRuntimeDriver(server: DriverServer): void {
 
             await savepoint[end]();
             await transaction.execute({ sql: 'INSERT INTO t VALUES (2)' });
-            await expect(rows.next()).rejects.toMatchObject(closed);
+            await expect(drain(rows)).rejects.toMatchObject(closed);
             await transaction.commit();
 
             expect(await stored()).toEqual(end === 'commit' ? [1, 2] : [2]);
@@ -1746,7 +1746,7 @@ function describeRuntimeDriver(server: DriverServer): void {
               await rows.next();
 
               await expect(ending.commit()).rejects.toMatchObject(duplicate);
-              await expect(rows.next()).rejects.toMatchObject(duplicate);
+              await expect(drain(rows)).rejects.toMatchObject(duplicate);
               await ending.rollback();
             });
           },
@@ -1814,10 +1814,10 @@ function describeRuntimeDriver(server: DriverServer): void {
         );
       }
 
-      it('makes a later read reject instead of ending', async () => {
+      it('lets the caller read the rows that had arrived, and then rejects', async () => {
         await withHalfRead(manyRows, async ({ rows, release }) => {
           await release();
-          await expect(rows.next()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+          await expect(drain(rows)).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
         });
       });
 
