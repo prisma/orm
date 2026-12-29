@@ -2,7 +2,7 @@
 changes:
   - id: ops-source-json
     summary: |
-      Running a `migration.ts` writes one more file into the migration's folder, `ops.source.json`, which holds the `migration.ts` that `ops.json` was written from. Commit it. A script that rewrites `migration.ts` files has to rewrite that text too.
+      Running a `migration.ts` writes one more file into the migration's folder, `ops.source.json`, which holds the `migration.ts` that `ops.json` was written from. Commit it. A script that rewrites `migration.ts` files without changing their operations has to rewrite that text too.
     detection:
       glob: "**/migrations/**/migration.ts"
 ---
