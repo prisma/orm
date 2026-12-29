@@ -37,7 +37,7 @@ const takenRows: QueryResult['rows'] = new Proxy(
 /**
  * Takes the rows out of a result that pg made. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see docs/reference/freeing-query-memory.md. This file can go once the lowest supported pg no longer assigns a function straight to `query.callback` in `Client.query()`.
  *
- * The rows stay where somebody may still want them: in the result of a client whose `query` was replaced, and in one that is not of pg's `Result` class, which `addRow` tells, such as the object that a mocked `Client.prototype.query` gives for every statement.
+ * The rows stay where somebody may still want them: in the result of a client whose own `query` was replaced, and in one that is not of pg's `Result` class, which `addRow` tells, such as the object that a mocked `Client.prototype.query` gives for every statement.
  */
 export function takeRows(client: ClientBase, result: QueryResult): QueryResult['rows'] {
   const { rows } = result;
