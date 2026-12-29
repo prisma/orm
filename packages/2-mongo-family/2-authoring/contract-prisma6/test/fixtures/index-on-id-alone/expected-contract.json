@@ -1,0 +1,86 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Post": {
+      "namespace": "unbound",
+      "model": "Post"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Post": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "title": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/string@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Post",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "title": {
+                  "field": "title"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "73b2e7b7c000c7299b269d86a261e2d5abc62f191e3caf5371513a5b818bbb5d",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Post": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Post__id_title_key",
+                  "keys": [
+                    {
+                      "field": "_id",
+                      "direction": 1
+                    },
+                    {
+                      "field": "title",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

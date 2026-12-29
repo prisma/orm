@@ -185,6 +185,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
     'MongoDB indexes text and 2d keys only with the simple collation, but this index names another collation or gets one from its collection. Set collationLocale: "simple" and remove the other collation arguments',
   'second-text-index': (model: string) =>
     `Only one @@textIndex is allowed per collection (model "${model}")`,
+  'document-id': (model: string) =>
+    `Model "${model}" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.`,
 };
 
 function validatorDiagnostic(

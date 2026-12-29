@@ -209,6 +209,17 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('does not call an enum empty when the parser refused its members', async () => {
+    const lines = (await diagnosticsOf('enum-members-not-read')).map(({ code, line }) => ({
+      code,
+      line,
+    }));
+    expect(lines).toEqual([
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 12 },
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 13 },
+    ]);
+  });
+
   it('refuses a collection named __proto__', async () => {
     expect(await diagnosticsOf('collection-named-proto')).toEqual([
       {

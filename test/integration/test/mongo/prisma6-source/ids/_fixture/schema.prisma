@@ -43,6 +43,11 @@ model NowId {
   label String?
 }
 
+model BytesId {
+  id    Bytes   @id @map("_id")
+  label String?
+}
+
 model FloatId {
   id    Float   @id @map("_id")
   label String?

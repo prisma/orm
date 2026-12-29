@@ -124,6 +124,32 @@ function isWildcardKey(key: string): boolean {
   return key === '$**' || key.endsWith('.$**');
 }
 
+/** The options of the model's collection, which one of the models stored in it declares. */
+function collectionOptionsOf(
+  { collection }: ModelNode,
+  modelsByName: ReadonlyMap<string, ModelNode>,
+): MongoCollectionOptionsAuthoringInput | undefined {
+  return [...modelsByName.values()].find(
+    (model) => model.collection === collection && model.collectionOptions !== undefined,
+  )?.collectionOptions;
+}
+
+/**
+ * Whether the index is on `_id` alone and MongoDB creates no such index. It has its own ascending one, ignores another and refuses a descending one and any option. A time-series collection has none and takes both, but introspection leaves out every index with the key `{ _id: 1 }`, so only a descending one can be verified there.
+ */
+function isUnsupportedIdIndex(
+  index: IndexNode,
+  model: ModelNode,
+  modelsByName: ReadonlyMap<string, ModelNode>,
+): boolean {
+  const [first, ...rest] = Object.entries(index.fields);
+  if (first === undefined || rest.length > 0) return false;
+  const [key, direction] = first;
+  if (direction !== 1 && direction !== -1) return false;
+  if (storedIndexKey(model.fields, key) !== '_id') return false;
+  return direction === 1 || collectionOptionsOf(model, modelsByName)?.timeseries === undefined;
+}
+
 function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
 }
@@ -165,7 +191,12 @@ function hasUnsupportedCollation(
 }
 
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
-function indexShapeProblem(index: IndexNode): IndexShapeRule | undefined {
+function indexShapeProblem(
+  index: IndexNode,
+  model: ModelNode,
+  modelsByName: ReadonlyMap<string, ModelNode>,
+): IndexShapeRule | undefined {
+  if (isUnsupportedIdIndex(index, model, modelsByName)) return 'document-id';
   const keys = Object.entries(index.fields);
   const hasWildcard = keys.some(([key]) => isWildcardKey(key));
   const directions = keys.map(([, direction]) => direction);
@@ -229,7 +260,7 @@ export function checkModelIndexes(
         refusal: { kind: 'indexFieldUnknown', key, fieldName: missingField, signature },
       };
     }
-    const shapeProblem = indexShapeProblem(written);
+    const shapeProblem = indexShapeProblem(written, model, modelsByName);
     if (shapeProblem !== undefined) {
       return {
         kind: 'refused',

@@ -33,6 +33,7 @@ type Address {
   code    String   @default(auto()) @db.ObjectId
   tier    Tier     @default(FREE)
   point   Point    @default("{}")
+  zip     String   @default("0000") @map("zip_code")
 }
 
 type Point {

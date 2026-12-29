@@ -4,6 +4,8 @@ const { promisify } = require('node:util');
 const run = promisify(execFile);
 const ID = 'id String @id @default(auto()) @map("_id") @db.ObjectId';
 const model = (...lines) => `model A {\n  ${lines.join('\n  ')}\n}`;
+const modelNamed = (name, ...lines) => `model ${name} {\n  ${lines.join('\n  ')}\n}`;
+const DATASOURCE = 'datasource db {\n  provider = "mongodb"\n  url = env("DATABASE_URL")\n}\n';
 const withField = (...lines) => model(ID, ...lines);
 const composite = (...lines) => `${withField('c C')}\ntype C {\n  ${lines.join('\n  ')}\n}`;
 const enumE = 'enum E {\n  X\n  Y\n}';
@@ -201,12 +203,60 @@ const cases = {
   'relation: @unique': `${withField('bId String @db.ObjectId', 'b B @relation(fields: [bId], references: [id]) @unique')}\nmodel B {\n  ${ID}\n  a A[]\n}`,
   'enum: two members with one stored value': `${withField('v E')}\nenum E {\n  X @map("a")\n  Y @map("a")\n}`,
   'view with @id': `${withField('v String')}\nview V {\n  id String @id @map("_id") @db.ObjectId\n}`,
+  'relation: unnamed beside a named one': `${modelNamed('U', ID, 'ps P[]', 'pinned P[] @relation("pin")')}\n${modelNamed('P', ID, 'uId String @db.ObjectId', 'u U @relation(fields: [uId], references: [id])', 'pId String? @db.ObjectId', 'p U? @relation("pin", fields: [pId], references: [id])')}`,
+  'relation: the name only on the list side': `${modelNamed('U', ID, 'ps P[] @relation("a")')}\n${modelNamed('P', ID, 'uId String @db.ObjectId', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: no opposite field': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'v String')}`,
+  'relation: a key on neither side': `${modelNamed('U', ID, 'p P?')}\n${modelNamed('P', ID, 'u U?')}`,
+  'relation: empty lists on the list side': `${modelNamed('U', ID, 'ps P[] @relation(fields: [], references: [])')}\n${modelNamed('P', ID, 'uId String @db.ObjectId', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: optional over a required key': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uId String @db.ObjectId', 'u U? @relation(fields: [uId], references: [id])')}`,
+  'relation: optional over an optional key': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uId String? @db.ObjectId', 'u U? @relation(fields: [uId], references: [id])')}`,
+  'relation: required over an optional key': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uId String? @db.ObjectId', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: optional over the @id': `${modelNamed('U', ID, 'p P?')}\n${modelNamed('P', 'id String @id @map("_id") @db.ObjectId', 'u U? @relation(fields: [id], references: [id])')}`,
+  'relation: optional over the @id, made optional': `${modelNamed('U', ID, 'p P?')}\n${modelNamed('P', 'id String? @id @map("_id") @db.ObjectId', 'u U? @relation(fields: [id], references: [id])')}`,
+  'relation: optional over a list': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uIds String[] @db.ObjectId', 'u U? @relation(fields: [uIds], references: [id])')}`,
+  'relation: over a key with @ignore': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uId String @db.ObjectId @ignore', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: over a key with @ignore, key side removed': `${modelNamed('U', ID, 'ps P[]')}\n${modelNamed('P', ID, 'uId String @db.ObjectId @ignore')}`,
+  'relation: over a key with @ignore, both sides removed': `${modelNamed('U', ID, 'v String')}\n${modelNamed('P', ID, 'uId String @db.ObjectId @ignore')}`,
+  'relation: one-to-one key with @unique @ignore': `${modelNamed('U', ID, 'p P?')}\n${modelNamed('P', ID, 'uId String @db.ObjectId @unique @ignore', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: one-to-one key with @ignore, @unique removed': `${modelNamed('U', ID, 'p P?')}\n${modelNamed('P', ID, 'uId String @db.ObjectId @ignore', 'u U @relation(fields: [uId], references: [id])')}`,
+  'relation: to a field with @unique @ignore': `${modelNamed('U', ID, 'k String @unique @ignore', 'ps P[]')}\n${modelNamed('P', ID, 'uk String', 'u U @relation(fields: [uk], references: [k])')}`,
+  'relation: to a field with @ignore, @unique removed': `${modelNamed('U', ID, 'k String @ignore', 'ps P[]')}\n${modelNamed('P', ID, 'uk String', 'u U @relation(fields: [uk], references: [k])')}`,
+  'relation: to a view': `${modelNamed('U', ID, 'info V?')}\nview V {\n  id String @unique @map("_id") @db.ObjectId\n  u U @relation(fields: [id], references: [id])\n}`,
+  'relation: to a view, view removed': modelNamed('U', ID, 'info V?'),
+  'relation: self, @ignore on the key side': withField(
+    'bId String? @db.ObjectId',
+    'b A? @relation("m", fields: [bId], references: [id], onDelete: NoAction, onUpdate: NoAction) @ignore',
+    'as A[] @relation("m")',
+  ),
+  'enum: two members with one stored value, on an index': `${withField('v E', '@@index([v])')}\nenum E {\n  X @map("a")\n  Y @map("a")\n}`,
+  'enum: no members': `${withField('v E?')}\nenum E {\n}`,
+  'names: a model named like the generator': modelNamed('client', ID),
+  'names: a model named like the datasource': modelNamed('db', ID),
+  'names: an enum named like the datasource': `${withField('v db')}\nenum db {\n  X\n}`,
+  'names: a generator named like the datasource': {
+    raw: `generator db {\n  provider = "prisma-client-js"\n}\n${DATASOURCE}${withField('v String')}\n`,
+  },
+  'composite: field named straße': composite('straße String'),
+  'composite: @map to straße': composite('v String @map("straße")'),
+  'composite: field named with a non-ASCII digit': composite('v٣ String'),
+  'generator: a dotted value for a setting of its own': {
+    raw: `generator client {\n  provider = "prisma-client-js"\n  engine = library.default\n}\n${DATASOURCE}${withField('v String')}\n`,
+  },
+  'datasource: none': { raw: `${withField('v String')}\n` },
+  'datasource: no url': {
+    raw: `datasource db {\n  provider = "mongodb"\n}\n${withField('v String')}\n`,
+  },
+  'datasource: another provider': {
+    raw: `datasource db {\n  provider = "postgresql"\n  url = env("DATABASE_URL")\n}\nmodel A {\n  id Int @id\n}\n`,
+  },
 };
 async function validate(body, index) {
   const file = `case-${index}.prisma`;
   writeFileSync(
     file,
-    `generator client {\n  provider = "prisma-client-js"\n  previewFeatures = ["fullTextIndex", "views"]\n}\ndatasource db {\n  provider = "mongodb"\n  url = env("DATABASE_URL")\n}\n${body}\n`,
+    typeof body === 'object'
+      ? body.raw
+      : `generator client {\n  provider = "prisma-client-js"\n  previewFeatures = ["fullTextIndex", "views"]\n}\n${DATASOURCE}${body}\n`,
   );
   try {
     await run('node_modules/.bin/prisma', ['validate', '--schema', file], {
