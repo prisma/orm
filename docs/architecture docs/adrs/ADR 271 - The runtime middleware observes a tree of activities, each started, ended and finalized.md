@@ -279,7 +279,7 @@ Rewriting the query tree before it becomes SQL is the standard home for soft del
 
   Every middleware is rewritten: the cache, the demo's slow-query warning, and external middleware.
 - The statements an operation sends are children of its activity, so the parent activity groups them.
-- `activity.id` identifies one execution: every hook of an activity sees the same id, and running the same plan again gives another. It is not part of the plan or of its content hash.
+- `activity.id` identifies one execution: the lifecycle events of an activity see the same id, and running the same plan again gives another. It is not part of the plan or of its content hash. The interceptors of a statement receive no activity, so a middleware that needs the id there keeps it in `ctx.state`.
 - ADR 215's decision stands under new names: `beforeEncode` runs after lowering and before encoding, with the parameter mutator. ADR 215 says so.
 - Older ADRs that describe a removed hook carry a note saying so.
 - The deferred transaction begin and end hooks are `activityStarted` and `activityEnded` on a transaction activity.

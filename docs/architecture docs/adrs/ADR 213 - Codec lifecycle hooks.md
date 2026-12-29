@@ -33,7 +33,7 @@ Two failed approaches surfaced before settling on codec hooks:
 1. **Encode per-column behaviour in the application's contract.** Would force the user to author cipherstash-specific structural ops in their own migrations; couples app authoring to extension internals.
 2. **Have cipherstash watch the user's contract diff.** No clean seam — cipherstash has no privileged read on the user's emit pipeline, and a per-extension API for reading app diffs is exactly the surface this ADR avoids.
 
-The right seam is the codec itself. Every column in the contract already names its codec; the planner already runs per-field diff during emit; codecs already export hooks for runtime behaviour (such as `resolveIdentityValue`). Adding an `onFieldEvent` hook is structurally cheap and keeps "what to do when this column changes" co-located with "what this column means at runtime."
+The right seam is the codec itself. Every column in the contract already names its codec; the planner already runs per-field diff during emit; codecs already export hooks for the planner (such as `resolveIdentityValue`). Adding an `onFieldEvent` hook is structurally cheap and keeps "what to do when this column changes" co-located with "what this column means at runtime."
 
 ## Decision
 

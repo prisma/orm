@@ -60,7 +60,7 @@ One entity, the data type, owning its values and declaring what it takes, answer
 
 ## Values
 
-A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores. It carries no type tag there, because the data type of the column is always known where a value is read:
+A value of a data type is a `DataTypeValue`, `{ type, params, value }`. `value` is the JSON form `contract.json` stores. It carries no type tag there, because its data type is always known where it is read, from the column or from the codec of an enum:
 
 | Data type | Stored form |
 | --- | --- |
@@ -468,7 +468,7 @@ model Place {
 - **Keeping `nativeType` in `contract.json` as a copy derived from the data type.** Two fields would state one fact for as long as the format lasts. Prisma 8 had not shipped, so this was the last change to the format that needed no major version.
 - **Databases signed with old hashes keep working through a map from old hashes to new ones, or a one-time command that rewrites them.** A map is code that every hash comparison must consult forever, and a rewrite command is a migration of Prisma's own tables that only exists for this change. Re-signing with `db sign` uses a command that already exists. Its cost is that the migration ledger keeps the old hashes, so `migration status` no longer marks earlier migrations as applied.
 - **The codec defines the stored form.** Several codecs represent one type, so the form would depend on the codec an application chose, and moving from `Date` to `Temporal` would change the contract.
-- **A type tag on every stored value JSON can't represent,** such as `{ "$type": "bigint", "value": "42" }`, with namespaced tags for extensions. The tag repeats what the column already says. A user's document that has a `$type` key would be read as a tagged value, so such documents need a wrapper of their own. And each new type needs a branch at every stage: writing, loading, verifying and rendering.
+- **A type tag on every stored value JSON can't represent,** such as `{ "$type": "bigint", "value": "42" }`, with namespaced tags for extensions. The tag repeats what the column, or the codec of an enum, already says. A user's document that has a `$type` key would be read as a tagged value, so such documents need a wrapper of their own. And each new type needs a branch at every stage: writing, loading, verifying and rendering.
 - **An interface for default values beside the codec,** with its own `encode`, `decode`, `render` and `normalize`. A default is a value like any other, so what owns the type's values handles it too.
 - **The parameters inside the type's name,** such as `"vector(1536)"` in the contract. Planning and verification would compare and quote text that looks like SQL. The contract keeps `dataType` and structured `typeParams` apart.
 - **A hook on each codec that writes the type's name with its parameters** (`expandNativeType`). Several codecs represent one database type, so each would state the same fact about it.

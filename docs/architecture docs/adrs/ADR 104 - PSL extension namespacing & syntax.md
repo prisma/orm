@@ -158,7 +158,7 @@ Extension attributes attach **extra meaning** to a field (for example, “this `
 - `EMIT_EXT_VERSION_MISSING`
 - `EMIT_EXT_CANONICALIZATION_FAILURE`
 
-Errors use the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
+None of these codes is built, and a new one would be a dotted code under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ### TS-first parity
 

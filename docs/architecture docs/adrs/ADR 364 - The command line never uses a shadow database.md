@@ -29,7 +29,7 @@ A tool whose migrations are SQL scripts needs a shadow database, because a scrip
 
 A Prisma 8 migration does say it. It names the contract it starts from and the contract it ends at, by storage hash, and both contracts are in the repository at `migrations/snapshots/<hash>/contract.json`. So `migration plan` compares two files, and what a replay would reconstruct is already there. `db init` and `db update` write no migration, so they have no history to replay. `db verify` finds drift by comparing the live database with the contract.
 
-One thing a replay would show, and these files don't: whether the operations do what they promise. **Only the real apply shows that.** The runner starts when the database's contract signature matches the contract the migration starts from. It enforces each operation's prechecks and postchecks, compares the live schema with the end contract, and doesn't advance the signature when they differ ([Migration System](../subsystems/7.%20Migration%20System.md)).
+One thing these files don't show is whether the operations do what they promise. A replay would show it for its own, empty database. **Only the real apply shows it for the target and its data.** The runner starts when the database's contract signature matches the contract the migration starts from. It enforces each operation's prechecks and postchecks, checks the live schema of the application's contract space against the end contract, and doesn't advance the signature when a check fails. That schema check ignores objects the contract doesn't name, and not every target's runner checks the contract spaces of extensions ([Migration System](../subsystems/7.%20Migration%20System.md)).
 
 Before the apply, two commands find other failures, and neither runs an operation:
 

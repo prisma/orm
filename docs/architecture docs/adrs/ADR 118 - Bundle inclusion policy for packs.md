@@ -105,7 +105,7 @@ On bundle ingestion PPg performs:
 ## Local parity
 
 - The same `packs/manifest.json` is produced locally by the CLI when building a bundle
-- `prisma db sign` checks the developer database's version against the same `db.` capabilities, so local and PPg results agree
+- `prisma db sign` checks the developer database's version against the same `db.` capabilities as PPg would check its own
 
 ## Alternatives considered
 

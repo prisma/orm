@@ -142,7 +142,7 @@ Emitter validates three layers:
 - JSON Schema for each decoration and construct kind
 - Reference resolution to existing core nodes
 
-New error codes (in the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)):
+Error codes this record proposed. None of these codes is built, and a new one would be a dotted code under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 - `EMIT_EXT_REF_NOT_FOUND` when a ref does not resolve
 - `EMIT_EXT_DUP_REF` when the same ref appears twice in a decoration array
 - `EMIT_EXT_CONSTRUCT_DUP_NAME` duplicate construct name within a namespace

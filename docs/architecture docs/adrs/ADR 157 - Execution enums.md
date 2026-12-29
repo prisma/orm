@@ -10,7 +10,7 @@ An enum is **a set of allowed values** plus **an explicit mechanism that enforce
 - The storage plane holds a *value set*, the allowed values as they are stored, which columns reference.
 - The enforcement is in the contract, too: a check derived from the members, or a native enum type.
 
-The client reads the allowed values from the contract, as `db.enums` and, for native Postgres enums, `db.nativeEnums`. So no query lane has enum logic of its own.
+The client reads the allowed values from the contract, as `db.enums` and, for native Postgres enums, `db.nativeEnums`. So every query lane takes them from one implementation. The MongoDB ORM also checks a written value against `db.enums`.
 
 ## Why
 

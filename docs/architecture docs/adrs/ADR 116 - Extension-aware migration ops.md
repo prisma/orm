@@ -48,7 +48,7 @@ Every extension op serialized in a migration edge must follow this shape:
   },
   "pre": [
     { "description": "table \"embedding\" exists", "sql": "SELECT to_regclass('public.embedding') IS NOT NULL" },
-    { "description": "column \"vec\" has the type vector(1536)", "sql": "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.embedding') AND attname = 'vec' AND format_type(atttypid, atttypmod) = 'vector(1536)')" },
+    { "description": "column \"vec\" has the type vector(1536)", "sql": "SELECT EXISTS (SELECT 1 FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid JOIN pg_extension e ON e.extnamespace = t.typnamespace WHERE a.attrelid = to_regclass('public.embedding') AND a.attname = 'vec' AND t.typname = 'vector' AND e.extname = 'vector' AND a.atttypmod = 1536)" },
     { "description": "extension \"vector\" is installed", "sql": "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')" }
   ],
   "post": [

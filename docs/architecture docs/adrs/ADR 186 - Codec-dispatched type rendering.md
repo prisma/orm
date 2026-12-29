@@ -62,7 +62,7 @@ Three of the four representations of a type already have one owner:
 | Representation | Owner | Method |
 |---|---|---|
 | Wire format (driver ↔ database) | Codec | `encode` / `decode` |
-| Contract JSON (serialized values) | Data type the codec represents, which the codec converts from and to | `toDataTypeValue` / `fromDataTypeValue` ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)) |
+| Contract JSON (serialized values) | Data type the codec represents | `toContract` / `fromContract`; the codec converts the value to and from the application with `toDataTypeValue` and `fromDataTypeValue` ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)) |
 | DDL string (migration SQL) | Data type the codec represents | its written texts ([ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md)) |
 | **TypeScript type in contract.d.ts** | **Scattered** | See below |
 

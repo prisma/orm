@@ -10,7 +10,7 @@
 
 - Define a compatibility policy for third-party lanes and alternate runtimes
 - Conformance is measured against a small set of normative contracts:
-  - Data contract JSON, Unified Plan model, Plan identity and hashing, Hook API v1
+  - Data contract JSON, Unified Plan model, Plan identity and hashing, the middleware interface
 - Say which combinations are supported through package versions. The plan model, the hook API and the adapter interface are each published in a package, and that package's version tells a contributor what it works with ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md))
 
 ## Requirements for third-party lanes
@@ -82,7 +82,7 @@ To make adoption incremental, we define levels:
 
 ### Runtime levels
 - **L0 Runtime**: executes Plans and verifies coreHash
-- **L1 Runtime**: implements Hook API v1
+- **L1 Runtime**: implements the middleware interface of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)
 - **L2 Runtime**: surfaces telemetry with `planId`, `sqlFingerprint`, and structured diagnostics
 
 We will certify third-party components at L0, L1, or L2.

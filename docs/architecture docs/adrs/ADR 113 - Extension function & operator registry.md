@@ -153,7 +153,9 @@ db.item
 - During build, the DSL validates that the requested symbol exists and arguments type-check
 - On execute, the adapter uses the renderer to produce SQL or raises `E_FN_RENDER_UNSUPPORTED`
 
-## Stable error codes
+## Error codes
+
+This record proposed these codes. None of these codes is built, and a new one would be a dotted code under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_FN_UNKNOWN_SYMBOL**: no such symbol in loaded packs
 - **E_FN_NO_MATCHING_OVERLOAD**: arguments do not match any signature

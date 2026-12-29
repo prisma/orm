@@ -95,7 +95,7 @@ CI must follow a sandboxed emit protocol when a canonical contract blob is requi
 
 ## PPg and hosted services
 
-- PPg accepts canonical JSON only by default, for example for visualization
+- PPg accepts canonical JSON only by default for visualization
 - Optional enterprise mode may allow TS emission inside a PPg-managed sandbox, disabled by default
 
 ## Alternatives considered

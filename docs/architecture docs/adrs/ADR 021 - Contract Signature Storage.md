@@ -119,7 +119,7 @@ The SQL runtime has one verification mode, `onFirstUse`, set by `verifyContractS
 
 ### Cross-environment examples
 - Dev DB on Hdev, app built against Hhead → the runtime warns, and `prisma db verify` fails and says to migrate the database from Hdev to Hhead
-- Prod DB on Hprod, CI previewing Hprod → Hnew with `prisma db migrate --dry-run` → succeeds if a path exists; release gates promotion on this status
+- Prod DB on Hprod, CI previewing Hprod → Hnew with `prisma db migrate --dry-run` → refuses when no path exists or a policy of the database forbids a migration on it; release gates promotion on this status
 
 ## Concurrency and locks
 - Contract signature updates are performed inside the transaction that applies an edge where possible

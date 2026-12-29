@@ -150,7 +150,7 @@ export type Embedding = Vector<1536>
 
 ## Error semantics
 
-Stable error codes, in the envelope of [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
+Error codes this record proposed. None of these codes is built, and a new one would be a dotted code under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_CODEC_NOT_FOUND**: no codec matches contract type for current profile
 - **E_CODEC_DECODE_FAILED**: wire payload does not decode to expected JS type

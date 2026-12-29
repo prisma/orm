@@ -236,7 +236,7 @@ Concretely, in this ADR’s original encode-focused slice:
 ## References
 
 - [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). The async-runtime-related sections of ADR 030 (decode boundary, codec async semantics, runtime invocation pattern) are superseded by this ADR; ADR 030 carries a "Superseded by" pointer for those sections. The codec **registry** model (precedence rules, registry metadata, error mapping codes) in ADR 030 is unchanged and remains in force.
-- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the envelope shape used here, for `RUNTIME.ENCODE_FAILED` and `RUNTIME.DECODE_FAILED`.
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted codes and the `cause` chain of `RUNTIME.ENCODE_FAILED` and `RUNTIME.DECODE_FAILED`.
 - [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md). Defines the build-time methods `toDataTypeValue` and `fromDataTypeValue` (synchronous, as the build-time methods are here).
 - [ADR 131 — Codec typing separation](./ADR%20131%20-%20Codec%20typing%20separation.md). Defines the codec generic shape (`Id`, `TTraits`, `TWire`, `TInput`); the generics are unchanged here, and the query-time method return shape is updated to `Promise<...>`.
 - [V8 fast-async revamp (2018)](https://v8.dev/blog/fast-async). Grounding for the resolved-await microtask-tick claim.

@@ -12,7 +12,7 @@ Every workspace package belongs to exactly one scope, and the scope tells you it
 | `@internal/*` | This repository. ORM implementation packages. | No — `private: true`; code reaches npm only bundled inside published packages | `packages/{0-shared,1-framework,2-*,3-*}/**` |
 | `@repo/*` | This repository. Build/tooling config consumed by other workspace packages (tsconfig, tsdown presets). | No | `packages/0-config/*` |
 
-One thing intentionally falls outside the scopes: the private example/app/test packages, which use bare directory names. (No package of ours is unscoped: the unified `prisma` CLI is the only user-facing binary; see [ADR 242](../architecture%20docs/adrs/ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md#the-prisma-command).)
+One thing intentionally falls outside the scopes: the private example/app/test packages, which use bare directory names. (No package that we publish is unscoped: the unified `prisma` CLI is the only user-facing binary; see [ADR 242](../architecture%20docs/adrs/ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md#the-prisma-command).)
 
 ## The published surface
 
