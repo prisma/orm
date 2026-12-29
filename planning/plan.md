@@ -13,6 +13,8 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:14:11Z" }
 
 **Who it is for:** a new user building with AI, and an existing Prisma 6 user. Prisma 7 never supported MongoDB, so nobody upgrades from 7.
 
+**How far it is,** by stream and project, is on the [status page](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md), which follows GitHub by itself.
+
 The reasons behind each decision are in [decisions.md](decisions.md), and the evidence is in [research/](research/README.md).
 
 ## The bar
@@ -29,7 +31,7 @@ There is no date. Don't give a public one before the breaking changes are done.
 
 ## Must or Later
 
-**Must** means one of three things: doing it after GA would break users, a point of the bar can't be met without it, or we chose it. Work that only adds something is **Later**, and can ship in any 8.x. All 17 projects below are Must.
+**Must** means one of three things: doing it after GA would break users, a point of the bar can't be met without it, or we chose it. Work that only adds something is **Later**, and can ship in any 8.x. All 18 projects below are Must.
 
 Chosen although they only add something: transactions, typed filters with refinable includes, and `contract print`.
 
@@ -109,7 +111,7 @@ This stream decides the date.
 | 1.8 | [Driver and server versions](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Only version 7 of the `mongodb` driver is accepted, and 8 is already `latest`. A server older than our stated minimum is accepted in silence | Refusing a version later stops applications |
 | 1.9 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | `expireAfterSeconds` on a time-series collection is dropped, so documents are kept for ever | Refusing it later is breaking |
 | 1.10 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Two `push` calls on one field store only the last | Wrong data |
-| 1.11 | The indexes a schema implies are the ones it gets, in the [initiative](https://linear.app/prisma-company/initiative/3a7fd42e-8f59-4ec3-81d8-e27d820aced8) | A relation gets no index, so an include reads the whole collection. `@unique` on an optional field allows one document without a value | An index is in the storage hash |
+| 1.11 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | A relation gets no index, so an include reads the whole collection. `@unique` on an optional field allows one document without a value | An index is in the storage hash |
 
 ## Stream 2: Upgrade path from Prisma 6
 
@@ -123,7 +125,7 @@ This stream decides the date.
 
 | # | Project | What a user meets today | Note |
 | --- | --- | --- | --- |
-| 3.1 | Transactions, project P-TML-1221 in the [initiative](https://linear.app/prisma-company/initiative/3a7fd42e-8f59-4ec3-81d8-e27d820aced8) | There is no `db.transaction()`; Prisma 6 had one | Chosen. We build it. The advice on nested writes and on deletes depends on it. Findings it has to handle are in [research/inventory/queries.md](research/inventory/queries.md), section 5 |
+| 3.1 | [Transactions](https://linear.app/prisma-company/project/mongodb-ga-transactions-19cad6d99cc6) | There is no `db.transaction()`; Prisma 6 had one | Chosen. We build it. The advice on nested writes and on deletes depends on it. Findings it has to handle are in [research/inventory/queries.md](research/inventory/queries.md), section 5 |
 | 3.2 | [Typed filters and refinable includes](https://linear.app/prisma-company/project/mongodb-ga-typed-filters-and-refinable-includes-a8847df2d4e7) | "More than 100 views" needs a helper class and an unchecked field name; an include can't filter, sort or limit | Chosen. After 1.4 |
 
 ## Stream 4: Docs and the new user's first hour
