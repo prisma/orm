@@ -60,6 +60,8 @@ export interface DriverFailures {
   readonly execute?: Error;
   readonly commit?: Error;
   readonly rollback?: Error;
+  /** What the driver transaction says about a `BEGIN` it held back. */
+  readonly heldBeginFailed?: boolean;
   readonly commitHeldUntil?: Promise<void>;
   readonly rollbackHeldUntil?: Promise<void>;
   readonly release?: Error;
@@ -67,6 +69,7 @@ export interface DriverFailures {
   readonly savepoint?: Error;
   readonly releaseSavepoint?: Error;
   readonly rollbackToSavepoint?: Error;
+  readonly savepointEndHeldUntil?: Promise<void>;
 }
 
 function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver {
@@ -94,10 +97,22 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       ...queryable,
       commit: vi
         .fn()
-        .mockImplementation(settle(`RELEASE SAVEPOINT ${name}`, failures.releaseSavepoint)),
+        .mockImplementation(
+          settle(
+            `RELEASE SAVEPOINT ${name}`,
+            failures.releaseSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       rollback: vi
         .fn()
-        .mockImplementation(settle(`ROLLBACK TO SAVEPOINT ${name}`, failures.rollbackToSavepoint)),
+        .mockImplementation(
+          settle(
+            `ROLLBACK TO SAVEPOINT ${name}`,
+            failures.rollbackToSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       savepoint: vi.fn().mockImplementation(openSavepoint),
     };
   };
@@ -108,6 +123,7 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       .fn()
       .mockImplementation(settle('rollback', failures.rollback, failures.rollbackHeldUntil)),
     savepoint: vi.fn().mockImplementation(openSavepoint),
+    [Symbol.for('@prisma/transaction-start-failed')]: failures.heldBeginFailed,
   };
   const connection = {
     ...queryable,

@@ -5,7 +5,7 @@ import {
   rowsOnFirstRead,
 } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
+import type { SqlStatementStats, SqlTransactionOptions } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -36,6 +36,17 @@ type Collected = readonly (readonly StorageRow[] | SqlStatementStats)[];
 interface Outcome<Row> {
   readonly rows: readonly Row[];
   readonly count: number;
+}
+
+/** The key by which a driver is asked to send the `BEGIN` together with the first statement. A driver that does not know it sends the `BEGIN` by itself. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
+const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement');
+
+function startingWithFirstStatement(
+  options: SqlTransactionOptions | undefined,
+): SqlTransactionOptions {
+  const asked: SqlTransactionOptions & { [beginWithFirstStatement]?: true } = { ...options };
+  asked[beginWithFirstStatement] = true;
+  return asked;
 }
 
 export function queryGraph<Row>(
@@ -98,7 +109,9 @@ async function runAllNodes<Row>(
   if (statementCount(graph) > 1 && graph.writesAnyTable && runtime.transaction !== undefined) {
     return runtime.transaction(
       (tx) => runNodesInOrder<Row>(graph, ctx, tx, callerRows),
-      runtime.inTransaction?.() === true ? undefined : ctx.implicitTransactionOptions,
+      runtime.inTransaction?.() === true
+        ? undefined
+        : startingWithFirstStatement(ctx.implicitTransactionOptions),
     );
   }
   return runNodesInOrder<Row>(graph, ctx, runtime, callerRows);
@@ -241,5 +254,15 @@ function rowsOf(
 }
 
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
-  return executed instanceof AsyncIterableResult ? executed : rowsResult([]);
+  return executed instanceof AsyncIterableResult
+    ? executed
+    : rowsReadBy(() => rowsWithoutColumns(executed));
+}
+
+/** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */
+async function rowsWithoutColumns(
+  written: Promise<SqlStatementStats>,
+): Promise<readonly StorageRow[]> {
+  const { affectedRows } = await written;
+  return Array.from({ length: affectedRows }, () => ({}));
 }

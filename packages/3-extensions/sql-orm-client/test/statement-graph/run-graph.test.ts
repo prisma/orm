@@ -320,7 +320,10 @@ describe('running a graph', () => {
           rowsOfUsers({ selectedFields: ['id', 'name'] }),
         );
 
-        expect(transactional.open).toHaveBeenCalledExactlyOnceWith(implicitTransactionOptions);
+        expect(transactional.open).toHaveBeenCalledExactlyOnceWith({
+          ...implicitTransactionOptions,
+          [Symbol.for('@prisma/begin-with-first-statement')]: true,
+        });
         expect(transactional.commit).toHaveBeenCalledTimes(1);
         expect(transactional.rollback).not.toHaveBeenCalled();
       },

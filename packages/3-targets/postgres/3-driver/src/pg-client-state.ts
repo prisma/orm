@@ -29,6 +29,25 @@ export function hasLostConnection(client: ClientEventSource): boolean {
   return lostClients.has(client) || hasEndedOrBroken(client);
 }
 
+/**
+ * Calls `listener` once when the connection of a client is lost, and returns a function that stops
+ * the watch. pg-cursor needs it: it waits for the server's last message without regard to the
+ * connection, and drops the error of a connection that is lost after the last row.
+ */
+export function onConnectionLoss(client: ClientBase, listener: (error: Error) => void): () => void {
+  const stop = () => {
+    client.removeListener?.('error', lost);
+    client.removeListener?.('end', lost);
+  };
+  const lost = (error: Error = new Error('Connection terminated')) => {
+    stop();
+    listener(error);
+  };
+  client.on('error', lost);
+  client.on('end', lost);
+  return stop;
+}
+
 /** Records that a driver gave up on a client it does not own, so no driver uses it again. */
 export function markClientAbandoned(client: ClientEventSource): void {
   lostClients.add(client);
@@ -52,14 +71,42 @@ export function destroySocket(client: object): void {
 
 /** Whether a pg `Client` has connected or begun connecting. */
 export function hasStartedConnecting(client: object): boolean {
-  return (
-    ('_connected' in client && client._connected === true) ||
-    ('_connecting' in client && client._connecting === true)
+  return hasConnected(client) || ('_connecting' in client && client._connecting === true);
+}
+
+/** Whether a pg `Client` has connected. */
+export function hasConnected(client: object): boolean {
+  return '_connected' in client && client._connected === true;
+}
+
+/** Whether a pg `Client` was created with `pipeline: true`, which pg has since 8.23. It then refuses every query object but its own. */
+export function pipelinesStatements(client: object): boolean {
+  return 'pipeline' in client && client.pipeline === true;
+}
+
+const functionToString = Function.prototype.toString;
+
+/** Whether functions show their own source. Sentry, for one, replaces `Function.prototype.toString`, so that a wrapper shows the source of the function it wraps. */
+const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\s*\}$/.test(
+  functionToString.call(functionToString),
+);
+
+/** How pg's `query()` begins, also when a bundler has minified it: it refuses a missing query before it does or calls anything else. */
+const START_OF_QUERY_OF_PG =
+  /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
+
+/** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class, or a function that somebody put on this client, on a subclass or in a Proxy. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
+export function hasPatchedQuery(client: ClientBase): boolean {
+  const { query } = client;
+  return !(
+    functionsShowTheirSource &&
+    typeof query === 'function' &&
+    START_OF_QUERY_OF_PG.test(functionToString.call(query))
   );
 }
 
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
-function hasEndedOrBroken(client: object): boolean {
+export function hasEndedOrBroken(client: object): boolean {
   return (
     ('_ending' in client && client._ending === true) ||
     ('_queryable' in client && client._queryable === false)

@@ -9,6 +9,7 @@ export * from '../contract-types-modules';
 export * from '../lowered-params';
 export * from '../migration-modules';
 export * from '../operation-descriptors';
+export * from '../recording-proxy';
 export * from '../startup-parameters';
 export * from '../timeouts';
 

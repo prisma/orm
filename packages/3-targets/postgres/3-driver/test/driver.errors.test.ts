@@ -1,6 +1,7 @@
 import { SqlQueryError } from '@internal/sql-errors';
 import { timeouts } from '@repo/test-utils';
 import type { Client, Pool } from 'pg';
+import Cursor from 'pg-cursor';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
@@ -38,8 +39,6 @@ describe('@internal/driver-postgres', () => {
       on: () => undefined,
       connect: vi.fn(async () => {}),
       end: vi.fn(async () => {}),
-      // The non-Error cursor failure is rethrown without falling through
-      // to buffered, so the mock only needs to model the cursor path.
       query: vi.fn(() => ({
         read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) =>
           cb('cursor failed with string', []),
@@ -63,29 +62,22 @@ describe('@internal/driver-postgres', () => {
     await expect(consume()).rejects.toThrow('cursor failed with string');
   });
 
-  it('falls back to buffered mode when cursor throws non-postgres Error', async () => {
+  it('passes on a cursor failure that is not a postgres error, without sending the statement again', async () => {
     const mockClient = {
       _connection: {},
       _ending: false,
       on: () => undefined,
       connect: vi.fn(async () => {}),
       end: vi.fn(async () => {}),
-      query: vi.fn((statement: unknown) => {
-        // The cursor throws an Error that isn't a pg error, so runQuery
-        // falls through from cursor mode to buffered. Both shapes are hit
-        // on the same client.query mock — Submittables (cursor) vs strings
-        // / query configs (buffered).
-        const isCursor =
-          typeof statement === 'object' && statement !== null && 'submit' in statement;
-        if (!isCursor) {
-          return Promise.resolve({ rows: [{ id: 1, name: 'fallback' }] });
-        }
-        return {
-          read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) =>
-            cb(new Error('cursor unavailable'), []),
-          close: (cb: (err?: unknown) => void) => cb(),
-        };
-      }),
+      query: vi.fn((statement: unknown) =>
+        typeof statement === 'object' && statement !== null && 'submit' in statement
+          ? {
+              read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) =>
+                cb(new Error('Query read timeout'), []),
+              close: (cb: (err?: unknown) => void) => cb(),
+            }
+          : Promise.resolve({ command: 'SELECT', rows: [{ id: 1 }] }),
+      ),
     };
     const driver = createBoundDriverFromBinding(
       { kind: 'pgClient', client: mockClient as unknown as Client, ownedByDriver: true },
@@ -95,14 +87,18 @@ describe('@internal/driver-postgres', () => {
       await driver.close();
     });
 
-    const rows: Array<{ id: number; name: string }> = [];
-    for await (const row of driver.query<{ id: number; name: string }>({
-      sql: 'select id, name from items',
-    })) {
-      rows.push(row);
-    }
+    const consume = async () => {
+      for await (const _row of driver.query({ sql: 'select 1' })) {
+        // consume stream
+      }
+    };
 
-    expect(rows).toEqual([{ id: 1, name: 'fallback' }]);
+    await expect(consume()).rejects.toThrow('Query read timeout');
+    expect(mockClient.query.mock.calls.map(([statement]) => statement)).toEqual([
+      'BEGIN',
+      expect.any(Cursor),
+      'COMMIT',
+    ]);
   });
 
   it('normalizes postgres cursor failures as SqlQueryError', async () => {
@@ -113,7 +109,6 @@ describe('@internal/driver-postgres', () => {
       on: () => undefined,
       connect: vi.fn(async () => {}),
       end: vi.fn(async () => {}),
-      // pg cursor errors are rethrown without falling through to buffered.
       query: vi.fn(() => ({
         read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) => cb(pgCursorError, []),
         close: (cb: (err?: unknown) => void) => cb(),

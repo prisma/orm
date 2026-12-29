@@ -96,6 +96,23 @@ describe('@internal/driver-postgres', () => {
   );
 
   it(
+    'runs a write once on a client that runs a cursor as an ordinary query',
+    async () => {
+      const driver = await createMemPoolDriver({ cursor: { batchSize: 1 } });
+      await executeSql(driver, 'create table items(id serial primary key, name text)');
+
+      const written = await queryRows(
+        driver,
+        "insert into items(name) values ('a') returning id, name",
+      );
+
+      expect(written).toEqual([{ id: 1, name: 'a' }]);
+      expect(await queryRows(driver, 'select id, name from items')).toEqual(written);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
     'uses custom cursor batch size',
     async () => {
       const driver = await createMemPoolDriver({ cursor: { batchSize: 2 } });
