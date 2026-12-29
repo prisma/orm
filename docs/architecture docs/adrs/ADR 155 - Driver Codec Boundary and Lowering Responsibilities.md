@@ -13,7 +13,7 @@ In practice, we’ve been mixing responsibilities between adapters, codecs, and 
 
 - codec implementations start depending on what a particular underlying JS database library returns (`Date`, `string`, `number`, etc.)
 - driver swapping becomes “best effort”
-- features that need deterministic value serialization (for example, `storage.sets` in ADR 156) have no stable representation to build on
+- features that need deterministic value serialization (for example, the member values of an enum in the contract) have no stable representation to build on
 
 This ADR standardizes the boundaries so components remain composable and swappable.
 
@@ -249,7 +249,7 @@ Examples in the current system:
 - `pg/vector@1` uses pgvector’s text format like `"[0.1,1,42]"`.
 - timestamp codecs already lean toward ISO strings for determinism (`Date` is accepted as input today but is not a desirable driver boundary type).
 
-Canonical string encoding is what we need later for deterministic contract literal serialization (for example `storage.sets`), because it is stable across driver libraries.
+Canonical string encoding is what we need later for deterministic contract literal serialization (for example the members of an enum), because it is stable across driver libraries.
 
 ### “Does this mean all types are sent as strings?”
 
@@ -428,7 +428,7 @@ Many MySQL libraries return DECIMAL columns as strings (to avoid precision loss)
 - Codec implementations stop depending on driver-library-specific boundary types.
 - Swapping drivers becomes realistic: conforming drivers work with the same codec registry.
 - Lowering remains the single owner of SQL text details (including casts), preserving parameterization and plan identity stability.
-- The canonical boundary representation becomes a stable foundation for deterministic literal serialization in future features (for example `storage.sets`).
+- The canonical boundary representation becomes a stable foundation for deterministic literal serialization in future features (for example the members of an enum).
 
 ### Costs
 

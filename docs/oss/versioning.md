@@ -16,7 +16,7 @@ Users read the Prisma [versioning and support policy](https://www.prisma.io/docs
 
 From Prisma 8 on, these rules apply to every major version:
 
-- **Fixes go into the newest release.** To get a fix, upgrade to it. For what is Generally Available, an upgrade within a major needs no changes, apart from the four exceptions listed under [What stays compatible](#what-stays-compatible).
+- **Fixes go into the newest release.** To get a fix, upgrade to it. For what is Generally Available, an upgrade within a major needs no changes, apart from the five exceptions listed under [What stays compatible](#what-stays-compatible).
 - **When a new major is published, the previous one receives critical fixes and security fixes for 12 more months.** Prisma 7 is the one exception, with 18 months.
 - **We aim for one new major a year.** That is an aim, not a promise.
 
@@ -72,7 +72,7 @@ The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a cla
 
 ## What stays compatible
 
-**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are four exceptions, listed below and defined in the policy.
+**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are five exceptions, listed below and defined in the policy.
 
 Some terms first. Your **contract** is the description of your data model. You write it in PSL, Prisma's contract language, or in TypeScript, and Prisma generates `contract.json` and a file of TypeScript types from it. The **reference documentation** is the precise description of each API, command, file format and error code.
 
@@ -81,7 +81,7 @@ Within a major version, the promise covers:
 | What | The promise |
 | --- | --- |
 | The TypeScript API: types and import paths | Code that compiles against one release compiles against every later one. |
-| Behaviour and error codes | Behaviour that the reference documentation describes does not change. |
+| Behaviour, error codes and the structure of errors | Behaviour that the reference documentation describes does not change. The structure of errors stays the same: a release may add to their codes, their fields, the payload the [error reference](../reference/error-reference.md) lists for a code, and the JSON envelope that `--json` prints, but it never removes or renames one, or changes a field's type. The exit codes of commands stay the same too. |
 | The contract you write | A contract that one release accepts, every later release accepts. |
 | Commands, the config file, and command output meant for programs, such as `--json` | What works on one release works on every later one. |
 | `contract.json` and the generated types | Every later release reads them. You do not have to generate them again. |
@@ -90,7 +90,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change four kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
+A later release may still change five kinds of thing: a bug, an error or warning (its message, the next steps it suggests and how Prisma handles the failure, even when documented, but not the structure of errors), detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, and support for a version of something Prisma runs on whose maker no longer supports it. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
 
 ## What an application writes
 
@@ -215,4 +215,4 @@ Version your own package as you see fit. We recommend taking the major and minor
 
 ## Reporting a regression
 
-If an upgrade within Prisma 8 breaks something that is GA, and it is not one of the four exceptions above, that is a bug. [Open an issue](https://github.com/prisma/orm/issues/new/choose) with the two versions and the smallest example that shows it. The fix is published in the newest release.
+If an upgrade within Prisma 8 breaks something that is GA, and it is not one of the five exceptions above, that is a bug. [Open an issue](https://github.com/prisma/orm/issues/new/choose) with the two versions and the smallest example that shows it. The fix is published in the newest release.
