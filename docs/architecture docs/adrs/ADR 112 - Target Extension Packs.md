@@ -123,7 +123,7 @@ export interface CodecsSPI {
 
 - Tools operate on `contract.json` only, not packs
 - Hosted services do not load user packs to check queries or verify schemas
-- If migration node tasks depend on pack code, that code would travel in a separate migration bundle, which is not built ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
+- If migration node tasks depend on pack code, that code would travel in a separate migration bundle, which is not built yet ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
 
 ## Error handling
 

@@ -53,7 +53,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted se
 
 ## Migration bundle for hosted services
 
-Not built: no command produces a bundle, and no hosted service reads one. The core CLI has no preflight either ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). This section and "PPg runner behavior" say what a bundle would have to be.
+**Not built yet:** no command produces a bundle, and no hosted service reads one. The service that would is a preflight service, to which the CLI only delivers the migration ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). This section and "PPg runner behavior" say what a bundle would have to be.
 
 ### Contents
 

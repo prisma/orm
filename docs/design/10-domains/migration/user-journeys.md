@@ -178,7 +178,7 @@ Two distinct verification verbs, two distinct questions:
 | `db verify` | Live DB satisfies its contract | Yes (read-only) |
 | `migration check [<m>]` | Migration artifact / graph integrity | No |
 
-The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. There is no core sandbox-execution verb: the CLI never provisions a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). Rehearsal against a fork of a real database, a preflight, is not built; if it is, a database extension provides it. See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
+The two are deliberately separately named — sharing `verify` across both would make "which verification?" the question at every call site. The CLI runs no migration in a sandbox, and never provisions a shadow database, so a migration's behaviour is enforced during the real apply (pre/post invariants, destination-hash check). Evaluating a migration before the deploy, a preflight, is the work of a service that the CLI hands the migration to ([ADR 364](../../../architecture%20docs/adrs/ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). **Not built yet.** See the [glossary entry for `migration check`](../../../glossary.md#migration-check) for the per-PN-code breakdown of what graph-integrity covers.
 
 **Exercised by:** `migration-check.e2e.test.ts`.
 

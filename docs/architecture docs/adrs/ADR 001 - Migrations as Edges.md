@@ -41,7 +41,7 @@ Squash and baseline are first-class:
 - new environments use a squashed edge to reach the latest contract in one step
 - production environments continue along existing paths because their `fromHash` will never match a squashed edge starting at empty
 
-CI checks migrations offline with `migration check`. There is no preflight and no shadow database: each migration records the contracts it starts and ends at, so nothing needs to be replayed ([CI Integration](../subsystems/8.%20CI%20Integration.md#no-shadow-database)).
+CI checks migrations offline with `migration check`. There is no shadow database: each migration records the contracts it starts and ends at, so nothing needs to be replayed ([CI Integration](../subsystems/8.%20CI%20Integration.md#no-shadow-database)). A service that evaluates a migration before the deploy, a preflight, is planned and not built yet ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)).
 
 ## Details
 
