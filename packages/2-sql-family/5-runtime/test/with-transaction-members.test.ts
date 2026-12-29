@@ -78,4 +78,18 @@ describe('withTransactionMembers', () => {
 
     expect(stats).toEqual({ affectedRows: 42 });
   });
+
+  it('refuses a member named invalidated, which would hide whether the transaction has ended', async () => {
+    const { runtime } = createSetup();
+
+    await expect(
+      withTransaction(runtime, async (context) =>
+        withTransactionMembers(context, { invalidated: false }),
+      ),
+    ).rejects.toThrow(
+      new TypeError(
+        'A transaction context cannot get a member named "invalidated", because `tx.invalidated` says whether the transaction has ended. Give the member another name.',
+      ),
+    );
+  });
 });

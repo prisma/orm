@@ -1890,6 +1890,11 @@ export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,
   members: TMembers,
 ): TransactionContext & TMembers {
+  if (Object.hasOwn(members, 'invalidated')) {
+    throw new TypeError(
+      'A transaction context cannot get a member named "invalidated", because `tx.invalidated` says whether the transaction has ended. Give the member another name.',
+    );
+  }
   const tx = Object.assign(
     castAs<TransactionContext>(Object.create(Object.getPrototypeOf(txCtx))),
     members,
