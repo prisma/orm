@@ -425,6 +425,14 @@ composite: field that starts with a digit
   valid
 composite: field that starts with a digit, renamed
   valid
+composite: field that starts with a digit, with @map
+  valid
+composite: that field renamed to its stored name
+  valid
+names: a generator named NaN, after a tab
+  valid
+enum: a default of a member named true
+  valid
 composite: field named NaN
   valid
 spaces: a no-break space between the words

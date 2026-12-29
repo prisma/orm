@@ -12,9 +12,13 @@ import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
 import { prisma6Diagnostic } from './diagnostics';
-import { interpretPrisma6Documents, type Prisma6Document } from './interpreter';
+import {
+  INTERPRETATION_FAILED,
+  interpretPrisma6Documents,
+  type Prisma6Document,
+} from './interpreter';
 import type { Prisma6TargetBinding } from './target-binding';
-import { type ReadableSchema, readableSchema } from './unreadable-names';
+import { readableSchema } from './unreadable-names';
 
 export interface Prisma6ContractOptions {
   readonly binding: Prisma6TargetBinding;
@@ -118,7 +122,7 @@ export function prisma6Contract(
         }
         const documents: Prisma6Document[] = [];
         const seedDiagnostics: ContractSourceDiagnostic[] = [];
-        const readable = new Map<string, ReadableSchema>();
+        const unreadableNames: ContractSourceDiagnostic[] = [];
         for (const file of files) {
           let schema: string;
           try {
@@ -132,16 +136,19 @@ export function prisma6Contract(
             });
           }
           const read = readableSchema(schema);
-          readable.set(file.sourceId, read);
           const { document, sources, diagnostics } = parse(read.text, file.sourceId, parserOptions);
           const sourceFile = sources.sourceFileFor(document.syntax);
           for (const { code, message, start, end } of read.unreadable) {
             const range = { start: sourceFile.positionAt(start), end: sourceFile.positionAt(end) };
             const span = sourceFile.rangeToPslSpan(range);
-            seedDiagnostics.push({ code, message, sourceId: file.sourceId, span });
+            unreadableNames.push({ code, message, sourceId: file.sourceId, span });
           }
           seedDiagnostics.push(...mapParseDiagnostics(diagnostics, sourceFile, file.sourceId));
           documents.push({ document, sources, sourceFile, sourceId: file.sourceId });
+        }
+
+        if (unreadableNames.length > 0) {
+          return notOk({ summary: INTERPRETATION_FAILED, diagnostics: unreadableNames });
         }
 
         let contract: Contract;
@@ -156,16 +163,7 @@ export function prisma6Contract(
             dataTypes: context.dataTypes,
             defaultNamespaceId: context.defaultNamespaceId,
           });
-          if (!interpreted.ok) {
-            const { summary, diagnostics } = interpreted.failure;
-            return notOk({
-              summary,
-              diagnostics: diagnostics.map(
-                (diagnostic) =>
-                  readable.get(diagnostic.sourceId)?.restore(diagnostic) ?? diagnostic,
-              ),
-            });
-          }
+          if (!interpreted.ok) return interpreted;
           contract = applySpecifierDefaultControlPolicy(
             interpreted.value,
             options.defaultControlPolicy,
@@ -177,7 +175,7 @@ export function prisma6Contract(
         } catch (error) {
           if (!isStructuredError(error)) throw error;
           return notOk({
-            summary: 'Prisma 6 MongoDB schema interpretation failed',
+            summary: INTERPRETATION_FAILED,
             diagnostics: [
               prisma6Diagnostic(
                 'PSL.PRISMA6_MONGO_CONTRACT_INVALID',

@@ -1,5 +1,3 @@
-import type { ContractSourceDiagnostic } from '@internal/config/config-types';
-
 type BlockKeyword = 'model' | 'type' | 'enum';
 
 interface UnreadableName {
@@ -10,28 +8,28 @@ interface UnreadableName {
 }
 
 export interface ReadableSchema {
-  /** The schema with each unreadable name replaced by one of the same length that the parser reads, so that every position stays the same. */
+  /** The schema as the parser can read it, with every position unchanged: the spaces Prisma 6 accepts are ordinary ones, and `generator` blocks, which the reader ignores, are empty. */
   readonly text: string;
+  /** The names in it that the parser does not read. Nothing else can be said about a schema that has one. */
   readonly unreadable: readonly UnreadableName[];
-  /** Puts the names of the schema back into a diagnostic. */
-  readonly restore: (diagnostic: ContractSourceDiagnostic) => ContractSourceDiagnostic;
 }
 
+/** The field names Prisma 6 and Prisma 8 both accept. In a composite type, Prisma 6 also accepts one that starts with a digit. */
+export const SHARED_FIELD_NAME = /^\p{L}[\p{L}0-9_-]*$/u;
+
 const COMMENT_OR_STRING = /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\[^\r\n]|[^"\\\r\n])*"?/g;
-const NAME_PART = '[\\p{L}0-9_-]';
+const BLOCK =
+  /(?<=^|[\r\n])([ \t]*(model|type|enum|generator)[ \t]+)([\p{L}0-9_-]+)(\s*\{)([^}]*)\}/gu;
+const MEMBER = /^([ \t]*)([\p{L}0-9_-]+)/u;
+const MAPPED_NAME = /(?<!@)@map\(\s*(?:name:\s*)?"([^"\\]*)"/;
 const NUMBER_WORDS: readonly string[] = ['NaN', 'Infinity'];
 const RESERVED_BLOCK_NAMES: readonly string[] = [...NUMBER_WORDS, 'mixin', 'unbound'];
 const ACCEPTED_BY_PRISMA6 = 'Prisma 6 accepts this name, and Prisma 8 does not.';
-const CLIENT_NAME =
-  'The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it.';
+const NEW_NAME_KEEPS_DOCUMENTS =
+  'The Prisma 6 client then uses the new name too, so change the Prisma 6 code that uses it. Stored documents stay as they are.';
 
 function blank(text: string): string {
   return text.replace(/[^\r\n]/g, ' ');
-}
-
-/** A letter the parser reads at the start of a name, for the character that it does not read there. */
-function standInFor(name: string): string {
-  return `${String.fromCharCode(0xa000 + name.charCodeAt(0))}${name.slice(1)}`;
 }
 
 function blockMessage(keyword: BlockKeyword, name: string): string {
@@ -39,47 +37,48 @@ function blockMessage(keyword: BlockKeyword, name: string): string {
     keyword === 'model'
       ? `Rename the model, and keep its collection with @@map("${name}") if it has no @@map.`
       : `Rename the ${keyword}.`;
-  return `${keyword.charAt(0).toUpperCase()}${keyword.slice(1)} "${name}": ${ACCEPTED_BY_PRISMA6} ${edit} ${CLIENT_NAME} Stored documents stay as they are.`;
+  return `${keyword.charAt(0).toUpperCase()}${keyword.slice(1)} "${name}": ${ACCEPTED_BY_PRISMA6} ${edit} ${NEW_NAME_KEEPS_DOCUMENTS}`;
 }
 
-function memberMessage(keyword: BlockKeyword, owner: string, name: string): string {
+function memberMessage(
+  keyword: BlockKeyword,
+  owner: string,
+  name: string,
+  mappedName: string | undefined,
+): string {
   if (keyword === 'type') {
-    return `Field "${owner}.${name}": ${ACCEPTED_BY_PRISMA6} Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change.`;
+    const label = `Field "${owner}.${name}": ${ACCEPTED_BY_PRISMA6}`;
+    if (
+      mappedName !== undefined &&
+      SHARED_FIELD_NAME.test(mappedName) &&
+      !NUMBER_WORDS.includes(mappedName)
+    ) {
+      return `${label} Rename the field to "${mappedName}", the name it is stored under, and remove @map, which Prisma 8 does not support on a field of a composite type. ${NEW_NAME_KEEPS_DOCUMENTS}`;
+    }
+    return `${label} Rename the field, and rename the key in every stored document too, because Prisma 8 supports no @map on a field of a composite type. Neither step is safe alone: where a document and the running Prisma 6 client use different keys, the client does not find the value, and a value it writes back loses the old key. So stop the Prisma 6 app while you rename the keys and deploy the change.`;
   }
-  const subject = keyword === 'enum' ? 'Enum member' : 'Field';
-  const kind = keyword === 'enum' ? 'member' : 'field';
-  return `${subject} "${owner}.${name}": ${ACCEPTED_BY_PRISMA6} Rename the ${kind}, and keep its stored ${keyword === 'enum' ? 'value' : 'name'} with @map("${name}") if it has no @map. ${CLIENT_NAME} Stored documents stay as they are.`;
+  const [subject, kind, stored] =
+    keyword === 'enum' ? ['Enum member', 'member', 'value'] : ['Field', 'field', 'name'];
+  return `${subject} "${owner}.${name}": ${ACCEPTED_BY_PRISMA6} Rename the ${kind}, and keep its stored ${stored} with @map("${name}") if it has no @map. ${NEW_NAME_KEEPS_DOCUMENTS}`;
 }
 
-const MEMBER_CODES: Readonly<Record<BlockKeyword, string>> = {
-  model: 'PSL_INVALID_MODEL_MEMBER',
-  type: 'PSL_INVALID_MODEL_MEMBER',
-  enum: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER',
-};
-
-/** The first name on each line of a block's body that is not inside brackets. */
-function memberNames(body: string): readonly { readonly name: string; readonly offset: number }[] {
-  const members: { name: string; offset: number }[] = [];
+/** The lines of a block's body that start a member, and not those inside the brackets of an attribute. */
+function memberLines(body: string): readonly { readonly line: string; readonly offset: number }[] {
+  const lines: { line: string; offset: number }[] = [];
   let depth = 0;
   let offset = 0;
   for (const line of body.split('\n')) {
-    const match = depth === 0 ? new RegExp(`^[ \\t]*(${NAME_PART}+)`, 'u').exec(line) : null;
-    const name = match?.[1];
-    if (match !== null && name !== undefined) {
-      members.push({ name, offset: offset + match[0].length - name.length });
-    }
+    if (depth === 0) lines.push({ line, offset });
     for (const character of line) {
       if ('([{'.includes(character)) depth++;
       if (')]}'.includes(character)) depth--;
     }
     offset += line.length + 1;
   }
-  return members;
+  return lines;
 }
 
-/**
- * Prisma 6 also separates words with spaces that the parser does not know, such as a no-break space, and accepts names that the parser reads as a number or a keyword. This reads the first as spaces and reports the second, each with an edit Prisma 6.19.3 accepts.
- */
+/** Reads what Prisma 6.19.3 accepts and the parser does not where that is possible, and reports each name where it is not, with an edit that Prisma 6.19.3 accepts. */
 export function readableSchema(source: string): ReadableSchema {
   const masked = source.replace(COMMENT_OR_STRING, blank);
   const code = masked.replace(/\p{Zs}/gu, ' ');
@@ -87,20 +86,24 @@ export function readableSchema(source: string): ReadableSchema {
   for (const { index, 0: space } of masked.matchAll(/\p{Zs}/gu)) {
     if (space !== ' ') characters[index] = ' ';
   }
+  const blankOut = (start: number, end: number): void => {
+    for (let index = start; index < end; index++) {
+      if (!/[\r\n]/.test(characters[index] ?? '')) characters[index] = ' ';
+    }
+  };
 
   const unreadable: UnreadableName[] = [];
-  const replaced = new Set<string>();
-  const blocks = new RegExp(
-    `(?<![^\\r\\n])([ \\t]*(model|type|enum) +)(${NAME_PART}+)(\\s*\\{)([^}]*)`,
-    'gu',
-  );
-  for (const block of code.matchAll(blocks)) {
-    const [, lead = '', keywordText, name = '', open = '', body = ''] = block;
-    const keyword: BlockKeyword =
-      keywordText === 'model' ? 'model' : keywordText === 'type' ? 'type' : 'enum';
+  for (const block of code.matchAll(BLOCK)) {
+    const [text, lead = '', keyword = '', name = '', open = '', body = ''] = block;
     const start = block.index + lead.length;
+    const bodyStart = start + name.length + open.length;
+    if (keyword !== 'model' && keyword !== 'type' && keyword !== 'enum') {
+      const isNameRead = !RESERVED_BLOCK_NAMES.includes(name);
+      if (isNameRead) blankOut(bodyStart, bodyStart + body.length);
+      else blankOut(block.index, block.index + text.length);
+      continue;
+    }
     if (RESERVED_BLOCK_NAMES.includes(name)) {
-      replaced.add(name);
       unreadable.push({
         code: 'PSL_INVALID_DECLARATION',
         message: blockMessage(keyword, name),
@@ -108,31 +111,20 @@ export function readableSchema(source: string): ReadableSchema {
         end: start + name.length,
       });
     }
-    const bodyStart = start + name.length + open.length;
-    for (const member of memberNames(body)) {
-      const isDigitFirst = keyword === 'type' && /^[0-9]/.test(member.name);
-      if (!isDigitFirst && !NUMBER_WORDS.includes(member.name)) continue;
-      const memberStart = bodyStart + member.offset;
-      if (isDigitFirst) characters[memberStart] = standInFor(member.name).charAt(0);
-      else replaced.add(member.name);
+    for (const { line, offset } of memberLines(body)) {
+      const [, indent = '', member = ''] = MEMBER.exec(line) ?? [];
+      const isDigitFirst = keyword === 'type' && /^[0-9]/.test(member);
+      if (!isDigitFirst && !NUMBER_WORDS.includes(member)) continue;
+      const lineStart = bodyStart + offset;
+      const written = source.slice(lineStart, lineStart + line.length);
       unreadable.push({
-        code: MEMBER_CODES[keyword],
-        message: memberMessage(keyword, name, member.name),
-        start: memberStart,
-        end: memberStart + member.name.length,
+        code:
+          keyword === 'enum' ? 'PSL_INVALID_EXTENSION_BLOCK_MEMBER' : 'PSL_INVALID_MODEL_MEMBER',
+        message: memberMessage(keyword, name, member, MAPPED_NAME.exec(written)?.[1]),
+        start: lineStart + indent.length,
+        end: lineStart + indent.length + member.length,
       });
     }
   }
-  for (const name of replaced) {
-    const uses = new RegExp(`(?<!${NAME_PART})${name}(?!${NAME_PART})`, 'gu');
-    for (const use of code.matchAll(uses)) characters[use.index] = standInFor(name).charAt(0);
-  }
-
-  const restoreText = (text: string) =>
-    [...replaced].reduce((restored, name) => restored.replaceAll(standInFor(name), name), text);
-  return {
-    text: characters.join(''),
-    unreadable,
-    restore: (diagnostic) => ({ ...diagnostic, message: restoreText(diagnostic.message) }),
-  };
+  return { text: characters.join(''), unreadable };
 }

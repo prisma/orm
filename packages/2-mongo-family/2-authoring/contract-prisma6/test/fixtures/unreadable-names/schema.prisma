@@ -18,6 +18,7 @@ model mixin {
 
   // a comment may say NaN
   @@index([NaN])
+  @@index([shape.1v])
   @@index(
     [
       ownerId,
@@ -26,12 +27,14 @@ model mixin {
   )
 }
 
-enum Infinity {
+enum	Infinity {
   Infinity @map("inf")
   Small
 }
 
 type Shape {
-  1v  String
-  NaN Int?
+  1v   String  @default("x")
+  2nd  String  @map("second")
+  3rd  String  @map(name: "_third")
+  NaN  Int?
 }

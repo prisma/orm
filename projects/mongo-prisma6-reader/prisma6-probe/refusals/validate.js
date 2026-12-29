@@ -263,6 +263,12 @@ const cases = {
   'names: a field named true in an index': withField('true Boolean', '@@index([true])'),
   'composite: field that starts with a digit': composite('1v String'),
   'composite: field that starts with a digit, renamed': composite('v1 String'),
+  'composite: field that starts with a digit, with @map': composite('2nd String @map("second")'),
+  'composite: that field renamed to its stored name': composite('second String'),
+  'names: a generator named NaN, after a tab': {
+    raw: `generator\tNaN {\n  provider = "prisma-client-js"\n  Infinity = "x"\n}\n${DATASOURCE}${withField('v String')}\n`,
+  },
+  'enum: a default of a member named true': `${withField('v E @default(true)')}\nenum E {\n  true @map("yes")\n  no\n}`,
   'composite: field named NaN': composite('NaN String'),
   'spaces: a no-break space between the words': withField('v\u00a0String\u00a0@unique'),
   'spaces: an ideographic space': withField('v\u3000String'),

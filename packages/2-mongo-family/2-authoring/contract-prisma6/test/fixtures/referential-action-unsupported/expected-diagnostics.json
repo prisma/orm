@@ -39,12 +39,12 @@
     "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 41,
-    "message": "Relation field \"Category.parent\": @relation argument \"onDelete\" is not supported; Prisma 8 enforces no referential actions on MongoDB. The Prisma 6 client emulates referential actions, so removing \"onDelete: NoAction\" also changes the Prisma 6 app: its client then applies SetNull, its default for an optional relation, so deleting a Category sets the key to null in its Category documents. Handle related documents in application code, then remove \"onDelete\". But Prisma 6 needs NoAction on a self-relation, and on one relation of any other cycle. There, keep it and mark relation field \"Category.parent\" with @ignore instead: the contract then has no such relation, and the Prisma 6 client loses it on both sides."
+    "message": "Relation field \"Category.parent\": @relation argument \"onDelete\" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead."
   },
   {
     "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 41,
-    "message": "Relation field \"Category.parent\": @relation argument \"onUpdate\" is not supported; Prisma 8 enforces no referential actions on MongoDB. The Prisma 6 client emulates referential actions, so removing \"onUpdate: NoAction\" also changes the Prisma 6 app: its client then applies Cascade, its default, so changing the field a Category refers to in a Category updates the key in its Category documents. Handle related documents in application code, then remove \"onUpdate\". But Prisma 6 needs NoAction on a self-relation, and on one relation of any other cycle. There, keep it and mark relation field \"Category.parent\" with @ignore instead: the contract then has no such relation, and the Prisma 6 client loses it on both sides."
+    "message": "Relation field \"Category.parent\": @relation argument \"onUpdate\" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead."
   }
 ]

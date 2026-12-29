@@ -75,6 +75,7 @@ import { identifierList, stringArgument } from './attribute-arguments';
 import { blockNameClashes } from './block-names';
 import { prisma6Diagnostic } from './diagnostics';
 import {
+  fieldNameOf,
   type IndexAttribute,
   type IndexDirection,
   parseFieldUnique,
@@ -97,6 +98,7 @@ import {
   UNNAMED_RELATION,
 } from './relation-sides';
 import type { Prisma6TargetBinding } from './target-binding';
+import { SHARED_FIELD_NAME } from './unreadable-names';
 
 export interface Prisma6Document {
   readonly document: DocumentAst;
@@ -116,7 +118,7 @@ export interface InterpretPrisma6DocumentsInput {
   readonly defaultNamespaceId: string;
 }
 
-const SUMMARY = 'Prisma 6 MongoDB schema interpretation failed';
+export const INTERPRETATION_FAILED = 'Prisma 6 MongoDB schema interpretation failed';
 
 interface Located<T> {
   readonly symbol: T;
@@ -357,7 +359,7 @@ export function interpretPrisma6Documents(
       : checkDatasource(datasources, input.documents[0]?.sourceId ?? 'schema.prisma', binding);
   if (providerMismatch !== undefined) {
     return notOk({
-      summary: SUMMARY,
+      summary: INTERPRETATION_FAILED,
       diagnostics: inSourceOrder([...input.seedDiagnostics, providerMismatch], input.documents),
     });
   }
@@ -506,7 +508,10 @@ export function interpretPrisma6Documents(
     }
   }
   if (!built.ok || diagnostics.length > 0) {
-    return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
+    return notOk({
+      summary: INTERPRETATION_FAILED,
+      diagnostics: inSourceOrder(diagnostics, input.documents),
+    });
   }
   return ok(built.value.contract);
 }
@@ -1051,9 +1056,6 @@ function readCompositeFields(
   return fields;
 }
 
-/** The field names Prisma 6 and Prisma 8 both accept. Prisma 6 also accepts one that starts with a digit. */
-const SHARED_FIELD_NAME = /^\p{L}[\p{L}0-9_-]*$/u;
-
 function compositeMapEdit(field: FieldSymbol, storedName: string): string {
   const fieldName = field.name;
   const missingKey = field.optional
@@ -1114,7 +1116,7 @@ function mappedEnumDefault(
   ctx: TypeContext,
 ): string | undefined {
   const expression = defaultExpression(attribute);
-  const name = expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
+  const name = expression === undefined ? undefined : fieldNameOf(expression);
   const member = ctx.enums
     .get(field.typeName)
     ?.enumMembers.find((candidate) => candidate.name === name);
@@ -1523,11 +1525,6 @@ interface RelationSides {
   readonly optional: boolean;
 }
 
-/** Prisma 6 refuses a self-relation, and any other cycle of relations, without `NoAction`. */
-function noActionNeeded(label: string): string {
-  return ` But Prisma 6 needs NoAction on a self-relation, and on one relation of any other cycle. There, keep it and mark ${label.charAt(0).toLowerCase()}${label.slice(1)} with @ignore instead: the contract then has no such relation, and the Prisma 6 client loses it on both sides.`;
-}
-
 /**
  * What removing `onDelete` or `onUpdate` does to the Prisma 6 app. The Prisma 6 client emulates referential actions on MongoDB with these defaults: `onDelete` is `Restrict` on a required relation (a delete fails with P2014) and `SetNull` on an optional one, and `onUpdate` is `Cascade`.
  */
@@ -1609,7 +1606,9 @@ function readRelationArguments(
             'PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED',
             key === 'map'
               ? `${label}: @relation argument "map" is not supported; it names a foreign key constraint, and MongoDB has none. Remove "map"; the Prisma 6 app has no foreign key on MongoDB either, so nothing changes there.`
-              : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${arg.value === 'NoAction' ? noActionNeeded(label) : ''}`,
+              : arg.value === 'NoAction' && sides.model === sides.target
+                ? `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead.`
+                : `${label}: @relation argument "${key}" is not supported; Prisma 8 enforces no referential actions on MongoDB. ${referentialActionRemoval(key, arg.value, sides)} Handle related documents in application code, then remove "${key}".${arg.value === 'NoAction' ? ' If Prisma 6 then reports a cycle of relations, put it back, and mark the relation field @ignore instead, which removes the relation from the contract and, on both sides, from the Prisma 6 client.' : ''}`,
             sourceId,
             arg.span,
           ),
