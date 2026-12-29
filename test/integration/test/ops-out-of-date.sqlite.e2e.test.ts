@@ -1,7 +1,7 @@
 /**
  * A migration whose `migration.ts` was edited and not run again (SQLite). `ops.json` still holds the
- * earlier operations, so `db migrate`, its dry run and the control API refuse it before any migration
- * runs, and `migration check` reports it.
+ * earlier operations, so `db migrate`, its dry run and the control API refuse it before any
+ * project migration runs, and `migration check` reports it.
  */
 
 import { execFileSync } from 'node:child_process';
