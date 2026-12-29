@@ -1,5 +1,6 @@
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
+import { recordOf } from '../src/codecs/decoding';
 import {
   type Query,
   type QueryRowsOptions,
@@ -144,6 +145,16 @@ describe('a driver that answers with every row at once', () => {
 
     expect(setup.trace).toEqual(['onRow 1', 'decode 1', 'ended failed 1 driver']);
   });
+});
+
+it('the record that an onRow hook gets for a list has a column named __proto__, too', () => {
+  const record = recordOf(['id', '__proto__'], [1, 'x']);
+
+  expect(Object.entries(record)).toEqual([
+    ['id', 1],
+    ['__proto__', 'x'],
+  ]);
+  expect(Object.getPrototypeOf(record)).toBe(Object.prototype);
 });
 
 describe('a row that is a list but did not come from queryAll()', () => {
