@@ -10,7 +10,7 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-Every change of a database leads from one contract to another. This page says what everybody has to know who works on migrations. The pages below have the details.
+Every change of a database leads from one contract to another. These rules hold for all work on migrations.
 
 ## The model
 
@@ -75,7 +75,7 @@ Git is the model for this, and we use its words where they fit: a contract is li
 
 - [Changing a database](migrations/changing-a-database.md): The two ways to change a database: running its migrations, or bringing it to a contract directly with `db update`. Also the policies in which a database records which way it allows and whether it may lose data, and what a dry run shows and does not promise. For example: `db update` refuses a database that allows only migrations. Which contract an environment should have belongs to "Refs", and how one migration is applied to "Migrations".
 - [Drawing the migration graph](migrations/drawing-the-graph.md): How the graph of migrations is shown: lines, branches, labels. For example: `migration list`, `migration graph` and `migration status` draw the same tree. What the graph is belongs to "Migrations".
-- [Refs](migrations/refs.md): What a ref is: a file that names the contract an environment should have, the data changes it must have had and its policies. Also how a command names a contract, which commands move a ref, and who edits what it declares. For example: `db migrate` moves the `db` ref only if its connection comes from the config and not in CI. What the policies mean belongs to "Changing a database", and where a migration may start to ADR 218.
+- [Refs](migrations/refs.md): What a ref is: a file that names the contract, the data invariants and the policies that an environment should have, or as `db`, the contract that the development database was last brought to. Also how a command names a contract, which commands move a ref, and who edits what it declares. For example: `db migrate` moves the `db` ref only if its connection comes from the config and not in CI. What the policies mean belongs to "Changing a database", and where a migration may start to ADR 218.
 
 **ADR**
 

@@ -132,7 +132,7 @@ The signature, the record each database keeps of the contract each space is at, 
 
 Both copies exist for different readers. A command connected to a database must know the database's rules without a checkout of the repository, just as the signature records the contract hash so the database can describe itself ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md)). A plan made offline against a ref must know the rules of the database that ref describes. The ref says what the database should have[^POS-24573], and the database's config what it has, as a ref and the signature do for contracts.
 
-[^POS-24573]: **POS-24573.** A ref must say which contract, data changes and policies the database of an environment should have, and never be taken as a record of what the database is. *Applies to:* Every ref of the application except `db`. With `--advance-ref <name>`, a user can set a ref to the contract that a database has reached.
+[^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. A command that moves a ref, such as `db migrate --advance-ref production`, writes the contract that the database has reached into its `hash`, and leaves its invariants and policies, which go on saying what the database should have.
 
 **Nothing is written to the migration ledger.**[^POS-16083] The ledger records applied migrations ([ADR 228](ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)), and a policy change is not one. The ref file's history in version control records what was declared and when.
 
