@@ -49,6 +49,17 @@
       "label": "x"
     }
   ],
+  "BytesId": [
+    {
+      "_id": {
+        "$binary": {
+          "base64": "YWI=",
+          "subType": "00"
+        }
+      },
+      "label": "x"
+    }
+  ],
   "FloatId": [
     {
       "_id": {

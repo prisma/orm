@@ -36,6 +36,10 @@ model NowKey {
   id DateTime @id @default(now()) @map("_id")
 }
 
+model BytesKey {
+  id Bytes @id @map("_id")
+}
+
 model FloatKey {
   id Float @id @map("_id")
 }
