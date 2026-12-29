@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Pack-provided type constructors and field presets"
+description: "Families, targets and extensions contribute the type constructors with which a schema names a column's type. The framework defines only their shape and how they combine. Two contributors with the same name are an error, and no one overrides another. Only a family or target may use a name without a namespace; an extension writes `pgvector.Vector(1536)`. Field presets no longer exist: see ADR 275."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 170 — Pack-provided type constructors and field presets
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Superseded in part by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md): the field-preset half. Prisma 8 removed field presets on 2026-10-22. The type constructor sections, names, namespaces and short names stand.
 

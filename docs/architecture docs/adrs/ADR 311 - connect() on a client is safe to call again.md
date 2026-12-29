@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "`connect()` on a client is safe to call again"
+description: "`connect()` without options can be called any number of times. It waits for a binding in progress and returns the client's runtime. With options, it fails with `DRIVER.ALREADY_CONNECTED` once the client is bound or binding, even if they name the same database, because a client can't change its database. After `close()`, it always fails. It doesn't check that the database can be reached."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 311 — `connect()` on a client is safe to call again
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-29

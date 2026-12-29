@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "State-machine pattern for typed DSL builders"
+description: "In the MongoDB query builder, a method exists only where it can be carried out, so an illegal chain doesn't compile. It has three classes: the collection, the filtered collection and the pipeline. In the pipeline, type parameters record which writes are still possible, and a table says what each stage does to them. A new stage rules out both kinds of write unless the table says otherwise."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 201 — State-machine pattern for typed DSL builders
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## At a glance
 

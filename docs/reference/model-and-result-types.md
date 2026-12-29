@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Naming model and result types"
+description: "How does a user name the type of a model, of a row, or of a query's result in TypeScript? It explains `Models`, `Scalars`, `Shape` and `ResultType`, the types of what is passed in, such as `CreateInput`, and what replaces the types of Prisma 7, such as `UserGetPayload`."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # Naming model and result types
+
+> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
 
 The model is what you wrote in PSL: every field and every relation. Each related model includes its own relations in turn, so no query returns a value of the model type. A query returns the fields it fetched. The default fetch, `db.orm.public.User.first()` or `db.orm.public.User.all()`, returns `Scalars<Model>`: the model without its relations. A fetch with `.include()` returns `Scalars<Model>` plus the relations you asked for. A fetch with `.select()` returns what you selected.
 

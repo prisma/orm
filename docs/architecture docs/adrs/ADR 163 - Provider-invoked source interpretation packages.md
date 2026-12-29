@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Provider-invoked source interpretation packages"
+description: "Code that parses and interprets one way of writing a contract, such as the Prisma schema language, stands in an authoring package of its own, which the contract's provider calls. The interpreter reads no files or config and returns structured diagnostics. The command line only calls `contract.source.load()` and never imports such a package, so new sources need no change there."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 163 — Provider-invoked source interpretation packages
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Status
 
