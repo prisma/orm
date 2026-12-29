@@ -106,9 +106,12 @@ function write(value: unknown, seen: Set<object>): string {
   seen.add(obj);
   try {
     if (Array.isArray(value)) {
-      assertNoExtraOwnProperties(value, value.length);
+      // Capture the length up front, as `map` did: an element getter that
+      // appends must not extend its own traversal.
+      const length = value.length;
+      assertNoExtraOwnProperties(value, length);
       const parts: string[] = [];
-      for (let i = 0; i < value.length; i++) {
+      for (let i = 0; i < length; i++) {
         // `map` skips holes, so `[,]` would canonicalize as `[]`.
         parts.push(Object.hasOwn(value, i) ? write(value[i], seen) : '<hole>');
       }

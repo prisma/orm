@@ -328,6 +328,19 @@ describe('canonicalStringify', () => {
       expect(() => canonicalStringify(obj)).toThrow(/non-enumerable/i);
     });
 
+    it('does not traverse elements a getter appends during traversal', () => {
+      const arr: unknown[] = [];
+      Object.defineProperty(arr, '0', {
+        enumerable: true,
+        configurable: true,
+        get() {
+          arr.push(2);
+          return 1;
+        },
+      });
+      expect(canonicalStringify(arr)).toBe('[1]');
+    });
+
     it('throws on leaf values with extra properties (would silently drop them)', () => {
       const date = new Date(0) as Date & { foo?: number };
       date.foo = 2;
