@@ -145,7 +145,7 @@ export interface TaskResult {
 
 ## Error handling
 
-- Task exceptions are captured into a `RuntimeError` per ADR 027 with stable codes
+- Task exceptions are captured into an error envelope with stable codes per ADR 239
 - Policy maps specific codes to retry, skip, or block behavior
 - Partial successes emit warnings and are treated as failures unless policy allows degradation
 

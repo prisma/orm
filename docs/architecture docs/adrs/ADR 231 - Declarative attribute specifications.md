@@ -397,5 +397,3 @@ The current implementation is sufficient for interpreter consumption but not yet
 - [ADR 221 — Contract IR: two planes with a uniform entity coordinate](ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md)
 - [ADR 126 — PSL top-level block SPI](ADR%20126%20-%20PSL%20top-level%20block%20SPI.md)
 - [ADR 241 — Scalar types use the authoring type-constructor channel](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md)
-- [Pattern: Frozen-class AST + visitor](../patterns/frozen-class-ast.md)
-- [Pattern: Three-layer polymorphic IR](../patterns/three-layer-polymorphic-ir.md)
