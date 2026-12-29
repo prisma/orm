@@ -38,9 +38,11 @@ import {
 } from './normalize-error';
 import {
   destroySocket,
+  hasEndedOrBroken,
   hasLostConnection,
   hasStartedConnecting,
   markClientAbandoned,
+  onConnectionLoss,
   watchClientLoss,
 } from './pg-client-state';
 import { serverTextTypes } from './server-text-types';
@@ -450,11 +452,6 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           this.options.cursorBatchSize,
           name,
         )[Symbol.asyncIterator]();
-        let onEnd = () => {};
-        const ended = new Promise<void>((resolve) => {
-          onEnd = resolve;
-        });
-        client.on('end', onEnd);
         let streams = clientStreams.get(client);
         if (streams === undefined) {
           streams = new Set();
@@ -465,10 +462,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         const close = () =>
           (closing ??= (async () => {
             try {
-              await Promise.race([stream.return?.(), ended]);
+              await stream.return?.();
             } finally {
               registered.delete(close);
-              client.removeListener?.('end', onEnd);
               releaseLock();
             }
           })());
@@ -610,7 +606,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         yield* cursor.rows;
         return;
       }
-      await closeCursor(query);
+      await closeCursor(client, query);
       throw new InvariantError(
         'The pg client returned neither the cursor nor a result. Something that wraps its query() method does not pass the answer on.',
       );
@@ -618,7 +614,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
     try {
       while (true) {
-        const rows = await readCursor(cursor, cursorBatchSize);
+        const rows = await readCursor(client, cursor, cursorBatchSize);
         if (failure !== undefined) throw failure.error;
         if (rows.length === 0) {
           break;
@@ -629,7 +625,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
       }
     } finally {
-      await closeCursor(cursor);
+      await closeCursor(client, cursor);
     }
   }
 
@@ -1357,14 +1353,26 @@ function hasRows(answer: unknown): answer is { readonly rows: readonly Record<st
   );
 }
 
-function readCursor<Row>(cursor: Cursor<Row>, size: number): Promise<Row[]> {
+function readCursor<Row>(client: ClientBase, cursor: Cursor<Row>, size: number): Promise<Row[]> {
   return callbackToPromise<Row[]>((cb) => {
-    cursor.read(size, (err, rows) => cb(err, rows));
+    const stopWatching = onConnectionLoss(client, (error) => cb(error, []));
+    cursor.read(size, (err, rows) => {
+      stopWatching();
+      cb(err, rows);
+    });
   });
 }
 
-function closeCursor(cursor: Cursor<unknown>): Promise<void> {
-  return callbackToPromise((cb) => cursor.close(cb));
+/** Waits until the server has closed the cursor, or until it no longer can because the connection is lost, which the statement after the cursor then reports. */
+function closeCursor(client: ClientBase, cursor: Cursor<unknown>): Promise<void> {
+  if (hasEndedOrBroken(client)) return Promise.resolve();
+  return callbackToPromise((cb) => {
+    const stopWatching = onConnectionLoss(client, () => cb(null));
+    cursor.close((err) => {
+      stopWatching();
+      cb(err);
+    });
+  });
 }
 
 function rethrowClientError(client: PoolClient | Client): (error: unknown) => never {

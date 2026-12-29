@@ -187,8 +187,6 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         const holder = new pg.Client({ connectionString: serverUrl });
         await holder.connect();
         await holder.query('SELECT pg_advisory_lock($1)', [process.pid]);
-        const freed = sleep(3 * QUERY_TIMEOUT_MILLIS).then(() => holder.end());
-        cleanups.push(() => freed);
         const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
         const read: unknown[] = [];
 
@@ -197,6 +195,10 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
             sql: `SELECT n, CASE WHEN n = 3 THEN pg_advisory_xact_lock(${process.pid})::text END FROM generate_series(1, 3) n`,
           })) {
             read.push(row.n);
+            if (read.length === 2) {
+              const freed = sleep(3 * QUERY_TIMEOUT_MILLIS).then(() => holder.end());
+              cleanups.push(() => freed);
+            }
           }
         })();
 
