@@ -118,7 +118,8 @@ describe.runIf(hasServer).each([
     driver = createBoundDriverFromBinding({ kind: 'pgPool', pool, ownedByDriver: true }, cursor);
   });
 
-  it.each(resultEndCases(cases))(
+  // `release()` doesn't close a query that is still being read.
+  it.each(resultEndCases(cases).filter(([, { ender }]) => ender !== 'release of the connection'))(
     '%s',
     async (_, each) => {
       const faults = await faultsOfResultEnd(driver, each);

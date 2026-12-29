@@ -28,12 +28,7 @@ import type {
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import { type DriverRuntimeError, driverError } from './driver-error';
-import {
-  closeHalfReadQueries,
-  HalfReadQuery,
-  isTransactionClosedError,
-  releaseAfterHalfReadQueries,
-} from './half-read-queries';
+import { closeHalfReadQueries, HalfReadQuery, isTransactionClosedError } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
 import {
@@ -217,9 +212,6 @@ function assertClientUsable(client: ClientBase): void {
     throw driverError('DRIVER.NOT_CONNECTED', 'Postgres connection is no longer usable.');
 }
 
-/** The queries that callers read through a cursor on a client they hold, from the moment they are sent until they leave the client. */
-const heldCursorQueries = new WeakMap<ClientBase, Set<object>>();
-
 async function closeClientStreams(client: ClientBase): Promise<void> {
   await Promise.all([...(clientStreams.get(client) ?? [])].map((close) => close()));
 }
@@ -259,8 +251,6 @@ async function endTransactionOn(
     releaseLock();
   }
 }
-
-type OpenHeldQuery = (cursor: Cursor<unknown>, commit: () => Promise<void>) => HalfReadQuery;
 
 abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Client>
   implements SqlQueryable
@@ -439,29 +429,19 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     let cursorFailure: unknown;
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
-      const held = this.heldClient() !== undefined;
-      const heldQueries = heldCursorQueries.get(client) ?? new Set();
-      const sent = {};
-      if (held) heldCursorQueries.set(client, heldQueries.add(sent));
       // A cursor occupies the connection for the stream's whole lifetime,
       // so the lock spans it (BEGIN…COMMIT included); released in `finally`
       // on completion, stream error, and consumer abandonment — and before
       // the buffered fallback below, which takes its own per-statement lock.
       const releaseLock = await acquireClientQueryLock(client);
-      let halfRead: HalfReadQuery | undefined;
+      let inTransaction: HalfReadQuery | undefined;
       const leaveClient = () => {
-        heldQueries.delete(sent);
         registered.delete(close);
         releaseLock();
       };
-      const openHeld = (cursor: Cursor<unknown>, commit: () => Promise<void>) => {
-        halfRead = new HalfReadQuery(
-          client,
-          () => closeCursor(client, cursor),
-          commit,
-          leaveClient,
-        );
-        return halfRead;
+      const closeWithTransaction = (cursor: Cursor<unknown>) => {
+        inTransaction = new HalfReadQuery(client, () => closeCursor(client, cursor), leaveClient);
+        return inTransaction;
       };
       const stream = this.streamWithPortalProtection(
         client,
@@ -469,7 +449,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         cursorBatchSize,
         name,
         // A query sent on a driver with a single client is not in the transaction that is open on that client.
-        held ? openHeld : undefined,
+        this.heldClient() === undefined ? undefined : closeWithTransaction,
       )[Symbol.asyncIterator]();
       let streams = clientStreams.get(client);
       if (streams === undefined) {
@@ -483,17 +463,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           try {
             await stream.return?.();
           } finally {
-            halfRead?.forget();
+            inTransaction?.forget();
             leaveClient();
           }
         })());
       registered.add(close);
-      // Once the end of the transaction or connection has closed the query, the client belongs to others.
+      // Once the end of the transaction has closed the query, the client belongs to others.
       const assertUsableWhileOpen = () => {
-        if (!halfRead?.closedByEnd) assertClientUsable(client);
+        if (!inTransaction?.closedByEnd) assertClientUsable(client);
       };
       const noteSuccessWhileOpen = () => {
-        if (!halfRead?.closedByEnd) firstFailureSinceLastSuccess.delete(client);
+        if (!inTransaction?.closedByEnd) firstFailureSinceLastSuccess.delete(client);
       };
       try {
         assertClientUsable(client);
@@ -510,7 +490,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         // Non-pg cursor-specific errors fall through to the buffered path;
         // real pg errors and errors from a lost connection propagate.
         if (
-          halfRead?.closedByEnd ||
+          inTransaction?.closedByEnd ||
           hasLostConnection(client) ||
           !(cursorError instanceof Error) ||
           isPostgresError(cursorError)
@@ -576,7 +556,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     request: SqlExecuteRequest,
     cursorBatchSize: number,
     name: string | undefined,
-    openHeld: OpenHeldQuery | undefined,
+    openInTransaction: ((cursor: Cursor<unknown>) => HalfReadQuery) | undefined,
   ): AsyncIterable<Record<string, unknown>> {
     if (this.inExplicitTransaction()) {
       yield* this.executeWithCursor(
@@ -585,7 +565,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         request.params,
         cursorBatchSize,
         name,
-        openHeld && ((cursor) => openHeld(cursor, async () => {})),
+        openInTransaction,
       );
       return;
     }
@@ -595,20 +575,8 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     // other query on this client.
     await client.query('BEGIN');
     let streamFailed = false;
-    let halfRead: HalfReadQuery | undefined;
-    const openWithCommit = (cursor: Cursor<unknown>) => {
-      halfRead = openHeld?.(cursor, () => this.commitStreamSpan(client, false));
-      return halfRead;
-    };
     try {
-      yield* this.executeWithCursor(
-        client,
-        request.sql,
-        request.params,
-        cursorBatchSize,
-        name,
-        openWithCommit,
-      );
+      yield* this.executeWithCursor(client, request.sql, request.params, cursorBatchSize, name);
     } catch (error) {
       streamFailed = true;
       throw error;
@@ -619,7 +587,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       // and its error handling must live inside it. `commitStreamSpan`
       // surfaces a failing COMMIT unless the stream itself already threw
       // (then that error wins).
-      if (!halfRead?.closedByEnd) await this.commitStreamSpan(client, streamFailed);
+      await this.commitStreamSpan(client, streamFailed);
     }
   }
 
@@ -644,7 +612,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     params: readonly unknown[] | undefined,
     cursorBatchSize: number,
     name: string | undefined,
-    openHeld?: (cursor: Cursor<unknown>) => HalfReadQuery | undefined,
+    openInTransaction?: (cursor: Cursor<unknown>) => HalfReadQuery,
   ): AsyncIterable<Record<string, unknown>> {
     const values = blindCast<
       unknown[],
@@ -657,13 +625,13 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         : new NamedCursor({ name, text: sql, values, config }),
     );
 
-    const halfRead = openHeld?.(cursor);
+    const inTransaction = openInTransaction?.(cursor);
     const read = (size: number) => readCursor(client, cursor, size);
     try {
       while (true) {
-        const rows = await (halfRead === undefined
+        const rows = await (inTransaction === undefined
           ? read(cursorBatchSize)
-          : halfRead.read(cursorBatchSize, read));
+          : inTransaction.read(cursorBatchSize, read));
         if (rows.length === 0) {
           break;
         }
@@ -673,7 +641,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
       }
     } finally {
-      if (halfRead?.closedByEnd) await halfRead.closed();
+      if (inTransaction?.closedByEnd) await inTransaction.closed();
       else await closeCursor(client, cursor);
     }
   }
@@ -801,18 +769,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
     );
   }
 
-  /** Gives the connection back. A query on it that a caller is still reading through a cursor is closed first: it would keep the connection busy, and the next caller would wait for that reader. */
   async release(): Promise<void> {
-    const conn = this.client;
-    if ((heldCursorQueries.get(conn)?.size ?? 0) === 0) this.#handBack();
-    else {
-      await releaseAfterHalfReadQueries(conn, acquireClientQueryLock(conn), () =>
-        this.#handBack(),
-      ).catch(rethrowClientError(conn));
-    }
-  }
-
-  #handBack(): void {
     const conn = this.client;
     if ('release' in conn) {
       conn.release();
