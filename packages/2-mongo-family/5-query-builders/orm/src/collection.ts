@@ -278,12 +278,12 @@ export interface MongoCollection<
   deleteAndCount(): Promise<number>;
   /**
    * Finds one document by the `.where()` and updates it, or inserts one, in a single atomic command.
-   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out, unless the contract generates it or it is a document id that must be given: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
-   * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`.
+   * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`. You can leave it out, except where the contract would generate another value, or where it is a document id that must be given. With another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
+   * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`, or refuses an operation that its command cannot apply that way. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`. For a `.where()` on the `_id` alone, an `update` that is not empty and a model with another required field, a stored document that holds nothing but its `_id` counts as new.
    * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.
    * It updates whatever document it finds, also one that another call has just inserted. To look at a document before you change it, call `create`, catch the duplicate-key error (code 11000), and read the document.
-   * When several calls insert the same key at once, MongoDB lets all of them succeed if the `.where()` is nothing but equality on the `_id` or on the fields of one unique index, and `update` does not change those. Otherwise all but one can fail with code 11000: with a further condition, through `variant()`, by the `_id` of a model whose other fields are all optional, or when the calls give the same value for another unique index in `create`. Whether to call `upsert` again is then your choice. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
+   * When several calls insert the same key at once, MongoDB lets the later ones update the document if the `.where()` is nothing but equality on exactly the unique key that clashed, `update` does not change it, and `upsert` adds no condition of its own. In other cases all but one can fail with code 11000: with a further condition, through `variant()`, by the `_id` alone when every other field of the model is optional and `update` is not empty, when `update` changes a field of the `.where()`, or when the calls give the same value for another unique index in `create`. Whether to call `upsert` again is then your choice. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
@@ -999,7 +999,7 @@ export class MongoCollectionImpl<
             filter,
             update,
             create: allCreateFields,
-            storesMoreThanId: this.#storesMoreThanId(),
+            requiresMoreThanId: this.#requiresMoreThanId(),
           });
     const results = await this.#drainPlan(
       new FindOneAndUpdateCommand(this.#collectionName, command.filter, command.update, true),
@@ -1011,8 +1011,8 @@ export class MongoCollectionImpl<
     >(this.#rowOf(results[0]));
   }
 
-  /** Whether every document of the model holds a field besides its id, because one is required. */
-  #storesMoreThanId(): boolean {
+  /** Whether the model requires a field besides its id. */
+  #requiresMoreThanId(): boolean {
     const id = this.#documentIdField()?.name;
     return Object.entries(this.#modelFields()).some(
       ([name, field]) => name !== id && !field.nullable,

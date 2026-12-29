@@ -346,13 +346,13 @@ interface InsertSign {
 /**
  * While MongoDB inserts, the document holds only what it copies from the filter. Three signs follow from that:
  * - The filter does not name `_id`: the document has none.
- * - The filter is one equality on `_id`, and every stored document has another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for such a filter. Nothing may add an equality to it on the way to the server: MongoDB would copy that field too, and the insert would be taken for a match.
+ * - The filter is one equality on `_id`, and the model requires another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for a filter that is nothing but the unique key. A stored document that holds nothing but its `_id` counts as new, too. Nothing may add an equality to it on the way to the server: MongoDB would copy that field too, and the insert would be taken for a match.
  * - Otherwise the filter gets two conditions on a reserved field. MongoDB copies the `null` of the first into the document it inserts. The second keeps out every stored document that has the field, so its presence always means an insert.
  */
-function insertSign(filter: MongoFilterExpr, storesMoreThanId: boolean): InsertSign {
+function insertSign(filter: MongoFilterExpr, requiresMoreThanId: boolean): InsertSign {
   const missing = (field: string) => hasType(MongoAggFieldRef.of(field), 'missing');
   if (!namesDocumentId(filter)) return { filter, inserting: missing(DOCUMENT_ID) };
-  if (storesMoreThanId && isDocumentIdEquality(filter)) {
+  if (requiresMoreThanId && isDocumentIdEquality(filter)) {
     const fields = MongoAggOperator.of('$objectToArray', MongoAggFieldRef.of('$ROOT'));
     return { filter, inserting: equal(MongoAggOperator.size(fields), MongoAggLiteral.of(1)) };
   }
@@ -372,10 +372,10 @@ export function upsertPipeline(input: {
   readonly filter: MongoFilterExpr;
   readonly update: Readonly<Record<string, Readonly<Record<string, MongoValue>>>>;
   readonly create: Readonly<Record<string, MongoValue>>;
-  readonly storesMoreThanId: boolean;
+  readonly requiresMoreThanId: boolean;
 }): { readonly filter: MongoFilterExpr; readonly update: ReadonlyArray<MongoUpdatePipelineStage> } {
   const { create } = input;
-  const { filter, inserting, removed } = insertSign(input.filter, input.storesMoreThanId);
+  const { filter, inserting, removed } = insertSign(input.filter, input.requiresMoreThanId);
   const updated = updatedValues(input.update);
   const fields = Object.fromEntries(
     [...new Set([...Object.keys(create), ...updated.keys()])].map((field) => {

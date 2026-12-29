@@ -693,6 +693,26 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     });
   });
 
+  it.each<[string, DocUpdate]>([
+    ['a dot path', (u) => [u('place.city').set('Oslo')]],
+    ['a push of $each', (u) => [u.tags.push({ $each: ['a'] } as never)]],
+    ['an addToSet of $each', (u) => [u.tags.addToSet({ $each: ['a'] } as never)]],
+    ['a pull by $in', (u) => [u.tags.pull({ $in: ['a'] } as never)]],
+    ['a pull by a member named by a dot path', (u) => [u.items.pull({ 'a.b': 1 } as never)]],
+    ['a pull of a document from a list of BSON values', (u) => [u.anything.pull({ a: 1 })]],
+  ])('refuses %s and changes nothing, on a match and on an insert', async (_, update) => {
+    const refused = { code: 'ORM.OPERATION_UNSUPPORTED', meta: { method: 'upsert' } };
+    const { docs, orm, read } = setup('plain');
+    const [id, absent] = [uniqueId(), uniqueId()];
+    await docs.insertOne({ _id: id, key: id, ...stored });
+    for (const each of [id, absent]) {
+      await expect(
+        orm.docs.where({ id: each }).upsert({ create: { ...create, id: each, key: each }, update }),
+      ).rejects.toMatchObject(refused);
+    }
+    expect([await read(id), await read(absent)]).toEqual([text(stored), null]);
+  });
+
   it('says what went out of range', async () => {
     const { docs, orm } = setup('plain');
     const id = uniqueId();

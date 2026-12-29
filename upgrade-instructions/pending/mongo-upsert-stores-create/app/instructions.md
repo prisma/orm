@@ -23,7 +23,7 @@ await db.orm.counters.where({ key: 'visits' }).upsert({
 // No document yet. Before: { key, count: 1, lastVisit: now }. Now: { key, count: 0 }.
 ```
 
-When a document matches, the result is the same as before, apart from the changes listed under [Other changes to `upsert`](#other-changes-to-upsert).
+When a document matches, the result is the same as before, apart from the changes listed under [Other changes to `upsert`](#other-changes-to-upsert). One of them stores other data: with the `id` alone in the `where`, a stored document that holds nothing but its `id` can now get `create`.
 
 ### Check fields with `@onUpdate` and no `@onCreate`
 
@@ -48,11 +48,12 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Other changes to `upsert`
 
+- A stored document that holds nothing but its `id` now counts as new, if the `where` is the `id` alone, `update` is not empty and the model has another required field. It gets the values of `create`; before, it got `update`, except where `create` set a field with `@onUpdate`. The model does not allow such a document, so look for one only if another tool writes to the collection, or if the field was added to the model later. It has no other data to lose. To give it `update`, add the required fields to it first.
 - An `upsert` whose `where` is the `id` alone can now fail with a duplicate-key error (code 11000) when several calls insert the same new `id` at once, if every other field of the model is optional and `update` is not empty. Catch the error and call `upsert` again if updating the document that the other call inserted is what you want. If the model has another required field, nothing changes.
 - This applies only to an `upsert` whose `create` sets a field that the contract also fills with `@onUpdate`, such as `updatedAt`, and whose `update` is not empty and leaves that field out. When a document matches:
   - `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` now fail on a stored `null`, as they always did in every other `upsert` and in `updateFirst`. Before, the first four started from 0 or an empty list, and `pull` and `pop` left the `null`. Before you upgrade, look for documents with `null` in such a field, and set it to 0 or an empty list, or remove it.
   - `inc` and `mul` now fail on an integer past the 64-bit range. Before, a rounded number was stored.
-  - A stored document that holds only the fields of the `where` is now updated, unless the `where` is the `id` alone and the model has another required field. Before, it was taken for a new one, and the values of `create` were written to it.
+  - A stored document that holds only the fields of the `where` is now updated, unless the `where` is the `id` alone, as above. Before, it was taken for a new one, and the values of `create` were written to it.
 - Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Return one operation with the combined result, such as `inc(3)` for `inc(1)` and `inc(2)`. Where there is none, [replace the `upsert`](#replacing-an-upsert). Don't send a second update after an `upsert` for this: when the `upsert` inserts, it ignores its own operation, but the second update still changes the new document. The entry `mongo-one-operation-per-field` covers this for every update method.
 - These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Set the whole field, or [replace the `upsert`](#replacing-an-upsert), because `updateFirst` alone inserts nothing.
 - A `pull` of a value that a custom codec, such as one of an extension, stores as a regular expression, or a `pull` of a whole item that it stores as a document, now fails when a document matches and its list has items to compare. Before, MongoDB removed every item that matched the value. The error comes from the MongoDB driver, has no Prisma code, and contains `upsert() cannot apply pull to`. Set the whole field, or [replace the `upsert`](#replacing-an-upsert). A `pull` by a member that the codec stores as a document, such as `u.items.pull({ label })`, still works.

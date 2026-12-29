@@ -1,6 +1,6 @@
 # Plan
 
-Spec: [spec.md](./spec.md). Coordinator: ragnar-94.
+Spec: [spec.md](./spec.md). Only slice 1 is decided and built with the pull request that adds this file; the others are proposals until theirs. Coordinator: ragnar-94.
 
 Merge policy: nothing merges before the product manager and the MongoDB GA coordinator have approved the design as a whole. The coordinator then judges each pull request and takes it to Will; it stays a draft until then. Anything left to do at the release goes to the coordinator for `planning/rollout.md` on the branch `planning/mongodb-ga`.
 
