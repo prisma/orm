@@ -226,7 +226,7 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         const result = await (own.bind(this) as (...all: unknown[]) => Promise<QueryResult>)(
           ...args,
         );
-        if (String(args[0]).startsWith('EXPLAIN')) results.push(result);
+        if (JSON.stringify(args[0]).includes('EXPLAIN')) results.push(result);
         return result;
       } as never);
 

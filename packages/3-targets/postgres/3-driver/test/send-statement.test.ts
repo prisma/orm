@@ -18,6 +18,7 @@ it('is the only file of the runtime driver that sends to a pg client', () => {
     'exports/control.ts',
     'exports/runtime.ts',
     'query-after-begin.ts',
+    'rows-query.ts',
     'send-statement.ts',
   ]);
 });

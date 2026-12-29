@@ -8,8 +8,10 @@ import {
   hasLostConnection,
   hasPatchedQuery,
   pipelinesStatements,
+  readsBinary,
 } from './pg-client-state';
 import { QueryAfterBegin } from './query-after-begin';
+import { type RowsAnswer, runForRows } from './rows-query';
 
 /**
  * What became of a `BEGIN` the driver held back.
@@ -64,13 +66,33 @@ function leftUnanswered(client: ClientBase, error: unknown): boolean {
 
 /** Whether the client can take a `BEGIN` together with a statement. They go to it as a query object of ours, and only when no code but pg's own stands between the driver and the socket: whatever wraps `query()` could send the statement without the `BEGIN`, and a write would then be stored in part. Asked before each use and never remembered, because a patch can come later. pg's native client, one of another copy of pg, a stand-in and a client in pipeline mode don't take such an object. */
 export function canHoldBegin(client: ClientBase): boolean {
+  return takesQueryObjects(client) && !unansweredStarts.has(client);
+}
+
+function takesQueryObjects(client: ClientBase): boolean {
   return (
     client instanceof Client &&
     hasConnected(client) &&
     !pipelinesStatements(client) &&
-    !hasPatchedQuery(client) &&
-    !unansweredStarts.has(client)
+    !hasPatchedQuery(client)
   );
+}
+
+/** Sends a statement and returns its rows as pg's parser read them. `undefined`, having sent nothing, when the statement has to go another way: one that may hold several statements, one that a `BEGIN` goes with, and one for a client that takes no query object of ours or reads results as binary. */
+export function sendForRows(
+  client: ClientBase,
+  config: QueryConfig,
+): Promise<RowsAnswer> | undefined {
+  const holdsOneStatement = config.name !== undefined || (config.values?.length ?? 0) > 0;
+  if (
+    !holdsOneStatement ||
+    isInHeldStart(client) ||
+    readsBinary(client) ||
+    !takesQueryObjects(client)
+  ) {
+    return undefined;
+  }
+  return runForRows(client, config);
 }
 
 /** Holds `sql`, a `BEGIN`, back until the client's next statement. */

@@ -84,6 +84,11 @@ export function pipelinesStatements(client: object): boolean {
   return 'pipeline' in client && client.pipeline === true;
 }
 
+/** Whether a pg `Client` was created with `binary: true`, for which the server sends values in another form than text. */
+export function readsBinary(client: object): boolean {
+  return 'binary' in client && client.binary === true;
+}
+
 const functionToString = Function.prototype.toString;
 
 /** Whether functions show their own source. Sentry, for one, replaces `Function.prototype.toString`, so that a wrapper shows the source of the function it wraps. */
@@ -95,14 +100,19 @@ const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\
 const START_OF_QUERY_OF_PG =
   /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
 
+/** Methods that were found to be pg's own. A patch is another function, so it is never taken for one of these. */
+const queriesOfPg = new WeakSet<object>();
+
 /** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class, or a function that somebody put on this client, on a subclass or in a Proxy. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
 export function hasPatchedQuery(client: ClientBase): boolean {
   const { query } = client;
-  return !(
-    functionsShowTheirSource &&
-    typeof query === 'function' &&
-    START_OF_QUERY_OF_PG.test(functionToString.call(query))
-  );
+  if (typeof query !== 'function') return true;
+  if (queriesOfPg.has(query)) return false;
+  if (!functionsShowTheirSource || !START_OF_QUERY_OF_PG.test(functionToString.call(query))) {
+    return true;
+  }
+  queriesOfPg.add(query);
+  return false;
 }
 
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
