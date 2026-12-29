@@ -174,7 +174,7 @@ declare module '@internal/sql-relational-core/collection-methods' {
 
 A package outside this repository augments the published name, `@prisma/orm-family-sql/relational-core/collection-methods`. The shell build rewrites the internal name to the published one in this repository's own packages.
 
-For each model, the ORM's types read every registered type half, compute its method table for that model, and merge the tables into `using`. They read the table by indexed access, `(Entry & { readonly model: Model })['methods']`, because matching the type half with a conditional type and `infer` costs the type checker much more.
+For each model, the ORM's types read every registered type half, compute its method table for that model, and merge the tables into `using`. They read the table by indexed access, `(Entry & { readonly model: Model })['methods']`.
 
 An entry point loads a registration only if its declaration file refers to the type half. So each entry point that should load one type-exports the type half (`export type { PgvectorNearestMethods } from …`). A value import of the run-time half is not enough: declaration output drops it.
 

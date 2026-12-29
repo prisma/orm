@@ -77,7 +77,7 @@ interface ColumnBuilderState<
 
 ## Interface-Based Design with Factory Functions
 
-Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. The class stays private to its package. It is exported only when another package has to extend it, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes.
+Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. The class normally stays private to its package. One reason to export it is that another package has to extend it: then it is exported to subclass, never to depend on as a type, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes. Another is a class with private properties in an exported type ([see below](#exception-classes-with-private-properties-in-exported-types)).
 
 ## AST/IR class hierarchies
 
