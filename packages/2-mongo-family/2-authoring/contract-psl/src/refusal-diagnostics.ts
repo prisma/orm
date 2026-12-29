@@ -124,6 +124,23 @@ function generatedListDiagnostic(field: FieldSite, label: string): PslDiagnostic
   );
 }
 
+function documentIdOnUpdateDiagnostic(field: FieldSite, label: string): PslDiagnostic {
+  const code = 'PSL_MONGO_ID_INVALID';
+  const problem = `${label} is stored as _id and generates a value on every update, but MongoDB refuses to change an _id.`;
+  const attribute = field.generatorAttributes.onUpdate;
+  return attribute === undefined
+    ? atField(
+        field,
+        code,
+        `${problem} Its type alias "${field.typeAlias?.name}" sets @onUpdate; use a type that does not.`,
+      )
+    : {
+        code,
+        message: `${problem} Remove @onUpdate(${attribute.argument}).`,
+        ...field.source.at(attribute.span),
+      };
+}
+
 function generatedOnValueObjectDiagnostic(field: FieldSite, owner: string): PslDiagnostic {
   const fieldName = field.symbol.name;
   return atField(
@@ -164,6 +181,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
   'collation-without-locale': () => 'collationLocale is required when using collation options',
+  'text-or-2d-with-collation': () =>
+    'MongoDB indexes text and 2d keys only with the simple collation, but this index names another collation or gets one from its collection. Set collationLocale: "simple" and remove the other collation arguments',
   'second-text-index': (model: string) =>
     `Only one @@textIndex is allowed per collection (model "${model}")`,
 };
@@ -318,6 +337,12 @@ export function refusalDiagnostic(
         'PSL_DUPLICATE_STORED_NAME',
         `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
       );
+    case 'documentIdOnVariant':
+      return atField(
+        fieldSiteOf(sites, refusal.key),
+        'PSL_MONGO_ID_INVALID',
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" is stored as _id, but the base model "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
+      );
     case 'valueObjectFieldStoredName': {
       const field = fieldSiteOf(sites, refusal.key);
       const site = field.map ?? { source: field.source, span: field.symbol.span };
@@ -396,7 +421,7 @@ export function refusalDiagnostic(
           return at(
             site,
             'PSL_INVALID_INDEX',
-            `${site.label} has the same keys and options as ${indexSiteOf(sites, refusal.firstModel, refusal.firstPosition).label}, in collection "${refusal.collection}", but another name. MongoDB cannot hold both. Remove one of them, or give them the same \`map\`.`,
+            `${site.label} has the same keys and options as ${indexSiteOf(sites, refusal.firstModel, refusal.firstPosition).label}, in collection "${refusal.collection}", but another name. MongoDB cannot hold both.${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''} Remove one of them, or give them the same \`map\`.`,
           );
       }
       break;
@@ -423,6 +448,11 @@ export function refusalDiagnostic(
       );
     case 'generatedList':
       return generatedListDiagnostic(
+        fieldSiteOf(sites, refusal.key),
+        `Field "${refusal.key.owner.name}.${refusal.key.field}"`,
+      );
+    case 'documentIdGeneratedOnUpdate':
+      return documentIdOnUpdateDiagnostic(
         fieldSiteOf(sites, refusal.key),
         `Field "${refusal.key.owner.name}.${refusal.key.field}"`,
       );
@@ -546,6 +576,15 @@ export function refusalDiagnostic(
       return validatorDiagnostic(refusal.refusal, sites);
     case 'duplicateModel':
     case 'duplicateValueObject':
+    case 'ownedModelHasCollection':
+    case 'ownerOnVariant':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
+    case 'embeddedModelNotOwned':
+    case 'embeddedModelHasCollection':
+    case 'embeddedModelContainsItself':
+    case 'embeddedModelIsVariant':
+    case 'embedRelationOnVariant':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

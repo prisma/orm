@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Family-instance capability views for the framework CLI"
+description: "What only some database families can do, such as inferring a contract, is an optional capability that a family implements, and not part of the interface that all must have. The command line asks through `ControlClient` whether it is there, and never checks which family it has. If it is missing, the error names the capability, not the family. The contract store departs from this in recorded ways."
+x-belongs-to: "/design/subjects/databases.md"
+x-concerns:
+  - "/design/subjects/command-line.md"
+---
+
 # ADR 207 — Family-instance capability views for the framework CLI
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 ## Context
 

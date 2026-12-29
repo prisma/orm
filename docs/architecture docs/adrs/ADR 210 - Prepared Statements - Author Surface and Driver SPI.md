@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prepared Statements: Author Surface and Driver SPI"
+description: "`db.prepare(declaration, callback)` compiles a query once, for SQL and ORM reads. Each run names its runtime, connection or transaction. There is no shared cache and no `dispose`. If the server lost it, the driver prepares it again once. `preparedStatements: false` turns off reuse on the server, such as behind a pooler. On PostgreSQL, a parameter can hold a list. ORM writes can't be prepared."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 210 — Prepared Statements: Author Surface and Driver SPI
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeQuery`, `interceptQuery` and `afterQuery` this ADR describes no longer exist. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities.
 
@@ -238,7 +249,7 @@ The framework guarantees one retry path:
 - On detection, the driver clears the slot and allocates a fresh handle (calls `req.preparedStatementHandle.set(newHandle)` with a new value).
 - The driver retries the query exactly once.
 - On retry success, the user observes one `.query()` call that succeeded.
-- On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md), which reserves `DRIVER.PREPARE_FAILED` for exactly this surface.
+- On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). `DRIVER.PREPARE_FAILED` is used for nothing else.
 
 Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
 
@@ -296,5 +307,5 @@ The following are deliberate exclusions, not omissions:
 ## References
 
 - [ADR 016 — Adapter SPI for Lowering](./ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md) defines the adapter SPI used by prepared queries. Lowering runs once at `prepare` time and is bypassed on the prepared query path.
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md) defines the `DRIVER.PREPARE_FAILED` envelope returned when stale-handle retry fails.
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md) defines the `DRIVER.PREPARE_FAILED` envelope returned when stale-handle retry fails.
 - [ADR 205 — SQL cast emission is adapter policy](./ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md) describes when adapters emit explicit type casts on parameter sites. A cached prepared plan keeps parameter types stable across queries, so unconditional casts are not required for correctness on the prepared path.

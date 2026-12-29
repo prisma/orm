@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration apply ledger is a per-migration journal"
+description: "The database keeps one row for each migration applied, also if the same one runs again after a rollback, and never changes a row. The row is written together with the schema change. `migration status` finds in it what has been applied, and `migration log` shows it as a table by time, not as a graph. The history is never reconstructed from files."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 228 — Migration apply ledger is a per-migration journal
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 

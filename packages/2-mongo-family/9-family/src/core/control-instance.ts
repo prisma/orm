@@ -199,10 +199,9 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   // The family-level driver type is `ControlDriverInstance<'mongo', string>`,
   // but the SPI methods are typed against `<'mongo', 'mongo'>`. A type predicate
   // narrows safely based on targetId rather than casting. The family layer cannot
-  // import the adapter's MongoControlDriverInstance (targets domain), so this
-  // predicate returns the framework type only. The adapter's isMongoControlDriver
-  // predicate handles transport-bearing narrowing (MongoControlDriverInstance with
-  // .db and .execute).
+  // import the driver package (targets domain), so this predicate returns the
+  // framework type only. The adapter's isMongoControlDriver predicate narrows to
+  // a driver with .db and .execute.
   function isMongoTargetDriver(
     driver: ControlDriverInstance<'mongo', string>,
   ): driver is ControlDriverInstance<'mongo', 'mongo'> {

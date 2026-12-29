@@ -12,6 +12,7 @@ import type {
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
+import { modelOwnershipError } from './model-ownership-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -45,11 +46,12 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
     case 'embeddedModelHasVariants':
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason}`,
+        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason} Use a value object instead.`,
         {
           meta: {
             modelName: refusal.modelName,
             relationName: refusal.relationName,
+            embeddedModel: refusal.embeddedModel,
             reason: 'embedded-model-has-variants',
           },
         },
@@ -148,6 +150,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',
+  'text-or-2d-with-collation':
+    "has a text or 2d key, which MongoDB indexes only with the simple collation, but names another collation or gets one from its collection. Set collation: { locale: 'simple' } in the index options.",
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
 };
@@ -311,6 +315,19 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'documentIdOnVariant':
+      return contractError(
+        'CONTRACT.COLLECTION_INVALID',
+        `Variant model "${refusal.key.owner.name}" field "${refusal.key.field}" is stored as _id, but its base "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
+        {
+          meta: {
+            modelName: refusal.key.owner.name,
+            fieldName: refusal.key.field,
+            baseModel: refusal.baseModel,
+            reason: 'document-id-on-variant',
+          },
+        },
+      );
     case 'valueObjectFieldStoredName':
       return contractError(
         'CONTRACT.ARGUMENT_INVALID',
@@ -353,6 +370,16 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
+    case 'ownedModelHasCollection':
+    case 'ownerOnVariant':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
+    case 'embeddedModelNotOwned':
+    case 'embeddedModelHasCollection':
+    case 'embeddedModelContainsItself':
+    case 'embeddedModelIsVariant':
+    case 'embedRelationOnVariant':
+      return modelOwnershipError(refusal);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';
@@ -427,7 +454,7 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
     case 'indexDuplicate':
       return contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Collection "${refusal.collection}" defines duplicate index ${refusal.signature}. First declared on model "${refusal.firstModel}" and duplicated on model "${refusal.key.model}".`,
+        `Collection "${refusal.collection}" has two equal indexes, and MongoDB cannot hold both: ${refusal.firstSignature} on model "${refusal.firstModel}" and ${refusal.signature} on model "${refusal.key.model}".${refusal.equalByDefaultCollation ? " An index without a collation gets the collection's default collation, or simple when the collection has none, so their collations are the same." : ''} Remove one of them.`,
         {
           meta: {
             kind: 'index',
@@ -518,6 +545,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         refusal.key,
         'executionDefaults-on-variant',
         `has executionDefaults, but "${refusal.key.owner.name}" is a variant of "${refusal.baseModel}". Execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
+      );
+    case 'documentIdGeneratedOnUpdate':
+      return defaultError(
+        refusal.key,
+        'document-id-on-update',
+        'is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove .onUpdate(), or use a type that does not set it; .onCreate() can generate an _id.',
       );
     case 'generatedWithoutCollection':
       return defaultError(

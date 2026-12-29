@@ -52,6 +52,48 @@ model Bug {
     ]);
   });
 
+  it('refuses a document id only a variant declares, at the field', () => {
+    const schema = `model Shape {
+  kind String
+  @@discriminator(kind)
+}
+
+model Circle {
+  id     Int @id @map("_id")
+  radius Int
+  @@base(Shape, "circle")
+}
+`;
+    const diagnostics = diagnosticsOf(schema);
+
+    expect(located(schema, diagnostics)).toEqual([
+      { code: 'PSL_MONGO_ID_INVALID', at: 'id     Int @id @map("_id")' },
+    ]);
+    expect(diagnostics[0]?.message).toBe(
+      'Field "Circle.id" is stored as _id, but the base model "Shape" declares no field stored as _id. All variants share the documents\' one _id, so declare it on "Shape" instead.',
+    );
+  });
+
+  it('accepts a variant that restates the document id of its base', () => {
+    const result = interpretMongoContract(
+      `model Shape {
+  id   Int    @id @map("_id")
+  kind String
+  @@discriminator(kind)
+}
+
+model Circle {
+  id     Int @id @map("_id")
+  radius Int
+  @@base(Shape, "circle")
+}
+`,
+      lookups,
+    );
+
+    expect(result.ok).toBe(true);
+  });
+
   it('reports the warnings of a schema it refuses', () => {
     const warnings: ContractSourceDiagnostic[] = [];
     const result = interpretMongoContract(

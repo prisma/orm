@@ -250,6 +250,36 @@ describe('Mongo TS generated field misuse', () => {
   });
 });
 
+describe('Mongo TS generated document ids', () => {
+  it('build with onCreate, and are refused with onUpdate', () => {
+    const readings = (generates: 'onCreate' | 'both') =>
+      defineContract(scaffold, ({ field, model, gen, type }) => {
+        const id = field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now());
+        return {
+          models: {
+            Reading: model('Reading', {
+              collection: 'readings',
+              fields: { id: generates === 'both' ? id.onUpdate(gen.now()) : id },
+            }),
+          },
+        };
+      });
+
+    expect(readings('onCreate').execution?.mutations.defaults).toEqual([
+      {
+        ref: { namespace: UNBOUND_NAMESPACE_ID, entry: 'readings', field: '_id' },
+        onCreate: timestampNow,
+      },
+    ]);
+    expect(() => readings('both')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.DEFAULT_INVALID',
+        meta: { modelName: 'Reading', fieldName: 'id', reason: 'document-id-on-update' },
+      }),
+    );
+  });
+});
+
 describe('Mongo TS generated fields on polymorphic models', () => {
   function eventContract(clickFields: 'plain' | 'withGenerated') {
     return defineContract(scaffold, ({ field, model, gen, type }) => {

@@ -18,12 +18,14 @@ import {
 } from '@internal/framework-components/runtime';
 import {
   type AnyMongoTypeMaps,
+  DOCUMENT_ID,
   defaultMongoDomainNamespaceId,
   type ExtractMongoCodecTypes,
   type MongoContract,
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
   type MongoModelsMap,
+  mongoFillsDocumentId,
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
@@ -75,6 +77,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
+import { fixesDocumentId, matchesNullDocumentId } from './document-id';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -83,6 +86,7 @@ import {
   type UpdateOperator,
 } from './field-accessor';
 import {
+  callerNameOfStoredName,
   documentRowMapper,
   includeAliasOf,
   type ModelStoredNames,
@@ -91,6 +95,7 @@ import {
   storedDocumentOfRow,
   storedNameOfCallerField,
   storedPathOfCallerPath,
+  variantFilterOf,
 } from './model-stored-names';
 import { ormError } from './orm-errors';
 import { ormParam } from './orm-param';
@@ -129,7 +134,7 @@ import {
   undefinedInside,
   undefinedItem,
 } from './undefined-values';
-import { upsertPipeline } from './upsert-pipeline';
+import { fieldNamesIn, upsertPipeline } from './upsert-pipeline';
 import { whereEquality } from './where-equality';
 
 type UpdateFieldAccessor<
@@ -276,6 +281,7 @@ export interface MongoCollection<
    * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
    * This means `update` values take precedence over `create` for overlapping fields on insert.
    * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
+   * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
    * Returns the inserted or updated document, limited to the selected fields.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
@@ -290,14 +296,31 @@ export interface MongoCollection<
   }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
 }
 
-type FilteredWriteMethod =
-  | 'updateFirst'
-  | 'updateAll'
-  | 'updateAndCount'
-  | 'deleteFirst'
-  | 'deleteAll'
-  | 'deleteAndCount'
-  | 'upsert';
+type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
+
+type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
+
+function repeatedFieldOpsFix(
+  method: UpdateMethod | 'upsert',
+  field: string,
+  operators: readonly UpdateOperator[],
+): string {
+  const guide =
+    '"One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the';
+  const combine = `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2)`;
+  const addsItems = (['$push', '$addToSet'] as const).some((adder) =>
+    operators.every((operator) => operator === adder),
+  );
+  if (method === 'upsert') {
+    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. ${guide} differences from the ORM.`;
+    return addsItems
+      ? updateThenCreate
+      : `${combine}. If the operations cannot be combined, replace the upsert. ${updateThenCreate}`;
+  }
+  return addsItems
+    ? `To add several items in one atomic command, use the query builder (db.query), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. ${guide} other differences. Otherwise send a second update, which is a separate write.`
+    : `${combine}, or set with the whole list. Otherwise send a second update, which is a separate write.`;
+}
 
 /** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
 function isValueObjectInput(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -611,6 +634,7 @@ export class MongoCollectionImpl<
       alias: includeAliasOf(this.#contract, this.#modelName, relationName, this.#state.includes),
       targetModelName,
       targetModel,
+      variantFilter: variantFilterOf(this.#contract, targetModelName),
       from: resolveCollectionName(targetModel, targetModelName),
       localField: storedNameOfCallerField(this.#storedNames(), localField),
       foreignField: storedNameOfCallerField(
@@ -692,7 +716,7 @@ export class MongoCollectionImpl<
       ),
       new Map(),
     );
-    const document = this.#toDocument(normalized);
+    const document = this.#requireDocumentId('create', this.#toDocument(normalized));
     const command = new InsertOneCommand(this.#collectionName, document);
     const results = await this.#drainPlan(command, this.#insertOneResultShape());
     return blindCast<
@@ -728,7 +752,7 @@ export class MongoCollectionImpl<
       );
       const command = new InsertManyCommand(
         self.#collectionName,
-        normalizedRows.map((d) => self.#toDocument(d)),
+        normalizedRows.map((d) => self.#requireDocumentId('createAll', self.#toDocument(d))),
       );
       const results = await self.#drainPlan(command, self.#insertManyResultShape());
       const { documents } = blindCast<
@@ -751,17 +775,20 @@ export class MongoCollectionImpl<
     this.#rejectIncludes('createAndCount');
     const defaultValueCache = new Map<string, unknown>();
     const documents = data.map((d) =>
-      this.#toDocument(
-        this.#withCreateDefaults(
-          this.#injectDiscriminator(
-            this.#stripUndefined(
-              blindCast<
-                Record<string, unknown>,
-                'resolved Mongo create-and-count input is a model-field value record'
-              >(d),
+      this.#requireDocumentId(
+        'createAndCount',
+        this.#toDocument(
+          this.#withCreateDefaults(
+            this.#injectDiscriminator(
+              this.#stripUndefined(
+                blindCast<
+                  Record<string, unknown>,
+                  'resolved Mongo create-and-count input is a model-field value record'
+                >(d),
+              ),
             ),
+            defaultValueCache,
           ),
-          defaultValueCache,
         ),
       ),
     );
@@ -783,7 +810,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateFirst');
     this.#rejectIncludes('updateFirst');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateFirst', dataOrCallback),
+      new Map(),
+    );
     const command = new FindOneAndUpdateCommand(this.#collectionName, filter, updateDoc, false);
     const results = await this.#drainPlan(command, this.#modelResultShape());
     const result = results[0];
@@ -805,11 +835,14 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAll');
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const updateDoc = self.#withUpdateDefaults(
+        self.#resolveUpdateDoc('updateAll', dataOrCallback),
+        new Map(),
+      );
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
       const filter = self.#mergeFilters();
-      const updateDoc = self.#withUpdateDefaults(self.#resolveUpdateDoc(dataOrCallback), new Map());
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
       await self.#drainPlan(command);
 
@@ -832,7 +865,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAndCount');
     this.#rejectIncludes('updateAndCount');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateAndCount', dataOrCallback),
+      new Map(),
+    );
     const command = new UpdateManyCommand(this.#collectionName, filter, updateDoc);
     const stats = await this.#executePlan(command);
     return stats.affectedRows;
@@ -895,6 +931,7 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('upsert');
     this.#rejectIncludes('upsert');
     const filter = this.#mergeFilters();
+    if (matchesNullDocumentId(filter)) this.#refuseNullDocumentId();
     const defaultValueCache = new Map<string, unknown>();
 
     const explicitCreate = this.#injectDiscriminator(
@@ -905,9 +942,16 @@ export class MongoCollectionImpl<
         >(input.create),
       ),
     );
-    const allCreateFields = this.#toDocument(
-      this.#withCreateDefaults(explicitCreate, defaultValueCache),
+    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
+    const created = this.#requireDocumentId(
+      'upsert',
+      this.#toDocument(this.#withCreateDefaults(explicitCreate, defaultValueCache)),
     );
+    const { [DOCUMENT_ID]: _generatedId, ...createdWithoutId } = created;
+    const allCreateFields =
+      fixesDocumentId(filter) && !explicitCreateFields.has(DOCUMENT_ID)
+        ? createdWithoutId
+        : created;
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
@@ -919,6 +963,7 @@ export class MongoCollectionImpl<
       >();
       const ops = input.update(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps('upsert', ops);
       const dotPathOp = ops.find((op) => op.field.includes('.'));
       if (dotPathOp) {
         throw ormError(
@@ -949,12 +994,14 @@ export class MongoCollectionImpl<
 
     const explicitUpdateFields = topLevelUpdateFields(updateDoc);
     const withUpdateDefaults = this.#withUpdateDefaults(updateDoc, defaultValueCache);
-    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
     const generatedSetByCreate = Object.keys(withUpdateDefaults['$set'] ?? {}).filter(
       (field) => !explicitUpdateFields.has(field) && explicitCreateFields.has(field),
     );
     if (generatedSetByCreate.length === 0) {
       return this.#upsertCommand(filter, withUpdateDefaults, allCreateFields);
+    }
+    if (created !== allCreateFields && Object.hasOwn(created, DOCUMENT_ID)) {
+      this.#refuseAmbiguousInsert(filter, generatedSetByCreate);
     }
 
     const results = await this.#drainPlan(
@@ -992,7 +1039,7 @@ export class MongoCollectionImpl<
     const command = new FindOneAndUpdateCommand(
       this.#collectionName,
       filter,
-      Object.keys(insertOnlyFields).length > 0
+      Object.keys(insertOnlyFields).length > 0 || updatedFields.size === 0
         ? { ...updateDoc, $setOnInsert: insertOnlyFields }
         : updateDoc,
       true,
@@ -1131,6 +1178,32 @@ export class MongoCollectionImpl<
     }
   }
 
+  /** An update document holds one value per operator and field, so a second operation with the same operator would replace the first, and the server refuses two operators on one field. */
+  #rejectRepeatedFieldOps(method: UpdateMethod | 'upsert', ops: readonly FieldOperation[]): void {
+    const opsByStoredPath = new Map<string, FieldOperation[]>();
+    for (const op of ops) {
+      const storedPath = this.#storedPath(op.field);
+      const sameField = opsByStoredPath.get(storedPath);
+      if (sameField === undefined) opsByStoredPath.set(storedPath, [op]);
+      else sameField.push(op);
+    }
+    for (const [first, ...others] of opsByStoredPath.values()) {
+      if (first === undefined || others.length === 0) continue;
+      const model = this.#modelName;
+      const { field } = first;
+      const operators = [first, ...others].map((op) => op.operator);
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
+        {
+          why: 'One MongoDB update takes one operation per field.',
+          fix: repeatedFieldOpsFix(method, field, operators),
+          meta: { problem: 'repeated-field-operation', model, method, field, operators },
+        },
+      );
+    }
+  }
+
   #compile(): MongoQueryPlan<Record<string, unknown>> {
     const model = this.#modelWithVariantFields();
     if (!model) {
@@ -1193,9 +1266,89 @@ export class MongoCollectionImpl<
         };
   }
 
+  #documentIdField(): { readonly name: string; readonly field: ContractField } | undefined {
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
+    return model === undefined ? undefined : ownDocumentIdFieldOf(model);
+  }
+
+  /** The pipeline takes a matched document that holds only fields the filter names for the one it inserts, and would write the `create` values over it. */
+  #refuseAmbiguousInsert(filter: MongoFilterExpr, setByCreate: readonly string[]): void {
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
+    const fixedByVariant =
+      this.#variantValue === undefined ? undefined : model?.discriminator?.field;
+    const allowed = new Set([
+      DOCUMENT_ID,
+      ...(fixedByVariant === undefined ? [] : [this.#storedPath(fixedByVariant)]),
+    ]);
+    const storage = this.#storedNames();
+    const callerNames = (stored: readonly string[]) =>
+      stored.map((name) => callerNameOfStoredName(storage, name));
+    const filterFields = callerNames(
+      [...new Set(fieldNamesIn(filter))].filter((name) => !allowed.has(name)),
+    );
+    if (filterFields.length === 0) return;
+    const createFields = callerNames(setByCreate);
+    const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `upsert() on model "${this.#modelName}" cannot filter on ${quoted(filterFields)} besides its generated document id when create sets ${quoted(createFields)}, which has an update default`,
+      {
+        why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
+        fix: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
+        meta: {
+          method: 'upsert',
+          reason: 'ambiguous-insert',
+          model: this.#modelName,
+          filterFields,
+          createFields,
+        },
+      },
+    );
+  }
+
+  #refuseNullDocumentId(): void {
+    const id = this.#documentIdField();
+    if (id !== undefined) this.#nullParam(id.field, id.name, 'write');
+  }
+
+  /** Refuses a document to insert without an `_id` when MongoDB would fill it with a value the contract does not describe. */
+  #requireDocumentId(
+    method: 'create' | 'createAll' | 'createAndCount' | 'upsert',
+    document: Record<string, MongoValue>,
+  ): Record<string, MongoValue> {
+    if (Object.hasOwn(document, DOCUMENT_ID)) return document;
+    const id = this.#documentIdField();
+    if (id === undefined || mongoFillsDocumentId(id.field)) return document;
+    const variantModel = this.#variantModelName();
+    const subject =
+      variantModel === undefined
+        ? `model "${this.#modelName}"`
+        : `variant "${variantModel}" of model "${this.#modelName}"`;
+    throw ormError(
+      'ORM.FIELD_REQUIRED',
+      `${method}() on ${subject} has no value for the document id "${id.name}"`,
+      {
+        why: `"${id.name}" is stored as _id. MongoDB fills a missing _id with an ObjectId, and "${id.name}" is not an ObjectId.`,
+        fix:
+          method === 'upsert'
+            ? `Give "${id.name}" a value in create, also when the filter names it.`
+            : `Give "${id.name}" a value.`,
+        meta: {
+          method,
+          model: this.#modelName,
+          field: id.name,
+          ...ifDefined('variant', this.#variantValue),
+        },
+      },
+    );
+  }
+
   #idFieldShape(): MongoFieldShape {
-    const model = this.#modelWithVariantFields();
-    const idField = model === undefined ? undefined : ownDocumentIdFieldOf(model)?.field;
+    const idField = this.#documentIdField()?.field;
     return idField
       ? contractFieldToMongoFieldShape(idField)
       : Object.freeze({ kind: 'unknown' as const });
@@ -1679,6 +1832,7 @@ export class MongoCollectionImpl<
   }
 
   #resolveUpdateDoc(
+    method: UpdateMethod,
     dataOrCallback:
       | UpdateInput<TContract, ModelName, TVariantValue>
       | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
@@ -1692,6 +1846,7 @@ export class MongoCollectionImpl<
       >();
       const ops = dataOrCallback(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps(method, ops);
       if (ops.length === 0) {
         return { $set: {} };
       }

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "`init` gets everything about a database from its facade"
+description: "`prisma orm init` installs the package for the chosen database first, and gets from its `init` entry point all that differs by database: starter contract, `db.ts`, drivers and more. The command line holds no templates. Any package can be named, but one outside our short list needs the keyword `prisma-orm-extension`. Our packages are installed at versions that fit the running one."
+x-belongs-to: "/design/subjects/command-line.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 325 — `init` gets everything about a database from its facade
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Command line](../../design/subjects/command-line.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18
@@ -73,7 +84,7 @@ The CLI holds no template, connection string or server check for any target. Aft
 | `peerPackages` | Installs these driver packages into the application |
 | `authoringModes` | Offers these ways to write the contract: PSL, TypeScript or both |
 | `starterContract(mode)` | Writes it as the starter contract |
-| `contractSample(mode)` | Shows it in the quick reference |
+| `contractSample(mode)` | The facade's own quick reference shows it as an example of a model |
 | `databaseFile()` | Writes it as `db.ts`, beside the emitted contract |
 | `envExample()` | Writes it into `.env.example`, and into `.env` with `--write-env` or when the user says yes to the question |
 | `quickReference(input)` | Writes it as the quick reference. `input` carries what the user chose, such as the authoring mode and the paths |
@@ -81,6 +92,8 @@ The CLI holds no template, connection string or server check for any target. Aft
 | `serverRequirement` | Optional. States the minimum server version in the quick reference |
 | `probe(databaseUrl, signal)` | Optional. With `--probe-db`, connects and reports the server's version; closes its connection when `signal` aborts |
 | `prisma7QuickReference(input)` | Optional. See [Projects coming from Prisma 6 and Prisma 7](#projects-coming-from-prisma-6-and-prisma-7) |
+
+The quick reference stays in the project while its contract and config change, so its text has to hold whatever they say. It links to the contract and to `prisma.config.ts` instead of repeating what they hold, and calls a sample an example.
 
 The CLI keeps everything that is the same for every target: which files exist and where they go, package manager detection, the text of `prisma.config.ts` around `configModule`, `tsconfig.json`, `.gitignore`, `.gitattributes`, the `package.json` scripts, the questions it asks and what it prints.
 

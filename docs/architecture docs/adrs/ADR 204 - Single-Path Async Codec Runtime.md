@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "Single-Path Async Codec Runtime"
+description: "Every codec's methods for reading and writing a value return a promise, so that a codec can wait, for example for a key. The interface has no mark for codecs that wait. Methods used to build a contract are synchronous, and so is creating a client. SQL codecs that never wait are now called without a promise (ADR 362). Nothing limits how many calls run at once."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 204 — Single-Path Async Codec Runtime
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
+
+> **Update — a SQL codec that never waits is used without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds the synchronous path this ADR left room for. The public `Codec` interface is as described here: both query-time methods return promises, and any caller may await them. In the SQL family, a value whose codec extends `SyncCodecImpl` is converted by a synchronous method instead of being awaited. Where this ADR says that the runtime always awaits, that holds for MongoDB, and in SQL for every other codec, for a subclass that overrides the asynchronous method, and for lists.
 
 > **Update — `targetTypes` is removed** by [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md): a codec names the data type it represents, and the data type declares how the database names the type. Where this ADR names `targetTypes`, it describes the codec shape of its time.
 
@@ -162,25 +175,15 @@ Encode and decode failures continue to be wrapped in the standard envelope shape
 - Decode failures throw `RUNTIME.DECODE_FAILED` with `{ table, column, codec }`, bounded `wirePreview`, and the original error on `cause`.
 - The redaction policy (cause routing, bounded `wirePreview`, validator-message redaction trigger) is preserved as-is. The redaction-trigger spelling itself is independent of this design and is tracked separately.
 
-## Walk-back framing
+## Room for a synchronous path
 
-A synchronous fast-path for sustained-throughput workloads is a future, **additive**, opt-in change — not a constraint on the public interface today. The walk-back path is:
-
-- A new `codecSync()` factory (in addition to, not replacing, `defineCodec()`) that constructs a codec whose query-time methods are typed as synchronous returns at the public boundary.
-- Predicates `isSyncEncoder(codec)` / `isSyncDecoder(codec)` that the runtime can call to take a faster, fully-sync encode/decode path that skips the `Promise.all` allocation and microtask hop.
-- The runtime gains a sync fast-path arm; the existing async path remains, unchanged, for codecs that opt in to async or that don't opt in to sync.
-
-For this opt-in to land cleanly, the design today must **not** introduce any of the following walk-back constraints:
+A synchronous path is an **additive**, opt-in extension of this design, and the SQL family has one: `SyncCodecImpl`, described in [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md). It could be added without breaking a codec or a caller because the public surface has none of the following, and it still has none of them:
 
 1. A sync/async marker on the public `Codec` interface (no `runtime`, `kind`, or equivalent field).
-2. Multiple factory variants (`codecSync` / `codecAsync`) — there is **one** factory, `defineCodec()`, today; `codecSync()` is the future additive opt-in.
-3. Exported sync-vs-async predicates.
-4. Conditional return types tied to async-ness on the public interface.
-5. A `TRuntime` generic on `Codec`.
-6. Documentation framing the author surface as "codec functions return Promises" (instead: "you may write sync or async; the factory accepts both").
-7. Public guarantees that depend on async-ness (e.g., "errors arrive via promise rejection" instead of "errors are wrapped in the standard envelope").
-
-Each of these would force the future `codecSync()` opt-in to be either a breaking change or a parallel, divergent code path. The single-path always-await design avoids all seven by keeping the sync/async distinction **invisible** at the public boundary. This list is the canonical statement of those constraints; downstream specs and plans defer to it.
+2. Published predicates that tell a synchronous codec from an asynchronous one. The SQL family's own are internal to the published package `@prisma/orm-family-sql`.
+3. Conditional return types tied to async-ness on the public interface.
+4. A `TRuntime` generic on `Codec`.
+5. Public guarantees that depend on async-ness (e.g., "errors arrive via promise rejection" instead of "errors are wrapped in the standard envelope").
 
 ## Trade-offs
 
@@ -191,9 +194,9 @@ Every cell encode/decode allocates one Promise even when the codec body is synch
 The runtime is mitigated by two factors:
 
 - **V8/JSC fast-async paths.** Modern engines (V8 since the 2018 fast-async revamp; JSC similarly) recognize already-resolved Promises in `Promise.all` continuations and resume on a single microtask tick after the last cell settles. Per-row microtask cost is O(1), not O(M).
-- **The future sync fast-path.** When sustained-throughput workloads make per-cell allocation load-bearing, the additive `codecSync()` opt-in (above) eliminates allocation entirely for the codecs that adopt it. The opt-in is non-breaking and lives alongside the always-await path.
+- **The synchronous path.** A value whose SQL codec extends `SyncCodecImpl` costs no promise, except in a list or when a subclass overrides the asynchronous method ([ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
 
-The assumption is that load-bearing scale is not yet present in production; the simpler shape ships now and the optimization layers on when measurement says it's needed. Performance assumptions are documented, not benchmarked; reviewers can stress-test them once.
+For a codec that has to wait, such as an encrypting one, the promise costs little beside the work it waits for.
 
 ### Type-checking overhead
 
@@ -216,7 +219,7 @@ The runtime encodes parameters and decodes cells via `Promise.all`. For sync-lif
 This is **acceptable but not safe at scale**. The standard-library `Promise.all` also propagates the first rejection without cancelling already-dispatched bodies; their results are discarded but the IO still runs to completion. Mitigations are intentionally deferred:
 
 - **Concurrency control (rate limit, batched dispatch).** No concurrency limit or bulk call exists for codec calls. The likely landing is a per-codec-or-per-trait dispatcher that bounds in-flight requests and lifts the public `Promise.all` shape into a configurable scheduler.
-- **`AbortSignal` plumbing.** **Resolved by [ADR 207 — Codec call context: per-query `AbortSignal` and column metadata](./ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md).** The codec dispatch surface now threads a per-execute `CodecCallContext` (`{ signal? }` at the framework level; `SqlCodecCallContext extends CodecCallContext { column? }` at the SQL layer) to every `codec.encode` / `codec.decode` call, and `runtime.execute(plan, { signal })` surfaces `RUNTIME.ABORTED` with cooperative cancellation. None of the seven walk-back constraints below are reintroduced.
+- **`AbortSignal` plumbing.** **Resolved by [ADR 207 — Codec call context: per-query `AbortSignal` and column metadata](./ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md).** The codec dispatch surface now threads a per-execute `CodecCallContext` (`{ signal? }` at the framework level; `SqlCodecCallContext extends CodecCallContext { column? }` at the SQL layer) to every `codec.encode` / `codec.decode` call, and `runtime.execute(plan, { signal })` surfaces `RUNTIME.ABORTED` with cooperative cancellation. It adds none of the shapes listed under [Room for a synchronous path](#room-for-a-synchronous-path).
 
 The single-path always-await design does not preclude either mitigation; both can land additively without changing the codec author surface.
 
@@ -244,7 +247,7 @@ Concretely, in this ADR’s original encode-focused slice:
 ## References
 
 - [ADR 030 — Result decoding & codecs registry](./ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md). The async-runtime-related sections of ADR 030 (decode boundary, codec async semantics, runtime invocation pattern) are superseded by this ADR; ADR 030 carries a "Superseded by" pointer for those sections. The codec **registry** model (precedence rules, registry metadata, error mapping codes) in ADR 030 is unchanged and remains in force.
-- [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md). Defines the stable codes (`RUNTIME.ENCODE_FAILED`, `RUNTIME.DECODE_FAILED`) and envelope shape used here.
-- [ADR 184 — Codec-owned value serialization](./ADR%20184%20-%20Codec-owned%20value%20serialization.md). Defines the build-time `encodeJson` / `decodeJson` seam (kept synchronous here).
+- [ADR 239 — Errors are structural envelopes with dotted namespace codes](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md). Defines the dotted codes and the `cause` chain of `RUNTIME.ENCODE_FAILED` and `RUNTIME.DECODE_FAILED`.
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md). Defines the build-time methods `toDataTypeValue` and `fromDataTypeValue` (synchronous, as the build-time methods are here).
 - [ADR 131 — Codec typing separation](./ADR%20131%20-%20Codec%20typing%20separation.md). Defines the codec generic shape (`Id`, `TTraits`, `TWire`, `TInput`); the generics are unchanged here, and the query-time method return shape is updated to `Promise<...>`.
 - [V8 fast-async revamp (2018)](https://v8.dev/blog/fast-async). Grounding for the resolved-await microtask-tick claim.

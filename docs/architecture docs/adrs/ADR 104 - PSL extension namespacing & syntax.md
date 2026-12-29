@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "PSL extension namespacing & syntax"
+description: "An extension adds to the Prisma schema language under a namespace of its own, as in `pgvector.Vector(...)`. It is composed in `prisma.config.ts` and never activated in the schema, and emitting runs none of its code. The contract lists it with its version under `extensions`, which no hash covers. The attributes in its examples, such as `@vector.column`, no longer hold."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 104 — PSL extension namespacing & syntax
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 Historical note: the current SQL PSL provider exposes extension-owned storage types via constructor expressions such as `pgvector.Vector(...)`. The attribute-based examples below describe the generic namespaced extension syntax direction captured in this ADR.
 
@@ -8,7 +19,7 @@ Historical note: the current SQL PSL provider exposes extension-owned storage ty
 
 We need a stable way for database and domain feature packs to extend PSL while keeping the emitted data contract deterministic and code-free. Examples include vector types and operators (pgvector), geospatial types and functions (PostGIS), and custom index strategies.
 
-Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted preflight, without executing arbitrary code during contract emission.
+Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted services, without executing arbitrary code during contract emission.
 
 ## Problem
 
@@ -158,7 +169,7 @@ Extension attributes attach **extra meaning** to a field (for example, “this `
 - `EMIT_EXT_VERSION_MISSING`
 - `EMIT_EXT_CANONICALIZATION_FAILURE`
 
-Errors map to `RuntimeError` codes per ADR 027 and ADR 068.
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ### TS-first parity
 

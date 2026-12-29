@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Aggregate roots and relation strategies"
+description: "The contract lists in `roots` which models can be queried directly, and under which name, such as `users` for the model `User`. Tools never infer this from the storage of a model. A model outside `roots` is reached through a relation or its base model. The second half of this record, a `strategy` on each relation, no longer holds: ADR 177 replaced it with an owner on the model."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 174 — Aggregate roots and relation strategies
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 > **Partial supersession:** The **relation strategy** design (`"strategy": "reference" | "embed"`) in this ADR has been superseded by [ADR 177 — Ownership replaces relation strategy](ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md). Embedding is now expressed via `"owner": "ParentModel"` on the owned model, with `storage.relations` on the parent mapping the relation to its physical location. The **aggregate roots** design (`roots` section) remains unchanged.
 

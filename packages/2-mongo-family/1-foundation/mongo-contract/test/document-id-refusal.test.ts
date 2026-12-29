@@ -3,9 +3,21 @@ import {
   documentIdBsonTypesOf,
   documentIdRefusalOf,
   documentIdRefusalReason,
+  mongoFillsDocumentId,
 } from '../src/document-id-refusal';
 import { mongoTypeLookups } from '../src/fake-type-lookups';
 import { arrayField, scalarField, voField } from './derive-json-schema-helpers';
+
+describe('mongoFillsDocumentId', () => {
+  it.each([
+    ['no field is stored as _id', undefined, true],
+    ['the field is an ObjectId', scalarField('mongo/objectId@1'), true],
+    ['the field is another scalar', scalarField('mongo/int32@1'), false],
+    ['the field is a value object', voField('Key'), false],
+  ])('when %s', (_case, field, filled) => {
+    expect(mongoFillsDocumentId(field)).toBe(filled);
+  });
+});
 
 describe('documentIdRefusalOf', () => {
   it.each([

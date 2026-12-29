@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Scalar types are named after the target on every surface"
+description: "An explicit scalar type is named after what the database stores, with a suffix for the application value where several codecs read it. PSL and `type.<Name>()` use the same name. Codec ids are never renamed, and need not match it. Names such as `Int` belong to convenience types. A renamed name stays as a deprecated alias until the next major version."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 257 — Scalar types are named after the target on every surface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 Status: **Accepted**
 

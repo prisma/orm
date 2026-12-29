@@ -49,7 +49,7 @@
 (not exported) interface CastFieldOptions, readonly required property from: readonly string[]
 (not exported) interface CastFieldOptions, readonly required property to: string
 (not exported) interface DeleteDocumentsOptions
-(not exported) interface DeleteDocumentsOptions, readonly optional property collation?: CollationOptions
+(not exported) interface DeleteDocumentsOptions, readonly optional property collation?: MongoCollation
 (not exported) interface DeleteDocumentsOptions, readonly required property collection: string
 (not exported) interface DeleteDocumentsOptions, readonly required property filter: Document
 (not exported) interface FieldRewriteOptions
@@ -125,7 +125,9 @@
 ./adapter/control: function createMongoAdapter(codecs?: MongoCodecRegistry): MongoAdapter
 ./adapter/control: function extractDb(driver: ControlDriverInstance<'mongo', 'mongo'>): Db
 ./adapter/control: function introspectSchema(db: Db): Promise<MongoSchemaIR>
-./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoControlDriverInstance
+./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoControlDriverWithDb
+./adapter/control: interface MongoControlDriverWithDb extends MongoControlDriverInstance
+./adapter/control: interface MongoControlDriverWithDb, readonly required property db: Db
 ./adapter/runtime: export default = const mongoRuntimeAdapterDescriptor: MongoRuntimeAdapterDescriptor<'mongo', MongoRuntimeAdapterInstance<'mongo'>>
 ./adapter: const mongoVectorNearOperation: OperationDescriptor
 ./adapter: const mongoVectorOperationDescriptors: OperationDescriptors
