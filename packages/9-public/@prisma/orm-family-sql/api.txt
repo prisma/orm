@@ -3766,6 +3766,7 @@
 ./relational-core/ast: function encodeLiteralDefault(codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>, codecRef: CodecRef, value: ColumnDefaultLiteralInputValue, where: LiteralDefaultColumn): Promise<EncodedLiteralDefault | undefined>
 ./relational-core/ast: function isDdlNode(value: unknown): value is DdlNode
 ./relational-core/ast: function isMembershipInArray(expr: BinaryExpr): boolean
+./relational-core/ast: function onceFromColumns<T>(columns: ReadonlyArray<ProjectionItem>, make: (columns: ReadonlyArray<ColumnItem>) => T): T | undefined
 ./relational-core/ast: function opaqueSql(text: string): OpaqueSql
 ./relational-core/ast: function renderOpaqueSql(sql: OpaqueSql): string
 ./relational-core/ast: interface Adapter, readonly required property profile: AdapterProfile
@@ -3930,6 +3931,7 @@
 ./relational-core/ast: type AnyParamRef = ParamRef | PreparedParamRef
 ./relational-core/ast: type AnyQueryAst = DeleteAst | InsertAst | RawQueryAst | SelectAst | UpdateAst
 ./relational-core/ast: type BinaryOp = NonExhaustive<'add' | 'divide' | 'eq' | 'gt' | 'gte' | 'in' | 'integerDivide' | 'isDistinctFrom' | 'isNotDistinctFrom' | 'like' | 'lt' | 'lte' | 'multiply' | 'neq' | 'notIn' | 'subtract'>
+./relational-core/ast: type ColumnItem = ProjectionItem & { readonly expr: ColumnRef; }
 ./relational-core/ast: type ContractSignatureReadResult = { readonly kind: 'absent'; } | { readonly kind: 'earlier-contract'; } | { readonly kind: 'no-table'; } | { readonly kind: 'present'; readonly record: ContractSignatureRecord; }
 ./relational-core/ast: type DdlTableConstraint = CheckExpressionConstraint | ForeignKeyConstraint | PrimaryKeyConstraint | UniqueConstraint
 ./relational-core/ast: type DescriptorCodecId<D> = D extends AnyCodecDescriptor ? D['codecId'] : never
@@ -4721,6 +4723,7 @@
 ./relational-core: function isDdlNode(value: unknown): value is DdlNode
 ./relational-core: function isExpression(value: unknown): value is Expression<ScopeField>
 ./relational-core: function isMembershipInArray(expr: BinaryExpr): boolean
+./relational-core: function onceFromColumns<T>(columns: ReadonlyArray<ProjectionItem>, make: (columns: ReadonlyArray<ColumnItem>) => T): T | undefined
 ./relational-core: function opaqueSql(text: string): OpaqueSql
 ./relational-core: function param<T>(value: T, opts: { codecId: string; }): ParamRef
 ./relational-core: function planFromAst<Row = unknown>(ast: AnyQueryAst, contract: Contract<SqlStorage>, laneId?: string): SqlQueryPlan<Row>
@@ -4949,6 +4952,7 @@
 ./relational-core: type CodecTypes = Record<string, { readonly output: unknown; }>
 ./relational-core: type CodecTypesBase = Record<string, { readonly input: unknown; readonly output: unknown; }>
 ./relational-core: type CodecValue<CodecId extends string, Nullable extends boolean, CT extends Record<string, { readonly input: unknown; }>> = (CodecId extends keyof CT ? CT[CodecId]['input'] : never) | NullSuffix<Nullable>
+./relational-core: type ColumnItem = ProjectionItem & { readonly expr: ColumnRef; }
 ./relational-core: type ColumnResolutionContract = { readonly domain: { readonly namespaces: Readonly<Record<string, { readonly models: Readonly<Record<string, unknown>>; }>>; }; readonly storage: { readonly namespaces: Readonly<Record<string, { readonly entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>; }>>; }; }
 ./relational-core: type ComparisonOperand<CodecId extends string, Nullable extends boolean, Input> = Expression<{ codecId: CodecId; nullable: Nullable; many?: never; input?: Input; }> | NoInfer<Input> | NullSuffix<Nullable>
 ./relational-core: type ComputeColumnJsType<TContract extends ColumnResolutionContract, NsId extends string, TableName extends string, ColumnName extends string, CodecTypes extends Record<string, { readonly output: unknown; }>> = ExtractTableToModel<TContract, NsId, TableName> extends (infer ModelName) ? [ModelName] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : ModelName extends string ? ExtractColumnToField<TContract, NsId, TableName, ColumnName> extends (infer FieldName) ? [FieldName] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : FieldName extends string ? NamespaceFieldOutput<TContract, NsId, ModelName, FieldName> extends (infer Out) ? [Out] extends [never] ? ColumnCodecFallback<TContract, NsId, TableName, ColumnName, CodecTypes> : Out : never : never : never : never : never
