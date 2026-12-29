@@ -285,7 +285,7 @@ describe('the documents an operation factory is given', () => {
       expect.objectContaining({
         message:
           'At validator.$jsonSchema.properties, setValidation of collection events holds a field with the name "$date", which Prisma cannot store.',
-        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.',
+        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Or, if you wrote the validator in migration.ts, change the name there.',
         nextActions: [
           {
             kind: 'edit-file',
@@ -298,7 +298,7 @@ describe('the documents an operation factory is given', () => {
           },
           {
             kind: 'edit-file',
-            label: 'If you wrote the validator in migration.ts, change the name there',
+            label: 'Or, if you wrote the validator in migration.ts, change the name there',
           },
         ],
       }),

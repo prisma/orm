@@ -51,7 +51,12 @@ describe('a refused Mongo operation names where it is', () => {
           'If a newer release of Prisma wrote this migration, upgrade Prisma',
         ),
         nextActions: [
-          { kind: 'edit-file', label: expect.stringContaining('change it so the operation') },
+          { kind: 'edit-file', label: expect.stringMatching(/the fields the format defines$/) },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
+          },
           {
             kind: 'user-choice',
             label: expect.stringContaining('restore it from version control'),

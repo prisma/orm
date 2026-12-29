@@ -53,7 +53,7 @@ import type { BsonInputValue, Document, MongoCollation, MongoValue } from '@inte
 import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { mongoTargetError } from '../mongo-target-errors';
+import { mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
 import {
@@ -907,6 +907,9 @@ function isStoredValue(value: unknown): value is StoredValue {
     : typeof value === 'string' || typeof value === 'boolean';
 }
 
+const SEARCH_WITH_RAW_UPDATE =
+  'In migration.ts, write this change as a dataTransform whose run is rawUpdateMany(…), which can search for any MongoDB value';
+
 function storedValuePlace(
   factory: string,
   options: StoredValueOptions,
@@ -918,6 +921,8 @@ function storedValuePlace(
       'MIGRATION.INVALID_OPERATION_ENTRY',
       `${factory} cannot match value ${mongoshText(value)} in field ${field} of collection ${collectionName}: it compares only strings, booleans, and numbers other than NaN, the infinities and -0.`,
       {
+        fix: `${SEARCH_WITH_RAW_UPDATE}. Then run the file again.`,
+        nextActions: [{ kind: 'edit-file', label: SEARCH_WITH_RAW_UPDATE }, RUN_MIGRATION_TS],
         meta: {
           context: factory,
           collection: collectionName,

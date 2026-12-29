@@ -55,7 +55,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { type } from 'arktype';
 import * as bson from 'bson';
-import { mongoTargetError } from '../mongo-target-errors';
+import { mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
 const IndexKeyJson = type({ '+': 'reject', field: 'string', direction: IndexKeyDirection });
@@ -992,8 +992,9 @@ function refusalOfOperation(
       {
         kind: 'edit-file',
         label:
-          "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again",
+          "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines",
       },
+      RUN_MIGRATION_TS,
       {
         kind: 'user-choice',
         label: 'If ops.json was edited by hand, restore it from version control',

@@ -16,7 +16,7 @@ import {
   type MongoValue,
 } from '@internal/mongo-value';
 import type { NextAction } from '@internal/utils/structured-error';
-import { mongoTargetError } from '../mongo-target-errors';
+import { mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -118,11 +118,7 @@ const LET_MONGODB_COMPARE_ACTIONS: readonly NextAction[] = [
     reason:
       'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.',
   },
-  {
-    kind: 'run-command',
-    label: 'Run the file again',
-    command: 'node <migration folder>/migration.ts',
-  },
+  RUN_MIGRATION_TS,
 ];
 
 function unsupported(message: string, operator: string) {

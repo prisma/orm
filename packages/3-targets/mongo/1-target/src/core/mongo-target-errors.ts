@@ -1,4 +1,8 @@
-import type { StructuredError, StructuredErrorOptions } from '@internal/utils/structured-error';
+import type {
+  NextAction,
+  StructuredError,
+  StructuredErrorOptions,
+} from '@internal/utils/structured-error';
 import { structuredError } from '@internal/utils/structured-error';
 
 export type MongoTargetErrorCode =
@@ -24,6 +28,13 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.PRECHECK_FAILED'
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
+
+/** The step after a change in a `migration.ts`. */
+export const RUN_MIGRATION_TS: NextAction = {
+  kind: 'run-command',
+  label: 'Run the file again',
+  command: 'node <migration folder>/migration.ts',
+};
 
 export function mongoTargetError(
   code: MongoTargetErrorCode,

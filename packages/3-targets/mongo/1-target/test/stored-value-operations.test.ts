@@ -148,6 +148,27 @@ describe('stored value refusals', () => {
     );
   });
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0, { a: 1 }])(
+    'says how to search for %o instead',
+    (value) => {
+      expect(() =>
+        removeStoredValue({ collection: 'users', field: 'score', value: blindValue(value) }),
+      ).toThrow(
+        expect.objectContaining({
+          fix: expect.stringMatching(/a dataTransform whose run is rawUpdateMany\(…\)/),
+          nextActions: [
+            { kind: 'edit-file', label: expect.stringContaining('rawUpdateMany(…)') },
+            {
+              kind: 'run-command',
+              label: 'Run the file again',
+              command: 'node <migration folder>/migration.ts',
+            },
+          ],
+        }),
+      );
+    },
+  );
+
   it('refuses a path that does not end at a key', () => {
     expect(() =>
       removeStoredValue({ collection: 'users', field: 'tags', path: '$[*]', value: 'a' }),
