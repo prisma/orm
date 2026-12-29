@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "9e1909176487bb3c",
-    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "fingerprint": "fbf63b76b28ef3fa",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
     "path": "./contract-ts",
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "486029b4906cba35",
+    "fingerprint": "12f6788e60b6f689",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "73dff022c11faa3b",
-    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "fingerprint": "2101abe231c17210",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "9e1909176487bb3c",
-    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "fingerprint": "fbf63b76b28ef3fa",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -77,7 +77,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "486029b4906cba35",
+    "fingerprint": "12f6788e60b6f689",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
@@ -86,8 +86,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "73dff022c11faa3b",
-    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
+    "fingerprint": "2101abe231c17210",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them. The open set `IndexShapeRule`, the `rule` of its kind `indexShape`, gains `document-id`, the refusal of an index on `_id` alone."
   },
   {
     "path": "./value/mongodb-types",

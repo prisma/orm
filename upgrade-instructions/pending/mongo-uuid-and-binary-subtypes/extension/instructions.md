@@ -17,13 +17,14 @@ changes:
       matches:
         - '\bpromoteBuffers\b'
         - '\bBuffer\.isBuffer\('
+        - '\bfromWire\b[^\n]*\bBuffer\b'
 ---
 
 ## `mongo-bytes-reads-plain-bytes-only`
 
 This applies to an extension that declares MongoDB fields with `mongo/binary@1`, or stores binary data that such a field reads.
 
-- If the field holds UUIDs of subtype 4, use `mongo/uuid@1`: `type.Uuid()` in a contract. Its value is lower-case text with hyphens.
+- If the field holds only UUIDs of subtype 4, use `mongo/uuid@1`: `type.Uuid()` in a contract. Its value is lower-case text with hyphens. First count what each database holds, with the script of the instructions for applications under the same id: a document that still holds plain bytes makes the read of a `Uuid` field fail. Those instructions also say how to rewrite plain bytes, and to use `mongo/bson@1` where that isn't possible.
 - If it holds another subtype, use `mongo/bson@1`, which reads the driver's `Binary` with its subtype, or a codec of your own over a data type with `bsonTypes: ['binData']`.
 - If it holds plain bytes, write them with subtype 0. Nothing else changes.
 - Code that calls the codec's `fromWire` itself, such as a test, passes a `Binary`: `new Binary(bytes)`.

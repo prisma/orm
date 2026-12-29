@@ -116,10 +116,10 @@ async function isUnique() {
   if (path === '_id') return true;
   const names = await database.listCollections({ name: collectionName }).toArray();
   const indexes = names.length === 0 ? [] : await collection.indexes();
-  return indexes.some(
-    ({ key, unique, partialFilterExpression }) =>
-      unique && partialFilterExpression === undefined && Object.keys(key).join() === path,
-  );
+  return indexes.some(({ key, unique, partialFilterExpression }) => {
+    const [field, ...others] = Object.keys(key);
+    return unique && partialFilterExpression === undefined && field === path && others.length === 0;
+  });
 }
 
 /** Pairs of documents that hold the same UUID, in whatever forms. */
@@ -127,7 +127,12 @@ async function duplicatesOf(candidates) {
   const wanted = new Map(candidates.map(({ _id, uuid }) => [uuid.toString(), _id]));
   const forms = candidates.flatMap(({ uuid }) => formsOf(uuid));
   const found = [];
-  const twins = collection.find({ [path]: { $in: forms } }, { projection });
+  const [first, ...rest] = candidates;
+  const areOfOneDocument = rest.every(({ _id }) => shown(_id) === shown(first._id));
+  const filter = { [path]: { $in: forms } };
+  // Without this, each part of a long list would read the whole document again.
+  if (path !== '_id' && areOfOneDocument) filter._id = { $ne: first._id };
+  const twins = collection.find(filter, { projection });
   for await (const twin of twins) {
     for (const { value } of valuesAt(twin, path.split('.'))) {
       const uuid = String(asUuid(value) ?? value);
@@ -147,6 +152,10 @@ async function inspect() {
   const unique = await isUnique();
   let read = 0;
   let candidates = [];
+  const flush = async () => {
+    for (const pair of await duplicatesOf(candidates)) duplicates.add(pair);
+    candidates = [];
+  };
   const cursor = collection.find({}, { projection, batchSize: BATCH });
   for await (const document of cursor) {
     read += 1;
@@ -155,6 +164,7 @@ async function inspect() {
     }
     for (const { value, uuid } of changesOf(document)) {
       if (unique) candidates.push({ _id: document._id, uuid });
+      if (candidates.length >= BATCH) await flush();
       if (typeof value === 'string') continue;
       converted[value.sub_type] ??= { total: 0, standard: 0, examples: [] };
       const group = converted[value.sub_type];
@@ -162,13 +172,8 @@ async function inspect() {
       if (looksStandard(uuid)) group.standard += 1;
       if (group.examples.length < 3) group.examples.push(uuid.toString());
     }
-    if (candidates.length >= BATCH) {
-      for (const pair of await duplicatesOf(candidates)) duplicates.add(pair);
-      candidates = [];
-    }
   }
-  if (candidates.length > 0)
-    for (const pair of await duplicatesOf(candidates)) duplicates.add(pair);
+  if (candidates.length > 0) await flush();
   return { kinds, duplicates, converted, read };
 }
 
