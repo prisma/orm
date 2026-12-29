@@ -678,7 +678,7 @@ pnpm prisma db sign --db $DATABASE_URL
 
 **The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
 
-With `prisma6Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: Prisma 6 owns the database, so change it with that one. The steps below don't apply then.
+With `prisma6Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: Prisma 6 owns the database, so change it with that one. If the error stays, signing again does not help: `migrations/` holds Prisma 8 migrations that this project should not have yet, so ask the user about them. The steps below don't apply then.
 
 **Never reset or drop the database.** It can always be moved. The error reads the database's change policy and gives the recovery it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
 

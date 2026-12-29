@@ -4,6 +4,14 @@
   "target": "mongo",
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
+    "Device": {
+      "model": "Device",
+      "namespace": "unbound"
+    },
+    "Reading": {
+      "model": "Reading",
+      "namespace": "unbound"
+    },
     "Session": {
       "model": "Session",
       "namespace": "unbound"
@@ -17,6 +25,109 @@
     "namespaces": {
       "unbound": {
         "models": {
+          "Device": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "readings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "deviceId"
+                  ]
+                },
+                "to": {
+                  "model": "Reading",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Device",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "label": {
+                  "field": "label"
+                }
+              }
+            }
+          },
+          "Reading": {
+            "fields": {
+              "deviceId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/binary@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "value": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int64Number@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "device": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "deviceId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Device",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "Reading",
+              "fields": {
+                "deviceId": {
+                  "field": "deviceId"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "value": {
+                  "field": "value"
+                }
+              }
+            }
+          },
           "Session": {
             "fields": {
               "id": {
@@ -139,6 +250,12 @@
       "unbound": {
         "entries": {
           "collection": {
+            "Device": {
+              "kind": "mongo-collection"
+            },
+            "Reading": {
+              "kind": "mongo-collection"
+            },
             "Session": {
               "kind": "mongo-collection"
             },
@@ -151,7 +268,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "79d5d5ec88a62dfd0ed9e202cc2feffb3ed7e312cd512dce63965d676de65e8c"
+    "storageHash": "b88d4d6a35dad33c359b36f94a81b4879463e1f06ce20943b963edc314c1d596"
   },
   "requiredCapabilities": [],
   "extensions": {},

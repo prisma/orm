@@ -131,7 +131,7 @@ For Java, reverse `[0, 8]` and `[8, 16]`. Without knowing the order, you can't l
 
 ### The contract comes from a Prisma 6 schema
 
-This schema can't say `Uuid` or `Bson`. If `count` shows more than subtype 0, leave the field out with `select` until the project moves to a Prisma 8 schema, in reads and in writes that return documents. Without `select`, `updateFirst`, `updateAll`, `upsert` and `deleteFirst` change the database and then throw; `deleteAll` throws before it deletes anything.
+This schema has no `Uuid`, and while Prisma 6 code uses the field, don't declare it `Unsupported("...")` either: Prisma 8 reads that as `Bson`, but it hides the field from the Prisma 6 client. If `count` shows more than subtype 0, leave the field out with `select` until the project moves to a Prisma 8 schema, in reads and in writes that return documents. Without `select`, `updateFirst`, `updateAll`, `upsert` and `deleteFirst` change the database and then throw; `deleteAll` throws before it deletes anything.
 
 ```ts
 const user = await db.orm.User.where({ id }).select('id', 'name').first();
@@ -155,7 +155,7 @@ const write = db.raw.collection('User').updateOne({ name: 'Ada' }, { $set: { dev
 await runtime.execute(write.build());
 ```
 
-A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, and a filter by it or a relation finds nothing. Keep that model on Prisma 6 until the move, or use `db.raw`.
+A model whose `Bytes` `@id` holds UUIDs can't be used through the ORM: a read refuses the id, also in an `include`, and a filter by it finds nothing, so an `upsert` inserts a second document. Keep that model on Prisma 6 until the move, or use `db.raw`.
 
 When the project moves to a Prisma 8 schema, follow the steps above from `count` on.
 

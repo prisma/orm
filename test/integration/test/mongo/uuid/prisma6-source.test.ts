@@ -80,3 +80,49 @@ describe('a Bytes field of a Prisma 6 schema that holds a UUID', {
       expect(await db.orm.User.where({ name: 'count' }).deleteAndCount()).toBe(1);
     }));
 });
+
+describe('a Bytes id of a Prisma 6 schema that holds a UUID', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  const idRefused = { code: 'RUNTIME.DECODE_FAILED', details: { path: '_id', subtype: 4 } };
+  const bytes = new Uint8Array(device.buffer);
+
+  it('fails on read, naming the id', () =>
+    withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+      await mongoDb.collection<{ _id: UUID }>('Device').insertOne({ _id: device, label: 'uuid' });
+
+      await expect(db.Device.where({ label: 'uuid' }).first()).rejects.toMatchObject(idRefused);
+      expect(await db.Device.where({ label: 'uuid' }).select('label').first()).toEqual({
+        label: 'uuid',
+      });
+    }));
+
+  it('is not found by a filter, so an upsert inserts a second document', () =>
+    withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+      const devices = mongoDb.collection<{ _id: UUID | Binary }>('Device');
+      await devices.insertOne({ _id: device, label: 'uuid' });
+
+      expect(await db.Device.where({ id: bytes }).first()).toBeNull();
+      await db.Device.where({ id: bytes }).upsert({
+        create: { id: bytes, label: 'inserted' },
+        update: {},
+      });
+      expect(await devices.find().sort({ label: 1 }).toArray()).toEqual([
+        { _id: new Binary(device.buffer, 0), label: 'inserted' },
+        { _id: device, label: 'uuid' },
+      ]);
+    }));
+
+  it('fails in an include, where the key holds the same UUID', () =>
+    withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
+      await mongoDb.collection<{ _id: UUID }>('Device').insertOne({ _id: device, label: 'uuid' });
+      await mongoDb.collection('Reading').insertOne({ value: 1, deviceId: device });
+
+      await expect(
+        db.Reading.select('value').include('device').all().toArray(),
+      ).rejects.toMatchObject({ details: { path: 'device._id', subtype: 4 } });
+      await expect(
+        db.Device.select('label').include('readings').all().toArray(),
+      ).rejects.toMatchObject({ details: { path: 'readings.0.deviceId', subtype: 4 } });
+    }));
+});

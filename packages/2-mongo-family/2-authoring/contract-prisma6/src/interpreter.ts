@@ -1563,6 +1563,23 @@ function ignoredFieldReferenced(
   );
 }
 
+/** Whether the side of a relation that holds the key is marked `@ignore`. The Prisma 6 client then has the relation on neither side. */
+function isKeySideIgnored(
+  keyHolder: ModelSymbol,
+  targetModel: string,
+  relationName: string | undefined,
+): boolean {
+  return Object.values(keyHolder.fields).some((field) => {
+    if (field.typeName !== targetModel || field.typeConstructor !== undefined) return false;
+    if (!field.attributes.some((attribute) => attribute.name === 'ignore')) return false;
+    const relation = field.attributes.find((attribute) => attribute.name === 'relation');
+    return (
+      relation?.args.some((arg) => arg.name === 'fields') === true &&
+      stringArgument(relation) === relationName
+    );
+  });
+}
+
 function readRelationFields(
   build: ModelBuild,
   builds: ReadonlyMap<string, ModelBuild>,
@@ -1601,6 +1618,7 @@ function readRelationFields(
     if (target === undefined) continue;
     const hasKeys = args?.fields !== undefined || args?.references !== undefined;
     if (!hasKeys) {
+      if (isKeySideIgnored(target.located.symbol, symbol.name, args?.name)) continue;
       out.backRelations.push({
         modelName: symbol.name,
         field,

@@ -8,6 +8,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `referential-actions/` holds the evidence for the warning about `onDelete` and `onUpdate`, run the same way. The Prisma 6 client refuses a delete or key change under `NoAction` as it does under `Restrict` (P2014), on required and optional keys and on self-relations. It also performs the actions of relation fields and models marked `@ignore`. With nothing written, it refuses the delete when any field of a compound key is required, and clears the key when all are optional. A delete that is refused changes nothing, also when it would cascade and the document that refuses it is one level down.
 
+`ignored-relation-side/` holds relations with `@ignore` on one side only, one-to-many and one-to-one: the client has none of them on either side.
+
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
 
 `nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.

@@ -142,5 +142,17 @@
     "file": "schema.prisma",
     "line": 35,
     "message": "Field \"Address.point\": @default(\"{}\") is not supported, and Prisma 6 refuses it on this field on MongoDB too. Remove it."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 36,
+    "message": "Field \"Address.zip\": @default(\"0000\") is not supported. Prisma 8 fills no value inside a composite type. The Prisma 6 client fills this default today, on create and also when it reads a stored \"Address\" value that lacks \"zip_code\". Without the default, that read fails, and every \"Address\" value the Prisma 6 app writes must then include \"zip\". So first write the value into every stored \"Address\" value that lacks it, then set it in the application code that creates documents, and only then remove the default."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_COMPOSITE_MAP_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 36,
+    "message": "Field \"Address.zip\": @map on a field of a composite type is not supported: Prisma 8 stores each field of a value object under its own name. Rename the field to \"zip_code\", the name it is stored under, and remove @map. The Prisma 6 client then names the field \"zip_code\" too, so change the Prisma 6 code that uses \"zip\". Stored documents stay as they are."
   }
 ]

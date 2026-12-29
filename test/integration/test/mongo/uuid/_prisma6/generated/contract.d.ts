@@ -17,7 +17,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'79d5d5ec88a62dfd0ed9e202cc2feffb3ed7e312cd512dce63965d676de65e8c'>;
+  StorageHashBase<'b88d4d6a35dad33c359b36f94a81b4879463e1f06ce20943b963edc314c1d596'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -45,6 +45,19 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 
 export namespace Models {
+  export type unbound_Device = {
+    id: FieldOutputTypes['unbound']['Device']['id'];
+    label: FieldOutputTypes['unbound']['Device']['label'];
+    readings: unbound_Reading[];
+    readonly [RelationKeys]?: 'readings';
+  };
+  export type unbound_Reading = {
+    deviceId: FieldOutputTypes['unbound']['Reading']['deviceId'];
+    id: FieldOutputTypes['unbound']['Reading']['id'];
+    value: FieldOutputTypes['unbound']['Reading']['value'];
+    device: unbound_Device;
+    readonly [RelationKeys]?: 'device';
+  };
   export type unbound_Session = {
     id: FieldOutputTypes['unbound']['Session']['id'];
     label: FieldOutputTypes['unbound']['Session']['label'];
@@ -63,6 +76,8 @@ export namespace Models {
 
 export declare const models: {
   unbound: {
+    Device: Models.unbound_Device;
+    Reading: Models.unbound_Reading;
     Session: Models.unbound_Session;
     User: Models.unbound_User;
   };
@@ -78,6 +93,8 @@ type ContractBase = Omit<
         readonly kind: 'mongo-database';
         readonly entries: {
           readonly collection: {
+            readonly Device: MongoCollection;
+            readonly Reading: MongoCollection;
             readonly Session: MongoCollection;
             readonly User: MongoCollection;
           };
@@ -91,6 +108,8 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
+    readonly Device: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Device' };
+    readonly Reading: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Reading' };
     readonly Session: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Session' };
     readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
@@ -98,6 +117,76 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly unbound: {
         readonly models: {
+          readonly Device: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/binary@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+              };
+            };
+            readonly relations: {
+              readonly readings: {
+                readonly to: {
+                  readonly namespace: 'unbound' & NamespaceId;
+                  readonly model: 'Reading';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deviceId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly collection: 'Device';
+              readonly fields: {
+                readonly id: { readonly field: '_id' };
+                readonly label: { readonly field: 'label' };
+              };
+            };
+          };
+          readonly Reading: {
+            readonly fields: {
+              readonly deviceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/binary@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
+              };
+              readonly value: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/int64Number@1' };
+              };
+            };
+            readonly relations: {
+              readonly device: {
+                readonly to: {
+                  readonly namespace: 'unbound' & NamespaceId;
+                  readonly model: 'Device';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly collection: 'Reading';
+              readonly fields: {
+                readonly deviceId: { readonly field: 'deviceId' };
+                readonly id: { readonly field: '_id' };
+                readonly value: { readonly field: 'value' };
+              };
+            };
+          };
           readonly Session: {
             readonly fields: {
               readonly id: {
