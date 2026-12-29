@@ -11,7 +11,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | # | Slice | Ticket | Depends on | Outcome | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `document-id-on-create` | TML-4389 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id | Merged, prisma/orm#31623 |
-| 2 | `reader-ids` | TML-4386 | prisma/orm#31632 (a `Bytes` id that holds a UUID then fails on read, and is not silently missed by every filter); 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` | In review, prisma/orm#31629 |
+| 2 | `reader-ids` | TML-4386 | 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of the types MongoDB allows except `Bytes`, which waits for prisma/orm#31632 (without it, every filter silently misses a `Bytes` id that holds a UUID), `now()` and `@updatedAt` on optional fields, and `Unsupported` | Merged, prisma/orm#31629 |
 | 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do | In review, prisma/orm#31631 |
 | 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused in PSL and TypeScript, and left out with a warning by the reader | In review, prisma/orm#31644 |
 | 5 | `id-generators` | TML-4182 | 1, 2, and the rewrite of `upsert` (prisma/orm#31621): generated ids become common here, and until then some upserts with one are refused | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults | Not started |
@@ -32,7 +32,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 2. `reader-ids`
 
 - **Criteria:** spec 1, 2 and 6 for these constructs, and 6 for every refusal no other slice touches: the pass over their messages.
-- **Tests:** a fixture for each id type (`String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, enum), `Json @id`, an `@id` without `@map("_id")`, optional generated fields, `@ignore` on an ObjectId id and on another id, and `Unsupported` on a model, in a composite type and as a list; an integration test that emits, signs, strictly verifies, reads and writes a database with documents Prisma 6 wrote.
+- **Tests:** a fixture for each id type (`String`, `Int`, `BigInt`, `DateTime`, `Float`, `Boolean`, enum), `Bytes @id` and `Json @id`, which are refused, an `@id` without `@map("_id")`, optional generated fields, `@ignore` on an ObjectId id and on another id, and `Unsupported` on a model, in a composite type and as a list; an integration test that emits, signs, strictly verifies, reads and writes a database with documents Prisma 6 wrote.
 
 ### 3. `referential-actions`
 

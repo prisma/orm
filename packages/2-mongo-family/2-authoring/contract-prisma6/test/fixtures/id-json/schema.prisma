@@ -1,0 +1,17 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model JsonKey {
+  id Json @id @map("_id")
+}
+
+model JsonDefaultKey {
+  id Json @id @default("{}") @map("_id")
+}
+
+model IgnoredJson {
+  id    Json   @id @map("_id") @ignore
+  token String @unique
+}
