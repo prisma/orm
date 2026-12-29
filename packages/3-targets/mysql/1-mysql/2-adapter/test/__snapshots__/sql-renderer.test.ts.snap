@@ -397,7 +397,7 @@ exports[`MySQL lowering of a statement embedded in raw SQL > renders a select pa
       "value": 2,
     },
   ],
-  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1 AND EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?2))",
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`email\` = ?1 AND (EXISTS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?2)))",
 }
 `;
 
@@ -434,6 +434,27 @@ exports[`MySQL lowering of a statement embedded in raw SQL > splices a select in
     },
   ],
   "sql": "WITH x AS (SELECT \`user\`.\`id\` AS \`id\`, \`user\`.\`email\` AS \`email\` FROM \`user\` WHERE \`user\`.\`id\` > ?1) SELECT id FROM x",
+}
+`;
+
+exports[`MySQL lowering of expressions > groups raw SQL that holds an OR inside AND, a comparison and a null check 1`] = `
+{
+  "params": [],
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (\`user\`.\`id\` = 1 AND (email IS NULL OR id > 1))",
+}
+`;
+
+exports[`MySQL lowering of expressions > groups raw SQL that holds an OR inside AND, a comparison and a null check 2`] = `
+{
+  "params": [],
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (email IS NULL OR id > 1) = FALSE",
+}
+`;
+
+exports[`MySQL lowering of expressions > groups raw SQL that holds an OR inside AND, a comparison and a null check 3`] = `
+{
+  "params": [],
+  "sql": "SELECT \`user\`.\`id\` AS \`id\` FROM \`user\` WHERE (email IS NULL OR id > 1) IS NULL",
 }
 `;
 

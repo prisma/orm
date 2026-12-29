@@ -1,6 +1,9 @@
 import {
+  AndExpr,
+  BinaryExpr,
   ColumnRef,
   LiteralExpr,
+  NullCheckExpr,
   ParamRef,
   ProjectionItem,
   RawExpr,
@@ -139,5 +142,32 @@ describe('RawExpr sqlite lowering', () => {
 
     expect(lowered.sql).toContain("status = 'active'");
     expect(lowered.params).toHaveLength(0);
+  });
+
+  const either = new RawExpr({
+    parts: ['email IS NULL OR id > 1'],
+    returns: { codecId: 'sqlite/boolean@1', nullable: false },
+  });
+
+  it.each([
+    [
+      'AND',
+      AndExpr.of([BinaryExpr.eq(ColumnRef.of('user', 'id'), LiteralExpr.of(1)), either]),
+      '("user"."id" = 1 AND (email IS NULL OR id > 1))',
+    ],
+    [
+      'a comparison',
+      BinaryExpr.eq(either, LiteralExpr.of(false)),
+      '(email IS NULL OR id > 1) = false',
+    ],
+    ['a null check', NullCheckExpr.isNull(either), '(email IS NULL OR id > 1) IS NULL'],
+  ])('groups a RawExpr that holds an OR inside %s', (_name, where, expected) => {
+    const lowered = renderLoweredSql(
+      selectWithWhere(where),
+      contract,
+      sqliteCodecDescriptorRegistry,
+    );
+
+    expect(lowered.sql).toBe(`SELECT "user"."id" AS "id" FROM "user" WHERE ${expected}`);
   });
 });

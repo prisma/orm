@@ -310,6 +310,20 @@ describe('e2e: ORM on SQLite', { timeout: timeouts.databaseOperation }, () => {
       });
     });
 
+    it('keeps every filter when one is raw SQL with an OR', async () => {
+      await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
+        const { Post } = ormClient[UNBOUND_NAMESPACE_ID];
+        const deleted = await Post.select('id')
+          .where({ userId: 1 })
+          .where((p, { fns }) =>
+            fns.raw`${p.views} < 20 OR ${p.views} >= 100`.returns('sqlite/boolean@1'),
+          )
+          .deleteAll();
+
+        expect(deleted).toEqual([{ id: 1 }]);
+      });
+    });
+
     it('deleteAll returns deleted rows', async () => {
       await withSqliteTestRuntime<Contract>(contractJsonPath, async ({ ormClient }) => {
         await ormClient[UNBOUND_NAMESPACE_ID].User.create({
