@@ -69,13 +69,13 @@ export function readsRowsByKnownMethods(): boolean {
   return hasMethods(Query?.prototype, ['handleRowDescription', 'handleDataRow']);
 }
 
-function rowsNotReceived(received: number, reported: number): Error {
+function rowsNotReceived(received: number, reported: number | undefined): Error {
   const fix =
     'Install the version of pg that you used before, and report the newer one to Prisma. Check whether a statement that writes was stored before you run it again.';
   return Object.assign(
     driverError(
       'DRIVER.ROWS_NOT_RECEIVED',
-      `The server reported ${reported} row${reported === 1 ? '' : 's'}, but the installed version of pg passed ${received} to Prisma. The statement has run.`,
+      `The installed version of pg passed another number of rows to Prisma than the server reported. Reported: ${reported ?? 'not passed on by pg'}. Passed: ${received}. The statement has run.`,
     ),
     { fix, nextActions: [{ kind: 'edit-file' as const, label: fix }] },
   );

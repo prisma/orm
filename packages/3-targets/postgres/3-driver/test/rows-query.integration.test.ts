@@ -246,7 +246,7 @@ describe('the rows of a statement', { timeout: timeouts.databaseOperation }, () 
         ),
       ).rejects.toMatchObject({
         code: 'DRIVER.ROWS_NOT_RECEIVED',
-        message: expect.stringContaining('The server reported 2 rows, but'),
+        message: expect.stringContaining('Reported: 2. Passed: '),
         fix: expect.stringContaining('pg'),
       });
     });
