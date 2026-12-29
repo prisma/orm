@@ -17,7 +17,7 @@ Use this instead:
 
 ## Why
 
-Tools whose migrations are SQL scripts need a shadow database, because a script doesn't say what schema it leads to. The tool has to run all scripts and look at the result. Prisma 7 did this in `migrate dev`, so users needed a second database, the right to create one, and the same extensions and versions in it.
+A tool that keeps only SQL scripts can't tell from a script what schema it leads to. So it runs all scripts in a shadow database and looks at the result. Prisma 7 did this in `migrate dev`, so users needed a second database, the right to create one, and the same extensions and versions in it.
 
 A Prisma 8 migration names the contract it starts from and the contract it leads to, and both are files in the repository. So the schema it leads to is known without running it.
 

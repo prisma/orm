@@ -45,7 +45,7 @@ Open this list before you propose a new feature or surface, or judge a feature r
 - [ADR 350](adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md): no error, next action, command output or skill advice suggests deleting an invariant a ref requires, except to replace a misspelt id no migration provides; a refused deploy is not a reason to delete one. Add a migration that provides the data change instead.
 - [ADR 351](adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md): no filter value that is `undefined` means "leave this out" or "is null"; write an optional filter with `with`, and pass `null` to match rows that have no value.
 - [ADR 364](adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md): no shadow database in Prisma ORM; check migrations with `migration check`, and preview a deploy with `db migrate --dry-run --to <ref>` where the database can be reached.
-- [ADR 365](adrs/ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md): no preflight in the CLI and no client for a particular preflight service; a preflight comes from the user's stack as an optional capability, and none is built yet.
+- [ADR 365](adrs/ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md): no preflight in the CLI or Prisma ORM, and no client for a particular preflight service; a preflight comes from the user's stack as an optional capability, and none is built yet.
 
 ## Core Architecture
 
@@ -301,7 +301,7 @@ Requests answered with a no, with what to use instead. Every Accepted row is on 
 | 349 | A dry run takes exactly the inputs of the run it previews | No `--from` on `db migrate --dry-run` or `migration status`, and no offline preview; preview a deploy with `db migrate --dry-run --to <ref>` against the database, with a read-only connection | [ADR 349 - A dry run takes exactly the inputs of the run it previews.md](adrs/ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md) |
 | 351 | A filter value that is `undefined` is refused | Prisma 7's "leave this out" meaning is gone, and `undefined` does not mean "is null" either: write an optional filter with `with`, and pass `null` for rows with no value | [ADR 351 - A filter value that is undefined is refused.md](adrs/ADR%20351%20-%20A%20filter%20value%20that%20is%20undefined%20is%20refused.md) |
 | 364 | Prisma ORM does not use a shadow database | Use `migration check`, and `db migrate --dry-run` where the database can be reached | [ADR 364 - Prisma ORM does not use a shadow database.md](adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md) |
-| 365 | A preflight comes from the user's stack, not from the CLI | No preflight in the CLI; it is an optional capability of the stack, not built yet | [ADR 365 - A preflight comes from the user's stack, not from the CLI.md](adrs/ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md) |
+| 365 | A preflight comes from the user's stack, not from the CLI | No preflight in the CLI or Prisma ORM; it is an optional capability of the stack, not built yet | [ADR 365 - A preflight comes from the user's stack, not from the CLI.md](adrs/ADR%20365%20-%20A%20preflight%20comes%20from%20the%20user's%20stack%2C%20not%20from%20the%20CLI.md) |
 
 ## Notes
 
