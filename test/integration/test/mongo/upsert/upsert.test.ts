@@ -360,6 +360,32 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     });
   });
 
+  it('fills a field that has only an update default on a match, and not in a new document', async () => {
+    const { orm } = setup('plain');
+    const id = uniqueId();
+    const accounts = server.client.db('plain').collection<{ _id: string }>('accounts');
+    const upsert = () =>
+      orm.accounts.where({ id }).upsert({
+        create: { id, owner: 'me', name: id, balance: 0 },
+        update: (u) => [u.balance.inc(1)],
+      });
+    await upsert();
+    expect(await accounts.findOne({ _id: id })).toEqual({
+      _id: id,
+      owner: 'me',
+      name: id,
+      balance: 0,
+    });
+    await upsert();
+    expect(await accounts.findOne({ _id: id })).toEqual({
+      _id: id,
+      owner: 'me',
+      name: id,
+      balance: 1,
+      changedAt: expect.any(Date),
+    });
+  });
+
   describe('when a stored document holds only the fields of the filter', () => {
     it('updates it for a filter on another field', async () => {
       const { docs, orm } = setup('plain');
