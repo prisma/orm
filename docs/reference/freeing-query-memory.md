@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Freeing the memory of a finished query"
+description: "How to write code that runs for every query, statement or row, so that the rows of a finished query are freed soon: which four patterns to avoid, such as a getter in an object literal, what to write instead, and why the JavaScript engine otherwise keeps the rows in memory."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # Freeing the memory of a finished query
+
+> **This page isn't binding.** It belongs to [Runtime and middleware](../design/subjects/runtime-and-middleware.md), where you find what has been decided. <!-- recall -->
 
 For contributors who write code that runs for every query, statement or row. The lint rule `no-per-call-hidden-class` and the memory test of the PostgreSQL client send you here.
 

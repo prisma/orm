@@ -1,4 +1,17 @@
+---
+type: ADR
+title: "Client generators are field attributes, and a type alias is expanded into each column"
+description: "`@default` is only what the database writes. The client's values are written `@onCreate(uuid())` or `@onUpdate(now())`, and the column's codec picks the generator. A type alias may carry these attributes, but not `@id` or `@unique`. The contract stores only the columns, not the alias. Field presets and `@updatedAt` are refused: write `@onCreate(now()) @onUpdate(now())` or `temporal.UpdatedAt`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/declined-features.md"
+  - "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 275 — Client generators are field attributes, and a type alias is expanded into each column
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2026-10-16

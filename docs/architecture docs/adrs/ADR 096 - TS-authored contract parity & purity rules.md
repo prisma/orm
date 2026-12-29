@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "TS-authored contract parity & purity rules"
+description: "A contract written in TypeScript is pure data: values that JSON can hold, without functions, dates or class instances, and nothing that depends on the environment or the time. It gives the same `contract.json` and the same hashes as the equivalent Prisma schema."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 096 — TS-authored contract parity & purity rules
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

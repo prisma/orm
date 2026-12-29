@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Generic three-phase migration operation envelope and family-provided serialization"
+description: "The framework defines the shape of a migration operation, with precheck, execute and postcheck, once for all databases. Each family adds only its kinds of steps and checks, how they are serialized, and how the command line shows them. How operations are executed stays with each family, because SQL and MongoDB differ in error handling and transactions."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 191 — Generic three-phase migration operation envelope and family-provided serialization
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted, not yet implemented.
 

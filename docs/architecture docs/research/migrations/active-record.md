@@ -1,4 +1,13 @@
+---
+type: Research
+title: "ActiveRecord (Ruby on Rails)"
+description: "How do migrations work in Rails Active Record? Its concepts, terms and commands: files ordered by timestamp, the table `schema_migrations`, the schema dump, and what this makes easy or hard."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ActiveRecord (Ruby on Rails)
+
+> **This page isn't binding.** It belongs to [Migrations](../../../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 > One-line description: timestamp-ordered, file-backed Ruby classes that describe schema (and sometimes data) transformations, applied forward or backward against a database while a separate schema dump tracks the resulting shape.
 
@@ -168,5 +177,5 @@ Commands below use the `bin/rails db:…` / `bin/rails generate …` style from 
 
 ## See also
 
-- [`../../10-domains/migration/`](../../10-domains/migration/) — the Prisma 8 migration domain model, which builds on the conventions surveyed here.
+- [`../../10-domains/migration/`](../../../design/10-domains/migration/) — the Prisma 8 migration domain model, which builds on the conventions surveyed here.
 - [`./README.md`](./README.md) — index of migration-system inspirations with one-line takeaways per system.
