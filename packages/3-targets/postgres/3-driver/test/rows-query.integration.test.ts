@@ -31,14 +31,19 @@ describe('the rows of a statement', { timeout: timeouts.databaseOperation }, () 
 
   async function withClient<T>(
     use: (driver: SqlQueryable) => Promise<T>,
-    options: { config?: pg.ClientConfig; prepare?: (client: pg.Client) => void } = {},
+    options: {
+      config?: pg.ClientConfig;
+      prepare?: (client: pg.Client) => void;
+      descriptor?: typeof postgresRuntimeDriverDescriptor;
+    } = {},
   ): Promise<T> {
     const client = new pg.Client({
       connectionString: database.connectionString,
       ...options.config,
     });
     options.prepare?.(client);
-    const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
+    const { descriptor = postgresRuntimeDriverDescriptor } = options;
+    const driver = descriptor.create({ cursor: { disabled: true } });
     // The server takes one connection at a time, and may still be closing that of the last test.
     await vi.waitFor(() => client.connect(), { timeout: timeouts.databaseOperation });
     try {
@@ -219,19 +224,43 @@ describe('the rows of a statement', { timeout: timeouts.databaseOperation }, () 
 
     it.each([
       ['reach nobody', () => drop('DataRow')],
+      [
+        'reach us only in part',
+        () => {
+          const once = drop('DataRow');
+          once.mockImplementationOnce(function (this: ClientOfPg, received) {
+            Reflect.get(this._activeQuery, 'handleDataRow').call(this._activeQuery, received);
+          });
+        },
+      ],
       ['reach a pg that got no column names', () => passToPg('DataRow')],
-    ])('are an error and never an empty result, when they %s', async (_name, change) => {
+    ])('are an error and not an incomplete result, when they %s', async (_name, change) => {
       change();
 
       await expect(
         withClient((driver) =>
-          read(driver, { sql: 'select null as a, $1::text as b', params: [null] }),
+          read(driver, {
+            sql: 'select null as a, $1::text as b from generate_series(1, 2)',
+            params: [null],
+          }),
         ),
       ).rejects.toMatchObject({
         code: 'DRIVER.ROWS_NOT_RECEIVED',
-        message: expect.stringContaining('The server reported 1 row, but'),
+        message: expect.stringContaining('The server reported 2 rows, but'),
         fix: expect.stringContaining('pg'),
       });
+    });
+
+    it('are built by pg, when a test gives it no Query', async () => {
+      vi.resetModules();
+      vi.doMock('pg', async (importOriginal) => ({
+        ...(await importOriginal<typeof import('pg')>()),
+        Query: undefined,
+      }));
+      const { default: descriptor } = await import('../src/exports/runtime');
+      vi.doUnmock('pg');
+
+      expect(await withClient((driver) => read(driver, request), { descriptor })).toEqual(expected);
     });
 
     it('are still none for a statement that only reports a count', async () => {

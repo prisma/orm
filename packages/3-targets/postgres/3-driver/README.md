@@ -104,7 +104,7 @@ The query object goes only to `pg`'s own code, by the same check as a `BEGIN` th
 - a client with `pg`'s option `pipeline` or `binary`, `pg`'s native client, and a client from another copy of `pg`;
 - a statement without parameters and without a name, because its text may hold several statements;
 - the first statement after a `BEGIN` that the driver held back;
-- any statement, when the installed `pg` receives rows by methods of other names. When the names are the same and `pg` collects the rows itself all the same, the driver takes them from `pg`'s result. When column names arrived and the rows that the server reports reached neither, the query fails with `DRIVER.ROWS_NOT_RECEIVED`.
+- any statement, when the installed `pg` receives rows by methods of other names. When the names are the same and `pg` collects the rows itself all the same, the driver takes them from `pg`'s result. When column names arrived and the number of rows differs from the count that the server reports, the query fails with `DRIVER.ROWS_NOT_RECEIVED`.
 
 ### A statement is sent once
 

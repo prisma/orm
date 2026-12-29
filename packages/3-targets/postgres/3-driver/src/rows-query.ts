@@ -64,31 +64,35 @@ function createRowsQueryClass(): RowsQueryClass {
 
 let rowsQueryClass: RowsQueryClass | undefined;
 
-/** Whether pg's `Query` still has the methods that ours replaces. An application chooses its version of pg, and a later one may name them otherwise. */
+/** Whether pg's `Query` still has the methods that ours replaces. An application chooses its version of pg, and a later one may name them otherwise. A stand-in for pg in a test may have no `Query`. */
 export function readsRowsByKnownMethods(): boolean {
-  return hasMethods(Query.prototype, ['handleRowDescription', 'handleDataRow']);
+  return hasMethods(Query?.prototype, ['handleRowDescription', 'handleDataRow']);
 }
 
-function rowsNotReceived(rowCount: number): Error {
+function rowsNotReceived(received: number, reported: number): Error {
   const fix =
     'Install the version of pg that you used before, and report the newer one to Prisma. Check whether a statement that writes was stored before you run it again.';
   return Object.assign(
     driverError(
       'DRIVER.ROWS_NOT_RECEIVED',
-      `The server reported ${rowCount} row${rowCount === 1 ? '' : 's'}, but the installed version of pg passed none of them to Prisma. The statement has run.`,
+      `The server reported ${reported} row${reported === 1 ? '' : 's'}, but the installed version of pg passed ${received} to Prisma. The statement has run.`,
     ),
     { fix, nextActions: [{ kind: 'edit-file' as const, label: fix }] },
   );
 }
 
-/** The answer to `query`. A pg that hands rows over in another way than ours expects has collected in its own result what did not reach ours, so that is used, and rows that reached neither are an error: without them the result would look empty. */
+/**
+ * The answer to `query`. An application chooses its version of pg. One that hands rows over in another way than ours expects has collected in its own result what did not reach ours, so that is used, and a number of rows that differs from the server's is an error.
+ *
+ * PostgreSQL counts the rows of every statement that returns some, also behind rules and triggers, except `EXPLAIN`, `SHOW` and `CALL`. Without a count nothing is compared, because other servers with its protocol may give none.
+ */
 function answerOf(client: ClientBase, { query, result }: Answered): RowsAnswer {
   const { command, rowCount, fields } = result;
   const read = query.takeRows();
   const rows: RowsAnswer['rows'] = read.length > 0 ? read : takeRows(client, result);
   const columns = fields.length > 0 ? fields.map(({ name }) => name) : query.columns;
-  if (columns.length > 0 && rows.length === 0 && rowCount) {
-    throw rowsNotReceived(rowCount);
+  if (columns.length > 0 && rowCount !== null && rows.length !== rowCount) {
+    throw rowsNotReceived(rows.length, rowCount);
   }
   return { columns, rows, command };
 }

@@ -1990,7 +1990,7 @@ Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) befor
 
 ### DRIVER.ROWS_NOT_RECEIVED
 
-The PostgreSQL server reported rows for a query, and the installed version of `pg` passed their column names to Prisma but none of the rows. A version of `pg` that works differently inside from those that Prisma was tested with can cause this. The query fails, because an empty result would be wrong. The statement has run, so what an `INSERT`, `UPDATE` or `DELETE` with `RETURNING` wrote **may have been stored**. Check the data before you run it again.
+The PostgreSQL server reported rows for a query, and the installed version of `pg` passed another number of rows to Prisma. A version of `pg` that works differently inside from those that Prisma was tested with can cause this. The query fails, because its result would be incomplete. The statement has run, so what an `INSERT`, `UPDATE` or `DELETE` with `RETURNING` wrote **may have been stored**. Check the data before you run it again.
 
 Install the version of `pg` that you used before, and report the newer one. The error's `fix` says the same.
 
