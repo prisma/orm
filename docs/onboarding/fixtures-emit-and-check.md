@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "`fixtures:emit` and `fixtures:check` — what they gate (and what they don't)"
+description: "What the commands `pnpm fixtures:emit` and `pnpm fixtures:check` do. The check shows that the emitter still writes the same contracts for the repository's fixtures. It doesn't show that the migration planner still plans the same operations, and the page names the tests that do."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # `fixtures:emit` and `fixtures:check` — what they gate (and what they don't)
+
+> **This page isn't binding.** It belongs to [Data contract](../design/subjects/data-contract.md), where you find what has been decided. <!-- recall -->
 
 `fixtures:check` is the repo's guard that generated **contract artifacts** on disk still match what the pipeline produces. It is easy to over-read it as "the migration planner still produces the same operations." **It does not check that.** This page states exactly what each command does so that mistake stops recurring.
 

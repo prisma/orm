@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Repo Map & Layering"
+description: "It decides how the source files of a database's packages divide into the migration, runtime and shared planes, where code goes that several databases share, and how a new target package is registered. It explains how `pnpm lint:deps` checks this, and why the registered globs may not overlap. ADR 140 forbids some imports that it allows, such as from shared code."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+---
+
 # Repo Map & Layering
+
+> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 - See `architecture.config.json` for domain/layer/plane mapping.
 - Import rules: `.cursor/rules/import-validation.mdc` and `scripts/check-imports.mjs`.

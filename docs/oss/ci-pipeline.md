@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "PR CI pipeline"
+description: "It decides how CI stays fast and still blocks a bad merge: the whole integration suite runs only in the merge queue, required jobs are never skipped, test results are never reused, and only documentation-like changes skip the heavy work. It explains the jobs, the build cache, how a change is classified, and the check of bundle sizes."
+x-belongs-to: "/design/policies/governance.md"
+---
+
 # PR CI pipeline
+
+> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
 
 This page documents how the pull-request CI pipeline ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) is structured for cost — how it avoids redoing work within a run, across runs, and on PRs whose changes cannot affect the result — and the constraints that shaped those choices. It captures the *why*; the workflow file is the *what*.
 
@@ -55,8 +64,8 @@ The classification lives in one place — the [`.github/actions/detect-inert-dif
 
 ## Constraints that shaped this
 
-- **Hardened Allowed-Actions policy.** GitHub-created actions in the `actions` and `github` organizations are allowed as a category, while non-GitHub actions require explicit approval. Package coverage transport uses full-SHA-pinned `actions/upload-artifact` and `actions/download-artifact`, so it needs no individual allow-list entries. See GitHub's [allowed-actions documentation](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#allowing-select-actions-and-reusable-workflows-to-run) and [supply chain](./supply-chain.md).
-- **No third-party cache action or remote-cache token.** Caching is first-party `actions/cache` only, preserving the fork-PR posture in [supply chain](./supply-chain.md) (fork PRs get cold caches by design).
+- **Hardened Allowed-Actions policy.** GitHub-created actions in the `actions` and `github` organizations are allowed as a category, while non-GitHub actions require explicit approval. Package coverage transport uses full-SHA-pinned `actions/upload-artifact` and `actions/download-artifact`, so it needs no individual allow-list entries. See GitHub's [allowed-actions documentation](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#allowing-select-actions-and-reusable-workflows-to-run) and [supply chain](../design/policies/releases/supply-chain.md).
+- **No third-party cache action or remote-cache token.** Caching is first-party `actions/cache` only, preserving the fork-PR posture in [supply chain](../design/policies/releases/supply-chain.md) (fork PRs get cold caches by design).
 - **Least-privilege token.** `ci.yml` grants `GITHUB_TOKEN` only `contents: read`; the caches use the runner's cache runtime token, not `GITHUB_TOKEN`. Checkout steps set `persist-credentials: false`.
 
 ## Adjacent workflows
@@ -65,7 +74,7 @@ A second PR workflow ([`.github/workflows/bundle-size.yml`](../../.github/workfl
 
 The workflow is **not a required check** — bundle size is a signal, not a gate, and a required check holding `pull-requests: write` would widen the trust surface on every run. It reuses the same `Detect inert diff` composite so docs-only PRs skip the build entirely. The job scopes `pull-requests: write` to itself; the workflow-wide baseline stays at `contents: read` to match `ci.yml`.
 
-The action is SHA-pinned and must be added to the repository's allowed-actions list (Settings → Actions → "Allow specified actions and reusable workflows") before the workflow can execute — see [supply chain](./supply-chain.md).
+The action is SHA-pinned and must be added to the repository's allowed-actions list (Settings → Actions → "Allow specified actions and reusable workflows") before the workflow can execute — see [supply chain](../design/policies/releases/supply-chain.md).
 
 ## Deliberately out of scope
 

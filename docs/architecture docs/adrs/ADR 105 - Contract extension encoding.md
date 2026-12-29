@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Contract extension encoding"
+description: "What an extension adds to a contract stands as plain JSON under `extensions.<namespace>`, without code. Extensions don't override core types and declare no capabilities. What the record says of decorations and constructs no longer holds: what an extension adds are entities of the contract (ADR 225)."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 105 — Contract extension encoding
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 > **Note (2026-12-21):** The IVFFlat index metadata this ADR's examples encode (an `operatorClasses` construct, and `index` and `lists` in a column decoration) does not exist. An HNSW or IVFFlat index is declared as an expression index whose expression names the operator class, with the `hnsw` and `ivfflat` index types the pgvector package registers. See [Indexes in the pgvector README](../../../packages/3-extensions/pgvector/README.md#indexes).
 

@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Release notes"
+description: "It decides that each release needs a committed file with its notes, in which order these list the changes, and what counts as a bug fix, a breaking change or a change to undocumented detail, which each pull request has to state. It explains how to write an entry, with examples and a template."
+x-belongs-to: "/design/policies/releases.md"
+---
+
 # Release notes
+
+> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Releases](../design/policies/releases.md). <!-- recall -->
 
 Every stable (`latest`) release ships a committed notes file at `docs/releases/v<version>.md`. Its contents **are** the GitHub Release body: the publish workflow runs `gh release create --notes-file docs/releases/v<version>.md`, so what you commit here is exactly what readers see on the [GitHub Releases](https://github.com/prisma/orm/releases) page. There is **no auto-generated fallback** — a stable release with no notes file fails to publish rather than shipping flat, uncurated notes.
 

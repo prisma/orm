@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Prisma 8 CLI Style Guide"
+description: "Decides what all commands have in common: which output goes to stdout and stderr, JSON results, exit codes, flags, questions to the user, consent to destructive changes, error layout and redirects for removed commands. Also explains how `init`, `db verify` and `db sign` run, and how the code for this is built. The part on the code names helpers that were deleted."
+x-belongs-to: "/design/subjects/command-line.md"
+---
+
 # Prisma 8 CLI Style Guide
+
+> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Command line](design/subjects/command-line.md). <!-- recall -->
 
 This guide defines how Prisma 8's CLI behaves and looks. It exists to keep our developer experience consistent across commands and packages while aligning with our architecture: contract‑first, deterministic, agent‑friendly.
 

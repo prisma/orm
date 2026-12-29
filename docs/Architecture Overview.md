@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Prisma 8 — Architecture Overview"
+description: "Decides the guiding principles, such as contract first, thin core and fat targets, explicit over implicit, and that no warning gives advice that the user can't follow. It also decides which way packages may depend on each other. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old."
+x-belongs-to: "/design/overview.md"
+---
+
 # Prisma 8 — Architecture Overview
+
+> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Overview](design/overview.md). <!-- recall -->
 
 ## Agent-First ORM
 

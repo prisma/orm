@@ -4,7 +4,7 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 ## Start Here
 
-- [Docs Index](docs/README.md) — How the docs are organized and what to read next
+- [Documents](docs/README.md) — What has been decided about Prisma ORM, and guides, by subject
 - [Architecture Overview](docs/Architecture%20Overview.md) — High-level design principles
 - [Testing Guide](docs/Testing%20Guide.md) — Philosophy, patterns, and commands
 - [Rules Index](.agents/rules/README.md) — All agent rules organized by topic
@@ -18,6 +18,23 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 - [Testing](docs/onboarding/Testing.md) — Test commands, patterns, and organization
 - [Common Tasks Playbook](docs/onboarding/Common-Tasks-Playbook.md) — Add operation, split monolith, fix import
 - [Cursor Cloud Agents](docs/onboarding/Cursor-Cloud-Agents.md) — Setup, secrets, lockfile discipline, snapshot management
+
+## What has been decided about Prisma ORM
+
+The [documents](docs/README.md) say what Prisma ORM is meant to do, how it has to be built, and what may change. The first line of each page says whether it is binding. The command `recall` searches them.
+
+**Before you design, build, review or evaluate something, search for what has been decided about it:**
+
+1. `recall search 'transaction'`, with a word of your task. Each line is one decision, called an *Entry*, with its *Scope*, the cases for which it holds. Read all of them, and don't filter them by a word of your case: an Entry for "every database" also applies to MongoDB.
+2. Search again in several other words. The search finds only the text that you type: `cancel`, `abort` and `roll back` find different Entries.
+3. If the first line has a field `not in the model:`, decisions can also stand in pages without Entries. The last lines name those that contain your text and fit best. Read one if its subject concerns your task.
+4. If nothing applies, open [docs/README.md](docs/README.md), and follow the lists to the page of the subject. It lists the decision records (ADRs) and guides on this subject.
+
+**If your task conflicts with a decision, stop and tell your user,** with the page or the ID of the Entry. That it stands in the way is no reason to change it. To evaluate a pull request, search in a checkout of `main`, because the pull request can have changed the decisions.
+
+If `recall` is missing, install it with [uv](https://docs.astral.sh/uv/): `uv tool install prisma-recall==0.9.0`. If you can't, search the files in `docs/` as text, and tell your user that you worked without Recall.
+
+**Before you change a page in `docs/` or record a decision,** read [How to search for decisions and record them](docs/onboarding/Knowledge-Base.md). A change to a decision needs somebody who may decide it. A new binding page needs an Entry for each of its decisions from the beginning, also on a subject whose other pages have none.
 
 ## Project Overview
 
@@ -118,7 +135,7 @@ See `architecture.config.json` for the complete mapping and `pnpm lint:deps` to 
 
 ## Check requests and proposals against the vision
 
-Before you judge a feature request or pull request, or propose a feature or solution, read the [project intent](docs/design/00-purpose/project-intent.md), [vision](docs/design/00-purpose/vision.md) and [steering list](docs/architecture%20docs/ADR-INDEX.md#steering-list), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
+Before you judge a feature request or pull request, or propose a feature or solution, read the [purpose](docs/design/purpose.md), the [vision](docs/design/00-purpose/vision.md) and [Declined features](docs/design/subjects/declined-features.md), then judge it by [direction fit](docs/oss/pr-triage.md#step-5--direction-fit).
 
 ## Subsystem Deep Dives
 

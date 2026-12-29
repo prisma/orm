@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A person changes a ref's policies, by hand or with `migration ref policy`"
+description: "A person changes the policies that a ref declares, in its file or with `migration ref policy set` and `delete`. No other command changes them, and these never connect to a database. No error, output or skill suggests changing a policy, not even to tighten it. Advice says how to fix the refused work, or to report the difference to the database's owner. Reference pages may describe the commands."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/errors.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 334 — A person changes a ref's policies, by hand or with `migration ref policy`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-25
