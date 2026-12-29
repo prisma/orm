@@ -1,6 +1,7 @@
 import type {
   PreparedStatementHandle,
   SqlConnection,
+  SqlExecuteRequest,
   SqlQueryable,
   SqlTransaction,
 } from '@internal/sql-relational-core/ast';
@@ -23,14 +24,25 @@ function preparedHandle(): PreparedStatementHandle {
   };
 }
 
+async function all(on: SqlQueryable, request: SqlExecuteRequest) {
+  const answer = on.queryAll?.(request);
+  if (answer === undefined) throw new Error('queryAll() declined');
+  return answer;
+}
+
 const sends = {
   execute: (on: SqlQueryable) => executeSql(on, INSERT),
   query: (on: SqlQueryable) => queryRows(on, `${INSERT} RETURNING value`),
+  queryAll: (on: SqlQueryable) => all(on, { sql: `${INSERT} RETURNING value` }),
 };
 
 describe.each(['buffered', 'cursor'] as const)(
   'a statement sent before its transaction ends, %s',
   (mode) => {
+    // The driver answers with every row at once only without a cursor.
+    const methods = (['execute', 'query', 'queryAll'] as const).filter(
+      (method) => mode === 'buffered' || method !== 'queryAll',
+    );
     let database: Awaited<ReturnType<typeof createDevDatabase>>;
     let client: pg.Client;
     let driver: ReturnType<typeof createBoundDriverFromBinding>;
@@ -63,7 +75,9 @@ describe.each(['buffered', 'cursor'] as const)(
 
     const stored = () => queryRows<{ value: string }>(connection, 'SELECT value FROM items');
 
-    describe.each(Object.entries(sends))('%s()', (_, send) => {
+    describe.each(methods)('%s()', (method) => {
+      const send = sends[method];
+
       it(
         'is rolled back by the ROLLBACK called after it',
         async () => {
@@ -106,15 +120,18 @@ describe.each(['buffered', 'cursor'] as const)(
       );
     });
 
-    it.each(['execute', 'query'] as const)(
+    it.each(methods)(
       'is not sent again after the ROLLBACK when the server no longer knows its prepared statement, for %s()',
       async (method) => {
         const request = {
-          sql: method === 'query' ? `${INSERT} RETURNING value` : INSERT,
+          sql: method === 'execute' ? INSERT : `${INSERT} RETURNING value`,
           preparedStatementHandle: preparedHandle(),
         };
         const send = async (on: SqlTransaction | SqlConnection) => {
           if (method === 'execute') return on.execute(request);
+          if (method === 'queryAll') {
+            return expect(await all(on, request)).toEqual({ columns: ['value'], rows: [['1']] });
+          }
           for await (const row of on.query(request)) expect(row).toEqual({ value: '1' });
           return undefined;
         };
