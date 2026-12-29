@@ -211,6 +211,11 @@ interface SqlExecuteRequest {
   readonly preparedStatementHandle?: PreparedStatementHandle;
 }
 
+interface SqlQueryResult {
+  readonly columns: readonly string[];
+  readonly rows: readonly unknown[];
+}
+
 interface SqlQueryable {
   query<Row>(request: SqlExecuteRequest): AsyncIterable<Row>;
   queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined;

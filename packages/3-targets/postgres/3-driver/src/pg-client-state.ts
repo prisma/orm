@@ -58,6 +58,11 @@ export function hasStartedConnecting(client: object): boolean {
   );
 }
 
+/** Whether a pg `Client` was created with `binary: true`, for which the server sends values in another form than text. */
+export function readsBinary(client: object): boolean {
+  return 'binary' in client && client.binary === true;
+}
+
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
 function hasEndedOrBroken(client: object): boolean {
   return (

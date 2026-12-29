@@ -42,6 +42,7 @@ import {
   hasQueryOfPg,
   hasStartedConnecting,
   markClientAbandoned,
+  readsBinary,
   watchClientLoss,
 } from './pg-client-state';
 import { serverTextTypes } from './server-text-types';
@@ -265,8 +266,8 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     const client = await this.acquireClient();
     let result: PgQueryResult;
     try {
-      // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects.
-      const rowMode = hasQueryOfPg(client) ? 'array' : undefined;
+      // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
+      const rowMode = hasQueryOfPg(client) && !readsBinary(client) ? 'array' : undefined;
       result = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
     } catch (error) {
       throw normalizeStatementError(client, error);
