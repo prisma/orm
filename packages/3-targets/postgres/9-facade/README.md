@@ -305,7 +305,15 @@ The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connectio
 
 Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
 
-Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` does the same with `cursor`; without it, all rows are already in memory and can still be read.
+Read the rows of a query inside its transaction. When `db.transaction()` ends first, reading on fails with `RUNTIME.TRANSACTION_CLOSED`. A transaction from `connection.transaction()` lets you read the rows that had arrived before it ended. Without `cursor` those are all rows of a query that has been answered; with `cursor`, reading on fails with the same error when rows were still at the server. A query that you start to read only after the end is refused in both cases:
+
+```ts
+const tx = await connection.transaction();
+const rows = tx.query(plan)[Symbol.asyncIterator]();
+await rows.next(); // the database answers: without `cursor`, all rows are here now
+await tx.commit();
+await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSACTION_CLOSED once the rows that had arrived are read
+```
 
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.
 

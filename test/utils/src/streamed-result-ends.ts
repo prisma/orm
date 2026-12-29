@@ -172,6 +172,13 @@ export async function faultsOfResultEnd(
       ? await inTime(Promise.all([count('target'), count('marker')]), [-1, -1])
       : [-1, -1];
 
+  // A case that hung may still hold the connection, and closing the driver would wait for it.
+  if ([end, rest.end, next].includes('waits forever')) {
+    await inTime(
+      connection.destroy().catch(() => undefined),
+      undefined,
+    );
+  }
   return faults({ statement, ender, reader }, { end, rest, next, stored, marked });
 }
 

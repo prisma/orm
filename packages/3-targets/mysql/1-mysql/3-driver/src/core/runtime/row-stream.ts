@@ -20,7 +20,7 @@ export interface StoppedStream {
   readonly cancel: CancelOutcome;
   /** Whether the server gave up the statement because of the cancel. */
   readonly interrupted: boolean;
-  /** The error that the result ended with, except the one that the cancel caused. */
+  /** The error that the result ended with. For a read, not the one that the cancel caused. */
   readonly error: unknown;
 }
 
@@ -52,6 +52,7 @@ export class RowStream {
   #kept: unknown[] | undefined;
   #isCut = false;
   #stopping: Promise<StoppedStream> | undefined;
+  #cancelling: Promise<CancelOutcome> | undefined;
   #refusal: (() => Promise<Error>) | undefined;
   #refused: Error | undefined;
   #wakeReader: () => void = () => {};
@@ -110,7 +111,7 @@ export class RowStream {
     this.#readerIsDone ||= this.#stopping === undefined;
     const stopped = await this.#stopping;
     const error = stopped === undefined ? this.#failed?.error : stopped.error;
-    if (error !== undefined) throw error;
+    if (error !== undefined && !stopped?.interrupted) throw error;
     if (this.#isCut) {
       this.#refused = await this.#refusal?.();
       if (this.#refused !== undefined) throw this.#refused;
@@ -138,9 +139,10 @@ export class RowStream {
     this.#options.freeClient();
   }
 
-  /** Stops the stream because its connection is given back or closed. Its reader then gets `refusal`. */
+  /** Stops the stream because its connection is given back or closed. Its reader then gets `refusal`. With `cancelsWrites`, it also cancels a write whose rest is already being read for somebody who stopped it before. */
   stopForRelease(refusal: Error, { cancelsWrites }: { readonly cancelsWrites: boolean }) {
     this.#refusal ??= async () => refusal;
+    if (cancelsWrites && this.#stopping !== undefined) this.#cancelUnlessArrived();
     return this.#stop({ keeps: true, cancelsWrites });
   }
 
@@ -161,25 +163,31 @@ export class RowStream {
     readonly keeps: boolean;
     readonly cancelsWrites: boolean;
   }): Promise<StoppedStream> {
-    const { rows, mayWrite, cancel, onStopped } = this.#options;
+    const { mayWrite, onStopped } = this.#options;
     this.#kept = [];
     if (keeps) this.#takeOver(Number.POSITIVE_INFINITY);
     else this.#cut();
-    const arrived = this.#hasEnded || this.#failed !== undefined || resultReceived(rows);
     // Once #stopping is set, #advance takes the rows that still arrive.
     await undefined;
-    const cancelled = arrived || (mayWrite && !cancelsWrites) ? 'unsent' : await cancel();
+    if (!mayWrite || cancelsWrites) this.#cancelUnlessArrived();
     this.#advance();
     await this.#ended;
+    const cancelled = (await this.#cancelling) ?? 'unsent';
     const interrupted = cancelled !== 'unsent' && isQueryInterrupted(this.#failed?.error);
     if (interrupted) this.#isCut = true;
     const stopped: StoppedStream = {
       cancel: cancelled,
       interrupted,
-      error: interrupted ? undefined : this.#failed?.error,
+      error: interrupted && !mayWrite ? undefined : this.#failed?.error,
     };
     await onStopped(stopped);
     return stopped;
+  }
+
+  /** Sends one cancel at most, and none for a result that has arrived: it could only reach the next statement. */
+  #cancelUnlessArrived(): void {
+    if (this.#hasEnded || this.#failed !== undefined || resultReceived(this.#options.rows)) return;
+    this.#cancelling ??= this.#options.cancel();
   }
 
   /** Reads what has arrived of a stopped stream, and wakes the reader, who may wait for it. */

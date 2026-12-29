@@ -1735,6 +1735,35 @@ function describeRuntimeDriver(server: DriverServer): void {
           },
         );
 
+        it('is cancelled by destroy() while the driver reads its rest for a caller who stopped reading, and that caller is told', async () => {
+          await withMysqlDatabase(
+            ({ url }) =>
+              withDriver(
+                url,
+                async (driver) => {
+                  await driver.execute({ sql: 'CREATE TABLE u (n INT PRIMARY KEY)' });
+                  const connection = await driver.acquireConnection();
+                  const sql =
+                    "INSERT INTO u SELECT seq + 0 * SLEEP(0.05) FROM seq_1_to_200 RETURNING n, REPEAT('x', 40000) AS pad";
+                  const rows = connection.query({ sql })[Symbol.asyncIterator]();
+                  await rows.next();
+                  const stopped = expect(rows.return?.()).rejects.toMatchObject({
+                    message: expect.stringContaining('interrupted'),
+                  });
+                  await new Promise((resolve) => setTimeout(resolve, 50));
+                  const started = Date.now();
+                  await connection.destroy();
+
+                  await stopped;
+                  expect(Date.now() - started).toBeLessThan(5_000);
+                  expect(await collect(driver.query({ sql: 'SELECT n FROM u' }))).toEqual([]);
+                },
+                streaming,
+              ),
+            server.urlVariable,
+          );
+        });
+
         it.each(['a transaction', 'a savepoint'])(
           'reports its error in the commit() of %s that finds it half read, and rollback() still works',
           async (which) => {

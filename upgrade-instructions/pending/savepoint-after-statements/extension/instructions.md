@@ -13,7 +13,7 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.transaction\([\s\S]*\.transaction\('
+        - '\.transaction\('
   - id: failing-write-beside-nested-transaction
     summary: |
       On PostgreSQL, a write that is not awaited before a nested transaction opens now always runs before the nested transaction. When such a write fails, for example on a unique key, PostgreSQL aborts the whole transaction, which then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` even if the code catches the write's error. Before, the write could run inside the nested transaction by accident, and a rollback of that one repaired the transaction.
@@ -30,14 +30,14 @@ changes:
         - '\.connection\([\s\S]*\.release\('
   - id: loop-beside-commit-of-a-held-transaction
     summary: |
-      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED`. If the query is a `SELECT` that calls a function which writes, its writes are missing, in part or as a whole. Await the loop first.
+      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED` when rows were still at the server. If the query is a `SELECT` that calls a function which writes, its writes are missing, in part or as a whole. Await the loop first.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\.connection\([\s\S]*\.transaction\([\s\S]*\.commit\('
   - id: query-still-read-at-release
     summary: |
-      With the option `stream` on MySQL and MariaDB, a query on a connection from `db.runtime().connection()` that is still being read when `release()` is called now fails with `DRIVER.NOT_CONNECTED`, after the rows that had arrived. Before, the reader could lose rows without an error. Await the query before `release()`.
+      With the option `stream` on MySQL and MariaDB, a query on a connection from `db.runtime().connection()` that is still being read when `release()` is called now fails with `DRIVER.NOT_CONNECTED`, after the rows that had arrived, unless the end of the result had arrived too. Before, the reader could lose rows without an error. Await the query before `release()`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
