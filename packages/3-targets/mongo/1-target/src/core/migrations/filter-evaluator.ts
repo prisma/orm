@@ -15,6 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
+import type { NextAction } from '@internal/utils/structured-error';
 import { mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
@@ -109,9 +110,25 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
 const LET_MONGODB_COMPARE =
   "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
 
+const LET_MONGODB_COMPARE_ACTIONS: readonly NextAction[] = [
+  {
+    kind: 'edit-file',
+    label:
+      "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
+    reason:
+      'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.',
+  },
+  {
+    kind: 'run-command',
+    label: 'Run the file again',
+    command: 'node <migration folder>/migration.ts',
+  },
+];
+
 function unsupported(message: string, operator: string) {
   return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {
     fix: LET_MONGODB_COMPARE,
+    nextActions: LET_MONGODB_COMPARE_ACTIONS,
     meta: { operator },
   });
 }
@@ -232,10 +249,9 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   expr(_expr: MongoExprFilter): boolean {
-    throw mongoTargetError(
-      'MIGRATION.OPERATION_UNSUPPORTED',
+    throw unsupported(
       'Aggregation expression filters are not supported in migration checks',
-      { fix: LET_MONGODB_COMPARE, meta: { operator: '$expr' } },
+      '$expr',
     );
   }
 }

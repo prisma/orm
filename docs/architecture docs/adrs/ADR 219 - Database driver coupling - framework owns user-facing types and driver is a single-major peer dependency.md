@@ -40,7 +40,7 @@ import { ObjectId, MongoClient } from '@internal/mongo/bson';
 // not: import { ObjectId, MongoClient } from 'mongodb';
 ```
 
-The framework re-exports these classes from the underlying driver (`@internal/mongo/bson` re-exports `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp` directly from `'mongodb'`). It does **not** wrap them in framework-owned type identities; the class realm users see is whichever driver major the framework is currently published against.
+The framework re-exports these classes from the underlying driver (`@internal/mongo/bson` re-exports `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID` directly from `'mongodb'`). It does **not** wrap them in framework-owned type identities; the class realm users see is whichever driver major the framework is currently published against.
 
 **Why re-export instead of wrap.** Wrapping driver types in framework-owned identities would force conversion at every boundary (framework value ↔ driver value), denormalise the type surface (`PrismaObjectId` vs `ObjectId` confusion at runtime), couple the framework's release cadence to maintaining a wrapper layer, and decouple framework-emitted types from the driver's own type evolution (deprecated symbols would persist past upstream removal). Re-exporting keeps the framework's type surface aligned with the driver's per-major shape while still owning the import path.
 

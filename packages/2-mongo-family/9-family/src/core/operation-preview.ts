@@ -14,7 +14,7 @@ import type {
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import type { RawUpdateManyCommand } from '@internal/mongo-query-ast/execution';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { fieldRewriteOf } from './field-rewrite';
 import { hasStoredValues } from './stored-operation';
 

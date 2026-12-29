@@ -50,7 +50,7 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoCollation, MongoValue } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';

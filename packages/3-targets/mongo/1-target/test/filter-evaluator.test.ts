@@ -544,6 +544,19 @@ describe('FilterEvaluator', () => {
       expect(caught).toMatchObject({
         code: 'MIGRATION.OPERATION_UNSUPPORTED',
         fix: expect.stringContaining("put the condition in the $match of the check's query"),
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
+            reason: expect.stringContaining('If another database has applied this migration'),
+          },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
+          },
+        ],
         meta: { operator: '$regex' },
       });
     });

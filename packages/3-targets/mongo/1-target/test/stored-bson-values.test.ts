@@ -174,6 +174,18 @@ describe('the documents an operation factory is given', () => {
             : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
         ),
         fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again.',
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              'In migration.ts, write the value that is missing, since without it the operation would mean something else',
+          },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
+          },
+        ],
       }),
     );
   });
@@ -274,6 +286,21 @@ describe('the documents an operation factory is given', () => {
         message:
           'At validator.$jsonSchema.properties, setValidation of collection events holds a field with the name "$date", which Prisma cannot store.',
         fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.',
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
+          },
+          {
+            kind: 'run-command',
+            label: 'Emit the contract, and then run the command again',
+            command: '{bin} contract emit',
+          },
+          {
+            kind: 'edit-file',
+            label: 'If you wrote the validator in migration.ts, change the name there',
+          },
+        ],
       }),
     );
   });

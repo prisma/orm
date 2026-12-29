@@ -463,6 +463,7 @@ it('names the operation whose check compares in a way the evaluator does not sup
       /^A check of operation "data_transform\.fill at" cannot be evaluated\. Unsupported filter operator in migration check: \$gt with/,
     ),
     fix: expect.stringContaining("in the $match of the check's query"),
-    meta: { operationId: 'data_transform.fill at' },
+    nextActions: [{ kind: 'edit-file' }, { kind: 'run-command' }],
+    meta: { operator: expect.stringMatching(/^\$gt with/) },
   });
 });

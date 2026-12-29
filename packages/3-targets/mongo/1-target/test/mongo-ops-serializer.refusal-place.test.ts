@@ -50,6 +50,15 @@ describe('a refused Mongo operation names where it is', () => {
         fix: expect.stringContaining(
           'If a newer release of Prisma wrote this migration, upgrade Prisma',
         ),
+        nextActions: [
+          { kind: 'edit-file', label: expect.stringContaining('change it so the operation') },
+          {
+            kind: 'user-choice',
+            label: expect.stringContaining('restore it from version control'),
+          },
+          { kind: 'user-choice', label: expect.stringContaining('upgrade Prisma') },
+          { kind: 'user-choice', label: expect.stringContaining('report it') },
+        ],
       }),
     );
   });

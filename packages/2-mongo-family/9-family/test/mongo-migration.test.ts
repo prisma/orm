@@ -147,6 +147,10 @@ describe('the operations a migration.ts gives', () => {
         message:
           'At run[0].command.filter.name, operation "delete" (number 2 of the migration) holds a value JSON cannot hold, so ops.json would lose it.',
         fix: expect.stringContaining('encodeBsonValues(…)'),
+        nextActions: [
+          { kind: 'edit-file', label: expect.stringContaining('encodeBsonValues(…)') },
+          { kind: 'run-command', command: 'node <migration folder>/migration.ts' },
+        ],
       });
     });
   });

@@ -87,7 +87,7 @@ import {
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -256,19 +256,19 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with another message, why or meta. */
+/** The same thrown error, with another message or why. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'>>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'>>,
 ): StructuredError {
-  const { message, why, meta } = { ...error, message: error.message, ...changes };
+  const { message, why } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
     ...ifDefined('fix', error.fix),
     ...ifDefined('nextActions', error.nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', meta),
+    ...ifDefined('meta', error.meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
@@ -281,7 +281,6 @@ function namingOperation(error: unknown, { id }: AnyMongoMigrationOperation): un
   return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED'
     ? rewritten(error, {
         message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
-        meta: { ...error.meta, operationId: id },
       })
     : error;
 }

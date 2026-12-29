@@ -988,6 +988,27 @@ function refusalOfOperation(
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
     fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. If a newer release of Prisma wrote this migration, upgrade Prisma to that release or a later one. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+    nextActions: [
+      {
+        kind: 'edit-file',
+        label:
+          "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again",
+      },
+      {
+        kind: 'user-choice',
+        label: 'If ops.json was edited by hand, restore it from version control',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          'If a newer release of Prisma wrote this migration, upgrade Prisma to that release or a later one',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          'Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: report it with the operation',
+      },
+    ],
     meta: {
       ...innerMeta,
       index: position,

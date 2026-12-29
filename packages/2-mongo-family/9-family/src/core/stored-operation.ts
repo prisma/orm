@@ -1,14 +1,17 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { bsonClassTag } from '@internal/mongo-value';
+import { type BsonLibrary, bsonClassTag } from '@internal/mongo-value';
 import {
-  type BsonLibrary,
   type ExtendedJsonRefusal,
   type ExtendedJsonWritten,
   fromExtendedJson,
   toExtendedJson,
 } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
-import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import {
+  type NextAction,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
 
 const EXTENDED_JSON = 'extendedJson';
 
@@ -195,24 +198,61 @@ function pathOf(place: string, refusal: Pick<ExtendedJsonRefusal, 'path'>): stri
   return refusal.path === '' ? place : `${place}.${refusal.path}`;
 }
 
-function invalidEntry(
-  message: string,
-  fix: string,
-  meta: Readonly<Record<string, unknown>>,
-): StructuredError {
-  return structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, { fix, meta });
+/** What to do about a refusal, as prose and as steps. */
+interface Advice {
+  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
 }
 
-function fixOf(place: string, refusal: ExtendedJsonRefusal): string {
-  if (refusal.kind === 'fieldName') {
-    return 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.';
-  }
+function invalidEntry(
+  message: string,
+  advice: Advice,
+  meta: Readonly<Record<string, unknown>>,
+): StructuredError {
+  return structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, { ...advice, meta });
+}
+
+function changeMigrationTs(change: string): Advice {
+  return {
+    fix: `In migration.ts, ${change}. Then run the file again.`,
+    nextActions: [
+      { kind: 'edit-file', label: `In migration.ts, ${change}` },
+      {
+        kind: 'run-command',
+        label: 'Run the file again',
+        command: 'node <migration folder>/migration.ts',
+      },
+    ],
+  };
+}
+
+const RENAME_FIELD: Advice = {
+  fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.',
+  nextActions: [
+    {
+      kind: 'edit-file',
+      label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
+    },
+    {
+      kind: 'run-command',
+      label: 'Emit the contract, and then run the command again',
+      command: '{bin} contract emit',
+    },
+    {
+      kind: 'edit-file',
+      label: 'If you wrote the validator in migration.ts, change the name there',
+    },
+  ],
+};
+
+function adviceOn(place: string, refusal: ExtendedJsonRefusal): Advice {
+  if (refusal.kind === 'fieldName') return RENAME_FIELD;
   const isWholeFilter =
     refusal.kind === 'undefined' && refusal.path === '' && /(?:^|\.)filter$/.test(place);
   const instead = isWholeFilter
     ? `${refusal.fix}. If you mean every document, leave the filter of a factory out where it is optional, or pass {}`
     : refusal.fix;
-  return `In migration.ts, ${instead}. Then run the file again.`;
+  return changeMigrationTs(instead);
 }
 
 /** `owner` names the operation or the factory's call inside a sentence. */
@@ -223,7 +263,7 @@ function refusalError(owner: string, place: string, refusal: ExtendedJsonRefusal
     path === ''
       ? `${sentence.slice(0, 1).toUpperCase()}${sentence.slice(1)}`
       : `At ${path}, ${sentence}`;
-  return invalidEntry(message, fixOf(place, refusal), {
+  return invalidEntry(message, adviceOn(place, refusal), {
     context: owner,
     path,
   });
@@ -235,7 +275,7 @@ function isStored(operation: unknown): boolean {
   if (operation['valueFormat'] === EXTENDED_JSON) return true;
   throw invalidEntry(
     `The field valueFormat of ${ownerOf(operation)} is ${JSON.stringify(operation['valueFormat'])}, where only "${EXTENDED_JSON}" has a meaning.`,
-    'In migration.ts, leave the field out and pass the operation to encodeBsonValues(…). Then run the file again.',
+    changeMigrationTs('leave the field out and pass the operation to encodeBsonValues(…)'),
     { context: ownerOf(operation), path: 'valueFormat' },
   );
 }
@@ -350,7 +390,9 @@ export function checkedStoredOperation<T>(operation: T, position: number): T {
     const path = pathOf(place, { path: converted });
     throw invalidEntry(
       `At ${path}, ${owner} holds a value JSON cannot hold, so ops.json would lose it.`,
-      'In migration.ts, pass the operation to encodeBsonValues(…), which is exported beside the operation factories, and run the file again.',
+      changeMigrationTs(
+        'pass the operation to encodeBsonValues(…), which is exported beside the operation factories',
+      ),
       { context: owner, path },
     );
   });
