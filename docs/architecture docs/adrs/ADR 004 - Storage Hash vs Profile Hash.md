@@ -31,7 +31,6 @@
   - Note: the Postgres signature table column is still named `core_hash`, but it stores the **contract `storageHash`**
 - Migration edges store complete fromContract and toContract JSON alongside hashes
 - Runtime embeds `storageHash` into each Plan's meta. Once per runtime, on its first execute, it reads the contract signature, compares the signature's hashes with the contract's and warns when they differ (`verifyContractSignature: 'onFirstUse'`, the default; `false` turns it off)
-- Preflight surfaces differences in both hashes with actionable guidance
 
 ### Behavior on mismatch
 
@@ -76,7 +75,6 @@
 - Define canonicalization rules and implement both hashes in emitter
 - Persist both hashes in the database's contract signature and artifacts
 - Runtime comparison of both hashes with the contract signature, with a warning on a mismatch (`CONTRACT.SIGNATURE_MISMATCH`)
-- Preflight diagnostics for both categories
 
 ### Out of scope for MVP
 

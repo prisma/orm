@@ -1,6 +1,6 @@
 # ADR 321 — An extension in the unbound namespace is found through the search_path, never in Prisma's schema
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-11-06
 **Amends:** [ADR 312 — A Postgres extension is a contract entity, and db sign refuses a space with unmet invariants](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md), decisions 1 and 2
 

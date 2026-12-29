@@ -33,7 +33,7 @@ Plan hashing is canonical and excludes non-semantic fields:
 - Runtime throws if a plugin attempts mutation during hooks
 
 ### Derivation and transforms
-- Preflight may emit a diagnostic record stored separately from the Plan and referenced by planId
+- A tool that produces diagnostics about a Plan stores them separately from the Plan and refers to it by planId
 - Migrations re-plan by producing a new edge Plan rather than editing an existing one
 
 ### Caching and reproducibility
@@ -59,7 +59,7 @@ Plan hashing is canonical and excludes non-semantic fields:
 
 ### SQL strings without AST or Plan wrapper
 - Lightweight but loses verification and stable hashing
-- Not agent-friendly and limits PPg preflight
+- Not agent-friendly
 
 ### Mutable plans with internal version counters
 - Adds complexity and still weakens determinism and caching semantics

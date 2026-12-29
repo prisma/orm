@@ -33,7 +33,7 @@ Most data layers return a complete array, `Promise<Row[]>`, and add a separate s
 
 Awaiting and looping read the same rows through the same steps, in the same order. Each driver row goes to the middleware's `onRow` hook, is counted for the row count that middleware gets, and is decoded. What differs is who asks for the next row. In a loop the caller does, with one `next()` for each row. An awaited result can ask for all the rows in one call, and the object that runs the statement goes through them itself. That saves the promises that a `next()` between the caller and that object costs for each row.
 
-An `AsyncIterableResult` wraps an async generator. A generator that also has a method for reading every row is called a `RowSource`, and only a `RowSource` can answer that one call. The runtime's `query()` returns a result that wraps one. Any other generator is read row by row, also when its result is awaited; the one behind an ORM call on a SQL database, such as `all()`, is one of these. The method's key is a symbol, so that a generator that happens to have a method with the same name is not mistaken for a `RowSource`.
+An `AsyncIterableResult` wraps an async generator. A generator that also has a method for reading every row is called a `RowSource`, and only a `RowSource` can answer that one call. The runtime's `query()` returns a result that wraps one. Any other generator is read row by row, also when its result is awaited. The method's key is a symbol, so that a generator that happens to have a method with the same name is not mistaken for a `RowSource`.
 
 When reading a row fails and closing the driver's rows fails too, the caller gets the first error, which says what went wrong.
 
