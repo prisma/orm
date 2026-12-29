@@ -77,7 +77,7 @@ interface ColumnBuilderState<
 
 ## Interface-Based Design with Factory Functions
 
-Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. [`interface-factory-pattern.mdc`](../../.agents/rules/interface-factory-pattern.mdc) shows how. A class is exported when another package has to extend it, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes.
+Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. The class stays private to its package. It is exported only when another package has to extend it, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes.
 
 ## AST/IR class hierarchies
 
@@ -85,7 +85,7 @@ AST/IR nodes are a different shape from the services of the previous section: th
 
 - [Data Contract](../architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy): the layers (framework interface → family abstract base → target concrete classes), and the JSON on disk, which is the canonical form.
 - [ADR 225](../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md): how a pack contributes an entity kind, and when a kind needs no family layer.
-- [`ast-visitor-pattern`](../../skills-contrib/ast-visitor-pattern/SKILL.md): a class for each kind, and a visitor that makes a missing case a compile error.
+- [ADR 187](../architecture%20docs/adrs/ADR%20187%20-%20MongoDB%20schema%20representation%20for%20migration%20diffing.md#visitor-dispatch): why the nodes of MongoDB's schema tree take a visitor, which makes a missing case a compile error.
 
 ### When to use which pattern
 
