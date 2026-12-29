@@ -5,6 +5,8 @@
 
 This reference teaches the model behind migration planning: what the migration graph is, what refs are, how `migration plan` chooses where to start, and the one silent mistake the model exists to prevent — a plan that starts from an empty database while migrations already exist. Hold this model and both authoring loops (dev-database loop, deploy-first loop) follow from it; skip it and the planner's defaults will eventually produce a migration you didn't intend.
 
+**A project whose contract source is `prisma6Schema` or `prisma7Schema` has no migrations.** The earlier Prisma owns its database: change it with that one, then run only `prisma contract emit` and `prisma db sign`, never `db init` or `db update`.
+
 ## When to Use
 
 - Deciding where the next `migration plan` should chain from.

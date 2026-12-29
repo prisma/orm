@@ -12,7 +12,7 @@
  * and an issue in strict mode. A schema with `onDelete` and `onUpdate` emits
  * with one warning that lists them.
  *
- * A second schema has an id of each type, optional generated fields and
+ * A second schema has ids of several types, optional generated fields and
  * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
  * through the Prisma 8 client.
  */
@@ -344,7 +344,7 @@ withTempDir(({ createTempDir }) => {
       });
     });
 
-    describe('with ids of every type, optional generated fields and Unsupported fields', () => {
+    describe('with ids of several types, optional generated fields and Unsupported fields', () => {
       const db = () => client.db(dbName);
 
       beforeEach(async () => {

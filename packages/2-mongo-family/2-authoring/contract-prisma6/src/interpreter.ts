@@ -1225,14 +1225,16 @@ function readModelField(
       );
     }
     if (idSpan === undefined || isStoredAsObjectId(field)) return;
-    diagnostics.push(
-      idInvalid(
-        label,
-        ignoredIdProblem(field, ctx.compositeTypeNames.has(field.typeName)),
-        sourceId,
-        idSpan,
-      ),
-    );
+    if (field.typeName !== 'Bytes') {
+      diagnostics.push(
+        idInvalid(
+          label,
+          ignoredIdProblem(field, ctx.compositeTypeNames.has(field.typeName)),
+          sourceId,
+          idSpan,
+        ),
+      );
+    }
   }
   if (isRelationField) {
     if (ignoredModels.has(field.typeName)) return;
@@ -1300,7 +1302,7 @@ function readModelField(
     defaultAttribute !== undefined &&
     defaultKind(defaultAttribute) === 'auto';
   if (idSpan !== undefined) {
-    const problem = prisma6IdProblem(field, storedName);
+    const problem = idProblem(field, storedName);
     if (problem !== undefined) {
       diagnostics.push(idInvalid(label, problem, sourceId, idSpan));
       return;
@@ -1351,8 +1353,8 @@ function readModelField(
   if (phases !== undefined) build.generatedValues.set(field.name, phases);
 }
 
-/** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
-function prisma6IdProblem(field: FieldSymbol, storedName: string): string | undefined {
+/** Why Prisma 6 refuses a model's `@id`, or the reader does, and what to do about it; `undefined` when the id is accepted. */
+function idProblem(field: FieldSymbol, storedName: string): string | undefined {
   if (storedName !== '_id') {
     return 'it is not stored as "_id", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map("_id").';
   }
@@ -1375,6 +1377,9 @@ function prisma6IdProblem(field: FieldSymbol, storedName: string): string | unde
         : 'Declare the id as String @db.ObjectId';
     return `it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. ${edit} if the stored ids are ObjectIds, or remove @default(auto()).`;
   }
+  if (field.typeName === 'Bytes' && !isStoredAsObjectId(field)) {
+    return 'its type is Bytes, which this contract source does not accept for an id yet. Another program may have stored UUIDs in it, which Prisma 8 would read as plain bytes: then a filter by the id finds no document, and a key that Prisma 8 writes from it refers to none, without an error. This model cannot use this contract source until a later release accepts such an id, or until the stored ids are rewritten with another type, along with every field that refers to them. The Prisma 6 client then uses that type too, so change its code, and stop the app while you replace the ids and deploy the change.';
+  }
   return undefined;
 }
 
@@ -1388,7 +1393,7 @@ function ignoredIdProblem(field: FieldSymbol, isCompositeType: boolean): string 
     'it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId "_id".';
   return isCompositeType
     ? `${reason} Removing @ignore does not help: the Prisma 6 client fails on an id with a composite type. This model cannot use this contract source until the stored ids are rewritten with another type, along with every field that refers to them.`
-    : `${reason} Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default. Any other problem of this id is reported beside this one, and must be fixed too.`;
+    : `${reason} Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default. If the id has another problem, fix that too.`;
 }
 
 function idInvalid(
