@@ -8,9 +8,9 @@
 A *shadow database* is a temporary database in which a tool runs migrations, to learn what state they produce or whether they work. A *preflight* evaluates a migration somewhere other than its target before the deploy.
 
 1. **Neither the Prisma CLI nor Prisma ORM ever creates, manages or talks to a shadow database.** Nothing in them knows that one exists, and no command asks for its URL.
-2. **A preflight is the work of a service, and the CLI only hands it the migration.** The Prisma platform is meant to provide such a service, and users reach it through the CLI. A target, an extension package or another general extension mechanism gives the CLI the capability to contact the service and deliver a migration to it. A *capability* here is an optional interface that the CLI looks for ([ADR 207](ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md)), not a feature of the database. How the service evaluates the migration, and in which database, is its own affair.
+2. **A preflight is offered through an optional capability that comes from your stack, and is never hardwired into the CLI.** A target, an extension package or another general extension mechanism provides the capability ([ADR 207](ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md)). It lets the CLI contact a preflight service and hand it the migration. How the service evaluates the migration, and in which database, is its own affair.
 
-**Not built yet:** the service, the capability and a command that uses it. An extension package can't provide any capability to the CLI today. **Not decided yet:** what exactly the CLI delivers.
+The Prisma platform is meant to provide such a service. **Not built yet.**
 
 What works today needs no second database:
 
@@ -25,7 +25,7 @@ prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
 prisma db migrate --to production --db "$PRODUCTION_URL"
 ```
 
-Don't run the preview on pull requests from forks, because their code could use the credential.
+Run the preview only where the pull request's code is trusted, so not on forks, because that code could use the credential ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md)).
 
 ## Why
 
@@ -46,20 +46,14 @@ Before the apply, two commands find other failures, and neither runs an operatio
 
 A preflight service can find some of the failing operations before the deploy. Which ones depends on the database it uses: an empty one doesn't show a check that fails on production's data.
 
-### How the two fit together
-
-The CLI needs to know only how to reach a service, so it stays free of everything that has to do with the database behind it.
-
-It already finds capabilities in this way. The module `control-capabilities` declares an interface for each one, such as `OperationPreviewCapable`, and the CLI asks the configured family or target whether it has it. For an extension package to provide the preflight capability, the CLI has to ask extension packages too.
-
-The repository holds a migration's operations and both contracts. Whether the service needs more, such as custom operations or what extension packs declare, is open; [ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md) and [ADR 118](ADR%20118%20-%20Bundle%20inclusion%20policy%20for%20packs.md) describe a bundle for it that isn't built.
+Because the capability comes from the stack, the CLI stays free of everything that has to do with the service and the database behind it.
 
 ## Consequences
 
 - `migration plan` and `migration check` work offline.
 - Until there is a preflight service, an operation that fails does so at the deploy. Where the database runs DDL in a transaction, the apply rolls back; where it doesn't, the operations that ran stay.
 - Every other command works without a preflight service.
-- A change that lets the CLI or a package of Prisma ORM create, fill or connect to a shadow database goes against this record.
+- A change that lets the CLI or a package of Prisma ORM create, fill or connect to a shadow database goes against this record. So does a preflight that is hardwired into the CLI.
 - No revisit-if condition is recorded.
 
 ## Alternatives considered
