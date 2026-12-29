@@ -58,6 +58,8 @@ function setup(failure?: Error, middleware: readonly SqlMiddleware[] = []) {
   return { runtime, connection, transaction };
 }
 
+const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement');
+
 describe('ORM factory policy through activity rebinding', () => {
   it.each([undefined, { isolationLevel: 'ReadCommitted' }])(
     'forwards policy %j for nested create and update',
@@ -82,8 +84,8 @@ describe('ORM factory policy through activity rebinding', () => {
             }),
         ).rejects.toBe(failure);
         expect(connection.beginTransaction.mock.calls).toEqual([
-          [implicitTransactionOptions],
-          [implicitTransactionOptions],
+          [{ ...implicitTransactionOptions, [beginWithFirstStatement]: true }],
+          [{ ...implicitTransactionOptions, [beginWithFirstStatement]: true }],
         ]);
       } finally {
         await runtime.close();
@@ -110,6 +112,7 @@ describe('statement graph with production runtime activities', () => {
       expect(await nestedUpdate(runtime)).toBeNull();
       expect(connection.beginTransaction).toHaveBeenCalledExactlyOnceWith({
         isolationLevel: 'ReadCommitted',
+        [beginWithFirstStatement]: true,
       });
       expect(transaction.commit).toHaveBeenCalledTimes(1);
       expect(connection.release).toHaveBeenCalledTimes(1);
@@ -144,6 +147,7 @@ describe('statement graph with production runtime activities', () => {
       await expect(nestedUpdate(runtime)).rejects.toBe(failure);
       expect(connection.beginTransaction).toHaveBeenCalledExactlyOnceWith({
         isolationLevel: 'ReadCommitted',
+        [beginWithFirstStatement]: true,
       });
       expect(connection.destroy).toHaveBeenCalledExactlyOnceWith(failure);
       expect(connection.release).not.toHaveBeenCalled();

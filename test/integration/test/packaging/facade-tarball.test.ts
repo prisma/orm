@@ -1,8 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { publicShells, type ShellName } from '@internal/publish-surface/shells';
+import { createDevDatabase, startRecordingProxy, timeouts, withClient } from '@repo/test-utils';
 import {
   bundledSources,
   findInternalImportSpecifiers,
@@ -121,6 +124,63 @@ describe('an application that lists the Postgres facade and its platform shells'
     );
     expect(JSON.parse(output)).toEqual({ version: '26.1.2', undiciTypes: '~8.3.0' });
   });
+
+  it(
+    'sends the BEGIN of an ORM write together with its first statement, which three of the packages have to agree on',
+    async () => {
+      const database = await createDevDatabase();
+      await withClient(database.connectionString, (client) =>
+        client.query(
+          'CREATE TABLE packed_order (id int PRIMARY KEY); CREATE TABLE packed_item (id int PRIMARY KEY, "orderId" int NOT NULL REFERENCES packed_order)',
+        ),
+      );
+      const proxy = await startRecordingProxy(database.connectionString);
+      const app = join(scratch, 'nested-create.mjs');
+      writeFileSync(
+        app,
+        `
+        import { defineContract, field, model, postgres18, postgresDriver, rel } from '${facade}/contract-builder';
+        import postgres from '${facade}/runtime';
+        const int = () => field.column({ codecId: 'pg/int4@1' });
+        const ItemBase = model('Item', { fields: { id: int().id(), orderId: int() } });
+        const Order = model('Order', { fields: { id: int().id() } })
+          .relations({ items: rel.hasMany(ItemBase, { by: 'orderId' }) })
+          .sql({ table: 'packed_order' });
+        const Item = ItemBase.sql({ table: 'packed_item' });
+        const contract = defineContract({
+          requiredCapabilities: [...postgres18, ...postgresDriver],
+          models: { Order, Item },
+        });
+        const db = postgres({ contract, url: process.argv[2], verifyContractSignature: false });
+        for (const id of [1, 2]) {
+          await db.orm.public.Order.create({ id, items: (items) => items.create([{ id }]) });
+        }
+        console.log(JSON.stringify(await db.orm.public.Item.select('id').all()));
+        await db.close();
+        `,
+      );
+      try {
+        const { stdout } = await promisify(execFile)(process.execPath, [app, proxy.url], {
+          cwd: scratch,
+        });
+
+        expect(JSON.parse(stdout)).toEqual([{ id: 1 }, { id: 2 }]);
+        expect(proxy.sent()).toEqual([
+          'BEGIN+INSERT',
+          'INSERT',
+          'COMMIT',
+          'BEGIN+INSERT',
+          'INSERT',
+          'COMMIT',
+          'SELECT',
+        ]);
+      } finally {
+        await proxy.close();
+        await database.close();
+      }
+    },
+    timeouts.spinUpPpgDev,
+  );
 
   it('bundles only its own wiring code', () => {
     const sources = bundledSources(installedDir);

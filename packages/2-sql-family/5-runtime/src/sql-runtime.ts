@@ -134,6 +134,7 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
+  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
   TransactionQueryable,
   type TransactionRuntime,
@@ -1557,7 +1558,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   }
 
   /**
-   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. Every statement sent on the transaction, or on `connection`, from the end of `BEGIN` until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
+   * Begins a transaction on `connection`, which `owner` wraps, as a transaction activity. When the transaction's `activityStarted` hooks refuse the start, no `BEGIN` is sent, `owner` is recorded as clean, and `withTransaction` releases it; after any other start failure it destroys it. The transaction's `activityStarted` hooks run before `BEGIN`. A driver that was asked to may send the `BEGIN` only with the first statement, see `SqlConnection.beginTransaction`. Every statement sent on the transaction, or on `connection`, from when the driver returns the transaction until `commit()` or `rollback()` is called is the transaction's child, and is finalized when the transaction ends, with its outcome. Once `commit()` or `rollback()` is called, a statement sent on the transaction is refused when it starts, and one started earlier that has not reached the driver yet is refused with `RUNTIME.TRANSACTION_CLOSED`, so neither runs after the `COMMIT` or `ROLLBACK`. `commit()` and `rollback()` resolve after every finalization hook has run. A subclass begins its transactions here, on a connection from {@link ea_acquireRawConnection}.
    */
   protected async ea_beginTransactionOn(
     connection: SqlConnection,
@@ -1959,11 +1960,21 @@ function guardedTransactionContext(
   PreparedStatementQueryTarget &
   PreparedStatementExecuteTarget &
   ActivitySourceTarget {
-  const refusal = {
-    check: () => {
-      if (isClosed()) throw transactionClosedError();
-    },
-  };
+  function rowsUntilClosed<Row>(open: () => AsyncIterableResult<Row>): AsyncIterableResult<Row> {
+    let opened = false;
+    return rowsOnFirstRead(
+      () => {
+        opened = true;
+        return open();
+      },
+      {
+        check: () => {
+          if (isClosed())
+            throw opened ? resultAfterTransactionClosedError() : transactionClosedError();
+        },
+      },
+    );
+  }
 
   function guardedQueryable(
     target: RuntimeScope,
@@ -1973,7 +1984,7 @@ function guardedTransactionContext(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return rowsOnFirstRead(() => target.query<Row>(plan, options), refusal);
+        return rowsUntilClosed(() => target.query<Row>(plan, options));
       },
       async execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -1987,7 +1998,7 @@ function guardedTransactionContext(
         params: Params,
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return rowsOnFirstRead(() => runPreparedQuery(target, ps, params, options), refusal);
+        return rowsUntilClosed(() => runPreparedQuery(target, ps, params, options));
       },
       async [preparedStatementExecute]<Params>(
         ps: PreparedExecution<Params>,
@@ -2096,6 +2107,7 @@ async function runAndSettleTransaction<R>(
           throw selected;
         }
         await settlement?.abandon();
+        if (settlement?.startFailed === true) throw selected;
         const wrapped = runtimeError(
           'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
           'Transaction rollback failed after callback error',

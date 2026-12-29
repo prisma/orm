@@ -5,7 +5,8 @@ export interface DriverRuntimeError extends Error {
     | 'DRIVER.MULTIPLE_STATEMENTS'
     | 'DRIVER.PREPARE_FAILED'
     | 'DRIVER.RESULT_ROWS_TAKEN'
-    | 'DRIVER.TRANSACTION_ROLLED_BACK';
+    | 'DRIVER.TRANSACTION_ROLLED_BACK'
+    | 'DRIVER.TRANSACTION_START_UNCONFIRMED';
   readonly category: 'DRIVER';
   readonly severity: 'error';
   readonly fix?: string;

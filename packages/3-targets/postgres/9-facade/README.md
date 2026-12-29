@@ -305,6 +305,12 @@ The [driver's README](../3-driver/README.md#liveness-check-of-a-pooled-connectio
 
 Reads are buffered by default. Pass `cursor` (typed `PostgresCursorOptions`, `{ batchSize?: number | undefined }`) to read through a server-side cursor (`pg-cursor`): `{ batchSize: 50 }` streams in batches of 50; `{}` or `{ batchSize: undefined }` in batches of 100; a `batchSize` that is not a positive integer fails the factory call. There is no flag that turns cursors off; leaving the option out does that. A `cursor` value with any other key, or a `batchSize` that is not a positive integer, fails the factory call with `RUNTIME.ARGUMENT_INVALID`. `postgresServerless()` accepts the same option.
 
+If your pool, client or URL also sets `query_timeout`, an option of `pg`, know this before you turn `cursor` on:
+
+- **A write that fails with `Query read timeout` may still be stored,** with `cursor` or without it, because the timeout does not stop the statement on the server. Check before you run it again. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
+- **With `cursor`, the time also runs while your code works on the rows.** A read that takes longer in all fails with that error. The error arrives only once the server has finished the statement.
+- **A client made from a single `pg.Client` closes** when the time runs out while a transaction starts or ends, the one the driver opens around a cursor included. Later calls fail with `DRIVER.NOT_CONNECTED`, and you have to create a new client. A pool replaces the connection.
+
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:

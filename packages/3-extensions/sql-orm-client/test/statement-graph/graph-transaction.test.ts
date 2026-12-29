@@ -118,7 +118,7 @@ describe('the transaction a graph runs in', () => {
     expect(runtime.executions).toHaveLength(2);
   });
 
-  it('passes the implicit options outside a transaction and none inside one', async () => {
+  it('passes the implicit options and asks for BEGIN with the first statement outside a transaction, and passes nothing inside one', async () => {
     const outside = withTransaction(createMockRuntime());
     const inside = withTransaction(createMockRuntime());
     Object.assign(inside.runtime, { inTransaction: () => true });
@@ -132,7 +132,15 @@ describe('the transaction a graph runs in', () => {
     expect({
       outside: outside.open.mock.calls.map(([, options]) => options),
       inside: inside.open.mock.calls.map(([, options]) => options),
-    }).toEqual({ outside: [implicitTransactionOptions], inside: [undefined] });
+    }).toEqual({
+      outside: [
+        {
+          ...implicitTransactionOptions,
+          [Symbol.for('@prisma/begin-with-first-statement')]: true,
+        },
+      ],
+      inside: [undefined],
+    });
   });
 
   it('opens none for an update with includes that writes nothing, which only reads', async () => {
