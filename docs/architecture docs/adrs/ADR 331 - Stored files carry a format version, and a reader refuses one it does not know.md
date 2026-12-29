@@ -38,7 +38,7 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent, and [ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md) limits them for what only a family or target below GA writes. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8. For what only a family or target below GA writes, [ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md) limits all of them, and it wins over every sentence of this record.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
@@ -139,7 +139,7 @@ In a MongoDB operation:
 - the documents handed to the database, such as a filter, an update and a pipeline, except that in an operation with `valueFormat` they have to be valid in that format ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values));
 - a query plan's `resultShape`, and the entries of a plan's `meta` that no reader acts on.
 
-A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry.
+A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry. Below GA, [ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md) asks instead that an earlier release refuses the file or reads it with the same meaning.
 
 A type's parameters in a contract are not an open place. They belong to the type, and the type's own schema refuses a parameter it does not define: its codec's schema, or, for a MongoDB type whose data type has a schema, that one. A command applies it when it reads a contract, for every type the project's configuration registers. A command skips a type the configuration does not register. A SQL client refuses such a type at startup; a MongoDB client does not use type parameters.
 
@@ -187,7 +187,7 @@ A format version the reader does not read is never handled this way: rule 2 appl
 | The snapshot at the application's head, when no migration ends there | Once its folder is deleted: `prisma db sign`, which also signs the database |
 | The snapshot at an extension's head, or a migration in an extension's space of the project | Once its folder is deleted: `prisma contract emit`, from the installed extension. It also emits `contract.json` |
 | Any other snapshot | Nothing. It can only be restored |
-| `migration.json` that still parses and has its `createdAt` | `node <migration folder>/migration.ts`, which writes the same migration hash, except where [ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md) allowed a change |
+| `migration.json` that still parses and has its `createdAt` | `node <migration folder>/migration.ts`, which writes the same migration hash, except where [ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md) allowed a change: then a file of an applied migration is restored from version control |
 | Any other `migration.json` (missing, not JSON, or without `createdAt`) | Only when no database has applied the migration: delete `migration.json` if there is one and run `node <migration folder>/migration.ts`. It writes the migration with a new creation time, so the migration gets a new hash. The later migrations and the refs do not change, because they name contracts, not migrations |
 | A ref file that cannot be read | The advice is to make the file valid |
 | A ref file no release wrote | Deleted and written again. The `db` ref by `prisma db migrate --advance-ref db`, or by `prisma db sign` when no migration ends at `contract.json`; an extension's head ref by `prisma contract emit`; any other ref by `prisma migration ref set <name> <contract>`. No advice tells the user to name a contract for the `db` ref by hand |
@@ -231,7 +231,7 @@ Until `8.0.0` the content of format 1 is not final. A pre-release may still chan
 
 ### Rule 6: an operation in a shape a pre-release wrote is read for the whole of Prisma 8
 
-`ops.json` is covered by the migration hash, and from `8.0.0` no release may change the hash of a migration. So whatever shapes of operation are in users' repositories at `8.0.0` have to be read for the whole major. Pre-releases wrote three shapes that differ from the current one. They are read rather than rewritten before `8.0.0` (Why gives the reason), so they are part of what format 1 of `ops.json` accepts, and rule 3 does not refuse them. The reader turns each into the current shape before it checks the operation, so nothing after the reader sees the earlier shape. The migration hash is computed from the file as stored.
+`ops.json` is covered by the migration hash, and from `8.0.0` no release may change the hash of a migration, except below GA ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)). So whatever shapes of operation are in users' repositories at `8.0.0` have to be read for the whole major. Pre-releases wrote three shapes that differ from the current one. They are read rather than rewritten before `8.0.0` (Why gives the reason), so they are part of what format 1 of `ops.json` accepts, and rule 3 does not refuse them. The reader turns each into the current shape before it checks the operation, so nothing after the reader sees the earlier shape. The migration hash is computed from the file as stored.
 
 Two of them follow, each as it is stored and as it is read. A SQLite operation written by a pre-release up to `8.0.0-rc.20` names a schema, which the current shape does not have:
 
@@ -303,7 +303,7 @@ A family that comes to have two written contract versions chooses between them b
 
 ## Consequences
 
-- An earlier release fails clearly on a file it cannot read, instead of reporting a validation error or reading the file wrongly.
+- An earlier release fails clearly on a file it cannot read, instead of reporting a validation error or reading the file wrongly. Below GA, the refusal can be a validation error ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)).
 - A project whose members are on different releases of the same major keeps working until someone uses a feature that needs a newer format. From then, everyone who reads that file upgrades.
 - Adding an optional field to any of these files is a format change. It needs a new version unit, except below GA ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)), and a saved file of every earlier version must still read.
 - A file with a stray key is refused wherever its content is checked. Outside the open places, three cases are not refused: a key in a ref a pre-release wrote is dropped; a key in a snapshot that no command interprets goes unnoticed until one does; and a parameter of a type the configuration does not register is not checked by commands.
@@ -321,7 +321,7 @@ A family that comes to have two written contract versions chooses between them b
 - **Each addition says whether an older reader may ignore it.** Rejected as too complex: someone would have to judge that correctly for every field ever added. Rule 4 serves the same case, an older release meeting a file from newer tooling, with no judgement for each field.
 - **Check the content of every snapshot before a migration runs.** Rejected: a project with one old snapshot whose content cannot be read, and which no upgrade step rewrites, could not apply any migration to a new database.
 - **Refuse a pre-release file and leave it to the upgrade script alone.** Rejected while pre-releases continued. The script would have had to run at the first pre-release that has the version field, and conversion would first have run on real files only after `8.0.0`. Reading version 0 until `8.0.0-rc.29` let a pre-release user run the script at any point up to then.
-- **Rewrite an earlier shape of an operation with the upgrade script.** Possible before `8.0.0` and not chosen: it changes migrations that databases have applied, for three small shapes that a reader can convert. From `8.0.0` it is not possible, because a migration's hash may not change.
+- **Rewrite an earlier shape of an operation with the upgrade script.** Possible before `8.0.0` and not chosen: it changes migrations that databases have applied, for three small shapes that a reader can convert. From `8.0.0` it is not possible, because a migration's hash may not change, except below GA ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)).
 - **Check a target's operation fields when the framework loads `ops.json`.** Not chosen here: the framework would have to ask the family to read each operation, which adds to the framework. Its benefit, given up for now, is that `migration check` would refuse what `db migrate` refuses.
 - **Keep the name `schemaVersion` for the field.** Rejected: "schema" means the database's schema everywhere else in the project.
 - **A version inside `ops.json`.** Rejected: the file is a bare array, and it is never read apart from its `migration.json`.

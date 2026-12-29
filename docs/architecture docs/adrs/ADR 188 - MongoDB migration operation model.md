@@ -290,11 +290,11 @@ Because all AST nodes are frozen plain-property objects, `JSON.stringify` produc
 
 The execute and postcheck phases follow the same pattern — each AST node serializes to a `kind`-discriminated JSON object.
 
-On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
+On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations as with planner-produced ones, apart from the BSON values in their documents, which only a rehydrated operation holds as they are.
 
 ### BSON values
 
-A document in an operation can hold any BSON value, and the value reaches the database with its type. JSON has no date, no ObjectId and no 64-bit integer, so what JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
+The documents in an operation can hold BSON values, in a query of the typed query builder only in its field filters and literals. JSON has no date, no ObjectId and no 64-bit integer. So a value that JSON cannot hold exactly is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in `valueFormat`:
 
 ```json
 {
@@ -306,8 +306,8 @@ A document in an operation can hold any BSON value, and the value reaches the da
 ```
 
 - **Without `valueFormat`, a document goes to MongoDB as it is,** also one with a `$date` key. MongoDB would store that as a subdocument, so a release that does not know Extended JSON has to be stopped, and the field does that: a reader refuses a field it does not know.
-- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A plain number stays a JSON number, so a migration that holds no other BSON value keeps its hash. A date is written so that a reviewer can read it.
-- **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. For the same reason a collection cannot have a field whose stored name is a key of Extended JSON, such as `$date`, because the collection's validator would hold that key.
+- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A plain number stays a JSON number, so a migration that holds no other BSON value keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
+- **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
 
 This form becomes final when MongoDB is Generally Available ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)).
 

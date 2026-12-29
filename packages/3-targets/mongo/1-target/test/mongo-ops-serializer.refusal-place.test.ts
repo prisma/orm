@@ -43,6 +43,17 @@ describe('a refused Mongo operation names where it is', () => {
     );
   });
 
+  it('says to upgrade when a newer release wrote the migration', () => {
+    expect(() => deserializeMongoOps([{ ...fill, laterField: true }], location)).toThrow(
+      expect.objectContaining({
+        why: expect.stringContaining('laterField must be removed'),
+        fix: expect.stringContaining(
+          'If a newer release of Prisma wrote this migration, upgrade Prisma',
+        ),
+      }),
+    );
+  });
+
   it('counts operations from the start of the list when it is given no migrations', () => {
     expect(() => deserializeMongoOps([fill, withUnknownIndexKey(index)])).toThrow(
       expect.objectContaining({

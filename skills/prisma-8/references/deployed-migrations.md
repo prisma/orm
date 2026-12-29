@@ -26,6 +26,7 @@ This reference covers what to do once a migration has reached a deployed databas
 - **Two kinds of edit.**
   - **A repair** keeps the migration's end contract, and leaves a database that ran the old version with the same schema, and needs no data change that such a database would also need. It changes only how a database at the migration's start reaches its end, so it is safe whichever databases ran the old version: they are already at that end, with that schema. `migration status` on such a database then shows the edited migration as neither applied nor pending, because the ledger names the old version's hash; that is expected.
   - **Any other edit** changes what a database that ran the migration ends with, and that database never gets it. If the end contract changes and no later migration starts at the old one, a database at the old end contract drops out of the graph (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`). If later migrations start at the old end contract, a new database can no longer reach them. Make such an edit only when no `migrate`-only database has passed the migration, and bring the `reconcile` databases that passed it along with `prisma db update`. Otherwise add a new migration.
+- **An exception for a migration written when its database's packages were below GA,** such as `-ea.0` in the version of `@prisma/orm-mongo`: the upgrade instructions of a release, or an error, can say to correct a migration that a database has applied. A new migration does not help a database that still has to run the wrong one first. Tell the user what it costs: `migration status` no longer shows the migration as applied on the databases that ran it. If the user agrees, change its `migration.ts`, keep its `invariantId` if it has one, and run the file. Nothing runs again on the databases that ran the old version.
 
 ## Workflow — A deploy refused because the database already has part of a migration
 
@@ -80,7 +81,7 @@ On Postgres and SQLite the failed run rolled back, so the database is still at t
 
 This is a one-safe-path case, so the steps are fixed: a change made any other way never reaches the databases that ran the migration.
 
-Use it when a column, table or stored value that a migration on `main` created has to be different, and a `migrate`-only database has passed that migration, or you cannot tell (*Key Concepts*). Leave its files as they are and add a new migration.
+Use it when a column, table or stored value that a migration on `main` created has to be different, and a `migrate`-only database has passed that migration, or you cannot tell (*Key Concepts*). Leave its files as they are and add a new migration, unless the exception in *Key Concepts* holds.
 
 1. Change the contract source and run `prisma contract emit`. If only rows change, the contract stays as it is.
 2. Plan from the contract the deploy's ref names: `prisma migration plan --from <ref> --name <name>`. When several refs deploy the migration (`staging` and `production`, say) and name different contracts, plan from the one furthest along, the ref the team deploys first; the others reach the new migration later through the migrations already between them, when the team promotes them with `prisma migration ref set <next> <ref>`, which also carries the ids that ref requires. That is the contract the deployed database is at, if its last deploy succeeded; `prisma migration status --to <ref> --db <url>` shows whether it is. The plan holds only this change. When only rows change, `migration plan` finds no changes: run `prisma migration new --from <ref> --name <name>` instead. That migration starts and ends at the same contract, so it must have a data step (step 3).
@@ -130,7 +131,7 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 ## Common Pitfalls
 
-1. **Editing a migration on `main` to change its result.** A database that passed it never gets the edit. Add a new migration.
+1. **Editing a migration on `main` to change its result.** A database that passed it never gets the edit. Add a new migration. *Key Concepts* has one exception, for a migration written below GA.
 2. **Deciding from `migration log` alone.** A database that `db sign` or `db update` moved has passed migrations its ledger does not name. Go by the contract `migration status` shows.
 3. **Getting a refused deploy through with `db sign`.** It records the migration as run, and its data transforms never run.
 4. **Treating staging like production.** A database whose change policy includes `reconcile` does not keep its history; `db update` brings it to the new graph.
@@ -145,4 +146,4 @@ Use it when a column, table or stored value that a migration on `main` created h
 
 - [ ] Read the change policy and the contract of each database the deploy reaches, or treated every migration on `main` as passed and said so.
 - [ ] For a refused deploy: kept the migration's end contract, made no change by hand on the refused database, did not `db sign` it, rehearsed on a scratch database, and branched from `main`.
-- [ ] For a change to a deployed migration: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.
+- [ ] For a change to a deployed migration, unless the exception in *Key Concepts* holds and the user agreed to it: added a new migration from the deploy's ref, put each `invariantId` on the refs pointed at the new migration, and pointed each of them there.
