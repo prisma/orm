@@ -121,6 +121,17 @@ export const store = (value: number) => ({ get: () => value });
     assert.deepEqual(reportedLines(source), []);
   });
 
+  it('accepts a function named get in the object that receives the property', () => {
+    const source = `export function make(value: number) {
+  const one = Object.defineProperty({ get: () => value }, 'x', { value: 1 });
+  const two = Reflect.defineProperty({ get: () => value }, 'x', { value: 1 });
+  const three = Object.defineProperties({ get: () => value }, { x: { value: 1 } });
+  return [one, two, three, Object.create({ get: () => value }, { x: { value: 1 } })];
+}
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
   it('reports a getter for a property that is itself named value', () => {
     const source = `export function make(value: number) {
   const one = Object.defineProperties({}, { value: { get: () => value } });

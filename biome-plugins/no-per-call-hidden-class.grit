@@ -35,11 +35,13 @@ or {
     $name <: r"get|set",
     or {
       and {
-        $member <: within JsCallExpression(callee=r"(?:Object|Reflect)\.defineProperty"),
+        $member <: within JsCallExpression(callee=r"(?:Object|Reflect)\.defineProperty", arguments=JsCallArguments(args=[$_, $_, $descriptor])),
+        $descriptor <: contains $member,
         not $member <: within JsPropertyObjectMember(name=r"value") until JsCallExpression()
       },
       and {
-        $member <: within JsCallExpression(callee=r"Object\.(?:defineProperties|create)"),
+        $member <: within JsCallExpression(callee=r"Object\.(?:defineProperties|create)", arguments=JsCallArguments(args=[$_, $descriptors])),
+        $descriptors <: contains $member,
         not $member <: within JsPropertyObjectMember(value=JsObjectExpression(members=some JsPropertyObjectMember(name=r"value", value=contains $member))) until JsCallExpression()
       }
     },
