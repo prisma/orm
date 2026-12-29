@@ -424,8 +424,6 @@ What is rejected is the permanent dual surface, not a period in which both exist
 
 **Let native errors through, and have each caller normalize them.** Rejected: SQLSTATEs and driver exceptions differ by database and client library, so every policy, dashboard and retry would need its own mapping.
 
-**Codes in numeric ranges, `PN-DOMAIN-NNNN`.** Rejected: a number is harder to read and maintain, and doesn't show who owns it.
-
 **A `category` field beside the code.** Rejected: the namespace is the category.
 
 **An `E.` in front of every code.** Rejected: it was one of two spellings for the same codes, and there has to be one code space to match against.

@@ -15,7 +15,7 @@ Introduce a Codecs Registry and a deterministic decoding pipeline that composes 
 3. **Adapter codecs** for target-specific wire types
 4. **Driver native mapping** as the final fallback
 
-Decoding is pure, deterministic, and side-effect free. Failures produce RuntimeError envelopes with stable codes and redacted messages per ADR 239
+Decoding is pure, deterministic, and side-effect free. Failures produce error envelopes with stable codes and redacted messages per ADR 239
 
 ## Terminology
 - **Codec**: pure function pair `{ decode: (wire) => value, encode?: (value) => wire }` plus metadata

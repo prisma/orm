@@ -36,7 +36,7 @@ Adopt a local-only ops model plus a deterministic migration bundle for hosted se
 - Each op file or package export must co-locate a manifest with:
   - name, version, target (postgres | mysql | mongo | multi)
   - inputsSchema (JSON Schema)
-  - preChecks, postChecks using per-family check vocabulary ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) / [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
+  - preChecks, postChecks in the family's form of a check ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) / [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md))
   - privilege (read | write | admin)
   - safety (idempotent | bestEffort | nonIdempotent)
   - requiresTx optional

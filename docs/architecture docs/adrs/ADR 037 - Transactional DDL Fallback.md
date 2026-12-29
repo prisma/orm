@@ -133,7 +133,7 @@ These are properties of the target's migration runner, not capabilities a contra
 
 ## Before the apply
 
-- No migration runs in a shadow database first, however high its risk ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). `migration check` checks the files offline, and `db migrate --dry-run` previews the deploy
+- No migration runs in a shadow database first, however high its risk ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)). `migration check` checks the files offline, and `db migrate --dry-run` previews the deploy where the target database can be reached
 - The runner enforces the pre and post checks during the real apply, which is also the first time a `nonTx` path runs
 
 ## Configuration

@@ -53,7 +53,7 @@ Prisma Next supports three adoption paths:
 - Introspection is read-only and non-destructive
 - Baseline can be created without applying it
 - Signature initialization only happens when baseline would successfully apply
-- `migration check` and `db migrate --dry-run` check readiness before production deployment
+- `migration check` verifies the migration files before production deployment, and `db migrate --dry-run` previews the deploy where the target database can be reached
 
 ### 3. Brownfield-Incremental Adoption
 
@@ -93,7 +93,7 @@ Prisma Next supports three adoption paths:
 - May miss application-level invariants (e.g., "email must be unique within tenant")
 - Cannot automatically infer policies or data classifications
 - May not detect custom constraint logic implemented in triggers or stored procedures
-- Database-side prerequisites required by components (e.g., enabling a Postgres extension) are not inferred from `contract.extensions`. They are modeled as component-owned database dependencies declared by configured components and verified via pure schema-IR hooks.
+- Nothing is inferred from `contract.extensions`. A Postgres extension that the database needs is an entity of the contract, which introspection reads as it reads a table ([ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md))
 
 **Post-Introspection Validation:**
 - Manual review of generated contract
@@ -210,7 +210,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
    - Edge: H0 → H1
    - Operation: CREATE TABLE posts (...)
    - Embedded contracts: H0 source, H1 destination
-5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy; no shadow database is used ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
+5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy where the target database can be reached; no shadow database is used ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
 6. Deploy: application code + migration
 7. Runner applies migration: updates signature to H1, continues application
 
@@ -394,7 +394,7 @@ const db_b = connect({
 ### Checks before the apply
 
 - `migration check` verifies the baseline and every later migration offline
-- `db migrate --dry-run` previews the apply against the target database and changes nothing
+- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md))
 - Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths
@@ -432,7 +432,7 @@ const db_b = connect({
 
 - Strict: require contract signature, no auto-init
 - Detailed diagnostics on drift
-- `migration check` and `db migrate --dry-run` required before any migration
+- `migration check` required before any migration; `db migrate --dry-run` where the target database can be reached
 - Production-like safety but easier debugging
 
 ### Production

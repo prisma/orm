@@ -172,18 +172,6 @@ These affect client-side state, not database.
 - **Implications:** Temporary inconsistency; query sees old tables
 - **Recovery:** Read signature from primary instead of replica; or wait for replication
 
-### Canonicalization Drifts
-
-These affect schema versioning and compatibility.
-
-**canonical/version-mismatch**
-- **Description:** `canonical_version` in contract signature differs from expected
-- **Detection:** At startup; version negotiation (ADR 010)
-- **Cause:** Canonicalization rules changed; contract regenerated with new version
-- **Recoverability:** Depends on backward compatibility
-- **Implications:** May not be able to interpret or apply old migrations
-- **Recovery:** Update signature version or recompute contracts with current rules
-
 ## Refusals that are not drift
 
 A database that lacks a capability the contract requires is not drift: no change to its tables can add the capability. Every command that checks the database against the contract, or changes it, refuses such a database with an error of its own that names each missing capability, and the CLI gives no drift advice for it ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)). Recovery: upgrade the database, or remove the capabilities from the contract's required capabilities and emit the contract again, then run `prisma db sign`.
@@ -299,7 +287,7 @@ Developers can manually run introspection:
    - Diff current schema to target contract
    - Generate migration: current → target
    - Review for correctness
-   - Check with `migration check` and `db migrate --dry-run`, then apply
+   - Check with `migration check`, preview with `db migrate --dry-run` where the target database can be reached, then apply
 
 2. **Reset and Reapply**
    - Drop database or schema
@@ -382,7 +370,7 @@ Developers can manually run introspection:
    - Generate migration operations
 
 3. **Validate and Apply**
-   - Check with `migration check` and `db migrate --dry-run`
+   - Check with `migration check`, and preview with `db migrate --dry-run` where the target database can be reached
    - Apply via runner
    - Signature updated to target
 
@@ -464,7 +452,7 @@ Operations fall into three categories:
 **Staging:**
 - Retry idempotent operations only
 - Classify operation idempotency beforehand
-- Require `migration check` and `db migrate --dry-run`
+- Require `migration check`; preview with `db migrate --dry-run` where the target database can be reached
 - Detailed logging of retry attempts
 
 **Production:**
@@ -501,7 +489,7 @@ Operations fall into three categories:
 - Detect manual DDL
 
 **Recovery:** Guided
-- `migration check` and `db migrate --dry-run` required before any migration
+- `migration check` required before any migration; `db migrate --dry-run` where the target database can be reached
 - Detailed diagnostics on drift
 - Suggest corrective actions
 
@@ -538,7 +526,7 @@ Operations fall into three categories:
 
 ### Checks before the apply
 
-- A corrective migration is checked with `migration check` and previewed with `db migrate --dry-run`, which changes nothing
+- A corrective migration is checked with `migration check` and previewed where the target database can be reached with `db migrate --dry-run`, which changes nothing
 - No recovery is tried in a shadow database first ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Audit Trail

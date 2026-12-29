@@ -75,7 +75,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 ### Security posture
 
 - CI emission runs in a sandboxed environment with a restricted import graph, locked Node version, and no network by default
-- Canonical JSON blobs stored in repo or DB carry canonicalVersion and integrity metadata
+- Canonical JSON blobs stored in the repo carry canonicalVersion and integrity metadata
 
 ## Alternatives considered
 
@@ -106,7 +106,7 @@ We need clear rules so TS-first yields the same canonical JSON and coreHash as P
 - Give a TS contract and an emitted one the same verification path
 - Ship ESLint rules for purity and immutability
 - Provide a tiny CLI prisma-next contract emit and dev plugin integration for auto-emit on watch
-- Extend ADR 010 and ADR 021 to carry canonicalVersion and optional DB-side contract JSON
+- Extend ADR 010 to carry canonicalVersion
 
 ## Testing and conformance
 

@@ -47,13 +47,12 @@ Every extension op serialized in a migration edge must follow this shape:
     "name": "embedding_vec_ivfflat_cosine_idx"
   },
   "pre": [
-    { "check": "tableExists", "table": "embedding" },
-    { "check": "columnTypeIs", "table": "embedding", "column": "vec", "type": "vector(1536)" },
-    { "check": "extensionAvailable", "extId": "pgvector", "minVersion": "0.6.0" }
+    { "description": "table \"embedding\" exists", "sql": "SELECT to_regclass('public.embedding') IS NOT NULL" },
+    { "description": "column \"vec\" has the type vector(1536)", "sql": "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.embedding') AND attname = 'vec' AND format_type(atttypid, atttypmod) = 'vector(1536)')" },
+    { "description": "extension \"vector\" is installed", "sql": "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')" }
   ],
   "post": [
-    { "check": "indexExists", "table": "embedding", "name": "embedding_vec_ivfflat_cosine_idx" },
-    { "check": "indexUsesOperatorClass", "table": "embedding", "name": "embedding_vec_ivfflat_cosine_idx", "opclass": "vector_cosine_ops" }
+    { "description": "index \"embedding_vec_ivfflat_cosine_idx\" exists with the operator class vector_cosine_ops", "sql": "SELECT EXISTS (SELECT 1 FROM pg_index i JOIN pg_opclass o ON o.oid = ANY (i.indclass) WHERE i.indexrelid = to_regclass('public.embedding_vec_ivfflat_cosine_idx') AND o.opcname = 'vector_cosine_ops')" }
   ],
   "idempotency": "createIfMissing",
   "requiresTx": "adapterDefault"
@@ -63,7 +62,7 @@ Every extension op serialized in a migration edge must follow this shape:
 - `extId` ties the op to a Target Extension Pack per ADR 112
 - `op` is a stable identifier defined by the pack
 - `args` are canonicalized and deterministically named per ADR 009 and ADR 106
-- `pre` and `post` use the per-family check vocabulary ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) for SQL, [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) for Mongo)
+- `pre` and `post` use the family's form of a check: a SQL statement that returns one boolean, or a filter on MongoDB ([ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md) for SQL, [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md) for Mongo)
 - `idempotency` and `requiresTx` follow ADR 038 and ADR 037
 
 ### Required capabilities

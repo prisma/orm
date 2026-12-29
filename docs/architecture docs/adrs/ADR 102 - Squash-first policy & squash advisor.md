@@ -37,7 +37,6 @@ Adopt a squash-first default posture with a Squash Advisor implemented on the Ad
 - Suggest squashing when the newest edge since the last baseline is older than 14 days
 - Suggest squashing when >20 edges exist since the last baseline
 - Do not suggest until there are at least 5 edges since the last baseline
-- Suggest automation only when `migration check` passes and the proposed baseline ends at the same contract, by storage hash, as the current migration history. Both are in the files, so neither needs a shadow database ([ADR 364](ADR%20364%20-%20The%20command%20line%20never%20uses%20a%20shadow%20database.md))
 
 Teams can tune or disable these defaults
 
@@ -103,7 +102,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ### Mitigations
 
 - Advisor defaults are gentle and configurable
-- Baseline creation is opt-in, and is suggested only when `migration check` passes and the baseline ends at the same contract
+- Baseline creation is opt-in
 - Archived edges remain available for audit and visualization
 
 ## Alternatives considered
@@ -122,7 +121,6 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ## Testing
 
 - Fixtures with and without baselines, varying migration counts and ages
-- Gating tests to ensure we only suggest when safe
 - PPg PR flow tests creating a baseline PR from advisories
 
 ## References
@@ -130,4 +128,3 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 - ADR 101 — Advisors framework
 - ADR 028 — Migration ledger & squash semantics
 - ADR 039 — Migration graph path resolution & integrity
-- ADR 364 — The command line never uses a shadow database

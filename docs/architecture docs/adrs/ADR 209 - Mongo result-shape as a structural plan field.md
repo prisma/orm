@@ -128,7 +128,7 @@ for await (const rawRow of stream) {
 When a leaf decode throws, the runtime wraps the original error in a `RUNTIME.DECODE_FAILED` envelope keyed by the cell's dot-path:
 
 ```ts
-RuntimeError {
+{
   code: 'RUNTIME.DECODE_FAILED',
   message: "Failed to decode field address.city in collection 'users' with codec 'mongo/string@1': boom",
   details: {

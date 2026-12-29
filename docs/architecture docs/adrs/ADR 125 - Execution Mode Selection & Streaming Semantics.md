@@ -178,7 +178,7 @@ interface StreamResult<T> extends AsyncIterable<T> {
     actualBytes?: number
     durationMs: number
     completed: boolean  // true if fully iterated; false if terminated
-    error?: RuntimeError
+    error?: StructuredError
   }>
 }
 ```
