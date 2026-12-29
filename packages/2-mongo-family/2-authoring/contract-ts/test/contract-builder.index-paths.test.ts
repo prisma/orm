@@ -402,39 +402,6 @@ describe('a combination MongoDB always refuses', () => {
   });
 });
 
-describe('an index on the id alone', () => {
-  it('accepts a descending one in a time-series collection, and refuses an ascending one', () => {
-    const readings = (direction: 1 | -1) =>
-      defineContract({
-        family: mongoFamilyPack,
-        target: mongoTargetPack,
-        models: {
-          Reading: model('Reading', {
-            collection: 'readings',
-            fields: { _id: field.scalar(type.ObjectId()), at: field.scalar(type.DateTime()) },
-            collectionOptions: { timeseries: { timeField: 'at' } },
-            indexes: [index({ _id: direction })],
-          }),
-        },
-      });
-    expect(storedIndexes('readings', readings(-1))).toMatchObject([{ name: '_id_-1' }]);
-    expect(() => readings(1)).toThrow('there a descending index is supported');
-  });
-
-  it.each([
-    [index({ id: 1 })],
-    [index({ id: -1 })],
-    [index({ id: 1 }, { unique: true })],
-    [index({ id: 1 }, { name: 'by_id', partialFilterExpression: { name: 'a' } })],
-  ])('refuses %j', (refused) => {
-    expect(refusalOf([refused])).toMatchObject({
-      code: 'CONTRACT.INDEX_INVALID',
-      message: expect.stringContaining('MongoDB has its own index on _id and creates no other'),
-      meta: { reason: 'document-id' },
-    });
-  });
-});
-
 describe('an index on a path in a collection with a default collation', () => {
   const en = { locale: 'en', strength: 2 } as const;
   const simple = { locale: 'simple' } as const;

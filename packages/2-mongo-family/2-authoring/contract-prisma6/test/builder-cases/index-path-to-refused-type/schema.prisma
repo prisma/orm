@@ -1,0 +1,20 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id      String  @id @default(auto()) @map("_id") @db.ObjectId
+  address Address
+
+  @@index([address.region])
+}
+
+type Address {
+  city   String
+  region Region
+}
+
+view Region {
+  id String @id @map("_id") @db.ObjectId
+}

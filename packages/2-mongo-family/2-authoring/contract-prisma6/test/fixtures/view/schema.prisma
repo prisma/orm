@@ -5,9 +5,17 @@ datasource db {
 
 model Post {
   id String @id @default(auto()) @map("_id") @db.ObjectId
+  info    PostInfo?
+  details PostInfo? @relation("details") @ignore
 }
 
 view PostSummary {
   id    String @id @map("_id") @db.ObjectId
   title String
+}
+
+view PostInfo {
+  id    String @unique @map("_id") @db.ObjectId
+  post  Post   @relation(fields: [id], references: [id])
+  other Post   @relation("details", fields: [id], references: [id])
 }

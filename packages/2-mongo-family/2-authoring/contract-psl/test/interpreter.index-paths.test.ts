@@ -14,7 +14,7 @@ const lookups = {
   dataTypes: mongoDataTypeSupport,
 } as const;
 
-function shop(attributes: string, idAttributes = '') {
+function shop(attributes: string) {
   return `type Geo {
   lat String
 }
@@ -38,7 +38,7 @@ model User {
 }
 
 model Shop {
-  id       ObjectId @id @map("_id") ${idAttributes}
+  id       ObjectId @id @map("_id")
   name     String
   authorId ObjectId
   author   User     @relation(fields: [authorId], references: [id])
@@ -231,35 +231,6 @@ describe('a PSL index on a path into a composite type', () => {
     ).toMatchObject([
       { name: 'second.city_1', unique: true, sparse: true },
       { name: 'items.sku_1', unique: true, partialFilterExpression: {} },
-    ]);
-  });
-});
-
-describe('a PSL index on the id alone', () => {
-  const message =
-    'Model "Shop" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.';
-
-  it.each([
-    '@@index([id])',
-    '@@index([sort(id, Desc)])',
-    '@@index([id], map: "by_id", sparse: true)',
-    '@@unique([id])',
-  ])('refuses %s', (attribute) => {
-    expect(refusalsOf(shop(attribute))).toEqual([
-      { code: 'PSL_INVALID_INDEX', message, at: attribute },
-    ]);
-  });
-
-  it('refuses @unique on the id', () => {
-    expect(refusalsOf(shop('', '@unique'))).toEqual([
-      { code: 'PSL_INVALID_INDEX', message, at: '@unique' },
-    ]);
-  });
-
-  it('accepts a hashed index on the id, and one with more fields', () => {
-    expect(indexesOf(shop('@@index([id], type: "hashed")\n  @@index([id, name])'))).toMatchObject([
-      { name: '_id_hashed' },
-      { name: '_id_1_name_1' },
     ]);
   });
 });

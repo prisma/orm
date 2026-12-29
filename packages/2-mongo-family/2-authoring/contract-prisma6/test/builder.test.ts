@@ -193,6 +193,38 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('refuses two generated fields of one model stored under one name, without naming a second model', async () => {
+    expect(await diagnosticsOf('generated-conflict-one-model')).toEqual([
+      {
+        code: 'PSL_DUPLICATE_STORED_NAME',
+        message: 'Fields "User.created" and "User.updated" are both stored as "time".',
+        line: 9,
+      },
+      {
+        code: 'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
+        message:
+          'Field "User.updated" generates its value differently from "User.created", which is stored in the same field "time" of collection "User". Give each field its own stored name with @map.',
+        line: 9,
+      },
+    ]);
+  });
+
+  it('does not call an enum empty when the parser refused its members', async () => {
+    const lines = (await diagnosticsOf('enum-members-not-read')).map(({ code, line }) => ({
+      code,
+      line,
+    }));
+    expect(lines).toEqual([
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 12 },
+      { code: 'PSL_INVALID_EXTENSION_BLOCK_MEMBER', line: 13 },
+    ]);
+  });
+
+  it('reports only the view when an index path leads to a field typed by it', async () => {
+    const codes = (await diagnosticsOf('index-path-to-refused-type')).map(({ code }) => code);
+    expect(codes).toEqual(['PSL.PRISMA6_MONGO_VIEW_UNSUPPORTED']);
+  });
+
   it('refuses a collection named __proto__', async () => {
     expect(await diagnosticsOf('collection-named-proto')).toEqual([
       {

@@ -81,14 +81,6 @@ model BlockAutoText {
   @@id([id])
 }
 
-model BytesKey {
-  id Bytes @id @map("_id")
-}
-
-model BinDataKey {
-  id Bytes @id @map("_id") @db.BinData
-}
-
 model IgnoredBytes {
   id    Bytes  @id @map("_id") @ignore
   token String @unique
@@ -96,10 +88,4 @@ model IgnoredBytes {
 
 model BytesAuto {
   id Bytes @id @default(auto()) @map("_id")
-}
-
-model BlockBytes {
-  id Bytes @map("_id")
-
-  @@id([id])
 }

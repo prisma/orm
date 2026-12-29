@@ -31,6 +31,10 @@
       "namespace": "unbound",
       "model": "NowKey"
     },
+    "BytesKey": {
+      "namespace": "unbound",
+      "model": "BytesKey"
+    },
     "FloatKey": {
       "namespace": "unbound",
       "model": "FloatKey"
@@ -193,6 +197,26 @@
             "relations": {},
             "storage": {
               "collection": "NowKey",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                }
+              }
+            }
+          },
+          "BytesKey": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/binary@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "BytesKey",
               "fields": {
                 "id": {
                   "field": "_id"
@@ -412,7 +436,7 @@
     }
   },
   "storage": {
-    "storageHash": "138147baf4c528e3ffb79990f7b10479d13ffda47dc4882a48a88fe3faad7686",
+    "storageHash": "d0f44614bdcd69b0ff776714249f061479a44dab3e3184cf2bd7e1f21e4c9ead",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -438,6 +462,9 @@
               "kind": "mongo-collection"
             },
             "NowKey": {
+              "kind": "mongo-collection"
+            },
+            "BytesKey": {
               "kind": "mongo-collection"
             },
             "FloatKey": {

@@ -228,9 +228,13 @@ export function refusalDiagnostic(
     case 'generatedConflict': {
       const site = fieldSiteOf(sites, refusal.key);
       if (site === undefined) break;
+      const edit =
+        refusal.key.owner.name === refusal.otherModel
+          ? 'Give each field its own stored name with @map.'
+          : SHARED_COLLECTION_EDIT;
       return prisma6Diagnostic(
         'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
-        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". ${SHARED_COLLECTION_EDIT}`,
+        `Field "${refusal.key.owner.name}.${refusal.key.field}" generates its value differently from "${refusal.otherModel}.${refusal.otherField}", which is stored in the same field "${site.storedName}" of collection "${refusal.collection}". ${edit}`,
         site.sourceId,
         site.span,
       );
