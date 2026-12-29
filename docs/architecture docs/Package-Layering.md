@@ -454,7 +454,7 @@ pnpm lint:deps
 ```
 
 Dependency Cruiser:
-- Scans all TypeScript files in `packages/`
+- Scans all TypeScript files in `packages/`. The examples, the tests in `test/` and the scripts in `scripts/` have no layer, so the layering rules don't bind them
 - Validates imports against domain, layer, and plane rules
 - Reports violations with detailed context
 - Can be run locally or in CI
@@ -480,7 +480,7 @@ Dependency Cruiser:
 When adding a new package:
 
 1. **Choose the correct domain** (framework or target family like sql, or targets for extension packs)
-2. **Choose the correct layer** based on dependencies and purpose
+2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import
 3. **Choose the correct plane** (migration, runtime, or shared)
 4. **Follow naming conventions** - use hyphenated names, encode family in prefix
 5. **Add package mapping** to `architecture.config.json` with domain/layer/plane

@@ -174,7 +174,7 @@ declare module '@internal/sql-relational-core/collection-methods' {
 
 A package outside this repository augments the published name, `@prisma/orm-family-sql/relational-core/collection-methods`. The shell build rewrites the internal name to the published one in this repository's own packages.
 
-For each model, the ORM's types read every registered type half, compute its method table for that model, and merge the tables into `using`.
+For each model, the ORM's types read every registered type half, compute its method table for that model, and merge the tables into `using`. They read the table by indexed access, `(Entry & { readonly model: Model })['methods']`, because matching the type half with a conditional type and `infer` costs the type checker much more.
 
 An entry point loads a registration only if its declaration file refers to the type half. So each entry point that should load one type-exports the type half (`export type { PgvectorNearestMethods } from …`). A value import of the run-time half is not enough: declaration output drops it.
 
@@ -196,7 +196,7 @@ If two contributions give one model a method with the same name, it is an error 
   This expression is not callable.
     Type 'CollectionMethodNameClash<"post_search", "Post", "postgres/fullText" | "acme/search">' has no call signatures.
   ```
-- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id.
+- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id, so an id begins with the name of the package or target it comes from, as `pgvector/nearest` does.
 
 This also holds when a later release of a target adds a contribution whose method name an extension already gives the same model: the application stops at start-up until the extension renames its method. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) records this as an accepted exception to its rule that a name we add never breaks a name an extension chose.
 

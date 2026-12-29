@@ -77,25 +77,17 @@ interface ColumnBuilderState<
 
 ## Interface-Based Design with Factory Functions
 
-This architectural pattern is now documented in the architecture pattern catalogue under [`interface-plus-factory.md`](../architecture%20docs/patterns/interface-plus-factory.md). The catalogue is the source of truth for the pattern's intent, structure, when-to-use boundaries, and reference implementations.
-
-This reference doc retains only the TypeScript-mechanical guidance below — the language-level caveat about classes with private properties in exported types — because that is a TypeScript trap rather than a structural pattern.
+Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. [`interface-factory-pattern.mdc`](../../.agents/rules/interface-factory-pattern.mdc) shows how. A class is exported when another package has to extend it, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes.
 
 ## AST/IR class hierarchies
 
-The previous section's interface-plus-factory pattern is for **stateful services** (registries, runtimes, adapters, drivers) that consumers hold as opaque handles. AST/IR nodes are a different shape — they round-trip through JSON, support polymorphic dispatch on `kind`, and target authors extend them with new kinds the framework cannot anticipate. They are codified as the **three-layer polymorphic IR** pattern; consult the catalogue entries for intent, structure, and reference implementations:
+AST/IR nodes are a different shape from the services of the previous section: they round-trip through JSON, support polymorphic dispatch on `kind`, and target authors extend them with new kinds the framework cannot anticipate. Three places say how they are built:
 
-- [`three-layer-polymorphic-ir.md`](../architecture%20docs/patterns/three-layer-polymorphic-ir.md) — framework interface → family abstract base → target concrete classes; the layering rule when an IR crosses the framework/target boundary.
-- [`frozen-class-ast.md`](../architecture%20docs/patterns/frozen-class-ast.md) — the in-class shape: abstract base + concrete kind classes + visitor for exhaustive dispatch; `freeze()` in the constructor.
-- [`json-canonical-class-in-memory.md`](../architecture%20docs/patterns/json-canonical-class-in-memory.md) — the persistence rule that pairs with the AST shape: on-disk JSON is canonical; in-memory classes are JSON-clean by construction.
+- [Data Contract](../architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy): the layers (framework interface → family abstract base → target concrete classes), and the JSON on disk, which is the canonical form.
+- [ADR 225](../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md): how a pack contributes an entity kind, and when a kind needs no family layer.
+- [`ast-visitor-pattern`](../../skills-contrib/ast-visitor-pattern/SKILL.md): a class for each kind, and a visitor that makes a missing case a compile error.
 
 ### When to use which pattern
-
-| Situation | Pattern |
-|-----------|---------|
-| Stateful service with a lifecycle (registry, runtime, adapter, driver) | [Interface + factory](../architecture%20docs/patterns/interface-plus-factory.md) |
-| Tree of kinds with multiple polymorphic-dispatch consumers, no target-specific extension | [Frozen-class AST + visitor](../architecture%20docs/patterns/frozen-class-ast.md) |
-| AST/IR that crosses the framework/target boundary and admits target-only kinds | [Three-layer polymorphic IR](../architecture%20docs/patterns/three-layer-polymorphic-ir.md) (which builds on the frozen-class AST shape) |
 
 The heuristic: ask whether the type *is* a polymorphic data tree (AST/IR) or whether it *holds* one (a service). AST/IR uses the class hierarchy and exports its concrete classes; services hide their classes and export interface + factory.
 

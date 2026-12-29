@@ -70,4 +70,4 @@ Schema names are user-chosen. A schema placed at the root and named like a contr
 - ADR 224 — Namespace concretions address entities by coordinate (the raw coordinate the view projects from).
 - ADR 225 — Three-layer extensibility for pack-contributed entity kinds (the `entries` dictionary the view reads).
 - ADR 223 — Target-owned default namespace (the default-namespace sentinel the view unwraps).
-- [`docs/architecture docs/patterns/interface-plus-factory.md`](../patterns/interface-plus-factory.md) — the `from` / `fromJson` factory shape.
+- [`interface-factory-pattern.mdc`](../../../.agents/rules/interface-factory-pattern.mdc) — the `from` / `fromJson` factory shape.

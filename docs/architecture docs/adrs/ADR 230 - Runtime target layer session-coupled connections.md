@@ -83,7 +83,7 @@ The payoff of binding on the session rather than the call: a security review of 
 
 - [ADR 005 — Thin Core, Fat Targets](ADR 005 - Thin Core Fat Targets.md)
 - [`no-target-branches.mdc`](../../../.agents/rules/no-target-branches.mdc) — why target-specific behaviour lives in a target class, not a branch
-- [Interface + factory pattern](../patterns/interface-plus-factory.md)
+- [`interface-factory-pattern.mdc`](../../../.agents/rules/interface-factory-pattern.mdc) — the interface and factory split this record keeps, except that `Impl` classes are exported
 - [Runtime & Middleware Framework](../subsystems/4. Runtime & Middleware Framework.md) — subsystem reference
 - Driver contract: `packages/2-sql-family/4-lanes/relational-core/src/ast/driver-types.ts` (`SqlConnection`, `SqlQueryable`)
 - ORM connection scoping: `packages/3-extensions/sql-orm-client/src/collection-runtime.ts` (`acquireRuntimeScope`)
