@@ -7,7 +7,7 @@ x-belongs-to: "/design/policies/governance.md"
 
 # PR CI pipeline
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
 
 This page documents how the pull-request CI pipeline ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) is structured for cost — how it avoids redoing work within a run, across runs, and on PRs whose changes cannot affect the result — and the constraints that shaped those choices. It captures the *why*; the workflow file is the *what*.
 

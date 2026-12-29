@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/migrations.md"
 
 # Migration domain
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Migrations](../../subjects/migrations.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Migrations](../../subjects/migrations.md). <!-- recall -->
 
 The conceptual reference for Prisma 8's migration system: the ubiquitous language, the entities and operations that make it up, the mental-model anchor (Git), and the CLI surface that follows from the model. This is the upstream source for user-facing documentation, and it is the doc to read first if you are designing, reviewing, or extending the migration system.
 

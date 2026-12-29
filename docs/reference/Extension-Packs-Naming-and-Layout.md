@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/packages-and-layering.md"
 
 # Extension Packs — Naming and Layout Conventions
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 Purpose: define a consistent convention for naming, placing, and describing extension packs across domains.
 

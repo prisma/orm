@@ -1,13 +1,13 @@
 ---
-type: Undivided Page
+type: Purpose
 title: "Vision"
-description: "Decides two things. The values are what every design has to weigh, such as nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7."
+description: "Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7."
 x-belongs-to: "/design/purpose.md"
 ---
 
 # Vision
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Purpose](../purpose.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Purpose](../purpose.md). <!-- recall -->
 
 This page says where Prisma 8 is going, in two parts. **Values** do not change. **Durable themes** are the parts of the product the maintainers invest in across many releases. [Project intent](../purpose.md) says who Prisma 8 is for and what not to assume. Before you judge a feature request or a pull request, or propose a feature, read the project intent and the page [Declined features](../subjects/declined-features.md) too, and then judge it by [direction fit](../../oss/pr-triage.md#step-5--direction-fit).
 

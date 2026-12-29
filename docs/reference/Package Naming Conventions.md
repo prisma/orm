@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/packages-and-layering.md"
 
 # Package Naming Conventions
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 This document defines the relationship between the repository directory layout, workspace package names, and the published npm surface. The published surface itself is decided in [ADR 242](../architecture%20docs/adrs/ADR%20242%20-%20Public%20npm%20surface%20-%20single%20%40prisma%20scope%20with%20consolidated%20publish%20packages.md); this page records the conventions that implement it.
 

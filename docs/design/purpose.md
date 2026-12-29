@@ -58,8 +58,8 @@ If you are an agent working in this repo:
 
 ## More on this subject
 
-**Undivided Page**
+**Purpose**
 
-- [Vision](00-purpose/vision.md): Decides two things. The values are what every design has to weigh, such as nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7.
+- [Vision](00-purpose/vision.md): Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7.
 
 <!-- recall:end -->

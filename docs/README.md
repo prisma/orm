@@ -21,6 +21,7 @@ The first line of each page says whether it is binding. All work on Prisma ORM h
 **Purpose**
 
 - [Purpose](design/purpose.md): What Prisma 8 is for: a small core around the data contract, in which everything else is an extension. For whom it is: developers, software agents, teams that come from Prisma 7, and authors of extensions. What it optimises for and what not, such as CommonJS, and what nobody should assume, such as that a missing feature is unwanted.
+  - [Vision](design/00-purpose/vision.md): Where Prisma ORM is going, in two parts. The values are what every design has to weigh: for example, nothing in the core that an extension can provide, code that is explicit and never magical, and one interface that is familiar across databases. The durable themes are where the maintainers invest: databases in their order, the contract, queries, migrations, extensions, agents, tools and the way from Prisma 7.
 
 **Principles**
 

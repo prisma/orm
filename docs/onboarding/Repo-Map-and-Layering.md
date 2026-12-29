@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/packages-and-layering.md"
 
 # Repo Map & Layering
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Packages and layering](../design/subjects/packages-and-layering.md). <!-- recall -->
 
 - See `architecture.config.json` for domain/layer/plane mapping.
 - Import rules: `.cursor/rules/import-validation.mdc` and `scripts/check-imports.mjs`.

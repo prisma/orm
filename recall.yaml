@@ -9,7 +9,10 @@ entry_types:
 # Binding pages, in the order in which lists show them.
 governing_types:
   Purpose:
-    at: docs/design/purpose.md
+    at:
+      - docs/design/purpose.md
+      # Many pages link to the vision.
+      - docs/design/00-purpose/vision.md
     has_pages_below: true
   Principles:
     at: docs/design/principles.md
@@ -35,7 +38,7 @@ governing_types:
     gives_reasons: true
   # Pages from before this structure. No new page gets this type.
   Undivided Page:
-    first_line: "This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it."
+    first_line: "This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it."
 
 # Pages that aren't binding. None of them stands in docs/design/.
 other_types:

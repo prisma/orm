@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/errors.md"
 
 # Error Handling: Failures, Operational Errors, and Bugs
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Errors](design/subjects/errors.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Errors](design/subjects/errors.md). <!-- recall -->
 
 This document defines shared error concepts for Prisma 8 so we can be consistent across packages and planes (CLI, migration planning, query planning, runtime execution).
 

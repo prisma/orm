@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # Prisma 8 — Architecture Overview
 
-> This page mixes decisions with explanations of the code. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Overview](design/overview.md). <!-- recall -->
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Overview](design/overview.md). <!-- recall -->
 
 ## Agent-First ORM
 
