@@ -13,7 +13,12 @@ import type {
   SqlCodecCallContext,
   SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
-import { type ColumnNames, readsDirectly } from '@internal/sql-relational-core/family-wiring';
+import {
+  type ColumnNames,
+  isSharedColumns,
+  readsDirectly,
+} from '@internal/sql-relational-core/family-wiring';
+import { isArrayEqual } from '@internal/utils/array-equal';
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
@@ -566,4 +571,62 @@ export function valuesDecoder(
     return decodeCells(cells, positions, rowCtx.signal, listDecoder);
   };
   return names === inDecoder || names === undefined ? decode : renamedAfter(decode, names);
+}
+
+interface KnownDecoder {
+  readonly columns: readonly string[];
+  readonly names: ColumnNames | undefined;
+  readonly listDecoder: ListDecoder;
+  readonly decode: RowDecoder<readonly unknown[]>;
+}
+
+/** How one runtime decodes rows. For a list of columns that queries share, it is worked out once. */
+export class RowDecoding {
+  readonly #codecs: ContractCodecRegistry | undefined;
+  readonly #contexts = new WeakMap<ReadonlyArray<ProjectionItem>, DecodeContext>();
+  /** The last decoder of each context in `#contexts`. */
+  readonly #decoders = new WeakMap<DecodeContext, KnownDecoder | null>();
+
+  constructor(codecs: ContractCodecRegistry | undefined) {
+    this.#codecs = codecs;
+  }
+
+  contextOf(ast: AnyQueryAst): DecodeContext {
+    const columns = ast.kind === 'raw-query' ? undefined : projectionListFromAst(ast);
+    if (columns === undefined || !isSharedColumns(columns)) {
+      return buildDecodeContext(ast, this.#codecs);
+    }
+    let context = this.#contexts.get(columns);
+    if (context === undefined) {
+      context = buildDecodeContext(ast, this.#codecs);
+      this.#contexts.set(columns, context);
+      this.#decoders.set(context, null);
+    }
+    return context;
+  }
+
+  /** {@link valuesDecoder}, kept for the next query when only the context, the names and the columns of the answer decide it. */
+  valuesDecoder(
+    columns: readonly string[],
+    context: DecodeContext,
+    rowCtx: SqlCodecCallContext,
+    listDecoder: ListDecoder,
+    names: ColumnNames | undefined,
+  ): RowDecoder<readonly unknown[]> {
+    const known = this.#decoders.get(context);
+    if (known === undefined || rowCtx.signal !== undefined) {
+      return valuesDecoder(columns, context, rowCtx, listDecoder, names);
+    }
+    if (
+      known !== null &&
+      known.names === names &&
+      known.listDecoder === listDecoder &&
+      isArrayEqual(known.columns, columns)
+    ) {
+      return known.decode;
+    }
+    const decode = valuesDecoder(columns, context, rowCtx, listDecoder, names);
+    this.#decoders.set(context, { columns, names, listDecoder, decode });
+    return decode;
+  }
 }

@@ -19,6 +19,7 @@ import {
   type BinaryExpr,
   type CaseExpr,
   type CastExpr,
+  type ColumnItem,
   type ColumnRef,
   collectOrderedParamRefs,
   type DeleteAst,
@@ -42,6 +43,7 @@ import {
   type NullCheckExpr,
   type OperationExpr,
   type OrderByItem,
+  onceFromColumns,
   type ProjectionExpr,
   type ProjectionItem,
   type RawExpr,
@@ -352,6 +354,20 @@ function renderLockingClause(clause: LockingClause, capabilities: readonly strin
 }
 
 function renderProjection(
+  projection: ReadonlyArray<ProjectionItem>,
+  contract: PostgresContract,
+  pim: ParamIndexMap,
+): string {
+  return onceFromColumns(projection, renderColumns) ?? renderItems(projection, contract, pim);
+}
+
+function renderColumns(columns: ReadonlyArray<ColumnItem>): string {
+  return columns
+    .map(({ expr, alias }) => `${renderColumn(expr)} AS ${quoteIdentifier(alias)}`)
+    .join(', ');
+}
+
+function renderItems(
   projection: ReadonlyArray<ProjectionItem>,
   contract: PostgresContract,
   pim: ParamIndexMap,

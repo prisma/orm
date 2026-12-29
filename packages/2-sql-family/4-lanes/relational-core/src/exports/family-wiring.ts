@@ -11,8 +11,10 @@ export {
   isOrderByDirection,
   isOrderByNulls,
   isQueryAst,
+  isSharedColumns,
   isWhereExpr,
   refuseReservedResultColumn,
+  sharedColumns,
 } from '../ast/types';
 export { isAggregateProjection } from '../ast/util';
 export { codecRefForStorageColumn } from '../codec-ref-for-column';

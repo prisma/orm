@@ -85,10 +85,10 @@ import {
   type DecodeContext,
   type ListDecoder,
   type RowDecoder,
+  RowDecoding,
   recordDecoder,
   recordOf,
   sqlNativeArrayListDecoder,
-  valuesDecoder,
 } from './codecs/decoding';
 import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
 import { validateCodecRegistryCompleteness } from './codecs/validation';
@@ -342,6 +342,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   private readonly driver: SqlDriver<unknown>;
   private readonly familyAdapter: RuntimeFamilyAdapter<Contract<SqlStorage>>;
   private readonly contractCodecs: ContractCodecRegistry;
+  readonly #decoding: RowDecoding;
   private readonly codecDescriptors: CodecDescriptorRegistry;
   private readonly sqlCtx: ActivityContextFields<SqlMiddlewareContext>;
   private readonly verifyContractSignatureOption: VerifyContractSignatureOption;
@@ -446,6 +447,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     this.driver = driver;
     this.familyAdapter = new SqlFamilyAdapter(context.contract, adapter.profile);
     this.contractCodecs = context.contractCodecs;
+    this.#decoding = new RowDecoding(context.contractCodecs);
     this.codecDescriptors = context.codecDescriptors;
     this.sqlCtx = sqlCtx;
     this.verifyContractSignatureOption = verifyContractSignature ?? 'onFirstUse';
@@ -1078,7 +1080,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                 if (result === undefined) return queryable.query<SqlRecord>(request);
                 return result.then((all) => {
                   const { columns, rows } = all;
-                  const decode = valuesDecoder(
+                  const decode = this.#decoding.valuesDecoder(
                     columns,
                     decodeContext,
                     codecCtx,
@@ -1193,7 +1195,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       return send({
         exec,
         request: { sql: exec.sql, params: exec.params },
-        decodeContext: buildDecodeContext(exec.ast, this.contractCodecs),
+        decodeContext: this.#decoding.contextOf(exec.ast),
       });
     });
   }

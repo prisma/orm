@@ -1,6 +1,6 @@
 import type { ParamSpec } from '@internal/operations';
 import type { SqlLoweringSpec } from '@internal/sql-operations';
-
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
@@ -164,8 +164,9 @@ export type JsonObjectEntry = {
   readonly value: AnyJsonValueProjection;
 };
 
+/** `values` itself when nobody can change it any more, otherwise a frozen copy. */
 function frozenArrayCopy<T>(values: readonly T[]): ReadonlyArray<T> {
-  return Object.freeze([...values]);
+  return Object.isFrozen(values) ? values : Object.freeze([...values]);
 }
 
 function frozenRecordCopy<T>(record: Readonly<Record<string, T>>): Readonly<Record<string, T>> {
@@ -1629,6 +1630,46 @@ export class ProjectionItem extends AstNode {
   }
 }
 
+/** An item of a {@link sharedColumns} list. */
+export type ColumnItem = ProjectionItem & { readonly expr: ColumnRef };
+
+/** What was made from each shared list, by the function that made it. */
+const madeFromColumns = new WeakMap<ReadonlyArray<ProjectionItem>, Map<unknown, unknown>>();
+
+/**
+ * A frozen list of plain columns that many queries use, such as all columns of a model. What is made from it is made once, see {@link onceFromColumns}. Only for lists that the contract decides, because each stays in memory as long as its owner keeps it.
+ */
+export function sharedColumns(columns: readonly ProjectionItem[]): ReadonlyArray<ProjectionItem> {
+  if (!columns.every(({ expr }) => expr.kind === 'column-ref')) {
+    throw new InvariantError('A shared list holds plain columns only');
+  }
+  const shared = Object.freeze([...columns]);
+  madeFromColumns.set(shared, new Map());
+  return shared;
+}
+
+export function isSharedColumns(columns: ReadonlyArray<ProjectionItem>): boolean {
+  return madeFromColumns.has(columns);
+}
+
+/** `make(columns)` for a list that queries share, called once for each list and `make`. `undefined` for any other list. `make` may depend on nothing but the list. */
+export function onceFromColumns<T>(
+  columns: ReadonlyArray<ProjectionItem>,
+  make: (columns: ReadonlyArray<ColumnItem>) => T,
+): T | undefined {
+  const made = madeFromColumns.get(columns);
+  if (made === undefined) return undefined;
+  if (!made.has(make)) {
+    made.set(
+      make,
+      make(
+        blindCast<ReadonlyArray<ColumnItem>, 'sharedColumns() takes plain columns only'>(columns),
+      ),
+    );
+  }
+  return blindCast<T, 'what is kept under a function is what it returned'>(made.get(make));
+}
+
 export type LimitOffsetValue = number | AnyExpression;
 
 export function checkLimitOffset(
@@ -1959,7 +2000,7 @@ export class SelectAst extends QueryAst {
       }
     }
 
-    for (const projection of this.projection) {
+    for (const projection of isSharedColumns(this.projection) ? [] : this.projection) {
       if (!(projection.expr.kind === 'literal')) {
         pushRefs(projection.expr.collectParamRefs());
       }

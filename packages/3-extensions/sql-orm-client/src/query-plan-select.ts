@@ -23,7 +23,10 @@ import {
   SubqueryExpr,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
+import {
+  codecRefForStorageColumn,
+  sharedColumns,
+} from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined, invariant } from '@internal/utils/assertions';
@@ -51,6 +54,7 @@ import {
   variantColumnLabel,
 } from './collection-tables';
 import { combineBranchEntries } from './combine-branches';
+import { cachedFor } from './contract-cache';
 import { assertLockCompatible } from './lock-guards';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
@@ -110,6 +114,18 @@ function jsonEntryProjection(
     return new JsonDocumentProjection(value);
   }
   return new NativeJsonValueProjection(value);
+}
+
+/** Every column of a model that a read without `select()` asks for. The contract decides the list, so the queries of a model share one. */
+function allColumns(
+  contract: Contract<SqlStorage>,
+  model: readonly [namespaceId: string, modelName: string],
+  table: AliasedTable,
+): ReadonlyArray<ProjectionItem> {
+  const { namespaceId, tableName } = table.storage;
+  return cachedFor(contract, ['allColumns', ...model, namespaceId, tableName, table.alias], () =>
+    sharedColumns(buildProjection(contract, model, table, undefined)),
+  );
 }
 
 function buildProjection(
@@ -1678,49 +1694,38 @@ function buildSelectAst(
     assertDistinctOnCompatibleOrder(state.orderBy, state.distinctOn.length);
   }
   const addressed = addressedModel(contract, namespaceId, modelName, state.variantValue);
-  const scalarProjection = buildProjection(contract, addressed, root, state.selectedFields);
-  const projection = [...scalarProjection, ...(options.includeProjection ?? [])];
-  const where = options.where ?? buildStateWhere(contract, state);
-
-  // `buildDedupedTableSource` wraps for `.distinct(cols)`, aliased back to the root alias.
-  const modelColumns = getColumnsReadOnTable(contract, ...addressed, tableName, namespaceId);
-  const modelColumnsProjection = modelColumns.map((column) =>
-    ProjectionItem.of(column, root.column(column)),
-  );
-  const { source: fromSource, where: effectiveWhere } = buildDedupedTableSource(
+  const columns =
+    state.selectedFields === undefined
+      ? allColumns(contract, addressed, root)
+      : buildProjection(contract, addressed, root, state.selectedFields);
+  // `buildDedupedTableSource` wraps for `.distinct(cols)`, aliased back to the root alias, so SQL `DISTINCT` is not applied here.
+  const { source, where } = buildDedupedTableSource(
     contract,
     state,
-    where,
-    modelColumnsProjection,
+    options.where ?? buildStateWhere(contract, state),
+    () =>
+      getColumnsReadOnTable(contract, ...addressed, tableName, namespaceId).map((column) =>
+        ProjectionItem.of(column, root.column(column)),
+      ),
     state.variantValue === undefined ? undefined : options.joins,
   );
 
-  let ast = SelectAst.from(fromSource).withProjection(projection);
-  if (effectiveWhere) {
-    ast = ast.withWhere(effectiveWhere);
-  }
-  if (state.orderBy) {
-    ast = ast.withOrderBy(state.orderBy);
-  }
-  if (state.distinctOn && state.distinctOn.length > 0) {
-    ast = ast.withDistinctOn(state.distinctOn);
-  }
-  // `state.distinct` is handled via the `usesRowNumberDistinct` wrap
-  // above; we do not apply SQL `DISTINCT` here.
-  if (state.limit !== undefined) {
-    ast = ast.withLimit(state.limit);
-  }
-  if (state.offset !== undefined) {
-    ast = ast.withOffset(state.offset);
-  }
-  if (options.joins && options.joins.length > 0) {
-    ast = ast.withJoins(options.joins);
-  }
-  if (state.locking !== undefined) {
-    ast = ast.withLocking(state.locking);
-  }
-
-  return ast;
+  return new SelectAst({
+    from: source,
+    joins: options.joins,
+    projection: options.includeProjection?.length
+      ? [...columns, ...options.includeProjection]
+      : columns,
+    where,
+    orderBy: state.orderBy,
+    distinct: undefined,
+    distinctOn: state.distinctOn,
+    groupBy: undefined,
+    having: undefined,
+    limit: state.limit,
+    offset: state.offset,
+    locking: state.locking,
+  });
 }
 
 function buildRootPolymorphism(
