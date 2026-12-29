@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Single-tier runtime: collapse `runtime-executor` into `framework-components`"
+description: "The runtime of each database family is one class that extends the abstract `RuntimeCore`, and wraps no second runtime. `RuntimeCore`, the code that runs middleware and the interfaces for both stand in the core layer of the framework, and know nothing of SQL or MongoDB. The names of hooks and functions in the examples are old."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 204 — Single-tier runtime: collapse `runtime-executor` into `framework-components`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeExecute` and `afterExecute` this ADR describes no longer exist. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities.
 

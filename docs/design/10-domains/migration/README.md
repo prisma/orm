@@ -1,8 +1,17 @@
+---
+type: Undivided Page
+title: "Migration domain"
+description: "Decides how migration commands are named and divided: by their subject, one `migrate` for every environment and only forwards, no `migrate dev`, no `db reset`, no shadow database, and what a ref means. Explains the comparison with Git, the terms, what each command does, and which questions it answers. `migrate` is now `db migrate`. `migration compile`, `contract show`, `contract diff` don't exist."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # Migration domain
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Migrations](../../subjects/migrations.md). <!-- recall -->
 
 The conceptual reference for Prisma 8's migration system: the ubiquitous language, the entities and operations that make it up, the mental-model anchor (Git), and the CLI surface that follows from the model. This is the upstream source for user-facing documentation, and it is the doc to read first if you are designing, reviewing, or extending the migration system.
 
-For the vocabulary in use — the workflows real users walk through, sequenced verb-by-verb — see the companion [user journeys](./user-journeys.md). For the implementation (planner, runner, emitter, on-disk file shapes, ADR cross-references), see [`docs/architecture docs/subsystems/7. Migration System.md`](../../../architecture%20docs/subsystems/7.%20Migration%20System.md). For the canonical user-facing definitions of individual terms, see [`docs/glossary.md`](../../../glossary.md) (the "Migration & Database Lifecycle" section). This doc, the journeys doc, and the glossary are kept in sync; the glossary wins on wording for individual entries, this doc wins on how the entries fit together.
+For the vocabulary in use — the workflows real users walk through, sequenced verb-by-verb — see the companion [user journeys](../../../reference/migration-user-journeys.md). For the implementation (planner, runner, emitter, on-disk file shapes, ADR cross-references), see [`docs/architecture docs/subsystems/7. Migration System.md`](../../../architecture%20docs/subsystems/7.%20Migration%20System.md). For the canonical user-facing definitions of individual terms, see [`docs/design/glossary.md`](../../glossary.md) (the "Migration & Database Lifecycle" section). This doc, the journeys doc, and the glossary are kept in sync; the glossary wins on wording for individual entries, this doc wins on how the entries fit together.
 
 ## Audience priority (drives vocabulary register)
 
@@ -433,7 +442,7 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
 ## See also
 
 - **Implementation:** [`docs/architecture docs/subsystems/7. Migration System.md`](../../../architecture%20docs/subsystems/7.%20Migration%20System.md) — planner, runner, emitter, on-disk shapes, ADR cross-references.
-- **User-facing definitions:** [`docs/glossary.md` § Migration & Database Lifecycle](../../../glossary.md#migration--database-lifecycle).
+- **User-facing definitions:** [`docs/design/glossary.md` § Migration & Database Lifecycle](../../glossary.md#migration--database-lifecycle).
 - **CLI conventions:** [`docs/CLI Style Guide.md`](../../../CLI%20Style%20Guide.md) — exit codes, removed-verb redirects, output discipline.
-- **Established conventions in other systems:** [`docs/design/04-inspirations/migrations/`](../../04-inspirations/migrations/) — synthesis of how Rails, Liquibase, Django, Sqitch, Atlas, and Prisma current handle the same problem.
+- **Established conventions in other systems:** [`docs/architecture docs/research/migrations/`](../../../architecture%20docs/research/migrations/) — synthesis of how Rails, Liquibase, Django, Sqitch, Atlas, and Prisma current handle the same problem.
 - **Origin:** [TML-2546 — Review migration CLI commands and vocabulary](https://linear.app/prisma-company/issue/TML-2546).

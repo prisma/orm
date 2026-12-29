@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Generated files import from the module the facade names"
+description: "The config names the module from which `contract.d.ts` imports its types, and the one for migration files. The facade's `defineConfig` sets both, also in a facade from another author. If a name is missing, the command stops and writes nothing. Nothing is read from `package.json` or a list of packages. Each target, adapter and extension states an importable module for its types."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+  - "/design/subjects/packages-and-layering.md"
+---
+
 # ADR 324 — Generated files import from the module the facade names
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18

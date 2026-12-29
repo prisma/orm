@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "MongoDB schema representation for migration diffing"
+description: "To plan and check changes on MongoDB, contracts and live databases are both turned into one representation, `MongoSchemaIR`: collections, indexes, validators and collection options. Its nodes are frozen classes with a visitor, so a new kind of node doesn't compile until every visitor handles it. MongoDB has its own, not one for all document databases. Indexes also have names now (ADR 317)."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 187 — MongoDB schema representation for migration diffing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

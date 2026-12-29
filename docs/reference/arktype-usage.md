@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Arktype Usage Guidelines"
+description: "How to write validation schemas with Arktype in this codebase: tying a schema to a TypeScript type, optional keys, arrays and records, what a transformation does to its input, and how to read errors, also from a schema that another package supplies."
+x-belongs-to: "/design/overview.md"
+---
+
 # Arktype Usage Guidelines
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 This document covers common patterns and pitfalls when using Arktype for schema validation in this codebase.
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Unified Async Iterable Execution Surface"
+description: "Every call that can return many rows returns one kind of result, an `AsyncIterableResult`: loop over it to read row by row, or await it for all rows. It can be looped over once. There is no separate method for streaming. Whether rows arrive in batches or all at once is decided by the options of the driver, and never by the runtime."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 124 — Unified Async Iterable Execution Surface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 ## At a glance
 

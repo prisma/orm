@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration graph path resolution & integrity"
+description: "The path between two contracts has the fewest migrations, and equal ones are ordered by `createdAt`, `to` and `migrationHash`, so every machine takes the same. The graph is built from the migration files, and may have cycles, parallel migrations and several ends. Loading it reports none of these; `migration check` does the checking."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 039 — Migration graph path resolution & integrity
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 

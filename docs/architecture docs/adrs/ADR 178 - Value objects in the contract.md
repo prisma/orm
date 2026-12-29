@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Value objects in the contract"
+description: "A value object, such as an address, is structured data without an identity of its own. Unlike a model, it can't be queried directly, has no relations or lifecycle hooks, and is stored inside the row or document that holds it: as JSON on SQL, as a subdocument on MongoDB. It can contain others. Its definition now stands in the storage part of the contract (ADR 309), not where the examples show it."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 178 — Value objects in the contract
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 
