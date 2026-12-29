@@ -135,16 +135,6 @@ const cases: Record<string, Case> = {
   },
 };
 
-/** With cursors, a connection that is lost while a cursor is open leaves the call waiting, with either way of sending the `BEGIN`, so there is no outcome to compare. */
-function casesOn(connected: Connected): [string, Case][] {
-  return Object.entries(cases).filter(
-    ([, { interference }]) =>
-      connected !== 'a pool, with cursors' ||
-      interference?.text !== 'held_begin_order' ||
-      interference.does === 'hold back',
-  );
-}
-
 /** The code or name of an error and of its causes. */
 function chainOf(error: unknown): string[] {
   const chain: string[] = [];
@@ -274,7 +264,7 @@ describe.runIf(server !== undefined)(
     describe.each(['a pool', 'a pool, with cursors', 'one client'] as const)(
       'on %s',
       (connected) => {
-        it.each(casesOn(connected))(
+        it.each(Object.entries(cases))(
           'when %s',
           async (name, each) => {
             const separate = await outcomeOf(connected, each, false);
