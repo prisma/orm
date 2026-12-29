@@ -10,7 +10,7 @@ import {
   hasPatchedQuery,
   pipelinesStatements,
 } from './pg-client-state';
-import { QueryAfterBegin, takesQueryAfterBegin } from './query-after-begin';
+import { createQueryAfterBegin, takesQueryAfterBegin } from './query-after-begin';
 
 /**
  * What became of a `BEGIN` the driver held back.
@@ -196,7 +196,7 @@ async function sendJoined(
   unsent: UnsentBegin,
   config: QueryConfig,
 ): Promise<QueryResult> {
-  const query = new QueryAfterBegin(unsent.sql, config);
+  const query = createQueryAfterBegin(unsent.sql, config);
   let result: QueryResult;
   unsent.onSent();
   try {
@@ -211,8 +211,8 @@ async function sendJoined(
   }
   if (!query.beginAnswered || !query.statementAnswered) {
     settle(client, unsent, 'failed');
-    // pg would take each answer still to come for the answer to the next statement, also to one the application sends on a client it supplied.
-    if (query.beginAnswered) destroySocket(client);
+    // Also on a client that the application supplied. The write may be stored in part, and when the statement has no answer yet, pg would take each answer still to come for the answer to the next statement.
+    destroySocket(client);
     throw startUnconfirmed(query.beginAnswered);
   }
   settle(client, unsent, 'sent');
