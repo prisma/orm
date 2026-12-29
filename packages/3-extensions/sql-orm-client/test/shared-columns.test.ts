@@ -1,4 +1,5 @@
 import type { AnyQueryAst } from '@internal/sql-relational-core/ast';
+import { isSharedColumns } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { createCollectionFor, withReturningCapability } from './collection-fixtures';
 import { isSelectAst } from './helpers';
@@ -32,6 +33,8 @@ describe('the columns of a read', () => {
       'name',
     ]);
     expect(second).toBe(first);
+    // Only for such a list are the SQL text and the decoder made once.
+    expect(first && isSharedColumns(first)).toBe(true);
   });
 
   it('are not kept for a selection, because an application can make any number of them', async () => {
@@ -43,6 +46,7 @@ describe('the columns of a read', () => {
 
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
+    expect(first && isSharedColumns(first)).toBe(false);
   });
 });
 
@@ -65,5 +69,6 @@ describe('the columns a write returns', () => {
     ]);
     expect(others).toHaveLength(2);
     for (const other of others) expect(other).toBe(first);
+    expect(first && isSharedColumns(first)).toBe(true);
   });
 });

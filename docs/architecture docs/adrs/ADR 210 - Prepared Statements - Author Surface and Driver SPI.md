@@ -53,7 +53,7 @@ A few things to notice:
 - **The execution scope is always explicit.** The first argument is a `RuntimeQueryable` — the top-level runtime, an explicit connection, or an active transaction (or its `TransactionContext`). The same `PreparedStatement` redirects between them without re-preparation; there is no implicit binding back to the runtime that produced it.
 - **The first query allocates a server-side handle; the second reuses it.** Subsequent queries against the same connection skip both lowering and parsing.
 
-Without `prepare`, an ad-hoc `db.user.select(...).where(...).all()` (or `.build()` + `runtime.query(plan)`) runs as before: lowered every time, parsed by the server every time, and the framework keeps no state about it.
+Without `prepare`, an ad-hoc `db.user.select(...).where(...).all()` (or `.build()` + `runtime.query(plan)`) runs as before: lowered every time, parsed by the server every time, and the framework keeps no state about it. One part of the text is not written anew: the list of all columns of a model, which the contract decides and not the query. Its text is kept with the contract.
 
 ## Design principles
 
