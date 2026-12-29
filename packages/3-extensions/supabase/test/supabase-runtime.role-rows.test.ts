@@ -124,6 +124,16 @@ describe.each(readers)('rows of a role, %s', (_name, read) => {
     expect(trace).toEqual([...opened, 'rows closed', 'ended stopped', ...reset]);
   });
 
+  it('destroy their session when a function that maps them throws and closing them fails too', async () => {
+    const { rows, trace } = setup({ closeError: new Error('close failed') });
+    const mapped = mapRows(rows, () => {
+      throw new Error('mapping failed');
+    });
+
+    await expect(read(mapped)).rejects.toThrow('mapping failed');
+    expect(trace).toEqual([...opened, 'rows closed', 'ended failed', 'destroyed: close failed']);
+  });
+
   it('reject when no session can be opened, without sending the query', async () => {
     const { rows, trace } = setup({ openError: new Error('no role') });
 
