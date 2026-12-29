@@ -167,12 +167,19 @@ describe('toExtendedJson', () => {
 
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
+  const ownScope = new Code('f');
+  ownScope.scope = ownScope;
+  const [first, second] = [new Code('f'), new Code('g')];
+  first.scope = second;
+  second.scope = first;
   class Money {}
 
   it.each<readonly [name: string, value: unknown, found: RegExp, path: string, fix: RegExp]>([
     ['a function', { a: () => 1 }, /^a function$/, 'a', /write a BSON value/],
     ['a symbol', { a: Symbol('s') }, /^a symbol$/, 'a', /write a BSON value/],
     ['a circular reference', circular, /circular reference/, 'self', /does not contain itself/],
+    ['a Code that is its own scope', { a: ownScope }, /circular/, 'a.$scope', /contain itself/],
+    ['two Codes in a circle', { a: first }, /circular/, 'a.$scope.$scope', /contain itself/],
     // biome-ignore lint/suspicious/noSparseArray: a hole is what is refused
     ['a sparse array', { a: [1, , 2] }, /hole in a sparse array/, 'a.1', /write null/],
     ['an invalid date', { a: new Date(Number.NaN) }, /an invalid date/, 'a', /a valid date/],

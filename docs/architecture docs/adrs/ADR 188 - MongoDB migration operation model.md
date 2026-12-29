@@ -306,7 +306,7 @@ The documents in an operation can hold BSON values, in a query of the typed quer
 ```
 
 - **Without `valueFormat`, a document goes to MongoDB as it is,** also one with a `$date` key. MongoDB would store that as a subdocument, so a release that does not know Extended JSON has to be stopped, and the field does that: a reader refuses a field it does not know.
-- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A plain number stays a JSON number, so a migration that holds no other BSON value keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
+- **One value has one stored form, and the reader accepts no other,** because the migration hash is taken from the text. A number that JSON holds, so not `-0`, `NaN` or an infinity, stays a JSON number. So a migration whose values JSON holds exactly keeps its hash. (One exception: when a check reads with the typed query builder, running the `migration.ts` again writes another hash once, because the `resultShape` of the query is no longer stored.) A date is written so that a reviewer can read it.
 - **A value that would lose its meaning is refused when `migration.ts` runs,** and never replaced by another: `undefined`, for example, or Extended JSON written by hand. For the same reason Prisma writes no validator for a collection that has a field whose stored name is a key of Extended JSON, such as `$date`, because the validator would hold that key.
 
 This form becomes final when MongoDB is Generally Available ([ADR 366](ADR%20366%20-%20What%20a%20family%20or%20target%20below%20GA%20stores%20is%20not%20final.md)).
@@ -345,6 +345,6 @@ We could add a `displayCommands: string[]` field to each operation, populated by
 
 ### Another stored form for BSON values
 
-- **Canonical Extended JSON for every value, numbers too,** as a `Bson` value in `contract.json` has it. Every number would become `{ "$numberInt": "1" }`, which is hard to review, and every existing `migration.ts` would write another hash when it is run again.
+- **Canonical Extended JSON for every value, numbers too,** as a `Bson` value in `contract.json` has it. Every number would become `{ "$numberInt": "1" }`, which is hard to review, and every existing `migration.ts` with a number in a document would write another hash when it is run again.
 - **Relaxed Extended JSON as MongoDB defines it.** It writes a `Long` as a plain number, so the type is lost.
 - **No field that marks it, and a guess from the keys.** A migration stored without the field can hold a document with a `$date` key that MongoDB is to store as it is.
