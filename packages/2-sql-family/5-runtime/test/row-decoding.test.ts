@@ -83,6 +83,27 @@ describe('the decoder of a list of columns that queries share', () => {
     expect(lookedUp).toHaveLength(2);
   });
 
+  it('works out where each column is only for the first query with the same answer', () => {
+    let looks = 0;
+    const counted = new Proxy(names, {
+      get: (target, key) => {
+        looks++;
+        return Reflect.get(target, key);
+      },
+      getOwnPropertyDescriptor: (target, key) => {
+        looks++;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const decoderFor = decoders(sharedColumns(columns));
+    decoderFor(answer, counted);
+    const first = looks;
+
+    expect(decoderFor([...answer], counted)([1, 'a'])).toEqual({ key: 1, mail: 'a' });
+    expect(first).toBeGreaterThan(0);
+    expect(looks).toBe(first);
+  });
+
   it('gives a codec one context per column in each call, and never that of another call', () => {
     const { decoderFor, seen } = codecThatSeesContexts(sharedColumns(withCodec));
     const { signal } = new AbortController();
