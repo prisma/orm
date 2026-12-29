@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A nested transaction is a savepoint"
+description: "`tx.transaction(cb)` runs its callback in a savepoint, on every SQL database and to any depth. It never joins the outer transaction, and takes no isolation level or timeout. While a savepoint is open, other work on the outer transaction is refused. An ORM write of several statements inside a transaction gets a savepoint too, so it is applied completely or not at all."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 326 — A nested transaction is a savepoint
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-20

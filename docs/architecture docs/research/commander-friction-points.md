@@ -1,4 +1,13 @@
+---
+type: Research
+title: "Commander.js friction points in `@internal/cli`"
+description: "Where did the library Commander.js get in the way of our command line in April 2026, and by which criteria should a replacement be chosen? It has been replaced since, by `@prisma/cli-engine`."
+x-belongs-to: "/design/subjects/command-line.md"
+---
+
 # Commander.js friction points in `@internal/cli`
+
+> **This page isn't binding.** It belongs to [Command line](../../design/subjects/command-line.md), where you find what has been decided. <!-- recall -->
 
 Snapshot: 2026-04-30. This is a durable artifact intended to guide a later
 replacement of CommanderJS in `@internal/cli`. It catalogues the concrete

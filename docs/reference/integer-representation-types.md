@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Integer representation types"
+description: "Which type to choose for an integer column: `BigInt`, `BigInt(as: number)` or, on PostgreSQL, `BigInt(storage: numeric)`. For each, the page shows the stored type, the value that the application reads, what is refused outside the safe range of a `number`, and what aggregates return."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # Integer representation types
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 Prisma 8 SQL contracts can choose how integer columns appear in application code. Use the default `BigInt` type when the database's integer range is sufficient and the application can work with `bigint`; opt into a JavaScript `number` guarded by the safe-integer range, written `BigInt(as: number)`; on PostgreSQL, write `BigInt(storage: numeric)` when values must remain exact beyond 64-bit storage. On PostgreSQL, `BigInt` is a convenience type ([ADR 316](../architecture%20docs/adrs/ADR%20316%20-%20PostgreSQL%20scalars%20get%20convenience%20types.md)) whose calls choose the explicit types `Int8BigInt`, `Int8Number` and `NumericBigInt`. On MySQL and MariaDB, `BigInt` and `BigInt(as: number)` choose `Int8BigInt` and `Int8Number`, both a `bigint` column ([ADR 322](../architecture%20docs/adrs/ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md)).
 

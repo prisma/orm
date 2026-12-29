@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Raw SQL escape hatch with required annotations"
+description: "Users can write whole statements in SQL, and neither the runtime nor the compiler parses them. Only this still holds. No code reads or requires the annotations in the record, such as `intent` or `hasWhere`, and the plan without a syntax tree is gone. How raw SQL is written, typed and combined today is in ADR 247."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 012 — Raw SQL escape hatch with required annotations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Update — plan construction superseded by [ADR 247](ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md):** a whole-query raw statement is an AST node (`raw-query`) in `AnyQueryAst`, so its plan carries `ast` and declares its result columns through a row spec. The "Plan construction" section below — `ast` omitted, `meta.lane = 'raw-sql'`, optional `meta.refs` / `meta.projection` / `meta.codecs` — describes a shape the SQL family no longer builds. The decision not to parse SQL in the runtime is unchanged and carries into ADR 247. A raw statement plan mints no `meta.annotations` at all. See ADR 247 for what replaces the construction model.
 
