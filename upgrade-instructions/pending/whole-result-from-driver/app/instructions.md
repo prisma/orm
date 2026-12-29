@@ -27,6 +27,8 @@ await readUsers(); // from the cache
 expect(sent).toHaveBeenCalledTimes(1);
 ```
 
+Like `query()` before, the driver's `queryAll()` isn't called for a query in a transaction, on a held connection or with a Supabase role.
+
 A spy on `query()` of a single `pg` client that you give to Prisma still sees every statement. One on a `pg` pool sees none, because the driver takes a client from the pool. One on the Prisma runtime sees no ORM call and no query in a transaction. This was so before, too. To log or measure queries outside tests, use middleware, which is not affected.
 
 - **Code that replaces `query` for all clients of `pg`** (`Client.prototype.query`) **and reads the values in the rows**, or a hook that you give to a tool that does this, such as `responseHook` of OpenTelemetry's `PgInstrumentation`. In the result of a query, `result.rows` now holds a list of values for each row, in the order of `result.fields`, and no longer an object. `result.rowCount`, `result.rows.length` and `result.fields` are as before. A hook that reads a column by its name gets `undefined`, without an error:

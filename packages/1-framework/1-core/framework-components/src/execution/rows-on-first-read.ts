@@ -12,7 +12,7 @@ import {
 
 type Rows<Row> = AsyncIterableResult<Row> | readonly Row[];
 
-/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A mapping function that throws ends the reading as `stopped`, as in a loop, or as `failed` with the closing error when closing the rows fails then. */
+/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A function that maps the result afterwards and throws ends the reading as `stopped`, as in a loop, or as `failed` with the closing error when closing the rows fails then. */
 type RowsEnd =
   | { readonly outcome: 'succeeded' | 'stopped' }
   | { readonly outcome: 'failed'; readonly error: unknown };
@@ -263,7 +263,7 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
  *
  * With `holding`, that read first waits for `open`, and `rows` gets what it resolved to. `rows` stays a function of its own because a promise can't hold a result: it would read the rows of it. When `open` rejects, so does the read, and `close` is not called.
  *
- * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps the rows threw, and `failed` with the error when anything else failed, also closing the rows after such a function threw, or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
+ * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps this result afterwards threw, and `failed` with the error when anything else failed, also closing the rows after such a function threw, or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
  */
 export function rowsOnFirstRead<Row>(
   rows: () => AsyncIterableResult<Row> | readonly Row[],
