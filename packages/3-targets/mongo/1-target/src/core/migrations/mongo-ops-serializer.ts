@@ -2,6 +2,7 @@ import type { PlanMeta } from '@internal/contract/types';
 import { decodeBsonValues } from '@internal/family-mongo/migration';
 import {
   APP_SPACE_ID,
+  isPrismaContractSpace,
   type MigrationRunnerPerSpaceOptions,
 } from '@internal/framework-components/control';
 import {
@@ -66,6 +67,7 @@ import {
   type Advice,
   ASK_EXTENSION_AUTHOR,
   mongoTargetError,
+  NEW_HASH_ELSEWHERE,
   RUN_MIGRATION_TS,
 } from '../mongo-target-errors';
 
@@ -999,9 +1001,9 @@ function adviceOnRefusal(ofExtension: boolean): Advice {
         nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
       }
     : {
-        fix: `${CHANGE_OPERATION}, and emit the migration again. ${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.`,
+        fix: `${CHANGE_OPERATION}, and emit the migration again. ${NEW_HASH_ELSEWHERE} ${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.`,
         nextActions: [
-          { kind: 'edit-file', label: CHANGE_OPERATION },
+          { kind: 'edit-file', label: CHANGE_OPERATION, reason: NEW_HASH_ELSEWHERE },
           RUN_MIGRATION_TS,
           ...others,
           {
@@ -1028,7 +1030,8 @@ function refusalOfOperation(
       ? ''
       : `In migration "${migration}"${location?.space === undefined ? '' : ` of space "${location.space}"`}: `;
   const { at: _place, ...innerMeta } = error.meta ?? {};
-  const ofExtension = location?.space !== undefined && location.space !== APP_SPACE_ID;
+  const space = location?.space ?? APP_SPACE_ID;
+  const ofExtension = space !== APP_SPACE_ID && !isPrismaContractSpace(space);
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
     ...adviceOnRefusal(ofExtension),

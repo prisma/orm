@@ -173,12 +173,13 @@ describe('the documents an operation factory is given', () => {
             ? /^At precheck\[0\]\.source\.command\.pipeline\.0\.\$match\.a\._id, operation "data_transform\.t" holds undefined\.$/
             : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
         ),
-        fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again.',
+        fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again. If a database has applied this migration, correct it only where a new migration cannot help: that changes its hash, and `migration status` no longer shows it as applied there.',
         nextActions: [
           {
             kind: 'edit-file',
             label:
               'In migration.ts, write the value that is missing, since without it the operation would mean something else',
+            reason: expect.stringContaining('no longer shows it as applied there'),
           },
           {
             kind: 'run-command',
@@ -285,11 +286,12 @@ describe('the documents an operation factory is given', () => {
       expect.objectContaining({
         message:
           'At validator.$jsonSchema.properties, setValidation of collection events holds a field with the name "$date", which Prisma cannot store.',
-        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Or, if you wrote the validator in migration.ts, change the name there.',
+        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, change the name there, and run the file again.',
         nextActions: [
           {
             kind: 'edit-file',
             label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
+            reason: 'Prisma does not move the values stored under the old name.',
           },
           {
             kind: 'run-command',
@@ -299,6 +301,11 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'edit-file',
             label: 'Or, if you wrote the validator in migration.ts, change the name there',
+          },
+          {
+            kind: 'run-command',
+            label: 'Run the file again',
+            command: 'node <migration folder>/migration.ts',
           },
         ],
       }),

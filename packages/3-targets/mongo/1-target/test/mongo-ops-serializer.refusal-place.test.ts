@@ -51,7 +51,11 @@ describe('a refused Mongo operation names where it is', () => {
           'If a newer release of Prisma wrote this migration, upgrade Prisma',
         ),
         nextActions: [
-          { kind: 'edit-file', label: expect.stringMatching(/the fields the format defines$/) },
+          {
+            kind: 'edit-file',
+            label: expect.stringMatching(/the fields the format defines$/),
+            reason: expect.stringContaining('no longer shows it as applied there'),
+          },
           {
             kind: 'run-command',
             label: 'Run the file again',
@@ -76,16 +80,30 @@ describe('a refused Mongo operation names where it is', () => {
       caught = error;
     }
     expect(caught).toMatchObject({
-      fix: expect.stringContaining('Report this error to the author of the extension'),
+      fix: expect.stringMatching(
+        /Report this error to the author of the extension.*no longer shows it as applied there/,
+      ),
       nextActions: [
         { label: expect.stringContaining('restore it from version control') },
         { label: expect.stringContaining('upgrade Prisma') },
         { label: 'Report this error to the author of the extension' },
-        { label: expect.stringContaining('delete the folder of this migration') },
+        { label: expect.stringContaining('install it') },
+        {
+          label: expect.stringContaining('delete the folder of this migration'),
+          reason: expect.stringContaining('no longer shows it as applied there'),
+        },
         { command: '{bin} contract emit' },
       ],
     });
     expect(JSON.stringify(caught)).not.toContain('migration.ts');
+  });
+
+  it("does not take Prisma's own collections for an extension", () => {
+    expect(() =>
+      deserializeMongoOps([{ ...fill, laterField: true }], { ...location, space: '_prisma' }),
+    ).toThrow(
+      expect.objectContaining({ fix: expect.not.stringContaining('author of the extension') }),
+    );
   });
 
   it('counts operations from the start of the list when it is given no migrations', () => {

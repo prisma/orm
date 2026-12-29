@@ -36,6 +36,12 @@ export const RUN_MIGRATION_TS: NextAction = {
   command: 'node <migration folder>/migration.ts',
 };
 
+export const IF_APPLIED =
+  'If a database has applied this migration, correct it only where a new migration cannot help: that changes its hash, and `migration status` no longer shows it as applied there.';
+
+export const NEW_HASH_ELSEWHERE =
+  'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.';
+
 /** What to do about an error, as prose and as steps. */
 export interface Advice {
   readonly fix: string;
@@ -47,13 +53,17 @@ export const EXTENSION_MIGRATION_TEXT =
 
 /** For a migration an extension ships: the project's copy has no `migration.ts`, and `contract emit` writes a migration only where its folder is missing. */
 export const ASK_EXTENSION_AUTHOR: Advice = {
-  fix: `${EXTENSION_MIGRATION_TEXT}. Report this error to the author of the extension. When a version with a corrected migration is out, install it, delete the folder of this migration in your project, run contract emit, and run the command again.`,
+  fix: `${EXTENSION_MIGRATION_TEXT}. Report this error to the author of the extension. When a version with a corrected migration is out, install it, delete the folder of this migration in your project, run contract emit, and run the command again. ${NEW_HASH_ELSEWHERE}`,
   nextActions: [
     { kind: 'user-choice', label: 'Report this error to the author of the extension' },
     {
       kind: 'user-choice',
-      label:
-        'When a version of the extension with a corrected migration is out, install it, and delete the folder of this migration in your project',
+      label: 'When a version of the extension with a corrected migration is out, install it',
+    },
+    {
+      kind: 'user-choice',
+      label: 'Then delete the folder of this migration in your project',
+      reason: NEW_HASH_ELSEWHERE,
     },
     {
       kind: 'run-command',

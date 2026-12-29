@@ -157,7 +157,11 @@ describe('stored value refusals', () => {
         expect.objectContaining({
           fix: expect.stringMatching(/a dataTransform whose run is rawUpdateMany\(…\)/),
           nextActions: [
-            { kind: 'edit-file', label: expect.stringContaining('rawUpdateMany(…)') },
+            {
+              kind: 'edit-file',
+              label: expect.stringContaining('rawUpdateMany(…)'),
+              reason: expect.stringContaining('no longer shows it as applied there'),
+            },
             {
               kind: 'run-command',
               label: 'Run the file again',

@@ -528,10 +528,14 @@ describe('a check that compares in a way the evaluator does not support', () => 
 
     await expect(run).rejects.toMatchObject({
       message: expect.stringContaining('data_transform.fill at'),
-      fix: expect.not.stringContaining('migration.ts'),
+      fix: expect.stringMatching(/^(?!.*migration\.ts).*no longer shows it as applied there/),
       nextActions: [
         { label: 'Report this error to the author of the extension' },
-        { label: expect.stringContaining('delete the folder of this migration') },
+        { label: expect.stringContaining('install it') },
+        {
+          label: expect.stringContaining('delete the folder of this migration'),
+          reason: expect.stringContaining('no longer shows it as applied there'),
+        },
         { command: '{bin} contract emit' },
       ],
     });

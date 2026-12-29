@@ -15,7 +15,12 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { type Advice, mongoTargetError, RUN_MIGRATION_TS } from '../mongo-target-errors';
+import {
+  type Advice,
+  mongoTargetError,
+  NEW_HASH_ELSEWHERE,
+  RUN_MIGRATION_TS,
+} from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,9 +110,6 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$lte',
   '$in',
 ]);
-
-const NEW_HASH_ELSEWHERE =
-  'If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.';
 
 function changeCheck(change: string): Advice {
   return {
