@@ -6,7 +6,8 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.upsert\s*\('
+        - '\.upsert\s*(?:\?\.\s*)?\('
+        - '\[\s*[''"`]upsert[''"`]\s*\]'
 ---
 
 ## `mongo-upsert-stores-create`
@@ -45,7 +46,7 @@ To keep the old result in such a call, give the field in `create`: for `@onUpdat
 
 ### Check every call
 
-Search for `.upsert(`, also where the arguments come from a variable or a helper. For each call, compare `create` with `update`, field by field:
+Search for `.upsert(`, `.upsert?.(` and `['upsert']`, also where the arguments come from a variable or a helper. For each call, compare `create` with `update`, field by field:
 
 - **Neither gives it, and the contract fills it with `@onUpdate` only:** see above. This can apply to a call whose other fields need no change.
 - **`create` gives the field a value and `update` sets the same one:** nothing to do. For an operation such as `inc` or `mul`, compare the results, not the operands, as below.
@@ -71,6 +72,7 @@ A test that checks a document right after the first `upsert` shows the differenc
   - A stored document that holds only the fields of the `where` is now updated, unless the `where` is the `id` alone, as above. Before, it was taken for a new one, and got the values of `create` for the fields that `update` left out.
 - Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Return one operation with the combined result, such as `inc(3)` for `inc(1)` and `inc(2)`. Where there is none, [replace the `upsert`](#replacing-an-upsert). Don't send a second update after an `upsert` for this: when the `upsert` inserts, it ignores its own operation, but the second update still changes the new document. The entry `mongo-one-operation-per-field` covers this for every update method.
 - These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values, or of a custom codec. Set the whole field, or [replace the `upsert`](#replacing-an-upsert), because `updateFirst` alone inserts nothing.
+- A `pop` with a value other than 1 or -1 now fails with `ORM.ARGUMENT_INVALID` before anything is sent. Only plain JavaScript or a cast can pass one. Before, most calls failed on the server.
 - A `pull` of a value that a custom codec, such as one of an extension, stores as a regular expression, or a `pull` of a whole item that it stores as a document, now fails when a document matches and its list has items to compare. Before, in most calls, MongoDB removed every item that matched the value. The error comes from the MongoDB driver, has no Prisma code, and contains `upsert() cannot apply pull to`. Set the whole field, or [replace the `upsert`](#replacing-an-upsert). A `pull` by a member that the codec stores as a document, such as `u.items.pull({ label })`, still works.
 - A value that a custom codec stores as MongoDB operators, such as `{ $each: [...] }`, is now stored or compared as data in `push`, `addToSet` and a member of a `pull`. Before, most calls ran it as an operator.
 - If another tool stored a field named `prisma_upsert_inserting` in a document, an `upsert` can no longer find that document when its `where` names the `id` and is anything but one `id` alone, or when it is one `id` alone and every other field of the model is optional. The `upsert` then fails with code 11000, or can insert a new document. This does not apply when `update` is empty. Rename the field in that tool.

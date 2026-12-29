@@ -149,4 +149,16 @@ describe('an operation an upsert refuses', () => {
     });
     expect(plans).toEqual([]);
   });
+
+  it('pop of neither end, before anything is sent', async () => {
+    const { executor, plans } = executorOver();
+    const update: Update = (u) => [u.tags.pop(0 as never)];
+    await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
+      code: 'ORM.ARGUMENT_INVALID',
+      message:
+        'upsert() cannot apply pop to "tags": pop takes 1 for the last item or -1 for the first.',
+      meta: { method: 'upsert', field: 'tags' },
+    });
+    expect(plans).toEqual([]);
+  });
 });

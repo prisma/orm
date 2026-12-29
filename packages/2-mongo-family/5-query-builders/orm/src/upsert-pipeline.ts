@@ -135,6 +135,13 @@ function arithmetic(
 }
 
 function popped(field: string, end: unknown): MongoAggExpr {
+  if (end !== 1 && end !== -1) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `upsert() cannot apply pop to "${field}": pop takes 1 for the last item or -1 for the first.`,
+      { meta: { method: 'upsert', field } },
+    );
+  }
   const list = MongoAggFieldRef.of(field);
   const size = MongoAggOperator.size(list);
   return onStoredValue(

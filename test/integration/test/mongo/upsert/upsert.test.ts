@@ -618,6 +618,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     ['a text', { int64: '5', tags: 'a' }, (u) => [u.int64.inc(1n)]],
     ['a text for a list', { tags: 'a' }, (u) => [u.tags.pull('a')]],
     ['a text to pop from', { tags: 'a' }, (u) => [u.tags.pop(1)]],
+    ['a pop of neither end', { tags: ['a', 'b'] }, (u) => [u.tags.pop(0 as never)]],
   ])('fails and changes nothing, as updateFirst does, on %s', async (_, document, update) => {
     const unchanged = { failed: true, stored: text(document) };
     expect(

@@ -4,7 +4,7 @@ changes:
     summary: |
       Middleware for MongoDB sees another command for the ORM's `upsert`: an update pipeline in place of `$set` and `$setOnInsert`. An `upsert` can no longer `pull` a value that a codec encodes to a regular expression, or a whole item that it encodes to a document, and `push` stores a value encoded to an operator as data.
     detection:
-      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - 'findOneAndUpdate'
         - '\$setOnInsert'
