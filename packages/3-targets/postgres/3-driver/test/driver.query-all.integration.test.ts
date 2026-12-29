@@ -136,6 +136,55 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     });
   });
 
+  describe.each([
+    ["pg's own client", (query: unknown) => query],
+    [
+      'a client with a wrapper',
+      (query: unknown) =>
+        (...args: unknown[]) =>
+          (query as (...all: unknown[]) => unknown)(...args),
+    ],
+  ])('several statements in one text, on %s', (_client, around) => {
+    const sql = 'create table if not exists twice (id int); insert into twice values (1), (2)';
+
+    async function onPool<T>(use: (driver: SqlQueryable) => Promise<T>): Promise<T> {
+      return withDriver('pgPool', async (driver, pool) => {
+        pool.on('connect', (client) => {
+          const query = client.query.bind(client);
+          const wrapped = around(query);
+          if (wrapped !== query) Object.assign(client, { query: wrapped });
+        });
+        await driver.execute({ sql: 'drop table if exists twice' });
+        return use(driver);
+      });
+    }
+    const stored = (driver: SqlQueryable) => queryRows(driver, 'select id from twice');
+
+    it.each([
+      ['query()', (driver: SqlQueryable) => queryRows(driver, sql)],
+      ['queryAll()', (driver: SqlQueryable) => all(driver, { sql })],
+    ])('are run and then refused by %s, with an error that says both', async (_name, read) => {
+      await onPool(async (driver) => {
+        await expect(read(driver)).rejects.toMatchObject({
+          code: 'DRIVER.MULTIPLE_STATEMENTS',
+          category: 'DRIVER',
+          message: expect.stringContaining('PostgreSQL has run them'),
+          fix: expect.stringContaining('one statement'),
+          nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
+          details: { results: 2 },
+        });
+        expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
+      });
+    });
+
+    it('are run by execute(), which counts no rows for them', async () => {
+      await onPool(async (driver) => {
+        expect(await driver.execute({ sql })).toEqual({ affectedRows: 0 });
+        expect(await stored(driver)).toEqual([{ id: '1' }, { id: '2' }]);
+      });
+    });
+  });
+
   it('gives its connection back to the pool, also after an error', async () => {
     await withDriver('pgPool', async (driver, pool) => {
       await all(driver, { sql: 'select 1' });
