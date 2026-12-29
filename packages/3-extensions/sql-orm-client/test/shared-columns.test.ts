@@ -1,8 +1,9 @@
 import type { AnyQueryAst } from '@internal/sql-relational-core/ast';
 import { isSharedColumns } from '@internal/sql-relational-core/family-wiring';
 import { describe, expect, it } from 'vitest';
+import { returningProjection } from '../src/mutation-statements';
 import { createCollectionFor, withReturningCapability } from './collection-fixtures';
-import { isSelectAst } from './helpers';
+import { buildStiPolyContract, isSelectAst, tablesForTable } from './helpers';
 
 function columnsOf(ast: AnyQueryAst | undefined) {
   if (ast === undefined || !isSelectAst(ast)) throw new Error('Expected a select');
@@ -70,5 +71,20 @@ describe('the columns a write returns', () => {
     expect(others).toHaveLength(2);
     for (const other of others) expect(other).toBe(first);
     expect(first && isSharedColumns(first)).toBe(true);
+  });
+
+  it('are a list for each model, also when a model and its variants are stored in one table', () => {
+    const contract = buildStiPolyContract();
+    const users = tablesForTable(contract, 'users').root;
+    const ofVariants = (model: string) =>
+      returningProjection(contract, model, users, undefined)
+        .map(({ alias }) => alias)
+        .filter((column) => column === 'role' || column === 'plan');
+
+    expect(['User', 'Admin', 'Regular'].map((model) => ofVariants(model).sort())).toEqual([
+      ['plan', 'role'],
+      ['role'],
+      ['plan'],
+    ]);
   });
 });
