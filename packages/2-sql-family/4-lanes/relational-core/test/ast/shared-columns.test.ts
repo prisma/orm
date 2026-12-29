@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   BinaryExpr,
   ColumnRef,
   isSharedColumns,
-  onceFromColumns,
   ParamRef,
   ProjectionItem,
   SelectAst,
@@ -17,21 +16,6 @@ const names = (columns: ReadonlyArray<ProjectionItem>) =>
   columns.map(({ alias }) => alias).join(', ');
 
 describe('a shared list of columns', () => {
-  it('has something made from it only once for each function', () => {
-    const columns = sharedColumns([column('id'), column('email')]);
-    const make = vi.fn(names);
-    const other = vi.fn(() => undefined);
-
-    expect([onceFromColumns(columns, make), onceFromColumns(columns, make)]).toEqual([
-      'id, email',
-      'id, email',
-    ]);
-    onceFromColumns(columns, other);
-    onceFromColumns(columns, other);
-
-    expect([make.mock.calls.length, other.mock.calls.length]).toEqual([1, 1]);
-  });
-
   it('stays the same list in every query that selects it', () => {
     const columns = sharedColumns([column('id')]);
     const select = SelectAst.from(TableSource.named('users'))
@@ -58,12 +42,10 @@ describe('a shared list of columns', () => {
     );
   });
 
-  it('is told from any other list, for which nothing is kept', () => {
+  it('is told from any other list, also from a copy of it', () => {
     const other = Object.freeze([column('id')]);
-    const make = vi.fn(names);
+    const columns = sharedColumns(other);
 
-    expect([isSharedColumns(sharedColumns(other)), isSharedColumns(other)]).toEqual([true, false]);
-    expect(onceFromColumns(other, make)).toBeUndefined();
-    expect(make).not.toHaveBeenCalled();
+    expect([columns, other, [...columns]].map(isSharedColumns)).toEqual([true, false, false]);
   });
 });

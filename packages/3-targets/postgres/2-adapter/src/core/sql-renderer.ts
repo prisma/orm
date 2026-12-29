@@ -19,7 +19,6 @@ import {
   type BinaryExpr,
   type CaseExpr,
   type CastExpr,
-  type ColumnItem,
   type ColumnRef,
   collectOrderedParamRefs,
   type DeleteAst,
@@ -43,7 +42,6 @@ import {
   type NullCheckExpr,
   type OperationExpr,
   type OrderByItem,
-  onceFromColumns,
   type ProjectionExpr,
   type ProjectionItem,
   type RawExpr,
@@ -81,6 +79,7 @@ import { isDate } from '@internal/type-implementations/date';
 import { ifDefined } from '@internal/utils/defined';
 import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { adapterError } from './adapter-errors';
+import { renderedOnce } from './rendered-once';
 import type { PostgresContract } from './types';
 
 /**
@@ -358,13 +357,7 @@ function renderProjection(
   contract: PostgresContract,
   pim: ParamIndexMap,
 ): string {
-  return onceFromColumns(projection, renderColumns) ?? renderItems(projection, contract, pim);
-}
-
-function renderColumns(columns: ReadonlyArray<ColumnItem>): string {
-  return columns
-    .map(({ expr, alias }) => `${renderColumn(expr)} AS ${quoteIdentifier(alias)}`)
-    .join(', ');
+  return renderedOnce(projection, 'postgres select', () => renderItems(projection, contract, pim));
 }
 
 function renderItems(
@@ -391,16 +384,7 @@ function renderReturning(
   contract: PostgresContract,
   pim: ParamIndexMap,
 ): string {
-  return onceFromColumns(items, renderReturnedColumns) ?? renderReturnedItems(items, contract, pim);
-}
-
-function renderReturnedColumns(columns: ReadonlyArray<ColumnItem>): string {
-  return columns.map(({ expr, alias }) => renderReturnedColumn(expr, alias)).join(', ');
-}
-
-function renderReturnedColumn(column: ColumnRef, alias: string): string {
-  const rendered = renderColumn(column);
-  return column.column === alias ? rendered : `${rendered} AS ${quoteIdentifier(alias)}`;
+  return renderedOnce(items, 'postgres returning', () => renderReturnedItems(items, contract, pim));
 }
 
 function renderReturnedItems(
@@ -410,7 +394,12 @@ function renderReturnedItems(
 ): string {
   return items
     .map((item) => {
-      if (item.expr.kind === 'column-ref') return renderReturnedColumn(item.expr, item.alias);
+      if (item.expr.kind === 'column-ref') {
+        const rendered = renderColumn(item.expr);
+        return item.expr.column === item.alias
+          ? rendered
+          : `${rendered} AS ${quoteIdentifier(item.alias)}`;
+      }
       if (item.expr.kind === 'literal') {
         return `${renderLiteral(item.expr)} AS ${quoteIdentifier(item.alias)}`;
       }
