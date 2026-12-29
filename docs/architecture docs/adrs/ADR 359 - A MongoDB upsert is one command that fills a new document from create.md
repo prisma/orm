@@ -79,10 +79,10 @@ Both conditions are needed. MongoDB copies the `null` of the first into a docume
 
 ## Consequences
 
-- Simultaneous first calls can fail with code 11000 unless the `where` is exactly the unique key. That includes a `where` with a further condition, a call through `variant()`, which adds a condition on the discriminator, and a `create` that also gives a value for another unique index, `_id` included.
+- Simultaneous first calls can fail with code 11000 unless the `where` is exactly the unique key. That includes a `where` with a further condition, a call through `variant()`, which adds a condition on the discriminator, an `update` that changes a field of the `where`, and calls whose `create` gives the same value for another unique index, `_id` included.
 - `upsert` updates whatever document it finds, also one that another call has just inserted. An application that has to look first calls `create`, and reads the document when that fails with code 11000.
 - Without a unique index on the filter's fields, two simultaneous upserts can both insert.
 - For a `where` that is one equality on `_id`, a stored document that holds nothing but its `_id` counts as new and gets `create`. A model with another required field does not allow such a document.
 - When another tool stored `prisma_upsert_inserting` in a document, an `upsert` whose filter has the two conditions does not find that document. It fails with code 11000 on `_id`, or inserts a new document if the filter does not fix one `_id`.
-- `create` can contradict the `where`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. This is a known gap and not a decision of this record; TML-4475 is to close it.
+- `create` can contradict the `where`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. [ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md) says that a write through a filter writes only rows inside it, and our SQL client checks that. The MongoDB client does not yet, in `upsert` or in `create`. This is a known gap and not a decision of this record; TML-4475 is to close it.
 - A value that both `create` and `update` give is sent twice, so a document of about half [MongoDB's size limit of 16 MiB](https://www.mongodb.com/docs/manual/reference/limits/#bson-documents) can make the command too large.

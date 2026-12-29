@@ -346,7 +346,7 @@ interface InsertSign {
 /**
  * While MongoDB inserts, the document holds only what it copies from the filter. Three signs follow from that:
  * - The filter does not name `_id`: the document has none.
- * - The filter is one equality on `_id`, and every stored document has another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for such a filter.
+ * - The filter is one equality on `_id`, and every stored document has another field: the document holds nothing but its `_id`. The filter stays as it is, because MongoDB retries a refused insert itself only for such a filter. Nothing may add an equality to it on the way to the server: MongoDB would copy that field too, and the insert would be taken for a match.
  * - Otherwise the filter gets two conditions on a reserved field. MongoDB copies the `null` of the first into the document it inserts. The second keeps out every stored document that has the field, so its presence always means an insert.
  */
 function insertSign(filter: MongoFilterExpr, storesMoreThanId: boolean): InsertSign {

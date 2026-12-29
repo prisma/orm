@@ -33,7 +33,6 @@ const settledByMongo: Record<string, Case> = {
           owner: 'me',
           name: key,
           balance: 0,
-          version: 1,
         },
         update: (u) => [u.balance.inc(1)],
       }),
@@ -43,15 +42,13 @@ const settledByMongo: Record<string, Case> = {
 /** The example of the `prisma-8` skill: an application that looks at a document before it changes it. */
 async function openAccount({ accounts }: Orm, id: string, owner: string) {
   try {
-    return await accounts.create({ id, owner, name: id, balance: 0, version: 1 });
+    return await accounts.create({ id, owner, name: id, balance: 0 });
   } catch (error) {
     if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
   }
   const found = await accounts.where({ id }).first();
   if (found?.owner !== owner) throw new Error(`Account ${id} belongs to somebody else`);
-  return accounts
-    .where({ id, version: found.version })
-    .updateFirst({ balance: found.balance + 1, version: found.version + 1 });
+  return accounts.where({ id, owner }).updateFirst((u) => [u.balance.inc(1)]);
 }
 
 const leftToTheCaller: Record<string, Case & { readonly keyPattern: Record<string, 1> }> = {
@@ -102,8 +99,8 @@ describe('simultaneous Mongo upserts of one new key', {
 
   afterAll(() => server?.stop(), timeouts.spinUpMongoMemoryServer);
 
-  /** Runs the calls, and sends each refused one again until it succeeds, as an application may. */
-  async function race({ collection, write }: Case) {
+  /** Runs the calls for `ROUNDS` keys, or for more until `enough` errors came, and sends each refused call again until it succeeds, as an application may. */
+  async function race({ collection, write }: Case, enough = 0) {
     let statements = 0;
     const { orm } = ormOver(server.client, 'race', [
       {
@@ -126,8 +123,10 @@ describe('simultaneous Mongo upserts of one new key', {
         await untilStored(key);
       }
     };
-    const keys = Array.from({ length: ROUNDS }, () => new ObjectId().toHexString());
-    for (const key of keys) {
+    const keys: string[] = [];
+    while (keys.length < ROUNDS || (errors.length < enough && keys.length < ROUNDS * 20)) {
+      const key = new ObjectId().toHexString();
+      keys.push(key);
       await Promise.all(Array.from({ length: SIMULTANEOUS }, () => untilStored(key)));
     }
     const counted = await server.client
@@ -147,15 +146,15 @@ describe('simultaneous Mongo upserts of one new key', {
         },
       ])
       .toArray();
-    return { counted, errors, calls, statements };
+    return { counted, errors, calls, statements, documents: keys.length };
   }
 
-  const everyCountRight = [{ _id: SIMULTANEOUS - 1, documents: ROUNDS }];
+  const everyCountRight = (documents: number) => [{ _id: SIMULTANEOUS - 1, documents }];
 
   it.each(Object.entries(settledByMongo))('all succeed, by %s', async (_, each) => {
-    const { counted, errors, statements } = await race(each);
+    const { counted, errors, statements, documents } = await race(each);
     expect(errors).toEqual([]);
-    expect(counted).toEqual(everyCountRight);
+    expect(counted).toEqual(everyCountRight(documents));
     expect(statements).toBe(ROUNDS * SIMULTANEOUS);
   });
 
@@ -163,7 +162,7 @@ describe('simultaneous Mongo upserts of one new key', {
     const { orm } = ormOver(server.client, 'race');
     const ids = Array.from({ length: ROUNDS }, () => new ObjectId().toHexString());
     for (const id of ids) {
-      const calls = ['me', 'you', 'me', 'you'].map(async (owner) => ({
+      const calls = ['me', 'you', 'me', 'you', 'me', 'you'].map(async (owner) => ({
         owner,
         account: await openAccount(orm, id, owner).catch((error: Error) => error.message),
       }));
@@ -173,18 +172,19 @@ describe('simultaneous Mongo upserts of one new key', {
         if (owner === stored?.owner) expect(account).toMatchObject({ id, owner });
         else expect(account).toBe(`Account ${id} belongs to somebody else`);
       }
-      expect(stored).toMatchObject({ balance: 1, version: 2 });
+      expect(stored).toMatchObject({ balance: 2 });
     }
   });
 
   it.each(Object.entries(leftToTheCaller))(
     'a refused call gives its caller the error, which names the index, by %s',
     async (_, { keyPattern, ...each }) => {
-      const { counted, errors, calls, statements } = await race(each);
+      const { counted, errors, calls, statements, documents } = await race(each, 1);
+      expect(errors.length).toBeGreaterThan(0);
       expect(errors).toEqual(
         errors.map(() => expect.objectContaining({ code: 11000, keyPattern })),
       );
-      expect(counted).toEqual(everyCountRight);
+      expect(counted).toEqual(everyCountRight(documents));
       expect(statements).toBe(calls);
     },
   );

@@ -49,7 +49,6 @@ export const contract = defineContract({}, ({ field, gen, index, model, type, va
       owner: field.scalar(type.String()),
       name: field.scalar(type.String()),
       balance: field.scalar(type.Int32()),
-      version: field.scalar(type.Int32()),
     },
     indexes: [index({ owner: 1, name: 1 }, { unique: true })],
   });
