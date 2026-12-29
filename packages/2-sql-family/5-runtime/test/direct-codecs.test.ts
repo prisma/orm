@@ -324,12 +324,7 @@ describe('encoding parameters with codecs that never wait', () => {
   });
 
   it('treats a promise as one when a library has replaced the global Promise', async () => {
-    vi.stubGlobal(
-      'Promise',
-      class extends Promise<unknown> {
-        done() {}
-      },
-    );
+    vi.stubGlobal('Promise', class extends Promise<unknown> {});
     try {
       const later = async (value: unknown) => value;
       const reject = async () => refuse('caller');

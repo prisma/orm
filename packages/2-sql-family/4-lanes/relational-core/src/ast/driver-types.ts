@@ -33,11 +33,13 @@ export interface SqlExplainResult<Row = Record<string, unknown>> {
   readonly rows: ReadonlyArray<Row>;
 }
 
-/** Every row of a result, each as the list of its values in the order of `columns`. */
+/** Every row of a result: either all as lists of values, in the order of `columns`, or all as records, as `query()` gives them. A driver answers with records when the client under it can't give lists. The PostgreSQL driver also does when the client has a `query` of its own, because the code behind it may read the rows by name. */
 export interface SqlQueryResult {
-  /** The column names as the database reports them. A name can repeat; the last value under it counts. */
+  /** The column names as the database reports them. A name can repeat; the last value under it counts. When the rows are records, the keys of each row count, and this may be empty. */
   readonly columns: readonly string[];
-  readonly rows: ReadonlyArray<readonly unknown[]>;
+  readonly rows:
+    | ReadonlyArray<readonly unknown[]>
+    | ReadonlyArray<Readonly<Record<string, unknown>>>;
 }
 
 export type SqlDriverState = 'unbound' | 'connected' | 'closed';

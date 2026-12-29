@@ -236,7 +236,7 @@ A contribution has two halves with the same id, both typed in `@internal/sql-rel
 
 `orm()` asks each contribution for each model's methods once per execution context. It refuses, with `ORM.ARGUMENT_INVALID`, two contributions with the same id, two contributions that give one model a method with the same name, a contribution that throws (naming it and the model, with its error as the cause), and a method that is not a function. In the types, a name two contributions give is a `CollectionMethodNameClash`, which cannot be called.
 
-The registry is global to a program: if anything in the program imports a package, every client in it shows that package's methods. See the [declaration-merging registries](../../../docs/architecture%20docs/patterns/declaration-merging-registries.md) pattern and [ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md).
+The registry is global to a program: if anything in the program imports a package, every client in it shows that package's methods. See [ADR 272](../../../docs/architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md).
 
 ## Custom collections
 
@@ -523,7 +523,7 @@ These rules hold for a nested `create` with either option, and the row rules for
 
 ## Writes without `RETURNING`
 
-When the contract requires `db.returning`, a write that returns rows is one statement with `RETURNING`: it returns the rows itself. Without `db.returning`, the ORM sends the write, then a `SELECT` that reads the written rows back by their key. These calls still read their rows with a separate `SELECT` on a database with `db.returning`, before or after the write:
+When the contract requires `db.returning`, most writes that return rows are one statement with `RETURNING`, which returns the rows itself. Without `db.returning`, the ORM reads the rows with a `SELECT` of their own: after a create, before a delete, and both before and after an update. On a database with `db.returning`, these calls still read rows with a separate `SELECT`:
 
 - `create()`, `createAll()`, `upsert()`, `updateFirst()` and `updateAll()` whose rows load includes or the variant tables of a polymorphic base model, and `upsert()`, `updateFirst()` and `updateAll()` on a variant stored in its own table, write with `RETURNING` of the columns they read the rows back by (the key, or for `upsert()` on a table with no key, the conflict columns), then read the rows back by them, because the write cannot return those rows. For `updateFirst()` and `updateAll()` the rows are the rows the `UPDATE` changed, with their new values. On a variant stored in its own table, see [Updating rows of a variant](#updating-rows-of-a-variant) for how the rows are found and locked.
 - `updateFirst()` whose filter names no unique key, or that has an `offset` or a `cursor`, first selects the key of the row `first()` returns with `LIMIT 1`, then updates the row with that key alone. Except when it writes [a variant's own table](#updating-rows-of-a-variant), it takes no row lock, so a row another transaction changed between the two statements so that it no longer matches the filter is still updated and returned. `updateFirst()` with `distinct` or `distinctOn` whose filter names a unique key, and that has no `offset` or `cursor`, also selects the key first, then updates the row with that key and the caller's filter, so such a row is not updated.
