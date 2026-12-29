@@ -2,11 +2,18 @@
 changes:
   - id: savepoint-waits-for-earlier-statements
     summary: |
-      A nested transaction now opens only after the database has answered the statements sent on the enclosing transaction before it, and `connection.transaction()` begins only after those sent on that connection. A middleware hook that runs before its statement is answered, and awaits a nested transaction on the statement's own transaction, worked before and now waits for itself: until the transaction's timeout, or for ever when there is none.
+      A nested transaction now opens only after the database has answered the statements sent on the enclosing transaction before it, and `connection.transaction()` begins only after those sent on that connection. A middleware hook that runs before its statement is answered, and awaits a nested transaction on the statement's own transaction, worked before and now waits for itself: until the transaction's timeout, or for ever when there is none. So does a hook that awaits `connection.transaction()` on the connection its statement runs on, which no timeout ends.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\b(activityStarted|beforeEncode|onQuery|onExecute)\b[\s\S]*\.transaction\('
+  - id: late-write-in-nested-transaction
+    summary: |
+      A write that is started in the callback of a nested transaction and not awaited is now refused with `RUNTIME.TRANSACTION_CLOSED` when it has not been sent by the time the callback returns. Before, it could still run in the outer transaction and be stored, after the nested one had ended. Nobody handles that error, so Node ends the process by default. Await the write inside the callback.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\.transaction\([\s\S]*\.transaction\('
   - id: failing-write-beside-nested-transaction
     summary: |
       On PostgreSQL, a write that is not awaited before a nested transaction opens now always runs before the nested transaction. When such a write fails, for example on a unique key, PostgreSQL aborts the whole transaction, which then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` even if the code catches the write's error. Before, the write could run inside the nested transaction by accident, and a rollback of that one repaired the transaction.
@@ -39,7 +46,7 @@ changes:
 
 ## `savepoint-waits-for-earlier-statements`
 
-The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`. If one awaits `transaction()` on the transaction its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered:
+The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`. If one awaits `transaction()` on the transaction or connection its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered:
 
 ```ts
 // before
@@ -55,6 +62,21 @@ async activityEnded(activity) {
 ```
 
 A hook that sends a single statement on the transaction needs no change.
+
+## `late-write-in-nested-transaction`
+
+In each file matched by `detection`, look at the callbacks of nested transactions, `tx.transaction(...)`, for a write that is started and not awaited, and await it:
+
+```ts
+// before
+await tx.transaction(async (inner) => {
+  void inner.orm.public.Item.create(item);
+});
+// after
+await tx.transaction(async (inner) => {
+  await inner.orm.public.Item.create(item);
+});
+```
 
 ## `failing-write-beside-nested-transaction`
 
