@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**21 pull requests to approve, and 4 other things.** Updated 2026-12-29 06:40 UTC.
+**21 pull requests to approve, and 4 other things.** Updated 2026-12-29 07:20 UTC.
 
 ## Pull requests to approve
 
@@ -16,7 +16,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 6 | [#31707](https://github.com/prisma/orm/pull/31707) | After a stopped migration, a hand-written update of a nested field no longer replaces a value that the application wrote | Has to ship in the same release as [#31696](https://github.com/prisma/orm/pull/31696), which brings this loss. Such updates now also stop the second run where no value is in danger, and the user makes the change by hand. Migrations that Prisma plans aren't affected | ✅ Ready | Merges after [#31696](https://github.com/prisma/orm/pull/31696) |
 | 7 | [#31632](https://github.com/prisma/orm/pull/31632) | A UUID type for MongoDB | `Bytes` fields now refuse UUIDs. Some teams have to rewrite data with their programs stopped | ✅ Ready |  |
 | 8 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read. PostgreSQL, from the session fionn-56 | Not MongoDB work, but two of our pull requests wait for it. Prisma 8 doesn't delete related rows as the Prisma 7 client does, and `contract emit` warns about that | ✅ Ready |  |
-| 9 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | 🔧 Conflict, being fixed. You can still approve | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
+| 9 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
 | 10 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | ✅ Ready |  |
 | 11 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 12 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
