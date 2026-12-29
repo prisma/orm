@@ -1068,11 +1068,13 @@ function defaultProblem(
     return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
   }
   const holder = owner.kind === 'model' ? 'document' : `stored "${owner.name}" value`;
+  const map = field.attributes.find((candidate) => candidate.name === 'map');
+  const storedName = (map === undefined ? undefined : stringArgument(map)) ?? field.name;
   const mapped = mappedEnumDefault(attribute, field, ctx);
   if (mapped !== undefined) {
-    return `. ${reason}. The Prisma 6 client fills this default today on create, so without it ${consequence}. It fails to read a ${holder} that lacks "${field.name}", with the default or without it. First write the stored value of the member, "${mapped}", into every ${holder} that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default.`;
+    return `. ${reason}. The Prisma 6 client fills this default today on create, so without it ${consequence}. It fails to read a ${holder} that lacks "${storedName}", with the default or without it. First write the stored value of the member, "${mapped}", into every ${holder} that lacks it, which also repairs those reads. Then set the value in the application code that creates documents, and only then remove the default.`;
   }
-  return `. ${reason}. The Prisma 6 client fills this default today, on create and also when it reads a ${holder} that lacks "${field.name}". Without the default, that read fails, and ${consequence}. So first write the value into every ${holder} that lacks it, then set it in the application code that creates documents, and only then remove the default.`;
+  return `. ${reason}. The Prisma 6 client fills this default today, on create and also when it reads a ${holder} that lacks "${storedName}". Without the default, that read fails, and ${consequence}. So first write the value into every ${holder} that lacks it, then set it in the application code that creates documents, and only then remove the default.`;
 }
 
 function defaultUnsupported(

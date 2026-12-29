@@ -193,6 +193,22 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('refuses two generated fields of one model stored under one name, without naming a second model', async () => {
+    expect(await diagnosticsOf('generated-conflict-one-model')).toEqual([
+      {
+        code: 'PSL_DUPLICATE_STORED_NAME',
+        message: 'Fields "User.created" and "User.updated" are both stored as "time".',
+        line: 9,
+      },
+      {
+        code: 'PSL.PRISMA6_MONGO_GENERATED_VALUE_CONFLICT',
+        message:
+          'Field "User.updated" generates its value differently from "User.created", which is stored in the same field "time" of collection "User". Give each field its own stored name with @map.',
+        line: 9,
+      },
+    ]);
+  });
+
   it('refuses a collection named __proto__', async () => {
     expect(await diagnosticsOf('collection-named-proto')).toEqual([
       {
