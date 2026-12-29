@@ -38,9 +38,11 @@ import {
 } from './normalize-error';
 import {
   destroySocket,
+  hasEndedOrBroken,
   hasLostConnection,
   hasStartedConnecting,
   markClientAbandoned,
+  onConnectionLoss,
   watchClientLoss,
 } from './pg-client-state';
 import { serverTextTypes } from './server-text-types';
@@ -432,22 +434,22 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       // on completion, stream error, and consumer abandonment — and before
       // the buffered fallback below, which takes its own per-statement lock.
       const releaseLock = await acquireClientQueryLock(client);
-      let onEnd = () => {};
-      const ended = new Promise<void>((resolve) => {
-        onEnd = resolve;
-      });
-      client.on('end', onEnd);
       let inTransaction: HalfReadQuery | undefined;
+      const leaveClient = () => {
+        registered.delete(close);
+        releaseLock();
+      };
+      const closeWithTransaction = (cursor: Cursor<unknown>) => {
+        inTransaction = new HalfReadQuery(client, () => closeCursor(client, cursor), leaveClient);
+        return inTransaction;
+      };
       const stream = this.streamWithPortalProtection(
         client,
         request,
         cursorBatchSize,
         name,
-        (cursor) => {
-          const closeUnlessLost = () => Promise.race([closeCursor(cursor), ended]);
-          inTransaction = new HalfReadQuery(client, closeUnlessLost, releaseLock);
-          return inTransaction;
-        },
+        // A query sent on a driver with a single client is not in the transaction that is open on that client.
+        this.heldClient() === undefined ? undefined : closeWithTransaction,
       )[Symbol.asyncIterator]();
       let streams = clientStreams.get(client);
       if (streams === undefined) {
@@ -459,12 +461,10 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const close = () =>
         (closing ??= (async () => {
           try {
-            await Promise.race([stream.return?.(), ended]);
+            await stream.return?.();
           } finally {
             inTransaction?.forget();
-            registered.delete(close);
-            client.removeListener?.('end', onEnd);
-            releaseLock();
+            leaveClient();
           }
         })());
       registered.add(close);
@@ -556,7 +556,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     request: SqlExecuteRequest,
     cursorBatchSize: number,
     name: string | undefined,
-    openInTransaction: (cursor: Cursor<unknown>) => HalfReadQuery,
+    openInTransaction: ((cursor: Cursor<unknown>) => HalfReadQuery) | undefined,
   ): AsyncIterable<Record<string, unknown>> {
     if (this.inExplicitTransaction()) {
       yield* this.executeWithCursor(
@@ -626,7 +626,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     );
 
     const inTransaction = openInTransaction?.(cursor);
-    const read = (size: number) => readCursor(cursor, size);
+    const read = (size: number) => readCursor(client, cursor, size);
     try {
       while (true) {
         const rows = await (inTransaction === undefined
@@ -642,7 +642,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       }
     } finally {
       if (inTransaction?.closedByEnd) await inTransaction.closed();
-      else await closeCursor(cursor);
+      else await closeCursor(client, cursor);
     }
   }
 
@@ -1339,14 +1339,26 @@ async function ensureSessionSettings(
   }
 }
 
-function readCursor<Row>(cursor: Cursor<Row>, size: number): Promise<Row[]> {
+function readCursor<Row>(client: ClientBase, cursor: Cursor<Row>, size: number): Promise<Row[]> {
   return callbackToPromise<Row[]>((cb) => {
-    cursor.read(size, (err, rows) => cb(err, rows));
+    const stopWatching = onConnectionLoss(client, (error) => cb(error, []));
+    cursor.read(size, (err, rows) => {
+      stopWatching();
+      cb(err, rows);
+    });
   });
 }
 
-function closeCursor(cursor: Cursor<unknown>): Promise<void> {
-  return callbackToPromise((cb) => cursor.close(cb));
+/** Waits until the server has closed the cursor, or until it no longer can because the connection is lost, which the statement after the cursor then reports. */
+function closeCursor(client: ClientBase, cursor: Cursor<unknown>): Promise<void> {
+  if (hasEndedOrBroken(client)) return Promise.resolve();
+  return callbackToPromise((cb) => {
+    const stopWatching = onConnectionLoss(client, () => cb(null));
+    cursor.close((err) => {
+      stopWatching();
+      cb(err);
+    });
+  });
 }
 
 function rethrowClientError(client: PoolClient | Client): (error: unknown) => never {

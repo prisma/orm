@@ -189,6 +189,32 @@ describe.each([
   );
 
   it(
+    'ends a query that is being read when its connection is released with the transaction open, and lets the client close',
+    async () => {
+      const own = new pg.Pool({ connectionString: database.connectionString, max: 1 });
+      const other = postgres({ contract, pg: own, verifyContractSignature: false, ...options });
+      for (let turns = 0; turns < 40; turns++) {
+        const connection = await other.runtime().connection();
+        const transaction = await connection.transaction();
+        const plan = other.raw.sql`SELECT id FROM users`.returnsRow({ id: 'pg/int4@1' }).build();
+        const reading = transaction.query(plan).toArray();
+        const settled = reading.then(
+          () => 'settled',
+          () => 'settled',
+        );
+        for (let turn = 0; turn < turns; turn++) await undefined;
+
+        await connection.release();
+
+        expect(await settled).toBe('settled');
+      }
+      await other.close();
+      await own.end();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
     'stores a write that nobody awaited behind it',
     async () => {
       let written: Promise<unknown> = Promise.resolve();

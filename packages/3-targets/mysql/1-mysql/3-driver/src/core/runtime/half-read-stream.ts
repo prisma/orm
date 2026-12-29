@@ -10,6 +10,14 @@ export function resultReceived(rows: Readable): boolean {
   return typeof state === 'object' && state !== null && 'ended' in state && state.ended === true;
 }
 
+/** A `COMMIT`, `ROLLBACK`, `RELEASE` or `ROLLBACK TO` that waits for its turn on a client, behind the streams it closes. */
+export interface TransactionEnding {
+  /** Settles when the server has answered it, or it has failed. */
+  readonly answered: Promise<void>;
+  /** The error of a write that failed on a row which nobody had read when the stream was closed. */
+  failure: unknown;
+}
+
 /** A stream of rows that a caller reads, until the end of its transaction closes it. */
 export class HalfReadStream {
   readonly #rows: Readable;
@@ -22,9 +30,9 @@ export class HalfReadStream {
   #failure: unknown;
   #kept: unknown[] = [];
   #closing: Promise<void> | undefined;
-  #endAnswered: Promise<void> = Promise.resolve();
+  #ending: TransactionEnding | undefined;
 
-  /** `stop` ends the statement and drops the rest of its rows, and resolves with the error of a statement that failed meanwhile. */
+  /** `stop` ends the statement and drops the rest of its rows, and resolves with the error of a write that failed meanwhile. */
   constructor(
     rows: Readable,
     read: () => Promise<IteratorResult<unknown>>,
@@ -48,7 +56,7 @@ export class HalfReadStream {
       await this.#closing;
       if (this.#failure !== undefined) throw this.#failure;
       if (!this.#arrivedWhole) {
-        await this.#endAnswered;
+        await this.#ending?.answered;
         // Lets the runtime record how the transaction ended first: a statement that fails before that makes the outcome of a COMMIT unknown.
         await nextTurn();
         throw resultAfterTransactionClosedError();
@@ -70,10 +78,10 @@ export class HalfReadStream {
   }
 
   /** Closes the stream for the end of the transaction, after the row that is on its way, and frees the client. */
-  close(endAnswered: Promise<void>): Promise<void> {
+  close(ending: TransactionEnding): Promise<void> {
     if (this.#closing === undefined) {
-      this.#endAnswered = endAnswered;
-      this.#closing = this.#close();
+      this.#ending = ending;
+      this.#closing = this.#close(ending);
     }
     return this.#closing;
   }
@@ -83,7 +91,7 @@ export class HalfReadStream {
     await this.#closing;
   }
 
-  async #close(): Promise<void> {
+  async #close(ending: TransactionEnding): Promise<void> {
     try {
       await this.#lastRead;
       if (this.#settled) return;
@@ -94,6 +102,7 @@ export class HalfReadStream {
         }
       }
       this.#failure = await this.#stop();
+      ending.failure ??= this.#failure;
     } finally {
       this.#freeClient();
     }

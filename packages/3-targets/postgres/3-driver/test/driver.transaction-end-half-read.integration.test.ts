@@ -10,6 +10,78 @@ const numbers = (count: number) => `SELECT n FROM generate_series(1, ${count}) n
 
 type Row = { n: string };
 
+describe('beside a transaction whose end closes half-read queries', () => {
+  let database: Awaited<ReturnType<typeof createDevDatabase>>;
+  let client: pg.Client;
+
+  beforeAll(async () => {
+    database = await createDevDatabase();
+  }, timeouts.spinUpPpgDev);
+  afterAll(() => database.close(), timeouts.spinUpPpgDev);
+  beforeEach(() => {
+    client = new pg.Client({ connectionString: database.connectionString });
+  });
+
+  it.each(['commit', 'rollback', 'a savepoint'] as const)(
+    'a query sent on the driver, outside the transaction, gets all its rows on the one client they share: %s',
+    async (end) => {
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: true },
+        { batchSize: 2 },
+      );
+      const connection = await driver.acquireConnection();
+      const transaction = await connection.beginTransaction();
+      const ending = end === 'a savepoint' ? await transaction.savepoint('sp_1') : transaction;
+      const seen: string[] = [];
+      const reading = (async () => {
+        for await (const { n } of driver.query<Row>({ sql: numbers(9) })) {
+          seen.push(n);
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      })();
+      while (seen.length === 0) await new Promise((resolve) => setImmediate(resolve));
+
+      await (end === 'rollback' ? ending.rollback() : ending.commit());
+      await reading;
+
+      expect(seen).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+      if (ending !== transaction) await transaction.commit();
+      await connection.release();
+      await driver.close();
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'leaves nothing on the connection for a query that its caller has dropped',
+    async () => {
+      const pool = new pg.Pool({ connectionString: database.connectionString, max: 1 });
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgPool', pool, ownedByDriver: true },
+        { batchSize: 2 },
+      );
+      const listeners: number[] = [];
+      for (let round = 0; round < 12; round++) {
+        const connection = await driver.acquireConnection();
+        const transaction = await connection.beginTransaction();
+        await transaction
+          .query<Row>({ sql: numbers(9) })
+          [Symbol.asyncIterator]()
+          .next();
+        await transaction.commit();
+        await connection.release();
+        const pooled = await pool.connect();
+        listeners.push(pooled.listenerCount('end'));
+        pooled.release();
+      }
+
+      expect(new Set(listeners).size).toBe(1);
+      await driver.close();
+    },
+    timeouts.databaseOperation,
+  );
+});
+
 describe.each(['pool', 'client'] as const)(
   'a transaction on a %s that ends while a query in it is half read through a cursor',
   (kind) => {

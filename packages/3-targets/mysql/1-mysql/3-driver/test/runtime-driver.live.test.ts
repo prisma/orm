@@ -57,6 +57,7 @@ function describeRuntimeDriver(server: DriverServer): void {
   /** Runs `fn` with an open transaction whose queries stream, on a table `t` with a number `n`. */
   async function withTransactionOnStream(
     fn: (on: {
+      readonly driver: ReturnType<typeof server.runtime.create>;
       readonly transaction: SqlTransaction;
       readonly stored: () => Promise<number[]>;
     }) => Promise<void>,
@@ -75,12 +76,12 @@ function describeRuntimeDriver(server: DriverServer): void {
                 )
               ).map(({ n }) => Number(n));
             try {
-              await fn({ transaction: await connection.beginTransaction(), stored });
+              await fn({ driver, transaction: await connection.beginTransaction(), stored });
             } finally {
               await connection.release();
             }
           },
-          single,
+          streaming,
         ),
       server.urlVariable,
     );
@@ -1709,6 +1710,46 @@ function describeRuntimeDriver(server: DriverServer): void {
               streaming,
             ),
           server.urlVariable,
+        );
+      },
+    );
+
+    describe.runIf(server.displayName === 'MariaDB')(
+      'a write that returns rows and fails on a later row than its caller has read',
+      () => {
+        const failsLate =
+          "INSERT INTO u SELECT IF(seq = 60000, 1, seq) FROM seq_1_to_60000 RETURNING n, REPEAT('x', 200) AS pad";
+        const duplicate = { name: 'SqlQueryError', sqlState: '23505' };
+
+        it.each(['on a pooled connection', 'in a transaction'])(
+          'reports its error when the caller stops reading, %s',
+          async (where) => {
+            await withTransactionOnStream(async ({ driver, transaction }) => {
+              await driver.execute({ sql: 'CREATE TABLE u (n INT PRIMARY KEY)' });
+              const on = where === 'in a transaction' ? transaction : driver;
+              const reading = (async () => {
+                for await (const _row of on.query({ sql: failsLate })) break;
+              })();
+              await expect(reading).rejects.toMatchObject(duplicate);
+            });
+          },
+        );
+
+        it.each(['a transaction', 'a savepoint'])(
+          'reports its error in the commit() of %s that finds it half read, and rollback() still works',
+          async (which) => {
+            await withTransactionOnStream(async ({ driver, transaction }) => {
+              await driver.execute({ sql: 'CREATE TABLE u (n INT PRIMARY KEY)' });
+              const ending =
+                which === 'a savepoint' ? await transaction.savepoint('sp_1') : transaction;
+              const rows = ending.query({ sql: failsLate })[Symbol.asyncIterator]();
+              await rows.next();
+
+              await expect(ending.commit()).rejects.toMatchObject(duplicate);
+              await expect(rows.next()).rejects.toMatchObject(duplicate);
+              await ending.rollback();
+            });
+          },
         );
       },
     );

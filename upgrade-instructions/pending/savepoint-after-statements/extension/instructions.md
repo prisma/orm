@@ -23,7 +23,7 @@ changes:
         - '\.connection\([\s\S]*\.release\('
   - id: loop-beside-commit-of-a-held-transaction
     summary: |
-      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED`. Await the loop first.
+      With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED`. If the query is a `SELECT` that calls a function which writes, a part of its writes is missing. Await the loop first.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
@@ -110,5 +110,7 @@ await reading;
 await readAll(tx.query(plan));
 await tx.commit();
 ```
+
+This matters most for a `SELECT` that calls a function which writes. When the transaction ends first, the function has not run for all rows, although the transaction commits. In `db.transaction()`, await such a query before the callback returns.
 
 A driver of your own that hands over rows while the query still runs should do the same: when `commit()` or `rollback()` is called, close the query, and let a later read reject with `resultAfterTransactionClosedError()` from `@prisma/orm-family-sql/relational-core/ast`.
