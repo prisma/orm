@@ -896,6 +896,53 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     );
   });
 
+  describe("when a patch of pg's class rejects the BEGIN and still passes it on later", () => {
+    const query = pg.Client.prototype.query;
+
+    function rejectAndPassOnLater(): Promise<unknown>[] {
+      const late: Promise<unknown>[] = [];
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        ...args: unknown[]
+      ) {
+        if (args[0] !== 'BEGIN') return Reflect.apply(query, this, args);
+        const passOn = () => Reflect.apply(query, this, args) as Promise<unknown>;
+        late.push(
+          sleep(50)
+            .then(passOn)
+            .catch(() => undefined),
+        );
+        return Promise.reject(new Error('gave up'));
+      } as typeof query);
+      return late;
+    }
+
+    it.each([
+      ['pool', HOLD],
+      ['pool', {}],
+      ['client', HOLD],
+      ['client', {}],
+    ] as const)(
+      'the connection is closed and no later write is lost, on a %s, with %o',
+      async (kind, start) => {
+        const late = rejectAndPassOnLater();
+        const driver = open(kind);
+
+        await expect(inTransaction(driver, (tx) => tx.execute(insert('a')), start)).rejects.toThrow(
+          'gave up',
+        );
+        await Promise.all(late);
+
+        const later = driver.execute(insert('later'));
+        if (kind === 'pool') await later;
+        else await expect(later).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
+        expect(await stored()).toEqual(kind === 'pool' ? ['later'] : []);
+        await noOpenTransaction();
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
   it(
     'a statement that pg never sent, because the server ended the connection, fails the start',
     async () => {
