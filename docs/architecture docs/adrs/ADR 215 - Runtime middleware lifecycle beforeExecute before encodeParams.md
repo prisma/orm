@@ -43,7 +43,7 @@ SQL runs `beforeCompile` once for the plan before choosing the operation. This h
 
 After compilation, the runtime chooses one of these explicit paths:
 
-- `query(plan, options?)` returns `AsyncIterableResult<Row>`. It runs `beforeQuery`, encodes parameters, runs `interceptQuery`, and either consumes the intercepted rows or calls the driver's `queryAll()`, or `query()` when that is missing or declines. Driver rows pass through `onRow` and are then decoded for the consumer. `afterQuery` receives row count, completion, latency, and source.
+- `query(plan, options?)` returns `AsyncIterableResult<Row>`. It runs `beforeQuery`, encodes parameters, runs `interceptQuery`, and either consumes the intercepted rows or calls the driver's `queryAll()`, which gives every row at once ([ADR 155](ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md)), or `query()` when that is missing or declines. Driver rows pass through `onRow` and are then decoded for the consumer. `afterQuery` receives row count, completion, latency, and source.
 - `execute(plan, options?)` returns `Promise<RuntimeStatementStats>`. It runs `beforeExecute`, encodes parameters, runs `interceptExecute`, and either returns intercepted statistics or calls `SqlQueryable.execute()`. `afterExecute` receives the statistics on success, or a completion failure without statistics.
 
 The SQL runtime uses one preparation structure for both paths: lower to a pre-encode draft, run the selected before chain, encode the draft, and invoke the selected terminal. Prepared row queries use the same query lifecycle with a request handle; the handle does not create a separate middleware operation.
