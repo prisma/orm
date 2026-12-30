@@ -228,6 +228,44 @@ describe('rowsOnFirstRead(rows)', () => {
     expect(cleaned).toHaveBeenCalledTimes(1);
   });
 
+  describe('in a loop over rows whose return() throws at once', () => {
+    const failure = new Error('refused');
+    const custom = () => {
+      const rows: AsyncGenerator<number, void, unknown> = {
+        next: async () => ({ done: false, value: 1 }),
+        return: () => {
+          throw new Error('closing failed');
+        },
+        throw: (error) => Promise.reject(error),
+        [Symbol.asyncIterator]() {
+          return this;
+        },
+        async [Symbol.asyncDispose]() {},
+      };
+      return new AsyncIterableResult(rows);
+    };
+
+    it('gives the error of check', async () => {
+      let refuses = false;
+      const check = () => {
+        if (refuses) throw failure;
+      };
+      const loop = rowsOnFirstRead(custom, { check })[Symbol.asyncIterator]();
+      expect(await loop.next()).toEqual(row(1));
+      refuses = true;
+
+      await expect(loop.next()).rejects.toBe(failure);
+    });
+
+    it('gives the error of a function that maps the rows', async () => {
+      const mapped = mapRows(custom(), () => {
+        throw failure;
+      });
+
+      await expect(mapped[Symbol.asyncIterator]().next()).rejects.toBe(failure);
+    });
+  });
+
   it('refuses a second read, also of rows that were read already', async () => {
     const { result } = lazy();
     await result;

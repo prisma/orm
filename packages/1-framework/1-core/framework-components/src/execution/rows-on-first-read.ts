@@ -175,9 +175,11 @@ class OpenedRows<Row> implements DirectRows<Row> {
 
   /** Ends the rows as when a loop stops, and rejects with `error`, also when ending them fails. */
   async #stopAfter(error: unknown): Promise<never> {
-    await this.#finished()
-      ?.return()
-      .catch(() => undefined);
+    try {
+      await this.#finished()?.return();
+    } catch {
+      // The caller gets the first error.
+    }
     throw error;
   }
 
