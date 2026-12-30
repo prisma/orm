@@ -16,7 +16,7 @@ What has been decided about this product is in *Governing Documents*, which peop
 If the command `recall` is missing, install it with [uv](https://docs.astral.sh/uv/). Don't take another tool of this name:
 
 ```bash
-uv tool install prisma-recall==0.9.1
+uv tool install prisma-recall==0.10.0
 ```
 
 **On Windows, run `recall` in PowerShell or Git Bash, never in `cmd.exe`,** which leaves the single quotes in your text. Windows PowerShell 5.1 drops double quotes inside a text, so use PowerShell 7.3 or later for these, and compare the Entry that Recall prints with what you meant. In Git Bash, write `MSYS_NO_PATHCONV=1` before a command with a text that begins with `/`. If you store the output in PowerShell, first run `[Console]::OutputEncoding = [Text.Encoding]::UTF8`.

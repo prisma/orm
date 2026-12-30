@@ -1,17 +1,12 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ProjectionItem } from '@internal/sql-relational-core/ast';
 import { hasContractCapability } from '../collection-contract';
+import { columnsReadWithoutJoins } from '../query-plan-select';
 import type { CollectionState } from '../types';
 import type { Graph } from './graph';
 import { type ReadOfWrittenRows, type Write, writeReporting } from './read-back-rule';
-
-/** The parts of a collection's state that keep the lookup of a row named by a unique key: `limit(0)` finds no row, and the others stay in the lookup's statement, so `foldRule` keeps it. */
-const lookupClauses = [
-  'limit',
-  'distinct',
-  'distinctOn',
-  'locking',
-] as const satisfies readonly (keyof CollectionState)[];
+import { clausesBesidesCondition } from './rule-patterns';
 
 /** The write that `readBackRule` would fold a read of its rows into, so that the read is never built. */
 export function writeReadBackBy(
@@ -39,6 +34,29 @@ export function skipsLookupOfUpdateFirst(
     byUniqueKey &&
     hasContractCapability(contract, 'db.returning') &&
     state.tables.variants.size === 0 &&
-    lookupClauses.every((clause) => state[clause] === undefined)
+    readsByConditionOnly(state)
   );
+}
+
+/**
+ * The columns that `foldRule` and `deleteRule` would make a delete return in place of the lookup of its rows, when they would fold that lookup.
+ *
+ * The delete then removes every row that matches the call's condition. `everyMatch` says whether the call means that: `deleteAll()` always does, `deleteFirst()` only when the condition names one row by a unique key.
+ */
+export function columnsReturnedByDelete(
+  contract: Contract<SqlStorage>,
+  modelName: string,
+  state: CollectionState,
+  { everyMatch }: { readonly everyMatch: boolean },
+): readonly ProjectionItem[] | undefined {
+  return everyMatch &&
+    hasContractCapability(contract, 'db.returning') &&
+    state.includes.length === 0 &&
+    readsByConditionOnly(state)
+    ? columnsReadWithoutJoins(contract, modelName, state)
+    : undefined;
+}
+
+function readsByConditionOnly(state: CollectionState): boolean {
+  return clausesBesidesCondition.every((clause) => state[clause] === undefined);
 }

@@ -60,6 +60,7 @@ import {
   allColumns,
   type Builder,
   deleteRows,
+  deleteRowsReturning,
   findRows,
   insertRows,
   type KeyFilter,
@@ -84,7 +85,11 @@ import {
 } from './nested-mutations';
 import { PayloadData } from './payload-data';
 import { Rows } from './rows';
-import { skipsLookupOfUpdateAll, skipsLookupOfUpdateFirst } from './skipped-steps';
+import {
+  columnsReturnedByDelete,
+  skipsLookupOfUpdateAll,
+  skipsLookupOfUpdateFirst,
+} from './skipped-steps';
 import {
   createRowOf,
   createRowsOf,
@@ -319,13 +324,20 @@ function updateBothTables(
 }
 
 export function deleteAllGraph(collection: DescribeCollectionRowsOptions, returns: Returns): Graph {
-  const { state } = collection;
+  const { context, modelName, state } = collection;
   const b = builderOf(collection);
   if (returns === 'count') {
     b.graph.setResult(addDeleteAll(b, collection, { filters: [], links: [] }, whereOf(collection)));
     return b.graph;
   }
   const where = whereOf(collection);
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, {
+    everyMatch: true,
+  });
+  if (returned !== undefined) {
+    b.graph.setResult(deleteRowsReturning(b, state.tables, where, returned));
+    return b.graph;
+  }
   const find = findRows(b, selectRowsAst(collection, state).withWhere(where), noInputs);
   const read = withIncludeNodes(b, collection, find);
   b.graph.setResult(read);
@@ -573,10 +585,18 @@ export function updateFirstGraph(
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
 
 export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Graph {
-  const { state } = collection;
+  const { context, modelName, state } = collection;
   const b = builderOf(collection);
   requireIdentityColumns(collection, 'deleteFirst()');
-  const first = addFindOfFirstRow(b, collection, namedRowOf(collection), selectRowsAst);
+  const named = namedRowOf(collection);
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, {
+    everyMatch: named.byUniqueKey,
+  });
+  if (returned !== undefined) {
+    b.graph.setResult(deleteRowsReturning(b, state.tables, named.where, returned));
+    return b.graph;
+  }
+  const first = addFindOfFirstRow(b, collection, named, selectRowsAst);
   if (first === undefined) {
     return b.graph;
   }

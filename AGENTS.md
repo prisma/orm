@@ -20,7 +20,7 @@ Welcome. This is a contract‑first, agent‑friendly data layer.
 
 **If your task conflicts with a decision, stop and tell your user.** To review a pull request, search on `main`.
 
-If `recall` is missing: `uv tool install prisma-recall==0.9.1`. If that fails, search `docs/` as text, and say so.
+If `recall` is missing: `uv tool install prisma-recall==0.10.0`. If that fails, search `docs/` as text, and say so.
 
 **Before you change a page in `docs/` or record a decision,** read [how to do it](docs/onboarding/Knowledge-Base.md). A new binding page, such as an ADR, needs an Entry for each decision.
 

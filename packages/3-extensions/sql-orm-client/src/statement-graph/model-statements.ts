@@ -1,6 +1,7 @@
 import {
   type AnyExpression,
   type JoinAst,
+  type ProjectionItem,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
@@ -180,6 +181,17 @@ export function deleteRows(
     link,
     state: graph.stateEdgesFor(deleted, link),
   });
+}
+
+/** Deletes the rows that match `where` and returns `returned` of each. */
+export function deleteRowsReturning(
+  { graph, context }: Builder,
+  tables: CollectionTables,
+  where: AnyExpression | undefined,
+  returned: readonly ProjectionItem[],
+): NodeId {
+  const deleted = new Delete(deleteAst(context.contract, tables, where).withReturning(returned));
+  return graph.add(deleted, { filter: [], link: [], state: graph.stateEdgesFor(deleted) });
 }
 
 function linkEdge({ from, columns, junction, joins, targets }: JunctionFilter): JunctionFilterData {

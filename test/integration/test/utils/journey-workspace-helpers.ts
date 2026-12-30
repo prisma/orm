@@ -106,13 +106,16 @@ const db = sql({
 /** The module a Mongo `migration.ts` imports `Migration`, `MigrationCLI` and the operation factories from. */
 export const mongoMigrationModule = '@internal/target-mongo/migration';
 
+/** The module a Mongo `migration.ts` imports the filters of a check and the raw commands from. */
+export const mongoQueryAstModule = '@internal/mongo-query-ast/execution';
+
 /**
  * The imports of a hand-written Mongo `migration.ts`: `createIndex`, `dataTransform`, `Migration`
  * and `MigrationCLI`, and the raw commands `RawUpdateManyCommand` and `RawAggregateCommand`.
  */
 export function mongoDataMigrationImports(): string {
   return `import { createIndex, dataTransform, Migration, MigrationCLI } from '${mongoMigrationModule}';
-import { RawUpdateManyCommand, RawAggregateCommand } from '@internal/mongo-query-ast/execution';
+import { RawUpdateManyCommand, RawAggregateCommand } from '${mongoQueryAstModule}';
 `;
 }
 
@@ -124,6 +127,40 @@ export function writeMongoPslConfig(testDir: string, connectionString: string): 
   ).replace(/\{\{DB_URL\}\}/g, () => connectionString);
   const configPath = join(testDir, 'prisma.config.ts');
   writeFileSync(configPath, config, 'utf-8');
+  return configPath;
+}
+
+/** Writes a Mongo project config as `writeMongoPslConfig` does, with an extension whose contract space is what `extension.json` holds when a command loads the config. */
+export function writeMongoExtensionConfig(
+  testDir: string,
+  connectionString: string,
+  spaceId: string,
+): string {
+  const configPath = writeMongoPslConfig(testDir, connectionString);
+  const config = readFileSync(configPath, 'utf-8')
+    .replace(
+      'export default ',
+      () => `const extension = {
+  kind: 'extension',
+  id: '${spaceId}',
+  familyId: 'mongo',
+  targetId: 'mongo',
+  version: '0.0.1',
+  contractSpace: contractSpaceFromJson({
+    spaceId: '${spaceId}',
+    ...JSON.parse(readFileSync(new URL('./extension.json', import.meta.url), 'utf-8')),
+  }),
+  create: () => ({ familyId: 'mongo', targetId: 'mongo' }),
+} as const;
+
+export default `,
+    )
+    .replace("output: 'output',", "output: 'output',\n    extensions: [extension],");
+  writeFileSync(
+    configPath,
+    `import { readFileSync } from 'node:fs';\nimport { contractSpaceFromJson } from '@internal/migration-tools/spaces';\n${config}`,
+    'utf-8',
+  );
   return configPath;
 }
 
