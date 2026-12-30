@@ -6,26 +6,26 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\b(?:params|typeParams)(?:\\.\\w+|\\[[^\\]]+\\])+\\s*(?:\\?\\?|\\|\\|)?=(?![=>])"
         - "\\bparamsSchema\\b"
-        - "\\bcodecRefForColumn\\("
-        - "\\bObject\\.assign\\(\\s*(?:\\w+\\.)*(?:params|typeParams)\\s*,"
+        - "\\btypeParams\\b"
+        - "\\bcodecRefForColumn\\b"
+        - "\\bcodecId\\b"
   - id: mocked-aggregate-methods-of-a-collection
     summary: |
       A collection now inherits its aggregate methods, such as `count()` in an `include` callback, and has none of its own. A test that wraps one with `vi.spyOn(posts, 'count')` or `mock.method(posts, 'count')` can fail, and an aggregate method that is added to the prototype of a collection class after its first use is ignored.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\bspyOn\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\bmock\\.method\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\.prototype(?:\\.|\\[\\s*['\"])(?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)(?:['\"]\\s*\\])?\\s*=(?![=>])"
-        - "\\bSqlAggregateDescriptor\\b"
-        - "\\baggregateDescriptors\\b"
+        - "\\bspyOn\\s*\\("
+        - "\\bmock\\s*\\.\\s*method\\s*\\("
+        - "\\bsinon\\b"
+        - "\\.prototype\\s*(?:\\.\\s*[\\w$]+|\\[[^\\]]+\\])\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])"
+        - "\\b(?:assign|defineProperty|defineProperties|set)\\s*\\(\\s*[^,;]*\\.prototype\\b"
 ---
 
 ## `codec-parameters-are-a-copy`
 
-This applies only to an extension with a parameterized codec, such as a vector with its length, and only if its code writes to the type parameters or to a codec reference.
+This applies only to an extension with a parameterized codec, such as a vector with its length, and only if its code writes to the type parameters or to a codec reference. The patterns find all code that names one of them. Code that only reads them needs no change, unless it relies on a default that a factory wrote (the first case below).
 
 - **A factory that fills in a default,** as in `params.metric ??= 'l2'`, still works, and the codec that it makes has the default. Before, the default could also end up in the application's contract, and so in the codec reference of the column. Code of yours that read it there, for example in an operation or in what renders the column's type, now finds the parameters as the contract has them. Fill in the default there, too:
 
@@ -61,7 +61,9 @@ const ref = { ...rest, typeParams: { ...typeParams, metric: 'l2' } };
 
 ## `mocked-aggregate-methods-of-a-collection`
 
-This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `countBigInt`, `sum`, `sumBigInt`, `avg`, `avgDecimal`, `min` and `max`, and those that your extension adds. An extension meets it mostly in its tests, also with the aggregate methods that it adds itself: the patterns above name only Prisma's own. The last two patterns find an extension that adds one. Search your tests for its name, too. Calls of these methods need no change. A match in code that has nothing to do with a Prisma collection needs none either.
+This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `countBigInt`, `sum`, `sumBigInt`, `avg`, `avgDecimal`, `min` and `max`, and those that your extension adds. An extension meets it mostly in its tests. Calls of these methods need no change.
+
+The patterns find every mock and every write to a prototype, so most matches are not affected. A mock is affected when it is made on a Prisma collection and names one of these methods. A write to a prototype is affected when the class extends `Collection` and the name is one of these methods.
 
 - **`vi.spyOn(posts, 'count')` of Vitest throws when the real method is called through it.** It still works with a replacement, such as `vi.spyOn(posts, 'count').mockReturnValue(…)`. To call the real method, assign a mock that wraps it. `Object.assign` does it without a type error, because the types mark the method as `readonly`:
 
@@ -84,6 +86,8 @@ Object.assign(posts, { count });
 ```
 
   For a replacement, assign `mock.fn(() => …)`.
+
+  Another test tool, such as Sinon, may fail in a similar way. Assign its mock there, too.
 
   An assigned mock belongs to that one collection, and `vi.restoreAllMocks()` or `mock.restoreAll()` doesn't remove it. `Reflect.deleteProperty(posts, 'count')` gives the real method back.
 

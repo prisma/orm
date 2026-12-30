@@ -6,14 +6,18 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\bspyOn\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\bmock\\.method\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\.prototype(?:\\.|\\[\\s*['\"])(?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)(?:['\"]\\s*\\])?\\s*=(?![=>])"
+        - "\\bspyOn\\s*\\("
+        - "\\bmock\\s*\\.\\s*method\\s*\\("
+        - "\\bsinon\\b"
+        - "\\.prototype\\s*(?:\\.\\s*[\\w$]+|\\[[^\\]]+\\])\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])"
+        - "\\b(?:assign|defineProperty|defineProperties|set)\\s*\\(\\s*[^,;]*\\.prototype\\b"
 ---
 
 ## `mocked-aggregate-methods-of-a-collection`
 
-This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `countBigInt`, `sum`, `sumBigInt`, `avg`, `avgDecimal`, `min` and `max`, and those that an extension adds. Calls of these methods need no change. A match in code that has nothing to do with a Prisma collection needs none either.
+This applies only to code that mocks or patches an aggregate method of a collection, such as `count` in `include('posts', (posts) => posts.count())`. The methods are `count`, `countBigInt`, `sum`, `sumBigInt`, `avg`, `avgDecimal`, `min` and `max`, and those that an extension adds. Calls of these methods need no change.
+
+The patterns find every mock and every write to a prototype, so most matches are not affected. A mock is affected when it is made on a Prisma collection and names one of these methods. A write to a prototype is affected when the class extends `Collection` and the name is one of these methods.
 
 - **`vi.spyOn(posts, 'count')` of Vitest throws when the real method is called through it.** It still works with a replacement, such as `vi.spyOn(posts, 'count').mockReturnValue(…)`. To call the real method, assign a mock that wraps it. `Object.assign` does it without a type error, because the types mark the method as `readonly`:
 
@@ -36,6 +40,8 @@ Object.assign(posts, { count });
 ```
 
   For a replacement, assign `mock.fn(() => …)`.
+
+  Another test tool, such as Sinon, may fail in a similar way. Assign its mock there, too.
 
   An assigned mock belongs to that one collection, and `vi.restoreAllMocks()` or `mock.restoreAll()` doesn't remove it. `Reflect.deleteProperty(posts, 'count')` gives the real method back.
 
