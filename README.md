@@ -99,7 +99,7 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | All corrections are pushed. CI and CodeRabbit run on the last commit, then Steward and you. Steward will object to the ADRs that are changed in place until #31766 has merged |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Steward is judging it. Then you |
 | [#31769](https://github.com/prisma/orm/pull/31769) | A second `db migrate` no longer repeats finished migrations on MySQL and MariaDB. On PostgreSQL and SQLite, too, several replicas that start at once on a new database no longer repeat them | Its first review went well. Now takes in the part for PostgreSQL and SQLite, then a second review, CI, CodeRabbit, Steward and you. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Prepared. Follows [#31646](https://github.com/prisma/orm/pull/31646), and both ship together |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Prepared. Follows [#31648](https://github.com/prisma/orm/pull/31648), and all three ship together |
@@ -108,7 +108,7 @@ Nothing to approve.
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Corrected, and its reviewers are satisfied. Waits for CodeRabbit, and for [#31646](https://github.com/prisma/orm/pull/31646) to merge. Then Steward |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Takes in [#31702](https://github.com/prisma/orm/pull/31702). Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Corrected. CI and CodeRabbit run, then Steward |
+| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward is judging it. Then you |
 | [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected. CI and CodeRabbit run, then Steward |
 
 ## Pull requests: halted
