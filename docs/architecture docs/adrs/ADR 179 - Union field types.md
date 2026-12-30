@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Union field types"
+description: "A field in the contract can be a union: it holds one of several scalar types or value objects, such as a number or a string, and TypeScript shows it as `number | string`. Nothing in the value names its type. A union can be nullable, or the element of a list. Which operators a query offers on such a field is left open. The JSON in the examples is an older form."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 179 — Union field types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

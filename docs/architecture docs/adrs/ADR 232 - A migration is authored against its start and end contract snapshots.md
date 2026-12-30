@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A migration is authored against its start and end contract snapshots"
+description: "A migration class takes two fixed contract snapshots, its start and its end. From them it derives which contract hashes it connects, so nobody writes these hashes by hand, and it gives code for data changes typed access to models by name. A migration without a contract states its hashes itself. The snapshots lie in `migrations/snapshots/` (ADR 240), not in the migration's folder."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 232 — A migration is authored against its start and end contract snapshots
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 

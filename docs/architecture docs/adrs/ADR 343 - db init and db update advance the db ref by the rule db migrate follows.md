@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "db init and db update advance the db ref by the rule db migrate follows"
+description: "`db init`, `db update` and `db migrate` move the `db` ref by one rule: only if the connection comes from `prisma.config.ts` and no CI is detected, unless a flag says otherwise. In CI, a one-line notice says so, and `db init` and `db update` then store no snapshot either. A ref that can't be written is a warning. For `db sign`, whose task is the record itself, it is a failure."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 343 — db init and db update advance the db ref by the rule db migrate follows
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-01

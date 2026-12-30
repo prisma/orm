@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Aggregate descriptor guide"
+description: "How does a database package or an extension add an aggregate, such as `median`, to the query builder and the ORM client? It explains what to declare: name, accepted inputs, result type, the value for no rows, and the SQL. It also has tables of what PostgreSQL's and SQLite's own aggregates return."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # Aggregate descriptor guide
+
+> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
 
 A codec says how one value converts. An aggregate is a *new* value the database computes from many, and what it returns is a property of the operation, the target, and sometimes the input — `sum` over PostgreSQL's `int4` is an `int8`, over its `int8` a `numeric`, and over SQLite's integers an integer that only the bigint codec carries. None of that is derivable from the input codec, so it is declared separately, as `SqlAggregateDescriptor` contributions on `types.aggregateDescriptors`, a sibling of `codecTypes`.
 

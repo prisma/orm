@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Aggregation pipeline only, never `find()` API"
+description: "Every read on MongoDB, from the ORM, the query builder or any other query surface, is sent as an aggregation pipeline with `aggregate()`, and never with `find()`, also if it is simple. So each query feature is implemented once. `insertOne`, `updateOne` and `deleteOne` are unaffected."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 183 — Aggregation pipeline only, never `find()` API
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## At a glance
 

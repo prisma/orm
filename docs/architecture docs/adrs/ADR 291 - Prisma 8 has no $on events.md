@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Prisma 8 has no `$on` events"
+description: "Prisma 8 never gets `$on('query')` or the other client events of Prisma 7, because middleware already observes everything that the runtime does. Write a small middleware on the lifecycle events instead. It sees each statement, transaction and ORM call start, and end as succeeded, failed or stopped."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 291 — Prisma 8 has no `$on` events
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-22

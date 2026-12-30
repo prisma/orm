@@ -539,7 +539,7 @@ describe('MySQL runtime driver and its pool', () => {
     });
   });
 
-  it('cancels the statement of a pooled stream the caller stops early while the rest of the result is still arriving, from its own connection outside the pool, drops the rest and returns the connection', async () => {
+  it('cancels the statement of a pooled stream the caller stops early while the rest of the result is still arriving, from its own connection outside the pool, drops the rest, takes a cancel that interrupted nothing with a harmless statement, and returns the connection', async () => {
     const driver = await connected(streaming);
     for await (const _row of driver.query(valued)) break;
     for await (const _row of driver.query(valued)) break;
@@ -547,13 +547,13 @@ describe('MySQL runtime driver and its pool', () => {
       destroyed: connection.destroy.mock.calls.length,
       released: connection.release.mock.calls.length,
       drained: connection.streamClosed.mock.calls.length,
-      sentOnPool: connection.query.mock.calls.length,
+      sentOnPool: connection.query.mock.calls,
       cancels: state.cancels,
     }).toEqual({
       destroyed: 0,
       released: 2,
       drained: 2,
-      sentOnPool: 0,
+      sentOnPool: [['DO 0'], ['DO 0']],
       cancels: [
         ['KILL QUERY ?', 1],
         ['KILL QUERY ?', 1],
@@ -734,7 +734,7 @@ describe('MySQL runtime driver and its pool', () => {
     }
   });
 
-  it('releases a held connection whose caller abandoned a stream whose whole result has arrived, cancelling it and dropping the buffered rest instead of waiting for a reader that never comes, and returns the connection', async () => {
+  it('releases a held connection whose caller has not read the rest of a stream whose whole result has arrived, without a cancel, which could only reach the next statement, and leaves the rest to the caller', async () => {
     connection.behaviour = { kind: 'received', rows: [{ n: 1 }, { n: 2 }, { n: 3 }] };
     const driver = await connected(streaming);
     const held = await driver.acquireConnection();
@@ -745,8 +745,17 @@ describe('MySQL runtime driver and its pool', () => {
       cancels: state.cancels,
       destroyed: connection.destroy.mock.calls.length,
       released: connection.release.mock.calls.length,
-      drained: connection.streamClosed.mock.calls.length,
-    }).toEqual({ cancels: [['KILL QUERY ?', 1]], destroyed: 0, released: 1, drained: 1 });
+      rest: [await rows.next(), await rows.next(), await rows.next()],
+    }).toEqual({
+      cancels: [],
+      destroyed: 0,
+      released: 1,
+      rest: [
+        { done: false, value: { n: 2 } },
+        { done: false, value: { n: 3 } },
+        { done: true, value: undefined },
+      ],
+    });
   });
 
   it('drops the rest of a stream on a held connection the caller stops early, and keeps the connection', async () => {

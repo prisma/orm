@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Packages contribute collection methods computed from a model"
+description: "A package can add methods to the ORM client's collections, worked out from each model, such as a search for each full-text index. They stand under `using`: `db.orm.public.Post.using.post_search(q)`. The package chooses the names, and the same name from two packages is an error. It may only use contract data that it introduces or that every contract of its target has. Only for SQL databases."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 272 — Packages contribute collection methods computed from a model
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-13
@@ -196,7 +207,7 @@ If two contributions give one model a method with the same name, it is an error 
   This expression is not callable.
     Type 'CollectionMethodNameClash<"post_search", "Post", "postgres/fullText" | "acme/search">' has no call signatures.
   ```
-- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id.
+- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id, so an id begins with the name of the package or target it comes from, as `pgvector/nearest` does.
 
 This also holds when a later release of a target adds a contribution whose method name an extension already gives the same model: the application stops at start-up until the extension renames its method. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) records this as an accepted exception to its rule that a name we add never breaks a name an extension chose.
 
