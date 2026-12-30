@@ -205,7 +205,14 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
   throw(error: unknown): Promise<RowResult<Row>> {
     return this.#queue.run(async () => {
       this.#started = true;
-      await this.#held?.rows?.throw(error).catch(() => undefined);
+      const rows = this.#held?.rows;
+      try {
+        const thrown = await rows?.throw(error);
+        // A generator that somebody wrote may catch the error and go on.
+        if (thrown?.done === false) await rows?.return();
+      } catch {
+        // The caller gets the first error.
+      }
       return this.#endAfter(error);
     });
   }
@@ -221,7 +228,7 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
   readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => {
     if (!this.#started) return this.#start();
     const rows = this.#held?.rows;
-    return rows === undefined ? noMoreRows : rows.next().then(this.#pass, this.#fail);
+    return rows === undefined ? noMoreRows : this.#nextOf(rows);
   };
 
   async #start(): Promise<RowResult<Row>> {
@@ -234,13 +241,22 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
     } catch (error) {
       return this.#endAfter(error);
     }
-    return held.rows.next().then(this.#pass, this.#fail);
+    return this.#nextOf(held.rows);
+  }
+
+  // An iterator that somebody wrote may throw instead of returning a promise that rejects.
+  async #nextOf(rows: AsyncGenerator<Row, void, unknown>): Promise<RowResult<Row>> {
+    let row: RowResult<Row>;
+    try {
+      row = await rows.next();
+    } catch (error) {
+      return this.#endAfter(error);
+    }
+    return this.#pass(row);
   }
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
     result.done === true ? this.#end({ outcome: 'succeeded' }).then(() => noMoreRows) : result;
-
-  readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error);
 
   async #endAfter(
     error: unknown,
