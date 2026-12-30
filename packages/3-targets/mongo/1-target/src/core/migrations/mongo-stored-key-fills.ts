@@ -47,6 +47,7 @@ import { modelAt } from './mongo-statement-planning';
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
 import { keyInKind, storedKindsOf } from './mongo-stored-kinds';
 import {
+  describedPlacesOf,
   type StoredPlace,
   type StoredType,
   storedCollectionsOf,
@@ -417,12 +418,11 @@ function plannedRewriteOf(fill: PlannedFill, contract: MongoContract): PlannedRe
 /** Without an origin contract: the required fields inside value objects and embedded models that some stored documents may lack. */
 function keysNotFilledWarnings(input: StoredKeyFillInput): readonly MongoPlannerConflict[] {
   const { contract } = input;
-  const placesOf = storedPlacesOf(contract);
+  const placesOf = describedPlacesOf(contract);
   return storedTypesOf(contract).flatMap(({ type, storedNames, subjectOf, isRequired }) => {
     const places = placesOf(type);
-    if (!places.ok) return [];
     return Object.entries(storedNames).flatMap(([name, key]) => {
-      const mayLackIt = places.value.some(
+      const mayLackIt = places.some(
         (place) =>
           collectionControlPolicy(contract, place.collection) === 'managed' &&
           (storedKindsOf(input, place.collection)?.requiredField(
@@ -436,7 +436,7 @@ function keysNotFilledWarnings(input: StoredKeyFillInput): readonly MongoPlanner
           subjectText(subjectOf(name), contract),
           'insideObject',
           'byHand',
-          places.value.some(
+          places.some(
             ({ collection }) => input.destination.collection(collection)?.validator !== undefined,
           ),
         ),

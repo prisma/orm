@@ -255,6 +255,7 @@ describe('MongoMigrationPlanner, a field of a value object', () => {
           items: {
             bsonType: 'object',
             properties: Object.fromEntries(keys.map((key) => [key, { bsonType: 'string' }])),
+            additionalProperties: false,
           },
         },
       },

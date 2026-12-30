@@ -146,13 +146,16 @@ class PlaceWalk {
   readonly #modelsWithVariants = new Set<string>();
   readonly #groups: ReadonlyMap<string, number>;
   readonly #target: string;
+  readonly #asDescribed: boolean;
 
   constructor(
     contract: MongoContract,
     models: Readonly<Record<string, ContractModel<MongoModelStorage>>>,
     target: string,
+    asDescribed = false,
   ) {
     this.#target = target;
+    this.#asDescribed = asDescribed;
     this.#groups = recursiveGroupsOf(contract.storage, models);
     for (const { coordinate, valueObject } of valueObjectsWithCoordinates(contract.storage)) {
       this.#nodes.set(valueObjectKey(coordinate), {
@@ -184,25 +187,37 @@ class PlaceWalk {
   }
 
   /** The paths from an object with `members`, reached by `steps`, to each object of the target type below it. */
-  #pathsBelow(members: readonly Member[], steps: readonly JsonPathStep[]): Paths {
+  #pathsBelow(
+    members: readonly Member[],
+    steps: readonly JsonPathStep[],
+    entered: ReadonlySet<number>,
+  ): Paths {
     const paths: (readonly JsonPathStep[])[] = [];
     for (const member of members) {
-      const found = this.#pathsOfMember(member, steps);
+      const found = this.#pathsOfMember(member, steps, entered);
       if (!found.ok) return found;
       paths.push(...found.value);
     }
     return ok(paths);
   }
 
-  #pathsOfMember(member: Member, steps: readonly JsonPathStep[]): Paths {
+  /** `entered` has the recursive groups on the way to the member. */
+  #pathsOfMember(
+    member: Member,
+    steps: readonly JsonPathStep[],
+    entered: ReadonlySet<number>,
+  ): Paths {
     if (member.unlisted !== undefined) {
+      if (this.#asDescribed) return ok([]);
       return member.unlisted.types.some((type) => this.#reaches(type))
         ? notOk({ kind: member.unlisted.kind })
         : ok([]);
     }
     const { holds } = member;
     if (holds === undefined) return ok([]);
-    if (this.#groups.has(holds)) {
+    const group = this.#groups.get(holds);
+    if (group !== undefined && this.#asDescribed && entered.has(group)) return ok([]);
+    if (group !== undefined && !this.#asDescribed) {
       return this.#reaches(holds)
         ? notOk({ kind: 'containsItself', type: this.#nodes.get(holds)?.name ?? holds })
         : ok([]);
@@ -218,7 +233,11 @@ class PlaceWalk {
       ...(member.many ? [{ kind: 'wildcard' } as const] : []),
     ];
     const own = holds === this.#target ? [memberSteps] : [];
-    const nested = this.#pathsBelow(this.#nodes.get(holds)?.members ?? [], memberSteps);
+    const nested = this.#pathsBelow(
+      this.#nodes.get(holds)?.members ?? [],
+      memberSteps,
+      group === undefined ? entered : new Set([...entered, group]),
+    );
     return nested.ok ? ok([...own, ...nested.value]) : nested;
   }
 
@@ -229,7 +248,7 @@ class PlaceWalk {
   ): Result<readonly StoredPlace[], UnlistedPlace> {
     const places: StoredPlace[] = [];
     for (const member of modelMembers(model)) {
-      const found = this.#pathsOfMember(member, []);
+      const found = this.#pathsOfMember(member, [], new Set());
       if (!found.ok) return notOk({ ...root, field: member.storedName, reach: found.failure });
       places.push(
         ...found.value.map((steps) => ({
@@ -255,12 +274,32 @@ function targetKey(type: StoredType): string {
 export function storedPlacesOf(
   contract: MongoContract,
 ): (type: StoredType) => Result<readonly StoredPlace[], UnlistedPlace> {
+  return placesIn(contract, false);
+}
+
+/**
+ * The places where a validator describes the objects of a type. It describes a type that contains itself once, where a path enters it, and accepts any object where the type repeats below.
+ */
+export function describedPlacesOf(
+  contract: MongoContract,
+): (type: StoredType) => readonly StoredPlace[] {
+  const placesOf = placesIn(contract, true);
+  return (type) => {
+    const places = placesOf(type);
+    return places.ok ? places.value : [];
+  };
+}
+
+function placesIn(
+  contract: MongoContract,
+  asDescribed: boolean,
+): (type: StoredType) => Result<readonly StoredPlace[], UnlistedPlace> {
   return (type) => {
     const target = targetKey(type);
     const places: StoredPlace[] = [];
     for (const namespaceId of Object.keys(contract.domain.namespaces)) {
       const models = mongoModelsOf(contract.domain, namespaceId);
-      const walk = new PlaceWalk(contract, models, target);
+      const walk = new PlaceWalk(contract, models, target, asDescribed);
       for (const [name, model] of Object.entries(models)) {
         const coordinate = { namespaceId: asNamespaceId(namespaceId), model: name };
         if (embeddingModelOf(contract.domain, coordinate) !== undefined) continue;

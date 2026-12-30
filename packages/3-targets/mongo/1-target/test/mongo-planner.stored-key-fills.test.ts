@@ -695,6 +695,68 @@ describe('MongoMigrationPlanner, a required field inside a value object and no o
       fieldItselfNew: [],
     });
   });
+
+  it('gets one warning when a value object that contains itself holds it, in itself or in a field, and none when it was there', () => {
+    const object = (properties: Record<string, object>) => ({
+      bsonType: 'object',
+      required: Object.keys(properties),
+      properties,
+      additionalProperties: false,
+    });
+    /** `children` has any objects, as a validator describes the type where it repeats. */
+    const validator = (tree: readonly string[], address: readonly string[]) => {
+      const texts = (fields: readonly string[]) =>
+        Object.fromEntries(fields.map((field) => [field, text]));
+      return object({
+        _id: { bsonType: 'objectId' },
+        tree: object({
+          ...texts(tree),
+          address: object(texts(address)),
+          children: { bsonType: 'array', items: { bsonType: 'object' } },
+        }),
+      });
+    };
+    const strings = (fields: readonly string[]) =>
+      Object.fromEntries(fields.map((field) => [field, STRING]));
+    const warningsFor = (tree: readonly string[], address: readonly string[]) => {
+      const outcome = plan({
+        from: null,
+        to: contract(
+          'to',
+          {
+            User: {
+              collection: 'users',
+              fields: ['_id', 'tree'],
+              types: { _id: OBJECT_ID, tree: voField('Tree') },
+            },
+          },
+          { users: { jsonSchema: validator(tree, address) } },
+          {
+            Address: strings(address),
+            Tree: {
+              ...strings(tree),
+              address: voField('Address'),
+              children: voField('Tree', { many: true }),
+            },
+          },
+        ),
+        schema: [schemaCollection('users', { jsonSchema: validator(['label'], ['street']) })],
+        fromDatabase: true,
+      });
+      if (outcome.kind !== 'success') throw new Error(JSON.stringify(outcome.conflicts));
+      return (outcome.warnings ?? []).map(({ summary }) => summary);
+    };
+
+    expect({
+      ofTheTypeItself: warningsFor(['label', 'code'], ['street']),
+      ofATypeInIt: warningsFor(['label'], ['street', 'code']),
+      unchanged: warningsFor(['label'], ['street']),
+    }).toEqual({
+      ofTheTypeItself: ['New required field "Tree.code" gets no value in the existing documents'],
+      ofATypeInIt: ['New required field "Address.code" gets no value in the existing documents'],
+      unchanged: [],
+    });
+  });
 });
 
 describe('MongoMigrationPlanner, a required field inside a value object that no --backfill reaches', () => {
