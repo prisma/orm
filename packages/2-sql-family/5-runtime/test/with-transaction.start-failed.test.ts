@@ -6,9 +6,9 @@ import { createSetup, names, rawPlan } from './transaction-activity-fixtures';
 const lost = new Error('connection lost');
 
 type HeldBeginState =
-  | 'no-failure-yet'
-  | 'failed-nothing-stored'
-  | 'failed-first-statement-may-be-stored';
+  | 'start-not-failed'
+  | 'start-failed-nothing-stored'
+  | 'start-failed-first-statement-may-be-stored';
 
 const update = (heldBeginState: HeldBeginState | undefined) => {
   const { runtime, events } = createSetup({
@@ -24,7 +24,7 @@ const update = (heldBeginState: HeldBeginState | undefined) => {
 
 describe('withTransaction when the first statement and the ROLLBACK after it fail', () => {
   it('passes the error on and destroys the connection when the driver says that the transaction never started', async () => {
-    const { run, events } = update('failed-nothing-stored');
+    const { run, events } = update('start-failed-nothing-stored');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -32,7 +32,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
   });
 
   it('tells middleware that nobody knows the outcome when the driver says that the first statement may be stored', async () => {
-    const { run, events } = update('failed-first-statement-may-be-stored');
+    const { run, events } = update('start-failed-first-statement-may-be-stored');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -42,7 +42,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
     ]);
   });
 
-  it.each(['no-failure-yet', undefined] as const)(
+  it.each(['start-not-failed', undefined] as const)(
     'reports the failed ROLLBACK when the driver says %s',
     async (heldBeginState) => {
       const { run, events } = update(heldBeginState);

@@ -60,7 +60,7 @@ it(
       const createOrder = (id: number) =>
         user.orm.public.Order.create({ id, items: (items) => items.create([{ id }]) });
       await createOrder(1);
-      proxy.clearSent();
+      proxy.reset();
 
       await createOrder(2);
 

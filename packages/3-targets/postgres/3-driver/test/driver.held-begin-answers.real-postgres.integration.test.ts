@@ -166,7 +166,7 @@ describe.runIf(hasServer)(
           const seen = JSON.stringify({ got, written, rollback, state, others, stored });
           const right = areExpectedAnswers(got);
           expect(
-            state === 'failed-first-statement-may-be-stored',
+            state === 'start-failed-first-statement-may-be-stored',
             `the first statement may be stored: ${seen}`,
           ).toBe(!right);
           if (!right) {
@@ -190,7 +190,7 @@ describe.runIf(hasServer)(
           ) {
             expect({ rolledBack, state }, seen).toEqual({
               rolledBack: true,
-              state: 'no-failure-yet',
+              state: 'start-not-failed',
             });
             expect(
               (await backends()).map(({ pid }) => pid),

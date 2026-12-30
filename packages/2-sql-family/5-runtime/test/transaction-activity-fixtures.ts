@@ -63,9 +63,9 @@ export interface DriverFailures {
   readonly commit?: Error;
   readonly rollback?: Error;
   readonly heldBeginState?:
-    | 'no-failure-yet'
-    | 'failed-nothing-stored'
-    | 'failed-first-statement-may-be-stored';
+    | 'start-not-failed'
+    | 'start-failed-nothing-stored'
+    | 'start-failed-first-statement-may-be-stored';
   readonly commitHeldUntil?: Promise<void>;
   readonly rollbackHeldUntil?: Promise<void>;
   readonly release?: Error;

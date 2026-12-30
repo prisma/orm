@@ -59,7 +59,7 @@ interface Case {
   readonly run?: (db: Client) => PromiseLike<unknown>;
   /** The events middleware sees when the `BEGIN` is held back. Set only if they differ from those with a separate `BEGIN`. */
   readonly heldEvents?: readonly string[];
-  /** The error when the `BEGIN` really goes in one message with the first statement, which it doesn't with cursors. Set only if it differs from the error with a separate `BEGIN`. */
+  /** The error when the `BEGIN` and the first statement go in one message. Set only if it differs from the error with a separate `BEGIN`. With cursors, the `BEGIN` always goes separately. */
   readonly joinedError?: readonly string[];
 }
 
@@ -283,7 +283,7 @@ describe.runIf(server !== undefined)(
 
       events.length = 0;
       refuses = each.refusesFirstStatement === true;
-      proxy.clearSent();
+      proxy.reset();
       if (each.interference !== undefined) proxy.interfere(each.interference);
       let error: string[] = [];
       try {
@@ -294,7 +294,7 @@ describe.runIf(server !== undefined)(
       refuses = false;
       const seen = [...events];
       const sent = proxy.sent().filter((words) => words !== 'SELECT');
-      proxy.clearSent();
+      proxy.reset();
       await vi.waitFor(async () =>
         expect(
           await ask(

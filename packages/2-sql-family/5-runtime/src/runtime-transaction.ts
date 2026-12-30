@@ -135,7 +135,10 @@ class TransactionSettlement implements TransactionSettlementState {
 
   get startFailed(): boolean {
     const state = heldBeginStateOf(this.#driverTx);
-    return state === 'failed-nothing-stored' || state === 'failed-first-statement-may-be-stored';
+    return (
+      state === 'start-failed-nothing-stored' ||
+      state === 'start-failed-first-statement-may-be-stored'
+    );
   }
 
   get committed(): boolean {
@@ -185,7 +188,8 @@ abstract class TransactionBase
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.end.reach(),
-      isStarting: () => !this.aStatementFinished && heldBeginStateOf(driverTx) === 'no-failure-yet',
+      isStarting: () =>
+        !this.aStatementFinished && heldBeginStateOf(driverTx) === 'start-not-failed',
       beginStatement: () => {
         const answered = this.unanswered.begin();
         return () => {
@@ -427,7 +431,7 @@ export class OuterTransaction extends TransactionBase {
   private get mayHaveLanded(): boolean {
     return (
       this.commitAttempted ||
-      heldBeginStateOf(this.driverTx) === 'failed-first-statement-may-be-stored'
+      heldBeginStateOf(this.driverTx) === 'start-failed-first-statement-may-be-stored'
     );
   }
 

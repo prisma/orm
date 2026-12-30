@@ -125,7 +125,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
         { disabled: true },
         { allowBeginWithFirstStatement: true },
       );
-      t.proxy.clearSent();
+      t.proxy.reset();
       for (const value of ['a', 'b']) {
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
       }
@@ -191,7 +191,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
       t.cleanups.push(() => driver.close());
 
       for (const value of ['a', 'b']) {
-        t.proxy.clearSent();
+        t.proxy.reset();
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
         expect(t.proxy.sent().filter((words) => words !== 'SELECT')).toEqual([
           'BEGIN',
@@ -317,7 +317,7 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
     }
 
     async function expectWholeWrite(driver: Driver): Promise<void> {
-      t.proxy.clearSent();
+      t.proxy.reset();
       await inTransaction(driver, async (tx) => {
         await tx.execute(insert('order'));
         await tx.execute(insert('item'));

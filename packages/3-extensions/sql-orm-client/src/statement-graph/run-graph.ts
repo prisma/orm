@@ -35,13 +35,15 @@ interface Outcome<Row> {
 }
 
 /** The key by which a driver is asked to send the `BEGIN` together with the first statement. A driver that does not know it sends the `BEGIN` by itself. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
-const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement');
+const beginWithFirstStatementKey = Symbol.for('@prisma/begin-with-first-statement');
 
 function requestingBeginWithFirstStatement(
   options: SqlTransactionOptions | undefined,
 ): SqlTransactionOptions {
-  const requesting: SqlTransactionOptions & { [beginWithFirstStatement]?: true } = { ...options };
-  requesting[beginWithFirstStatement] = true;
+  const requesting: SqlTransactionOptions & { [beginWithFirstStatementKey]?: true } = {
+    ...options,
+  };
+  requesting[beginWithFirstStatementKey] = true;
   return requesting;
 }
 

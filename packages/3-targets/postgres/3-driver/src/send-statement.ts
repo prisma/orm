@@ -33,15 +33,15 @@ const LONGEST_TIMER_MILLIS = 2 ** 31 - 1;
  *
  * - `held`: it has not been sent.
  * - `sent`: it was sent, and nothing has gone wrong.
- * - `failed-nothing-stored`: the transaction can't be used, and nothing of it is stored.
- * - `failed-first-statement-may-be-stored`: the transaction can't be used, and the first statement may have run outside it.
+ * - `start-failed-nothing-stored`: the transaction can't be used, and nothing of it is stored.
+ * - `start-failed-first-statement-may-be-stored`: the transaction can't be used, and the first statement may have run outside it.
  * - `dropped`: it will never be sent, because the transaction ended or its connection was released first.
  */
 export type HeldBeginState =
   | 'held'
   | 'sent'
-  | 'failed-nothing-stored'
-  | 'failed-first-statement-may-be-stored'
+  | 'start-failed-nothing-stored'
+  | 'start-failed-first-statement-may-be-stored'
   | 'dropped';
 
 export interface HeldBegin {
@@ -55,24 +55,15 @@ export interface HeldBegin {
 const heldBegins = new WeakMap<ClientBase, HeldBegin>();
 
 /**
- * Why a client takes no more statements.
+ * Why a client can't be used any more. Such a client is closed instead of released, because a write on it could be lost, or be stored outside its transaction.
  *
- * - `may-hold-transaction`: the server did not answer the start or the end of a transaction, or refused a `ROLLBACK`, so the transaction may still be open.
- * - `begin-failed`: the `BEGIN` of the transaction failed after `beginTransaction()` had returned it.
+ * - `may-hold-transaction`: the wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes, or the server refused the `ROLLBACK`, as when a cancel request arrives late. The transaction may still be open.
+ * - `begin-failed`: `beginTransaction()` had already returned the transaction when its `BEGIN` failed.
  * - `unexpected-answers`: the client got answers to a `BEGIN` and its first statement that PostgreSQL would not give.
  */
 type UnusableReason = 'may-hold-transaction' | 'begin-failed' | 'unexpected-answers';
 
-/**
- * Clients that take no more statements. They are closed instead of released, because a write on them could be lost, or be stored outside its transaction:
- *
- * - The wait for a `BEGIN`, `COMMIT`, `ROLLBACK` or `ROLLBACK TO SAVEPOINT` ended without an answer, as when `query_timeout` passes. The server may still hold the transaction open.
- * - The server refused a `ROLLBACK`, as when a cancel request arrives late.
- * - `beginTransaction()` had already returned the transaction when its `BEGIN` failed.
- * - The answers to a `BEGIN` and its first statement were not those of PostgreSQL.
- *
- * A client is added while its query lock is held, so a statement that waits for the lock is refused, too.
- */
+/** A client is added while its query lock is held, so a statement that waits for the lock is refused, too. */
 const unusableClients = new WeakMap<ClientBase, UnusableReason>();
 
 interface UnansweredStart {
@@ -81,17 +72,17 @@ interface UnansweredStart {
   readonly query: BeginAndStatementQuery;
 }
 
-/** Clients that sent a `BEGIN` and its first statement in one message, and on which the wait ended before the last answer. Only a `ROLLBACK` may follow, because the server may still refuse the `BEGIN`, and another statement would then run outside the transaction. When the `ROLLBACK` succeeds and the late answers are those of PostgreSQL, the client can be used again. A client whose separate `BEGIN` got no answer is closed at once. That is not done here, because a slow first statement would then always cost the connection. */
+/** Clients that sent a `BEGIN` and its first statement in one message, and on which the wait ended before the last answer. Only a `ROLLBACK` may follow, because the server may still refuse the `BEGIN`, and another statement would then run outside the transaction. When the `ROLLBACK` succeeds and the late answers are the expected ones, the client can be used again. When a `BEGIN` that was sent separately gets no answer, the client is closed instead. Doing the same for these clients would cost a connection each time a first statement is slow. */
 const unansweredStarts = new WeakMap<ClientBase, UnansweredStart>();
 
-/** Whether the client can't be used any more. A client that only waits for the answers to its first statement is in `unansweredStarts` instead, and may become usable again. */
-export function isUnusable(client: ClientBase): boolean {
+/** False also for a client whose first statement timed out before all its answers came. That one is in `unansweredStarts`, and a successful `ROLLBACK` can make it usable again. */
+export function isMarkedUnusable(client: ClientBase): boolean {
   return unusableClients.has(client);
 }
 
 /** Whether the next caller can use the client. If not, it has to be closed. */
 export function canBeReleased(client: ClientBase): boolean {
-  return !isUnusable(client) && !unansweredStarts.has(client);
+  return !isMarkedUnusable(client) && !unansweredStarts.has(client);
 }
 
 /** The error for a statement on a client that takes none. It says why, and what to do instead, with `next` as the last step. */
@@ -113,7 +104,7 @@ export function clientUnusableError(
     case 'unexpected-answers':
       return notConnectedError(
         message,
-        'The driver got unexpected replies when it started the last transaction on this connection. The first statement of that transaction may have been stored, although the transaction failed.',
+        'The driver got unexpected answers when it started the last transaction on this connection. The first statement of that transaction may have been stored, although the transaction failed.',
         [CHECK_WHAT_THE_TRANSACTION_STORED, next],
       );
     case 'begin-failed':
@@ -132,7 +123,7 @@ export function clientUnusableError(
 }
 
 export function assertClientUsable(client: ClientBase): void {
-  if (hasLostConnection(client) || isUnusable(client)) throw noLongerUsableError(client);
+  if (hasLostConnection(client) || isMarkedUnusable(client)) throw noLongerUsableError(client);
 }
 
 function noLongerUsableError(client: ClientBase): Error {
@@ -187,12 +178,12 @@ function markBeginSent(client: ClientBase, heldBegin: HeldBegin): void {
 function markBeginFailed(client: ClientBase, heldBegin: HeldBegin, reason: UnusableReason): void {
   heldBegin.state =
     reason === 'unexpected-answers'
-      ? 'failed-first-statement-may-be-stored'
-      : 'failed-nothing-stored';
+      ? 'start-failed-first-statement-may-be-stored'
+      : 'start-failed-nothing-stored';
   unusableClients.set(client, reason);
 }
 
-/** Sends a `BEGIN` in a message of its own. When the client still holds back the one of an earlier transaction, that goes first. */
+/** Sends a `BEGIN` separately. If the client still holds back the `BEGIN` of another transaction on it, that one is sent first, so that it is not lost. */
 export async function sendBegin(client: ClientBase, sql: string): Promise<void> {
   if (hasUnfinishedStart(client)) await sendHeldBegin(client);
   try {
@@ -212,7 +203,7 @@ export async function sendCommitOrRollback(client: ClientBase, sql: string): Pro
     return rollBackUnanswered(client, unansweredStart);
   }
   try {
-    return await sendInOwnMessage(client, sql);
+    return await sendSeparatelyFromBegin(client, sql);
   } catch (error) {
     const refusedRollback = sql === 'ROLLBACK' && isPostgresError(error);
     if (refusedRollback || mayStillRun(client, error))
@@ -241,7 +232,8 @@ async function rollBackUnanswered(
     );
   }
   if (result?.command === 'ROLLBACK') return result;
-  markUnusable(client, heldBegin, query, 'may-hold-transaction');
+  if (query.beginConfirmed) unusableClients.set(client, 'may-hold-transaction');
+  else markBeginFailed(client, heldBegin, 'may-hold-transaction');
   if (failure !== undefined) throw failure;
   // pg took another answer for the one to the ROLLBACK.
   destroySocket(client);
@@ -250,17 +242,6 @@ async function rollBackUnanswered(
     'The server did not confirm the ROLLBACK.',
     TAKE_ANOTHER_CONNECTION,
   );
-}
-
-/** Records that the client can't be used any more. Don't call it when `query.hasUnexpectedAnswers` is true: `closeAfterUnexpectedAnswers` is for that. */
-function markUnusable(
-  client: ClientBase,
-  heldBegin: HeldBegin,
-  { beginConfirmed }: BeginAndStatementQuery,
-  reason: UnusableReason,
-): void {
-  if (beginConfirmed) unusableClients.set(client, reason);
-  else markBeginFailed(client, heldBegin, reason);
 }
 
 /** Whether the client still holds a `BEGIN` back, or has sent one with a statement and not yet received all the answers. */
@@ -288,7 +269,7 @@ async function sendHeldBegin(client: ClientBase): Promise<void> {
 }
 
 /** Sends a statement in a message of its own. When the client holds a `BEGIN` back, that goes first, also in a message of its own. */
-export async function sendInOwnMessage(
+export async function sendSeparatelyFromBegin(
   client: ClientBase,
   statement: string | QueryConfig,
 ): Promise<QueryResult> {
@@ -318,7 +299,7 @@ export function sendStatement(client: ClientBase, config: QueryConfig): Promise<
     values === undefined ||
     values.length === 0
   ) {
-    return sendInOwnMessage(client, config);
+    return sendSeparatelyFromBegin(client, config);
   }
   return sendJoined(client, heldBegin, config);
 }
@@ -333,7 +314,7 @@ export function isUnexpectedAnswersError(error: unknown): error is Error {
 
 function unexpectedAnswersError(beginConfirmed: boolean, cause?: unknown): Error {
   const missing = beginConfirmed
-    ? 'The driver sent BEGIN and a statement together, and got either no reply to the statement or more replies than expected. The statement may have been stored.'
+    ? 'The driver sent BEGIN and a statement together, and got either no answer to the statement or more answers than expected. The statement may have been stored.'
     : 'The driver sent BEGIN and a statement together, and the server ran the statement without confirming the BEGIN. The statement may have been stored outside a transaction.';
   return Object.assign(
     driverError(
@@ -341,13 +322,13 @@ function unexpectedAnswersError(beginConfirmed: boolean, cause?: unknown): Error
       `${missing} The Postgres driver closed the connection.`,
     ),
     {
-      why: 'Either a connection pooler between the driver and the server dropped a reply, or the installed version of pg sends BEGIN and the first statement as separate messages, which the driver does not expect.',
+      why: 'Either a connection pooler between the driver and the server dropped an answer, or the installed version of pg sends BEGIN and the first statement as separate messages, which the driver does not expect.',
       nextActions: [
         CHECK_WHAT_THE_STATEMENT_STORED,
         {
           kind: 'edit-file' as const,
           label:
-            "Until the cause is fixed, make the driver send BEGIN in a separate message. It does so for every pg client whose query() was replaced: create the pg Pool yourself, add pool.on('connect', (client) => { client.query = client.query.bind(client); }), and pass that pool to the Prisma client.",
+            "Until the cause is fixed, make the driver send BEGIN in a separate message. To do so, create the pg Pool yourself, add pool.on('connect', (client) => { client.query = client.query.bind(client); }), and pass that pool to the Prisma client. This does not change what query() does, but the driver sends BEGIN separately whenever query() is not the original method of pg.",
         },
       ],
       ...ifDefined('cause', cause),

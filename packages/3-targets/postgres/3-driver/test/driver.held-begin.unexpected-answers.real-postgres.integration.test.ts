@@ -35,7 +35,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
         message: expect.stringContaining('may have been stored'),
       });
 
-      expect(Reflect.get(tx, heldBeginState)).toBe('failed-first-statement-may-be-stored');
+      expect(Reflect.get(tx, heldBeginState)).toBe('start-failed-first-statement-may-be-stored');
       await expect(tx.commit()).rejects.toMatchObject(refusals['unexpected answers']);
       await connection.destroy();
       await noOpenTransaction();
@@ -73,7 +73,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
       await expect(tx.execute(insert('a'))).rejects.toMatchObject({
         code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
       });
-      expect(Reflect.get(tx, heldBeginState)).toBe('failed-first-statement-may-be-stored');
+      expect(Reflect.get(tx, heldBeginState)).toBe('start-failed-first-statement-may-be-stored');
       await connection.destroy();
     },
     timeouts.databaseOperation,
@@ -174,7 +174,7 @@ describeOnPostgres('a held BEGIN whose answers are not those of PostgreSQL', (t)
 
         await expect(tx.execute(insert('a'))).rejects.toMatchObject({
           code: 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT',
-          message: expect.stringContaining('no reply to the statement'),
+          message: expect.stringContaining('no answer to the statement'),
         });
 
         await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });

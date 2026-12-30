@@ -111,7 +111,7 @@ describe.each([
   async function openWithOrder(...args: Parameters<typeof open>) {
     const db = open(...args);
     await createOrder(db, 1);
-    proxy.clearSent();
+    proxy.reset();
     return db;
   }
 
@@ -198,7 +198,7 @@ describe.each([
         });
         cleanups.push(() => db.close());
         await createOrder(db, 1);
-        proxy.clearSent();
+        proxy.reset();
 
         await createOrder(db, 2);
 
@@ -283,7 +283,7 @@ describe.each([
       async ({ interference, error }) => {
         const db = await openWithOrder();
 
-        proxy.clearSent();
+        proxy.reset();
         if (interference !== undefined) proxy.interfere(interference);
         await expect(createOrder(db, 2)).rejects.toMatchObject(error);
 

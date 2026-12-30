@@ -26,9 +26,9 @@ export interface BeginAndStatementQuery {
   /** The message was sent, and the server has not finished it. This stays true after a timeout, because pg still passes later answers to this object. */
   readonly answerPending: boolean;
   /**
-   * The answers that came are not the ones PostgreSQL gives to a `BEGIN` and one statement: one is missing at the end of the message, comes twice, or is in the wrong place. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
+   * The answers that came are not the ones PostgreSQL gives to a `BEGIN` and one statement: one has still not come when the server reports that it has finished the message, or one comes twice or in the wrong order. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
    *
-   * This is false as long as no answer has come. PostgreSQL runs the statement only after the `BEGIN` before it in the message, so nothing is stored then.
+   * This stays false while no answer has come. If the connection ends then, nothing is stored: the statement can only have run inside the transaction, which was never committed.
    */
   readonly hasUnexpectedAnswers: boolean;
   readonly beginConfirmed: boolean;
@@ -91,7 +91,7 @@ function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
   const OwnQueryOfPg = pgQueryClass();
   if (OwnQueryOfPg === undefined) {
     throw new InvariantError(
-      'the installed pg has no Query class to send BEGIN and a statement together, so they should have been sent separately',
+      'the driver tried to send BEGIN and a statement together, which the installed version of pg does not support',
     );
   }
 

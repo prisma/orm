@@ -316,7 +316,7 @@ describeOnPostgres('which message the held BEGIN goes in', (t) => {
         { allowBeginWithFirstStatement: true },
       );
       for (const value of ['a', 'b']) {
-        t.proxy.clearSent();
+        t.proxy.reset();
         await inTransaction(driver, (tx) => tx.execute(insert(value)));
         expect(t.proxy.sent()).toEqual(['BEGIN', 'INSERT', 'COMMIT']);
       }

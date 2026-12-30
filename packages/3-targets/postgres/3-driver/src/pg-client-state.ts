@@ -94,7 +94,7 @@ const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\
 const PG_QUERY_SOURCE_START =
   /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
 
-/** Whether `query()` may be something else than the method of pg's own class, such as the patch of a tracing library, a function set on this client, a subclass or a `Proxy`. Compares the source text of the method, because pg offers no other way to tell. Returns true when it isn't sure, as for a build for ES5. `hasQueryOfPg` accepts a patch of pg's class, and this doesn't. */
+/** Whether `query()` may be something else than the method of pg's own class, such as the patch of a tracing library, a function set on this client, a subclass or a `Proxy`. Compares the source text of the method, because pg offers no other way to tell. Returns true when it isn't sure, as for a build for ES5. Unlike `hasQueryOfPg`, this also reports a `query()` that was patched on pg's own class. */
 export function mayHavePatchedQuery(client: ClientBase): boolean {
   const { query } = client;
   return !(

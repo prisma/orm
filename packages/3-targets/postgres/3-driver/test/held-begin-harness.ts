@@ -45,7 +45,7 @@ const TAKE_ANOTHER_CONNECTION = {
 };
 /** The error that a connection gives once it can't be used any more, by what went wrong with the held `BEGIN`. */
 export const refusals = {
-  'not started': {
+  'begin failed': {
     code: 'DRIVER.NOT_CONNECTED',
     message: 'Postgres connection is no longer usable.',
     why: 'The BEGIN of the last transaction on this connection failed, so the transaction did not start, and nothing of it is stored.',
@@ -60,7 +60,7 @@ export const refusals = {
   'unexpected answers': {
     code: 'DRIVER.NOT_CONNECTED',
     message: 'Postgres connection is no longer usable.',
-    why: 'The driver got unexpected replies when it started the last transaction on this connection. The first statement of that transaction may have been stored, although the transaction failed.',
+    why: 'The driver got unexpected answers when it started the last transaction on this connection. The first statement of that transaction may have been stored, although the transaction failed.',
     nextActions: [CHECK_WHAT_WAS_STORED, TAKE_ANOTHER_CONNECTION],
   },
 };
