@@ -81,6 +81,16 @@ Runner B gets a `MIGRATION.CONCURRENT_CHANGE` error, and the signature never mov
 - **A run that stopped leaves a signature that claims less,** as [ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#ownership-and-lifecycle) says of one between two migrations. The next run that finishes compares the schema and writes the right profile hash.
 - **The signature is compared before the first operation and again before each later one, and a run stops when another command has moved it.** Without a lock, this is the only way to notice the other command before the swap, and a run that starts late would repeat finished migrations. It holds for `db update` and `db init`, too, whose plans the SQL targets compare with nothing, because their lock keeps other commands out. A migration that starts and ends at one contract doesn't change the storage hash, so its invariants are compared instead, also right before it is recorded. Two runs can still overlap within one operation.
 - **A run that stops leaves a database without a signature unsigned unless an operation has changed it.** While every operation is found done, the database may be one that is ahead of its migrations, which `db sign` adopts, and a signature in between would take that way away. Once an operation has changed the database, the migrations found done before it are recorded, because their checks may not hold any more. A run that finishes writes the signature in any case, because it has compared the schema. The Prisma contract space is exempt, since nobody signs it by hand.
+- **Before the first operation it also looks for a drop that would delete documents an earlier run has renamed into place:** see [the next section](#a-drop-whose-name-an-earlier-run-has-filled-again).
+
+### A drop whose name an earlier run has filled again
+
+A migration drops collection `a`, and a later one renames `b` to `a` and then stops. If the first was not recorded, as by `8.0.1`, the next run would drop `a` again, now with the documents that were in `b`. One migration that does both can get there with any release. So `db migrate` looks for this before its first operation, and stops with `MIGRATION.PRECHECK_FAILED`.
+
+- **The certain sign:** a pending rename to a dropped name can't succeed, because its source is missing and no pending operation can make it.
+- **The likely sign:** the source exists, but looks as MongoDB makes a collection for a write, without an option, a validator or an index of its own, while the collection to drop has a validator. After a stop the old application keeps running, and one write to the old name brings `b` back.
+
+The likely sign can be wrong, for example when a large collection is rebuilt in two deploys and the copy has no validator. We accept that, because the two mistakes don't cost the same: a run stopped by mistake goes on once a collection has another name, and a run that isn't stopped deletes a collection. The states that the runner doesn't see are in the error reference.
 
 ### The database's policies
 

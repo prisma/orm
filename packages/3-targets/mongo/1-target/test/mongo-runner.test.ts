@@ -839,9 +839,24 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: `${NO_SIGNATURE} If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run \`prisma contract emit\`; then plan again. The failed apply changed nothing.`,
+      why: `${NO_SIGNATURE} After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first operation of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
+    expect(result.assertNotOk().nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
+      ['open-url', expect.stringMatching(/^If a db migrate ever stopped part way/)],
+      ['user-choice', expect.stringContaining('adopt it with db sign')],
+      [
+        'user-choice',
+        'Look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. Otherwise rename occasions to an unused name. Then run the command again',
+      ],
+      [
+        'edit-file',
+        expect.stringMatching(
+          /^If an earlier operation of this migration created occasions, .*and no database has applied the migration, change its migration\.ts: /,
+        ),
+      ],
+      ['user-choice', expect.stringMatching(/no database has applied this migration, .*delete it/)],
+    ]);
   });
 
   it("names no migration.ts for an extension's migration, whose operations come from its package", async () => {
@@ -854,9 +869,12 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       { dirName: '20261201T0000_occasions', spaceId: 'audit' },
     );
 
-    expect(result.assertNotOk().why).toBe(
-      `${ofSpace('audit', NO_SIGNATURE)} If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.`,
+    const { why, nextActions } = result.assertNotOk();
+    expect(why).toBe(
+      `${ofSpace('audit', NO_SIGNATURE)} After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first operation of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
     );
+    expect(nextActions?.at(-1)?.label).toMatch(/^Look at occasions\. If it holds the documents/);
+    expect(JSON.stringify(nextActions)).not.toContain('migration.ts');
   });
 
   it('names no migration.ts when db update made the rename, which writes none', async () => {
@@ -865,9 +883,17 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
 
     const result = await execute(harness, [renameCollection('events', 'occasions')]);
 
-    expect(result.assertNotOk().why).toBe(
-      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
+    const { why, nextActions } = result.assertNotOk();
+    expect(why).toBe(
+      'After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first operation of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.',
     );
+    expect(nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
+      [
+        'user-choice',
+        'Look at occasions, and export what you need of it with mongodump. Then drop it, run the command again, and import the documents into occasions',
+      ],
+      ['edit-file', expect.stringMatching(/^If occasions is a temporary name .*contract emit/)],
+    ]);
   });
 });
 

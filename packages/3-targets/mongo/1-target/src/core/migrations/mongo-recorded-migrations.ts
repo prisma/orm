@@ -13,7 +13,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, goAroundSteps } from '../mongo-target-errors';
+import { type Advice, adviceOfSteps, goAroundSteps } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -69,13 +69,11 @@ function adviceOf(
   otherwise: readonly NextAction[],
 ): Advice {
   const { fix, nextActions } = failure;
-  const own = nextActions === undefined ? [...steps, ...otherwise] : steps;
-  const text = own
-    .map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`)
-    .join(' ');
+  if (nextActions === undefined) return adviceOfSteps([...steps, ...otherwise]);
+  const first = adviceOfSteps(steps);
   return {
-    fix: nextActions === undefined || fix === undefined ? text : `${text} ${fix}`,
-    nextActions: nextActions === undefined ? own : [...own, ...nextActions],
+    fix: fix === undefined ? first.fix : `${first.fix} ${fix}`,
+    nextActions: [...first.nextActions, ...nextActions],
   };
 }
 

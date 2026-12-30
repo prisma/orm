@@ -68,9 +68,16 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
-    expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
+    const { why, nextActions } = result.assertNotOk();
+    expect(why).toMatch(
+      /After an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\. .*it would empty what it filled once events is missing\. /,
     );
+    const steps = nextActions?.map(({ label }) => label) ?? [];
+    const checkFirst = steps.findIndex((step) => step.startsWith('First look at the operations'));
+    expect(steps[checkFirst]).toMatch(
+      /needs a check before you rename events: if no database has applied the migration, .*otherwise go around the migration$/,
+    );
+    expect(steps[checkFirst + 1]).toMatch(/^Look at occasions\. If it holds the documents/);
   });
 
   it('says that every operation runs again when idempotency checks are off', async () => {
@@ -117,8 +124,8 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       renameCollection('events', 'occasions'),
     ]);
 
-    expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
+    expect(result.assertNotOk().why).toContain(
+      'An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 

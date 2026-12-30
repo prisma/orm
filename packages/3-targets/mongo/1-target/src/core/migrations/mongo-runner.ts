@@ -87,12 +87,14 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import {
   isStructuredError,
+  type NextAction,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
 import {
   type Advice,
   ASK_EXTENSION_AUTHOR,
+  adviceOfSteps,
   EXTENSION_MIGRATION_TEXT,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
@@ -105,6 +107,7 @@ import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
+  rawAggregate,
   unrewritableFieldNameReason,
   unrewritableKeyReason,
 } from './migration-factories';
@@ -130,6 +133,8 @@ import {
   signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
+import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
+import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
@@ -481,7 +486,7 @@ function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
   summary: string,
-  options?: { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
+  options?: Partial<Advice> & { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
 ): MongoMigrationRunnerResult {
   return notOk(migrationRunnerFailure(code, summary, options));
 }
@@ -563,22 +568,68 @@ function renameTargetExistsRefusal(
     return undefined;
   }
   const { collection: from, to } = rename;
-  const drop = rerunText(
-    `If ${to} holds nothing you need, drop it, then run the command again`,
-    before,
+  const kind = sourceOf(migration);
+  const readsAgain = before.operations.some(
+    (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
   );
-  const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
-    extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
-  }[sourceOf(migration)];
+  const why = [
+    `After an earlier run that stopped, ${to} may hold the documents that were in ${from}.`,
+    rerunText('The next run starts at the first operation of this migration', before),
+    ...(readsAgain && kind !== 'contract'
+      ? [
+          `An operation without a check has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing.`,
+        ]
+      : []),
+    ASIDE_TEXT,
+  ].join(' ');
+  const look = `Look at ${to}. If it holds the documents that were in ${from}`;
+  const temporary = `If ${to} is a temporary name that a refused rename suggested`;
+  const steps: readonly NextAction[] =
+    kind === 'contract'
+      ? [
+          {
+            kind: 'user-choice',
+            label: `Look at ${to}, and export what you need of it with mongodump. Then drop it, run the command again, and import the documents into ${to}`,
+          },
+          {
+            kind: 'edit-file',
+            label: `${temporary}, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again`,
+          },
+        ]
+      : [
+          ...(readsAgain
+            ? [
+                {
+                  kind: 'user-choice' as const,
+                  label: `First look at the operations without a check that this migration ran before the rename. One that reads ${from} needs a check before you rename ${from}: ${
+                    kind === 'appMigration'
+                      ? 'if no database has applied the migration, give it one in migration.ts and run that file with node, and otherwise go around the migration'
+                      : 'only a new version of the extension can give it one'
+                  }`,
+                },
+              ]
+            : []),
+          {
+            kind: 'user-choice',
+            label: `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. Then run the command again`,
+          },
+          ...(kind === 'appMigration'
+            ? [
+                {
+                  kind: 'edit-file' as const,
+                  label: `If an earlier operation of this migration created ${to}, as a createIndex on ${to} does, and no database has applied the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run that file with node, drop ${to}, and run the command again`,
+                },
+                {
+                  kind: 'user-choice' as const,
+                  label: `${temporary}, and no database has applied this migration, you can instead delete it; then ${thenEmit(newTemporaryName(to))}; then plan again`,
+                },
+              ]
+            : []),
+        ];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${to} already exists, so collection ${from} cannot be renamed to it`,
-    {
-      why,
-      meta: { operationId: op.id },
-    },
+    { why, ...adviceOfSteps(steps), meta: { operationId: op.id } },
   );
 }
 
@@ -1600,41 +1651,6 @@ function ranBefore(
   return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
 }
 
-/** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
-interface CopyTarget {
-  readonly stage: '$merge' | '$out';
-  readonly collection: string;
-  readonly database: string | undefined;
-}
-
-function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget | undefined {
-  if (typeof into === 'string') return { stage, collection: into, database: undefined };
-  if (typeof into !== 'object' || into === null) return undefined;
-  const coll: unknown = Reflect.get(into, 'coll');
-  const db: unknown = Reflect.get(into, 'db');
-  return typeof coll === 'string'
-    ? { stage, collection: coll, database: typeof db === 'string' ? db : undefined }
-    : undefined;
-}
-
-function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
-  if (!(plan.command instanceof RawAggregateCommand)) return undefined;
-  for (const stage of plan.command.pipeline) {
-    const merge: unknown = Reflect.get(stage, '$merge');
-    if (merge !== undefined) {
-      return namespaceTarget(
-        '$merge',
-        typeof merge === 'object' && merge !== null && Object.hasOwn(merge, 'into')
-          ? Reflect.get(merge, 'into')
-          : merge,
-      );
-    }
-    const out: unknown = Reflect.get(stage, '$out');
-    if (out !== undefined) return namespaceTarget('$out', out);
-  }
-  return undefined;
-}
-
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
 type LaterValidator =
   | { readonly kind: 'replaced' | 'unchecked' | 'removed'; readonly collection: string }
@@ -2337,6 +2353,17 @@ export class MongoMigrationRunner {
 
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+    const dropAfterRename = await dropOfRenamedCollection(
+      operations,
+      migrations,
+      {
+        inspection: this.deps.inspectionExecutor,
+        countDocuments: (collection) => this.countDocuments(collection),
+        databaseOf: (collection) => this.databaseOf(collection),
+      },
+      space,
+    );
+    if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = signature?.storageHash ?? null;
 
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
@@ -3234,6 +3261,35 @@ export class MongoMigrationRunner {
       !Number.isSafeInteger(target + selected)
       ? undefined
       : { target, selected };
+  }
+
+  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. It comes from the collection's metadata, so it takes no longer for a large collection, but can be a little off after a crash; that a collection is empty is checked. */
+  private async countDocuments(collection: string): Promise<number | undefined> {
+    try {
+      const row = await this.firstRow(
+        rawAggregate(collection, [
+          { $collStats: { count: {} } },
+          { $group: { _id: null, documents: { $sum: '$count' } } },
+        ]),
+      );
+      const documents = exactCount(row?.['documents']);
+      if (documents !== 0) return documents;
+      const first = await this.firstRow(rawAggregate(collection, [{ $limit: 1 }]));
+      return first === undefined ? 0 : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */
+  private async databaseOf(collection: string): Promise<string | undefined> {
+    try {
+      const row = await this.firstRow(rawAggregate(collection, [{ $collStats: {} }]));
+      const namespace = row?.['ns'];
+      return typeof namespace === 'string' ? namespace.split('.', 1)[0] : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private async firstRow(plan: MongoQueryPlan): Promise<Record<string, unknown> | undefined> {

@@ -42,7 +42,14 @@ ${fields}
 }
 `;
 
-const FACTORIES = ['createIndex', 'dataTransform', 'rawAggregate', 'rawUpdateMany'];
+const FACTORIES = [
+  'createIndex',
+  'dataTransform',
+  'dropCollection',
+  'rawAggregate',
+  'rawUpdateMany',
+  'renameCollection',
+];
 
 const countRun = (name: string) =>
   `dataTransform('count-${name}', { run: () => rawUpdateMany('counters', {}, { $inc: { ${name}: 1 } }) }),`;
@@ -191,6 +198,55 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'applied' },
       log: [initial, first, second],
     });
+  });
+
+  it('stops before a drop that would delete documents an unrecorded run renamed, and offers no command', async () => {
+    startProject('filled_again');
+    const from = () => ['--from', latestMigrationToHash(ctx)];
+    await planMigration('initial', '', '', []);
+    const atInitial = latestMigrationToHash(ctx);
+    expect((await runMigrate(ctx)).exitCode).toBe(0);
+    const db = client.db('filled_again');
+    await db.collection('old').insertOne({ text: 'to be dropped' });
+    await db.collection('new').insertMany([{ code: 1 }, { code: 1 }]);
+    const drop = await planMigration('drop', '  a Int?', `dropCollection('old'),`, from());
+    const rename = await planMigration(
+      'rename',
+      '  a Int?\n  b Int?',
+      `renameCollection('new', 'old'),
+      createIndex('old', [{ field: 'code', direction: 1 }], { name: 'code_unique', unique: true }),`,
+      from(),
+    );
+    expect((await runMigrate(ctx)).exitCode).not.toBe(0);
+    await db
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: 'app' }, { $set: { storageHash: atInitial } });
+
+    const json = engineError(await runMigrate(ctx, ['--json']));
+    const terminal = await runMigrate(ctx);
+    const shown = stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`);
+
+    expect(json).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      summary: `Nothing was dropped: migration "${drop}" would drop collection old, which may hold the documents of collection new`,
+      why: expect.stringMatching(
+        /Then old holds the only copy of the documents that were in new\. db sign compares .*db update can drop old\./,
+      ),
+      meta: { renamingMigration: rename, databaseUnchanged: true, failingSpace: 'app' },
+    });
+    expect(json?.nextActions.map(({ kind }) => kind)).toEqual([
+      'user-choice',
+      'open-url',
+      'user-choice',
+    ]);
+    for (const { command, commands } of json?.nextActions ?? []) {
+      expect({ command, commands }).toEqual({ command: undefined, commands: undefined });
+    }
+    expect(shown).toMatch(
+      /→ Look at what old holds, and run neither db sign nor db update[\s\S]*→ If old holds [\s\S]*→ Only if old does not hold them, restore new/,
+    );
+    expect(shown).not.toMatch(/prisma\S* db sign/);
+    expect(await db.collection('old').countDocuments()).toBe(2);
   });
 
   it('lets db sign record a migration whose data transform never finished, since db sign compares only the schema', async () => {
