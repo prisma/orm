@@ -30,7 +30,7 @@ Every package has a place on three independent axes:
 | The TypeScript builder for SQL contracts | No. Same domain, and a layer closer to the core, but in the control plane |
 | The query builder for MongoDB | No. Another family |
 
-**Why:** when contracts, queries and the ORM stood in one package, a change to one could break any other, and the runtime was tied to SQL. The grid turns the principle [Thin core, fat targets](../principles.md#thin-core-fat-targets) into something that can be checked. It stops accidental dependencies before they merge, prevents cycles, and limits how far a change reaches. It also gives a new family a shape to copy: MongoDB was added beside SQL without touching SQL's packages. Families repeat some patterns instead of sharing code across this boundary, and that duplication is accepted.
+**Why:** when contracts, queries and the ORM stood in one package, a change to one could break any other, and the runtime was tied to SQL. The grid turns the principle [Thin core, fat targets](../principles.md#thin-core-fat-targets-the-core-stays-small-and-what-is-specific-to-a-database-is-in-its-target) into something that can be checked. It stops accidental dependencies before they merge, prevents cycles, and limits how far a change reaches. It also gives a new family a shape to copy: MongoDB was added beside SQL without touching SQL's packages. Families repeat some patterns instead of sharing code across this boundary, and that duplication is accepted.
 
 ### What may import what
 

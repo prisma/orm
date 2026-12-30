@@ -50,7 +50,7 @@ The ORM client is a layer above the lanes, and optional. The SQL query builder k
 
 A write that concerns a single row needs something that tells this row from all others: the primary key, or a unique constraint without nullable columns. On a table without either it is refused, because it could change another row than the one that was found. The same applies to every helper that would silently fall back on the primary key, such as reading a row again after a write: it needs a condition that is stated and unique, or it isn't offered for that model. Reads, and writes whose condition the caller states, need no such key.
 
-Its interface is a pattern that all database families share: a collection on which calls are chained, where each call returns a new collection and nothing reaches the database before a last call such as `all()`. The families differ in what this compiles to. The interface is symmetrical, not identical ([Principles](../principles.md#familiar-with-one-database-fluent-in-another)).
+Its interface is a pattern that all database families share: a collection on which calls are chained, where each call returns a new collection and nothing reaches the database before a last call such as `all()`. The families differ in what this compiles to. The interface is symmetrical, not identical ([Principles](../principles.md#familiar-with-one-database-fluent-in-another-the-interface-is-as-similar-as-the-databases-allow)).
 
 ### A new lane
 

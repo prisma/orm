@@ -1,7 +1,7 @@
 ---
 type: Principles
 title: "Principles"
-description: "The principles on which Prisma ORM is built, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject."
+description: "The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and a warning advises only what its reader can do. How the parts work together is on Overview."
 x-belongs-to: /README.md
 ---
 
@@ -9,97 +9,125 @@ x-belongs-to: /README.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
-These are the principles on which Prisma ORM is built. The first group explains how it is put together: what everything works from, and how the core, the targets and the extensions share the work. The second group explains what its users can rely on.
+Prisma ORM is built on the ideas on this page. Each section says what we do because of one idea, and why. Some also say what we gave up for it.
 
-What the architecture is for stands in the [Overview](overview.md#what-the-architecture-is-for), and where Prisma ORM is going in the [vision](00-purpose/vision.md). The page of each [subject](overview.md#more-on-this-subject) says what the principles mean for its part. The [glossary](glossary.md) defines the terms. A few recur here: the *contract* says what exists in an application's database, and what the application requires of it. A *family* is a kind of database, such as SQL, a *target* is the support for one database, such as PostgreSQL, and its *adapter* translates queries into what that database understands. An *extension* is a package that adds features, such as pgvector. In a wider sense, every part that is built on the public interface is one, also a target ([Extensions](subjects/extensions.md)).
+The [overview](overview.md) explains how the parts of Prisma ORM work together. Two of its terms come up again and again here: the *[contract](glossary.md#contract)*, the file that describes the data an application needs, and a *[target](glossary.md#target)*, the support for one database, such as PostgreSQL.
 
-## How Prisma ORM is built
+## Prisma ORM works from a contract and from plans
 
-### Contract-first
+### Contract-first: every part works from one description of the data
 
-The contract is the center of gravity. A single canonical `contract.json` defines what exists, what's allowed, and what's expected. Both planes ingest the same deterministic data: the *control plane*, which changes databases, and the *execution plane*, which runs queries. The control plane verifies two hashes of the contract, the *storage hash* and the *profile hash* of the capabilities that it requires, against the *contract signature*, the record in the database of the contract that it matches, before acting. The SQL runtime compares the storage hash, and the profile hash when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution ([ADR 006](../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md), [ADR 010](../architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md), [ADR 021](../architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
+`contract.json` defines what exists in the database, what is allowed there, and what the application expects. The code that changes the schema and the code that runs queries work from the same contract, so there is one place that says how the database is meant to be.
 
-So a contract contains no functions, for example, and no tool except the one that emits the contract has to run the application's code to learn what its database looks like.
+The contract also decides whether something may go on. The database records with which contract it was last signed. Before a migration runs, Prisma ORM compares this record with the contract from which the migration starts, and stops if they differ. The SQL runtime makes the comparison when it first uses the database, and warns.
 
-### Plans are the product
+A contract contains data and no code. So every tool can read it without running the application, and Prisma ORM can compare two contracts and see what has changed. The price is that something which only a function could decide has no place in the contract ([ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md), [Data contract](subjects/data-contract.md)).
 
-We don't execute intent directly; we compile it into immutable plans. Every query plan lowers to one statement for predictability, and every migration is a contract→contract edge, a step from one contract to the next, with verifiable pre- and postconditions. Plans are hashable, auditable, and portable across environments ([ADR 001](../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md), [ADR 002](../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 011](../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
+### Plans are the product: each query and each migration is written out before it runs
 
-"Plan" has a wide sense here: whatever is compiled before it runs. For a query, this is the [plan](glossary.md#plan) in the narrower sense of the glossary, and for a change of the schema, it is the [migration](glossary.md#migration-noun). In both cases, somebody can look at what will run before it runs.
+Prisma ORM first works out what has to be done, and writes it down as a *plan*. Only then does something run. In this principle, a plan is meant in a wide sense. For a query, it is the plan that the overview shows, with its one statement. For a migration, it is the list of operations by which a database that satisfies one contract comes to satisfy another, with checks before and after each.
 
-### Thin core, fat targets
+A plan is immutable. So it can be shown to somebody, identified by a hash, logged and audited, and it can be carried to another environment and still be the same. A call that did its work step by step could only be watched while it runs, and then it is too late to object.
 
-Keep the core small and stable: contracts, the plan model, the runtime lifecycle, and policy surfaces. Targets, adapters and extensions carry dialect logic. The framework fundamentally knows nothing about any database, query language, or schema format, which means the language in which a contract is written. What can be built in an extension or in user space isn't built into the core. Validation rules on models, for example, are left to them ([ADR 293](../architecture%20docs/adrs/ADR%20293%20-%20Validations%2C%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).
+That a plan for a query is only one statement makes the query predictable: there is nothing behind it that somebody would have to know about. The price is that whatever needs several statements needs several plans, and a query builder doesn't hide this ([ADR 002](../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 001](../architecture%20docs/adrs/ADR%20001%20-%20Migrations%20as%20Edges.md)).
 
-A contract lists the *capabilities* it requires, such as `db.returning`: features that not every database or connection provides. Signing a database checks that its version provides the contract's `db.` capabilities, and the client checks its connection against the contract's `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core ([ADR 005](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md), [ADR 112](../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md), [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+## Prisma ORM tells users what it does, and what is wrong
 
-### The framework provides affordances; targets implement specifics
+### Explicit over implicit: no hidden queries, no fallbacks, no guesses
 
-The framework's job is to encode behavior as *affordances*: interfaces, abstract base classes, shape constraints, and service interfaces that others implement. Targets fill in *specifics*: rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction. The framework never branches on target identity, never carries target-shape fields on framework types, and never implements behavior the target should implement.
+Code must be explicit and unambiguous, and never magical. The person who reads it, and the agent that changes it, should see what it does. So the query builder and raw SQL never send a second query on their own, never fall back to another strategy, and leave no choice to the adapter. If there are several strategies, the user chooses one with a hint or an annotation, or it follows from the capabilities in the contract.
 
-For example, the code that all databases share needs a cast. PostgreSQL writes `expr::type`, and SQLite `CAST(expr AS type)`. The framework defines an interface through which the target answers, and each target implements it. If the framework checked `if (target === 'postgres')` instead, each new target would need a change in the framework.
+The [ORM client](glossary.md#orm-client) is a layer above this. One of its calls can run several statements, such as a write to several tables, or one query for each relation if the contract lacks the capabilities to load them together. It doesn't guess either: which statements it runs follows from the call and the contract, and middleware sees each of them ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). Everywhere else, the code shows several steps as a transaction or a pipeline.
 
-Two structures make this principle real. The nodes of a contract, of a schema and of a migration are built on three levels: a framework interface, an abstract base of the family, and concrete classes of the target. And a target or an extension contributes kinds of entities that the framework doesn't know ([Data Contract](../architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy), [ADR 185](../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md), [ADR 225](../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)).
+The same applies to migrations. If the field `name` is gone and `fullName` is new, Prisma ORM doesn't take this for a rename. It asks. The price is that users write down some things that another tool would assume.
 
-### Familiar with one target, fluent in another
+### Feedback before execution: a mistake is found as early as possible
 
-Because every target consumes the same framework affordances, a developer who builds on Prisma ORM and is fluent in one target reads any other target the same way. Learning the second target is learning its *specifics*, not a new architecture: the interface that verifies a schema has the same shape for SQL and MongoDB, the code that reads a stored contract back dispatches in the same way, and the mental model of a namespace carries over even though the underlying object differs (a PostgreSQL `schema`, a MySQL `database`, a MongoDB `db`). The framework's affordances produce a common form; the targets fill in their content. This is what makes ecosystem extensibility scale: a target from somebody else, such as one for CockroachDB that extends PostgreSQL's, or one for MongoDB Atlas that extends MongoDB's, inherits the form without inventing a new architecture.
+Each step on the way to production looks for the mistakes that can already be seen there. TypeScript marks a misspelled field while somebody types. `migration check` finds a damaged migration in the pull request, without a database. `db verify` stops a deploy if the database doesn't satisfy the contract. Each says what is wrong and how to correct it.
 
-### Modular, composable packages
+The later a mistake is found, the more it has already caused. And agents work in short rounds: they try something, read the answer, and try again.
 
-All packages are modular and composable with strict tree-shakability: only imported components end up in the bundle. Exports are curated and side-effect free, with named, per-module entry points. We ship ESM-compatible packages and TypeScript source to maximize modern bundler support and developer experience.
+When an application first uses an SQL database, the runtime compares its contract with the signature, and only warns if they differ. An application must not stop serving its users for this ([ADR 333](../architecture%20docs/adrs/ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)).
 
-### Compose, don't configure
+### Safe to delegate to: Prisma ORM shows what it will do, checks its work, and asks before it destroys anything
 
-Behavior comes from adapters, extensions, and middleware, not from global flags or magic modes. The ORM is optional and builds the same relational tree as the query builder does ([ADR 015](../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md); [ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md) says how it runs a call). Extensions contribute codecs, functions, and operations without changing core implementation ([ADR 112](../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md)), and middleware observes and intercepts what the runtime does ([ADR 271](../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)).
+A change to the schema can cost all the data in a table. So people can leave such work to a tool, or to an agent that uses the tool, only if they see beforehand what will happen, and if nothing is lost without their consent.
 
-## What users can rely on
+Prisma ORM therefore shows the operations before they run, and checks afterwards that they have had their effect. Before it writes a migration that would lose data, or loses data itself with `db update`, it asks about each loss. The user can also answer in advance, in the command. If nobody can answer, the command stops.
 
-### Domain-first surfaces
+How strict the guardrails are depends on the database. Development databases are meant to be changed automatically, and staging and production only with strict guardrails and the approval of a person. The approval is the review of a migration. The guardrails are policies, which a team records in the database itself: that only migrations may change its schema, and whether a change may lose data, or widen who can read or write rows: never, only with consent, or freely ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
 
-User-facing APIs speak in application-domain terms, which are models, fields, relations and identity, and not in storage terms. Database-specific details, such as table names, column types, index configurations and the names of foreign key constraints, are available but secondary: they appear in explicit overlay stages or target-specific extensions, rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets ([ADR 172](../architecture%20docs/adrs/ADR%20172%20-%20Contract%20domain-storage%20separation.md), [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
+### Advice the user can follow: a warning advises only what its reader can do
 
-### Explicit over implicit
+If a warning advises something that the user can't do, nothing makes it go away. It teaches them to ignore warnings, also those that matter. So Prisma ORM gives no such advice.
 
-Code must be explicit and unambiguous, never magical. There are no hidden multi round-trips, fallbacks, or adapter heuristics in a lane, such as the query builder or raw SQL: each plan is one statement. Strategies are chosen explicitly via hints, annotations, and capability checks. And Prisma doesn't guess: two tables that look alike are never taken for a rename ([ADR 264](../architecture%20docs/adrs/ADR%20264%20-%20A%20model%20names%20its%20storage%20verbatim%2C%20and%20a%20rename%20is%20an%20operation.md)).
+This limits advice, and not information. Prisma ORM still reports every error. If the user can deal with a fault in another way, the warning names that way. Prisma ORM also says what it has left out or couldn't check, because the user would otherwise take the result for complete. And a warning that only states a fact, and advises nothing, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
 
-The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for loading related rows in the same query ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions ([ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md)).
+## Users work with models, across databases and JavaScript platforms
 
-So the two differ. A lane never adds a round trip. The ORM client can, and it doesn't guess either: which strategy it takes follows from the contract alone, so the same call on the same contract always runs the same kind of statements, and middleware sees each of them.
+### Domain-first surfaces: users write about models, fields and relations, and not about tables
 
-### Familiar with one database, fluent in another
+What an application is about is its *domain*. For a shop, that is customers and orders, and so its contract has the models `Customer` and `Order`. Users define these models and query them, and don't have to think about tables for it.
 
-We aim to give users a symmetrical interface across all our database targets. PostgreSQL is the reference implementation. Other targets follow its patterns and aim to support its full feature set, except where the database itself prevents it, or where another way is more idiomatic there. The aim is a symmetrical interface, not an identical one.
+Details of the database can be set, too: the names of tables, the types of columns, indexes, or the names of foreign keys. But they come second. They have a place of their own, or belong to the package for one database, and don't mix with what the user wants to say about the domain. So a contract can be read as a description of the domain, and moves more easily from one database to another ([ADR 172](../architecture%20docs/adrs/ADR%20172%20-%20Contract%20domain-storage%20separation.md), [ADR 178](../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
 
-### Escape hatches
+### Familiar with one database, fluent in another: the interface is as similar as the databases allow
 
-High-level abstractions must have escape hatches. For example, somebody whose query the builder can't express writes the whole statement in SQL, and it still runs through the same runtime and middleware ([ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)).
+Whoever has learned Prisma ORM on PostgreSQL should find their way on MongoDB, too. So we aim for a symmetrical interface on all databases. PostgreSQL is the reference: the other targets follow its patterns, and aim to support all its features.
 
-### Feedback before execution
+They differ in two cases only: where the database itself makes a feature impossible, and where another way is more natural there. So the interface is meant to be symmetrical, and not identical.
 
-A fault should be found at the earliest step that can detect it. Fast, targeted feedback comes at authoring, planning, and execution time. Offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. For example, `migration check` finds out without a database whether the migration files agree with each other ([ADR 364](../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)). The runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch ([ADR 021](../architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 333](../architecture%20docs/adrs/ADR%20333%20-%20The%20runtime%27s%20contract%20signature%20check%20only%20warns.md)).
+### Escape hatches: what an abstraction can't express, users can still write themselves
 
-### Safe to delegate to
+No abstraction covers every case. A query that the query builder can't express is written in SQL. It becomes a plan like any other, and the same runtime and middleware handle it ([ADR 247](../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)). Without such a way out, users would have to leave Prisma ORM for a single query. So every abstraction on a high level needs one.
 
-Prisma ORM shows what it will do before it does it, checks its own work afterwards, and asks before it destroys anything. This is what lets people and agents hand work to it.
+### Prisma ORM must run wherever its users' JavaScript runs
 
-Consent can be given beforehand, when a migration is planned, or for a database ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). Prisma never plans a loss to which nobody has agreed.
+Users shouldn't have to choose their platform by their ORM. So Prisma ORM must run on a server as well as in a serverless function or at the edge, and work with the frameworks and build tools that users already have, today and as they change.
 
-### Advice the user can follow
+This looks forward, and not back. We support current versions, and an older one only if somebody really needs it. CommonJS isn't supported ([Supported platforms](subjects/supported-platforms.md)).
 
-If a warning advises something, the user who sees it must be able to do it. Prisma gives no warning whose advice the user it reaches can't follow. Nothing that the user does would make such a warning go away, and it teaches them to ignore the warnings that matter.
+## Databases and features are added as packages around a small core
 
-This limits advice, and not information. An error is still reported. So is a fault the user can deal with in another way: the warning then names that way. Prisma also still says what it left out or could not check, because the user would otherwise take the result for complete. A warning that only states a fact and advises nothing, such as a difference in an object that Prisma only observes and doesn't manage, is still given ([ADR 224](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
+### Thin core, fat targets: the core stays small, and what is specific to a database is in its target
 
-### It runs wherever JavaScript runs
+The core defines what a contract and a plan are, the steps in which a query runs, and where policies are applied. The framework, which is the core with the tools that all databases share, fundamentally knows nothing about any database, query language, or schema format. Whatever belongs to one database is in its target, with the adapter, or in an extension for it. What can be built as an extension, or by users in their own code, isn't built into the core.
 
-Prisma ORM must run wherever its user's JavaScript runs, and work with the frameworks and build tools they already use, today and as they change.
+A small core is a stable one. All other parts rest on it, so each change there can break any of them. In Prisma 7, where everything was connected, new features were risky for this reason.
 
-Which runtimes and versions are supported today is in [Supported platforms](subjects/supported-platforms.md).
+Databases still differ in what they can do. This is explicit: the contract lists the *[capabilities](glossary.md#capability)* that an application requires, and Prisma ORM checks that the database and the connection provide them. So a target can be added or exchanged without touching the core.
+
+The price is that some features which users ask for don't come with the core, such as rules for validating models. They need an extension, or code in the application ([ADR 005](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md), [ADR 293](../architecture%20docs/adrs/ADR%20293%20-%20Validations%2C%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).
+
+### The framework provides affordances; targets implement specifics: the shared code asks, and each target answers
+
+The framework offers the author of a target *affordances*: interfaces and base classes that show what has to be filled in. The *specifics* are what only this target knows, such as how it writes a statement, which types it has, or a kind of object that no other database has.
+
+For example, shared code needs a value converted to another type. PostgreSQL writes this as `expr::type`, and SQLite as `CAST(expr AS type)`. So the shared code doesn't write the conversion itself. It calls an interface, and each target supplies its answer.
+
+The framework never asks which target it is working with, has no fields that only one target needs, and never does what is the target's task. An `if (target === 'postgres')` in shared code would mean that each new target needs changes there, and somebody outside Prisma couldn't make them. With interfaces, an author who fills them in arrives at the intended design without having to know it first. The price is that a new difference between databases first needs an interface, where the `if` would have been quicker ([ADR 185](../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md), [ADR 225](../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)).
+
+### Familiar with one target, fluent in another: whoever builds targets finds them all in the same form
+
+All targets fill in the same interfaces. So a developer who knows the code of one can read the next in the same way, and has to learn only its specifics, and not a new architecture. A schema is verified through the same interface on SQL and on MongoDB, and a stored contract is read back in the same way. And the idea of a namespace, a group of tables or collections with names of its own, is the same everywhere, although it is a schema on PostgreSQL and a database on MySQL.
+
+This is what lets an ecosystem grow. Somebody can build a target for CockroachDB that extends PostgreSQL's, or one for MongoDB Atlas that extends MongoDB's. It takes over the form, and its author doesn't have to invent an architecture ([Databases](subjects/databases.md)).
+
+### Compose, don't configure: users add behavior by adding a part, and not by setting a switch
+
+Behavior that an application needs beyond the core comes from adapters, extensions and middleware. There are no global flags, and no magic modes that change what the rest of the code does. So the code shows which parts are in use, and a new one needs no change in the core. An extension can add types, functions and operations, and middleware can log queries or cache their results.
+
+The ORM client is such a part, too. It is optional, and builds the same kind of query tree as the SQL query builder. So an application can use either, or both ([ADR 015](../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md)). What we gave up for this is some convenience: users assemble a few things themselves. To log every query, for example, they add a middleware.
+
+### Modular, composable packages: only what an application imports ends up in it
+
+Importing a package has no side effects, and each package has several entry points with named exports. So a bundler can leave out everything that isn't imported.
+
+We ship ES modules, and the TypeScript source with them, because modern build tools work best with these ([Packages and layering](subjects/packages-and-layering.md)).
 
 ### No advantage for Prisma's own products
 
-Prisma's hosted products are built on the same foundation as every other extension, with the same access and no more. For example, a preflight service of the Prisma platform uses the same capability as any other ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
+Prisma's hosted products are built on the same foundation as every other extension, with the same access and no more. So everybody can build what we can build, and nobody depends on a door that only we can open. The price is that if one of our products needs something new from Prisma ORM, we have to make it available to all. If a Prisma product tries out migrations before a deploy, for example, it uses an interface that is open to every other such service ([ADR 365](../architecture%20docs/adrs/ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)).
 
 <!-- recall:begin -->
 

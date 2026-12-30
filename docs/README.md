@@ -25,7 +25,7 @@ The first line of each page says whether it is binding. All work on Prisma ORM h
 
 **Principles**
 
-- [Principles](design/principles.md): The principles on which Prisma ORM is built, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject.
+- [Principles](design/principles.md): The ideas on which Prisma ORM is built, each with its reason and, for some, its price: it works from a contract and from plans, tells users what it does and what is wrong, lets them work with models across databases, and is extended by packages. For example: every part works from one contract, and a warning advises only what its reader can do. How the parts work together is on Overview.
 
 **Glossary**
 
@@ -33,7 +33,7 @@ The first line of each page says whether it is binding. All work on Prisma ORM h
 
 **Subject Page**
 
-- [Overview](design/overview.md): What the architecture of Prisma ORM is for, its main concepts, and how its parts work together: it is made for software agents and the people who work with them, every part works from the data contract, and two planes share it. A rule for only one part belongs to the subject of that part, and what applies to every design belongs to Principles.
+- [Overview](design/overview.md): What Prisma ORM consists of and how its parts work together, from a model to the result of a query: the contract, migrations, plans, the runtime, the core and what is built around it, the two planes, and what every part has to serve. For example: every query becomes a plan before it runs. The ideas behind all this, with their reasons, are on Principles.
   - [Command line](design/subjects/command-line.md): What all commands have in common: input, output, questions to the user, exit codes. Also `init`. For example: no command approves a build script for the user. A rule on the commands for one subject belongs to that subject.
   - [Data contract](design/subjects/data-contract.md): What a contract says, and how it is written, emitted, stored in files and compared: models, relations, value objects, namespaces, the TypeScript builders, hashes, the capabilities that a contract requires. For example: a contract lists each capability that it requires, and there is no default. Single types of values belong to "Types and values", and how a database gets to match a contract belongs to "Migrations".
   - [Databases](design/subjects/databases.md): What Prisma needs from the code for one database: target, adapter, driver, how they are described and put together, and what the code for all databases may ask of them. For example: the adapter writes the SQL, and query code doesn't. How a database differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".

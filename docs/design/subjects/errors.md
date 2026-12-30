@@ -34,7 +34,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 - **An error is recognized by its form, and not by its class,** because it has to survive a network, two copies of a library, and the boundary between planes.
 - **What to do next is data, not prose.** Agents would otherwise have to take a sentence apart to find a command in it.
 - **What an error carries is safe to pass on.** Its data must be redaction-safe, and secrets are excluded ([ADR 239](../../architecture%20docs/adrs/ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)). When a value from the database can't be decoded, the message of the error and its preview of the value are redacted ([ADR 030](../../architecture%20docs/adrs/ADR%20030%20-%20Result%20decoding%20%26%20codecs%20registry.md)).
-- **Advice follows the principle [Advice the user can follow](../principles.md#advice-the-user-can-follow).**
+- **Advice follows the principle [Advice the user can follow](../principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do).**
 
 ### Warnings while a contract is built
 
