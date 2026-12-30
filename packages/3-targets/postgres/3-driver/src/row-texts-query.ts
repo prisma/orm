@@ -112,7 +112,8 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
   }
 
   return class extends QueryOfPg implements RowTextsQuery, NoDataReceiver {
-    #columns: readonly string[] = [];
+    /** `undefined` when the statement returns no rows. A statement can also return rows without any column. */
+    #columns: readonly string[] | undefined;
     #rows: RowTexts[] = [];
     #progress: Progress = 'made';
     #outOfOrder = false;
@@ -137,7 +138,7 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
     }
 
     override handleDataRow({ fields }: DataRow): void {
-      if (this.#progress !== 'has-columns' || fields.length !== this.#columns.length) {
+      if (this.#progress !== 'has-columns' || fields.length !== this.#columns?.length) {
         this.#outOfOrder = true;
       }
       this.#rows.push(fields);
@@ -174,8 +175,8 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
       this.#rows = [];
       if (this.#progress !== 'ended' || this.#outOfOrder) return undefined;
       // PostgreSQL counts the rows of every statement that returns some, except `SHOW`, `EXPLAIN` and `CALL`.
-      if (columns.length > 0 && rowCount !== null && rowCount !== rows.length) return undefined;
-      return { columns, rows, command };
+      if (columns !== undefined && rowCount !== null && rowCount !== rows.length) return undefined;
+      return { columns: columns ?? [], rows, command };
     }
 
     #advance(from: Progress, to: Progress): void {

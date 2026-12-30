@@ -277,6 +277,16 @@ describe('the rows that queryAll() returns', { timeout: timeouts.databaseOperati
       },
     );
 
+    it('are refused also when they have no columns', async () => {
+      dropAfterTheFirst();
+
+      await expect(
+        withClient((driver) =>
+          read(driver, { sql: 'select from generate_series(1, $1::int4)', params: [2] }),
+        ),
+      ).rejects.toMatchObject({ code: 'DRIVER.ANSWER_NOT_RECEIVED' });
+    });
+
     it('are read on another connection of the pool afterwards', async () => {
       const pool = new pg.Pool({ connectionString: database.connectionString, max: 1 });
       const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
