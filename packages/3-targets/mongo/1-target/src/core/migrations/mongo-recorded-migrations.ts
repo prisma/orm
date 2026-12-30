@@ -13,7 +13,14 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, adviceOfSteps, FLAGS, goAroundSteps, under } from '../mongo-target-errors';
+import {
+  type Advice,
+  adviceOfSteps,
+  FLAGS,
+  goAroundSteps,
+  IF_UNCHECKED_MAY_REPEAT,
+  under,
+} from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -193,12 +200,7 @@ export function stopAfterUnsignedStart(
         ? undefined
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
     advice: adviceOfSteps([
-      ...(runsAgain
-        ? under(
-            'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm',
-            remedy,
-          )
-        : remedy),
+      ...(runsAgain ? under(IF_UNCHECKED_MAY_REPEAT, remedy) : remedy),
       ...(space === APP_SPACE_ID ? goAroundSteps() : []),
     ]),
   };

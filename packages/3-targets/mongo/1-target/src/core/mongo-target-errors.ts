@@ -76,6 +76,10 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
+/** The condition of a step that runs the command again, when an operation without a check ran before the stop: the next run repeats it. */
+export const IF_UNCHECKED_MAY_REPEAT =
+  'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm';
+
 /** The words of a step after a condition. */
 function continued(label: string): string {
   return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)

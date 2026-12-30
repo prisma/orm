@@ -109,6 +109,7 @@ import {
   edit,
   emitContract,
   FLAGS,
+  IF_UNCHECKED_MAY_REPEAT,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   type OperationSource,
@@ -1265,7 +1266,7 @@ function rerunCondition({ operations, skips }: Ran): string | undefined {
     return 'Only if the operations that this migration has already run can run again without harm';
   }
   return operations.some((operation) => operation.postcheck.length === 0)
-    ? 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm'
+    ? IF_UNCHECKED_MAY_REPEAT
     : undefined;
 }
 
