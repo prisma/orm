@@ -317,7 +317,7 @@ await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSAC
 
 If your pool, client or URL also sets `query_timeout`, an option of `pg`, know this before you turn `cursor` on:
 
-- **A write that fails with `Query read timeout` may still be stored,** with `cursor` or without it, because the timeout does not stop the statement on the server. Check before you run it again. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
+- **A write that fails with `Query read timeout` (`DRIVER.QUERY_TIMEOUT`) may still be stored,** with `cursor` or without it, because the timeout does not stop the statement on the server. Wait until the server has finished it, and check, before you run it again. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
 - **With `cursor`, the time also runs while your code works on the rows.** A read that takes longer in all fails with that error. The error arrives only once the server has finished the statement.
 - **A client made from a single `pg.Client`, or a serverless connection, closes** when the time runs out while an outermost transaction starts or ends, the one the driver opens around a cursor included. Later calls fail with `DRIVER.NOT_CONNECTED`, and you have to create a new client or connect again. A pool replaces the connection.
 

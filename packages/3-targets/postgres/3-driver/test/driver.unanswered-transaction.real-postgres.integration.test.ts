@@ -1,17 +1,18 @@
 import { type AddressInfo, connect, createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { SqlConnectionError } from '@internal/sql-errors';
 import type { SqlConnection, SqlDriver, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { timeouts } from '@repo/test-utils';
 import { inCi } from '@repo/test-utils/ci';
 import pg from 'pg';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding, type PostgresBinding } from '../src/postgres-driver';
+import { timedOut } from './sql-queryable-test-utils';
 
 const serverUrl =
   process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 const QUERY_TIMEOUT_MILLIS = 300;
 const HELD_BACK_MILLIS = 450;
-const TIMED_OUT = 'Query read timeout';
 /** Runs for more than twice `query_timeout`, so pg drops the next statement without sending it. */
 const SLOW = `SELECT pg_sleep(${(3 * QUERY_TIMEOUT_MILLIS) / 1000})`;
 
@@ -134,11 +135,12 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
   const refusal = (lastStep: string) => ({
     code: 'DRIVER.NOT_CONNECTED',
-    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open, and what it wrote may have been stored.',
+    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
     nextActions: [
       {
         kind: 'user-choice',
-        label: 'Check whether the work of that transaction was stored before you run it again.',
+        label:
+          'If the last transaction on the connection wrote something, wait until the server has finished it, and check what was stored, before you run its work again.',
       },
       { kind: 'user-choice', label: lastStep },
     ],
@@ -159,11 +161,11 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       text: 'BEGIN',
       run: (driver) =>
         releasing(driver, async (connection) => {
-          await expect(readWithCursor(connection)).rejects.toThrow(TIMED_OUT);
+          await expect(readWithCursor(connection)).rejects.toMatchObject(timedOut);
           await expect(write(connection, 'refused')).rejects.toMatchObject({
             code: 'DRIVER.NOT_CONNECTED',
           });
-          throw new Error(TIMED_OUT);
+          throw Object.assign(new Error(timedOut.message), timedOut);
         }),
     },
     'the BEGIN of a transaction': {
@@ -185,7 +187,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       run: (driver) =>
         releasing(driver, async (connection) => {
           const tx = await connection.beginTransaction();
-          await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
+          await expect(tx.execute({ sql: SLOW })).rejects.toMatchObject(timedOut);
           return tx.rollback();
         }),
     },
@@ -223,7 +225,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       'the next caller of the pool gets a connection without a transaction, %s',
       async (_, pause) => {
         const driver = await openPool(text);
-        await expect(run(driver)).rejects.toThrow(TIMED_OUT);
+        await expect(run(driver)).rejects.toMatchObject(timedOut);
         await sleep(pause);
 
         await expect(write(driver, 'later')).resolves.toMatchObject({ affectedRows: 1 });
@@ -256,7 +258,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
         }
       };
 
-      await expect(slow()).rejects.toThrow(TIMED_OUT);
+      await expect(slow()).rejects.toMatchObject(timedOut);
       await expect(write(driver, 'later')).resolves.toMatchObject({ affectedRows: 1 });
 
       expect(await stored()).toEqual(['later']);
@@ -272,11 +274,11 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       const connection = await driver.acquireConnection();
       const release = atEnd(() => connection.release());
       const tx = await connection.beginTransaction();
-      await expect(tx.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
-      await expect(tx[end]()).rejects.toThrow(TIMED_OUT);
+      await expect(tx.execute({ sql: SLOW })).rejects.toMatchObject(timedOut);
+      await expect(tx[end]()).rejects.toMatchObject(timedOut);
 
       const refused = refusal(
-        'Release this connection and take another one. When the client has only one connection, create a new client.',
+        'Release this connection if you took it yourself, and start again on another one. When the client has only one connection, create a new client.',
       );
       await expect(write(connection, 'refused')).rejects.toMatchObject(refused);
       await expect(tx.rollback()).rejects.toMatchObject(refused);
@@ -298,8 +300,8 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       const tx = await connection.beginTransaction();
       const savepoint = await tx.savepoint('sp_1');
       await write(savepoint, 'to be undone');
-      await expect(savepoint.execute({ sql: SLOW })).rejects.toThrow(TIMED_OUT);
-      await expect(savepoint.rollback()).rejects.toThrow(TIMED_OUT);
+      await expect(savepoint.execute({ sql: SLOW })).rejects.toMatchObject(timedOut);
+      await expect(savepoint.rollback()).rejects.toMatchObject(timedOut);
 
       await expect(tx.commit()).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED' });
       await release();
@@ -328,8 +330,8 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       const tx = await connection.beginTransaction();
       await expect(
         tx.execute({ sql: `SELECT pg_sleep(${(5 * QUERY_TIMEOUT_MILLIS) / 1000})` }),
-      ).rejects.toThrow(TIMED_OUT);
-      const rolledBack = expect(tx.rollback()).rejects.toThrow(TIMED_OUT);
+      ).rejects.toMatchObject(timedOut);
+      const rolledBack = expect(tx.rollback()).rejects.toMatchObject(timedOut);
       const waiting = expect(write(driver, 'another caller')).rejects.toMatchObject({
         code: 'DRIVER.NOT_CONNECTED',
       });
@@ -341,6 +343,33 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
       await noOpenTransaction();
       await client.query(`INSERT INTO ${table} (value) VALUES ('by the application')`);
       expect(await stored()).toEqual(['by the application']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it.each(['pool', 'client'] as const)(
+    'for a BEGIN whose connection was destroyed meanwhile, the caller gets a connection error, on a %s',
+    async (kind) => {
+      const driver =
+        kind === 'pool'
+          ? await openPool('BEGIN')
+          : createBoundDriverFromBinding(
+              {
+                kind: 'pgClient',
+                client: new pg.Client(await config('BEGIN')),
+                ownedByDriver: true,
+              },
+              { batchSize: 1 },
+            );
+      if (kind === 'client') cleanups.push(() => driver.close());
+      const connection = await driver.acquireConnection();
+      const starting = connection.beginTransaction().catch((error: unknown) => error);
+      await sleep(QUERY_TIMEOUT_MILLIS / 5);
+
+      await connection.destroy();
+
+      expect(await starting).toBeInstanceOf(SqlConnectionError);
+      await noOpenTransaction();
     },
     timeouts.databaseOperation,
   );
@@ -358,10 +387,10 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
         if (!ownedByDriver) await client.end();
       });
 
-      await expect(readWithCursor(driver)).rejects.toThrow(TIMED_OUT);
+      await expect(readWithCursor(driver)).rejects.toMatchObject(timedOut);
 
       expect(driver.state).toBe('closed');
-      const refused = refusal('Create a new client.');
+      const refused = refusal('Create a new client, with a new pg.Client if you pass one.');
       await expect(write(driver, 'later')).rejects.toMatchObject(refused);
       expect(() =>
         createBoundDriverFromBinding(

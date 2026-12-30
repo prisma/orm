@@ -30,9 +30,11 @@ import type {
 import Cursor from 'pg-cursor';
 import { callbackToPromise } from './callback-to-promise';
 import {
-  CHECK_WHAT_WAS_STORED,
+  CHECK_WHAT_THE_STATEMENT_STORED,
+  CHECK_WHAT_THE_TRANSACTION_STORED,
   CREATE_A_NEW_CLIENT,
   type DriverRuntimeError,
+  describeQueryTimeout,
   driverError,
   notConnectedError,
   TAKE_ANOTHER_CONNECTION,
@@ -217,9 +219,14 @@ function clearFailureUnlessEmptyStatement(client: ClientBase, result: PgQueryRes
   if (!answeredEvenWhenAborted) firstFailureSinceLastSuccess.delete(client);
 }
 
+/** Normalizes an error for a caller. The liveness check doesn't use it, because its time limit isn't the caller's `query_timeout`. */
+function normalizeErrorForCaller(client: ClientBase, error: unknown): Error {
+  return describeQueryTimeout(normalizePgClientError(client, error));
+}
+
 function normalizeStatementError(client: ClientBase, error: unknown): Error {
   if (isTransactionClosedError(error)) return error;
-  const normalized = normalizePgClientError(client, error);
+  const normalized = normalizeErrorForCaller(client, error);
   if (
     (SqlQueryError.is(normalized) || SqlConnectionError.is(normalized)) &&
     normalized.sqlState !== undefined &&
@@ -260,8 +267,8 @@ function clientRefusedError(
   return mayHoldTransaction.has(client)
     ? notConnectedError(
         message,
-        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open, and what it wrote may have been stored.',
-        [CHECK_WHAT_WAS_STORED, next],
+        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open. If it was a COMMIT that got no answer, its work may be stored.',
+        [CHECK_WHAT_THE_TRANSACTION_STORED, next],
       )
     : notConnectedError(message, 'The connection was lost, closed or given up by a driver.', [
         next,
@@ -863,7 +870,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
         await sendTransactionStatement(this.client, sql);
       } catch (error) {
         if (isPostgresError(error)) this.#txState.unfinishedOnServer = false;
-        throw normalizePgClientError(this.client, error);
+        throw normalizeErrorForCaller(this.client, error);
       }
       firstFailureSinceLastSuccess.delete(this.client);
     } finally {
@@ -1141,7 +1148,7 @@ class PostgresPoolDriverImpl
     try {
       await ensureSessionSettings(this.#sessionSettings, client);
     } catch (error) {
-      const normalized = normalizePgClientError(client, error);
+      const normalized = normalizeErrorForCaller(client, error);
       client.release(true);
       throw normalized;
     }
@@ -1533,7 +1540,7 @@ function closeCursor(client: ClientBase, cursor: Cursor<unknown>): Promise<void>
 
 function rethrowClientError(client: PoolClient | Client): (error: unknown) => never {
   return (error) => {
-    throw normalizePgClientError(client, error);
+    throw normalizeErrorForCaller(client, error);
   };
 }
 
@@ -1595,13 +1602,13 @@ function prepareFailedError(retryError: unknown, handle: string): DriverRuntimeE
       { handle },
     ),
     {
-      why: 'The server no longer had the prepared statement, or refused its plan after a schema change. The driver prepared the statement again and sent it once more, and that failed, too.',
+      why: 'The server refused the prepared statement with a code that usually means that it is out of date (SQLSTATE 26000 or 0A000). The driver prepared it again, and the second attempt failed, too.',
       nextActions: [
         {
           kind: 'user-choice' as const,
-          label:
-            'Read the cause, which is the error of the second attempt. When it is a timeout or a lost connection, check whether the statement was stored before you run it again.',
+          label: 'Read the cause, which is the error of the second attempt.',
         },
+        CHECK_WHAT_THE_STATEMENT_STORED,
       ],
       cause,
     },

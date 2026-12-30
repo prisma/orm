@@ -5,11 +5,11 @@ import { inCi } from '@repo/test-utils/ci';
 import pg from 'pg';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
+import { timedOut } from './sql-queryable-test-utils';
 
 const serverUrl =
   process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 const QUERY_TIMEOUT_MILLIS = 250;
-const TIMED_OUT = 'Query read timeout';
 
 async function connectAdmin(): Promise<pg.Client | undefined> {
   const client = new pg.Client({
@@ -170,7 +170,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           const driver = open(kind, cursor, { query_timeout: QUERY_TIMEOUT_MILLIS });
           await holdTable();
 
-          await expect(insert(driver, prepared)).rejects.toThrow(TIMED_OUT);
+          await expect(insert(driver, prepared)).rejects.toMatchObject(timedOut);
 
           expect(await storedInTheEnd()).toEqual(['written']);
         },
@@ -186,7 +186,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           const tx = await connection.beginTransaction();
           await holdTable();
 
-          await expect(insert(tx, prepared)).rejects.toThrow(TIMED_OUT);
+          await expect(insert(tx, prepared)).rejects.toMatchObject(timedOut);
           await tx.rollback();
           await release();
 
@@ -211,7 +211,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           }
         })();
 
-        await expect(reading).rejects.toThrow(TIMED_OUT);
+        await expect(reading).rejects.toMatchObject(timedOut);
         expect(read).toEqual(['1']);
       },
       timeouts.databaseOperation,
@@ -238,7 +238,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
           }
         })();
 
-        await expect(reading).rejects.toThrow(TIMED_OUT);
+        await expect(reading).rejects.toMatchObject(timedOut);
         expect(read).toEqual(['1', '2']);
       },
       timeouts.databaseOperation,
@@ -276,7 +276,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
         });
         const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
 
-        await expect(insert(driver)).rejects.toThrow(TIMED_OUT);
+        await expect(insert(driver)).rejects.toMatchObject(timedOut);
 
         expect(await storedInTheEnd()).toEqual(['written']);
       },

@@ -15,7 +15,12 @@ import type {
 import { ifDefined } from '@internal/utils/defined';
 import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
-import { CREATE_A_NEW_CLIENT, driverError, notConnectedError } from '../driver-error';
+import {
+  CHECK_WHAT_THE_TRANSACTION_STORED,
+  CREATE_A_NEW_CLIENT,
+  driverError,
+  notConnectedError,
+} from '../driver-error';
 import {
   createBoundDriverFromBinding,
   type PostgresBinding,
@@ -84,14 +89,8 @@ class PostgresUnboundDriverImpl
     return this.#disconnectedState === 'connectionLost'
       ? notConnectedError(
           message,
-          'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open. What that transaction wrote may have been stored.',
-          [
-            {
-              kind: 'user-choice',
-              label: 'Check whether the last transaction was stored before you run it again.',
-            },
-            CREATE_A_NEW_CLIENT,
-          ],
+          'The driver had only one connection, and it was lost, destroyed or given up. If its last transaction got no answer to its COMMIT, that transaction may have been stored.',
+          [CHECK_WHAT_THE_TRANSACTION_STORED, CREATE_A_NEW_CLIENT],
         )
       : driverError('DRIVER.NOT_CONNECTED', message);
   }

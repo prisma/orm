@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
 import { createBoundDriverFromBinding } from '../src/postgres-driver';
 import { memPgPool } from './pg-mem-pool';
-import { queryRows } from './sql-queryable-test-utils';
+import { queryRows, timedOut } from './sql-queryable-test-utils';
 
 describe('@internal/driver-postgres', () => {
   const cleanups: Array<() => Promise<void>> = [];
@@ -63,6 +63,7 @@ describe('@internal/driver-postgres', () => {
   });
 
   it('passes on a cursor failure that is not a postgres error, without sending the statement again', async () => {
+    const failure = new Error('Query read timeout');
     const mockClient = {
       _connection: {},
       _ending: false,
@@ -72,8 +73,7 @@ describe('@internal/driver-postgres', () => {
       query: vi.fn((statement: unknown) =>
         typeof statement === 'object' && statement !== null && 'submit' in statement
           ? {
-              read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) =>
-                cb(new Error('Query read timeout'), []),
+              read: (_size: number, cb: (err: unknown, rows: unknown[]) => void) => cb(failure, []),
               close: (cb: (err?: unknown) => void) => cb(),
             }
           : Promise.resolve({ command: 'SELECT', rows: [{ id: 1 }] }),
@@ -93,7 +93,9 @@ describe('@internal/driver-postgres', () => {
       }
     };
 
-    await expect(consume()).rejects.toThrow('Query read timeout');
+    const refused: unknown = await consume().catch((error: unknown) => error);
+    expect(refused).toBe(failure);
+    expect(refused).toMatchObject(timedOut);
     expect(mockClient.query.mock.calls.map(([statement]) => statement)).toEqual([
       'BEGIN',
       expect.any(Cursor),
