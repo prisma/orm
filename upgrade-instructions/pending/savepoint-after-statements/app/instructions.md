@@ -77,7 +77,7 @@ const audit: SqlMiddleware = {
 };
 ```
 
-Leave the check that skips the middleware's own statements, here `isAuditStatement(plan)`, in the hook that has the SQL. `activityEnded` also runs for transactions and ORM calls, which have no state here, and for a statement that failed. After a failed statement, PostgreSQL refuses everything else in the transaction, so the nested transaction fails too, and the runtime logs its error. On PostgreSQL, you can return when `result.outcome` is `'failed'` to avoid that. Don't do so on SQLite, MySQL and MariaDB: the transaction goes on there, and the audit row of the failed statement would be lost.
+Leave the check that skips the middleware's own statements, here `isAuditStatement(plan)`, in the hook that has the SQL. `activityEnded` also runs for transactions and ORM calls, which have no state here, and for a statement that failed. After a failed statement, PostgreSQL refuses everything else in the transaction, so the nested transaction fails too, and the runtime logs its error. On PostgreSQL, you can return when `result.outcome` is `'failed'` to avoid that. Don't do so on SQLite, MySQL and MariaDB: the transaction usually goes on there, and the audit row of the failed statement would be lost.
 
 A hook that sends a single statement on the transaction needs no change.
 

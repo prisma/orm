@@ -113,7 +113,8 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 }
 
 function cancelNotConfirmed(displayName: string) {
-  const runAgain = `If this happened in a transaction, run all of it again. Its commit was not sent, and ${displayName} rolls it back when the connection is closed. A statement that commits immediately, such as CREATE TABLE, has stored what the transaction wrote before it, so check that first.`;
+  const runAgain =
+    'If this happened in a transaction, run all of it again, because its commit was not sent. If it ran a statement that commits immediately, such as CREATE TABLE, first check what was stored.';
   const release =
     'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. If you used db.transaction(), you have nothing to release.';
   return new CliStructuredError(
