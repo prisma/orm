@@ -274,7 +274,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       });
       expect(unsigned.json?.nextActions[0]).toEqual(upgradeStep);
       expect(unsigned.terminal).toMatch(
-        /→ If a db migrate ever stopped part way[\s\S]*→ If the database was set up another way[^\n]*with the same --db and --config as this command/,
+        /→ If a db migrate ever stopped part way[\s\S]*→ If no db migrate ever stopped part way on this database: if it was set up another way[^\n]*with the same --db and --config as this command/,
       );
       expect(unsigned.terminal).not.toMatch(/prisma\S* db sign/);
       for (const { command, commands } of [

@@ -316,6 +316,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       written: ['c1'],
       why: /The database has a contract signature now\. db sign compares only the schema/,
       stopped: '002',
+      step: 'Change what the check names in the database',
     },
     {
       state: 'changed the database in its first migration',
@@ -323,10 +324,11 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       written: [],
       why: /^The database has no contract signature yet, and this run has changed it\. db sign compares only the schema/,
       stopped: '001',
+      step: 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change what the check names in the database',
     },
   ])(
     'carries steps without db sign when a check stops a run that began without a signature and $state',
-    async ({ migrations, written: expected, why, stopped }) => {
+    async ({ migrations, written: expected, why, stopped, step }) => {
       const { harness, written } = harnessWithSignature();
 
       const failure = (await runMigrations(harness, migrations)).assertNotOk();
@@ -338,7 +340,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       expect(failure.why).toMatch(why);
       expect(failure.nextActions?.[0]).toEqual({
         kind: 'user-choice',
-        label: `Change what the check names in the database, or correct migration "${stopped}" if no database has applied it. Then run the command again`,
+        label: `${step}, or correct migration "${stopped}" if no database has applied it. Then run the command again`,
       });
       expect(JSON.stringify(failure.nextActions)).not.toMatch(/db sign|"command"/);
     },
@@ -491,6 +493,31 @@ describe('the advice after a stop', () => {
     });
   });
 
+  it.each([
+    ['with a signature', 'c0', 'app'],
+    ['without a signature', null, 'app'],
+    ['without a signature, for an extension', null, 'audit'],
+  ])(
+    'gives no step after the one about an earlier stop without its condition, %s',
+    (_name, startedAt, space) => {
+      const [first, ...later] =
+        unrecordedStop(
+          migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'),
+          { ...newApplyProgress(), startedAt, migrations: [step('001', 0, 1), step('002', 1, 2)] },
+          space,
+          undefined,
+        )?.advice.nextActions ?? [];
+
+      expect(first?.kind).toBe('open-url');
+      expect(later.length).toBeGreaterThan(1);
+      for (const { label } of later) {
+        expect(label).toMatch(
+          /^If (no db migrate ever stopped part way|db migrate of Prisma 8\.0\.1 never stopped) on this database: [a-z]/,
+        );
+      }
+    },
+  );
+
   it('leaves the steps a failure already has when a run that began without a signature has changed the database', () => {
     const failure = Object.assign(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'), {
       nextActions: [{ kind: 'edit-file' as const, label: 'Change the index' }],
@@ -533,11 +560,43 @@ describe('the advice after a stop', () => {
       )?.advice;
 
       expect(advice?.nextActions.map(({ kind }) => kind)).toEqual(kinds);
-      expect(advice?.nextActions.at(-1)).toBe(own);
-      expect(advice?.fix).toMatch(/^If .* Change the index\.$/);
-      expect(advice?.fix).not.toContain('Otherwise');
+      const condition =
+        startedAt === null
+          ? 'If no db migrate ever stopped part way on this database: '
+          : 'If db migrate of Prisma 8.0.1 never stopped on this database: ';
+      const [first, ...later] = advice?.nextActions ?? [];
+      expect(first?.label).not.toContain(condition);
+      for (const { label } of later) expect(label.startsWith(condition)).toBe(true);
+      expect(later.at(-1)).toEqual({ ...own, label: `${condition}change the index` });
+      expect(advice?.fix).toContain(`${condition}change the index.`);
     },
   );
+
+  it('names a collection whose validator only warned at first and refuses writes after a later change of the action', () => {
+    const validator = { $jsonSchema: { bsonType: 'object' } };
+    const text = recordedMigrationsText(
+      {
+        ...newApplyProgress(),
+        operations: [
+          collMod('users', { validator, validationAction: 'warn' }),
+          collMod('users', { validationAction: 'error' }),
+          collMod('orders', { validator, validationAction: 'warn' }),
+          collMod('orders', { validator }),
+          collMod('items', { validator }),
+          collMod('items', { validationAction: 'warn' }),
+        ],
+        finished: 6,
+        startedAt: 'c0',
+        migrations: [step('001', 0, 6), step('002', 6, 6)],
+        current: 1,
+        recorded: [step('001', 0, 6)],
+      },
+      'app',
+      undefined,
+    );
+
+    expect(text).toContain('MongoDB now refuses writes to collection users that do not fit');
+  });
 
   it('names a collection with a new validator, also from the migration that stopped, by its name at the end, and not one whose validator was removed, only warns or went with the collection', () => {
     const first = step('001', 0, 7);

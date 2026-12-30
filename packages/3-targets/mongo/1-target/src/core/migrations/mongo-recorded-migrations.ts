@@ -13,41 +13,41 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { type Advice, goAroundSteps } from '../mongo-target-errors';
+import { type Advice, adviceOfSteps, goAroundSteps } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
-
-/** Whether MongoDB refuses writes that do not fit the validator `command` sets. */
-function refusesWrites(command: CollModCommand): boolean {
-  return (
-    command.validator !== undefined &&
-    Object.keys(command.validator).length > 0 &&
-    command.validationAction !== 'warn'
-  );
-}
 
 /** The collections `operations` give a validator that refuses writes, by the names they have after them. */
 function collectionsWithNewValidator(
   operations: readonly AnyMongoMigrationOperation[],
 ): readonly string[] {
-  const collections = new Set<string>();
+  /** For each collection that got a validator, whether MongoDB refuses writes that do not fit it. */
+  const refuses = new Map<string, boolean>();
   for (const operation of operations) {
     if (isMongoDmlOperation(operation)) continue;
     for (const { command } of operation.execute) {
       if (command instanceof CollModCommand) {
-        if (refusesWrites(command)) collections.add(command.collection);
-        else if (command.validator !== undefined || command.validationAction === 'warn') {
-          collections.delete(command.collection);
+        const { collection, validator, validationAction } = command;
+        const before = refuses.get(collection);
+        if (validator !== undefined && Object.keys(validator).length === 0) {
+          refuses.delete(collection);
+        } else if (validator !== undefined || before !== undefined) {
+          refuses.set(
+            collection,
+            validationAction === undefined ? (before ?? true) : validationAction !== 'warn',
+          );
         }
       }
-      if (command instanceof RenameCollectionCommand && collections.delete(command.collection)) {
-        collections.add(command.to);
+      if (command instanceof RenameCollectionCommand) {
+        const moved = refuses.get(command.collection);
+        if (refuses.delete(command.collection) && moved !== undefined)
+          refuses.set(command.to, moved);
       }
-      if (command instanceof DropCollectionCommand) collections.delete(command.collection);
+      if (command instanceof DropCollectionCommand) refuses.delete(command.collection);
     }
   }
-  return [...collections];
+  return [...refuses].flatMap(([collection, refused]) => (refused ? [collection] : []));
 }
 
 function namesOf(migrations: readonly PlannedMigration[]): readonly string[] {
@@ -62,21 +62,34 @@ const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions
 
 const FLAGS = 'with the same --db and --config as this command';
 
-/** `steps` before the steps that `failure` already has, or before `otherwise` when it has none. */
-function adviceOf(
+/** The words of a step after a condition. */
+function continued(label: string): string {
+  return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)
+    ? `${label.charAt(0).toLowerCase()}${label.slice(1)}`
+    : label;
+}
+
+/** `first`, the step about an earlier stop, and then the steps that `failure` already has, or `otherwise` when it has none. Somebody may read only one of them, so each after the first begins with `condition`, that there was no such stop. */
+function adviceAfter(
+  first: NextAction,
+  condition: string,
   failure: MigrationRunnerFailure,
-  steps: readonly NextAction[],
   otherwise: readonly NextAction[],
+  always: readonly NextAction[] = [],
 ): Advice {
-  const { fix, nextActions } = failure;
-  const own = nextActions === undefined ? [...steps, ...otherwise] : steps;
-  const text = own
-    .map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`)
-    .join(' ');
-  return {
-    fix: nextActions === undefined || fix === undefined ? text : `${text} ${fix}`,
-    nextActions: nextActions === undefined ? own : [...own, ...nextActions],
-  };
+  return adviceOfSteps([
+    first,
+    ...[...always, ...(failure.nextActions ?? otherwise)].map((step) => ({
+      ...step,
+      label: `${condition}: ${continued(step.label)}`,
+    })),
+  ]);
+}
+
+/** Whether the run began on a database without a signature, and has recorded a migration or changed the database since. `db sign` would then pass over the data changes that are left. */
+export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): boolean {
+  const { startedAt, recorded, operationsChangedDatabase } = progress;
+  return startedAt === null && (recorded.length > 0 || operationsChangedDatabase);
 }
 
 /**
@@ -104,19 +117,18 @@ export function unrecordedStop(
   }
   if (startedAt !== null) {
     if (current !== 0 || migrations.length < 2) return undefined;
-    const compare = `Otherwise see with db verify how the database differs from the contract, ${FLAGS}`;
+    const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,
-      advice: adviceOf(
+      advice: adviceAfter(
+        {
+          kind: 'open-url',
+          label:
+            'If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        'If db migrate of Prisma 8.0.1 never stopped on this database',
         failure,
-        [
-          {
-            kind: 'open-url',
-            label:
-              'If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
-            url: APP_UPGRADE_GUIDES_URL,
-          },
-        ],
         [
           {
             kind: 'user-choice',
@@ -137,28 +149,29 @@ export function unrecordedStop(
     : '';
   return {
     why: `${ofApplication ? 'The database' : `Contract space ${JSON.stringify(space)}`} has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`,
-    advice: adviceOf(
+    advice: adviceAfter(
+      {
+        kind: 'open-url',
+        label:
+          'If a db migrate ever stopped part way on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
+        url: APP_UPGRADE_GUIDES_URL,
+      },
+      'If no db migrate ever stopped part way on this database',
       failure,
       [
         {
-          kind: 'open-url',
-          label:
-            'If a db migrate ever stopped part way on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
-          url: APP_UPGRADE_GUIDES_URL,
-        },
-        {
           kind: 'user-choice',
-          label: signPermitted
-            ? `If the database was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
-            : 'If the database was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
+          label: ofApplication
+            ? 'Do what the message says about the check, and run the command again'
+            : 'Change the database so that it fits the migration, which belongs to an extension, and run the command again',
         },
       ],
       [
         {
           kind: 'user-choice',
-          label: ofApplication
-            ? 'Otherwise do what the message says about the check, and run the command again'
-            : 'Otherwise change the database so that it fits the migration, which belongs to an extension, and run the command again',
+          label: signPermitted
+            ? `If it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
+            : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
       ],
     ),
@@ -173,18 +186,24 @@ export function stopAfterUnsignedStart(
   progress: Readonly<ApplyProgress>,
   space: string,
 ): { readonly why: string | undefined; readonly advice: Advice | undefined } | undefined {
-  const { startedAt, migrations, current, recorded, operationsChangedDatabase } = progress;
-  const stopped = migrationNameOf(migrations[current]);
+  const { migrations, current, recorded, operations, finished } = progress;
+  const migration = migrations[current];
+  const stopped = migrationNameOf(migration);
   if (
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
-    startedAt !== null ||
-    (recorded.length === 0 && !operationsChangedDatabase) ||
+    !changedSinceUnsignedStart(progress) ||
     isPrismaContractSpace(space) ||
+    migration === undefined ||
     stopped === undefined
   ) {
     return undefined;
   }
-  const change = 'Change what the check names in the database';
+  const runsAgain = operations
+    .slice(migration.start, finished)
+    .some(({ postcheck }) => postcheck.length === 0);
+  const change = runsAgain
+    ? 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change what the check names in the database'
+    : 'Change what the check names in the database';
   return {
     why:
       recorded.length > 0
@@ -192,8 +211,7 @@ export function stopAfterUnsignedStart(
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
     advice:
       failure.nextActions === undefined
-        ? adviceOf(
-            failure,
+        ? adviceOfSteps(
             space === APP_SPACE_ID
               ? [
                   {
@@ -208,7 +226,6 @@ export function stopAfterUnsignedStart(
                     label: `${change} so that it fits the migration, which belongs to an extension, and run the command again`,
                   },
                 ],
-            [],
           )
         : undefined,
   };
