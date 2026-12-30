@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Governance
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../../README.md) leads to all other pages. <!-- recall -->
 
 This page describes how Prisma 8 is governed today. It is deliberately descriptive of the current reality rather than aspirational — projects with one team and a small contributor base do not benefit from formal governance theatre. Expect this to evolve as the contributor base grows; that evolution will be written down here when it happens.
 
@@ -22,6 +22,10 @@ Membership in the maintainer team is at Prisma's discretion. There is no documen
 Decisions are reached by **maintainer consensus on the relevant PR or issue thread**. There is no formal "lazy consensus" 72-hour silence-equals-assent rule — concretely, a maintainer reviews and approves, and that's the merge signal. CODEOWNERS enforces that at least one approving review from the maintainer team is required to merge to `main`.
 
 ### Where a decision is written down
+
+**The design docs hold the design, and the decision records support them.** The page of a subject and the design docs below it explain how a part of Prisma ORM works, and which principles it follows. An Architecture Decision Record (ADR) gives the reasons for one choice within this design. So read the design docs first, and if a record contradicts them, question the record.
+
+**A design doc describes how the system behaves and why, without details of the implementation,** such as the names of internal classes and files, or the order of internal steps. So it goes out of date only when the behaviour or the design changes, and not when somebody rewrites the code. The model, the principles and the architecture that was chosen on purpose aren't such details, although no user would notice if they changed, because a rewrite has to keep to them: for example, that a migration is an edge between two contracts, or which part may depend on which. In doubt, a passage is part of the design, and stays.
 
 **Each decision stands on the page of its subject, with its reason.** [The list of the subjects](../../README.md) says what belongs to each. If the decision is about how Prisma ORM may change, it stands in the policy on this.
 
