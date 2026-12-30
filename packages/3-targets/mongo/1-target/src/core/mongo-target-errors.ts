@@ -39,7 +39,13 @@ export function errorBigNumberWrongType(codecId: string, received: string): Stru
     `Codec '${codecId}' writes a BigNumber, but received ${received}.`,
     {
       why: 'The codec writes the value a BigNumber holds, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
-      fix: 'Pass a BigNumber imported from @prisma/orm-mongo/bson, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a BigNumber imported from @prisma/orm-mongo/bson, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+        },
+      ],
       meta: { codecId, received },
     },
   );

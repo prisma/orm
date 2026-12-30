@@ -71,7 +71,9 @@ function base64Text(text: string): string {
     `"${text}" is not base64 text: write the bytes in base64, as in binary\`aGVsbG8=\`.`,
     {
       why: 'The binary tag reads bytes as base64, as MongoDB prints them.',
-      fix: 'Write the bytes in base64, as in binary`aGVsbG8=`.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the bytes in base64, as in binary`aGVsbG8=`.' },
+      ],
     },
   );
 }

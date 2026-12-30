@@ -301,7 +301,7 @@ type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
 
 type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
 
-function repeatedFieldOpsFix(
+function repeatedFieldOpsAdvice(
   method: UpdateMethod | 'upsert',
   field: string,
   operators: readonly UpdateOperator[],
@@ -1192,7 +1192,9 @@ export class MongoCollectionImpl<
         `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
         {
           why: 'One MongoDB update takes one operation per field.',
-          fix: repeatedFieldOpsFix(method, field, operators),
+          nextActions: [
+            { kind: 'user-choice', label: repeatedFieldOpsAdvice(method, field, operators) },
+          ],
           meta: { problem: 'repeated-field-operation', model, method, field, operators },
         },
       );
@@ -1293,7 +1295,12 @@ export class MongoCollectionImpl<
       `upsert() on model "${this.#modelName}" cannot filter on ${quoted(filterFields)} besides its generated document id when create sets ${quoted(createFields)}, which has an update default`,
       {
         why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
-        fix: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
+          },
+        ],
         meta: {
           method: 'upsert',
           reason: 'ambiguous-insert',
@@ -1328,10 +1335,15 @@ export class MongoCollectionImpl<
       `${method}() on ${subject} has no value for the document id "${id.name}"`,
       {
         why: `"${id.name}" is stored as _id. MongoDB fills a missing _id with an ObjectId, and "${id.name}" is not an ObjectId.`,
-        fix:
-          method === 'upsert'
-            ? `Give "${id.name}" a value in create, also when the filter names it.`
-            : `Give "${id.name}" a value.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              method === 'upsert'
+                ? `Give "${id.name}" a value in create, also when the filter names it.`
+                : `Give "${id.name}" a value.`,
+          },
+        ],
         meta: {
           method,
           model: this.#modelName,
@@ -1922,7 +1934,12 @@ export class MongoCollectionImpl<
         `Cannot ${method} ${model}: where(all()) names no document`,
         {
           why: `${why}${variantNote}`,
-          fix: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+            },
+          ],
           meta: { model, method },
         },
       );
@@ -1934,9 +1951,14 @@ export class MongoCollectionImpl<
       : `${method} changes every document that matches the filter`;
     throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
       why: `${changes}, and this filter has no conditions.${variantNote}`,
-      fix: oneDocument
-        ? `Add a where with at least one condition that names the document before ${method}().`
-        : `Add a where with at least one condition. To change every document on purpose, write where(all()) before ${method}().`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: oneDocument
+            ? `Add a where with at least one condition that names the document before ${method}().`
+            : `Add a where with at least one condition. To change every document on purpose, write where(all()) before ${method}().`,
+        },
+      ],
       meta: { model, method },
     });
   }

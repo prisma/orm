@@ -65,7 +65,12 @@ const asObjectId: Cast = (value) => {
     `"${value}" is not an ObjectId: write 24 hexadecimal digits.`,
     {
       why: 'An ObjectId is 12 bytes, written as 24 hexadecimal digits.',
-      fix: 'Write the ObjectId as 24 hexadecimal digits, as in "507f1f77bcf86cd799439011".',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Write the ObjectId as 24 hexadecimal digits, as in "507f1f77bcf86cd799439011".',
+        },
+      ],
     },
   );
 };
@@ -80,7 +85,7 @@ function vectorElements(elements: readonly unknown[]): number[] {
       `a vector element is a finite number, and element ${index + 1} is ${String(element)}.`,
       {
         why: 'A vector holds finite numbers, as a vector search index reads them.',
-        fix: 'Write each element as a finite number.',
+        nextActions: [{ kind: 'user-choice', label: 'Write each element as a finite number.' }],
       },
     );
   });
@@ -122,7 +127,9 @@ export function mongoDurationText(text: string): string {
     `mongo/duration cannot read "${text}". Write an ISO 8601 duration, as in "PT1H30M".`,
     {
       why: 'mongo/duration holds an ISO 8601 duration as Temporal.Duration writes it: an optional sign, P, then years, months, weeks and days, then T and hours, minutes and seconds. A sign on each component instead is read too.',
-      fix: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".' },
+      ],
     },
   );
 }
@@ -249,7 +256,7 @@ const asCalendarDate: Cast = (value) => {
     `${value} is not a calendar date: a calendar date is stored as a BSON date at midnight UTC.`,
     {
       why: 'A calendar date holds no time of day.',
-      fix: 'Write the date alone, as in "2024-02-29".',
+      nextActions: [{ kind: 'user-choice', label: 'Write the date alone, as in "2024-02-29".' }],
     },
   );
 };

@@ -45,7 +45,13 @@ const mongoControlDriverDescriptor: ControlDriverDescriptor<'mongo', 'mongo', Mo
         const redacted = redactDatabaseUrl(url);
         throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
           why: message,
-          fix: 'Verify the MongoDB URL, ensure the database is reachable, and confirm credentials/permissions',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Verify the MongoDB URL, ensure the database is reachable, and confirm credentials/permissions',
+            },
+          ],
           meta: { ...redacted },
           cause: error,
         });

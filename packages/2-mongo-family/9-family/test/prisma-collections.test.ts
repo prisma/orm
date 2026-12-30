@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   errorPrismaCollectionsAtEarlierContract,
+  errorPrismaCollectionsMissing,
   prismaCollectionsMissingFailure,
 } from '../src/core/prisma-collections';
 
@@ -32,6 +33,49 @@ describe("the migration runner's failure for Prisma's own collections missing", 
       code: 'MIGRATION.PRISMA_TABLES_MISSING',
       message:
         "Prisma's own collections are missing from this database: prisma_signatures does not exist.",
+      meta: { signatureLocation: 'the collection prisma_signatures' },
+    });
+  });
+});
+
+describe("the error for a signature written while Prisma's own collections are missing", () => {
+  it('offers each way to bring the collections up to date as an alternative, the commands as choices, because it does not know the --db and --config of the run', () => {
+    const error = errorPrismaCollectionsMissing({
+      missing: ['prisma_signatures'],
+      locations: {
+        releaseCandidateLocation: 'the collection `_prisma_migrations`',
+        location: '`prisma_signatures`, `prisma_config` and `prisma_ledger`',
+      },
+      signatureLocation: 'the collection prisma_signatures',
+    });
+    expect({ code: error.code, nextActions: error.nextActions, meta: error.meta }).toEqual({
+      code: 'MIGRATION.PRISMA_TABLES_MISSING',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Run `{bin} db sign` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or run `{bin} db migrate` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or run `{bin} db init` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or run `{bin} db update` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or call bringPrismaContractSpaceUpToDate on the control client before signing.',
+        },
+      ],
       meta: { signatureLocation: 'the collection prisma_signatures' },
     });
   });

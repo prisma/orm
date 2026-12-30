@@ -462,6 +462,7 @@ function readingAt<T>(segment: string, read: () => T): T {
   } catch (error) {
     if (!isInvalidEntry(error)) throw error;
     throw mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
+      ...ifDefined('nextActions', error.nextActions),
       meta: { ...error.meta, at: [segment, ...pathOfRefusal(error)] },
       cause: error.cause ?? error,
     });
@@ -984,7 +985,22 @@ function refusalOfOperation(
   const { at: _place, ...innerMeta } = error.meta ?? {};
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
-    fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+    nextActions: [
+      {
+        kind: 'edit-file',
+        label:
+          "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again.",
+      },
+      {
+        kind: 'user-choice',
+        label: 'If ops.json was edited by hand, restore it from version control.',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          'Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.',
+      },
+    ],
     meta: {
       ...innerMeta,
       index: position,
