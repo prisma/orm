@@ -64,7 +64,7 @@ On PostgreSQL and SQLite, a required field of a value object is another matter, 
 
 An author who doesn't want the temporary value asks for an operation of their own with `--backfill`. This statement, and `--convert` for a field, need a query or a value, and that needs a file in which the author can write it. So only `migration plan` accepts them, and `db update` refuses.[^POS-70363] Only where one of these two statements asks for it does the planner leave a place for a query or a value open.[^POS-22176] Every other operation that it writes is complete.
 
-[^POS-70363]: **POS-70363.** `--backfill`, and `--convert` for a field, may be accepted only by `migration plan`. *Applies to:* Every target that plans them. `db update` refuses both, because they need a query in a file. It accepts `--convert` for a variant.
+[^POS-70363]: **POS-70363.** `--backfill`, and `--convert` for a field, may be accepted only by `migration plan`. *Applies to:* Every target that plans them. `db update` refuses both, because the user has to write the conversion or the value in a migration file. It accepts `--convert` for a variant.
 [^POS-22176]: **POS-22176.** The planner may leave a placeholder only where `--backfill`, or `--convert` for a field, asks for a query or a value. *Applies to:* Every target. Every other operation that it writes is complete.
 
 ## Each operation says what it does to the data
