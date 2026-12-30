@@ -74,7 +74,10 @@ import type { UnansweredChange } from './mongo-unanswered-changes';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
-import { PlannerProducedMongoMigration } from './planner-produced-migration';
+import {
+  PlannerProducedMongoMigration,
+  PlanWithoutOriginContract,
+} from './planner-produced-migration';
 import {
   reservedCollectionMappedBy,
   reservedCollectionSummary,
@@ -788,16 +791,17 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
             ],
       ),
     ];
+    const PlanClass =
+      options.fromContract === null ? PlanWithoutOriginContract : PlannerProducedMongoMigration;
     return {
       kind: 'success',
-      plan: new PlannerProducedMongoMigration(
+      plan: new PlanClass(
         calls,
         {
           from: options.origin?.storageHash ?? null,
           to: contract.storage.storageHash,
         },
         options.snapshotsImportPath,
-        options.fromContract !== null,
       ),
       appliedStatements: options.statements.map((statement) => ({
         statement,

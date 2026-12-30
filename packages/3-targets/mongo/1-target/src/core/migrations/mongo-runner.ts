@@ -178,7 +178,7 @@ import {
   removableValuesText,
 } from './mongo-unknown-fields';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
-import { PlannerProducedMongoMigration } from './planner-produced-migration';
+import { PlanWithoutOriginContract } from './planner-produced-migration';
 import {
   documentsWithObject,
   type JsonPathStep,
@@ -2626,9 +2626,7 @@ export class MongoMigrationRunner {
               {
                 ...position,
                 migration: source,
-                startsFromContract:
-                  !(options.plan instanceof PlannerProducedMongoMigration) ||
-                  options.plan.startsFromContract,
+                startsFromContract: !(options.plan instanceof PlanWithoutOriginContract),
                 contractAfter: contractAfter(migration, options.destinationContract),
               },
             )) ??
