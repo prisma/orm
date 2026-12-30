@@ -292,13 +292,13 @@ describe('a driver failure and a transaction activityEnded hook that throws', ()
 
     await expect(withTransaction(runtime, async () => undefined)).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
-      why: 'The commit of a transaction was refused or not sent, or its answer never came. The cause says why. If you did not start a transaction yourself, the ORM client did, because one of your writes needs several statements.',
+      why: 'The commit of a transaction was refused or not sent, or its answer never came. The cause says why. If you did not start a transaction yourself, a library that you use did, or the ORM client, because one of your writes needs several statements.',
       nextActions: [
         { kind: 'user-choice', label: 'Fix the problem that the cause describes.' },
         {
           kind: 'user-choice',
           label:
-            'Some or all of the changes may be stored, and the transaction may still be open in the database. Before you run the work again, wait until it has ended there, with any transaction that it was nested in. Then check what is stored, and run again only what is missing.',
+            'Some or all of the changes may be stored, and the transaction may still be open in the database. Before you run the work again, let any transaction that it was nested in end, too, and wait until the database has ended them. Then check what is stored, and run again only what is missing.',
         },
       ],
       details: { commitError },
@@ -317,13 +317,13 @@ describe('a driver failure and a transaction activityEnded hook that throws', ()
       }),
     ).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
-      why: 'A transaction failed, and the rollback after it failed, too. The cause is the error that made the transaction fail, and details.rollbackError is the error of the rollback. If you did not start a transaction yourself, the ORM client did, because one of your writes needs several statements.',
+      why: 'A transaction failed, and the rollback after it failed, too. The cause is the error that made the transaction fail, and details.rollbackError is the error of the rollback. If you did not start a transaction yourself, a library that you use did, or the ORM client, because one of your writes needs several statements.',
       nextActions: [
         { kind: 'user-choice', label: 'Fix the problem that the cause describes.' },
         {
           kind: 'user-choice',
           label:
-            'Some or all of the changes may be stored, and the transaction may still be open in the database. Before you run the work again, wait until it has ended there, with any transaction that it was nested in. Then check what is stored, and run again only what is missing.',
+            'Some or all of the changes may be stored, and the transaction may still be open in the database. Before you run the work again, let any transaction that it was nested in end, too, and wait until the database has ended them. Then check what is stored, and run again only what is missing.',
         },
       ],
       details: { rollbackError },

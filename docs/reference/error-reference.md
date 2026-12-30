@@ -1958,7 +1958,7 @@ Committing a transaction, or releasing the savepoint of a nested one, failed; th
 
 A write of the ORM client with several statements can reject with this code, too, because it runs in a transaction of its own, or in a nested one inside `db.transaction()`.
 
-**Before you run the work again,** fix the problem that the `cause` describes. Wait until the transaction, and any transaction around it, has ended in the database. PostgreSQL, for example, lists the open ones in `pg_stat_activity`. Then check what is stored, and run again only what is missing. Some of the work can be stored in these cases:
+**Before you run the work again,** fix the problem that the `cause` describes. Let any transaction around it end, too, and wait until the database has ended them. PostgreSQL, for example, lists the open ones in `pg_stat_activity`. Then check what is stored, and run again only what is missing. Some of the work can be stored in these cases:
 
 - **The answer to the commit never came,** for example because the connection was lost. The database may have committed, or may still be doing so. This doesn't concern a nested transaction, because only the outermost one commits.
 - **More statements ran after one that failed,** in this transaction or one around it. Some databases end the whole transaction when certain statements fail, and store at once what comes after. SQLite does so when a trigger calls `RAISE(ROLLBACK)`, for example.
