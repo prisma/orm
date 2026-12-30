@@ -77,10 +77,32 @@ export function hasStartedConnecting(client: object): boolean {
   );
 }
 
+/** Whether a pg `Client` was created with `binary: true`, for which the server sends values in another form than text. */
+export function readsBinary(client: object): boolean {
+  return 'binary' in client && client.binary === true;
+}
+
 /** Whether a pg client was ended (`end()` was called) or broke (`error` made it unqueryable). */
 export function hasEndedOrBroken(client: object): boolean {
   return (
     ('_ending' in client && client._ending === true) ||
     ('_queryable' in client && client._queryable === false)
+  );
+}
+
+/** Whether `client.query` is the method of pg's own class, and not a function that somebody put on this client, on a subclass or in a Proxy. The client can come from another copy of pg, so `instanceof` would not tell. */
+export function hasQueryOfPg(client: ClientBase): boolean {
+  let pgPrototype: object | undefined;
+  for (
+    let prototype: object | null = Object.getPrototypeOf(client);
+    prototype !== null;
+    prototype = Object.getPrototypeOf(prototype)
+  ) {
+    if (Object.hasOwn(prototype, 'query')) pgPrototype = prototype;
+  }
+  return (
+    pgPrototype !== undefined &&
+    Object.hasOwn(pgPrototype, 'getTypeParser') &&
+    Reflect.get(pgPrototype, 'query') === client.query
   );
 }

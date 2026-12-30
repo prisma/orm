@@ -528,9 +528,14 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     timeouts.databaseOperation,
   );
 
-  it.each(['0A000', '26000'])(
-    'when a prepared CALL commits its work and then fails with %s inside the procedure',
-    async (code) => {
+  it.each([
+    ['0A000', 'execute'],
+    ['26000', 'execute'],
+    ['0A000', 'queryAll'],
+    ['26000', 'queryAll'],
+  ] as const)(
+    'when a prepared CALL commits its work and then fails with %s inside the procedure, sent with %s()',
+    async (code, method) => {
       await ask(
         `CREATE PROCEDURE ${table}_commits() LANGUAGE plpgsql AS $$ BEGIN INSERT INTO ${table} (value) VALUES ('committed'); COMMIT; RAISE EXCEPTION 'refused' USING ERRCODE = '${code}'; END $$`,
       );
@@ -538,13 +543,43 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       const driver = open('pool', { disabled: true });
 
       await expect(
-        driver.execute({
+        driver[method]?.({
           sql: `CALL ${table}_commits()`,
           preparedStatementHandle: preparedHandle(),
         }),
       ).rejects.toMatchObject({ message: 'refused', sqlState: code });
 
       expect(await storedInTheEnd()).toEqual(['committed']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'when a plain copy of the cursor holds several statements, and names that error',
+    async () => {
+      const query = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        first: unknown,
+        ...rest: unknown[]
+      ) {
+        const copied =
+          typeof first === 'object' && first !== null && 'read' in first ? { ...first } : first;
+        return Reflect.apply(query, this, [copied, ...rest]);
+      } as typeof query);
+      const one = `INSERT INTO ${table} (value) VALUES ('written') RETURNING value`;
+
+      await expect(
+        (async () => {
+          for await (const _row of open('pool', { batchSize: 1 }).query({
+            sql: `${one}; ${one}`,
+          })) {
+            // the query fails before it gives a row
+          }
+        })(),
+      ).rejects.toMatchObject({ code: 'DRIVER.MULTIPLE_STATEMENTS', details: { results: 2 } });
+
+      expect(await storedInTheEnd()).toEqual(['written', 'written']);
     },
     timeouts.databaseOperation,
   );

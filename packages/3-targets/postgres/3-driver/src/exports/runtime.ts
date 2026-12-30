@@ -8,6 +8,8 @@ import type {
   SqlDriver,
   SqlExecuteRequest,
   SqlExplainResult,
+  SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
@@ -51,7 +53,9 @@ const notConnectedMessages: Record<DisconnectedState, string> = {
   connectionLost: CONNECTION_LOST_MESSAGE,
 };
 
-class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
+class PostgresUnboundDriverImpl
+  implements PostgresRuntimeDriver, Pick<Required<SqlQueryable>, 'queryAll'>
+{
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
   readonly capabilities = postgresDriverCapabilities;
@@ -121,9 +125,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
         this.#disconnectedState = 'connectionLost';
       }
     };
-    const wrapped: SqlConnection = {
+    const wrapped: SqlConnection & Pick<Required<SqlQueryable>, 'queryAll'> = {
       beginTransaction: connection.beginTransaction.bind(connection),
       query: connection.query.bind(connection),
+      queryAll: (request) => connection.queryAll?.(request),
       execute: connection.execute.bind(connection),
       release: async () => {
         try {
@@ -158,6 +163,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
     return delegate === null
       ? unboundQuery<Row>(() => this.#notConnectedError())
       : delegate.query<Row>(request);
+  }
+
+  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
+    return this.#delegate?.queryAll?.(request);
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
