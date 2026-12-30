@@ -21,6 +21,7 @@ import {
 import { createToneMigrationListStyler } from '../../utils/formatters/migration-list-styler';
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
+import { cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
 import { type MigrationGraphOutput, migrationGraphOutputOf } from '../output/migration';
@@ -170,7 +171,7 @@ export const migrationGraphCommand = defineOrmCommand({
           data: document,
           diagnostics: [
             ...contractRefusalDiagnostics(loaded.value.contractRefusal),
-            ...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd),
+            ...unreadableFileDiagnostics(aggregate, migrationsDir, cliInvocation(ctx, undefined)),
           ],
         },
         graphPresentations({

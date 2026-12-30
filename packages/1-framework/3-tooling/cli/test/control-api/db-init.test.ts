@@ -15,6 +15,9 @@ import { notOk, ok } from '@internal/utils/result';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeDbInit } from '../../src/control-api/operations/db-init';
+import type { CliStructuredError } from '../../src/utils/cli-errors';
+import { editFileAction } from '../../src/utils/next-actions';
+import { adviceText } from '../helpers/advice';
 import { databaseConfig } from '../helpers/database-config';
 import { stubContractSerializer } from './contract-serializer-stub';
 
@@ -173,8 +176,9 @@ describe('executeDbInit', () => {
       const refused = (await result.then(
         () => undefined,
         (error: unknown) => error,
-      )) as { readonly fix: string; readonly why: string };
-      const at = (text: string) => refused.fix.indexOf(text);
+      )) as CliStructuredError;
+      const advice = adviceText(refused);
+      const at = (text: string) => advice.indexOf(text);
 
       expect(refused).toMatchObject({
         code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
@@ -188,16 +192,14 @@ describe('executeDbInit', () => {
       });
       expect({
         bothSnapshots: [UNKNOWN_HASH, OTHER_HASH].every((hash) =>
-          refused.fix.includes(
-            `git log --diff-filter=D -- ${join(migrationsDir, 'snapshots', hash)}`,
-          ),
+          advice.includes(`git log --diff-filter=D -- ${join(migrationsDir, 'snapshots', hash)}`),
         ),
-        deletes: refused.fix.includes(
+        deletes: advice.includes(
           `the record of space "vault" whose storage hash is "${OTHER_HASH}"`,
         ),
         inOrder:
-          at('restore') < at('another deployment or branch') &&
-          at('another deployment or branch') < at('If neither applies'),
+          at('Then restore') < at('If another deployment or branch') &&
+          at('If another deployment or branch') < at('If neither applies'),
       }).toEqual({ bothSnapshots: true, deletes: true, inOrder: true });
     });
   });
@@ -303,13 +305,17 @@ describe('executeDbInit', () => {
       code: failure.code,
       message: failure.message,
       why: failure.why,
-      fix: failure.fix,
+      nextActions: failure.nextActions,
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
       message: 'Database schema does not satisfy contract',
       why: 'The schema check after apply found: missing: public/event/id.',
-      fix: 'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`.',
+      nextActions: [
+        editFileAction(
+          'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`',
+        ),
+      ],
       meta: runnerFailure.meta,
     });
     expect(failure.cause).toBe(runnerFailure);

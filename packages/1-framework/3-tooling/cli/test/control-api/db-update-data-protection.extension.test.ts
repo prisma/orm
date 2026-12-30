@@ -27,6 +27,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import { chooseAction } from '../../src/utils/next-actions';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -210,8 +211,16 @@ describe("executeDbUpdate, an extension space's recorded migration", () => {
       const { result, asked } = await update(policies);
       const envelope = result.ok ? undefined : result.failure.toEnvelope();
 
-      expect({ fix: envelope?.fix, operations: envelope?.meta?.['operations'], asked }).toEqual({
-        fix: `This database's data protection policy forbids ${forbids}, so these operations cannot run on it. Contract space "${AUDIT_SPACE}" belongs to an extension, so do not edit or delete its migrations; ask the extension's author for a version without the operation.`,
+      expect({
+        nextActions: envelope?.nextActions,
+        operations: envelope?.meta?.['operations'],
+        asked,
+      }).toEqual({
+        nextActions: [
+          chooseAction(
+            `This database's data protection policy forbids ${forbids}, so these operations cannot run on it. Contract space "${AUDIT_SPACE}" belongs to an extension, so do not edit or delete its migrations; ask the extension's author for a version without the operation.`,
+          ),
+        ],
         operations: [
           {
             setting,

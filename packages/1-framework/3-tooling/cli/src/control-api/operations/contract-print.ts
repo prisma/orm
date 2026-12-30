@@ -4,6 +4,7 @@ import { createControlStack, hasPslContractBuild } from '@internal/framework-com
 import { printPsl } from '@internal/psl-printer';
 import { ifDefined } from '@internal/utils/defined';
 import { errorRuntime } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { loadContractSourceWithStack, withWarningFindings } from './load-contract-source';
 import { validateLoadedContract } from './validate-loaded-contract';
 
@@ -74,7 +75,7 @@ export async function executeContractPrint(
       'contract print is not supported for this family',
       {
         why: 'The configured family cannot print a contract as PSL, so nothing was written.',
-        fix: 'Use a family and target that can print a contract as PSL.',
+        nextActions: [chooseAction('Use a family and target that can print a contract as PSL.')],
       },
     );
   }

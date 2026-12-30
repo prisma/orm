@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseAction } from '../../src/utils/next-actions';
 import { errorChangePolicyForbids, errorPolicyMismatch } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
 import { NOT_RECORDED, NOT_RECORDED_REASON, reference } from './plan-origins';
@@ -32,7 +33,6 @@ describe('errorPolicyMismatch', () => {
       severity: 'error',
       summary: "The ref's policies differ from the database's",
       why: 'production declares change: migrate; the database has change: migrate, reconcile. production declares dataProtection.dataLoss: data-loss-permitted; the database has dataProtection.dataLoss: data-loss-with-consent.',
-      fix: REPORT,
       nextActions: [{ kind: 'user-choice', label: REPORT }],
       meta: { spaceId: 'app', ref: { name: 'production' }, differences },
     });
@@ -50,8 +50,8 @@ describe('errorChangePolicyForbids', () => {
         targetHash: TARGET,
         migrationPlan: { from: NOT_RECORDED, to: { kind: 'default' } },
         invocation: undefined,
-      }).fix,
-    ).toBe(`No migration can be planned to move it. ${NOT_RECORDED_REASON}.`);
+      }).nextActions,
+    ).toEqual([chooseAction(`No migration can be planned to move it. ${NOT_RECORDED_REASON}.`)]);
   });
 
   it('refuses db update on a database that changes only through migrations', () => {
@@ -73,7 +73,6 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: "This database's change policy permits only migrations",
       why: 'The database records change: migrate, so db update may not move it.',
-      fix: recovery,
       nextActions: [{ kind: 'user-choice', label: recovery }],
       meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
     });
@@ -116,7 +115,6 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: "This database's change policy permits only db update",
       why: 'The database records change: reconcile, so db migrate may not move it.',
-      fix: `Reconcile the database: ${reconcile}`,
       nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
       meta: { spaceId: 'app', command: 'db migrate', change: ['reconcile'] },
     });
@@ -141,7 +139,6 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: 'production declares a change policy that permits only migrations',
       why: 'production declares change: migrate, so db update may not move it.',
-      fix: recovery,
       nextActions: [{ kind: 'user-choice', label: recovery }],
       meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
     });
@@ -167,7 +164,6 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: 'production declares a change policy that permits only db update',
       why: 'production declares change: reconcile, so db migrate may not move it.',
-      fix: `Reconcile the database: ${reconcile}`,
       nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
       meta: { spaceId: 'app', command: 'db migrate', change: ['reconcile'] },
     });
@@ -196,7 +192,6 @@ describe('errorChangePolicyForbids', () => {
       ).toMatchObject({
         summary: "This database's change policy permits only db update",
         why: 'The database records change: reconcile, so db migrate may not move it.',
-        fix: `Reconcile the database: ${reconcile}`,
         nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
       });
     },
@@ -216,6 +211,6 @@ describe('errorChangePolicyForbids', () => {
         ref: { name: 'production', permitPolicyChange: false },
         invocation,
       }).toEnvelope(),
-    ).toMatchObject({ fix: recovery, nextActions: [{ kind: 'user-choice', label: recovery }] });
+    ).toMatchObject({ nextActions: [{ kind: 'user-choice', label: recovery }] });
   });
 });

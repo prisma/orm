@@ -381,13 +381,17 @@ describe('migrate --to reserved references and refs', () => {
   });
 
   it.each([
-    { argv: ['--to', '@db'], retry: 'db migrate --to @db --db $DATABASE_URL' },
-    { argv: ['--to', 'prod'], retry: 'db migrate --to prod --db $DATABASE_URL' },
+    { argv: ['--to', '@db'], retry: 'db migrate --to @db --db <url>' },
+    { argv: ['--to', 'prod'], retry: 'db migrate --to prod --db <url>' },
     {
       argv: ['--to', '@db', '--advance-ref', 'staging'],
-      retry: 'db migrate --to @db --advance-ref staging --db $DATABASE_URL',
+      retry: 'db migrate --to @db --advance-ref staging --db <url>',
     },
-    { argv: [], retry: 'db migrate --db $DATABASE_URL' },
+    { argv: [], retry: 'db migrate --db <url>' },
+    {
+      argv: ['--config', 'staging.config.ts'],
+      retry: 'db migrate --config staging.config.ts --db <url>',
+    },
   ])(
     'repeats $argv in the retry command when no connection is configured',
     async ({ argv, retry }) => {

@@ -618,10 +618,12 @@ export function createMigrateCommand(
         db: args.flags.db,
         commandName: 'db migrate',
         createClient,
-        retryCommand: retryCommandFor({
-          commandName: 'db migrate',
-          rerunArgs: rerunFlags(args.flags),
-        }),
+        retryCommand: () =>
+          retryCommandFor({
+            invocation: ctx,
+            commandName: 'db migrate',
+            rerunArgs: rerunFlags(args.flags),
+          }),
       });
       if (!prepared.ok) {
         return notOk(prepared.failure);

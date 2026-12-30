@@ -133,6 +133,7 @@ export function refuseDryRunWithoutDatabase(
   options: Pick<ExecuteMigrateShowPlanOptions, 'config' | 'db' | 'to' | 'invocation'>,
 ): CliStructuredError | null {
   return requireDatabaseToRead({
+    invocation: options.invocation,
     to: options.to,
     dbConnection: options.db ?? options.config.db?.connection,
     hasDriver: options.config.driver !== undefined,

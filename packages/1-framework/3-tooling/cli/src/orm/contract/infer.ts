@@ -9,6 +9,8 @@ import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import { createControlClient as createDefaultControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
+import { shellQuoted } from '../../control-api/statements/statement-flag';
 import type { ControlClient, ControlClientOptions } from '../../control-api/types';
 import {
   errorDatabaseConnectionRequired,
@@ -16,6 +18,7 @@ import {
   errorRuntime,
 } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
+import { chooseAction } from '../../utils/next-actions';
 import { publishTextArtifact } from '../../utils/publish-text-artifact';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -130,6 +133,14 @@ export function createContractInferCommand({
             errorDatabaseConnectionRequired({
               why: 'Database connection is required for contract infer (set db.connection in prisma.config.ts, or pass --db <url>)',
               commandName: 'contract infer',
+              retryCommand: retryCommandFor({
+                invocation: ctx,
+                commandName: 'contract infer',
+                rerunArgs:
+                  args.flags.output === undefined
+                    ? []
+                    : ['--output', shellQuoted(args.flags.output)],
+              }),
               missingFlags: ['--db'],
             }),
           ),
@@ -187,8 +198,12 @@ export function createContractInferCommand({
                 'contract infer is not supported for this family',
                 {
                   why: 'The configured family does not implement the PslContractInferCapable capability, so an inferred PSL contract cannot be produced from the live database schema.',
-                  // biome-ignore lint/plugin/no-family-vocabulary: names a family on purpose — this is user-facing guidance about which family to switch to, not a framework type
-                  fix: 'Use a family that supports contract inference (e.g. SQL/Postgres).',
+                  nextActions: [
+                    chooseAction(
+                      // biome-ignore lint/plugin/no-family-vocabulary: names a family on purpose — this is user-facing guidance about which family to switch to, not a framework type
+                      'Use a family that supports contract inference (e.g. SQL/Postgres).',
+                    ),
+                  ],
                 },
               ),
             ),

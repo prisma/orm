@@ -511,6 +511,12 @@ export async function executeRun<TFamilyId extends string, TTargetId extends str
       origin: fromContract ?? EMPTY_ORIGIN,
       originKnown: fromContract !== null,
       originUnsigned: appOrigin?.origin.kind === 'missing' && appOrigin.origin.hash === null,
+      ...ifDefined(
+        'unreadableSnapshot',
+        appOrigin?.origin.kind === 'missing' && appOrigin.origin.unreadable !== undefined
+          ? appOrigin.origin.snapshotDirectory
+          : undefined,
+      ),
       destination: contract,
       answer: options.answerQuestions,
       keepDataEditAdvice: dbUpdateKeepDataEditAdvice(options.invocation, migrationPlan),

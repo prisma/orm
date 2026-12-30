@@ -55,20 +55,16 @@ export function signatureMissingFinding(adoptFirst: string): StatusFinding {
 
 /**
  * The signature of a space names no contract in the migration graph, in the words and with the advice `db migrate` gives
- * for it. When the policies cannot be read, it recommends no command, since the policy might forbid it, and says so in
- * its `why`.
+ * for it. When the policies cannot be read, it recommends no command, since the policy might forbid it.
  */
 export function signatureNotInGraphFinding(found: ContractSignatureOutsideGraph): StatusFinding {
   const error = errorSignatureOutsideGraph(found);
-  const nextActions = error.nextActions ?? [];
-  const why =
-    nextActions.length === 0 && error.fix !== undefined ? `${error.why} ${error.fix}` : error.why;
   return {
     code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
     severity: 'warn',
     summary: error.message,
-    ...ifDefined('why', why),
-    nextActions,
+    ...ifDefined('why', error.why),
+    nextActions: error.nextActions,
     ...ifDefined('meta', error.meta),
   };
 }

@@ -1,0 +1,149 @@
+{
+  "before": "84c79d1944f42f170384c0b0bb0856dd15b364d7",
+  "after": "e28514804738885d764dd362357a037fe3bb2974",
+  "moved": [
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
+      "sentence": "Restore the migration package from version control, or delete the folder …",
+      "now": [
+        "Restore the migration package from version control",
+        "Or delete the folder",
+        "Or install a version of the extension that ships its migrations"
+      ],
+      "reason": "the actions that `migration check` already gives for the same problem"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
+      "sentence": "Restore the migration package from version control, or write its migration.json and ops.json again …",
+      "now": [
+        "Restore the migration package from version control",
+        "Or write migration.json and ops.json again from its migration.ts"
+      ],
+      "reason": "the actions that `migration check` already gives for the same problem"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
+      "sentence": "If no database has applied this migration, you can instead delete its migration.json …",
+      "now": "Or, if no database has applied this migration, delete its migration.json if there is one and run this command",
+      "reason": "the actions that `migration check` already gives for the same problem"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migration-new.ts#executeMigrationNewCommand",
+      "sentence": "Pass --from a contract a migration records; … shows them.",
+      "now": ["See the contracts that migrations record", "Then pass one of them as --from"],
+      "reason": "the command that shows them is an action of its own"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migration-new.ts#executeMigrationNewCommand",
+      "sentence": "Then run `migration new` with `--from` the contract the new migration starts at, which …",
+      "now": [
+        "Then see the contracts the new migration can start at",
+        "Then run this command with the contract the new migration starts at; without `--from`"
+      ],
+      "reason": "one action for each command"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migration-new.ts#executeMigrationNewCommand",
+      "sentence": "Change the contract and run … before creating a new migration.",
+      "now": ["Change the contract", "Then run this command before creating a new migration"],
+      "reason": "two actions"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/ref-policies.ts#parseLevel",
+      "sentence": "${fix}",
+      "now": ["${advice}"],
+      "reason": "the parameter has another name; the text that a caller gives is compared there"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/signature-check-failures.ts#orphanSignatureAdvice",
+      "sentence": "If this project used to have …, restore … and run the command again, which then removes the …",
+      "now": [
+        "find the commit that deleted the snapshot of extension",
+        "Then restore the snapshot of extension",
+        "Then run the command that gave this error again, which then removes the record"
+      ],
+      "reason": "one action for each command"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/db-init-failure.ts#adviceForRefusedClasses",
+      "sentence": "`db init` applies only additive changes, and `db update` does not apply data operations.",
+      "now": "`db init` applies only additive changes",
+      "reason": "unchanged, in `why`; the script pairs it with another action"
+    },
+    {
+      "sentence": "Run …, which also applies widening and destructive ones once you answer …",
+      "now": [
+        "Apply the change with db update, which also applies widening and destructive changes; unless the database permits data loss, it first asks",
+        "Apply the change with db update, which also applies widening changes"
+      ],
+      "reason": "when only widening changes were refused, `db update` asks nothing, so the label names no answer; a test asks for that"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/prisma-contract-space-failure.ts#prismaContractSpaceRunnerFailureError",
+      "sentence": "The upgrade instructions at … say more about this check.",
+      "now": "The upgrade instructions say more about this check",
+      "reason": "the address is in `url`"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/prisma-contract-space-failure.ts#prismaContractSpaceRunnerFailureError",
+      "sentence": "The upgrade instructions at … say how to meet it; follow them, then run the command again.",
+      "now": "The upgrade instructions say how to meet the requirement; follow them, then run the command again",
+      "reason": "the address is in `url`"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/migrate-failure.ts#migrateRunnerFailureError",
+      "sentence": "Once `${invocation.targetRef}` names the emitted contract, run … to record them.",
+      "now": "names the emitted contract, run",
+      "reason": "unchanged; the script reads the names in the command differently"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/signature-not-in-graph.ts#signAsTheUpgradeGuideSaysAdvice",
+      "sentence": "The upgrade instructions of the release that changed these hashes say …",
+      "now": "sign it as the upgrade instructions from",
+      "reason": "a cause; `signedByEarlierRelease` adds it to the end of `why`"
+    },
+    {
+      "sentence": "List the space's migrations with …",
+      "now": "List the migrations of extension space",
+      "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "sentence": "…opy any code you wrote in the migration.ts of …",
+      "now": [
+        "opy any code you wrote in the migration.ts of",
+        "then plan the migration again with"
+      ],
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "For a type change, plan the conversion with …",
+      "now": "For a type change, plan the conversion with",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "… then write it in the migration.ts that plan writes; …",
+      "now": "then write it in the migration.ts that plan writes",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Write a migration from … to itself that provides …",
+      "now": "to itself that provides",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Apply them first with … db migrate …",
+      "now": "pply them first with",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/db-run.ts#executeRun",
+      "sentence": "Run … migration new …",
+      "now": "migration new --from",
+      "reason": "unchanged; the script pairs the names in it with others"
+    }
+  ]
+}

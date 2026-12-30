@@ -11,6 +11,7 @@ import { runnerFailureFacts } from '../../src/control-api/operations/run-migrati
 import { dbInitRunnerFailureError } from '../../src/utils/db-init-failure';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
 import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
+import { chooseAction, editFileAction } from '../../src/utils/next-actions';
 import { originOf, toEmitted } from './plan-origins';
 import { onDisk, type WrittenMigration } from './runner-failure-errors';
 
@@ -109,14 +110,21 @@ describe('a failed schema check after apply', () => {
         code: error.code,
         message: error.message,
         why: error.why,
-        fix: error.fix,
+        nextActions: error.nextActions,
         meta: error.meta,
         cause: error.cause,
       }).toEqual({
         code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
         message: 'Database schema does not satisfy contract',
         why: LISTED,
-        fix: `${CONTRACT_CAUSE(`\`${INITIAL}\``, `{bin} migration plan --from ${FROM} --name initial`)}. Or: ${MIGRATION_CAUSE(`\`${INITIAL}/migration.ts\``, `run \`node ${INITIAL}/migration.ts\``)}.`,
+        nextActions: [
+          editFileAction(
+            'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --name initial`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`',
+          ),
+          editFileAction(
+            'Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
+          ),
+        ],
         meta: { schemaIssues: [explained, plain], databaseUnchanged: true },
         cause: failure,
       });
@@ -128,10 +136,15 @@ describe('a failed schema check after apply', () => {
         migrateError(schemaCheckFailure([explained]), {
           directory: `${PROJECT}/migrations/app/20261015T1200_initial`,
           from: EMPTY_CONTRACT_HASH,
-        }).fix,
-      ).toContain(
-        'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from @empty --name initial`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`. Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases.',
-      );
+        }).nextActions,
+      ).toEqual([
+        editFileAction(
+          'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then copy any code you wrote in the migration.ts of `migrations/app/20261015T1200_initial`; then delete `migrations/app/20261015T1200_initial`; then plan the migration again with `{bin} migration plan --from @empty --name initial`; then add the code you copied to the migration.ts that plan writes; then run that migration.ts with the `node` command `migration plan` prints; then run `{bin} db migrate`',
+        ),
+        editFileAction(
+          'Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
+        ),
+      ]);
     });
 
     it('names no migration directory when the runner names no migration, and points to the commands that find one', () => {
@@ -139,7 +152,7 @@ describe('a failed schema check after apply', () => {
         (migrateError(schemaCheckFailure([explained])).nextActions ?? []).map(({ label }) => label),
       ).toEqual([
         'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run that; then run the migration.ts it writes with the `node` command it prints; then run `{bin} db migrate`. Otherwise run the command it prints',
-        'If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then, if no other database has applied it, change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
+        'Or: If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then, if no other database has applied it, change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
       ]);
     });
 
@@ -162,11 +175,11 @@ describe('a failed schema check after apply', () => {
           `\`${INITIAL}\``,
           `{bin} migration plan --from ${FROM} --name initial`,
         ).replace(/`\{bin\} db migrate`$/, apply);
-      const migrationCause = MIGRATION_CAUSE(
+      const migrationCause = `Or: ${MIGRATION_CAUSE(
         `\`${INITIAL}/migration.ts\``,
         `run \`node ${INITIAL}/migration.ts\``,
         '`{bin} db migrate --to production --advance-ref staging --permit-policy-change`',
-      );
+      )}`;
       const labels = (targetRef: string | undefined) =>
         (migrateError(schemaCheckFailure([plain]), failed, given, targetRef).nextActions ?? []).map(
           ({ label }) => label,
@@ -214,18 +227,23 @@ describe('a failed schema check after apply', () => {
         },
         {
           kind: 'edit-file',
-          label: MIGRATION_CAUSE(
+          label: `Or: ${MIGRATION_CAUSE(
             `\`${INITIAL}/migration.ts\``,
             `run \`node ${INITIAL}/migration.ts\``,
-          ),
+          )}`,
         },
       ]);
     });
 
     it('gives the same advice whether or not the apply changed the database, which the runner says in its why', () => {
-      expect(migrateError(schemaCheckFailure([plain], false)).fix).toBe(
-        migrateError(schemaCheckFailure([plain], true)).fix,
-      );
+      expect(migrateError(schemaCheckFailure([plain], false)).nextActions).toEqual([
+        editFileAction(
+          'If the contract source does not describe the schema you want, change it to resolve the issues listed; then run `{bin} contract emit`; then run `{bin} migration status`. If it prints a `migration plan`, run that; then run the migration.ts it writes with the `node` command it prints; then run `{bin} db migrate`. Otherwise run the command it prints',
+        ),
+        editFileAction(
+          'Or: If a migration you edited by hand does not reach its destination contract, find it with `{bin} migration list`; then, if no other database has applied it, change its operations to resolve the issues listed; then run its migration.ts with `node`; then run `{bin} db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
+        ),
+      ]);
     });
 
     it('keeps the runner why when the check reported no issues', () => {
@@ -239,17 +257,25 @@ describe('a failed schema check after apply', () => {
   describe('on db update', () => {
     it('lists the issues in its why, and says to change the contract', () => {
       const error = dbUpdateError(schemaCheckFailure([explained, plain]));
-      expect({ why: error.why, fix: error.fix }).toEqual({
+      expect({ why: error.why, nextActions: error.nextActions }).toEqual({
         why: LISTED,
-        fix: 'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db update`.',
+        nextActions: [
+          editFileAction(
+            'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db update`',
+          ),
+        ],
       });
     });
 
     it('keeps the runner why and its advice for a failure that carries no issues', () => {
       const error = dbUpdateError(withoutIssues);
-      expect({ why: error.why, fix: error.fix }).toEqual({
+      expect({ why: error.why, nextActions: error.nextActions }).toEqual({
         why: RUNNER_WHY,
-        fix: 'Do what the message says, or fix what it names, then re-run `{bin} db update`.',
+        nextActions: [
+          chooseAction(
+            'Do what the message says, or fix what it names, then re-run `{bin} db update`',
+          ),
+        ],
       });
     });
   });
@@ -257,17 +283,25 @@ describe('a failed schema check after apply', () => {
   describe('on db init', () => {
     it('lists the issues in its why, and says to change the contract', () => {
       const error = dbInitError(schemaCheckFailure([explained, plain]));
-      expect({ why: error.why, fix: error.fix }).toEqual({
+      expect({ why: error.why, nextActions: error.nextActions }).toEqual({
         why: LISTED,
-        fix: 'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`.',
+        nextActions: [
+          editFileAction(
+            'Change the contract source to resolve the issues listed, re-run `{bin} contract emit`, then re-run `{bin} db init`',
+          ),
+        ],
       });
     });
 
     it('keeps the runner why for a failure that carries no issues, and says to bring the database to the contract with db update', () => {
       const error = dbInitError(withoutIssues);
-      expect({ why: error.why, fix: error.fix }).toEqual({
+      expect({ why: error.why, nextActions: error.nextActions }).toEqual({
         why: RUNNER_WHY,
-        fix: 'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset, and asks before losing data unless the database permits it.',
+        nextActions: [
+          chooseAction(
+            'Fix the schema mismatch (db init is additive-only), or bring the database to the contract with `{bin} db update`, which moves the database without a reset, and asks before losing data unless the database permits it',
+          ),
+        ],
       });
     });
   });

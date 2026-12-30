@@ -34,6 +34,7 @@ import {
 import { contractValidationMeta } from '../../utils/contract-validation-meta';
 import { previewBlockHeader, renderPreviewStatement } from '../../utils/formatters/migrations';
 import { findPackageByDirPath, resolveAppTargetPath } from '../../utils/migration-path-target';
+import { runCommandAction } from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
@@ -269,7 +270,12 @@ export const migrationShowCommand = defineOrmCommand({
           missing
             ? errorFileNotFound(contractPath, {
                 why: `Contract file not found at ${contractPath}`,
-                fix: `Run \`{bin} contract emit\` to generate ${relative(ctx.cwd, contractPath)}`,
+                nextActions: [
+                  runCommandAction(
+                    `Generate ${relative(ctx.cwd, contractPath)}`,
+                    '{bin} contract emit',
+                  ),
+                ],
               })
             : errorFromCaught(error, () => 'Failed to read contract file'),
         ),

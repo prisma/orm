@@ -12,6 +12,7 @@ import {
   runCommandAction,
   snapshotRepairActions,
 } from './next-actions';
+import type { CliInvocation } from './printed-command';
 
 export type { CheckFailure } from '../commands/json/schemas';
 
@@ -28,20 +29,21 @@ export type ViolationNotAboutAFolder = Exclude<
 export function integrityViolationToCheckFailure(
   violation: ViolationNotAboutAFolder,
   migrationsDir: string,
-  cwd: string,
+  invocation: CliInvocation,
 ): CheckFailure;
 export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,
-  cwd: string,
+  invocation: CliInvocation,
   configuredExtensionIds: ReadonlySet<string>,
 ): CheckFailure;
 export function integrityViolationToCheckFailure(
   violation: IntegrityViolation,
   migrationsDir: string,
-  cwd: string,
+  invocation: CliInvocation,
   configuredExtensionIds: ReadonlySet<string> = new Set(),
 ): CheckFailure {
+  const { cwd } = invocation;
   const migrationPathRelative = (dirPath: string): string => relative(cwd, dirPath);
   const migrationFileRelative = (dirPath: string, fileName: string): string =>
     join(migrationPathRelative(dirPath), fileName);
@@ -223,7 +225,7 @@ export function integrityViolationToCheckFailure(
                 headHash: violation.hash,
                 headReachedByMigration: false,
                 migrationsDir,
-                cwd,
+                invocation,
               }),
       };
     case 'duplicateMigrationHash':

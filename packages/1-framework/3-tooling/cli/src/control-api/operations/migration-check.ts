@@ -65,6 +65,7 @@ import {
   runCommandAction,
   snapshotRepairActions,
 } from '../../utils/next-actions';
+import type { CliInvocation } from '../../utils/printed-command';
 import { readFailureReportedAsItself, reasonOf } from './caught-errors';
 import { mapContractAtError } from './contract-at-errors';
 import { unreadableFiles } from './contract-space-aggregate-loader';
@@ -150,7 +151,7 @@ async function checkSnapshotConsistency(
       headHash: space.headHash,
       headReachedByMigration: true,
       migrationsDir,
-      cwd: space.cwd,
+      invocation: space.invocation,
     },
     { refNames },
   );
@@ -239,6 +240,8 @@ export interface CheckSpace {
   readonly projectMigrationsDir: string;
   /** Directory the command was invoked from; every `where` path is relative to it. */
   readonly cwd: string;
+  /** The run, whose flags the printed commands repeat. */
+  readonly invocation: CliInvocation;
   /**
    * Content check for snapshot-store entries; when present,
    * `checkSnapshotConsistency` recomputes each snapshot's storage hash and
@@ -264,6 +267,8 @@ export interface EnumerateCheckSpacesInputs {
   readonly projectMigrationsDir: string;
   /** Directory the command was invoked from; every `where` path is relative to it. */
   readonly cwd: string;
+  /** The run, whose flags the printed commands repeat. */
+  readonly invocation: CliInvocation;
   readonly verifySnapshotContent?: SnapshotContentVerifier;
   /** The family's contract reader, for the snapshots the check reads strictly. */
   readonly deserializeContract: (contractJson: unknown) => unknown;
@@ -280,8 +285,14 @@ export interface EnumerateCheckSpacesInputs {
 export async function enumerateCheckSpaces(
   inputs: EnumerateCheckSpacesInputs,
 ): Promise<readonly CheckSpace[]> {
-  const { aggregate, projectMigrationsDir, cwd, verifySnapshotContent, deserializeContract } =
-    inputs;
+  const {
+    aggregate,
+    projectMigrationsDir,
+    cwd,
+    invocation,
+    verifySnapshotContent,
+    deserializeContract,
+  } = inputs;
   const candidateDirs = await listContractSpaceDirectories(projectMigrationsDir);
   const unreadable = unreadableFiles(aggregate);
   const unloadable = unreadable.flatMap((file) =>
@@ -306,6 +317,7 @@ export async function enumerateCheckSpaces(
       refsDir: spaceRefsDirectory(migrationsDir),
       projectMigrationsDir,
       cwd,
+      invocation,
       ...ifDefined('verifySnapshotContent', verifySnapshotContent),
       deserializeContract,
       headHash: space.headRef?.hash,
@@ -547,7 +559,7 @@ function unreadableRefNamedIn(
   for (const space of spaces) {
     const found = space.unreadableRefs.find((violation) => violation.refName === target);
     if (found !== undefined) {
-      return integrityViolationToCheckFailure(found, space.projectMigrationsDir, space.cwd);
+      return integrityViolationToCheckFailure(found, space.projectMigrationsDir, space.invocation);
     }
   }
   return undefined;

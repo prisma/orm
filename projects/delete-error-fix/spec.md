@@ -23,7 +23,7 @@ At 945d165b78, 592 places under `packages/*/src` set a `fix` property, a few of 
 ## Outcome
 
 - No error of Prisma ORM has `fix`, in its type or at runtime.
-- Whoever meets an error that Prisma ORM raises, on the command line, in `--json`, in an editor or in a `catch`, gets at least the advice they got before. There is one exception: code that reads `command` itself gets `{bin}` where `fix` said `prisma`, and has to replace it, as the example in the release note shows. `CONTRACT.SIGNATURE_ROW_CORRUPT` already needs that in 8.0.1.
+- Whoever meets an error that Prisma ORM raises, on the command line, in `--json`, in an editor or in a `catch`, gets at least the advice they got before, apart from advice that was wrong. There is one more exception: code that reads `command` itself gets `{bin}` where `fix` said `prisma`, and has to replace it, as the example in the release note shows. `CONTRACT.SIGNATURE_ROW_CORRUPT` already needs that in 8.0.1.
 - For errors of extensions that are already installed, that depends on the first decision above.
 - Advice that names a command, a page or a file does so in a form that a program can read.
 
@@ -127,7 +127,7 @@ While only some errors are converted, every place below shows `fix` when the err
 - **In a log, a person sees the actions in full wherever `fix` was printed,** with `prisma` in place of `{bin}`, also when our error is the `cause` of another one. By default Node would print them there only as `[Object]`.
 - **How the log is built:** `structuredError()` and the constructor of `CliStructuredError` put a copy of the list on the error, with a non-enumerable method under `Symbol.for('nodejs.util.inspect.custom')` that prints it. One unpublished function in `@internal/utils` makes that copy. Other packages can't import it, so `ActionableCliError` stops setting the list again after that constructor, and `driverError` builds its error with `structuredError()`. The data, its keys and `JSON.stringify` stay the same.
 - **Code that copies an error into another one** must pass `nextActions` on and stop naming `fix`. Some places drop `nextActions` today, for example `toConfigLoadFailure` in `config-loader/src/load.ts`, `withColumnInErrors` in `contract-to-schema-ir.ts`, `unfilledFillOperation` in the PostgreSQL target, `contract-at-errors.ts` and `ref.ts`. The type check finds a place that still names `fix`, but not one that forgets the optional `nextActions`. The script below finds those.
-- **`why` and `meta` keep their text.** `signature-check-failures.ts` also puts its advice, as text, into `why` and `meta.violations[].remediation`. It goes on building that text, under a name other than `fix`, and builds the actions beside it.
+- **`why` and `meta` keep their text, apart from advice in them that is wrong and is corrected with the next action, as for `db verify`.** `signature-check-failures.ts` also puts its advice, as text, into `why` and `meta.violations[].remediation`. It goes on building that text, under a name other than `fix`, and builds the actions beside it.
 - **Advice that the message also gives** (`DRIVER.TRANSACTION_ROLLED_BACK`) stays in the message and becomes an action too.
 
 ## How we prove that no advice is lost
@@ -230,13 +230,13 @@ The translation would hold for every published way to raise an error: `structure
 
 ## Why this is a bug fix
 
-For the pull request that removes the field: [the release rules](../../docs/releases/README.md#kinds-of-change) call a change a bug fix when "the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended". ADR 239 retired `fix` before 8.0 and rejected keeping both fields as an end state. Release 8.0 shipped the unfinished transition by mistake, and the error reference documented the wrong field.
+For the pull request that removes the field: [the release rules](../../docs/releases/README.md#kinds-of-change) call a change a bug fix when "the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended". ADR 239 retired `fix` before 8.0 and rejected keeping both fields as an end state. Release 8.0 came out before the transition was finished, and the error reference documented the wrong field.
 
 The rule in prisma/orm#31718, that removing a field of an error is a breaking change, stays. This is the exception for a bug, and it sets no precedent for a field that was meant to be there. The pull request must also say plainly that code which reads `error.fix` stops compiling.
 
 ## Non-goals
 
-- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it.
+- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it. The same holds for advice that can lose or corrupt data when it is followed.
 - Making the command line print `reason` or `commands`.
 - Replacing `{bin}` in the data of an error that code catches.
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { errorDataProtectionForbids } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
+import { adviceText } from '../helpers/advice';
 import { NOT_RECORDED, NOT_RECORDED_REASON, reference } from './plan-origins';
 
 const invocation: CliInvocation = { cwd: '/work/app', configPath: undefined, dbGiven: true };
@@ -39,7 +40,7 @@ describe('errorDataProtectionForbids advice', () => {
   });
 
   it('ends the --convert plan at the ref db update was given', () => {
-    const { fix } = errorDataProtectionForbids({
+    const error = errorDataProtectionForbids({
       spaceId: 'app',
       command: 'db update',
       refusals: [
@@ -61,13 +62,13 @@ describe('errorDataProtectionForbids advice', () => {
       migrationPlan: { from: reference('db'), to: reference('production') },
     });
 
-    expect(fix).toContain(
+    expect(adviceText(error)).toContain(
       'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. For a type change, plan the conversion with `{bin} migration plan --from db --to production --convert <field>`; then write it in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`.',
     );
   });
 
   it('points a type change at the migrations on disk that already lead to the ref, and plans no second path', () => {
-    const { fix } = errorDataProtectionForbids({
+    const error = errorDataProtectionForbids({
       spaceId: 'app',
       command: 'db update',
       refusals: [
@@ -93,14 +94,14 @@ describe('errorDataProtectionForbids advice', () => {
       },
     });
 
-    expect(fix).not.toContain('{bin} migration plan');
-    expect(fix).toContain(
+    expect(adviceText(error)).not.toContain('{bin} migration plan');
+    expect(adviceText(error)).toContain(
       'production declares a data protection policy that forbids losing data, so these operations cannot run on the database it describes. If a model or field was only renamed, state the rename with --rename <old>:<new>. Migrations on disk already lead from the database to `production`, so a migration planned now would be a second path between the same two contracts, and `db migrate` applies only one of them. For a type change, write the conversion in the migration.ts of the migration that changes the field; then run that migration.ts with `node`; then apply the migrations with `{bin} db migrate --to production --permit-policy-change --db <url>`. Otherwise put back in the contract source what these operations remove; then run `{bin} contract emit`; then run `{bin} db update --db <url>`.',
     );
   });
 
   it('says why a type change cannot be written as a migration when no plan can start where the database is', () => {
-    const { fix } = errorDataProtectionForbids({
+    const error = errorDataProtectionForbids({
       spaceId: 'app',
       command: 'db update',
       refusals: [
@@ -122,14 +123,14 @@ describe('errorDataProtectionForbids advice', () => {
       migrationPlan: { from: NOT_RECORDED, to: { kind: 'default' } },
     });
 
-    expect(fix).toContain(
+    expect(adviceText(error)).toContain(
       `A type change cannot be written as a migration here. ${NOT_RECORDED_REASON}.`,
     );
-    expect(fix).not.toContain('migration plan --');
+    expect(adviceText(error)).not.toContain('migration plan --');
   });
 
   it('says why a type change cannot be written as a migration when the database is already at the target', () => {
-    const { fix } = errorDataProtectionForbids({
+    const error = errorDataProtectionForbids({
       spaceId: 'app',
       command: 'db update',
       refusals: [
@@ -155,7 +156,7 @@ describe('errorDataProtectionForbids advice', () => {
       },
     });
 
-    expect(fix).toContain(
+    expect(adviceText(error)).toContain(
       'A type change cannot be written as a migration here. The database is already at the emitted contract and records every invariant it requires, so there is no migration to apply.',
     );
   });
@@ -163,7 +164,7 @@ describe('errorDataProtectionForbids advice', () => {
   it.each(['db migrate', 'db update', 'migration plan'] as const)(
     'never offers --permit-policy-change, --delete or --allow from %s',
     (command) => {
-      const { fix } = errorDataProtectionForbids({
+      const error = errorDataProtectionForbids({
         spaceId: 'app',
         command,
         refusals: [
@@ -181,7 +182,7 @@ describe('errorDataProtectionForbids advice', () => {
         invocation,
       }).toEnvelope();
 
-      expect(fix).not.toMatch(/--permit-policy-change|--delete|--allow/);
+      expect(adviceText(error)).not.toMatch(/--permit-policy-change|--delete|--allow/);
     },
   );
 });

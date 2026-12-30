@@ -12,8 +12,10 @@ import {
 } from '@internal/migration-tools/contract-snapshot-store';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import { dirname, join } from 'pathe';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
+import { chooseAction, editFileAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, printedPath } from '../../utils/printed-command';
 import type { UnrecordedSnapshot } from '../types';
 import type { OrderedResolution } from './run-migration';
@@ -57,7 +59,9 @@ function errorContractStoreUnsupported(targetId: string): CliStructuredError {
     'This target cannot store contracts in the database',
     {
       why: `The project asks for contracts to be stored in the database (\`db.ledgerContracts: true\` in prisma.config.ts), and the target "${targetId}" cannot store them. The database was not changed.`,
-      fix: 'Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.',
+      nextActions: [
+        editFileAction('Remove `db.ledgerContracts` from prisma.config.ts, or set it to `false`.'),
+      ],
       meta: { targetId },
     },
   );
@@ -115,21 +119,37 @@ export async function checkContractsToStore(args: {
   return ok(undefined);
 }
 
-function fixForContractNotStorable(
+function actionsForContractNotStorable(
   invocation: CliInvocation,
   spaceId: string,
   unreadable: UnrecordedSnapshot | undefined,
   turnOff: string,
-): string {
-  const emit = `\`${cliCommand(invocation, 'contract emit')}\``;
+): readonly NextAction[] {
+  const emit = cliCommand(invocation, 'contract emit');
   if (spaceId === APP_SPACE_ID) {
-    return `Restore the snapshot from version control and run the command again. Or ${turnOff}`;
+    return [
+      chooseAction('Restore the snapshot from version control and run the command again.'),
+      editFileAction(`Or ${turnOff}`),
+    ];
   }
-  const extension = `The migration belongs to the extension "${spaceId}".`;
   if (unreadable === undefined) {
-    return `${extension} Run ${emit}, which writes the snapshot of each migration the installed extension ships a contract for. If the extension ships none for this migration, ${turnOff}`;
+    return [
+      runCommandAction(
+        'Run this command, which writes the snapshot of each migration the installed extension ships a contract for',
+        emit,
+      ),
+      editFileAction(`If the extension ships none for this migration, ${turnOff}`),
+    ];
   }
-  return `${extension} Restore the snapshot from version control, or delete its folder, ${printedPath(invocation, dirname(unreadable.path))}, and run ${emit}, which writes it again if the installed extension ships a contract for this migration. Then run the command again. Or ${turnOff}`;
+  return [
+    chooseAction('Restore the snapshot from version control'),
+    runCommandAction(
+      `Or delete the snapshot's folder, ${printedPath(invocation, dirname(unreadable.path))}, and run this command, which writes it again if the installed extension ships a contract for this migration`,
+      emit,
+    ),
+    chooseAction('Then run the command that gave this error again.'),
+    editFileAction(`Or ${turnOff}`),
+  ];
 }
 
 function errorContractNotStorable(args: {
@@ -147,17 +167,21 @@ function errorContractNotStorable(args: {
       : unreadable === undefined
         ? `its contract snapshot, ${printedPath(invocation, expectedPath)}, is missing`
         : `its contract snapshot cannot be read: ${unreadable.reason}`;
+  const extension =
+    expectedPath === undefined || spaceId === APP_SPACE_ID
+      ? ''
+      : ` The migration belongs to the extension "${spaceId}".`;
   const turnOff =
     'run the command once with `db.ledgerContracts` set to `false` in prisma.config.ts, then put the setting back. The migration is then applied without storing its contract, unless an earlier migration stored the same one; without it, Prisma Studio and the Console cannot show its schema, nor what the next migration changes.';
   return errorRuntime(
     'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
     "A migration's contract cannot be stored",
     {
-      why: `The project asks for each migration's contract to be stored in the database (\`db.ledgerContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.`,
-      fix:
+      why: `The project asks for each migration's contract to be stored in the database (\`db.ledgerContracts: true\` in prisma.config.ts), and the contract of the migration "${dirName}" cannot be stored, because ${snapshot}. None of the project's migrations was applied.${extension}`,
+      nextActions:
         expectedPath === undefined
-          ? `To apply it, ${turnOff}`
-          : fixForContractNotStorable(invocation, spaceId, unreadable, turnOff),
+          ? [editFileAction(`To apply it, ${turnOff}`)]
+          : actionsForContractNotStorable(invocation, spaceId, unreadable, turnOff),
       meta: {
         spaceId,
         dirName,

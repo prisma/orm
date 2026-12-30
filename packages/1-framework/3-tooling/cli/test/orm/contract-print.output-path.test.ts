@@ -183,6 +183,7 @@ describe('contract print output path', () => {
     expect(erroredEnvelope(run).error).toMatchObject({
       code: 'CONTRACT.PRINT_OUTPUT_IS_PROJECT_FILE',
       summary: 'contract print would write over the config file',
+      nextActions: [{ kind: 'user-choice', label: 'Pick another --output path.' }],
       meta: { output: 'prisma.config.ts', file: 'prisma.config.ts' },
     });
     expect(await readFile(join(dir, 'prisma.config.ts'), 'utf-8')).toBe(configText);
@@ -203,6 +204,7 @@ describe('contract print output path', () => {
       expect(erroredEnvelope(run).error).toMatchObject({
         code: 'CONTRACT.PRINT_OUTPUT_IS_PROJECT_FILE',
         summary: 'contract print would write over an emitted contract file',
+        nextActions: [{ kind: 'user-choice', label: 'Pick another --output path.' }],
         meta: { output, file: output },
       });
       expect(await readdir(dir)).not.toContain('generated');

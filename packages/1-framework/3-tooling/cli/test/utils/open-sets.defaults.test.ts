@@ -23,9 +23,13 @@ describe('defaults over sets a later release may add to', () => {
   });
 
   it('treats an integrity violation its own release cannot produce as a bug', () => {
-    expect(() => integrityViolationToCheckFailure({ kind: LATER }, 'migrations', '/app')).toThrow(
-      'The integrity check found a violation of kind "later".',
-    );
+    expect(() =>
+      integrityViolationToCheckFailure({ kind: LATER }, 'migrations', {
+        cwd: '/app',
+        configPath: undefined,
+        dbGiven: false,
+      }),
+    ).toThrow('The integrity check found a violation of kind "later".');
   });
 
   it('treats a plan origin its own release cannot produce as a bug', () => {

@@ -16,6 +16,7 @@ import type { Diagnostic } from '@internal/utils/structured-error';
 import { isStructuredError, isStructuredErrorCode } from '@internal/utils/structured-error';
 import { isAbsolute, relative } from 'pathe';
 import { errorContractConfigMissing, errorRuntime } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { cliErrorFromStructured } from './caught-errors';
 
 /** The contract the configured source produced, and the warnings it reported. */
@@ -43,14 +44,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function failedToResolveContractSource(
   why: string,
-  fix: string,
+  advice: string,
   meta?: Record<string, unknown>,
   cause?: unknown,
   diagnostics?: readonly Diagnostic[],
 ) {
   return errorRuntime('CONTRACT.SOURCE_LOAD_FAILED', 'Failed to resolve contract source', {
     why,
-    fix,
+    nextActions: [chooseAction(advice)],
     ...ifDefined('diagnostics', diagnostics),
     ...ifDefined('meta', meta),
     ...ifDefined('cause', cause),

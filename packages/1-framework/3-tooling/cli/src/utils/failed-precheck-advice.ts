@@ -21,7 +21,7 @@ export function migrateFailedPrecheckAdvice(
   if (!signPermitted) return [chooseAction(`${replays}. ${SIGN_REFUSED}`)];
   return [
     runCommandAction(
-      `${replays}. If its schema already matches the contract, adopt it instead`,
+      `${replays}. If its schema already matches the contract, adopt it instead, which signs the database`,
       cliCommand(invocation, 'db sign'),
     ),
   ];
@@ -31,7 +31,7 @@ export function migrateFailedPrecheckAdvice(
 export function dbInitFailedPrecheckAdvice(invocation: CliInvocation): RunnerAdvice {
   return [
     runCommandAction(
-      `The database already holds part of the schema \`${cliCommand(invocation, 'db init')}\` would create. If its schema already matches the contract, adopt it instead`,
+      `The database already holds part of the schema \`${cliCommand(invocation, 'db init')}\` would create. If its schema already matches the contract, adopt it instead, which signs the database`,
       cliCommand(invocation, 'db sign'),
     ),
   ];

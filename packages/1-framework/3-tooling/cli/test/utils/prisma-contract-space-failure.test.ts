@@ -4,6 +4,7 @@ import {
 } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
+import { chooseAction } from '../../src/utils/next-actions';
 import { prismaContractSpaceRunnerFailureError } from '../../src/utils/prisma-contract-space-failure';
 
 const ownershipCheck =
@@ -28,6 +29,17 @@ function failedPrecheck(databaseUnchanged: boolean): MigrationRunnerFailure {
   );
 }
 
+const UP_TO_DATE =
+  'Before anything else, Prisma brings the records it keeps for itself in this database up to date';
+const NOT_MET = `${UP_TO_DATE}, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be.`;
+const BECAUSE_OF_THE_OBJECTS = `${UP_TO_DATE}, and stopped because of the objects named above.`;
+const HOW_TO_MEET_IT = {
+  kind: 'open-url',
+  label:
+    'The upgrade instructions say how to meet the requirement; follow them, then run the command again',
+  url: APP_UPGRADE_GUIDES_URL,
+};
+
 const earlierRelease = { earlierReleaseRecords: true };
 const freshDatabase = { earlierReleaseRecords: false };
 
@@ -39,25 +51,24 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: 'Prisma could not bring the records it keeps for itself in this database up to date',
-      why: ownershipCheck,
-      fix: `The database is unchanged. Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
-      nextActions: [
-        { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
-      ],
+      why: `${ownershipCheck} The database is unchanged. ${NOT_MET}`,
+      nextActions: [HOW_TO_MEET_IT],
       meta: failedPrecheck(true).meta,
     });
   });
 
   it('says what stays applied when the target could not roll the failure back', () => {
-    expect(prismaContractSpaceRunnerFailureError(failedPrecheck(false), earlierRelease).fix).toBe(
-      `The operations that ran before the failure stay applied. Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to meet it; follow them, then run the command again.`,
-    );
+    expect(
+      prismaContractSpaceRunnerFailureError(failedPrecheck(false), earlierRelease),
+    ).toMatchObject({
+      why: `${ownershipCheck} The operations that ran before the failure stay applied. ${NOT_MET}`,
+      nextActions: [HOW_TO_MEET_IT],
+    });
   });
 
   it('names each object in the way, with its schema, after the check it failed', () => {
@@ -84,7 +95,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
     );
 
     expect(prismaContractSpaceRunnerFailureError(failure, earlierRelease).why).toBe(
-      `${dependentsCheck} In this database, those objects are function public.count_markers(prisma_contract.marker[]) and view public.marker_view.`,
+      `${dependentsCheck} In this database, those objects are function public.count_markers(prisma_contract.marker[]) and view public.marker_view. The database is unchanged. ${BECAUSE_OF_THE_OBJECTS}`,
     );
   });
 
@@ -113,14 +124,19 @@ describe('prismaContractSpaceRunnerFailureError', () => {
     expect({
       message: error.message,
       why: error.why,
-      fix: error.fix,
       nextActions: error.nextActions,
     }).toEqual({
       message: 'Schema "prisma" holds table prisma.widgets, which Prisma did not create.',
-      why: `${holdsOnlyCheck} In this database, those objects are table prisma.widgets.`,
-      fix: `The database is unchanged. Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say more about this check.`,
+      why: `${holdsOnlyCheck} In this database, those objects are table prisma.widgets. The database is unchanged. ${BECAUSE_OF_THE_OBJECTS}`,
       nextActions: [
-        { kind: 'open-url', label: 'Follow the upgrade instructions', url: APP_UPGRADE_GUIDES_URL },
+        chooseAction(
+          'Deal with the objects named above as the explanation says, then run the command again.',
+        ),
+        {
+          kind: 'open-url',
+          label: 'The upgrade instructions say more about this check',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
       ],
     });
   });
@@ -136,7 +152,11 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       code: 'MIGRATION.EXECUTION_FAILED',
       message: 'Prisma could not bring the records it keeps for itself in this database up to date',
       why: 'permission denied for database',
-      fix: 'The database is unchanged. Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped there; correct the cause above and run the command again.',
+      nextActions: [
+        chooseAction(
+          'The database is unchanged. Before anything else, Prisma brings the records it keeps for itself in this database up to date, and stopped there; correct the cause above and run the command again.',
+        ),
+      ],
     });
   });
 
@@ -147,12 +167,10 @@ describe('prismaContractSpaceRunnerFailureError', () => {
       expect({
         message: error.message,
         why: error.why,
-        fix: error.fix,
         nextActions: error.nextActions,
       }).toEqual({
         message: 'Prisma could not set up the records it keeps for itself in this database',
         why: ownershipCheck,
-        fix: 'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which sets them up.',
         nextActions: [
           {
             kind: 'user-choice',
@@ -164,9 +182,13 @@ describe('prismaContractSpaceRunnerFailureError', () => {
     });
 
     it('says that running the command again finishes what the failed run left applied', () => {
-      expect(prismaContractSpaceRunnerFailureError(failedPrecheck(false), freshDatabase).fix).toBe(
-        'The operations that ran before the failure stay applied. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which finishes setting them up.',
-      );
+      expect(
+        prismaContractSpaceRunnerFailureError(failedPrecheck(false), freshDatabase).nextActions,
+      ).toEqual([
+        chooseAction(
+          'The operations that ran before the failure stay applied. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because this database does not meet the requirement above, which says what the database, or the role that runs the command, must be. Meet it, then run the command again, which finishes setting them up.',
+        ),
+      ]);
     });
 
     it('says to deal with the objects a check found, without the upgrade instructions', () => {
@@ -191,8 +213,7 @@ describe('prismaContractSpaceRunnerFailureError', () => {
 
       const error = prismaContractSpaceRunnerFailureError(failure, freshDatabase);
 
-      expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-        fix: 'The database is unchanged. Before anything else, Prisma sets up the records it keeps for itself in this database, and stopped because of the objects named above. Deal with them as the explanation says, then run the command again, which sets them up.',
+      expect({ nextActions: error.nextActions }).toEqual({
         nextActions: [
           {
             kind: 'user-choice',

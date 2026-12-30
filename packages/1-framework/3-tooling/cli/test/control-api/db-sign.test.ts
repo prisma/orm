@@ -26,6 +26,7 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { signContractSpaces } from '../../src/control-api/operations/db-sign';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { databaseConfig } from '../helpers/database-config';
 
 const LATER = 'later' as unknown as FutureCase;
@@ -206,12 +207,17 @@ describe('signContractSpaces', () => {
     expect({
       code: failure.code,
       why: failure.why,
-      fix: failure.fix,
+      nextActions: failure.nextActions,
       meta: failure.meta,
     }).toEqual({
       code: 'MIGRATION.CONCURRENT_CHANGE',
       why: "The database's policies changed after db sign checked them: change moved from migrate, reconcile to migrate. db sign did not sign the application space.",
-      fix: 'Sign again, which checks the policies anew: {bin} db sign --config config/prisma.config.ts --db <url>',
+      nextActions: [
+        runCommandAction(
+          'Sign again, which checks the policies anew',
+          '{bin} db sign --config config/prisma.config.ts --db <url>',
+        ),
+      ],
       meta: {
         reason: 'databasePolicies',
         spaceId: 'app',
@@ -298,7 +304,7 @@ describe('signContractSpaces', () => {
     },
   );
 
-  it('names the spaces whose markers it wrote when the family reports another outcome it does not know', async () => {
+  it('names the spaces whose markers it wrote when the family reports another outcome it does not know, and repeats the flags of the run in the db sign it advises', async () => {
     const family = familySigning((spaces) =>
       signedEverySpace(spaces).map((signature) =>
         signature.space === 'pgvector' ? { status: LATER, space: 'pgvector' } : signature,
@@ -311,13 +317,24 @@ describe('signContractSpaces', () => {
       aggregate,
       frameworkComponents: [],
       migrationsDir: MIGRATIONS_DIR,
-      invocation: INVOCATION,
+      invocation: {
+        cwd: '/work',
+        configPath: 'app/prisma.config.ts',
+        dbGiven: true,
+        rerunArgs: ['--advance-ref', 'staging'],
+      },
     });
 
     const failure = result.assertNotOk();
-    expect({ why: failure.why, fix: failure.fix }).toEqual({
+    expect({ why: failure.why, nextActions: failure.nextActions }).toEqual({
       why: 'The family\'s signing reported the outcome "later", which this version of the CLI cannot read. The family package may be from a later release than the CLI. The contract signatures of space "app" now hold its contract\'s hashes, but no ref was advanced.',
-      fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a signature that already holds its contract's hashes is left unchanged.",
+      nextActions: [
+        chooseAction('Install the same release of every Prisma package'),
+        runCommandAction(
+          "Then run db sign again; running it again is safe: a signature that already holds its contract's hashes is left unchanged",
+          '{bin} db sign --advance-ref staging --config app/prisma.config.ts --db <url>',
+        ),
+      ],
     });
   });
 

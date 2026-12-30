@@ -267,7 +267,7 @@ withTempDir(({ createTempDir }) => {
           actions: [
             'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `prisma-test contract emit`; then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
             expect.stringMatching(
-              /^To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
+              /^Or: To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
             ),
           ],
         });

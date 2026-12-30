@@ -15,6 +15,7 @@ import { flag, noDataLines } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
 import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
@@ -34,7 +35,7 @@ import {
   configuredExtensionIdsOf,
   leftoverExtensionClause,
 } from '../../utils/leftover-extension';
-import { chooseAction } from '../../utils/next-actions';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -157,7 +158,9 @@ function signatureDriftDiagnostic(drift: unknown): Diagnostic {
 
 function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
-    return errorSignatureMissing();
+    return errorSignatureMissing({
+      nextActions: [runCommandAction('Sign the database', cliCommand(invocation, 'db sign'))],
+    });
   }
   if (result.code === VERIFY_CODE_SIGNATURE_MISMATCH) {
     const storageMatch = result.signature?.storageHash === result.contract.storageHash;
@@ -191,7 +194,7 @@ function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvo
   }
   return errorRuntime('CONTRACT.VERIFY_FAILED', result.summary, {
     why: 'Verification failed',
-    fix: 'Check contract and database state',
+    nextActions: [chooseAction('Check contract and database state')],
   });
 }
 
@@ -215,7 +218,6 @@ function errorStorageHashMismatch(
     'The database is signed with a different contract',
     {
       why: `The database's contract signature records contract ${hashes.actual ?? 'none'}, and this contract is ${hashes.expected}: the database has not been brought to this contract, or this contract is older than the database's.`,
-      fix: choices.join(' '),
       nextActions: choices.map(chooseAction),
       meta: hashes,
     },
@@ -608,6 +610,7 @@ export function createDbVerifyCommand(
         config: ctx.config,
         db: args.flags.db,
         commandLine: command,
+        retryCommand: retryCommandFor({ invocation: ctx, commandName: command }),
       });
       if (!connection.ok) {
         return notOk(connection.failure);

@@ -32,8 +32,9 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import { CliStructuredError } from '../../utils/cli-errors';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { errorDatabasePoliciesMovedDuringSign } from '../../utils/policy-errors';
-import type { CliInvocation } from '../../utils/printed-command';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import type { OnControlProgress, SignatureNotRemovedReport } from '../types';
 import { buildContractSpaceAggregate } from './contract-space-aggregate-loader';
 import { checkRunPolicies, databasePoliciesInForce } from './database-policies';
@@ -266,7 +267,7 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
     return notOk(
       new CliStructuredError('MIGRATION.CONTRACT_SPACE_VIOLATION', 'Aggregate verifier failed', {
         why: verified.failure.detail,
-        fix: 'Check database connectivity and the introspection tooling.',
+        nextActions: [chooseAction('Check database connectivity and the introspection tooling.')],
         docsUrl: 'https://pris.ly/contract-spaces',
       }),
     );
@@ -344,7 +345,13 @@ export async function signContractSpaces<TFamilyId extends string, TTargetId ext
         'Signing reported an outcome this CLI does not know',
         {
           why: `The family's signing reported ${unknown}, which this version of the CLI cannot read. The family package may be from a later release than the CLI.${written}`,
-          fix: "Install the same release of every Prisma package, then run db sign again. Running it again is safe: a signature that already holds its contract's hashes is left unchanged.",
+          nextActions: [
+            chooseAction('Install the same release of every Prisma package'),
+            runCommandAction(
+              "Then run db sign again; running it again is safe: a signature that already holds its contract's hashes is left unchanged",
+              cliCommand(options.invocation, 'db sign', options.invocation.rerunArgs ?? []),
+            ),
+          ],
         },
       ),
     );

@@ -16,6 +16,7 @@ import {
   writeAdvancedRef,
 } from '../../src/control-api/operations/ref-advancement';
 import type { RenderContractDtsResult } from '../../src/control-api/render-contract-dts';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const HASH_A = `${'a'.repeat(64)}`;
@@ -315,7 +316,10 @@ describe('preflightRefAdvancement', () => {
       expect(result.failure.toEnvelope()).toMatchObject({
         code: 'CONTRACT.TYPES_RENDER_FAILED',
         why: expect.stringContaining('relation author must declare nullability'),
-        fix: expect.stringContaining('contract emit'),
+        nextActions: [
+          runCommandAction('See why the contract does not emit', '{bin} contract emit'),
+          chooseAction('Then fix the contract, and run the command that gave this error again.'),
+        ],
         where: { path: contractJsonPath },
       });
     }

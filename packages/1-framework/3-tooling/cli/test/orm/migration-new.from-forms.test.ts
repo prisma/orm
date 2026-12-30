@@ -1,6 +1,7 @@
 import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { harness } from './fixtures/migration-plan-project';
 import {
   createOfflineProject,
@@ -210,28 +211,43 @@ describe('migration new --from on an empty migrations directory', () => {
   it.each([
     {
       dbRef: false,
-      fix: 'Omit --from, or pass --from @empty: the first migration starts from an empty database.',
+      nextActions: [
+        chooseAction(
+          'Omit --from, or pass --from @empty: the first migration starts from an empty database.',
+        ),
+      ],
     },
     {
       dbRef: true,
-      fix: "Run `prisma-test migration plan` first, which writes the baseline migration for the db ref. Pass --from @empty only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.",
+      nextActions: [
+        runCommandAction(
+          'Run this command first, which writes the baseline migration for the db ref',
+          'prisma-test migration plan',
+        ),
+        chooseAction(
+          "Or pass --from @empty, but only for a database that is empty: one at the db ref's contract cannot apply a migration from an empty database.",
+        ),
+      ],
     },
-  ])('refuses any other contract, and says what to do (db ref: $dbRef)', async ({ dbRef, fix }) => {
-    const empty = await createOfflineProject({ storageHash: HASH_TO });
-    if (dbRef) {
-      await seedDbRef({ appMigrationsDir: empty.appMigrationsDir, storageHash: HASH_FROM });
-    }
+  ])(
+    'refuses any other contract, and says what to do (db ref: $dbRef)',
+    async ({ dbRef, nextActions }) => {
+      const empty = await createOfflineProject({ storageHash: HASH_TO });
+      if (dbRef) {
+        await seedDbRef({ appMigrationsDir: empty.appMigrationsDir, storageHash: HASH_FROM });
+      }
 
-    expect(await scaffold(empty, HASH_FROM)).toMatchObject({
-      exitCode: 2,
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.HASH_NOT_IN_GRAPH',
-          why: `--from "${HASH_FROM}" must name a contract a migration in migrations/app records, or @empty, and migrations/app has no migrations yet.`,
+      expect(await scaffold(empty, HASH_FROM)).toMatchObject({
+        exitCode: 2,
+        envelope: {
+          ok: false,
+          error: {
+            code: 'MIGRATION.HASH_NOT_IN_GRAPH',
+            why: `--from "${HASH_FROM}" must name a contract a migration in migrations/app records, or @empty, and migrations/app has no migrations yet.`,
+          },
+          nextActions,
         },
-        nextActions: [{ kind: 'user-choice', label: fix }],
-      },
-    });
-  });
+      });
+    },
+  );
 });

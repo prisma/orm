@@ -6,6 +6,7 @@ import { flag } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import { errorTargetMigrationNotSupported, requireLiveDatabase } from '../../utils/cli-errors';
 import {
   closeQuietly,
@@ -138,6 +139,7 @@ export const migrationLogCommand = defineOrmCommand({
       hasDriver: ctx.config.driver !== undefined,
       why: 'migration log needs a database connection and driver to read the ledger (set db.connection in prisma.config.ts, or pass --db <url>)',
       commandName: 'migration log',
+      retryCommand: retryCommandFor({ invocation: ctx, commandName: 'migration log' }),
     });
     if (missingDb !== null) {
       return notOk(normalizeError(missingDb));

@@ -48,6 +48,23 @@ async function scaffoldedDirs(project: OfflineProject): Promise<readonly string[
   return (await readdir(project.appMigrationsDir)).filter((entry) => entry !== 'refs').sort();
 }
 
+function baselineFirst(config: string) {
+  return [
+    runCommandAction(
+      'Run this command first; on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed',
+      `prisma-test migration plan${config}`,
+    ),
+    runCommandAction(
+      'Then see the contracts the new migration can start at',
+      `prisma-test migration list${config}`,
+    ),
+    runCommandAction(
+      'Then run this command with the contract the new migration starts at; without `--from`, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold',
+      `prisma-test migration new --from <contract>${config}`,
+    ),
+  ];
+}
+
 describe('migration new', () => {
   it('settles as a completed envelope carrying the scaffold document', async () => {
     const project = await createOfflineProject({ storageHash: HASH_TO });
@@ -256,9 +273,12 @@ describe('migration new', () => {
       client: { renderContractDts: renderContractDtsMock },
     });
 
-    expect(result.ok ? undefined : result.failure.fix).toBe(
-      'Run `{bin} contract emit --config app/prisma.config.ts` first to generate the contract',
-    );
+    expect(result.ok ? undefined : result.failure.nextActions).toEqual([
+      runCommandAction(
+        'Generate the contract first',
+        '{bin} contract emit --config app/prisma.config.ts',
+      ),
+    ]);
   });
 
   it('scaffolds from the db ref on a forked graph', async () => {
@@ -290,13 +310,7 @@ describe('migration new', () => {
         code: 'MIGRATION.HASH_NOT_IN_GRAPH',
         meta: { ref: { name: 'db' }, storageHash: HASH_FROM },
       },
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Run `prisma-test migration plan` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run `migration new` with `--from` the contract the new migration starts at, which `prisma-test migration list` shows: without it, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold.',
-        },
-      ],
+      nextActions: baselineFirst(''),
     });
     expect(await scaffoldedDirs(project)).toEqual([]);
   });
@@ -313,13 +327,7 @@ describe('migration new', () => {
     const envelope = run.envelope;
 
     expect(envelope).toMatchObject({
-      nextActions: [
-        {
-          kind: 'user-choice',
-          label:
-            'Run `prisma-test migration plan --config prisma.config.ts` first: on an empty graph it writes the baseline migration for the db ref, and a delta to the emitted contract when the contract changed. Then run `migration new` with `--from` the contract the new migration starts at, which `prisma-test migration list --config prisma.config.ts` shows: without it, `migration new` starts from the db ref, where a contract that did not change leaves nothing to scaffold.',
-        },
-      ],
+      nextActions: baselineFirst(' --config prisma.config.ts'),
     });
   });
 

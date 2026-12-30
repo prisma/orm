@@ -356,7 +356,6 @@ describe('executeMigrate, database policies', () => {
         severity: 'error',
         summary: 'permitPolicyChange needs a target of kind ref',
         why,
-        fix: recovery,
         nextActions: [{ kind: 'user-choice', label: recovery }],
         meta: hash === undefined ? {} : { to: hash },
       });

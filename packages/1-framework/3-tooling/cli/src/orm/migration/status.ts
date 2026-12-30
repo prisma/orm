@@ -512,6 +512,7 @@ export const migrationStatusCommand = defineOrmCommand({
     const { to } = args.flags;
     const liveTarget = isLiveSignatureRef(to);
     const missingDb = requireDatabaseToRead({
+      invocation: ctx,
       to,
       dbConnection,
       hasDriver,
@@ -537,7 +538,7 @@ export const migrationStatusCommand = defineOrmCommand({
     const { aggregate, contractHash, databaseConfigLocation, contractRefusal } = loaded.value;
     const invocation = cliInvocation(ctx, args.flags.db);
     const refs: Refs = aggregate.app.refs;
-    findings.push(...unreadableFileDiagnostics(aggregate, migrationsDir, ctx.cwd));
+    findings.push(...unreadableFileDiagnostics(aggregate, migrationsDir, invocation));
 
     const contractConfig = {
       contract: ifDefined('output', contractPathFor(ctx.config)),

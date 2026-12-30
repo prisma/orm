@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { chooseAction } from '../../src/utils/next-actions';
 import {
   AUDIT_MIGRATION,
   AUDIT_SPACE,
@@ -23,7 +24,7 @@ describe("executeMigrate, data protection, an extension space's migration", () =
     });
 
     expect(result.ok ? undefined : result.failure.toEnvelope()).toMatchObject({
-      fix: KEEP_EXTENSION_DATA,
+      nextActions: [chooseAction(KEEP_EXTENSION_DATA)],
       meta: {
         operations: [
           {

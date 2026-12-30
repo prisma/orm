@@ -436,6 +436,26 @@ describe('db init', () => {
     });
   });
 
+  it('repeats --config and the flags in the command it suggests when no connection is configured', async () => {
+    const run = await harness(ormConfig({ db: undefined })).run(
+      ['db', 'init', '--advance-ref', 'staging', '--config', 'staging.config.ts', '--json'],
+      { cwd: projectDir },
+    );
+
+    expect(run.envelope).toMatchObject({
+      error: {
+        nextActions: [
+          {
+            kind: 'run-command',
+            command:
+              'prisma-test db init --advance-ref staging --config staging.config.ts --db <url>',
+          },
+          { kind: 'edit-file' },
+        ],
+      },
+    });
+  });
+
   it('errors when the target has no migration runner', async () => {
     const run = await harness(
       ormConfig({ target: { ...DESCRIPTOR, kind: 'target', id: 'postgres' } }),
@@ -528,12 +548,12 @@ describe('db init', () => {
       ok: false,
       error: {
         code: 'MIGRATION.PLANNING_FAILED',
-        why: 'destructive operation disallowed: Add validator on events',
+        why: 'destructive operation disallowed: Add validator on events. `db init` applies only additive changes.',
         nextActions: [
           {
             kind: 'run-command',
             label:
-              'Apply the change with db update, which asks what each operation that would lose data means',
+              'Apply the change with db update, which also applies widening and destructive changes; unless the database permits data loss, it first asks what each operation that would lose data means, and you answer with --delete or --rename',
             command: 'prisma-test db update',
           },
         ],
@@ -562,7 +582,10 @@ describe('db init', () => {
     expect(run.envelope).toMatchObject({
       error: {
         nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
+          {
+            label: 'Apply the change with db update, which also applies widening changes',
+            command: 'prisma-test db update',
+          },
         ],
       },
     });
@@ -577,9 +600,22 @@ describe('db init', () => {
       error: {
         nextActions: [
           {
-            label: 'Plan a migration, since db update does not apply data operations',
+            kind: 'run-command',
+            label:
+              'Since db update does not apply data operations, which a migration can include, plan a migration',
             command: 'prisma-test migration plan --from @empty',
           },
+          {
+            kind: 'edit-file',
+            label:
+              'Then replace each placeholder(...) call in the migration.ts that plan writes, if it has any',
+          },
+          {
+            kind: 'run-command',
+            label: 'Then run that migration.ts',
+            command: 'node <migration directory>/migration.ts',
+          },
+          { kind: 'user-choice', label: 'Then apply it with `prisma-test db migrate`' },
         ],
       },
     });

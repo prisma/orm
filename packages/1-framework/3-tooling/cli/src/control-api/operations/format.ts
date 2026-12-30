@@ -7,6 +7,7 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { join } from 'pathe';
 import { type CliStructuredError, errorRuntime } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { errorFromCaught } from './caught-errors';
 
 export interface FormatOperationOptions {
@@ -32,7 +33,7 @@ async function formatOneFile(
     return notOk(
       errorRuntime('CONTRACT.SOURCE_LOAD_FAILED', 'Failed to read contract source file', {
         why: error instanceof Error ? error.message : String(error),
-        fix: `Check that ${inputPath} exists and is readable.`,
+        nextActions: [chooseAction(`Check that ${inputPath} exists and is readable.`)],
         cause: error,
       }),
     );
@@ -46,7 +47,7 @@ async function formatOneFile(
       return notOk(
         errorRuntime('PSL.PARSE_FAILED', 'Cannot format PSL with parse errors', {
           why: error.message,
-          fix: 'Fix the parse errors in your schema and try again.',
+          nextActions: [chooseAction('Fix the parse errors in your schema and try again.')],
           meta: { diagnostics: error.meta?.['diagnostics'] },
           cause: error,
         }),
@@ -61,7 +62,7 @@ async function formatOneFile(
     return notOk(
       errorRuntime('CLI.FILE_WRITE_FAILED', 'Failed to write formatted contract source file', {
         why: error instanceof Error ? error.message : String(error),
-        fix: `Check that ${inputPath} is writable.`,
+        nextActions: [chooseAction(`Check that ${inputPath} is writable.`)],
         cause: error,
       }),
     );

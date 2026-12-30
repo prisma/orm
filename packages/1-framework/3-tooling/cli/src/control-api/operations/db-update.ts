@@ -96,15 +96,14 @@ export async function executeDbUpdate<TFamilyId extends string, TTargetId extend
   }
   const contractStorageHash = options.contract.storage.storageHash;
   if (options.ref !== undefined && options.ref.hash !== contractStorageHash) {
-    const fix = `Pass the contract the ref names, or a ref whose hash is ${contractStorageHash}.`;
+    const advice = `Pass the contract the ref names, or a ref whose hash is ${contractStorageHash}.`;
     return notOk(
       new ActionableCliError(
         'CLI.INVALID_ARGUMENTS',
         'The ref names another contract than the one db update reconciles to',
         {
           why: `db update was given ref "${options.ref.name}" at ${options.ref.hash}, but the contract it reconciles to is ${contractStorageHash}.`,
-          fix,
-          nextActions: [chooseAction(fix)],
+          nextActions: [chooseAction(advice)],
           meta: {
             ref: { name: options.ref.name, hash: options.ref.hash },
             contractStorageHash,

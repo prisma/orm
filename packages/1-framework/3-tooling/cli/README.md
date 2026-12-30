@@ -366,7 +366,7 @@ Options:
 - `--signature-only`: Skip schema verification and only check the database's contract signature
 - `--schema-only`: Skip signature verification and only check whether the live schema satisfies the contract
 - `--strict`: When schema verification runs, schema elements not present in the contract are considered an error
-- `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `PN-CLI-4012`). `--schema-only --strict` is valid.
+- `--signature-only` cannot be combined with `--schema-only` or `--strict` (exit code 2, `CLI.INVALID_VERIFY_MODE`). `--schema-only --strict` is valid.
 - `--json`: Output as JSON object
 - `-q, --quiet`: Quiet mode (errors only)
 - `-v, --verbose`: Verbose output (debug info, timings)
@@ -434,10 +434,10 @@ export default defineConfig({
 3. **Create Family Instance**: Creates a `ControlStack` via `createControlStack()` and passes it to `config.family.create(stack)` to create a family instance
 4. **Verify Contract signature**: Calls `familyInstance.verify()` which:
    - Reads the contract signature from the database
-   - Compares signature presence: Returns `PN-RUN-3001` if signature is missing
-   - Compares target compatibility: Returns `PN-RUN-3003` if contract target doesn't match config target
-   - Compares storage hash: Returns `PN-RUN-3002` if `storageHash` doesn't match
-   - Compares profile hash: Returns `PN-RUN-3002` if `profileHash` doesn't match (when present)
+   - Compares signature presence: Returns `CONTRACT.SIGNATURE_MISSING` if signature is missing
+   - Compares target compatibility: Returns `CONTRACT.TARGET_MISMATCH` if contract target doesn't match config target
+   - Compares storage hash: Returns `CONTRACT.SIGNATURE_MISMATCH` if `storageHash` doesn't match
+   - Compares profile hash: Returns `CONTRACT.SIGNATURE_MISMATCH` if `profileHash` doesn't match (when present)
    - Checks codec coverage (optional): Compares contract column types against supported codec types and reports missing codecs
 5. **Verify Schema (default)**: Unless `--signature-only` is provided, calls `familyInstance.schemaVerify()` to catch schema mismatches such as missing tables or columns after manual DDL. By default this runs in tolerant mode; `--strict` treats schema elements not present in the contract as an error.
 6. **Schema-only mode**: `--schema-only` skips signature verification entirely and runs only `schemaVerify()`. This is useful for brownfield adoption and corrupt-signature diagnosis.
@@ -464,9 +464,12 @@ Signature-only success:
 
 Signature failure:
 ```text
-✖ Signature missing (PN-RUN-3001)
-  Why: Contract signature not found in database
-  Fix: Run `prisma db sign --db <url>` to create signature
+✘ Contract signature missing
+
+✘ [CONTRACT.SIGNATURE_MISSING] Database not signed
+  why: The database has no contract signature
+→ Sign the database: prisma db sign
+  docs: https://www.prisma.io/docs/orm/reference/error-reference/CONTRACT.SIGNATURE_MISSING
 ```
 
 Schema drift failure:
@@ -492,10 +495,10 @@ Every mode and outcome has this one shape. `outcome` is `match`, `signature-mism
 
 **Error Codes:**
 
-- `PN-CLI-4010`: Missing driver in config — provide a driver descriptor
-- `PN-RUN-3001`: Signature missing - Contract signature not found in database
-- `PN-RUN-3002`: The database is signed with a different contract
-- `PN-RUN-3003`: Target mismatch - Contract target does not match config target
+- `CONFIG.DRIVER_REQUIRED`: Missing driver in config — provide a driver descriptor
+- `CONTRACT.SIGNATURE_MISSING`: Database not signed - The database has no contract signature
+- `CONTRACT.SIGNATURE_MISMATCH`: The database is signed with a different contract
+- `CONTRACT.TARGET_MISMATCH`: Target mismatch - Contract target does not match config target
 - Exit code 1 with schema verification payload: Schema does not match the contract (default mode or `--schema-only`)
 
 **Family Requirements:**
@@ -786,8 +789,8 @@ sql schema (tables: 2)
 ```
 
 **Error Codes:**
-- `PN-CLI-4010`: Missing driver in config — provide a driver descriptor
-- `PN-CLI-4005`: Missing database connection — provide `--db <url>` or set `db.connection` in config
+- `CONFIG.DRIVER_REQUIRED`: Missing driver in config — provide a driver descriptor
+- `CONFIG.DB_CONNECTION_REQUIRED`: Missing database connection — provide `--db <url>` or set `db.connection` in config
 
 **Family Requirements:**
 
@@ -978,7 +981,7 @@ prisma db init --json
 
 - Unless the `CI` environment variable is `false`, which turns detection off whatever else is set, the CLI detects CI when `CI` is set or when a variable that CI services set is present, such as `BUILD_NUMBER`, `BUILD_ID` or `GITHUB_ACTIONS`.
 - `MIGRATION.REF_NOT_ADVANCED_IN_CI` appears only when CI is the only reason no ref moves. It is one line: `Ref db not advanced because CI was detected. Silence this notice with --no-advance-ref.` A pipeline silences it with `--no-advance-ref`. On a development machine, see the error reference entry the code links to: unset the variable or set `CI=false`, or run the command again with `--advance-ref db`.
-- A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which applies nothing if the contract has not changed since and writes the ref; or, when the snapshot store could not be read, repairing that entry first.
+- A ref that cannot be written is the warning `MIGRATION.REF_NOT_WRITTEN`, and the command still exits 0. Its next action is the command the warning prints: `migration ref set <name> <hash>` when a migration on disk ends at the contract the database is at and its snapshot is stored; otherwise the run's command with `--advance-ref <name>` and without its statements (`--rename`, `--delete`, `--allow`), which writes the ref (`db init` and `db update` then apply nothing if their target contract, the extensions and the database have not changed since; `db migrate` applies the migrations that the database lacks up to its target, which moves with the emitted contract or with the ref in `--to`, and one of them can delete data); or, when the snapshot store could not be read, repairing that entry first.
 - Without a ref the run also stores no snapshot of the contract it applied, which a later `db update` with statements such as `--rename` reads.
 - `--dry-run` reports the ref an apply would advance as `advancedRef`, with `mode: 'plan'`, and writes nothing. When CI is the only reason no ref would move, it reports the same line, worded for a preview (`Ref db would not be advanced because CI was detected. …`).
 
@@ -1093,13 +1096,12 @@ Applying migration plan and verifying schema...
 ```
 
 **Error Codes:**
-- `PN-CLI-4004`: Contract file not found
-- `PN-CLI-4005`: Missing database URL
-- `PN-CLI-4008`: Unsupported JSON format (`--json ndjson` is rejected for `db init`)
-- `PN-CLI-4010`: Missing driver in config
-- `PN-CLI-4020`: Migration planning failed (conflicts)
-- `PN-CLI-4021`: Target does not support migrations
-- `PN-RUN-3000`: Runtime error (includes signature mismatch failures)
+- `CLI.FILE_NOT_FOUND`: Contract file not found
+- `CONFIG.DB_CONNECTION_REQUIRED`: Missing database URL
+- `CONFIG.DRIVER_REQUIRED`: Missing driver in config
+- `MIGRATION.PLANNING_FAILED`: Migration planning failed (conflicts)
+- `MIGRATION.TARGET_UNSUPPORTED`: Target does not support migrations
+- When applying fails: the runner's own code, such as `MIGRATION.PRECHECK_FAILED` or `MIGRATION.SCHEMA_VERIFY_FAILED`
 
 **Behavior Notes:**
 
@@ -1253,7 +1255,7 @@ prisma migration plan [--config <path>] [--name <slug>] [--from <contract>] [--t
 4. Diffs the starting contract against the destination using the target's migration planner
 5. Scaffolds a new migration package: `migration.ts` (containing `placeholder(...)` lambdas for any data transforms), `migration.json` (with a content-addressed `migrationHash` over the planned ops, or over `[]` when the planner could not lower any calls because of placeholders), and `ops.json` (the planned ops, or `[]` in the placeholder-blocked case). The bookend contracts are written write-if-absent into the shared snapshot store at `migrations/snapshots/<hex>/contract.{json,d.ts}`. The package is **always** fully attested — there is no draft state on disk.
 6. Reports each warning the planner raised as a `warn` diagnostic under its own code, such as `MIGRATION.DOCUMENTS_NOT_REWRITTEN`, as `db update` and `db init` do, and an origin caveat, a default origin that forks the graph, as `MIGRATION.PLAN_ORIGIN_FORKS`
-7. If the plan has unfilled `placeholder(...)` slots, the command succeeds (a warning, not a failure) and asks the developer to fill in the slots before re-emitting. `placeholderPaths` lists the written directories whose `migration.ts` has slots, and the next step names only those files, so an auto-baseline written beside the migration is not named. The output still lists the operations that resolved, and any `Statements applied`, so a rename and the drops beside it show; JSON `operations` lists the same operations, so the `operationIndexes` of `appliedStatements` point into it. A `--convert` or `--backfill` statement of a model field is listed with the slot it wrote, as `convert field "User.age" (conversion slot written in migration.ts)` or `backfill field "User.name" (backfill slots written in migration.ts)`, and empty `operationIndexes`, always: its operations are not attributed to it. A `--backfill` of a value object field lists its fills, which are pending until the slot is filled. The on-disk `ops.json` is `[]` and `migrationHash` is the hash of `(metadata, [])`, so applying the migration as-written will not advance the storage hash to the intended destination — the runner's destination-hash post-check surfaces this as a state mismatch. After filling in the placeholders, run `node <package dir>/migration.ts` to re-emit `ops.json` and the corresponding `migrationHash`. `PN-MIG-2001` is raised only at self-emit time when a slot is still unfilled.
+7. If the plan has unfilled `placeholder(...)` slots, the command succeeds (a warning, not a failure) and asks the developer to fill in the slots before re-emitting. `placeholderPaths` lists the written directories whose `migration.ts` has slots, and the next step names only those files, so an auto-baseline written beside the migration is not named. The output still lists the operations that resolved, and any `Statements applied`, so a rename and the drops beside it show; JSON `operations` lists the same operations, so the `operationIndexes` of `appliedStatements` point into it. A `--convert` or `--backfill` statement of a model field is listed with the slot it wrote, as `convert field "User.age" (conversion slot written in migration.ts)` or `backfill field "User.name" (backfill slots written in migration.ts)`, and empty `operationIndexes`, always: its operations are not attributed to it. A `--backfill` of a value object field lists its fills, which are pending until the slot is filled. The on-disk `ops.json` is `[]` and `migrationHash` is the hash of `(metadata, [])`, so `db migrate` refuses the migration as written (`MIGRATION.UNFILLED_PLACEHOLDER`). After filling in the placeholders, run `node <package dir>/migration.ts` to re-emit `ops.json` and the corresponding `migrationHash`. That run fails with the same code while a slot is still unfilled.
 
 **Outputs:**
 - `migrations/<dir>/migration.ts` — editable migration source (with `placeholder(...)` slots when the planner inserted them)

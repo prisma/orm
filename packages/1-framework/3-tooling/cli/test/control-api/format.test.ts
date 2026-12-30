@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeFormat } from '../../src/control-api/operations/format';
+import { chooseAction } from '../../src/utils/next-actions';
 
 function mockConfig(overrides: Record<string, unknown>) {
   return overrides as unknown as PrismaConfig;
@@ -210,7 +211,9 @@ describe('executeFormat', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.failure.code).toBe('CONTRACT.SOURCE_LOAD_FAILED');
-      expect(result.failure.fix).toContain(missing);
+      expect(result.failure.nextActions).toEqual([
+        chooseAction(`Check that ${missing} exists and is readable.`),
+      ]);
     }
     expect(await readFile(a, 'utf-8')).toBe(FORMATTED_PSL);
     expect(await readFile(c, 'utf-8')).toBe(FORMATTED_PSL);

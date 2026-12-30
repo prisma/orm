@@ -82,7 +82,8 @@ export interface SnapshotPlace {
   /** For the application: whether a migration of its graph ends at the head. */
   readonly headReachedByMigration: boolean;
   readonly migrationsDir: string;
-  readonly cwd: string;
+  /** The run whose directory the paths are printed from, and whose flags the command repeats. */
+  readonly invocation: CliInvocation;
 }
 
 /**
@@ -92,7 +93,8 @@ export function snapshotRewrite(place: SnapshotPlace): SnapshotRewrite | undefin
   if (place.hash !== place.headHash) return undefined;
   return snapshotRewriteAt(
     { spaceId: place.spaceId, reachedByMigration: place.headReachedByMigration },
-    relative(place.cwd, contractSnapshotDir(place.migrationsDir, place.hash)),
+    relative(place.invocation.cwd, contractSnapshotDir(place.migrationsDir, place.hash)),
+    place.invocation,
   );
 }
 

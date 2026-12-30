@@ -16,7 +16,7 @@ function place(spaceId: string, hash: string, headReachedByMigration = true) {
     headHash: HEAD,
     headReachedByMigration,
     migrationsDir: '/work/migrations',
-    cwd: '/work',
+    invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
   };
 }
 

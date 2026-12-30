@@ -88,7 +88,7 @@ describe('the orm command family', () => {
       {
         from: 'migration apply',
         flag: undefined,
-        replacement: ['{bin} db migrate --to <contract>'],
+        replacement: ['{bin} db migrate --to <contract> --db <url> --config <path>'],
       },
       { from: 'db migrate', flag: 'show', replacement: ['{bin} db migrate --dry-run'] },
       { from: 'migration status', flag: 'graph', replacement: ['{bin} migration graph'] },
@@ -120,18 +120,38 @@ describe('the orm command family', () => {
       {
         from: 'migrate dev',
         flag: undefined,
-        replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
+        replacement: [
+          '{bin} contract emit',
+          '{bin} migration status',
+          '{bin} db migrate --db <url> --config <path>',
+        ],
       },
-      { from: 'migrate deploy', flag: undefined, replacement: ['{bin} db migrate'] },
+      {
+        from: 'migrate deploy',
+        flag: undefined,
+        replacement: ['{bin} db migrate --db <url> --config <path>'],
+      },
       { from: 'migrate status', flag: undefined, replacement: ['{bin} migration status'] },
       { from: 'migrate diff', flag: undefined, replacement: ['{bin} db update --dry-run'] },
-      { from: 'migrate reset', flag: undefined, replacement: ['{bin} db update'] },
-      { from: 'migrate resolve', flag: undefined, replacement: ['{bin} db sign <migration>'] },
+      {
+        from: 'migrate reset',
+        flag: undefined,
+        replacement: ['{bin} db update --db <url> --config <path>'],
+      },
+      {
+        from: 'migrate resolve',
+        flag: undefined,
+        replacement: ['{bin} db sign <migration> --db <url> --config <path>'],
+      },
       { from: 'generate', flag: undefined, replacement: ['{bin} contract emit'] },
       { from: 'validate', flag: undefined, replacement: [] },
       { from: 'format', flag: undefined, replacement: ['{bin} contract format'] },
       { from: 'db pull', flag: undefined, replacement: ['{bin} contract infer'] },
-      { from: 'db push', flag: undefined, replacement: ['{bin} db update'] },
+      {
+        from: 'db push',
+        flag: undefined,
+        replacement: ['{bin} db update --db <url> --config <path>'],
+      },
       { from: 'db seed', flag: undefined, replacement: [] },
       { from: 'db execute', flag: undefined, replacement: [] },
     ]);
@@ -210,12 +230,12 @@ describe('a retired invocation', () => {
       error: {
         code: 'CLI.COMMAND_MOVED',
         summary: '`migration apply` has been replaced',
-        why: 'Applying a migration is a move to a target contract, not a verb of its own.',
+        why: 'Applying a migration is a move to a target contract, not a verb of its own. In `db migrate`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With `--db`, it leaves the `db` ref, where a `migration plan` without `--from` starts, as it is.',
         nextActions: [
           {
             kind: 'run-command',
             label: 'Use the replacement',
-            command: 'prisma-test db migrate --to <contract>',
+            command: 'prisma-test db migrate --to <contract> --db <url> --config <path>',
           },
         ],
       },
@@ -226,18 +246,21 @@ describe('a retired invocation', () => {
   it.each([
     {
       path: 'migrate dev',
-      why: "Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate dev` instead.",
+      why: "Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`. In `db migrate`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With `--db`, it leaves the `db` ref, where a `migration plan` without `--from` starts, as it is. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate dev` instead.",
       nextActions: [
         step(1, 'prisma-test contract emit'),
         step(2, 'prisma-test migration status'),
-        step(3, 'prisma-test db migrate'),
+        step(3, 'prisma-test db migrate --db <url> --config <path>'),
         help('contract emit'),
       ],
     },
     {
       path: 'migrate deploy',
-      why: "`db migrate` applies the planned migrations. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate deploy` instead.",
-      nextActions: [replacement('prisma-test db migrate'), help('db migrate')],
+      why: "`db migrate` applies the planned migrations. In `db migrate`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With `--db`, it leaves the `db` ref, where a `migration plan` without `--from` starts, as it is. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate deploy` instead.",
+      nextActions: [
+        replacement('prisma-test db migrate --db <url> --config <path>'),
+        help('db migrate'),
+      ],
     },
     {
       path: 'migrate status',
@@ -251,13 +274,19 @@ describe('a retired invocation', () => {
     },
     {
       path: 'migrate reset',
-      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
-      nextActions: [replacement('prisma-test db update'), help('db update')],
+      why: "Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`. In `db update`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With `--db`, it leaves the `db` ref, where a `migration plan` without `--from` starts, as it is. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate reset` instead.",
+      nextActions: [
+        replacement('prisma-test db update --db <url> --config <path>'),
+        help('db update'),
+      ],
     },
     {
       path: 'migrate resolve',
-      why: "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate resolve --applied <migration>` instead.",
-      nextActions: [replacement('prisma-test db sign <migration>'), help('db sign')],
+      why: "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand. In `db sign`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With or without `--db`, it also moves the `db` ref, where a `migration plan` without `--from` starts, to that contract; for a database other than your development database, add `--no-advance-ref`. While Prisma 7 still owns this project's migrations, install its CLI with `npm install --save-dev @prisma/prisma7@7` and run `prisma7 migrate resolve --applied <migration>` instead.",
+      nextActions: [
+        replacement('prisma-test db sign <migration> --db <url> --config <path>'),
+        help('db sign'),
+      ],
     },
     {
       path: 'generate',
@@ -277,8 +306,13 @@ describe('a retired invocation', () => {
     },
     {
       path: 'db push',
-      why: expect.stringMatching(PRISMA_7_PLAIN),
-      nextActions: [replacement('prisma-test db update'), help('db update')],
+      why: expect.stringContaining(
+        'In `db update`, leave out `--db` to use the connection in the config file, and `--config` to use the prisma.config.ts that the CLI finds. With `--db`, it leaves the `db` ref, where a `migration plan` without `--from` starts, as it is. To keep using Prisma 7,',
+      ),
+      nextActions: [
+        replacement('prisma-test db update --db <url> --config <path>'),
+        help('db update'),
+      ],
     },
     { path: 'db seed', why: expect.stringMatching(PRISMA_7_PLAIN), nextActions: [DOCS] },
     { path: 'db execute', why: expect.stringMatching(PRISMA_7_PLAIN), nextActions: [DOCS] },

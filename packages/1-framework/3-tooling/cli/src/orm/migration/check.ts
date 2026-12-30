@@ -21,6 +21,7 @@ import {
 import { errorMigrationPackageNotFound } from '../../utils/cli-errors';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';
 import { configuredExtensionIdsOf } from '../../utils/leftover-extension';
+import { cliInvocation } from '../../utils/printed-command';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
@@ -150,6 +151,7 @@ export const migrationCheckCommand = defineOrmCommand({
       aggregate: loaded.value.aggregate,
       projectMigrationsDir: migrationsDir,
       cwd: ctx.cwd,
+      invocation: cliInvocation(ctx, undefined),
       ...ifDefined('verifySnapshotContent', verifySnapshotContent),
       deserializeContract: loaded.value.deserializeContract,
     });
@@ -220,7 +222,7 @@ export const migrationCheckCommand = defineOrmCommand({
           integrityViolationToCheckFailure(
             violation,
             migrationsDir,
-            ctx.cwd,
+            cliInvocation(ctx, undefined),
             configuredExtensionIdsOf(ctx.config.extensions),
           ),
         ),

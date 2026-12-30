@@ -2,6 +2,7 @@ import type { OnDiskMigrationPackage } from '@internal/migration-tools/migration
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { isAbsolute, relative, resolve } from 'pathe';
 import { type CliStructuredError, errorRuntime } from './cli-errors';
+import { chooseAction } from './next-actions';
 
 export function resolveAppTargetPath(
   cwd: string,
@@ -23,7 +24,9 @@ export function resolveAppTargetPath(
         'Target must point to an app-space migration',
         {
           why: `Expected a path under ${appMigrationsRelative}, got ${target}`,
-          fix: 'Pass an app-space migration directory or use a hash prefix.',
+          nextActions: [
+            chooseAction('Pass an app-space migration directory or use a hash prefix.'),
+          ],
         },
       ),
     );

@@ -129,7 +129,6 @@ function extensionCause(spaceId: string): string {
 }
 
 interface Advice {
-  readonly fix: string;
   readonly nextActions: readonly NextAction[];
 }
 
@@ -150,8 +149,11 @@ function reconcileArgs(
 }
 
 const POLICIES_UNREADABLE: Advice = {
-  fix: "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.",
-  nextActions: [],
+  nextActions: [
+    chooseAction(
+      "The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.",
+    ),
+  ],
 };
 
 function applicationAdvice(
@@ -167,28 +169,23 @@ function applicationAdvice(
       : 'the nearest contract in the migration graph');
   if (found.signatureHash === found.targetHash) {
     const authorOne = `The database is already at the target, but no migration ends there: author a migration from ${from} to ${found.targetHash}, commit it, and deploy again.`;
-    return { fix: authorOne, nextActions: [chooseAction(authorOne)] };
+    return { nextActions: [chooseAction(authorOne)] };
   }
   if (!change.includes('reconcile')) {
     const migrationsOnly = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`;
-    return { fix: migrationsOnly, nextActions: [chooseAction(migrationsOnly)] };
+    return { nextActions: [chooseAction(migrationsOnly)] };
   }
   const toTarget = reconcileArgs(found, owner);
   if (toTarget === undefined) {
     const migrationsOnly = `Plan a migration from ${from} to the database's current contract, then one to ${found.targetHash}, commit them, and deploy again.`;
-    return { fix: migrationsOnly, nextActions: [chooseAction(migrationsOnly)] };
+    return { nextActions: [chooseAction(migrationsOnly)] };
   }
   const dryRun = cliCommand(found.invocation, 'db update', [...toTarget, '--dry-run']);
   const reconcile = cliCommand(found.invocation, 'db update', toTarget);
   return {
-    fix: [
-      `${MOVE_WITHOUT_RESET} Preview the changes, then reconcile it:`,
-      `  ${dryRun}`,
-      `  ${reconcile}`,
-    ].join('\n'),
     nextActions: [
       runCommandAction(`${MOVE_WITHOUT_RESET} Preview the changes`, dryRun),
-      runCommandAction('Reconcile the database', reconcile),
+      runCommandAction('Then reconcile the database', reconcile),
     ],
   };
 }
@@ -300,18 +297,16 @@ function signAsTheUpgradeGuideSaysAdvice(): Advice {
     return `If the database was last deployed ${deployed}, sign it as the upgrade instructions from ${upgrade.from} to ${upgrade.to} say, ${upgrade.where}. ${APP_UPGRADE_GUIDES_URL}/upgrades/${upgrade.from}-to-${upgrade.to}`;
   });
   return {
-    fix: [
-      'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.',
-      ...signs,
-    ].join('\n'),
     nextActions: signs.map((sign) => chooseAction(sign)),
   };
 }
 
+const UPGRADE_GUIDE_SAYS_HOW_TO_SIGN =
+  'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.';
+
 /** The cause and the advice `db migrate` and `migration status` both give for a database an earlier release migrated. */
 export interface SignedByEarlierRelease {
   readonly cause: string;
-  readonly fix: string;
   readonly nextActions: readonly NextAction[];
 }
 
@@ -322,7 +317,7 @@ export function signedByEarlierRelease(
   const earlier = earlierReleaseOf(history);
   if (earlier === undefined || !ledgerTellsHashesApart(history.owner, earlier)) return undefined;
   return {
-    cause: earlierReleaseCause(history.owner, earlier),
+    cause: `${earlierReleaseCause(history.owner, earlier)} ${UPGRADE_GUIDE_SAYS_HOW_TO_SIGN}`,
     ...signAsTheUpgradeGuideSaysAdvice(),
   };
 }
@@ -331,7 +326,6 @@ function extensionAdvice(found: ContractSignatureOutsideGraph): Advice {
   const install = `Install a version of the extension whose migrations include the contract the database is at (${found.signatureHash}), or ask the extension's maintainers for one.`;
   const list = cliCommand(found.invocation, 'migration list', ['--space', found.spaceId]);
   return {
-    fix: [install, `List the space's migrations with \`${list}\`.`].join('\n'),
     nextActions: [
       chooseAction(install),
       runCommandAction(`List the migrations of extension space "${found.spaceId}"`, list),
@@ -377,7 +371,6 @@ export function errorSignatureOutsideGraph(
     'The database is at a contract that is not in the migration graph',
     {
       why,
-      fix: advice.fix,
       nextActions: [...advice.nextActions],
       meta: {
         spaceId,

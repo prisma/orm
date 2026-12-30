@@ -136,10 +136,24 @@ describe('contract snapshot content verification', () => {
       },
       {
         kind: 'run-command',
-        label: `Or delete migrations/snapshots/${GENUINE_HASH} and run this command, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it`,
-        command: 'prisma-test db migrate --advance-ref db',
+        label: `Or delete migrations/snapshots/${GENUINE_HASH} and run this command, which applies any pending migrations to the database --db names, then moves the db ref to contract.json and writes the snapshot again from it`,
+        command: 'prisma-test db migrate --advance-ref db --db <url>',
       },
     ]);
+  });
+
+  it('repeats --config in the command that writes a tampered snapshot again', async () => {
+    const project = await upToDateProject();
+    await tamperSnapshot(project);
+
+    const run = await harness(project).run(
+      ['migration', 'check', '--config', 'staging.config.ts', '--json'],
+      { cwd: project.dir },
+    );
+
+    expect(JSON.stringify(run.envelope)).toContain(
+      'prisma-test db migrate --advance-ref db --config staging.config.ts --db <url>',
+    );
   });
 
   it('check passes while the snapshot store is untampered', async () => {

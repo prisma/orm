@@ -432,7 +432,7 @@ describe('db update questions', () => {
           },
           {
             kind: 'run-command',
-            label: 'Then run this command',
+            label: 'Then apply the migrations to the database',
             command: 'prisma-test db migrate',
           },
           {
@@ -680,6 +680,8 @@ describe('db update questions', () => {
         'Legacy',
         '--allow',
         'User',
+        '--config',
+        'staging.config.ts',
         '--json',
       ],
       { cwd: projectDir },
@@ -693,7 +695,7 @@ describe('db update questions', () => {
             kind: 'run-command',
             label: 'Run this command',
             command:
-              'prisma-test db update --rename Profile:User --delete Legacy --allow User --db $DATABASE_URL',
+              'prisma-test db update --rename Profile:User --delete Legacy --allow User --config staging.config.ts --db <url>',
           },
           {
             kind: 'edit-file',

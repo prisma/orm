@@ -105,7 +105,7 @@ export type MigrationCliWritable = Writable;
  *
  * Must stay in sync with the `Option` declarations on
  * `MigrationFileCommand` below. This list is rendered in the
- * `errorMigrationCliUnknownFlag` envelope's `fix` text and `meta`,
+ * advice and the `meta` of `errorMigrationCliUnknownFlag`,
  * so order matters for user-visible output (declaration order is the
  * order users see when they run `--help`).
  */

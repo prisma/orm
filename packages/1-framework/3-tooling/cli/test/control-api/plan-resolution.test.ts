@@ -476,9 +476,15 @@ describe('resolveFromForPlan', () => {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
       expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
       expect(result.failure.nextActions).toEqual([
-        runCommandAction('Create the ref "db"', '{bin} migration ref set db <hash>'),
-        runCommandAction('Or advance it from the database', '{bin} db update --advance-ref db'),
+        runCommandAction(
+          'If a migration on disk ends at the contract that the ref "db" should name, create the ref',
+          '{bin} migration ref set db <hash>',
+        ),
         chooseAction('Or pass a hash that is a node in the migration graph'),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the ref "db" to the emitted contract; this changes the database and writes no migration, so when there are migrations on disk, pass --from the migration that the next one follows',
+          '{bin} db update --advance-ref db',
+        ),
       ]);
     }
   });
@@ -510,9 +516,10 @@ describe('resolveFromForPlan', () => {
       );
       const result = await run(space);
 
-      expect(result.ok ? undefined : result.failure.nextActions?.[1]).toEqual({
+      expect(result.ok ? undefined : result.failure.nextActions?.[2]).toEqual({
         kind: 'run-command',
-        label: 'Or advance it from the database',
+        label:
+          'Or, on a database whose migration history does not need to be kept, bring the database and the ref "db" to the emitted contract; this changes the database and writes no migration, so when there are migrations on disk, pass --from the migration that the next one follows',
         command: '{bin} db update --advance-ref db --db <url>',
       });
     },

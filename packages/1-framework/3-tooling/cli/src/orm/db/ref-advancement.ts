@@ -264,8 +264,8 @@ export async function planOrApplyRefFields(
 /**
  * The command that writes the ref later: `migration ref set` when the snapshot is stored and that
  * command accepts the hash, which needs no database; otherwise the run's command with
- * `--advance-ref` and without its statements, which applies nothing if the contract has not changed
- * since, and writes the snapshot and the ref.
+ * `--advance-ref` and without its statements, which brings the database to the run's target if it is
+ * not there any more, and writes the snapshot and the ref.
  */
 function refNotWrittenDiagnostic(inputs: {
   readonly ref: { readonly name: string; readonly hash: string };
@@ -278,13 +278,14 @@ function refNotWrittenDiagnostic(inputs: {
 }): Diagnostic {
   const { ref, failure, rerun } = inputs;
   const advisesRerun = !(failure.failedAt === 'pointer' && inputs.refSetAccepts);
-  const rerunLabel = (migrateLabel: string) =>
+  const rerunEffect =
     inputs.command === 'db migrate'
-      ? migrateLabel
-      : `Once the directory is writable, run ${inputs.command} again: it applies nothing unless the contract changed since, and writes ref "${ref.name}"`;
+      ? 'it applies the migrations that the database lacks up to its target, which is the emitted contract unless you gave --to,'
+      : 'it applies nothing unless its target contract, an extension or the database changed since,';
+  const rerunLabel = `Once the directory is writable, run ${inputs.command} again: ${rerunEffect} and writes ref "${ref.name}"`;
   const rerunNote =
     advisesRerun && inputs.command !== 'db migrate'
-      ? `. The command below runs ${inputs.command} again: it applies nothing if the contract has not changed since, and applies the change if it has`
+      ? `. The command below runs ${inputs.command} again: it applies nothing if its target contract, the extensions and the database have not changed since, and otherwise brings the database to its target`
       : '';
   const nextAction = {
     pointer: inputs.refSetAccepts
@@ -292,14 +293,8 @@ function refNotWrittenDiagnostic(inputs: {
           `Point ref "${ref.name}" at the contract the database is at`,
           cliCommand(inputs.invocation, 'migration ref set', [shellQuoted(ref.name), ref.hash]),
         )
-      : runCommandAction(
-          rerunLabel(`Write ref "${ref.name}" once the directory is writable`),
-          rerun,
-        ),
-    snapshot: runCommandAction(
-      rerunLabel(`Write ref "${ref.name}" and its snapshot once the directory is writable`),
-      rerun,
-    ),
+      : runCommandAction(rerunLabel, rerun),
+    snapshot: runCommandAction(rerunLabel, rerun),
     'store-check': chooseAction(
       `Repair the snapshot store entry for ${ref.hash}, which could not be read, then run \`${rerun}\``,
     ),

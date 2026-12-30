@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
 import { convertContractDocument } from '@internal/contract/format-version';
-import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import {
@@ -18,6 +17,7 @@ import {
   errorTargetMigrationNotSupported,
 } from '../../utils/cli-errors';
 import { maskConnectionUrl, targetSupportsMigrations } from '../../utils/command-helpers';
+import { editFileAction, runCommandAction } from '../../utils/next-actions';
 import { appRefsDirFor, contractPathFor, displayPath, migrationsDirFor } from '../migration/paths';
 import { normalizeError } from '../normalize-error';
 
@@ -51,7 +51,10 @@ export async function readContractDocument(
         missing
           ? errorFileNotFound(contractPath, {
               why: `Contract file not found at ${contractPath}`,
-              fix: 'Run `{bin} contract emit` to generate contract.json, or update `contract.output` in prisma.config.ts',
+              nextActions: [
+                runCommandAction('Generate contract.json', '{bin} contract emit'),
+                editFileAction('Or update `contract.output` in prisma.config.ts'),
+              ],
             })
           : errorFromCaught(error, (message) => `Failed to read contract file: ${message}`),
       ),
@@ -120,11 +123,8 @@ export async function prepareMigrationRun(inputs: {
   readonly db: string | undefined;
   readonly commandName: string;
   readonly createClient: CreateControlClient;
-  /**
-   * The command the missing-connection error suggests; defaults to `{bin} <commandName> --db <url>`.
-   * A function is called only when the error is raised.
-   */
-  readonly retryCommand?: string | (() => string);
+  /** The command the missing-connection error suggests, with the flags of the run. It is called only when the error is raised. */
+  readonly retryCommand: () => string;
 }): Promise<Result<PreparedMigrationRun, CliStructuredError>> {
   const { config, cwd, commandName } = inputs;
   const contract = await readRunContract(config, commandName);
@@ -141,10 +141,7 @@ export async function prepareMigrationRun(inputs: {
           why: `Database connection is required for ${commandName} (set db.connection in prisma.config.ts, or pass --db <url>)`,
           commandName,
           missingFlags: ['--db'],
-          ...ifDefined(
-            'retryCommand',
-            typeof inputs.retryCommand === 'function' ? inputs.retryCommand() : inputs.retryCommand,
-          ),
+          retryCommand: inputs.retryCommand(),
         }),
       ),
     );

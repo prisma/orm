@@ -98,6 +98,22 @@ function v7Command(
   };
 }
 
+/** The flags of a replacement that changes or signs a database. A redirect doesn't know the `--db` and `--config` that were given. The bare command could run against the database of the default config without anybody noticing, so the command holds a placeholder for each, which has to be filled in, and {@link flagsToLeaveOut} says when to leave one out. */
+const DATABASE_FLAGS = '--db <url> --config <path>';
+
+const CHANGES_DATABASE = {
+  migrate: `{bin} db migrate ${DATABASE_FLAGS}`,
+  update: `{bin} db update ${DATABASE_FLAGS}`,
+} as const;
+
+/** When to leave out the {@link DATABASE_FLAGS} of `command`. `db migrate` and `db update` advance the `db` ref only without `--db`; `db sign` advances it either way. */
+function flagsToLeaveOut(command: 'db migrate' | 'db update' | 'db sign'): string {
+  const leaveOut = `In \`${command}\`, leave out \`--db\` to use the connection in the config file, and \`--config\` to use the prisma.config.ts that the CLI finds.`;
+  return command === 'db sign'
+    ? `${leaveOut} With or without \`--db\`, it also moves the \`db\` ref, where a \`migration plan\` without \`--from\` starts, to that contract; for a database other than your development database, add \`--no-advance-ref\`.`
+    : `${leaveOut} With \`--db\`, it leaves the \`db\` ref, where a \`migration plan\` without \`--from\` starts, as it is.`;
+}
+
 /**
  * The invocations the ORM retired, and the Prisma 7 commands, so an old command line gets the replacement or a link to the docs rather than a spelling suggestion. Replacements name the binary as `{bin}`; the engine substitutes the shell's own name.
  *
@@ -106,8 +122,8 @@ function v7Command(
 const redirects: readonly RedirectSpec[] = [
   {
     from: 'migration apply',
-    replacement: '{bin} db migrate --to <contract>',
-    reason: 'Applying a migration is a move to a target contract, not a verb of its own.',
+    replacement: `{bin} db migrate --to <contract> ${DATABASE_FLAGS}`,
+    reason: `Applying a migration is a move to a target contract, not a verb of its own. ${flagsToLeaveOut('db migrate')}`,
   },
   {
     from: 'db migrate',
@@ -154,15 +170,14 @@ const redirects: readonly RedirectSpec[] = [
       'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target. For the migration graph alone, run migration graph.',
   },
   v7Command('migrate dev', {
-    replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
-    reason:
-      'Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`.',
+    replacement: ['{bin} contract emit', '{bin} migration status', CHANGES_DATABASE.migrate],
+    reason: `Prisma 8 emits the contract, plans the migration and applies it in separate steps: run \`contract emit\`, then \`migration status\`, which prints the \`migration plan\` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the \`node\` command it prints (for \`--create-only\`, stop here), then \`db migrate\`. When migrations on disk already lead to the new contract, \`migration status\` prints no plan, and \`db migrate\` applies them. For a database that is not empty and that Prisma 8 has not signed, \`migration status\` also says how to adopt it with \`db sign\`, which comes before \`db migrate\`. ${flagsToLeaveOut('db migrate')}`,
     whileMigrationsStayOnPrisma7: true,
     help: 'contract emit',
   }),
   v7Command('migrate deploy', {
-    replacement: '{bin} db migrate',
-    reason: '`db migrate` applies the planned migrations.',
+    replacement: CHANGES_DATABASE.migrate,
+    reason: `\`db migrate\` applies the planned migrations. ${flagsToLeaveOut('db migrate')}`,
     whileMigrationsStayOnPrisma7: true,
     help: 'db migrate',
   }),
@@ -180,16 +195,14 @@ const redirects: readonly RedirectSpec[] = [
     help: 'db update',
   }),
   v7Command('migrate reset', {
-    replacement: '{bin} db update',
-    reason:
-      'Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
+    replacement: CHANGES_DATABASE.update,
+    reason: `Prisma 8 has no reset: \`db update\` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with \`db migrate\`. ${flagsToLeaveOut('db update')}`,
     whileMigrationsStayOnPrisma7: true,
     help: 'db update',
   }),
   v7Command('migrate resolve', {
-    replacement: '{bin} db sign <migration>',
-    reason:
-      "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
+    replacement: `{bin} db sign <migration> ${DATABASE_FLAGS}`,
+    reason: `\`db sign <migration>\` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so \`db migrate\` continues after it; \`migration status\` does not list the migration as applied. Use it where you would run \`migrate resolve --applied\` after applying a migration's changes by hand. ${flagsToLeaveOut('db sign')}`,
     whileMigrationsStayOnPrisma7: true,
     prisma7Invocation: 'migrate resolve --applied <migration>',
     help: 'db sign',
@@ -218,10 +231,9 @@ const redirects: readonly RedirectSpec[] = [
       '`contract infer` reads the live database, named with `--db <url>`, and writes its schema as a PSL contract file. Run `contract emit` afterwards to write the contract files the ORM reads, then `db sign` to record that the database matches the contract, so queries can run against it.',
   }),
   v7Command('db push', {
-    replacement: '{bin} db update',
+    replacement: CHANGES_DATABASE.update,
     help: 'db update',
-    reason:
-      '`db update` changes the database to match the contract directly, without migration files, and asks before any change that would lose data unless the database permits it. On a new database, `db init` creates what the contract declares and never removes or changes anything already there. Both read the contract files `contract emit` writes, so run `contract emit` after changing the schema.',
+    reason: `\`db update\` changes the database to match the contract directly, without migration files, and asks before any change that would lose data unless the database permits it. On a new database, \`db init\` creates what the contract declares and never removes or changes anything already there. Both read the contract files \`contract emit\` writes, so run \`contract emit\` after changing the schema. ${flagsToLeaveOut('db update')}`,
   }),
   v7Command('db seed', {
     docsUrl: CLI_DOCS_URL,

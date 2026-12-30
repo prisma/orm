@@ -15,6 +15,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
 import { toEngineDiagnostic } from '../../src/orm/normalize-error';
+import { chooseAction } from '../../src/utils/next-actions';
+import { adviceText } from '../helpers/advice';
 import { databaseConfig } from '../helpers/database-config';
 import { stubContractSerializer } from './contract-serializer-stub';
 
@@ -183,7 +185,6 @@ describe('executeDbUpdate, database policies', () => {
         severity: 'error',
         summary: "This database's change policy permits only migrations",
         why: 'The database records change: migrate, so db update may not move it.',
-        fix: RECOVERY,
         nextActions: [{ kind: 'user-choice', label: RECOVERY }],
         meta: { spaceId: 'app', command: 'db update', change: ['migrate'] },
       });
@@ -197,9 +198,11 @@ describe('executeDbUpdate, database policies', () => {
     const envelope = result.ok ? undefined : result.failure.toEnvelope();
     expect(envelope).toMatchObject({
       code: 'MIGRATION.CHANGE_POLICY_FORBIDS',
-      fix: expect.stringContaining(
-        "This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database",
-      ),
+      nextActions: [
+        chooseAction(
+          "Author a migration with `{bin} migration plan --from @empty` (The database has no contract signature, so a plan from `@empty` fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database); then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`.",
+        ),
+      ],
     });
     expect(JSON.stringify(envelope)).not.toMatch(
       /\{bin\} db sign|db sign <|--force|--permit-policy-change/,
@@ -222,8 +225,12 @@ describe('executeDbUpdate, database policies', () => {
 
     const envelope = result.ok ? undefined : result.failure.toEnvelope();
     expect(envelope).toMatchObject({ code: 'MIGRATION.CHANGE_POLICY_FORBIDS' });
-    expect(envelope?.fix).toContain('record it with `{bin} db sign');
-    expect(envelope?.fix).not.toContain('cannot adopt it');
+    expect(envelope?.nextActions).toEqual([
+      chooseAction(
+        'Author a migration with `{bin} migration plan --from @empty --to production` (The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `{bin} db sign`, then plan from there); then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production --permit-policy-change`.',
+      ),
+    ]);
+    expect(adviceText(envelope)).not.toContain('cannot adopt it');
   });
 
   it('ends the plan it advises at the ref db update was given', async () => {
@@ -234,9 +241,11 @@ describe('executeDbUpdate, database policies', () => {
       ref: { name: 'dev', hash: 'dummy', invariants: [] },
     });
 
-    expect(result.ok ? undefined : result.failure.toEnvelope().fix).toBe(
-      'Author a migration with `{bin} migration plan --from @empty --to dev`; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to dev`.',
-    );
+    expect(result.ok ? undefined : result.failure.toEnvelope().nextActions).toEqual([
+      chooseAction(
+        'Author a migration with `{bin} migration plan --from @empty --to dev`; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to dev`.',
+      ),
+    ]);
   });
 
   it('refuses a ref whose policies differ without consent', async () => {
@@ -359,7 +368,6 @@ describe('executeDbUpdate, database policies', () => {
       severity: 'error',
       summary: 'The ref names another contract than the one db update reconciles to',
       why: 'db update was given ref "dev" at elsewhere, but the contract it reconciles to is dummy.',
-      fix: 'Pass the contract the ref names, or a ref whose hash is dummy.',
       nextActions: [
         {
           kind: 'user-choice',
@@ -387,7 +395,6 @@ describe('executeDbUpdate, database policies', () => {
       severity: 'error',
       summary: 'permitPolicyChange needs a ref',
       why: 'No ref was given, so there are no policies to write.',
-      fix: recovery,
       nextActions: [{ kind: 'user-choice', label: recovery }],
       meta: {},
     });

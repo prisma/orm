@@ -302,7 +302,9 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
     expect(advice).toContain(
       '{bin} migration plan --from db --to production --backfill GeoPoint.latitude',
     );
-    expect(advice).toContain(`Then run this command: ${APPLY.replaceAll('`', '')}`);
+    expect(advice).toContain(
+      `Then apply the migrations to the database: ${APPLY.replaceAll('`', '')}`,
+    );
   });
 
   it('plans the conversion to the ref when its data protection policy refuses a type change', async () => {

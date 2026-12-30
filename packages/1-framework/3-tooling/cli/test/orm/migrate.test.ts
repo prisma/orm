@@ -491,7 +491,8 @@ describe('migrate', () => {
             nextActions: [
               {
                 kind: 'run-command',
-                label: 'Write ref "db" and its snapshot once the directory is writable',
+                label:
+                  'Once the directory is writable, run db migrate again: it applies the migrations that the database lacks up to its target, which is the emitted contract unless you gave --to, and writes ref "db"',
                 command: 'prisma-test db migrate --advance-ref db --config prisma.config.ts',
               },
             ],
@@ -1138,7 +1139,7 @@ describe('migrate', () => {
           {
             kind: 'edit-file',
             label:
-              'If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
+              'Or: If `migrations/app/20261015T1200_initial/migration.ts` does not reach its destination contract, for example after a hand edit, and no other database has applied that migration, change its operations to resolve the issues listed; then run `node migrations/app/20261015T1200_initial/migration.ts`; then run `prisma-test db migrate`. If another database has applied it, do not change it, since running its migration.ts changes its hash and that database keeps the schema the old operations gave it. The same operations reached the destination contract there, so look for how this database, or the database server it runs on, differs from that one, starting from the issues listed, and resolve it with whoever looks after the other databases',
           },
         ],
         meta: {

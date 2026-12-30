@@ -6,7 +6,9 @@ import type { NextAction } from '@prisma/cli-engine/protocol';
  */
 export type RunnerAdvice = readonly NextAction[];
 
-/** The ways out as prose: each label as a sentence, every one after the first after "Or:". */
-export function adviceText(advice: RunnerAdvice): string {
-  return advice.map(({ label }, index) => (index === 0 ? `${label}.` : `Or: ${label}.`)).join(' ');
+/** Marks `advice` as alternatives, of which the user takes one: every label after the first begins with "Or:", because a reader takes the actions of a list as steps in order. A warning that applies to all of them stands at the start of the first label, since on its own it would look like an alternative. */
+export function asAlternatives(advice: RunnerAdvice): RunnerAdvice {
+  return advice.map((action, index) =>
+    index === 0 ? action : { ...action, label: `Or: ${action.label}` },
+  );
 }

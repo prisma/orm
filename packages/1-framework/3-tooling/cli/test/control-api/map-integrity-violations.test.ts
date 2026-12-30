@@ -4,6 +4,8 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mapIntegrityViolations } from '../../src/control-api/operations/contract-space-aggregate-loader';
 import { integrityViolationToCheckFailure } from '../../src/utils/integrity-violation-to-check-failure';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
+import { adviceText } from '../helpers/advice';
 
 const HEAD = 'e'.repeat(64);
 
@@ -30,16 +32,20 @@ describe('mapIntegrityViolations', () => {
       [{ kind: 'contractUnreadable', spaceId: 'ext', detail: 'zzz must be removed', hash: HEAD }],
       join(process.cwd(), 'migrations'),
     );
-    expect(error?.fix).toBe(
-      `If the file was edited by hand, restore it from version control. Or delete migrations/snapshots/${HEAD} and run \`{bin} contract emit\`, which emits contract.json from the contract source and writes the snapshot again from the installed extension.`,
-    );
+    expect(error?.nextActions).toEqual([
+      chooseAction('If the file was edited by hand, restore it from version control.'),
+      runCommandAction(
+        'Or delete migrations/snapshots/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee and run this command, which emits contract.json from the contract source and writes the snapshot again from the installed extension',
+        '{bin} contract emit',
+      ),
+    ]);
   });
 
   it('points migration check at the extension head snapshot it could not read, with the advice that writes it again', () => {
     const failure = integrityViolationToCheckFailure(
       { kind: 'contractUnreadable', spaceId: 'ext', detail: 'zzz must be removed', hash: HEAD },
       '/work/migrations',
-      '/work',
+      { cwd: '/work', configPath: undefined, dbGiven: false },
     );
     expect(failure).toEqual({
       space: 'ext',
@@ -125,9 +131,9 @@ describe('mapIntegrityViolations', () => {
       new Set(),
     );
     expect(error?.why).toContain('migrations-postgres/');
-    expect(error?.fix).toBe(
-      "`migrations-postgres/seeds/` is not one of Prisma's folders: Prisma treats every folder under `migrations-postgres/` as belonging to an extension. Move it out of `migrations-postgres/`.",
-    );
+    expect(error?.nextActions).toEqual([
+      chooseAction('Move `migrations-postgres/seeds/` out of `migrations-postgres/`.'),
+    ]);
     expect(error?.why).not.toContain('`migrations/`');
   });
 
@@ -154,9 +160,14 @@ describe('mapIntegrityViolations', () => {
         migrationsDir,
         new Set(),
       );
-      expect(error?.fix).toBe(
-        `\`${migrationsDir}/pgvector/\` belongs to an extension that is no longer in \`extensions\` ("pgvector"). Run \`{bin} contract emit\` in your project and commit the deletion, or add the extension back. \`${migrationsDir}/seeds/\` is not one of Prisma's folders: Prisma treats every folder under \`${migrationsDir}/\` as belonging to an extension. Move it out of \`${migrationsDir}/\`.`,
-      );
+      expect(error?.nextActions).toEqual([
+        runCommandAction(
+          `Run this command in your project, which deletes \`${migrationsDir}/pgvector/\`, and commit the deletion`,
+          '{bin} contract emit',
+        ),
+        chooseAction('Or add the extension back ("pgvector").'),
+        chooseAction(`Move \`${migrationsDir}/seeds/\` out of \`${migrationsDir}/\`.`),
+      ]);
     });
 
     it('says an extension still in `extensions` no longer keeps its own migrations, without saying to add it back', () => {
@@ -168,11 +179,20 @@ describe('mapIntegrityViolations', () => {
       const check = integrityViolationToCheckFailure(
         { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
         migrationsDir,
-        migrationsDir,
+        { cwd: migrationsDir, configPath: undefined, dbGiven: false },
         new Set(['pgvector']),
       );
-      expect({ fix: error?.fix, why: check.why, actions: check.nextActions.length }).toEqual({
-        fix: `\`${migrationsDir}/pgvector/\` was written by \`{bin} contract emit\` for extension "pgvector", whose package no longer keeps its own migrations. Run \`{bin} contract emit\` in your project to delete it, and commit the deletion.`,
+      expect({
+        nextActions: error?.nextActions,
+        why: check.why,
+        actions: check.nextActions.length,
+      }).toEqual({
+        nextActions: [
+          runCommandAction(
+            `Run this command in your project to delete \`${migrationsDir}/pgvector/\`, and commit the deletion`,
+            '{bin} contract emit',
+          ),
+        ],
         why: 'pgvector holds files `{bin} contract emit` wrote for extension "pgvector", whose package no longer keeps its own migrations.',
         actions: 1,
       });
@@ -183,7 +203,7 @@ describe('mapIntegrityViolations', () => {
         integrityViolationToCheckFailure(
           { kind: 'orphanSpaceDir', spaceId },
           migrationsDir,
-          migrationsDir,
+          { cwd: migrationsDir, configPath: undefined, dbGiven: false },
           new Set(),
         ).nextActions;
       expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({
@@ -204,9 +224,12 @@ describe('mapIntegrityViolations', () => {
       [{ kind: 'declaredButUnmigrated', spaceId: 'pgvector' }],
       'migrations',
     );
-    expect(error?.fix).toBe(
-      'Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`.',
-    );
+    expect(error?.nextActions).toEqual([
+      runCommandAction(
+        'Write the pinned files of each declared extension pack under `migrations/<space>/`',
+        '{bin} contract emit',
+      ),
+    ]);
   });
 
   it('names both remedies when one space is orphaned and another is missing', () => {
@@ -218,12 +241,16 @@ describe('mapIntegrityViolations', () => {
       'migrations',
       new Set(),
     );
-    expect(error?.fix).toBe(
-      "Run `{bin} contract emit` to write the pinned files of each declared extension pack under `migrations/<space>/`. `migrations/old/` is not one of Prisma's folders: Prisma treats every folder under `migrations/` as belonging to an extension. Move it out of `migrations/`.",
-    );
+    expect(error?.nextActions).toEqual([
+      runCommandAction(
+        'Write the pinned files of each declared extension pack under `migrations/<space>/`',
+        '{bin} contract emit',
+      ),
+      chooseAction('Move `migrations/old/` out of `migrations/`.'),
+    ]);
   });
 
-  it('interpolates the configured migrations dir into structural violation fix text', () => {
+  it('interpolates the configured migrations dir into the advice of a structural violation', () => {
     const error = mapIntegrityViolations(
       [
         {
@@ -236,7 +263,13 @@ describe('mapIntegrityViolations', () => {
       ],
       'migrations-postgres',
     );
-    expect(error?.fix).toContain('migrations-postgres');
-    expect(error?.fix).not.toContain('`migrations/`');
+    expect(error?.nextActions).toEqual([
+      chooseAction('Restore the migration package from version control'),
+      runCommandAction(
+        'Or, if no database has applied this migration, delete its migration.json if there is one and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash',
+        'node "migrations-postgres/app/20260101T0000_init/migration.ts"',
+      ),
+    ]);
+    expect(adviceText(error ?? undefined)).not.toContain('`migrations/`');
   });
 });

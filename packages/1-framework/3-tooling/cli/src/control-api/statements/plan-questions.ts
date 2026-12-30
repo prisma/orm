@@ -20,15 +20,20 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import {
   errorConsentUnused,
   errorPlanAnswerInvalid,
   errorStatementAnswersNoQuestion,
   errorStatementDidNotResolveLoss,
-  noSignatureSteps,
-  storeOriginSnapshotSteps,
+  noSignatureActions,
+  outOfSnapshots,
+  RESTORE_SNAPSHOTS,
+  STORE_THE_SNAPSHOT_AGAIN,
+  storeOriginSnapshotActions,
   type UnusedConsent,
 } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from '../../utils/printed-command';
 import type { MigrationPlanArguments } from '../operations/plan-arguments';
 import type { ConsentVerb } from './parse-consent';
@@ -441,17 +446,39 @@ function lossText(
   }
 }
 
+/** Next actions as the numbered steps of a question. The engine replaces `{bin}` in next actions but not in a question's text, so this names `prisma`. */
+function numberedSteps(actions: readonly NextAction[]): readonly string[] {
+  return actions.map(({ label, command }, index) =>
+    `${index + 1}. ${label}${command === undefined ? '.' : `: \`${command}\``}`.replaceAll(
+      '{bin}',
+      'prisma',
+    ),
+  );
+}
+
 /**
  * How to keep the data of a storage subject that was renamed, when the origin contract is unknown:
  * store the snapshot of the contract the database is at, as `MIGRATION.STATEMENT_ORIGIN_UNKNOWN`
  * advises, then answer with a rename. The refusal gives it once, on its first storage question. The
- * engine does not put the CLI's name in a question's text, so the steps name `prisma`. The commands
- * repeat the `--config` and `--db` of `invocation`.
+ * commands repeat the `--config` and `--db` of `invocation`. When the stored snapshot is
+ * there but cannot be read, `unreadableSnapshot` is its directory, and the text says to restore
+ * it, and the steps, for when no good copy exists, begin with moving it away.
  */
-export function originSnapshotRecovery(invocation: CliInvocation | undefined): string {
+export function originSnapshotRecovery(
+  invocation: CliInvocation | undefined,
+  unreadableSnapshot?: string,
+): string {
   return [
     'If it was renamed, keep its data instead: store the snapshot of the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
-    ...storeOriginSnapshotSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+    ...(unreadableSnapshot === undefined
+      ? numberedSteps(storeOriginSnapshotActions(invocation))
+      : [
+          `The stored snapshot cannot be read. ${RESTORE_SNAPSHOTS} and run the command again. If no good copy exists:`,
+          ...numberedSteps([
+            chooseAction(`Move ${outOfSnapshots(unreadableSnapshot)}`),
+            ...storeOriginSnapshotActions(invocation, STORE_THE_SNAPSHOT_AGAIN),
+          ]),
+        ]),
   ].join('\n');
 }
 
@@ -461,7 +488,7 @@ export function originSnapshotRecovery(invocation: CliInvocation | undefined): s
 export function noSignatureRecovery(invocation: CliInvocation | undefined): string {
   return [
     'If it was renamed, keep its data instead: the database has no contract signature, so no earlier contract names it. Record the contract the database is at, then run the command again. A change of its stored name alone is then planned with no question; a change of its name is answered with --rename.',
-    ...noSignatureSteps(invocation).map((step) => step.replaceAll('{bin}', 'prisma')),
+    ...numberedSteps(noSignatureActions(invocation)),
   ].join('\n');
 }
 
@@ -1196,14 +1223,17 @@ function withRecoveryOnFirstStorageQuestion(
   );
 }
 
-/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing. */
-function originRecovery(
-  originKnown: boolean,
-  originUnsigned: boolean,
-  invocation: CliInvocation | undefined,
-): string | undefined {
-  if (originKnown) return undefined;
-  return originUnsigned ? noSignatureRecovery(invocation) : originSnapshotRecovery(invocation);
+/** The steps that keep a renamed subject's data, when the origin contract is unknown: the database has no signature, or the snapshot of the one it names is missing or cannot be read. */
+function originRecovery(input: {
+  readonly originKnown: boolean;
+  readonly originUnsigned?: boolean;
+  readonly unreadableSnapshot?: string;
+  readonly invocation: CliInvocation | undefined;
+}): string | undefined {
+  if (input.originKnown) return undefined;
+  return input.originUnsigned === true
+    ? noSignatureRecovery(input.invocation)
+    : originSnapshotRecovery(input.invocation, input.unreadableSnapshot);
 }
 
 /**
@@ -1228,6 +1258,8 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
   readonly originKnown: boolean;
   /** The origin is unknown because the database has no contract signature, not because a snapshot is missing. */
   readonly originUnsigned?: boolean;
+  /** The directory of the origin's stored snapshot, when the origin is unknown because that snapshot cannot be read. */
+  readonly unreadableSnapshot?: string;
   readonly destination: ContractWithDomain;
   readonly answer: AnswerPlanQuestions;
   readonly replan: (statements: readonly StatementText[]) => Promise<Result<TPlan, TFailure>>;
@@ -1354,7 +1386,7 @@ export async function askPlanQuestions<TPlan extends PlannedQuestions, TFailure>
               contracts,
             ),
           })),
-          originRecovery(input.originKnown, input.originUnsigned === true, input.invocation),
+          originRecovery(input),
         ),
         plan.namespaces?.added ?? [],
       ),

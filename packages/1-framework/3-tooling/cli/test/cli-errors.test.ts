@@ -910,19 +910,24 @@ describe('errorSnapshotMissing', () => {
       }).nextActions[0],
     ).toEqual({
       kind: 'run-command',
-      label: 'Create the ref "production"',
+      label:
+        'If a migration on disk ends at the contract that the ref "production" should name, create the ref',
       command: '{bin} migration ref set production <hash> --config app/prisma.config.ts',
     });
   });
 
-  it('names the database in the db update that advances the ref when db.connection in the config has no value', () => {
-    expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions[1]).toEqual(
-      {
-        kind: 'run-command',
-        label: 'Or advance it from the database',
-        command: '{bin} db update --advance-ref production --db <url>',
-      },
-    );
+  it('says last, and with its condition, that db update changes the database, and names the database when db.connection in the config has no value', () => {
+    expect(errorSnapshotMissing('production', { invocation: noConnection }).nextActions).toEqual([
+      runCommandAction(
+        'If a migration on disk ends at the contract that the ref "production" should name, create the ref',
+        '{bin} migration ref set production <hash>',
+      ),
+      chooseAction('Or pass a hash that is a node in the migration graph'),
+      runCommandAction(
+        'Or, on a database whose migration history does not need to be kept, bring the database and the ref "production" to the emitted contract; this changes the database and writes no migration, so when there are migrations on disk, pass --from the migration that the next one follows',
+        '{bin} db update --advance-ref production --db <url>',
+      ),
+    ]);
   });
 
   it('gives the ways to a contract that an empty graph does not record, and no db update, which records none', () => {

@@ -51,8 +51,6 @@ const AFTER_LAST = `After ${HASH_A}, the last graph contract it reached,`;
 const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migration graph.';
 const CAUSE_UNKNOWN =
   'A migration it applied was planned again or deleted, or `db update` moved it to a contract no migration ends at.';
-const MOVE_WITH_DB_UPDATE =
-  'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
 const PREVIEW =
   'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes';
 const DRY_RUN = `{bin} db update --to ${HASH_B} --dry-run --db <url>`;
@@ -79,10 +77,9 @@ function expectedEnvelope(args: {
     severity: 'error',
     summary: SUMMARY,
     why: `${OPENING} ${args.why}`,
-    fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
     nextActions: [
       { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
-      { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+      { kind: 'run-command', label: 'Then reconcile the database', command: RECONCILE },
     ],
     meta: args.meta,
   };
@@ -294,7 +291,7 @@ describe('errorSignatureOutsideGraph', () => {
       },
       {
         kind: 'run-command',
-        label: 'Reconcile the database',
+        label: 'Then reconcile the database',
         command: '{bin} db update --db <url>',
       },
     ]);
@@ -340,8 +337,7 @@ describe('errorSignatureOutsideGraph', () => {
   it('prints no db update when neither a migration nor the emitted contract names the target', () => {
     const envelope = mismatch([], { targetHash: HASH_OTHER });
 
-    expect({ fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
-      fix: migrationsOnly('the nearest contract in the migration graph', HASH_OTHER),
+    expect({ nextActions: envelope.nextActions }).toEqual({
       nextActions: [
         {
           kind: 'user-choice',
@@ -357,8 +353,7 @@ describe('errorSignatureOutsideGraph', () => {
     });
     const authorOne = `The database is already at the target, but no migration ends there: author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`;
 
-    expect({ fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
-      fix: authorOne,
+    expect({ nextActions: envelope.nextActions }).toEqual({
       nextActions: [{ kind: 'user-choice', label: authorOne }],
     });
   });
@@ -380,7 +375,6 @@ describe('errorSignatureOutsideGraph', () => {
           missingMigrations: ['20261013T0910_request_description'],
         },
       }),
-      fix: migrationsOnlyPolicy(HASH_A),
       nextActions: [{ kind: 'user-choice', label: migrationsOnlyPolicy(HASH_A) }],
     });
   });
@@ -410,7 +404,6 @@ describe('errorSignatureOutsideGraph', () => {
       severity: 'error',
       summary: SUMMARY,
       why: `The database's contract signature names ${HASH_DELETED}, which no migration in migrations/pgvector starts or ends at. The migrations of extension space "pgvector" come with the extension; it was changed to a version whose migrations do not include that contract.`,
-      fix: [install, `List the space's migrations with \`${list}\`.`].join('\n'),
       nextActions: [
         { kind: 'user-choice', label: install },
         {
@@ -455,22 +448,18 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app/upgrades';
   const SIGN_AFTER_RC_29 = `If the database was last deployed with a release from 8.0.0-rc.26 to 8.0.0-rc.28, sign it as the upgrade instructions from 8.0.0-rc.28 to 8.0.0-rc.29 say, under "Deploy and sign every database". ${GUIDES_URL}/8.0.0-rc.28-to-8.0.0-rc.29`;
   const SIGN_AFTER_RC_26 = `If the database was last deployed before 8.0.0-rc.26, sign it as the upgrade instructions from 8.0.0-rc.25 to 8.0.0-rc.26 say, in \`contract-hash-inputs\`, under "Sign every database in that release's deploy". ${GUIDES_URL}/8.0.0-rc.25-to-8.0.0-rc.26`;
+  const GUIDE_SAYS =
+    'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.';
   const GUIDE_ADVICE = {
-    fix: [
-      'The upgrade instructions of the release that changed these hashes say whether the database needs signing, at which contract, and with which command.',
-      SIGN_AFTER_RC_29,
-      SIGN_AFTER_RC_26,
-    ].join('\n'),
     nextActions: [
       { kind: 'user-choice', label: SIGN_AFTER_RC_29 },
       { kind: 'user-choice', label: SIGN_AFTER_RC_26 },
     ],
   };
   const RECONCILE_ADVICE = {
-    fix: [MOVE_WITH_DB_UPDATE, `  ${DRY_RUN}`, `  ${RECONCILE}`].join('\n'),
     nextActions: [
       { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
-      { kind: 'run-command', label: 'Reconcile the database', command: RECONCILE },
+      { kind: 'run-command', label: 'Then reconcile the database', command: RECONCILE },
     ],
   };
   const oldLedger = [
@@ -491,16 +480,20 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       signatureHash: ledger?.at(-1)?.to ?? HASH_OLD_LATEST,
       ...overrides,
     });
-    return { why: envelope.why, fix: envelope.fix, nextActions: envelope.nextActions };
+    return { why: envelope.why, nextActions: envelope.nextActions };
   }
 
   function whyFor(signatureHash: string, cause: string, spaceId = 'app'): string {
     return `The database's contract signature names ${signatureHash}, which no migration in migrations/${spaceId} starts or ends at. ${cause}`;
   }
 
+  function whyWithGuide(signatureHash: string, cause: string, spaceId = 'app'): string {
+    return `${whyFor(signatureHash, cause, spaceId)} ${GUIDE_SAYS}`;
+  }
+
   it('points to the signing step of the upgrade instructions, and prints no command', () => {
     expect(earlierRelease(oldLedger)).toEqual({
-      why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
+      why: whyWithGuide(HASH_OLD_LATEST, EVERY_MIGRATION),
       ...GUIDE_ADVICE,
     });
   });
@@ -518,7 +511,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     ['the command was given a ref', { targetRefName: 'production' }],
   ] as const)('gives the same pointer when %s', (_, overrides) => {
     expect(earlierRelease(oldLedger, overrides)).toEqual({
-      why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION),
+      why: whyWithGuide(HASH_OLD_LATEST, EVERY_MIGRATION),
       ...GUIDE_ADVICE,
     });
   });
@@ -546,7 +539,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     ];
 
     expect(earlierRelease(partlyChanged, { graph: graphWithThird })).toEqual({
-      why: whyFor(
+      why: whyWithGuide(
         HASH_OLD_LATEST,
         'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again and 20261020T0000_add_post the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261020T0000_add_post ended at.',
       ),
@@ -563,7 +556,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
     ];
 
     expect(earlierRelease(resetAfterAnUpgrade, { graph: graphWithThird }).why).toBe(
-      whyFor(
+      whyWithGuide(
         HASH_OLD_INITIAL,
         'Every migration its ledger records is still on disk under the same name, but for 20261001T0000_initial and 20261014T0000_request_description_again the ledger records the hashes an earlier release gave those contracts, and its contract signature names the one 20261001T0000_initial ended at.',
       ),
@@ -662,7 +655,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
 
     it('points to the signing step of the upgrade instructions', () => {
       expect(earlierRelease(oldLedger, extension)).toEqual({
-        why: whyFor(HASH_OLD_LATEST, EVERY_MIGRATION, 'pgvector'),
+        why: whyWithGuide(HASH_OLD_LATEST, EVERY_MIGRATION, 'pgvector'),
         ...GUIDE_ADVICE,
       });
     });
@@ -674,7 +667,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
       ];
 
       expect(earlierRelease(partlyChanged, extension)).toEqual({
-        why: whyFor(
+        why: whyWithGuide(
           HASH_OLD_LATEST,
           'Every migration its ledger records is still on disk under the same name, but for 20261014T0000_request_description_again the ledger records the hash an earlier release gave that contract, and its contract signature names it.',
           'pgvector',
@@ -691,7 +684,7 @@ describe('errorSignatureOutsideGraph on a database an earlier release migrated, 
           targetHash: HASH_A,
         }),
       ).toEqual({
-        why: whyFor(
+        why: whyWithGuide(
           HASH_OLD_INITIAL,
           'The one migration its ledger records, 20261001T0000_initial, is still on disk under the same name, but its contract signature and ledger record the hash an earlier release gave that contract.',
           'pgvector',

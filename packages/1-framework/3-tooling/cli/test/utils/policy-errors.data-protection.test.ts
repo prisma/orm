@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { chooseAction } from '../../src/utils/next-actions';
 import { errorDataProtectionForbids } from '../../src/utils/policy-errors';
 import type { CliInvocation } from '../../src/utils/printed-command';
 
@@ -44,7 +45,6 @@ describe('errorDataProtectionForbids', () => {
       severity: 'error',
       summary: "This database's data protection policy forbids data loss",
       why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app".',
-      fix: keepData,
       nextActions: [{ kind: 'user-choice', label: keepData }],
       meta: {
         spaceId: 'app',
@@ -77,7 +77,6 @@ describe('errorDataProtectionForbids', () => {
       summary:
         'production declares a data protection policy that forbids changing who can read or write data',
       why: 'production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in contract space "app".',
-      fix: keepAccessPlanned,
       nextActions: [{ kind: 'user-choice', label: keepAccessPlanned }],
       meta: {
         spaceId: 'app',
@@ -128,7 +127,7 @@ describe('errorDataProtectionForbids', () => {
         `${refusesAccess} Put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then run the command again.`,
       ],
     ] as const)('%s refused by its %s', (command, setting, recovery) => {
-      const { fix, nextActions } = errorDataProtectionForbids({
+      const { nextActions } = errorDataProtectionForbids({
         spaceId: 'app',
         command,
         refusals: [
@@ -141,8 +140,7 @@ describe('errorDataProtectionForbids', () => {
         invocation,
       }).toEnvelope();
 
-      expect({ fix, nextActions }).toEqual({
-        fix: recovery,
+      expect({ nextActions }).toEqual({
         nextActions: [{ kind: 'user-choice', label: recovery }],
       });
     });
@@ -157,10 +155,12 @@ describe('errorDataProtectionForbids', () => {
           { setting: 'accessWidening', source: { kind: 'database' }, operations: [disableRls] },
         ],
         invocation,
-      }).toEnvelope().fix,
-    ).toBe(
-      `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then plan again.`,
-    );
+      }).toEnvelope().nextActions,
+    ).toEqual([
+      chooseAction(
+        `This database's data protection policy forbids changing who can read or write data, so these operations cannot run on it. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then put the access rules back in the contract source as they were; then run \`{bin} contract emit\`; then plan again.`,
+      ),
+    ]);
   });
 
   it.each([
@@ -185,8 +185,8 @@ describe('errorDataProtectionForbids', () => {
             { setting, source: { kind: 'ref', refName: 'production' }, operations: [operation] },
           ],
           invocation,
-        }).toEnvelope().fix,
-      ).toBe(fix);
+        }).toEnvelope().nextActions,
+      ).toEqual([chooseAction(fix)]);
     },
   );
 
@@ -219,7 +219,7 @@ describe('errorDataProtectionForbids', () => {
       refusals: Parameters<typeof errorDataProtectionForbids>[0]['refusals'],
     ) =>
       errorDataProtectionForbids({ spaceId: 'app', command, refusals, invocation }).toEnvelope()
-        .fix;
+        .nextActions;
 
     it.each([
       ['db migrate', 'dataLoss', dropAuditColumn, `${lossForbidden} ${extensionOwns}`],
@@ -231,7 +231,7 @@ describe('errorDataProtectionForbids', () => {
       (command, setting, operation, fix) => {
         expect(
           fixOf(command, [{ setting, source: { kind: 'database' }, operations: [operation] }]),
-        ).toBe(fix);
+        ).toEqual([chooseAction(fix)]);
       },
     );
 
@@ -271,7 +271,7 @@ describe('errorDataProtectionForbids', () => {
           fixOf(command, [
             { setting, source: { kind: 'database' }, operations: [inApp, inExtension] },
           ]),
-        ).toBe(fix);
+        ).toEqual([chooseAction(fix)]);
       },
     );
 
@@ -284,9 +284,11 @@ describe('errorDataProtectionForbids', () => {
             operations: [dropAuditColumn, { ...dropAuditColumn, spaceId: 'geo' }, dropAuditColumn],
           },
         ]),
-      ).toBe(
-        `${lossForbidden} Contract spaces "audit" and "geo" belong to extensions, so do not edit or delete their migrations; ask the extensions' authors for versions without the operations.`,
-      );
+      ).toEqual([
+        chooseAction(
+          `${lossForbidden} Contract spaces "audit" and "geo" belong to extensions, so do not edit or delete their migrations; ask the extensions' authors for versions without the operations.`,
+        ),
+      ]);
     });
 
     it('advises each setting by where its operations are when one refusal is in the application and the other in an extension', () => {
@@ -299,7 +301,14 @@ describe('errorDataProtectionForbids', () => {
             operations: [disableAuditRls],
           },
         ]),
-      ).toBe(`${keepData} ${accessForbidden} ${extensionOwns}`);
+      ).toEqual([
+        chooseAction(
+          "This database's data protection policy forbids losing data, so these operations cannot run on it. If another database has already applied a migration listed here, keep it as it is: this database cannot run it, so report that to whoever owns the database. For a migration no database has applied, delete the migration and any later ones no database has applied; then plan again: with --rename if a model or field was only renamed, with --convert if its type changed, or after putting back in the contract source what the migration removes and running `{bin} contract emit`.",
+        ),
+        chooseAction(
+          'This database\'s data protection policy forbids changing who can read or write data, so these operations cannot run on it. Contract space "audit" belongs to an extension, so do not edit or delete its migrations; ask the extension\'s author for a version without the operation.',
+        ),
+      ]);
     });
   });
 
@@ -325,7 +334,6 @@ describe('errorDataProtectionForbids', () => {
       summary:
         "This database's data protection policy forbids data loss and changing who can read or write data",
       why: 'The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (user.legacy_name), in migration 20261118T0900_drop_legacy of contract space "app". production declares accessWidening: access-widening-forbidden. Disable row-level security on "post" (post), in migration 20261118T0900_drop_legacy of contract space "app".',
-      fix: `${bothChanged} ${accessChanged}`,
       nextActions: [
         { kind: 'user-choice', label: bothChanged },
         { kind: 'user-choice', label: accessChanged },

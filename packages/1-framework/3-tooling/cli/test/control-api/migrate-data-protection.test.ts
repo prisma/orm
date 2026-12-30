@@ -34,7 +34,6 @@ describe('executeMigrate, data protection', () => {
       severity: 'error',
       summary: "This database's data protection policy forbids data loss",
       why: `The database records dataLoss: data-loss-forbidden. Drop column "legacy_name" from "user" (stored column.user.legacy_name.drop), in migration ${APP_MIGRATION} of contract space "app".`,
-      fix: KEEP_DATA,
       nextActions: [{ kind: 'user-choice', label: KEEP_DATA }],
       meta: {
         spaceId: 'app',

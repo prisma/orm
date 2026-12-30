@@ -1,3 +1,4 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
@@ -8,8 +9,10 @@ import type {
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
 import { migrationRunnerFailure, schemaCheckWhy } from '@internal/framework-components/control';
+import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
+import { join } from 'pathe';
 import { describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import {
@@ -18,7 +21,9 @@ import {
   type PlanQuestion,
 } from '../../src/control-api/statements/plan-questions';
 import type { ControlProgressEvent } from '../../src/control-api/types';
+import { chooseAction } from '../../src/utils/next-actions';
 import { databaseConfig } from '../helpers/database-config';
+import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
 
 const TEST_INVOCATION = { cwd: '/work/app', configPath: undefined, dbGiven: false };
@@ -291,13 +296,17 @@ describe('executeDbUpdate', () => {
         code: result.failure.code,
         message: result.failure.message,
         why: result.failure.why,
-        fix: result.failure.fix,
+        nextActions: result.failure.nextActions,
         meta: result.failure.meta,
       }).toEqual({
         code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
         why: 'Signature drifted',
-        fix: 'Do what the message says, or fix what it names, then re-run `{bin} db update`.',
+        nextActions: [
+          chooseAction(
+            'Do what the message says, or fix what it names, then re-run `{bin} db update`',
+          ),
+        ],
         meta: { drift: true, failingSpace: 'app' },
       });
       expect(result.failure.cause).toBe(runnerFailure);
@@ -750,6 +759,35 @@ describe('executeDbUpdate', () => {
       );
 
       expect(asked[0]).toContain('`prisma db update --advance-ref db --dry-run --db <url>`');
+    });
+
+    it('says to restore a snapshot that cannot be read, and numbers only the steps for when no good copy exists', async () => {
+      const migrationsDir = createTestProjectDir('db-update-unreadable-origin');
+      const storageHash = 'a'.repeat(64);
+      const snapshot = contractSnapshotDir(migrationsDir, storageHash);
+      mkdirSync(snapshot, { recursive: true });
+      writeFileSync(join(snapshot, 'contract.json'), '{ damaged');
+      const asked: string[] = [];
+      await executeDbUpdate(
+        applyInputs({
+          migrationsDir,
+          familyInstance: createMockFamilyInstance({
+            readAllSignatures: async () => new Map([['app', signatureRecord({ storageHash })]]),
+          }),
+          answerQuestions: async (questions) => {
+            asked.push(...questions.map(({ question }) => question));
+            return questions.map((question) => ({
+              verb: question.verbs.includes('allow') ? 'allow' : 'delete',
+              text: question.subject,
+            }));
+          },
+        }),
+      );
+      rmSync(migrationsDir, { recursive: true, force: true });
+
+      expect(asked[0]).toContain(
+        `The stored snapshot cannot be read. Restore migrations/snapshots/ from version control and run the command again. If no good copy exists:\n1. Move ${snapshot} out of migrations/snapshots/, because a snapshot that is there is never replaced.\n2. Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at.\n3. Then emit it: `,
+      );
     });
 
     it('advises recording the contract a database with no signature is at, not putting a contract source back to one it never had', async () => {

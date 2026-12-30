@@ -149,7 +149,7 @@ withTempDir(({ createTempDir }) => {
         expect(nextActionLabels(deleted), 'E5.05: one action per way out').toEqual([
           'To keep that data under a new enum value, add a member to enum "Status" in the contract source; then run `prisma-test contract emit`; then run `prisma-test db update --rename \'Status.ARCHIVED:Status.<new member>\'`',
           expect.stringMatching(
-            /^To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
+            /^Or: To keep that data by hand, plan the change with `prisma-test migration plan --from db --delete Status\.ARCHIVED`; then make the edits below/,
           ),
         ]);
         const advised = await runMigrationPlan(ctx, [
@@ -278,7 +278,7 @@ withTempDir(({ createTempDir }) => {
         const byHand = nextActionLabels(failed)[1] ?? '';
         expect(byHand).toBe(
           [
-            `To keep that data by hand, make the edits below in \`migrations/app/${dirName}/migration.ts\`, where <stored value> is a stored value the enum keeps; then run \`node migrations/app/${dirName}/migration.ts\`; then run \`prisma-test db migrate\`.`,
+            `Or: To keep that data by hand, make the edits below in \`migrations/app/${dirName}/migration.ts\`, where <stored value> is a stored value the enum keeps; then run \`node migrations/app/${dirName}/migration.ts\`; then run \`prisma-test db migrate\`.`,
             'Replace:',
             'this.removeStoredValue({',
             "        schema: 'public',",
