@@ -421,6 +421,13 @@ describe('introspectSchema', () => {
           message: 'Could not read which indexes MongoDB is still building',
           why: 'The database user lacks the collStats right on database shop. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.',
           fix: 'Give the user a role that includes collStats on database shop. The built-in roles read and readWrite include it; add it to a custom role.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Give the database user a role that includes collStats on database shop',
+              reason: 'The built-in roles read and readWrite include it. Add it to a custom role.',
+            },
+          ],
           meta: { database: 'shop', collection: 'users', right: 'collStats' },
           cause,
         });
