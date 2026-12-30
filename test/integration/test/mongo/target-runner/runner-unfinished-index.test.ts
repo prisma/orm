@@ -330,6 +330,42 @@ describe.each([
       });
     });
 
+    it('is planned as the contract writes it, and waited for, when the server holds its partial filter in another order', async () => {
+      const partialFilterExpression = { slug: { $gt: '', $lt: 'z' }, state: 'open' };
+      const posts = db.collection('posts');
+      await posts.insertMany([
+        { slug: 'a', state: 'open' },
+        { slug: 'b', state: 'open' },
+      ]);
+      await holdBuilds('alwaysOn');
+      const firstBuild = posts.createIndex(
+        { slug: 1 },
+        {
+          ...newIndex,
+          partialFilterExpression: { state: 'open', slug: { $lt: 'z', $gt: '' } },
+        },
+      );
+      await until(async () => (await indexNames()).includes(newIndex.name));
+      const contract = contractWith([{ ...newContractIndex, partialFilterExpression }]);
+      const operations = planned(contract, await introspectSchema(db));
+
+      const { waited, result } = await runDuringBuild(operations, contract);
+
+      expect({
+        operations: serializeMongoOps(operations),
+        waited,
+        executed: result.assertOk().operationsExecuted,
+        firstBuild: await firstBuild,
+      }).toEqual({
+        operations: serializeMongoOps([
+          createIndex('posts', slug, { ...newIndex, partialFilterExpression }),
+        ]),
+        waited: true,
+        executed: 0,
+        firstBuild: newIndex.name,
+      });
+    });
+
     it('is reported, planned and waited for in a collection with a default collation', async () => {
       const collation = { locale: 'en', strength: 2 };
       await db.createCollection('posts', { collation });

@@ -34,7 +34,7 @@ import {
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
+import { createIndex } from '../src/core/migrations/migration-factories';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
 import type { PlannerProducedMongoMigration } from '../src/exports/control';
@@ -237,19 +237,11 @@ describe('MongoMigrationPlanner', () => {
       ]);
     });
 
-    it('creates an index the database is still building so that its after-check accepts it, whatever the order of its partial filter', () => {
+    it('creates an index the database is still building as the contract writes it, whatever the order of its partial filter there', () => {
       const keys = [{ field: 'email', direction: 1 as const }];
-      const partialFilterExpression = { b: { $exists: true }, a: { $gt: 1 } };
+      const partialFilterExpression = { a: { $gt: 1 }, b: { $exists: true } };
       const contract = makeContract({
-        users: {
-          indexes: [
-            {
-              name: 'email_1',
-              keys,
-              partialFilterExpression: { a: { $gt: 1 }, b: { $exists: true } },
-            },
-          ],
-        },
+        users: { indexes: [{ name: 'email_1', keys, partialFilterExpression }] },
       });
       const origin = new MongoSchemaIR(
         [
@@ -259,7 +251,7 @@ describe('MongoMigrationPlanner', () => {
               new MongoSchemaIndex({
                 name: 'email_1',
                 keys,
-                partialFilterExpression,
+                partialFilterExpression: { b: { $exists: true }, a: { $gt: 1 } },
                 building: true,
               }),
             ],
@@ -268,19 +260,9 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: true },
       );
 
-      const [create] = planSuccess(planner, contract, origin).operations;
-      const [afterCheck] = (create as MongoMigrationPlanOperation).postcheck;
-
-      expect({
-        id: create?.id,
-        holds:
-          afterCheck &&
-          new FilterEvaluator().evaluate(afterCheck.filter, {
-            name: 'email_1',
-            key: { email: 1 },
-            partialFilterExpression,
-          }),
-      }).toEqual({ id: 'index.users.create(email_1)', holds: true });
+      expect(JSON.stringify(planSuccess(planner, contract, origin).operations)).toBe(
+        JSON.stringify([createIndex('users', keys, { name: 'email_1', partialFilterExpression })]),
+      );
     });
 
     it('treats indexes with same keys but different name as equivalent (no-op)', () => {
