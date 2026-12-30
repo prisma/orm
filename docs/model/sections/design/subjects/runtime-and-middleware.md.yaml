@@ -14,7 +14,7 @@
   hash: "6852073b"
   entries: "POS-11784 2abab97d, POS-23088 b74185ad, POS-23866 70a8a53e, POS-24785 b9389181, POS-25855 619c8596, POS-25954 87ca16b3, POS-26979 ce9c75f4, POS-27368 44e2f418, POS-35400 2fe4a679, POS-38564 2ffb6bda, POS-45169 78980409, POS-45892 d1793973, POS-46719 73a5e890, POS-55785 695a97e4, POS-68635 766b50b6, POS-72110 1cd2056c, POS-72663 19c7573d, POS-76163 594d75e7, POS-80294 501ef0bb, POS-85965 fcd444b6, POS-90169 2b19ebef, POS-92282 831d62e4, POS-93570 e951d406, POS-95822 d711d3a3"
 - heading: "The application reads the rows of a result one by one, or all at once"
-  hash: "3159278b"
+  hash: "e9f182db"
   entries: "POS-12073 3191a0aa, POS-23267 b0689c2f, POS-49006 2541bbf5, POS-52182 c9cca4c7, POS-62705 c65ccaa1, POS-64488 920456c1, POS-85409 a64132f2, POS-89659 9baaa38d, POS-94251 0bc5554a, POS-96924 4c352a4e, POS-99621 f50a6c53"
 - heading: "An application adds middleware for what the runtime doesn't do itself, such as logging and caching"
   hash: "081ede79"

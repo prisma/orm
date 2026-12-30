@@ -14,17 +14,28 @@ Many libraries keep data in the application's database. A library for authentica
 
 A *library integration* is a package that builds this object from the application's Prisma ORM client. The first is `@prisma/orm-better-auth`. Every such package follows two rules, whoever writes it: it uses only packages that Prisma publishes, and the library's tables are described by models in the application's contract ([ADR 328](../../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)).[^POS-35368][^POS-15032]
 
+[^POS-35368]: **POS-35368.** A library integration must use, of Prisma ORM, only packages that Prisma publishes, and import none of the private packages in its repository. *Applies to:* Every library integration, whoever writes it, also Prisma's own.
+[^POS-15032]: **POS-15032.** A library integration must bring no contract, no models and no migrations of its own: the tables of the library are described by models in the application's contract. *Applies to:* Every library integration. The decision is to be looked at again for a library whose tables are the same in every application, and which the application never changes and never queries through its own client. *Why:* [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client)
+
 ## A library integration uses only packages that Prisma publishes
 
 It builds on the published packages of the framework and of the database family, such as `@prisma/orm-family-sql` for SQL databases, and on the client that the application passes to it. It imports none of the private packages in Prisma ORM's repository.[^POS-35368] It also doesn't depend on the package for one database, such as `@prisma/orm-postgres`.[^POS-84551]
+
+[^POS-84551]: **POS-84551.** A library integration must not depend on the package for one database, such as `@prisma/orm-postgres`. *Applies to:* Every library integration. It uses the client that the application passes to it.
 
 So anybody can write one. If Prisma's own integration needed something private, an author outside Prisma couldn't write theirs. When we build ours under the same rule, we find out what the published packages lack. The package is also not tied to our repository, and can move to that of the library without being rewritten.
 
 This has a price. The types inside such a package are loose, because no published type says "a client whose contract has these models". Its correctness therefore rests on the check of the contract and on its tests. And where the published packages lack something, the integration carries a small substitute, and its developer notes record the gap.[^POS-85461]
 
+[^POS-85461]: **POS-85461.** Where the published packages lack something, a library integration must carry a small substitute, and its developer notes must record the gap. *Applies to:* Every library integration, instead of using something private.
+
 The rule is about Prisma's packages. An integration may have to use a part of the library that the library calls internal, and that can change in any release. It then accepts only a narrow range of the library's versions, and is tested with the lowest and the newest of them.[^POS-82449]
 
+[^POS-82449]: **POS-82449.** A library integration that uses a part of the library which the library calls internal must accept only a narrow range of the library's versions, and be tested with the lowest and the newest of them. *Applies to:* Every such integration, because such a part can change in any release.
+
 An integration works only with the databases on which it has been proven correct.[^POS-19318] It refuses a client for any other one, and the error names the database.
+
+[^POS-19318]: **POS-19318.** A library integration must refuse a client for a database on which it hasn't been proven correct, with an error that names the database. *Applies to:* Every library integration.
 
 ## The library's models are part of the application's contract
 
@@ -53,13 +64,24 @@ The decision is to be looked at again for a library whose tables are the same in
 
 **It compares** the contract with the models and fields that the library needs in this application.[^POS-17966] It finds missing models and fields, fields of the wrong type, and fields that are optional or required where the library can't work with that.
 
+[^POS-17966]: **POS-17966.** A library integration must compare the application's contract with the models and fields that the library needs, and report what doesn't fit. *Applies to:* Every library integration, wherever the library gives it an opportunity to run the check. It reports missing models and fields, fields of the wrong type, and fields that are optional or required where the library can't work with that. *Why:* [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client)
+
 **It reports** a problem wherever the library gives it an opportunity to run the check. The library then stops, with a message that says what to add or to change, and shows the lines for the Prisma schema.[^POS-48672]
+
+[^POS-48672]: **POS-48672.** If the contract doesn't fit the library, the message of the integration must say what to add or change, and show the lines for the Prisma schema. *Applies to:* Every library integration.
 
 **It adds what is missing** if the developer asks for it.[^POS-16727] Libraries of this kind usually have a command that generates their tables. Under this command, the integration writes into the Prisma schema. It only adds lines, and leaves every line that the developer has written as it is. If something other than an addition is needed, or if it can't find the right place for all of them, it writes nothing, and says what has to be changed.[^POS-58227] This works only if the contract is written in the Prisma Schema Language.
 
+[^POS-16727]: **POS-16727.** A library integration may write into the Prisma schema only if the developer asks for it, and then must only add lines and leave every existing line as it is. *Applies to:* Every library integration, for a contract that is written in the Prisma Schema Language. *Why:* [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client)
+[^POS-58227]: **POS-58227.** If something other than an addition is needed, or the right place can't be found for all additions, a library integration must write nothing and say what has to be changed. *Applies to:* Every library integration that is asked to add models.
+
 **It never changes the tables of the database.**[^POS-78727] After the models have been added, the developer runs `contract emit`, and then `db update` or a migration. The integration doesn't do this for them, because both belong to the way in which this application changes its database.
 
+[^POS-78727]: **POS-78727.** A library integration must never change the tables of the database, nor run `contract emit`, `db update` or a migration for the developer. *Applies to:* Every library integration, because this belongs to the way in which the application changes its database. *Why:* [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client)
+
 The integration compares with the emitted contract, but edits the source. Until the contract is emitted again, the two differ. If the library's command is run a second time before that, it refuses, and says that the contract has to be emitted first.[^POS-54728]
+
+[^POS-54728]: **POS-54728.** If models were added and the contract hasn't been emitted since, a library integration must refuse to add models again, and say that the contract has to be emitted first. *Applies to:* Every library integration, because it compares with the emitted contract but edits the source.
 
 ## The application owns the library's models and their tables
 
@@ -70,4 +92,9 @@ The integration compares with the emitted contract, but edits the source. Until 
 | The application | owns the contract with the library's models, emits it, and changes the database[^POS-73248] |
 | Prisma ORM | runs the queries and checks them against the contract, and plans and runs the changes to the database |
 
+[^POS-73248]: **POS-73248.** The application must own the library's models and their tables: it emits the contract and changes the database. *Applies to:* Every library whose models are in the application's contract.
+
 An integration names Prisma ORM's packages as *peer dependencies*, so it uses the copies that the application has installed.[^POS-47923] It needs the tools of Prisma ORM only to find the files of the contract, and loads them only when it is asked to add models.[^POS-88171] So an application that serves requests doesn't load them.
+
+[^POS-47923]: **POS-47923.** A library integration must name Prisma ORM's packages as peer dependencies. *Applies to:* Every library integration, so that it uses the copies that the application has installed.
+[^POS-88171]: **POS-88171.** A library integration must load the tools of Prisma ORM only when it is asked to add models, so that an application that serves requests doesn't load them. *Applies to:* Every library integration.
