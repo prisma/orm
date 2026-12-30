@@ -79,7 +79,7 @@ function startOrmCall<Result>(
 }
 
 /** Ends a call whose work failed. The runtime has ended the activity `failed` even when `end` rejects, so the caller gets the error that failed the call; the error from `end`, such as one an `activityEnded` hook threw, becomes its `cause` when it has none. */
-async function endFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
+async function tryEndAsFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
   try {
     await handle.end({ outcome: 'failed' });
   } catch (endError) {
@@ -101,7 +101,7 @@ async function interceptedResult<Result>(
       `A middleware answered ${call.method}() with a value that is not a result of ${call.method}()`,
       { meta: { method: call.method } },
     );
-    await endFailed(handle, invalid);
+    await tryEndAsFailed(handle, invalid);
     throw invalid;
   }
   await handle.end({ outcome: 'succeeded' });
@@ -136,7 +136,7 @@ export async function runOrmCall<Result>(
   try {
     result = await run(handle);
   } catch (error) {
-    await endFailed(handle, error);
+    await tryEndAsFailed(handle, error);
     throw error;
   }
   await handle.end({ outcome: 'succeeded', result });
@@ -165,19 +165,21 @@ export function streamOrmCall<Row>(
     });
   };
   return rowsOnFirstRead(
-    (started: RunningCall<Row> | readonly Row[]) =>
-      isIntercepted(started) ? started : rowsOf(started),
+    (opened: RunningCall<Row> | readonly Row[]) =>
+      isInterceptedRows(opened) ? opened : rowsOf(opened),
     {
       open: () => openOrmCall(source, call),
-      close: async (started, end) => {
-        if (!isIntercepted(started)) await closeOrmCall(started, end);
+      close: async (opened, end) => {
+        if (!isInterceptedRows(opened)) await closeOrmCall(opened, end);
       },
     },
   );
 }
 
-function isIntercepted<Row>(started: RunningCall<Row> | readonly Row[]): started is readonly Row[] {
-  return Array.isArray(started);
+function isInterceptedRows<Row>(
+  opened: RunningCall<Row> | readonly Row[],
+): opened is readonly Row[] {
+  return Array.isArray(opened);
 }
 
 async function openOrmCall<Row>(
@@ -196,7 +198,7 @@ async function closeOrmCall<Row>(
     | { readonly outcome: 'succeeded' | 'stopped' }
     | { readonly outcome: 'failed'; readonly error: unknown },
 ): Promise<void> {
-  if (end.outcome === 'failed') return endFailed(handle, end.error);
+  if (end.outcome === 'failed') return tryEndAsFailed(handle, end.error);
   if (end.outcome === 'succeeded' && collected !== undefined) {
     return handle.end({ outcome: 'succeeded', result: collected });
   }

@@ -171,7 +171,7 @@ describe('four reads at once, one of which fails', () => {
   };
 
   it.each(Object.entries(ways))(
-    'settle in the order they were asked for, through %s',
+    'settle in the order they were nextSpies for, through %s',
     async (_name, way) => {
       const settled: string[] = [];
       await way(setup([refuses], ['1', '2', '3']).db, async (rows) => {
@@ -192,29 +192,32 @@ describe('four reads at once, one of which fails', () => {
 });
 
 describe('rows that are awaited', () => {
-  const [nextRow] = Object.getOwnPropertySymbols(StatementRows.prototype).filter(
-    ({ description }) => description === 'nextRow',
+  const [nextUnqueued] = Object.getOwnPropertySymbols(StatementRows.prototype).filter(
+    ({ description }) => description === 'nextUnqueued',
   );
-  const asked = [
+  const nextSpies = [
     vi.spyOn(StatementRows.prototype, 'next'),
-    vi.spyOn(StatementRows.prototype, nextRow as unknown as 'next'),
+    vi.spyOn(StatementRows.prototype, nextUnqueued as unknown as 'next'),
   ];
-  const [queued, directly] = asked;
-  const timesAsked = () => asked.reduce((sum, { mock }) => sum + mock.calls.length, 0);
+  const [queued, directly] = nextSpies;
+  const nextCallCount = () => nextSpies.reduce((sum, { mock }) => sum + mock.calls.length, 0);
   afterEach(() => {
-    for (const spy of asked) spy.mockClear();
+    for (const spy of nextSpies) spy.mockClear();
   });
   afterAll(() => {
-    for (const spy of asked) spy.mockRestore();
+    for (const spy of nextSpies) spy.mockRestore();
   });
 
-  it.each(Object.entries(ways))('are never asked for one by one through %s', async (_way, way) => {
-    await way(setup().db, async (rows) => await rows);
+  it.each(Object.entries(ways))(
+    'are never nextSpies for one by one through %s',
+    async (_way, way) => {
+      await way(setup().db, async (rows) => await rows);
 
-    expect(timesAsked()).toBe(0);
-  });
+      expect(nextCallCount()).toBe(0);
+    },
+  );
 
-  // Of these, a loop holds the rows of the statement itself, which queue its reads.
+  // Through these ways, a loop reads the `StatementRows` itself, so its reads are queued.
   const outermost = [
     'the client',
     'the runtime',
@@ -222,7 +225,7 @@ describe('rows that are awaited', () => {
     'a transaction on a connection',
     'a prepared statement',
   ];
-  // The ORM takes the rows of these whole, to put the related rows into them.
+  // Through these ways, the ORM reads all rows at once, to put the related rows into them.
   const takenWhole = [
     'an ORM read with a relation',
     'an ORM write that returns its rows with a relation',

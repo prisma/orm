@@ -5,7 +5,7 @@ import {
   ProjectionItem,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { combineWhereExprs } from '../where-utils';
 import type { ColumnMapping, StorageRow } from './edge';
 import { keyCondition } from './filter-data';
@@ -50,7 +50,7 @@ export class FindRelated extends StatementNode<Keyed> {
       return rowsResult([]);
     }
     const chunks = chunkKeys(this.#uniqueKeys(inputs.keys), this.limits);
-    return rowsReadBy(() => this.#rowsOf(chunks, run));
+    return allRowsOnFirstRead(() => this.#rowsOf(chunks, run));
   }
 
   async #rowsOf(

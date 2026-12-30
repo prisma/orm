@@ -5,7 +5,7 @@ import type {
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import type { WrittenRowOwner } from '../written-keys';
 import type { NodeId, StorageRow } from './edge';
 import { withColumns } from './filtered-statement';
@@ -65,7 +65,7 @@ export class Insert extends StatementNode<Payloads> {
     if (this.returns.length === 0) {
       return sumOfCounts(asts, run);
     }
-    return rowsReadBy(() => rowsOfEach(asts, run));
+    return allRowsOnFirstRead(() => rowsOfEach(asts, run));
   }
 
   override checkIfCanRun(graph: Graph, id: NodeId, context: ExecutionContext): void {

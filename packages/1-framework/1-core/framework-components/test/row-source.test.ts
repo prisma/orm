@@ -1,8 +1,8 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
-import { type DirectRows, RowSource } from '../src/execution/row-source';
+import { RowSource } from '../src/execution/row-source';
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 import type {
   ActivityContext,
@@ -10,71 +10,8 @@ import type {
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
 import { StatementRows } from '../src/execution/statement-rows';
+import { consumed, done, type Row, statement } from './row-source-fixtures';
 import { collect, contextFields, exec, type MockExec } from './statement-fixtures';
-
-type Row = { readonly id: number };
-
-const done = { done: true, value: undefined } as const;
-const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
-
-interface Options {
-  readonly ids?: readonly number[];
-  readonly closeError?: Error;
-  /** What the driver fails with after its rows. */
-  readonly driverError?: Error;
-  /** Middleware hands over the rows, so that no step waits. */
-  readonly supplied?: boolean;
-}
-
-function statement({ ids = [1, 2, 3], closeError, driverError, supplied }: Options = {}) {
-  const trace: string[] = [];
-  const middleware: RuntimeMiddleware<MockExec> = {
-    name: 'trace',
-    ...(supplied
-      ? { intercept: { onQuery: async () => ({ rows: ids.map((id) => ({ id })) }) } }
-      : {}),
-    async onRow(row) {
-      trace.push(`onRow ${row['id']}`);
-    },
-    async activityEnded(_activity, result) {
-      if (result.kind === 'statement' && result.returns === 'rows') {
-        trace.push(`ended ${result.outcome} ${result.rowCount}`);
-      }
-    },
-  };
-  const driver = (): AsyncIterable<Row> => {
-    let index = 0;
-    return {
-      [Symbol.asyncIterator]: () => ({
-        next: async () => {
-          const id = ids[index++];
-          if (id === undefined && driverError) throw driverError;
-          return id === undefined ? done : { done: false, value: { id } };
-        },
-        return: async () => {
-          trace.push('closed');
-          if (closeError) throw closeError;
-          return done;
-        },
-      }),
-    };
-  };
-  const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
-    begin: () => {
-      trace.push('begin');
-      return {
-        middleware: [middleware],
-        plan: exec,
-        context: contextFields(),
-        parent: undefined,
-      };
-    },
-    open: (run) => run.openRows(exec, driver, (row) => ({ id: Number(row['id']) })),
-    ended: (outcome) => trace.push(`rows ${outcome}`),
-    closed: () => trace.push('done'),
-  }) satisfies DirectRows<Row>;
-  return { rows, trace };
-}
 
 describe('an awaited result', () => {
   it('takes every row of a row source at once and never calls next()', async () => {
@@ -129,60 +66,6 @@ describe('StatementRows', () => {
 
     expect(trace).toContain(driverError ? 'ended failed 1' : 'ended succeeded 1');
     expect(trace).not.toContain('closed');
-  });
-
-  describe('from which two results are made', () => {
-    const refusedToSecond = {
-      ...consumed,
-      details: { consumedBy: 'otherResult' },
-      why: expect.stringContaining('another result made from the same rows'),
-      nextActions: [{ kind: 'edit-file', label: expect.stringContaining('only one result') }],
-    };
-    const itself = (result: AsyncIterableResult<Row>) => result;
-    const mapped = (result: AsyncIterableResult<Row>) => mapRows(result, (row) => row);
-    const layered = (result: AsyncIterableResult<Row>) => rowsOnFirstRead(() => result);
-    const next = async (result: AsyncIterableResult<Row>) => result[Symbol.asyncIterator]().next();
-
-    describe.each([
-      ['directly', itself],
-      ['with mapRows', mapped],
-      ['with rowsOnFirstRead', layered],
-    ])('%s', (_layer, layer) => {
-      it.each<[string, (result: AsyncIterableResult<Row>) => Promise<unknown>, boolean]>([
-        ['is asked for its first row', next, false],
-        ['got its first row', next, true],
-        ['is awaited', (result) => result.toArray(), false],
-        ['was awaited', (result) => result.toArray(), true],
-        ['was looped over', collect, true],
-      ])('refuse every read of the second while or after the first %s', async (_n, read, wait) => {
-        const { rows, trace } = statement();
-        const first = layer(new AsyncIterableResult(rows));
-        const second = layer(new AsyncIterableResult(rows));
-
-        const reading = read(first);
-        if (wait) await reading;
-
-        await expect(collect(second)).rejects.toMatchObject(refusedToSecond);
-        await expect(layer(new AsyncIterableResult(rows)).toArray()).rejects.toMatchObject(
-          refusedToSecond,
-        );
-        await reading;
-        expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
-      });
-    });
-
-    it('give the first every row, also when the second is read in between', async () => {
-      const { rows } = statement();
-      const first = new AsyncIterableResult(rows);
-      const read: Row[] = [];
-
-      for await (const row of first) {
-        read.push(row);
-        await expect(new AsyncIterableResult(rows).toArray()).rejects.toMatchObject(consumed);
-      }
-
-      expect(read).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
-    });
   });
 
   it('sends its statement once when its first row is also asked for by hand', async () => {
@@ -354,7 +237,7 @@ describe('a loop over a result made from others', () => {
     let many = one();
     for (let layer = 0; layer < 3; layer++) {
       const inner = many;
-      const checked = rowsOnFirstRead(() => inner, { check: () => undefined });
+      const checked = rowsOnFirstRead(() => inner, { assertCanRead: () => undefined });
       const mapped = mapRows(checked, (value) => value + 1);
       many = rowsOnFirstRead(() => mapped, { open: async () => undefined });
     }
@@ -484,63 +367,6 @@ describe('a result that was read and is kept', () => {
 
     expect(held.deref()).toBeUndefined();
     expect(result).toBeInstanceOf(AsyncIterableResult);
-  });
-});
-
-describe('when a library has replaced the global Promise', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  type Rows = AsyncIterableResult<{ readonly id: number }>;
-  const waiting = (): Rows =>
-    new AsyncIterableResult(
-      new StatementRows<MockExec, ParamRefMutator, ActivityContext, { readonly id: number }>({
-        begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
-        open: (run) =>
-          run.openRows(
-            exec,
-            () => [{ id: 1 }, { id: 2 }],
-            async (row) => ({ id: Number(row['id']) }),
-          ),
-      }),
-    );
-  const mapped = (rows: Rows) => mapRows(rows, ({ id }) => ({ id }));
-  const layers: ReadonlyArray<readonly [string, () => Rows]> = [
-    ['a statement', waiting],
-    ['mapped rows', () => mapped(mapped(waiting()))],
-    ['rows opened on the first read', () => mapped(rowsOnFirstRead(waiting))],
-    ['checked rows', () => mapped(rowsOnFirstRead(waiting, { check: () => undefined }))],
-    ['held rows', () => mapped(rowsOnFirstRead(waiting, { open: async () => undefined }))],
-  ];
-
-  describe.each(layers)('%s whose reading waits', (_name, make) => {
-    beforeEach(() => {
-      // The promises of bluebird and some others have a method `done`.
-      vi.stubGlobal(
-        'Promise',
-        class extends Promise<unknown> {
-          done() {}
-        },
-      );
-    });
-
-    it('gives rows, not promises, awaited and looped over', async () => {
-      expect({ awaited: await make().toArray(), looped: await collect(make()) }).toEqual({
-        awaited: [{ id: 1 }, { id: 2 }],
-        looped: [{ id: 1 }, { id: 2 }],
-      });
-    });
-
-    it('gives them to reads that overlap', async () => {
-      const iterator = make()[Symbol.asyncIterator]();
-
-      expect(await Promise.all([iterator.next(), iterator.next(), iterator.next()])).toEqual([
-        { done: false, value: { id: 1 } },
-        { done: false, value: { id: 2 } },
-        done,
-      ]);
-    });
   });
 });
 

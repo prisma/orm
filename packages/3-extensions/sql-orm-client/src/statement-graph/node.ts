@@ -34,7 +34,7 @@ export type Executed = AsyncIterableResult<StorageRow> | Promise<SqlStatementSta
 
 export interface Run {
   readonly context: ExecutionContext;
-  /** Read the result with `toArray()`: `await` on it waits one turn longer, and statements that start together would be sent in another order. */
+  /** Read the result with `toArray()`: `await` on it takes one more microtask, and statements that start together would be sent in another order. */
   query(ast: StatementAst): AsyncIterableResult<StorageRow>;
   execute(ast: StatementAst): Promise<SqlStatementStats>;
 }

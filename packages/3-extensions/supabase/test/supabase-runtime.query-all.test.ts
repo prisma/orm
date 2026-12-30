@@ -48,7 +48,7 @@ const ways: ReadonlyArray<
   ],
 ];
 
-const readers: ReadonlyArray<readonly [string, Read]> = [
+const readers: readonly [awaited: readonly [string, Read], loop: readonly [string, Read]] = [
   ['awaited', async (rows) => await rows],
   [
     'looped over',
@@ -57,6 +57,21 @@ const readers: ReadonlyArray<readonly [string, Read]> = [
     },
   ],
 ];
+
+/** Every way in which the layer above can ask the rows of a statement for a single row. */
+function spyOnReadsOfOneRow(): { readonly calls: () => number; readonly restore: () => void } {
+  const { prototype } = StatementRows;
+  const unqueued = Object.getOwnPropertySymbols(prototype).filter(
+    ({ description }) => description === 'nextUnqueued',
+  );
+  const spies = ['next', ...unqueued].map((key) => vi.spyOn(prototype, key as 'next'));
+  return {
+    calls: () => spies.reduce((sum, { mock }) => sum + mock.calls.length, 0),
+    restore: () => {
+      for (const spy of spies) spy.mockRestore();
+    },
+  };
+}
 
 describe.each(readers)('rows that are %s', (_reader, read) => {
   it.each(ways)('come from queryAll() through %s', async (_way, way) => {
@@ -77,14 +92,18 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
 it.each(ways)(
   'rows that are awaited are never asked for one by one through %s',
   async (_way, way) => {
-    const next = vi.spyOn(StatementRows.prototype, 'next');
+    const reads = spyOnReadsOfOneRow();
     try {
       const { runtime } = createTestSetup();
-      await way(runtime.forRole({ role: 'authenticated' }), async (rows) => await rows, runtime);
+      const role = runtime.forRole({ role: 'authenticated' });
+      await way(role, async (rows) => await rows, runtime);
+      expect(reads.calls()).toBe(0);
 
-      expect(next).not.toHaveBeenCalled();
+      const [, loop] = readers[1];
+      await way(role, loop, runtime);
+      expect(reads.calls()).toBeGreaterThan(0);
     } finally {
-      next.mockRestore();
+      reads.restore();
     }
   },
 );

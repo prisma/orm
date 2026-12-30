@@ -2,7 +2,7 @@ import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-
 import type { ProjectionItem, UpdateAst } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import { rowIdentity, type WrittenRowOwner } from '../written-keys';
 import { storageOf } from './changed-by';
@@ -104,7 +104,7 @@ export class Update extends StatementNode<Inputs> {
     const statement = ast.withWhere(filteredWhere(ast, filter, link)).withReturning(undefined);
     const set = valuesOf(ast.set);
     const keys = filter.flat().map(({ key }) => key);
-    return rowsReadBy(() => this.#ownValues(statement, keys, set, run));
+    return allRowsOnFirstRead(() => this.#ownValues(statement, keys, set, run));
   }
 
   async #ownValues(

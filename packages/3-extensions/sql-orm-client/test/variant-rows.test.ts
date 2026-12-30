@@ -1,16 +1,18 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
 import { consumeCollectionRows, describeCollectionRows } from '../src/collection-dispatch';
 import { createCollectionTables } from '../src/collection-tables';
+import type { Contract } from './fixtures/polymorphism/generated/contract';
+import contractJson from './fixtures/polymorphism/generated/contract.json' with { type: 'json' };
 import {
-  buildMixedPolyContract,
   buildTestContextFromContract,
   relationInclude,
   specState,
   withCapabilities,
 } from './helpers';
 
-const poly = buildMixedPolyContract();
+const poly = new PostgresContractSerializer().deserializeContract<Contract>(contractJson);
 const contract = withCapabilities(poly, [
   ...poly.requiredCapabilities,
   'db.jsonAgg',
@@ -29,15 +31,18 @@ const resultOf = (rows: readonly Row[]) =>
     })(),
   );
 
-const bug = { id: 1, title: 'Crash', type: 'bug', severity: 'high', features__priority: null };
-const feature = { id: 2, title: 'Dark', type: 'feature', severity: null, features__priority: 7 };
-const other = { id: 3, title: 'Epic', type: 'epic', severity: null, features__priority: null };
-const tasks = [bug, feature, other, { ...bug, id: 4 }];
+const noVariant = { severity: null, features__priority: null, epics__scope: null };
+const bug = { ...noVariant, id: 1, title: 'Crash', type: 'bug', severity: 'high' };
+const feature = { ...noVariant, id: 2, title: 'Dark', type: 'feature', features__priority: 7 };
+const other = { ...noVariant, id: 3, title: 'Tidy', type: 'chore' };
+const epic = { ...noVariant, id: 5, title: 'Move', type: 'epic', epics__scope: 'all' };
+const tasks = [bug, feature, other, { ...bug, id: 4 }, epic];
 const tasksAsRead = [
   { id: 1, title: 'Crash', type: 'bug', severity: 'high' },
   { id: 2, title: 'Dark', type: 'feature', priority: 7 },
-  { id: 3, title: 'Epic', type: 'epic' },
+  { id: 3, title: 'Tidy', type: 'chore' },
   { id: 4, title: 'Crash', type: 'bug', severity: 'high' },
+  { id: 5, title: 'Move', type: 'epic', scope: 'all' },
 ];
 
 const project = createCollectionTables(contract, 'public', 'Project');

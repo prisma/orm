@@ -1,6 +1,6 @@
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import { combineWhereExprs } from '../where-utils';
 import type { WrittenRowOwner } from '../written-keys';
@@ -209,7 +209,7 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    return rowsReadBy(() => this.#checkedRows(chunks, keys.length, run));
+    return allRowsOnFirstRead(() => this.#checkedRows(chunks, keys.length, run));
   }
 
   async #checkedRows(

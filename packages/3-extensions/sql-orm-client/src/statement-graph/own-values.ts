@@ -9,7 +9,7 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import {
   type GeneratedKey,
@@ -124,7 +124,7 @@ export function insertGivingOwnValues(
     first === undefined
       ? undefined
       : generatedKey(insertedRowsOf(run.context, first.table, asts, returns, owner, []));
-  return rowsReadBy(() => insertedValues(asts, returns, owner, generated, run));
+  return allRowsOnFirstRead(() => insertedValues(asts, returns, owner, generated, run));
 }
 
 async function insertedValues(

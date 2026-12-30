@@ -1,5 +1,5 @@
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
-import { rowsReadBy } from '../collection-runtime';
+import { allRowsOnFirstRead } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import type { WrittenRowOwner } from '../written-keys';
 import type { StorageRow } from './edge';
@@ -54,7 +54,7 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
     if (requirementUnmet(inputs.requires)) {
       return rowsResult([]);
     }
-    return rowsReadBy(() => this.#checkedRows(run));
+    return allRowsOnFirstRead(() => this.#checkedRows(run));
   }
 
   async #checkedRows(run: Run): Promise<readonly StorageRow[]> {

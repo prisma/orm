@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
+import { consumed, done, type Row, statement } from './row-source-fixtures';
+import { collect } from './statement-fixtures';
+
+describe('StatementRows from which two results are made', () => {
+  const refusedToSecond = {
+    ...consumed,
+    details: { consumedBy: 'anotherResultOfSameRows' },
+    why: expect.stringContaining('another result made from the same rows'),
+    nextActions: [{ kind: 'edit-file', label: expect.stringContaining('only one result') }],
+  };
+  const itself = (result: AsyncIterableResult<Row>) => result;
+  const mapped = (result: AsyncIterableResult<Row>) => mapRows(result, (row) => row);
+  const layered = (result: AsyncIterableResult<Row>) => rowsOnFirstRead(() => result);
+  const next = async (result: AsyncIterableResult<Row>) => result[Symbol.asyncIterator]().next();
+
+  describe.each([
+    ['directly', itself],
+    ['with mapRows', mapped],
+    ['with rowsOnFirstRead', layered],
+  ])('%s', (_layer, layer) => {
+    it.each<[string, (result: AsyncIterableResult<Row>) => Promise<unknown>, boolean]>([
+      ['is asked for its first row', next, false],
+      ['got its first row', next, true],
+      ['is awaited', (result) => result.toArray(), false],
+      ['was awaited', (result) => result.toArray(), true],
+      ['was looped over', collect, true],
+    ])('refuse every read of the second while or after the first %s', async (_n, read, wait) => {
+      const { rows, trace } = statement();
+      const first = layer(new AsyncIterableResult(rows));
+      const second = layer(new AsyncIterableResult(rows));
+
+      const reading = read(first);
+      if (wait) await reading;
+
+      await expect(collect(second)).rejects.toMatchObject(refusedToSecond);
+      await expect(layer(new AsyncIterableResult(rows)).toArray()).rejects.toMatchObject(
+        refusedToSecond,
+      );
+      await reading;
+      expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
+    });
+  });
+
+  it('give the first every row, also when the second is read in between', async () => {
+    const { rows } = statement();
+    const first = new AsyncIterableResult(rows);
+    const read: Row[] = [];
+
+    for await (const row of first) {
+      read.push(row);
+      await expect(new AsyncIterableResult(rows).toArray()).rejects.toMatchObject(consumed);
+    }
+
+    expect(read).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
+  });
+});
+
+describe('a new result from the iterator of another one', () => {
+  const four = () => [1, 2, 3, 4];
+  const numbers = () =>
+    mapRows(new AsyncIterableResult(statement({ ids: four() }).rows), ({ id }) => id);
+  const kinds: ReadonlyArray<readonly [string, () => AsyncIterableResult<number>]> = [
+    ['a statement', () => mapRows(numbers(), (id) => id)],
+    ['rows opened on the first read', () => rowsOnFirstRead(four)],
+    ['rows with assertCanRead', () => rowsOnFirstRead(four, { assertCanRead: () => undefined })],
+    ['rows with open', () => rowsOnFirstRead(four, { open: async () => undefined })],
+    ['rows with open around a statement', () => rowsOnFirstRead(numbers, { open: async () => 1 })],
+  ];
+
+  describe.each(kinds)('that gives %s', (_kind, make) => {
+    const iterator = () => make()[Symbol.asyncIterator]() as AsyncGenerator<number, void, unknown>;
+
+    it('has every row, looped over and awaited', async () => {
+      expect({
+        looped: await collect(new AsyncIterableResult(iterator())),
+        awaited: await new AsyncIterableResult(iterator()).toArray(),
+      }).toEqual({ looped: four(), awaited: four() });
+    });
+
+    it('has the rows that were not read by hand before', async () => {
+      const rows = iterator();
+      await rows.next();
+
+      expect(await new AsyncIterableResult(rows).toArray()).toEqual([2, 3, 4]);
+    });
+
+    it('shares the rows with a second one, so that none is lost or given twice', async () => {
+      const rows = iterator();
+      const result = () => mapRows(new AsyncIterableResult(rows), (value) => value);
+
+      const read = await Promise.all([collect(result()), collect(result())]);
+
+      expect(read.flat().sort()).toEqual(four());
+      expect(read.every((part) => part.length > 0)).toBe(true);
+    });
+
+    it('closes the rows when its loop stops', async () => {
+      const rows = iterator();
+      for await (const _value of new AsyncIterableResult(rows)) break;
+
+      expect(await rows.next()).toEqual(done);
+    });
+  });
+
+  it('closes the statement when its loop stops', async () => {
+    const { rows, trace } = statement();
+    const iterator = new AsyncIterableResult(rows)[Symbol.asyncIterator]();
+
+    for await (const _row of new AsyncIterableResult(
+      iterator as AsyncGenerator<Row, void, unknown>,
+    ))
+      break;
+
+    expect(trace).toContain('ended stopped 1');
+  });
+});

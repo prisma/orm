@@ -1,5 +1,4 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -454,61 +453,6 @@ describe('mongo() facade', () => {
       await db.close();
 
       await expect(db.runtime()).rejects.toThrow('Mongo client is closed');
-    });
-  });
-
-  describe('the rows of db.orm', () => {
-    function setupRows() {
-      const query = vi.fn((_plan: unknown) => {
-        const rows = [{ id: 1 }, { id: 2 }];
-        return new AsyncIterableResult(
-          (async function* () {
-            yield* rows;
-          })(),
-        );
-      });
-      mocks.createMongoRuntime.mockReturnValue({ ...fakeRuntime, query });
-      const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
-      const executor: { query(plan: unknown): AsyncIterableResult<{ id: number }> } =
-        mocks.mongoOrm.mock.calls[0]?.[0].runtime;
-      return { db, query, rows: () => executor.query({ id: 'plan' }) };
-    }
-
-    it('connect and send on the first read, once', async () => {
-      const { query, rows } = setupRows();
-
-      const awaited = rows();
-      const looped = rows()[Symbol.asyncIterator]();
-      expect([mocks.driverConnect.mock.calls.length, query.mock.calls.length]).toEqual([0, 0]);
-
-      expect(await awaited).toEqual([{ id: 1 }, { id: 2 }]);
-      expect(await Promise.all([looped.next(), looped.next(), looped.next()])).toEqual([
-        { done: false, value: { id: 1 } },
-        { done: false, value: { id: 2 } },
-        { done: true, value: undefined },
-      ]);
-      expect([mocks.driverConnect.mock.calls.length, query.mock.calls.length]).toEqual([1, 2]);
-    });
-
-    it('reject when the client cannot connect, and are done after it', async () => {
-      mocks.driverConnect.mockRejectedValue(new Error('no server'));
-      const { query, rows } = setupRows();
-      const looped = rows()[Symbol.asyncIterator]();
-
-      await expect(rows().toArray()).rejects.toThrow('no server');
-      await expect(looped.next()).rejects.toThrow('no server');
-      expect(await looped.next()).toEqual({ done: true, value: undefined });
-      expect(query).not.toHaveBeenCalled();
-    });
-
-    it('connect to nothing when a loop is stopped before the first read', async () => {
-      const { rows } = setupRows();
-      const looped = rows()[Symbol.asyncIterator]();
-
-      await looped.return?.();
-
-      expect(await looped.next()).toEqual({ done: true, value: undefined });
-      expect(mocks.driverConnect).not.toHaveBeenCalled();
     });
   });
 

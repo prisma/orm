@@ -1,19 +1,21 @@
 import { invariant } from '@internal/utils/assertions';
 import {
+  isRowSource,
   iteratorConsumedError,
   MappedRows,
   type RowConsumer,
+  RowIterator,
   readAll,
   sameRow,
 } from './row-source';
 import { runtimeError } from './runtime-error';
-import { claimRows } from './statement-rows';
+import { claimStatementRows } from './statement-rows';
 
 async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown> {
   yield* await Promise.reject<readonly Row[]>(error);
 }
 
-/** The rows of `result`, which counts as read from now on. Throws when it was read before. */
+/** Takes the rows out of `result` and marks it as read. Throws when it was read before. */
 export let takeRows: <Row>(result: AsyncIterableResult<Row>) => AsyncGenerator<Row, void, unknown>;
 
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
@@ -39,7 +41,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     const { generator } = this;
     if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
     invariant(generator !== undefined, 'A result that was not read has its rows');
-    claimRows(generator);
+    claimStatementRows(generator);
     this.consumedBy = consumer;
     // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
     this.generator = undefined;
@@ -47,7 +49,8 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   }
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {
-    return this.take('iterator');
+    const rows = this.take('iterator');
+    return isRowSource(rows) ? new RowIterator(rows) : rows;
   }
 
   toArray(): Promise<Row[]> {

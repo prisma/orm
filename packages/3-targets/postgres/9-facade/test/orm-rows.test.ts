@@ -1,4 +1,5 @@
 import type { SqlMiddleware } from '@internal/sql-runtime';
+import { ifDefined } from '@internal/utils/defined';
 import pg from 'pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
@@ -56,8 +57,8 @@ function setup({ ids = ['1', '2', '3'], ...scenario }: Scenario) {
     name: 'trace',
     familyId: 'sql',
     intercept: {
-      ...(scenario.onQuery ? { onQuery: scenario.onQuery } : {}),
-      ...(scenario.onActivity ? { onActivity: scenario.onActivity } : {}),
+      ...ifDefined('onQuery', scenario.onQuery),
+      ...ifDefined('onActivity', scenario.onActivity),
     },
     async activityStarted(activity) {
       trace.push(`started ${activity.kind}`);

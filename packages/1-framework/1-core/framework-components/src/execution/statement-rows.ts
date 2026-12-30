@@ -1,10 +1,10 @@
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { ExecutionPlan } from './query-plan';
 import {
-  ignore,
-  isWaiting,
+  callCloseErrorHandler,
+  isPending,
   iteratorConsumedError,
-  nextRow,
+  nextUnqueued,
   noMoreRows,
   ReadQueue,
   type RowResult,
@@ -57,8 +57,8 @@ export interface StatementRowsBody<
   closed?(): void;
 }
 
-/** Says that a result reads `rows` from now on. Throws when they are a statement's and another result already does, because each of the two would get only a part of the rows. */
-export let claimRows: (rows: object) => void;
+/** Records that a result reads `rows`. Throws when `rows` is a {@link StatementRows} that another result already reads, because each of the two would get only some of the rows. */
+export let claimStatementRows: (rows: object) => void;
 
 /**
  * The rows of one `query()` statement, run as an activity. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
@@ -73,9 +73,9 @@ export class StatementRows<
 > implements RowSource<Row>
 {
   static {
-    claimRows = (rows) => {
+    claimStatementRows = (rows) => {
       if (!(#claimed in rows)) return;
-      if (rows.#claimed) throw iteratorConsumedError('otherResult');
+      if (rows.#claimed) throw iteratorConsumedError('anotherResultOfSameRows');
       rows.#claimed = true;
     };
   }
@@ -92,10 +92,7 @@ export class StatementRows<
     this.#body = body;
   }
 
-  async [RowSource]<Out>(
-    map: (row: Row) => Out,
-    closingFailed: (error: unknown) => void = ignore,
-  ): Promise<Out[]> {
+  async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     if (this.#state !== 'idle') {
       throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
     }
@@ -107,21 +104,23 @@ export class StatementRows<
     try {
       while (true) {
         const step = steps.next();
-        const result = isWaiting(step) ? await step : step;
+        const result = isPending(step) ? await step : step;
         if (result.done === true) break;
         failedAs = 'stopped';
         read.push(map(result.value));
         failedAs = 'failed';
       }
     } catch (error) {
-      return this.#endAfter(error, failedAs, closingFailed);
+      return this.#endAndThrow(error, failedAs, (closeError) =>
+        callCloseErrorHandler(map, closeError),
+      );
     }
     await this.#end('succeeded');
     return read;
   }
 
-  /** For the row sources built on this one, see `DirectRows`. @internal */
-  [nextRow](): RowResult<Row> | Promise<RowResult<Row>> {
+  /** For the row sources built on this one, see `UnqueuedRowSource`. @internal */
+  [nextUnqueued](): RowResult<Row> | Promise<RowResult<Row>> {
     if (this.#readWhole) return Promise.reject(iteratorConsumedError('bufferedArray'));
     return this.#read();
   }
@@ -163,18 +162,20 @@ export class StatementRows<
     try {
       step = steps.next();
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
-    return isWaiting(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
+    return isPending(step)
+      ? Promise.resolve(step).then(this.#endIfDone, this.#fail)
+      : this.#endIfDone(step);
   };
 
-  readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
+  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
     result.done === true ? this.#end('succeeded').then(() => noMoreRows) : result;
 
-  readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
+  readonly #fail = (error: unknown): Promise<never> => this.#endAndThrow(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
-    // A result may read rows that somebody also reads by hand.
+    // The caller may also have called `next()` on this object, past the result.
     if (this.#state !== 'idle') throw iteratorConsumedError('iterator');
     const body = this.#body;
     if (body === undefined) throw new InvariantError('The rows of a statement are opened once');
@@ -200,7 +201,7 @@ export class StatementRows<
       this.#steps = await body.open(run);
       return this.#steps;
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
   }
 
@@ -211,12 +212,12 @@ export class StatementRows<
   }
 
   /** Ends the activity because of `error` and rejects with it, also when closing the rows fails. */
-  async #endAfter(
+  async #endAndThrow(
     error: unknown,
     outcome: 'failed' | 'stopped',
-    closingFailed: (error: unknown) => void = ignore,
+    onEndError?: (endError: unknown) => void,
   ): Promise<never> {
-    await this.#end(outcome).catch(closingFailed);
+    await this.#end(outcome).catch((endError: unknown) => onEndError?.(endError));
     throw error;
   }
 

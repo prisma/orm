@@ -11,7 +11,7 @@ interface Options {
   /** What the driver fails with after its rows. */
   readonly failure?: Error;
   readonly closeError?: Error;
-  /** Middleware's error for the statement that has ended. */
+  /** What the `activityEnded` hook of the middleware throws. */
   readonly endError?: Error;
   readonly openError?: Error;
   readonly releaseError?: Error;

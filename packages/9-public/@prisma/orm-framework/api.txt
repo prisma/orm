@@ -1685,7 +1685,7 @@
 ./components/runtime: class RuntimeCore, required method execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./components/runtime: class RuntimeCore, required method query<Row>(plan: TPlan & { readonly _row?: Row; }, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./components/runtime: class StatementRows, constructor(body: StatementRowsBody<TExec, TMutator, TContext, Row>)
-./components/runtime: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out, closingFailed?: (error: unknown) => void): Promise<Out[]>
+./components/runtime: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components/runtime: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
 ./components/runtime: class StatementRows, required method [Symbol.asyncIterator](): this
 ./components/runtime: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
@@ -1811,7 +1811,7 @@
 ./components/runtime: interface QueryPlan, readonly optional property _row?: Row
 ./components/runtime: interface QueryPlan, readonly required property meta: PlanMeta
 ./components/runtime: interface QueryPlan<Row = unknown>
-./components/runtime: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out, closingFailed?: (error: unknown) => void): Promise<Out[]>
+./components/runtime: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components/runtime: interface RowSource<Row> extends AsyncGenerator<Row, void, unknown>
 ./components/runtime: interface RuntimeCoreOptions, readonly required property ctx: ActivityContextFields
 ./components/runtime: interface RuntimeCoreOptions, readonly required property middleware: ReadonlyArray<TMiddleware>
@@ -1972,7 +1972,7 @@
 ./components: class SchemaTreeNode, readonly required property labelParts: readonly SchemaLabelPart[]
 ./components: class SchemaTreeNode, required method accept<R>(visitor: SchemaTreeVisitor<R>): R
 ./components: class StatementRows, constructor(body: StatementRowsBody<TExec, TMutator, TContext, Row>)
-./components: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out, closingFailed?: (error: unknown) => void): Promise<Out[]>
+./components: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
 ./components: class StatementRows, required method [Symbol.asyncIterator](): this
 ./components: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
@@ -3203,7 +3203,7 @@
 ./components: interface ResolvedVariantConvertStatement, readonly required property entity: 'model'
 ./components: interface ResolvedVariantConvertStatement, readonly required property kind: 'convert'
 ./components: interface ResolvedVariantConvertStatement, readonly required property model: ModelCoordinate
-./components: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out, closingFailed?: (error: unknown) => void): Promise<Out[]>
+./components: interface RowSource, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components: interface RowSource<Row> extends AsyncGenerator<Row, void, unknown>
 ./components: interface RowsFailingCheck
 ./components: interface RowsFailingCheck, readonly optional property replacedCheck?: string
