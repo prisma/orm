@@ -2245,7 +2245,7 @@ async function runAndSettleTransaction<R>(
           {
             kind: 'user-choice',
             label:
-              'If the cause says that the commit was refused, nothing was stored. Otherwise the transaction may have been stored: wait until the database has finished it, and check what was stored before you run it again. If the transaction that failed was nested in another one, its work was not stored, except for statements that commit immediately, such as CREATE TABLE on some databases.',
+              'If the cause says that the commit was refused, or if the transaction was nested in another one, its work was not stored. Otherwise it may have been stored: wait until the database has finished it, and check what was stored before you run it again. Check that in every case if the transaction ran a statement that commits immediately, as CREATE TABLE does on some databases.',
           },
         ] satisfies readonly NextAction[],
         cause: error,

@@ -28,7 +28,7 @@ export interface BeginAndStatementQuery {
   /**
    * The answers that came are not the ones PostgreSQL gives to a `BEGIN` and one statement: one has still not come when the server reports that it has finished the message, or one comes twice or in the wrong order. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
    *
-   * This stays false while no answer has come. If the connection ends then, nothing is stored: the statement can only have run inside the transaction, which was never committed.
+   * This stays false while no answer has come. The driver then assumes that the two reached the server together, so that nothing is stored without a `COMMIT` (ADR 363).
    */
   readonly hasUnexpectedAnswers: boolean;
   readonly beginConfirmed: boolean;

@@ -15,9 +15,11 @@ import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
+import { findWriteToFoldReadInto } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { createCollectionFor } from '../collection-fixtures';
+import { getTestContract } from '../helpers';
 import { cascadeContract } from './cascade-contract';
 import { printGraph } from './print-graph';
 import {
@@ -298,5 +300,26 @@ describe('the rules, on a contract without returning', () => {
         'result: n5',
       ].join('\n'),
     );
+  });
+});
+
+describe('findWriteToFoldReadInto() for the first node of a graph', () => {
+  const posts = TableSource.named('posts', undefined, 'public');
+  const users = TableSource.named('users', undefined, 'public');
+  const graphWithOneInsert = () => {
+    const graph = newGraph();
+    const insert = new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
+    return { graph, write: graph.addInsert(insert, {}) };
+  };
+
+  it.each([
+    ['the rows it wrote, by their key', users, sameId, true],
+    ['rows of another table', posts, sameId, false],
+    ['rows by a column that is no key', users, sameName, false],
+  ])('answers for %s', (_name, table, columns, found) => {
+    const { graph, write } = graphWithOneInsert();
+    const read = { table, columns, write };
+
+    expect(findWriteToFoldReadInto(graph, getTestContract(), read) !== undefined).toBe(found);
   });
 });
