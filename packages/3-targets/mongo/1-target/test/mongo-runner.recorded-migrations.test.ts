@@ -193,9 +193,9 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     [
       'another run signed the database first',
       { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /^Another command changed this database at the same time, so run the command again only once that one has ended\. .*Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform that is not safe to run twice may have run twice/,
+      /^Another command changed this database at the same time\. If that one stopped with an error, first do what its error says\. Run the command again only once it has ended\. .*Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform that is not safe to run twice may have run twice/,
       [
-        'Once the other command has ended, fix what stopped this run: Operation data_transform.second failed: connection dropped',
+        'Once the other command has ended, and what its error says is done if it stopped with one, fix what stopped this run: Operation data_transform.second failed: connection dropped',
         'Wait until the other command has ended, and see then with db verify how the database differs from the contract, with the same --db and --config as this command',
         'Once the other command has ended, look at the data that the data transforms of this run change, and correct what one of them has changed twice, if it is not safe to run twice',
         'If the other command stopped with an error, first do what its error says. Only once it has ended, and the schema and the data are as they should be, run the command again',
@@ -258,7 +258,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     );
 
     expect(beside?.advice.nextActions.map(({ label }) => label)).toEqual([
-      'Only once the other command has ended, and the schema and the data are as they should be: drop users. Then run the command again',
+      'Only once the other command has ended, what its error says is done if it stopped with one, and the schema and the data are as they should be: drop users. Then run the command again',
       'Wait',
     ]);
   });

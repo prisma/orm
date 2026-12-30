@@ -95,16 +95,16 @@ export function stopBesideOtherCommand(
   if (foundAfterStop?.of !== 'signature') return undefined;
   const own = nextActions ?? (fix === undefined ? [] : [choice(fix.replace(/\.$/, ''))]);
   return {
-    lead: 'Another command changed this database at the same time, so run the command again only once that one has ended.',
+    lead: 'Another command changed this database at the same time. If that one stopped with an error, first do what its error says. Run the command again only once it has ended.',
     advice: adviceOfSteps([
       ...(own.length === 0
         ? [
             choice(
-              `Once the other command has ended, fix what stopped this run: ${message.replace(/\.$/, '')}`,
+              `Once the other command has ended, and what its error says is done if it stopped with one, fix what stopped this run: ${message.replace(/\.$/, '')}`,
             ),
           ]
         : under(
-            'Only once the other command has ended, and the schema and the data are as they should be',
+            'Only once the other command has ended, what its error says is done if it stopped with one, and the schema and the data are as they should be',
             own,
           )),
       ...(foundAfterStop.nextActions ?? []),
