@@ -128,12 +128,13 @@ export class RowStream {
   async stopForEnd(ending: TransactionEnding): Promise<void> {
     await this.#lastRead;
     if (this.#readerIsDone) return;
-    this.#refusal ??= async () => {
+    const refuse = async () => {
       await ending.answered;
       // Lets the runtime record how the transaction ended first: a statement that fails before that makes the outcome of a COMMIT unknown.
       await nextTurn();
       return resultAfterTransactionClosedError();
     };
+    this.#refusal ??= refuse;
     const { error } = await this.#stop({ keeps: true, cancelsWrites: false });
     if (this.#options.mayWrite) ending.failure ??= error;
     this.#options.freeClient();
@@ -141,7 +142,8 @@ export class RowStream {
 
   /** Stops the stream because its connection is given back or closed. Its reader then gets `refusal`. With `cancelsWrites`, it also cancels a write whose rest is already being read for somebody who stopped it before. */
   stopForRelease(refusal: Error, { cancelsWrites }: { readonly cancelsWrites: boolean }) {
-    this.#refusal ??= async () => refusal;
+    const refuse = async () => refusal;
+    this.#refusal ??= refuse;
     if (cancelsWrites && this.#stopping !== undefined) this.#cancelUnlessArrived();
     return this.#stop({ keeps: true, cancelsWrites });
   }

@@ -106,3 +106,25 @@ export async function queryRowsInMode<Row>(
   }
   return rows;
 }
+
+/** The error of pg for a `query_timeout` that passed, with what the driver adds to it. */
+export const timedOut = {
+  name: 'Error',
+  message: 'Query read timeout',
+  code: 'DRIVER.QUERY_TIMEOUT',
+  category: 'DRIVER',
+  severity: 'error',
+  why: 'The query_timeout of the pg client passed before the statement was done. That does not stop a statement on the server, which may still store what it writes.',
+  nextActions: [
+    {
+      kind: 'user-choice',
+      label:
+        'If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again.',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        "Set a longer query_timeout, or limit the statement on the server with PostgreSQL's statement_timeout.",
+    },
+  ],
+};
