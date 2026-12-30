@@ -21,7 +21,7 @@ Prisma 8 is an ORM designed for software agents. Agents need deterministic surfa
 - **Explicit, machine-readable contracts:** The data contract sets the system boundary, describing schema, capabilities, and policies for both queries and migrations.
 - **Guardrails with frequent feedback:** Authoring tools, Prisma Postgres, and the runtime surface the intent, validation, and policy impact of each operation before it can cause *drift*, a difference between the contract and the database.
 
-What this asks of each part: it works from artifacts that can be read and checked before anything runs, it says what it is going to do, and it reports the result in a form that a program can read. It doesn't mean that every check stops the application. The runtime's check of the signature, for example, only compares and warns ([below](#how-the-parts-work-together)).
+In practice, each part works from artifacts that can be read and checked before anything runs, it says what it is going to do, and it reports the result in a form that a program can read. It doesn't mean that every check stops the application. The runtime's check of the signature, for example, only compares and warns ([below](#how-the-parts-work-together)).
 
 The architecture also addresses the largest weakness of Prisma 7, a monolithic, tightly coupled codebase, where a new feature meant changes in several layers. Prisma 8 treats the core as a stable execution kernel, a small center that rarely changes, and modularizes responsibilities. New behavior is introduced by composing modules and extensions instead of patching core implementation.
 

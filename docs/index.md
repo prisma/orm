@@ -9,7 +9,7 @@ okf_version: "0.3"
 
 # Principles
 
-* [Principles](design/principles.md) - The guiding principles of Prisma ORM, whole and with their reasons: contract-first, plans are the product, thin core and fat targets, the framework provides affordances, explicit over implicit, advice that the user can follow, and the others. They apply to every part, and also decide what no rule mentions. What they mean for one part belongs to the page of its subject.
+* [Principles](design/principles.md) - The principles on which Prisma ORM is built, each with its reason, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject.
 
 # Glossary
 

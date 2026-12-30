@@ -53,7 +53,7 @@ Exports are curated, have no side effects, and stand in named entry points for e
 
 ## Structures that recur in the code
 
-Look here before you propose or approve a new structure. A decision record (ADR) has a choice that was made once, and this section has the shapes that recur because of such choices, in the code of every subject.
+Some structures recur in the code of every subject. This section explains each of them: what problem it solves, when it is used, and when it isn't. A decision record (ADR) has a choice that was made once, and this section has the shapes that recur because of such choices.
 
 A structure belongs here if all of this is true:
 

@@ -1,7 +1,7 @@
 ---
 type: Principles
 title: "Principles"
-description: "The guiding principles of Prisma ORM, whole and with their reasons: contract-first, plans are the product, thin core and fat targets, the framework provides affordances, explicit over implicit, advice that the user can follow, and the others. They apply to every part, and also decide what no rule mentions. What they mean for one part belongs to the page of its subject."
+description: "The principles on which Prisma ORM is built, each with its reason, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject."
 x-belongs-to: /README.md
 ---
 
@@ -9,7 +9,7 @@ x-belongs-to: /README.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
-These principles say how Prisma ORM is built, what its users can rely on, and why. They apply to every part, so they also decide a case that no rule mentions: if the documents don't settle a choice, lean the way that these principles point. Some contain a rule that every design has to keep, such as that the framework never branches on the target.
+These are the principles on which Prisma ORM is built. The first group explains how it is put together: what everything works from, and how the core, the targets and the extensions share the work. The second group explains what its users can rely on. Each principle comes with its reason.
 
 What the architecture is for stands in the [Overview](overview.md#what-the-architecture-is-for), and where Prisma ORM is going in the [vision](00-purpose/vision.md). The page of each [subject](overview.md#more-on-this-subject) says what the principles mean for its part. The [glossary](glossary.md) defines the terms. A few recur here: the *contract* says what exists in an application's database, and what the application requires of it. A *family* is a kind of database, such as SQL, a *target* is the support for one database, such as PostgreSQL, and its *adapter* translates queries into what that database understands. An *extension* is a package that adds features, such as pgvector. In a wider sense, every part that is built on the public interface is one, also a target ([Extensions](subjects/extensions.md)).
 
@@ -19,7 +19,7 @@ What the architecture is for stands in the [Overview](overview.md#what-the-archi
 
 The contract is the center of gravity. A single canonical `contract.json` defines what exists, what's allowed, and what's expected. Both planes ingest the same deterministic data: the *control plane*, which changes databases, and the *execution plane*, which runs queries. The control plane verifies two hashes of the contract, the *storage hash* and the *profile hash* of the capabilities that it requires, against the *contract signature*, the record in the database of the contract that it matches, before acting. The SQL runtime compares the storage hash, and the profile hash when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution ([ADR 006](../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md), [ADR 010](../architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md), [ADR 021](../architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
 
-This rules out, for example, a contract with a function in it, and a tool that runs the application's code to learn what its database looks like. If two parts need the same fact about the database, it belongs in the contract.
+So a contract contains no functions, for example, and no tool has to run the application's code to learn what its database looks like. A fact about the database that several parts need stands in the contract, where all of them read it.
 
 ### Plans are the product
 
@@ -29,7 +29,7 @@ We don't execute intent directly; we compile it into immutable plans. Every quer
 
 ### Thin core, fat targets
 
-Keep the core small and stable: contracts, the plan model, the runtime lifecycle, and policy surfaces. Targets, adapters and extensions carry dialect logic. The framework fundamentally knows nothing about any database, query language, or schema format, which means the language in which a contract is written. What can be built in an extension or in user space isn't built into the core, which rules out, for example, validation rules on models ([ADR 293](../architecture%20docs/adrs/ADR%20293%20-%20Validations%2C%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).
+Keep the core small and stable: contracts, the plan model, the runtime lifecycle, and policy surfaces. Targets, adapters and extensions carry dialect logic. The framework fundamentally knows nothing about any database, query language, or schema format, which means the language in which a contract is written. What can be built in an extension or in user space isn't built into the core. Validation rules on models, for example, are left to them ([ADR 293](../architecture%20docs/adrs/ADR%20293%20-%20Validations%2C%20soft%20delete%20and%20lifecycle%20hooks%20are%20not%20in%20the%20core.md)).
 
 A contract lists the *capabilities* it requires, such as `db.returning`: features that not every database or connection provides. Signing a database checks that its version provides the contract's `db.` capabilities, and the client checks its connection against the contract's `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core ([ADR 005](../architecture%20docs/adrs/ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md), [ADR 112](../architecture%20docs/adrs/ADR%20112%20-%20Target%20Extension%20Packs.md), [ADR 335](../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
@@ -37,7 +37,7 @@ A contract lists the *capabilities* it requires, such as `db.returning`: feature
 
 The framework's job is to encode behavior as *affordances*: interfaces, abstract base classes, shape constraints, and service interfaces that others implement. Targets fill in *specifics*: rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction. The framework never branches on target identity, never carries target-shape fields on framework types, and never implements behavior the target should implement.
 
-For example, the code that all databases share needs a cast. PostgreSQL writes `expr::type`, and SQLite `CAST(expr AS type)`. The framework defines an interface through which the target answers, and each target implements it. A check such as `if (target === 'postgres')` in the framework is wrong, also if it is short, because the next target would have to be added there.
+For example, the code that all databases share needs a cast. PostgreSQL writes `expr::type`, and SQLite `CAST(expr AS type)`. The framework defines an interface through which the target answers, and each target implements it. If the framework checked `if (target === 'postgres')` instead, each new target would need a change in the framework.
 
 Two structures make this principle real. The nodes of a contract, of a schema and of a migration are built on three levels: a framework interface, an abstract base of the family, and concrete classes of the target. And a target or an extension contributes kinds of entities that the framework doesn't know ([Data Contract](../architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy), [ADR 185](../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md), [ADR 225](../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)).
 
@@ -65,7 +65,7 @@ Code must be explicit and unambiguous, never magical. There are no hidden multi 
 
 The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for loading related rows in the same query ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions ([ADR 003](../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md)).
 
-So the two are bound differently. A lane may never add a round trip. The ORM client may, but it isn't free to guess either: which strategy it takes follows from the contract alone, so the same call on the same contract always runs the same kind of statements, and middleware sees each of them.
+So the two differ. A lane never adds a round trip. The ORM client can, and it doesn't guess either: which strategy it takes follows from the contract alone, so the same call on the same contract always runs the same kind of statements, and middleware sees each of them.
 
 ### Familiar with one database, fluent in another
 
@@ -95,7 +95,7 @@ This limits advice, and not information. An error is still reported. So is a fau
 
 Prisma ORM must run wherever its user's JavaScript runs, and work with the frameworks and build tools they already use, today and as they change.
 
-So a design that works only with one runtime, framework or bundler needs a way for the others. Which runtimes and versions are supported today is in [Supported platforms](subjects/supported-platforms.md).
+Which runtimes and versions are supported today is in [Supported platforms](subjects/supported-platforms.md).
 
 ### No advantage for Prisma's own products
 

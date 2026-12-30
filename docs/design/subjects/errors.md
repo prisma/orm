@@ -24,7 +24,7 @@ This section explains how Prisma ORM treats what goes wrong. The rules in full s
 | **Finding** | What a command was asked to look for. The command did its job | `migration check` finds a hash that doesn't match | Data in the result, with an exit code that the command documents. It is never thrown |
 | **Bug** | An invariant is broken, and the system can't reliably continue | A branch that should be impossible | Fails fast with an `InvariantError`, and is never disguised as an expected failure |
 
-**The questions that decide:** can the caller reasonably continue, or act on a fix? Then it is a failure. Was finding this the job? Then it is a finding. Does it come from the driver, the network or the database? Then it is an operational error. Is the state invalid? Then it is a bug.
+**What tells them apart:** can the caller reasonably continue, or act on a fix? Then it is a failure. Was finding this the job? Then it is a finding. Does it come from the driver, the network or the database? Then it is an operational error. Is the state invalid? Then it is a bug.
 
 ### Principles
 
