@@ -225,6 +225,8 @@ export function repeatedValuesSteps(stop: {
   readonly rerunOnlyIf?: string | undefined;
 }): Advice {
   const { source, collection, statements, rerunOnlyIf } = stop;
+  const fields = statements.map((statement) => statement.replace('--backfill ', ''));
+  const newlyRequired = `adds ${fields.join(' and ')} or makes ${fields.length === 1 ? 'it' : 'them'} required`;
   const backfills = `and ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
   return adviceOfSteps([
     choice(
@@ -236,9 +238,11 @@ export function repeatedValuesSteps(stop: {
       : [
           source === 'appMigration'
             ? planAgain(
-                `If no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ ${backfills}`,
+                `If this migration ${newlyRequired}, and no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ ${backfills}`,
               )
-            : choice(`You can instead plan this change with migration plan ${backfills}`),
+            : choice(
+                `If this change ${newlyRequired}, you can instead plan it with migration plan ${backfills}`,
+              ),
         ]),
   ]);
 }
