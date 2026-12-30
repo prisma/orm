@@ -93,7 +93,7 @@ export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): bo
 }
 
 /**
- * What is at stake, and what to do, when a check stops `db migrate` at the first migration of a run, before anything changed.
+ * What is at stake, and what to do, when a check stops `db migrate` before an operation of the run changed the database. The run may have found migrations done and recorded them: finished migrations without a record are what a stop of 8.0.1 leaves.
  *
  * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
@@ -116,7 +116,7 @@ export function unrecordedStop(
     return undefined;
   }
   if (startedAt !== null) {
-    if (current !== 0 || migrations.length < 2) return undefined;
+    if (migrations.length < 2) return undefined;
     const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,

@@ -231,8 +231,12 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
   describe('names the upgrade instructions for a database 8.0.1 stopped, with a signature,', () => {
     const missing = renameCollection('missing', 'renamed');
-    const failureAfter = async (migrations: readonly (readonly AnyMongoMigrationOperation[])[]) => {
+    const failureAfter = async (
+      migrations: readonly (readonly AnyMongoMigrationOperation[])[],
+      collections: readonly string[] = [],
+    ) => {
       const { harness } = harnessWithSignature();
+      harness.inspectionExecutor.collections = collections.map((name) => ({ name }));
       const ops = harness.deps.prismaCollectionOps;
       await ops.initSignature('app', { storageHash: EMPTY_CONTRACT_HASH, profileHash: 'dest' });
       const result = await runMigrations(harness, migrations);
@@ -248,9 +252,22 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       );
     });
 
+    it('also when the run found the migrations before that one done, as 8.0.1 leaves them', async () => {
+      const failure = await failureAfter([[renameCollection('old', 'done')], [missing]], ['done']);
+
+      expect(failure.why).toContain('If db migrate of Prisma 8.0.1 stopped on this database');
+      expect(failure.nextActions?.[0]).toMatchObject({
+        kind: 'open-url',
+        label: expect.stringMatching(/^If db migrate of Prisma 8\.0\.1 ever stopped/),
+      });
+    });
+
     it.each([
       ['only one migration is pending', [[missing]]],
-      ['this run recorded a migration before', [[unchecked('first')], [missing]]],
+      [
+        'a migration that this run recorded before changed the database',
+        [[unchecked('first')], [missing]],
+      ],
       [
         'an operation of this run changed the database',
         [[unchecked('first'), missing], [unchecked('second')]],
