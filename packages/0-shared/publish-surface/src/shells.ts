@@ -761,6 +761,11 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/1-foundation/mongo-value',
           name: '@internal/mongo-value',
           entry: 'value',
+          subpaths: ['.', 'bson-text'],
+          unpublished: {
+            'bson-scalar-key': "only the MongoDB family's own packages import it",
+            'extended-json': "only the MongoDB family's own packages import it",
+          },
         },
         {
           dir: 'packages/2-mongo-family/2-authoring/contract-prisma6',

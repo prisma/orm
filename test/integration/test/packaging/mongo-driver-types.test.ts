@@ -97,9 +97,16 @@ describe('the MongoDB driver in the published packages', () => {
 
   it('the facade takes only the client and the classes of ./bson from the driver', () => {
     expect(driverNamesInDeclarations('@prisma/orm-mongo')).toEqual([
+      'mongodb: BSONRegExp',
+      'mongodb: BSONSymbol',
       'mongodb: Binary',
+      'mongodb: Code',
       'mongodb: Decimal128',
+      'mongodb: Double',
+      'mongodb: Int32',
       'mongodb: Long',
+      'mongodb: MaxKey',
+      'mongodb: MinKey',
       'mongodb: MongoClient',
       'mongodb: ObjectId',
       'mongodb: Timestamp',

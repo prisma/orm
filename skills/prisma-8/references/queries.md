@@ -87,18 +87,18 @@ const required = await db.orm.public.User.where({ id }).all().firstOrThrow();
 
 For genuine single-row reads, prefer the *collection*-level `.first()` or `.firstOrThrow()` (which add `LIMIT 1` to the SQL on Postgres) over `.all().first()` / `.all().firstOrThrow()` (which fetch all rows and discard the rest). Collection-level `.firstOrThrow()` runs the same query as `.first()`, returns the row without `null`, and rejects with `RUNTIME.NO_ROWS` when nothing matches: `await db.orm.public.User.firstOrThrow({ id })` on Postgres, `await db.orm.users.where({ email }).firstOrThrow()` on Mongo (no arguments there). The result-level helpers are for cases where you already need the full result and want the first row without an extra round-trip.
 
-**The result is single-consumption.** Each `AsyncIterableResult` instance can be consumed once — by `await`, by `.toArray()`, or by `for await`. Trying to consume it a second time throws **`RUNTIME.ITERATOR_CONSUMED`**. The fix is almost always to store the array in a variable on first consumption and reuse the variable:
+**The rows can be looped over once.** Awaiting a result, or calling `.toArray()`, reads every row into an array, and awaiting it again gives the same array without a second query. A `for await` loop reads the rows once and keeps none. So a second loop, a loop after an `await`, and an `await` after a loop all fail with **`RUNTIME.ITERATOR_CONSUMED`**. When you need the rows more than once, await the result and use the array:
 
 ```typescript
-// Bad — second await throws RUNTIME.ITERATOR_CONSUMED.
+// Bad — the loop fails with RUNTIME.ITERATOR_CONSUMED, because the await already read the rows.
 const result = db.orm.public.User.select('id', 'email').all();
-const a = await result;
-const b = await result;
+const count = (await result).length;
+for await (const user of result) console.log(user.email);
 
-// Good — buffer once, reuse the array.
+// Good — await once, then use the array.
 const users = await db.orm.public.User.select('id', 'email').all();
-const a = users;
-const b = users;
+const count = users.length;
+for (const user of users) console.log(user.email);
 ```
 
 If you've seen `collect(...)` / `toArray(...)` helpers in a codebase wrapping `.all()`, they're vestigial — `await` does the same thing for free. Remove them when you touch the surrounding code.
@@ -219,7 +219,7 @@ Inside an ORM `.orderBy(...)`: a to-one relation's field (`(p) => p.author.name.
 
 1. **Using Postgres examples on a Mongo project (or vice versa).** Check `db.ts` and load the correct target guide ([`queries-postgres.md`](./queries-postgres.md) or [`queries-mongo.md`](./queries-mongo.md)).
 2. **Writing a `collect()` / `toArray()` helper to convert `.all()` to an array.** `.all()` returns an `AsyncIterableResult<Row>` which *is* a `PromiseLike<Row[]>` — `await collection.all()` directly yields `Row[]`. See *Consuming the result* above.
-3. **Consuming an `AsyncIterableResult` twice.** Each result is single-use. The second consumer throws `RUNTIME.ITERATOR_CONSUMED`. Buffer once into a variable and reuse the variable.
+3. **Looping over an `AsyncIterableResult` that was already read.** A second loop, a loop after an `await`, or an `await` after a loop fails with `RUNTIME.ITERATOR_CONSUMED`. Await the result once and use the array.
 
 Target-specific pitfalls live in the per-target guides.
 

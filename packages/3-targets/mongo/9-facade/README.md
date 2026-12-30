@@ -200,7 +200,7 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
+Exports: `BigNumber`, `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
 
 The query builder (`db.query`) and `db.raw` send values as given, so compare a `Uuid` field there with `new UUID(text)`, as an `ObjectId` field with `new ObjectId(hex)`. Text matches nothing, without an error. The ORM takes the text.
 
