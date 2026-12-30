@@ -145,7 +145,6 @@ import {
   byHandRenamePlacement,
   joinedClauses,
   joinedList,
-  planAgainText,
   quotedList,
   thenEmit,
 } from './mongo-plan-text';
@@ -575,12 +574,11 @@ const ID_INDEX_NAME = '_id_';
 
 /** What a refusal of an index the collection already has needs to know, beside the operation. */
 interface ExistingIndex {
-  readonly migration: PlannedMigration;
   readonly source: OperationSource;
   readonly before: Ran;
   /** Whether the contract the run leads to has an index of the name the database holds it under, or, for the index on only `_id`, that index under any name. */
   readonly inContract: boolean;
-  /** Whether the contract's index of that name has the keys and options of the index the database holds. The order of the fields in a partial filter does not count when it is the call's filter. */
+  /** Whether the contract's index of that name has the keys and options of the index the database holds. */
   readonly asInContract: boolean;
   /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
   readonly wrongName: boolean;
@@ -588,30 +586,40 @@ interface ExistingIndex {
   readonly droppedLater: boolean;
 }
 
+/** The end of a `why`: where the error reference has the steps, which are too long for a message and differ when a database has applied the migration. */
+function stepsText(heading: string): string {
+  return `The steps are under "${heading}" in the error reference for MIGRATION.PRECHECK_FAILED.`;
+}
+
+const OTHER_NAME_STEPS = stepsText('A MongoDB index to create exists under another name');
+const COLLATION_STEPS = stepsText(
+  'A MongoDB index exists with a collation that may be another one',
+);
+const ID_INDEX_STEPS = stepsText('A MongoDB index to create is on only _id');
+
 /** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
 function idIndexRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
-  { migration, source, before, inContract }: ExistingIndex,
+  { source, before, inContract }: ExistingIndex,
 ): MongoMigrationRunnerResult {
-  const wayOut = {
-    appMigration: rerunText(
-      inContract
-        ? `To go on without it, ${planAgainText(migration, 'remove this index from the contract source')}`
-        : "The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. Remove that call and run the file with node; then run the command again",
-      before,
-    ),
-    extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
-    contract: rerunText(
-      `${thenEmit('Remove this index from the contract source')}; then run the command again`,
-      before,
-    ),
-  }[source];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
     {
-      why: `MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it. ${wayOut}`,
+      ...ifDefined(
+        'why',
+        joinedSentences([
+          'MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it.',
+          source === 'extensionMigration'
+            ? `${EXTENSION_MIGRATION_TEXT}.`
+            : inContract || source === 'contract'
+              ? 'The contract asks for a second one, which cannot exist.'
+              : "The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it.",
+          repeatedOperationsText(before),
+          ID_INDEX_STEPS,
+        ]),
+      ),
       meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
     },
   );
@@ -644,45 +652,36 @@ function laterOnCollection(
   return { collection: name, createsIndex, dropsIndex };
 }
 
-/** `drop`, the advice to drop an index so that the run creates `create`, and that a unique rule does not hold in between. */
-function dropFirstText(drop: string, create: CreateIndexCommand, before: Ran): string {
+/** What dropping the index `found` achieves, and that a unique rule does not hold until the new index is built. */
+function onceDroppedText(create: CreateIndexCommand, found: string): string {
+  const name = indexNameOf(create);
   const gap = create.unique
-    ? ` Until the run has built ${indexNameOf(create)}, nothing refuses repeated values.`
+    ? ` From the drop until ${name} is built, nothing refuses repeated values.`
     : '';
-  return `${rerunText(drop, before)}${gap}`;
+  return `Once ${found} is dropped, the next run creates ${name}.${gap}`;
 }
 
-/** The ways on from an index that exists under another name: give the call the right name, give the index the new name, or keep the old one. */
-function otherNameWayOut(
+/** What an index that exists under another name means for the run: the call has the wrong name, or the run goes on once the index is dropped, or the contract has to give it the name it has. */
+function otherNameText(
   create: CreateIndexCommand,
   found: string,
-  { migration, source, before, inContract, wrongName, droppedLater }: ExistingIndex,
-): string {
-  if (wrongName && source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}.`;
-  if (wrongName && source === 'appMigration') {
-    const correction = droppedLater
-      ? `A later dropIndex call of this run would then drop ${found}. Give the createIndex call the name ${found}, remove that dropIndex call from its migration.ts, and run each file you changed with node`
-      : `Give it the name ${found} and run the file with node`;
-    return rerunText(
-      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. ${correction}; then run the command again`,
-      before,
-    );
+  { source, inContract, wrongName, droppedLater }: ExistingIndex,
+): string | undefined {
+  const extension = source === 'extensionMigration' ? `${EXTENSION_MIGRATION_TEXT}.` : undefined;
+  if (wrongName && source !== 'contract') {
+    return joinedSentences([
+      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call of this migration has the wrong name.`,
+      droppedLater ? `A later dropIndex call of this run would drop ${found}.` : undefined,
+      extension,
+    ]);
   }
-  const name = indexNameOf(create);
-  const dropped = dropFirstText(
-    `Drop ${found}, then run the command again, which creates the index as ${name}`,
-    create,
-    before,
-  );
-  if (inContract) {
-    return `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`;
-  }
-  const written = `give the index the name ${found} in the contract source, with map: ${JSON.stringify(found)} in a Prisma schema or name: ${JSON.stringify(found)} in TypeScript`;
-  return {
-    appMigration: `${dropped} To keep ${found} instead, ${planAgainText(migration, written)}.`,
-    extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${dropped}`,
-    contract: `${dropped} To keep ${found} instead, ${thenEmit(written)}; then run the command again.`,
-  }[source];
+  return joinedSentences([
+    onceDroppedText(create, found),
+    extension ??
+      (inContract
+        ? `The contract already has an index named ${found} on this collection, so it does not have to change.`
+        : `${found} can stay only if the contract gives the index that name.`),
+  ]);
 }
 
 /** The failure when a createIndex's before-check finds the same index under another name. */
@@ -696,7 +695,15 @@ function indexUnderOtherNameRefusal(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
     {
-      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${otherNameWayOut(create, found, existing)}`,
+      ...ifDefined(
+        'why',
+        joinedSentences([
+          'MongoDB cannot hold two indexes with the same keys and options, and cannot rename one.',
+          otherNameText(create, found, existing),
+          repeatedOperationsText(existing.before),
+          OTHER_NAME_STEPS,
+        ]),
+      ),
       meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
@@ -734,32 +741,22 @@ function unwrittenCollationDifferences(
   });
 }
 
-/** The ways on from an index that MongoDB can hold beside the new one: drop it, unless the contract has it too, because no later operation would create it again; or have both, unless the contract has another index of its name. `written` is the change of the contract source that makes room for both. */
-function bothIndexesWayOut(
+/** What an index means for the run that MongoDB can hold beside the new one: `bothIf` says when it holds both. The contract may have the index too, and then no later operation would create it again after a drop. */
+function bothIndexesText(
   create: CreateIndexCommand,
   found: string,
-  written: string,
-  { migration, source, before, inContract, asInContract }: ExistingIndex,
-): string {
-  if (asInContract) {
-    const both = {
-      appMigration: rerunText(`To have both, ${planAgainText(migration, written)}`, before),
-      extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
-      contract: rerunText(`To have both, ${thenEmit(written)}; then run the command again`, before),
-    }[source];
-    return `The contract has ${found} too, so do not drop it. ${both}`;
-  }
-  const onlyOne = dropFirstText(
-    `If you need only ${indexNameOf(create)}, drop ${found}, then run the command again`,
-    create,
-    before,
+  bothIf: string,
+  { source, inContract, asInContract }: ExistingIndex,
+): string | undefined {
+  const extension = source === 'extensionMigration' ? `${EXTENSION_MIGRATION_TEXT}.` : undefined;
+  return joinedSentences(
+    asInContract
+      ? [
+          `The contract has ${found} too, and nothing would create it again after a drop.`,
+          extension ?? bothIf,
+        ]
+      : [onceDroppedText(create, found), extension ?? (inContract ? undefined : bothIf)],
   );
-  if (source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}. ${onlyOne}`;
-  if (inContract) return onlyOne;
-  return {
-    appMigration: `${onlyOne} To have both, ${planAgainText(migration, written)}.`,
-    contract: `${onlyOne} To have both, ${thenEmit(written)}; then run the command again.`,
-  }[source];
 }
 
 /** The failure when a createIndex's before-check finds an index whose collation differs only in fields the call does not write, which MongoDB can hold beside the new one. */
@@ -773,12 +770,20 @@ function unwrittenCollationRefusal(
   const name = indexNameOf(create);
   const fieldsAs = (value: 'found' | 'usual') =>
     unwritten.map((entry) => `${entry.field}: ${JSON.stringify(entry[value])}`).join(', ');
-  const written = `write ${fieldsAs('usual')} in the collation of index ${name} in the contract source, or the value you mean`;
+  const bothIf = `Both can exist once the contract writes ${fieldsAs('usual')}, or the value you mean, in the collation of ${name}.`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
     {
-      why: `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes. ${bothIndexesWayOut(create, found, written, existing)}`,
+      ...ifDefined(
+        'why',
+        joinedSentences([
+          `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes.`,
+          bothIndexesText(create, found, bothIf, existing),
+          repeatedOperationsText(existing.before),
+          COLLATION_STEPS,
+        ]),
+      ),
       meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
@@ -1064,6 +1069,17 @@ function rerunText(runAgain: string, before: Ran): string {
   return before.operations.some((operation) => operation.postcheck.length === 0)
     ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
     : `${runAgain}; operations that already ran are skipped.`;
+}
+
+/** Which operations that ran before the one that stopped the next run repeats, or `undefined` when it skips them all. */
+function repeatedOperationsText({ operations, skips }: Ran): string | undefined {
+  if (operations.length === 0) return undefined;
+  if (!skips) {
+    return 'With postchecks or idempotency checks turned off, the next run repeats each operation that already ran.';
+  }
+  return operations.some((operation) => operation.postcheck.length === 0)
+    ? 'The next run skips an operation whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.'
+    : undefined;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1757,9 +1773,9 @@ function unfinishedIndexFailure(
     : undefined;
   const reason =
     lacksRight ?? 'MongoDB has the index with other options than this operation gives it.';
-  const stopped = (state: string, why: string) =>
+  const stopped = (state: string, why: string | undefined) =>
     runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
-      why,
+      ...ifDefined('why', why),
       meta: {
         operationId: op.id,
         mongoCode: Reflect.get(refusal, 'code'),
@@ -1768,25 +1784,34 @@ function unfinishedIndexFailure(
         ...ifDefined('missingOnShards', missingOnShards),
       },
     });
+  const repeated = repeatedOperationsText(before);
   if (found === undefined) {
-    const again =
-      lacksRight === undefined
-        ? 'Then run the command again, which creates the index'
-        : `${lacksRight} So have somebody else create the index again, then run the command again`;
     return stopped(
       `${index} is no longer listed`,
-      `Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first. ${rerunText(again, before)}`,
+      joinedSentences([
+        'Its build failed, for example because documents hold the same value, or somebody dropped it.',
+        lacksRight === undefined
+          ? 'The next run creates it.'
+          : `${lacksRight} So the next run cannot create it.`,
+        repeated,
+      ]),
     );
   }
   if (missingOnShards !== undefined) {
     return stopped(
       `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
-      `${reason} So the run cannot create it there. ${rerunText('Create the index there in mongosh, connected to mongos, with the options it has on the other shards, then run the command again', before)}`,
+      joinedSentences([
+        `${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
+        repeated,
+      ]),
     );
   }
   return stopped(
     `MongoDB has not finished building ${index}`,
-    `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build. ${rerunText('Run the command again when the build has ended', before)}`,
+    joinedSentences([
+      `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build, and goes on only once it has ended.`,
+      repeated,
+    ]),
   );
 }
 
@@ -1812,7 +1837,13 @@ function createIndexUnauthorizedFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${op.id} failed: the database user may not create index ${index} on collection ${command.collection}`,
     {
-      why: `The user lacks the createIndex right on ${refusedDatabase(error)}. The built-in role readWrite includes it; add it to a custom role, or have somebody else build the index. ${rerunText('Then run the command again', before)}`,
+      ...ifDefined(
+        'why',
+        joinedSentences([
+          `The user lacks the createIndex right on ${refusedDatabase(error)}, which the built-in role readWrite includes. The run goes on once the user has the right, or once somebody else has built the index.`,
+          repeatedOperationsText(before),
+        ]),
+      ),
       meta: {
         operationId: op.id,
         mongoCode: MONGO_UNAUTHORIZED,
@@ -3033,16 +3064,14 @@ export class MongoMigrationRunner {
       );
     const inContract = contractIndex !== undefined;
     const unwritten = unwrittenIn(create.collation, live);
-    const filterOf = ({ partialFilterExpression }: CreateIndexCommand | MongoSchemaIndex) =>
-      indexLookupKey({ keys: [], partialFilterExpression });
     const asInContract =
       contractIndex !== undefined &&
       (await this.evaluateChecks(
-        createIndex(create.collection, contractIndex.keys, {
-          ...schemaIndexToCreateIndexOptions(contractIndex),
-          ...(filterOf(create) === filterOf(contractIndex) &&
-            ifDefined('partialFilterExpression', create.partialFilterExpression)),
-        }).postcheck,
+        createIndex(
+          create.collection,
+          contractIndex.keys,
+          schemaIndexToCreateIndexOptions(contractIndex),
+        ).postcheck,
         inspectionExecutor,
         filterEvaluator,
       ));
@@ -3059,7 +3088,6 @@ export class MongoMigrationRunner {
       : !inContract || (mayHoldBoth && asInContract);
     const source = sourceOf({ space, dirName: migrationNameOf(migration) });
     const existing: ExistingIndex = {
-      migration,
       source,
       before,
       inContract,

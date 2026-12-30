@@ -234,12 +234,9 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     const otherOptions = 'MongoDB has the index with other options than this operation gives it.';
     const noRight =
       'The user lacks the createIndex right on database shop, which the built-in role readWrite includes.';
-    const runAgain = 'then run the command again; operations that already ran are skipped.';
-    const whenEnded =
-      'So the run cannot wait for the build. Run the command again when the build has ended; operations that already ran are skipped.';
+    const whenEnded = 'So the run cannot wait for the build, and goes on only once it has ended.';
     const createThere =
-      'So the run cannot create it there. Create the index there in mongosh, connected to mongos, with the options it has on the other shards, ' +
-      runAgain;
+      'So the run cannot create it there, and goes on only once every shard has the index with the same options.';
     const unchanged = 'The failed apply changed nothing.';
 
     it.each(refusals)(
@@ -320,16 +317,16 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     });
 
     const gone =
-      'Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first.';
+      'Its build failed, for example because documents hold the same value, or somebody dropped it.';
 
     it.each([
       {
         refused: conflict,
-        why: `${gone} Then run the command again, which creates the index; operations that already ran are skipped. ${unchanged}`,
+        why: `${gone} The next run creates it. ${unchanged}`,
       },
       {
         refused: unauthorized,
-        why: `${gone} ${noRight} So have somebody else create the index again, ${runAgain} ${unchanged}`,
+        why: `${gone} ${noRight} So the next run cannot create it. ${unchanged}`,
       },
     ])(
       'stops when the index is gone since the list was read ($refused.codeName)',
@@ -401,7 +398,7 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the database user may not create index email_1 on collection users',
-      why: 'The user lacks the createIndex right on database shop. The built-in role readWrite includes it; add it to a custom role, or have somebody else build the index. Then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+      why: 'The user lacks the createIndex right on database shop, which the built-in role readWrite includes. The run goes on once the user has the right, or once somebody else has built the index. The failed apply changed nothing.',
       meta: {
         operationId: 'index.users.create(email_1)',
         mongoCode: 13,
@@ -456,13 +453,12 @@ async function runDirectories(
   });
 }
 
-const planAgain = (from: string) =>
-  `then run \`prisma contract emit\`; then run \`prisma migration plan --from ${from}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 const startsAgain =
   'The database is recorded at contract c0, so the next run starts at migration "001" again.';
 const editIt =
   'If "001" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from c0. Do not change a recorded migration.';
-const skipped = 'operations that already ran are skipped.';
+const steps = (heading: string) =>
+  `The steps are under "${heading}" in the error reference for MIGRATION.PRECHECK_FAILED.`;
 const unchanged = 'The failed apply changed nothing.';
 const extensionOnly =
   'This migration belongs to an extension, so only a new version of the extension can change its operations.';
@@ -472,10 +468,8 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
   const contract = contractWithIndex('_id_1', '_id');
   const always =
     'MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it.';
-  const removeFromContract =
-    'Remove this index from the contract source; then run `prisma contract emit`; then';
-  const without =
-    'To go on without it, if no other database has applied this migration or a later one: remove this index from the contract source;';
+  const asked = 'The contract asks for a second one, which cannot exist.';
+  const idSteps = steps('A MongoDB index to create is on only _id');
 
   function harnessWithIdIndex() {
     const harness = makeHarness();
@@ -487,18 +481,18 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     {
       when: 'the contract has the index',
       run: () => runDirectories(harnessWithIdIndex(), [[createIdIndex]], { contract }),
-      why: `${always} ${without} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
+      why: `${always} ${asked} ${idSteps} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'the contract has the index and the database has no signature',
       run: () =>
         runDirectories(harnessWithIdIndex(), [[createIdIndex]], { contract, signed: false }),
-      why: `${ADOPT_FIRST} ${always} ${without} ${planAgain('@empty')}; ${skipped} ${unchanged}`,
+      why: `${ADOPT_FIRST} ${always} ${asked} ${idSteps} ${unchanged}`,
     },
     {
       when: 'only the migration.ts asks for the index',
       run: () => runDirectories(harnessWithIdIndex(), [[createIdIndex]]),
-      why: `${always} The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. Remove that call and run the file with node; then run the command again; ${skipped} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${always} The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. ${idSteps} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: 'the migration belongs to an extension',
@@ -507,15 +501,15 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
           dirName: '001',
           spaceId: 'audit',
         }),
-      why: `${always} ${extensionOnly} ${unchanged}`,
+      why: `${always} ${extensionOnly} ${idSteps} ${unchanged}`,
     },
     {
       when: 'db update planned it',
       run: () => execute(harnessWithIdIndex(), [createIdIndex]),
-      why: `${always} ${removeFromContract} run the command again; ${skipped} ${unchanged}`,
+      why: `${always} ${asked} ${idSteps} ${unchanged}`,
     },
   ])(
-    'says that MongoDB makes that index itself, and the way out when $when',
+    'says that MongoDB makes that index itself, and who asks for another, when $when',
     async ({ run, why }) => {
       const result = await run();
 
@@ -556,7 +550,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     const result = await execute(harness, [copy, createIdIndex]);
 
     expect(result.assertNotOk().why).toContain(
-      `${removeFromContract} run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`,
+      `${asked} The next run skips an operation whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform. ${idSteps}`,
     );
   });
 });
@@ -590,17 +584,15 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   }
   const cannotHoldBoth =
     'MongoDB cannot hold two indexes with the same keys and options, and cannot rename one.';
-  const drop = `Drop users_email, then run the command again, which creates the index as email_1; ${skipped}`;
-  const itsName =
-    'give the index the name users_email in the contract source, with map: "users_email" in a Prisma schema or name: "users_email" in TypeScript;';
-  const keep = `To keep users_email instead, if no other database has applied this migration or a later one: ${itsName}`;
+  const drop = 'Once users_email is dropped, the next run creates email_1.';
+  const keep = 'users_email can stay only if the contract gives the index that name.';
+  const nameSteps = steps('A MongoDB index to create exists under another name');
   const createUniqueIndex = createIndex('users', [{ field: 'email', direction: 1 }], {
     unique: true,
   });
   const later = dropIndex('users', [{ field: 'name', direction: 1 }]);
   const misnamed =
-    "The contract names this index users_email, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name.";
-  const correctName = `${misnamed} Give it the name users_email and run the file with node; then run the command again; ${skipped}`;
+    'The contract names this index users_email, and nothing later in this run creates it under that name, so the createIndex call of this migration has the wrong name.';
   const filteredInOrder = { age: { $gt: 17 }, state: 'open' };
   const filteredInOtherOrder = { state: 'open', age: { $gt: 17 } };
   const createFiltered = (name?: string) =>
@@ -613,7 +605,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   });
   const dropEmailIndex = dropIndex('users', [{ field: 'email', direction: 1 }]);
   const named = contractWithIndex('users_email', 'email');
-  const dropOnly = `The contract already has an index named users_email on this collection, so leave the contract as it is. ${drop}`;
+  const dropOnly = `${drop} The contract already has an index named users_email on this collection, so it does not have to change. ${nameSteps}`;
   const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}).`;
   const foundDone = createIndex('users', [{ field: 'email', direction: 1 }], {
     name: 'users_email',
@@ -623,12 +615,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'to drop it, or to plan again from where the migration starts',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]]),
-      why: `${cannotHoldBoth} ${drop} ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      why: `${cannotHoldBoth} ${drop} ${keep} ${nameSteps} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'the same when a later migration is pending',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex], [later]]),
-      why: `${stoppedBefore} ${cannotHoldBoth} ${drop} ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      why: `${stoppedBefore} ${cannotHoldBoth} ${drop} ${keep} ${nameSteps} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to plan again after a migration that was found done and is not recorded',
@@ -636,22 +628,22 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         runDirectories(harnessWithOtherName(), [[foundDone], [createEmailIndex]], {
           signed: false,
         }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${planAgain('c1')}. ${unchanged}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${nameSteps} ${unchanged}`,
     },
     {
       when: 'to plan again from the empty contract',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { signed: false }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${planAgain('@empty')}. ${unchanged}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${nameSteps} ${unchanged}`,
     },
     {
       when: 'that repeated values are not refused meanwhile, for a unique index',
       run: () => runDirectories(harnessWithOtherName({ unique: true }), [[createUniqueIndex]]),
-      why: `${cannotHoldBoth} ${drop} Until the run has built email_1, nothing refuses repeated values. ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      why: `${cannotHoldBoth} ${drop} From the drop until email_1 is built, nothing refuses repeated values. ${keep} ${nameSteps} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to correct the call when only its name differs from the contract',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
-      why: `${cannotHoldBoth} ${correctName} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} ${nameSteps} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: 'to correct the call when an earlier migration of the run made the index under the name the contract has',
@@ -660,7 +652,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           contract: named,
           signed: false,
         }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${correctName} ${unchanged}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${misnamed} ${nameSteps} ${unchanged}`,
     },
     {
       when: 'to correct the call when the partial filter has its fields in another order in the contract',
@@ -670,7 +662,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           [[createFiltered()]],
           { contract: contractFiltered },
         ),
-      why: `${cannotHoldBoth} ${correctName} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} ${nameSteps} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: 'to correct the call and to remove a later drop of the index',
@@ -685,7 +677,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           ],
           { contract: named },
         ),
-      why: `${cannotHoldBoth} ${misnamed} A later dropIndex call of this run would then drop users_email. Give the createIndex call the name users_email, remove that dropIndex call from its migration.ts, and run each file you changed with node; then run the command again; ${skipped} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} A later dropIndex call of this run would drop users_email. ${nameSteps} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: "to wait for a new version of the extension when only the name in the extension's call differs from the contract",
@@ -699,7 +691,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           frameworkComponents: [],
         });
       },
-      why: `${cannotHoldBoth} ${extensionOnly} ${unchanged}`,
+      why: `${cannotHoldBoth} ${misnamed} ${extensionOnly} ${nameSteps} ${unchanged}`,
     },
     {
       when: 'only to drop it when a later migration creates it again under the name the contract has',
@@ -748,12 +740,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           dirName: '001',
           spaceId: 'audit',
         }),
-      why: `${cannotHoldBoth} ${extensionOnly} ${drop} ${unchanged}`,
+      why: `${cannotHoldBoth} ${drop} ${extensionOnly} ${nameSteps} ${unchanged}`,
     },
     {
       when: 'to drop it or to write its name in the contract when db update planned the index',
       run: () => execute(harnessWithOtherName(), [createEmailIndex]),
-      why: `${cannotHoldBoth} ${drop} To keep users_email instead, ${itsName} then run \`prisma contract emit\`; then run the command again. ${unchanged}`,
+      why: `${cannotHoldBoth} ${drop} ${keep} ${nameSteps} ${unchanged}`,
     },
   ])('names the index, and says $when', async ({ run, why }) => {
     const result = await run();
@@ -861,7 +853,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         expect({
           message: failure.message,
           wrongName: failure.why?.includes('has the wrong name'),
-          dropOnly: failure.why?.includes('leave the contract as it is'),
+          dropOnly: failure.why?.includes('it does not have to change'),
         }).toEqual({
           message: stopped('email_1', 'any_case'),
           wrongName,
@@ -873,15 +865,17 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     const createExact = create({ name: 'exact', collation: { locale: 'en' } });
     const says =
       'The check compares only the collation fields that are written. Index any_case has strength: 2, which the collation of exact leaves out. MongoDB fills in a value of its own there, usually strength: 3, and can then hold both indexes.';
-    const write =
-      'write strength: 3 in the collation of index exact in the contract source, or the value you mean;';
-    const onlyOne = `If you need only exact, drop any_case, then run the command again; ${skipped}`;
-    const unguarded = 'Until the run has built exact, nothing refuses repeated values.';
+    const bothIf =
+      'Both can exist once the contract writes strength: 3, or the value you mean, in the collation of exact.';
+    const onlyOne = 'Once any_case is dropped, the next run creates exact.';
+    const unguarded = 'From the drop until exact is built, nothing refuses repeated values.';
+    const collationSteps = steps('A MongoDB index exists with a collation that may be another one');
     const createUniqueExact = create({ name: 'exact', unique: true, collation: { locale: 'en' } });
     const hasBoth = contractWithIndex('any_case', 'email', {
       collation: { locale: 'en', strength: 2 },
     });
-    const contractToo = 'The contract has any_case too, so do not drop it.';
+    const contractToo =
+      'The contract has any_case too, and nothing would create it again after a drop.';
     const runFor = (spaceId: string, dirName?: string) => {
       const plan = { ...makePlan([createExact]), spaceId };
       return harnessWithIndexes(inheriting).runner.execute({
@@ -900,7 +894,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       {
         source: 'an application migration',
         run: () => runDirectories(harnessWithIndexes(inheriting), [[createExact]]),
-        why: `${says} ${onlyOne} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+        why: `${says} ${onlyOne} ${bothIf} ${collationSteps} ${startsAgain} ${unchanged}`,
       },
       {
         source: "an extension's migration",
@@ -909,12 +903,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
             dirName: '001',
             spaceId: 'audit',
           }),
-        why: `${says} ${extensionOnly} ${onlyOne} ${unchanged}`,
+        why: `${says} ${onlyOne} ${extensionOnly} ${collationSteps} ${unchanged}`,
       },
       {
         source: 'db update',
         run: () => execute(harnessWithIndexes(inheriting), [createExact]),
-        why: `${says} ${onlyOne} To have both, ${write} then run \`prisma contract emit\`; then run the command again. ${unchanged}`,
+        why: `${says} ${onlyOne} ${bothIf} ${collationSteps} ${unchanged}`,
       },
       {
         source: 'a unique index',
@@ -922,13 +916,13 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           runDirectories(harnessWithIndexes({ ...inheriting, unique: true }), [
             [createUniqueExact],
           ]),
-        why: `${says} ${onlyOne} ${unguarded} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+        why: `${says} ${onlyOne} ${unguarded} ${bothIf} ${collationSteps} ${startsAgain} ${unchanged}`,
       },
       {
         source: 'an application migration whose contract has both',
         run: () =>
           runDirectories(harnessWithIndexes(inheriting), [[createExact]], { contract: hasBoth }),
-        why: `${says} ${contractToo} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
+        why: `${says} ${contractToo} ${bothIf} ${collationSteps} ${startsAgain} ${unchanged}`,
       },
       {
         source: 'a contract that has both and orders the partial filter differently',
@@ -951,17 +945,17 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
               }),
             },
           ),
-        why: `${says} ${contractToo} To have both, if no other database has applied this migration or a later one: ${write} ${planAgain('c0')}; ${skipped} ${startsAgain} ${unchanged}`,
+        why: `${says} ${contractToo} ${bothIf} ${collationSteps} ${startsAgain} ${unchanged}`,
       },
       {
         source: "an extension's migration whose contract has both",
         run: () => runFor('audit', '001'),
-        why: `${says} ${contractToo} ${extensionOnly} ${unchanged}`,
+        why: `${says} ${contractToo} ${extensionOnly} ${collationSteps} ${unchanged}`,
       },
       {
         source: 'db update when the contract has both',
         run: () => runFor('app'),
-        why: `${says} ${contractToo} To have both, ${write} then run \`prisma contract emit\`; then run the command again; ${skipped} ${unchanged}`,
+        why: `${says} ${contractToo} ${bothIf} ${collationSteps} ${unchanged}`,
       },
       {
         source: 'a contract with another index of the name that was found',
@@ -969,7 +963,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           runDirectories(harnessWithIndexes(inheriting), [[createExact]], {
             contract: contractWithIndex('any_case', 'name'),
           }),
-        why: `${says} ${onlyOne} ${startsAgain} ${editIt} ${unchanged}`,
+        why: `${says} ${onlyOne} ${collationSteps} ${startsAgain} ${editIt} ${unchanged}`,
       },
     ])(
       'says which collation field to write when MongoDB can hold both, for $source',
