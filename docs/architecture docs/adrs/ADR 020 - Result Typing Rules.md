@@ -50,7 +50,7 @@ If multiple sources disagree, the more specific one wins and the less specific i
 - `db.user.select('alias', (f) => f.id)` yields `{ alias: number }` based on contract column type
 - `db.user.select('alias', (_f, fns) => fns.count())` yields the count's declared result type — `{ alias: number }` on both built-in targets, with `fns.countBigInt()` yielding `{ alias: bigint }`
 - `db.order.select('alias', (f, fns) => fns.sum(f.amount))` yields the aggregate result type per the aggregate rules below
-- Duplicate aliases are a compile-time error in strict mode and produce a warning in permissive mode
+- Duplicate aliases are refused, because one value would silently replace the other
 - `SELECT *` is allowed by the core but strongly discouraged
   - When used, the result is the intersection of all visible table fields with join-based nullability applied, breaking ties by last-projected table in deterministic order
 

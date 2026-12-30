@@ -122,6 +122,10 @@ Users see that they are working with MongoDB. Documents inside documents, `Objec
 
 [^POS-95670]: **POS-95670.** Prisma ORM must not hide that users work with MongoDB: documents inside documents, `ObjectId` and pipelines are visible, and typed. *Applies to:* Every application on MongoDB.
 
+Prisma ORM is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all.[^POS-20236] They need a replica set or a sharded cluster, because MongoDB itself runs no transactions on a single server.
+
+[^POS-20236]: **POS-20236.** Prisma ORM is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. *Applies to:* MongoDB that runs as a replica set or a sharded cluster, because MongoDB itself runs no transactions on a single server.
+
 MongoDB can also report changes to the data as they happen, in a *change stream*. Such a stream has no end, unlike the result of a query. This is a demand on the design of the runtime, which has to leave room for both.[^POS-72992] It is no promise that an application can open such a stream.[^POS-72992]
 
 [^POS-72992]: **POS-72992.** The design of the runtime must leave room for change streams, which have no end, unlike the result of a query. *Applies to:* MongoDB. It is no promise that an application can open such a stream.
