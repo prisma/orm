@@ -24,12 +24,12 @@ export function isRowPromise<Row>(
 /** The key of the method that returns the next row itself when it is already there, and a promise only when it isn't. */
 export const nextSkippingQueue: unique symbol = Symbol('nextSkippingQueue');
 
-/** A row source that can also be read past its queue. Another row source reads it through `[nextSkippingQueue]`, one row at a time, so it needs neither the queue nor a promise for a row that is already there. A caller reads it through `next()`, which queues overlapping reads. */
+/** A row source with two ways to read the next row. `next()` is for callers: it puts overlapping reads in a queue, and always returns a promise. `[nextSkippingQueue]()` is for another row source that reads this one. Such a reader asks for one row at a time, so the read skips the queue, and a row that is already there is returned without a promise. */
 export interface QueueSkippableRowSource<Row> extends RowSource<Row> {
   [nextSkippingQueue](): RowResult<Row> | Promise<RowResult<Row>>;
 }
 
-function canSkipQueue<Row>(
+function isQueueSkippableRowSource<Row>(
   rows: AsyncGenerator<Row, void, unknown>,
 ): rows is QueueSkippableRowSource<Row> {
   return nextSkippingQueue in rows;
@@ -39,7 +39,7 @@ function canSkipQueue<Row>(
 export function readNextAsOnlyReader<Row>(
   rows: AsyncGenerator<Row, void, unknown>,
 ): RowResult<Row> | Promise<RowResult<Row>> {
-  return canSkipQueue(rows) ? rows[nextSkippingQueue]() : rows.next();
+  return isQueueSkippableRowSource(rows) ? rows[nextSkippingQueue]() : rows.next();
 }
 
 export function isRowSource<Row>(rows: AsyncGenerator<Row, void, unknown>): rows is RowSource<Row> {
@@ -126,12 +126,12 @@ const consumers = {
   },
   mappedResult: {
     message: consumedVia('another result that was made from it'),
-    why: 'The rows of a result can be read only once, and another result that was made from this one reads them.',
+    why: 'The rows of a result can be read only once, and only another result, which was made from this one, can read them now.',
     suggestion: 'Read the result that was made from this one.',
   },
   otherResultOfStatementRows: {
     message:
-      'This AsyncIterableResult cannot be read, because another AsyncIterableResult that was made from the same StatementRows is read already.',
+      'This AsyncIterableResult cannot be read, because its rows come from a StatementRows that another AsyncIterableResult has already started to read.',
     why: 'The rows of a StatementRows can be read through only one result, because two would each get only some of the rows.',
     suggestion:
       'Make only one result from each StatementRows. To make a new result from one that you have, use mapRows(result, …).',
@@ -152,8 +152,8 @@ export function iteratorConsumedError(
   );
 }
 
-/** The iterator that a caller's loop gets. It hides `[RowSource]` and `[nextSkippingQueue]`, so that a new result made from this iterator has to use `next()`. Otherwise it would read past the queue, and overlapping reads could lose rows. */
-export class PlainRowGenerator<Row> implements AsyncGenerator<Row, void, unknown> {
+/** The iterator that a caller's loop gets. The caller can make a new result from it and still call `next()` on it, or make two, so that both read at the same time. It therefore hides `[RowSource]` and `[nextSkippingQueue]`: every reader has to use `next()`, and the queue keeps their reads in order. Otherwise rows could be lost. */
+export class NextOnlyRows<Row> implements AsyncGenerator<Row, void, unknown> {
   readonly #rows: AsyncGenerator<Row, void, unknown>;
 
   constructor(rows: AsyncGenerator<Row, void, unknown>) {

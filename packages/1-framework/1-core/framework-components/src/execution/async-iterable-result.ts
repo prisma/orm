@@ -3,7 +3,7 @@ import {
   isRowSource,
   iteratorConsumedError,
   MappedRows,
-  PlainRowGenerator,
+  NextOnlyRows,
   type RowConsumer,
   readAll,
   sameRow,
@@ -50,7 +50,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {
     const rows = this.take('iterator');
-    return isRowSource(rows) ? new PlainRowGenerator(rows) : rows;
+    return isRowSource(rows) ? new NextOnlyRows(rows) : rows;
   }
 
   toArray(): Promise<Row[]> {

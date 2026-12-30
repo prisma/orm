@@ -9,7 +9,7 @@ describe('StatementRows from which two results are made', () => {
     ...consumedError,
     details: { consumedBy: 'otherResultOfStatementRows' },
     message: expect.stringContaining(
-      'another AsyncIterableResult that was made from the same StatementRows',
+      'a StatementRows that another AsyncIterableResult has already started to read',
     ),
     why: expect.stringContaining('through only one result'),
     nextActions: [{ kind: 'edit-file', label: expect.stringContaining('only one result') }],

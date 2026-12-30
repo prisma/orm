@@ -61,10 +61,10 @@ const readers: readonly [awaited: readonly [string, Read], loop: readonly [strin
 /** Every way in which the layer above can ask the rows of a statement for a single row. */
 function spyOnReadsOfOneRow(): { readonly calls: () => number; readonly restore: () => void } {
   const { prototype } = StatementRows;
-  const unqueued = Object.getOwnPropertySymbols(prototype).filter(
+  const skippingQueue = Object.getOwnPropertySymbols(prototype).filter(
     ({ description }) => description === 'nextSkippingQueue',
   );
-  const spies = ['next', ...unqueued].map((key) => vi.spyOn(prototype, key as 'next'));
+  const spies = ['next', ...skippingQueue].map((key) => vi.spyOn(prototype, key as 'next'));
   return {
     calls: () => spies.reduce((sum, { mock }) => sum + mock.calls.length, 0),
     restore: () => {

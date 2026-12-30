@@ -156,7 +156,7 @@ class LazyRows<Row> implements QueueSkippableRowSource<Row> {
 
   readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => this[nextSkippingQueue]();
 
-  /** Calls `assertCanRead` for a row that has arrived. When there are no more rows, it drops `#rows`. */
+  // Checks again, because reading may have become forbidden while the row was on its way.
   readonly #checkOrFinish = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
     if (result.done === true) {
       this.#rows = undefined;
