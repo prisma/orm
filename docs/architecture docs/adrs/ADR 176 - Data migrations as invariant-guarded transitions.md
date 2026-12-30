@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Data migrations as invariant-guarded transitions"
+description: "The state that a database should reach is a contract hash and a set of data invariants: named properties of the data that can be checked. A data migration has a postcondition that proves its invariant, and does nothing if this holds already. A ref names the invariants that its database needs. Data and schema operations stand in the same migration. ADR 208 says how this is carried out."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 176 — Data migrations as invariant-guarded transitions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Refined by [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md).** ADR 208 records how the model described here is implemented and resolves the open questions below. The conceptual model in this ADR remains accurate.
 

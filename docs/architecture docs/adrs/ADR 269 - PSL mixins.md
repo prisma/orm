@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "PSL mixins"
+description: "A mixin is a named set of members, written once with `model mixin Timestamps { … }` and included in blocks of the same keyword with `+Timestamps`. The contract is the same as if they were written in each block. Names are resolved where the mixin is written. A member provided twice is an error, without an override. A mixin can't include another. Prisma supplies some for `capabilities`."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 269 — PSL mixins
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted.
 **Date:** 2026-10-10

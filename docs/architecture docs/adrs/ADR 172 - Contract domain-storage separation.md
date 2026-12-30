@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract domain-storage separation"
+description: "The contract separates what the application models from how a database stores it. Models have the same structure for SQL and MongoDB, and each field states its type and whether it can be null. Each model has a `storage` part that maps its fields to columns or document keys. Facts repeated in both are intended, so that a reader of one part doesn't need the other."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 172 — Contract domain-storage separation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

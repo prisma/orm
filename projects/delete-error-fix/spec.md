@@ -23,7 +23,7 @@ At 945d165b78, 592 places under `packages/*/src` set a `fix` property, a few of 
 ## Outcome
 
 - No error of Prisma ORM has `fix`, in its type or at runtime.
-- Whoever meets an error that Prisma ORM raises, on the command line, in `--json`, in an editor or in a `catch`, gets at least the advice they got before. There is one exception: code that reads `command` itself gets `{bin}` where `fix` said `prisma`, and has to replace it, as the example in the release note shows. `CONTRACT.SIGNATURE_ROW_CORRUPT` already needs that in 8.0.1.
+- Whoever meets an error that Prisma ORM raises, on the command line, in `--json`, in an editor or in a `catch`, gets at least the advice they got before, apart from advice that was wrong. There is one more exception: code that reads `command` itself gets `{bin}` where `fix` said `prisma`, and has to replace it, as the example in the release note shows. `CONTRACT.SIGNATURE_ROW_CORRUPT` already needs that in 8.0.1.
 - For errors of extensions that are already installed, that depends on the first decision above.
 - Advice that names a command, a page or a file does so in a form that a program can read.
 
@@ -230,13 +230,13 @@ The translation would hold for every published way to raise an error: `structure
 
 ## Why this is a bug fix
 
-For the pull request that removes the field: [the release rules](../../docs/releases/README.md#kinds-of-change) call a change a bug fix when "the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended". ADR 239 retired `fix` before 8.0 and rejected keeping both fields as an end state. Release 8.0 shipped the unfinished transition by mistake, and the error reference documented the wrong field.
+For the pull request that removes the field: [the release rules](../../docs/releases/README.md#kinds-of-change) call a change a bug fix when "the old behaviour was a mistake, against what the reference documentation describes or what was plainly intended". ADR 239 retired `fix` before 8.0 and rejected keeping both fields as an end state. Release 8.0 came out before the transition was finished, and the error reference documented the wrong field.
 
 The rule in prisma/orm#31718, that removing a field of an error is a breaking change, stays. This is the exception for a bug, and it sets no precedent for a field that was meant to be there. The pull request must also say plainly that code which reads `error.fix` stops compiling.
 
 ## Non-goals
 
-- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it.
+- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it. The same holds for advice that can lose or corrupt data when it is followed.
 - Making the command line print `reason` or `commands`.
 - Replacing `{bin}` in the data of an error that code catches.
 

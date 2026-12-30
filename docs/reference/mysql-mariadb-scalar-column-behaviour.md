@@ -1,4 +1,13 @@
+---
+type: Research
+title: "How MySQL and MariaDB store, report and compare scalar columns"
+description: "What MySQL 8.4 and MariaDB 10.11 really do with each type of column, measured in November 2026: the value that the driver reads, how parameters compare, what the catalog and defaults report, keys, JSON in includes, and aggregates. It also lists where the two servers differ. ADR 322 has the decisions that were taken from this."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # How MySQL and MariaDB store, report and compare scalar columns
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 These are measurements, not documentation. They were taken on 2026-11-19 against MySQL 8.4.13 and MariaDB 10.11.19, through the MySQL driver package's own connection options and statement builder and the `mariadb` package's text protocol, with `time_zone = '+00:00'`. "Both" means both servers gave the same result.
 

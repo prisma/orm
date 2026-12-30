@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "The runtime's contract signature check only warns"
+description: "When a client first uses the database, it compares the contract with the database's contract signature. A missing, different or unreadable signature never stops the application: it logs one warning, and the query runs. Only a connection error fails the call, and the next call checks again. There is no strict mode. To stop a deploy, run `prisma db verify` in it."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 333 — The runtime's contract signature check only warns
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-24

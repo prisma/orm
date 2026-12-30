@@ -780,7 +780,6 @@ describe('migration plan', () => {
           label: 'Or inspect conflicts',
           command: '{bin} db verify --schema-only --db <url>',
         },
-        { kind: 'user-choice', label: 'Or ensure the database is empty' },
       ]);
     });
 
@@ -819,7 +818,6 @@ describe('migration plan', () => {
           label: 'Or inspect conflicts',
           command: '{bin} db verify --schema-only --db <url>',
         },
-        { kind: 'user-choice', label: 'Or ensure the database is empty' },
       ]);
     });
 

@@ -1,6 +1,6 @@
 {
   "before": "8fe5cb86a9976420ec90ef9ba009481a652dd88a",
-  "after": "3240cd2a0e41802b16ffd183f3e6b5f1904e1e75",
+  "after": "fad5be99871faf55861dcb342abcff0d7f5c25da",
   "moved": [
     {
       "where": "packages/1-framework/0-foundation/contract/src/format-version.ts#missingFix",
@@ -67,6 +67,12 @@
       "sentence": "${options.conflicts[].why}",
       "now": "${options.conflicts[].why.split",
       "reason": "the same text, one action for each of its lines"
+    },
+    {
+      "where": "packages/1-framework/1-core/errors/src/control.ts#errorMigrationPlanningFailed",
+      "sentence": "Use `db verify --schema-only` to inspect conflicts, or ensure the database is empty",
+      "now": "Inspect conflicts: {bin} db verify --schema-only",
+      "reason": "corrected: \"ensure the database is empty\" is removed, because ADR 307 allows no error to recommend resetting or dropping a database to fix a migration problem"
     },
     {
       "where": "packages/1-framework/1-core/errors/src/control.ts#errorPrismaContractSpaceBehind",

@@ -487,7 +487,6 @@ export function errorMigrationPlanningFailed(options: {
             label: 'Inspect conflicts',
             command: '{bin} db verify --schema-only',
           },
-          { kind: 'user-choice', label: 'Or ensure the database is empty' },
         ];
 
   const error = new CliStructuredError('MIGRATION.PLANNING_FAILED', 'Migration planning failed', {
