@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression, SelectAst, TableSource } from '@internal/sql-relational-core/ast';
 import { resolveUniqueKeyColumnSets } from '../collection-contract';
+import type { CollectionState } from '../types';
 import { storageOf } from './changed-by';
 import type { ColumnMapping, Edge, NodeId } from './edge';
 import { FilterData } from './filter-data';
@@ -80,22 +81,23 @@ function oneTableReadOf(ast: SelectAst): TableSource | undefined {
     : undefined;
 }
 
+/** The parts of a collection's state that also decide, besides its condition, which rows a read finds or locks. Each is a clause of the read's statement or changes its source, so `foldRule` and `deleteRule` keep such a read. A cursor is not one of them: a read turns it into a part of its condition. */
+export const clausesBesidesCondition = [
+  'distinct',
+  'distinctOn',
+  'limit',
+  'offset',
+  'locking',
+] as const satisfies readonly (keyof SelectAst & keyof CollectionState)[];
+
 export function conditionOnlyReadOf(ast: SelectAst): TableSource | undefined {
   return ast.orderBy === undefined ? rowsOfConditionReadOf(ast) : undefined;
 }
 
 function rowsOfConditionReadOf(ast: SelectAst): TableSource | undefined {
   const from = oneTableReadOf(ast);
-  const clauses = [
-    ast.distinct,
-    ast.distinctOn,
-    ast.groupBy,
-    ast.having,
-    ast.limit,
-    ast.offset,
-    ast.locking,
-  ];
-  return clauses.every((clause) => clause === undefined) ? from : undefined;
+  const clauses = [...clausesBesidesCondition, 'groupBy', 'having'] as const;
+  return clauses.every((clause) => ast[clause] === undefined) ? from : undefined;
 }
 
 export function sameTable(a: TableSource, b: TableSource): boolean {

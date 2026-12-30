@@ -315,6 +315,12 @@ await tx.commit();
 await rows.next(); // without `cursor`, the second row; with it, RUNTIME.TRANSACTION_CLOSED once the rows that had arrived are read, if more were still at the server
 ```
 
+If your pool, client or URL also sets `query_timeout`, an option of `pg`, know this before you turn `cursor` on:
+
+- **A write that fails with `Query read timeout` (`DRIVER.QUERY_TIMEOUT`) may still be stored,** with `cursor` or without it, because the timeout does not stop the statement on the server. Wait until the server has finished it, and check, before you run it again. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
+- **With `cursor`, the time also runs while your code works on the rows.** A read that takes longer in all fails with that error. The error arrives only once the server has finished the statement.
+- **A client made from a single `pg.Client`, or a serverless connection, closes** when the time runs out while an outermost transaction starts or ends, the one the driver opens around a cursor included. Later calls fail with `DRIVER.NOT_CONNECTED`, and you have to create a new client or connect again. A pool replaces the connection.
+
 `supabase()` from `@internal/extension-supabase/runtime` takes the same options, `cursor` and `poolOptions` included, and the `url`, `password`, `pg` and `binding` inputs except a `pg.Client`.
 
 Pass `log` to receive what the runtime logs. It is an object with `info`, `warn`, `error` and an optional `debug` method, each taking one event object; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`. It receives:

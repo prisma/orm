@@ -1,7 +1,15 @@
-import { BinaryExpr, ColumnRef, ParamRef, TableSource } from '@internal/sql-relational-core/ast';
+import {
+  BinaryExpr,
+  ColumnRef,
+  LockingClause,
+  ParamRef,
+  type SelectAst,
+  TableSource,
+} from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import type { NodeId } from '../../src/statement-graph/edge';
 import { FilterData } from '../../src/statement-graph/filter-data';
+import { Find } from '../../src/statement-graph/find';
 import type { Graph } from '../../src/statement-graph/graph';
 import { JunctionFilterData } from '../../src/statement-graph/junction-filter-data';
 import { Requires } from '../../src/statement-graph/requires';
@@ -164,6 +172,29 @@ describe('the delete rule, on a contract with returning', () => {
     expect(graph.inputsOf(del)['filter']).toEqual([new FilterData(find, sameId)]);
     expect(returnedAt(graph, 1)).toEqual([]);
   });
+
+  it.each<[string, (ast: SelectAst) => SelectAst]>([
+    ['DISTINCT', (ast) => ast.withDistinct(true)],
+    ['DISTINCT ON', (ast) => ast.withDistinctOn([ColumnRef.of('users', 'name')])],
+    ['LIMIT', (ast) => ast.withLimit(1)],
+    ['OFFSET', (ast) => ast.withOffset(1)],
+    ['a row lock', (ast) => ast.withLocking([LockingClause.of('forUpdate')])],
+  ])(
+    'leaves a Delete as it is, with and without a key edge, when the Find of the same condition has %s',
+    (_, change) => {
+      for (const filtersByKey of [true, false]) {
+        const graph = newGraph();
+        const found = new Find(change(findUsers([nameIsAda], ['id', 'name']).ast));
+        const find = addWithState(graph, found);
+        graph.setResult(find);
+        const filter = filtersByKey ? [new FilterData(find, sameId)] : [];
+        const del = addWithState(graph, deleteUsers(found.ast.where), { filter });
+
+        expect(graph.result).toBe(find);
+        expect(graph.inputsOf(del)['filter']).toEqual(filter);
+      }
+    },
+  );
 
   it('leaves a Delete that already returns columns as it is', () => {
     const graph = newGraph();

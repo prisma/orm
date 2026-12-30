@@ -58,9 +58,9 @@
 (not exported) interface FillFieldOptions, readonly optional property filter?: Document
 (not exported) interface FillFieldOptions, readonly required property collection: string
 (not exported) interface FillFieldOptions, readonly required property field: string
-(not exported) interface FillFieldOptions, readonly required property value: JsonValue
+(not exported) interface FillFieldOptions, readonly required property value: BsonInputValue
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
-(not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
+(not exported) interface FillStoredKeyOptions, readonly required property value: BsonInputValue
 (not exported) interface MongoPlanOptions
 (not exported) interface MongoPlanOptions, readonly required property contract: unknown
 (not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
@@ -84,7 +84,7 @@
 (not exported) interface RenameStoredKeyOptions, readonly required property to: string
 (not exported) interface ReplaceStoredValueOptions extends StoredValueOptions
 (not exported) interface ReplaceStoredValueOptions, readonly required property from: StoredValue
-(not exported) interface ReplaceStoredValueOptions, readonly required property to: JsonValue
+(not exported) interface ReplaceStoredValueOptions, readonly required property to: BsonInputValue
 (not exported) interface StoredKeyOptions
 (not exported) interface StoredKeyOptions, readonly optional property filter?: Document
 (not exported) interface StoredKeyOptions, readonly required property collection: string
@@ -364,6 +364,7 @@
 ./target/data-types: function mongoTimeText(text: string): string
 ./target/migration: export Migration from @prisma/orm-family-mongo/family/migration
 ./target/migration: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
+./target/migration: export encodeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target/migration: export placeholder from @prisma/orm-framework/errors/migration
 ./target/migration: function castField(options: CastFieldOptions): MongoDmlOperation
 ./target/migration: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
@@ -581,6 +582,7 @@
 ./target: const prisma6MongoBinding: { readonly target: TargetPackRef<"mongo", "mongo">; readonly providers: readonly ["mongodb"]; readonly scalarCodecIds: { readonly String: "mongo/string@1"; readonly Int: "mongo/int64Number@1"; readonly Float: "mongo/double@1"; readonly Boolean: "mongo/bool@1"; readonly DateTime: "mongo/date@1"; readonly BigInt: "mongo/int64@1"; readonly Decimal: "mongo/decimal128-bignumber@1"; readonly Bytes: "mongo/binary@1"; readonly Json: "mongo/json@1"; }; readonly nativeTypeCodecIds: { readonly String: { readonly 'db.String': "mongo/string@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Boolean: { readonly 'db.Bool': "mongo/bool@1"; }; readonly Int: { readonly 'db.Int': "mongo/int32@1"; readonly 'db.Long': "mongo/int64Number@1"; }; readonly BigInt: { readonly 'db.Long': "mongo/int64@1"; }; readonly Float: { readonly 'db.Double': "mongo/double@1"; }; readonly DateTime: { readonly 'db.Date': "mongo/date@1"; }; readonly Bytes: { readonly 'db.BinData': "mongo/binary@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Json: { readonly 'db.Json': "mongo/json@1"; }; }; readonly objectIdCodecId: "mongo/objectId@1"; }
 ./target: export Migration from @prisma/orm-family-mongo/family/migration
 ./target: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
+./target: export encodeBsonValues from @prisma/orm-family-mongo/family/migration
 ./target: export placeholder from @prisma/orm-framework/errors/migration
 ./target: function castField(options: CastFieldOptions): MongoDmlOperation
 ./target: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation

@@ -3331,8 +3331,8 @@ export type Collection<
 /**
  * The constructor face of {@link Collection}: constructing — or subclassing,
  * as custom collections registered via `orm({ collections })` do — yields the
- * intersection surface, whose reducer members the constructor installs from
- * the registry the execution context carries.
+ * intersection surface, whose reducer members a collection inherits, one for
+ * each aggregate operation of the registry the execution context carries.
  */
 interface CollectionSurfaceConstructor {
   new <
@@ -3349,5 +3349,5 @@ interface CollectionSurfaceConstructor {
 
 export const Collection = blindCast<
   CollectionSurfaceConstructor,
-  'the constructor installs one reducer per aggregate operation the registry contributes'
+  'a collection inherits one reducer for each aggregate operation of the registry'
 >(CollectionBase);

@@ -165,11 +165,22 @@ await readings.aggregate((aggregate) => ({ bits: aggregate.bitOr('weight') }));
 - **Members added later.** Until 8.0.0 is released, a new collection member goes on the reserved list. A member added after 8.0.0 does not: an operation with its name is installed over it, so an extension that already used the name keeps working, and our new member is not reachable on that client's collections. If a later release adds a `percentile` method, an extension's `percentile` operation still answers `posts.percentile('views')` inside an `include`. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) gives the reasons.
 - **The test.** It fails when a listed name stops being a member, and when a member is not on the reserved list.
 
-**A custom collection's own members take precedence over a reducer.** A collection class an application registers with a client's `collections` option may declare a member whose name an operation also carries.
+**When an application's collection class has a method with the name of an aggregate, the method of the class runs.** An application can write a collection class of its own for a model and give it to the client in the `collections` option. Inside an `include`, every collection also has a method for each aggregate, such as `count()`, and for those that an extension adds. So both can have a method of the same name. Say an application has this class, and later installs an extension that adds an aggregate named `headcount`, too:
 
-- **Which member stays.** There is no reducer for a name that a prototype between the instance's class and `CollectionBase` declares, at any depth, and a property of the instance itself comes before any reducer, so the class's member stays in place. A class is read once, when a client makes its first collection of that class. This holds even when `CollectionBase` later gains a member of the same name. For example, a `PostCollection` class that declares `headcount()` keeps its own `headcount`, both when an extension contributes an operation named `headcount` and when a later release adds `headcount` to every collection.
-- **What the types check.** `Collection` is `CollectionBase & AggregateIncludeReducers<…>`, so for any contract whose emitted map carries the operation, a subclass member that does not match the reducer's signature is a type error. What passes silently is a member the types never promised.
-- **Why a subclass field is not checked earlier.** Extending the composition-time check to subclasses would not help: a subclass instance field is invisible to a static scan of the class, and is the instance's own property, so it comes before the reducer anyway.
+```ts
+class PostCollection extends Collection<Contract, 'Post'> {
+  headcount() {
+    return this.where({ published: true });
+  }
+}
+
+db.orm.public.User.include('posts', (posts) => posts.headcount()); // runs the method above
+```
+
+- **Which method runs.** The one of the application's class, with the one exception below. It makes no difference whether `PostCollection` declares `headcount()` itself or gets it from another class of the application that it extends, or whether `headcount` is a method or a field. If a later release of Prisma gives every collection a method named `headcount`, the application's method still runs.
+- **The exception: a method that is added to the class too late.** Each client looks once which methods a class has, when it makes its first collection of that class. If code writes `PostCollection.prototype.headcount = …` only after that, and an aggregate has the same name, the aggregate runs and the new method is ignored, without an error. The same goes for a class that `PostCollection` extends. But if the class already had a method of that name, code can replace it at any time, and the replacement runs.
+- **What TypeScript reports.** The types of the aggregates are in `contract.d.ts`. Once the contract is emitted again and that file has an aggregate named `headcount`, TypeScript reports an error in the class above, because its method has another signature than the aggregate. The application then has to rename its method. As long as no aggregate in `contract.d.ts` has that name, TypeScript reports nothing.
+- **Why Prisma doesn't refuse such a name.** When a client is made, Prisma refuses an aggregate that has the name of one of Prisma's own collection methods, as described above. It doesn't look for the names in an application's class. It couldn't see all of them at that point, because JavaScript creates a field only when a collection is made. And there is no need to, because the member of the class wins.
 
 ### Grouping
 

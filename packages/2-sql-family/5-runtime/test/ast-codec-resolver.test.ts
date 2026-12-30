@@ -142,6 +142,29 @@ describe('createAstCodecResolver', () => {
     expect(validate).toHaveBeenCalledTimes(1);
   });
 
+  it('gives a factory parameters that it may write to, and keeps them out of the reference', () => {
+    const descriptor = makeVectorDescriptor();
+    const factory = vi.fn((params: VectorParams) => {
+      Object.assign(params, { metric: params['metric'] ?? 'l2' });
+      return () => ({ id: `vector(${params.length}, ${params['metric']})` }) as unknown as Codec;
+    });
+    const resolver = createAstCodecResolver(
+      buildCodecDescriptorRegistry([{ ...descriptor, factory } as unknown as AnyCodecDescriptor]),
+      instanceContextFactory,
+    );
+    const ref: CodecRef = Object.freeze({
+      codecId: 'pg/vector@1',
+      typeParams: Object.freeze({ length: 3 }),
+    });
+
+    const codec = resolver.forCodecRef(ref);
+
+    expect(codec.id).toBe('vector(3, l2)');
+    expect(ref).toEqual({ codecId: 'pg/vector@1', typeParams: { length: 3 } });
+    expect(resolver.forCodecRef(ref)).toBe(codec);
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
   it('throws RUNTIME.TYPE_PARAMS_INVALID when paramsSchema rejects the input', () => {
     const resolver = createAstCodecResolver(buildRegistry(), instanceContextFactory);
 

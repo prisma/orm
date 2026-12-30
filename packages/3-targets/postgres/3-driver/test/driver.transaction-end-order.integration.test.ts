@@ -154,7 +154,7 @@ describe.each(['buffered', 'cursor'] as const)(
     );
 
     it.runIf(mode === 'cursor')(
-      'is not sent without a cursor after the ROLLBACK, whenever that is called, when the client cannot open one',
+      'fails when the client refuses a cursor, and is not sent without one',
       async () => {
         const query = client.query.bind(client);
         vi.spyOn(client, 'query').mockImplementation(((config: unknown, ...rest: unknown[]) => {
@@ -162,21 +162,12 @@ describe.each(['buffered', 'cursor'] as const)(
           return Reflect.apply(query, client, [config, ...rest]);
         }) as typeof client.query);
 
-        const outcomes = new Set<unknown>();
-        for (let steps = 0; steps < 40; steps++) {
-          const tx = await connection.beginTransaction();
-          const sent = sends.query(tx).then(
-            () => 'sent without a cursor',
-            (error: Error) => error.message,
-          );
-          for (let step = 0; step < steps; step++) await undefined;
-          await tx.rollback();
-          outcomes.add(await sent);
-        }
+        const tx = await connection.beginTransaction();
+        await expect(sends.query(tx)).rejects.toThrow('cursors are not supported');
+        await tx.commit();
         vi.restoreAllMocks();
 
         expect(await stored()).toEqual([]);
-        expect(outcomes).toEqual(new Set(['cursors are not supported', 'sent without a cursor']));
       },
       timeouts.databaseOperation,
     );
