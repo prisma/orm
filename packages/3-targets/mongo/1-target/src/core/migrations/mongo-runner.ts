@@ -374,6 +374,7 @@ function unreadableSchema(
     operations: progress.operations.slice(migration.start, progress.finished),
     skips: runSkips(options.executionChecks),
     ownSteps: false,
+    repeatsStopped: progress.waitMayRepeatSteps,
   };
   // The adapter's error first says how to give the right, and then to run the command again.
   const steps = error.nextActions ?? [];
@@ -2108,13 +2109,17 @@ function unfinishedIndexFailure(
     );
   }
   if (missingOnShards !== undefined) {
-    // Once every shard has the index, the next run skips the operation, so it repeats none of its steps.
-    const earlier = { ...before, repeatsStopped: false };
+    // Once every shard has its only index, the next run skips the operation, so it repeats none of its steps.
+    const creates = op.execute.filter(({ command }) => command instanceof CreateIndexCommand);
+    const earlier = creates.length > 1 ? before : { ...before, repeatsStopped: false };
     return stopped(
       `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
       joinedSentences([
         `An index is missing on a shard when its build failed there, for example because documents hold the same value. ${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
-        repeatedOperationsText(earlier),
+        repeatedOperationsText(
+          earlier,
+          'If another index of this op is not finished, the next run',
+        ),
       ]),
       'missingOnShards',
       earlier,
@@ -3296,9 +3301,11 @@ export class MongoMigrationRunner {
       this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
     if (skips && (await isDone())) {
       const ran = withStepsOfStopped(before, operation.execute);
+      progress.waitMayRepeatSteps = ran.repeatsStopped === true;
       const failure = await this.waitForIndexBuilds(operation, progress, ran, (command) =>
         runStep(command, ran, true),
       );
+      progress.waitMayRepeatSteps = false;
       if (failure !== undefined) return { executed: false, failure };
       if (!createsIndex(operation) || (await isDone())) return { executed: false };
     }

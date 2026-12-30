@@ -569,10 +569,20 @@ describe('MongoMigrationRunner, a createIndex refused after other steps of the s
       says: undefined,
       again: [`${IF_UNCHECKED_MAY_REPEAT}: once every shard has the index, run the command again`],
     },
+    {
+      state: 'missing on a shard, and is one of two that the operation creates',
+      live: { missingOnShards: ['s2'] },
+      creates: [...steps, ...createIndex('users', [{ field: 'name', direction: 1 }]).execute],
+      says: 'If another index of this op is not finished, the next run repeats the steps that the op that stopped had already run.',
+      again: [expect.stringMatching(new RegExp(`^${unchecked}, and ${stopped}, can`))],
+    },
   ])('says what the next run repeats when the listed index is $state', async (row) => {
     const { why, again } = await stop(
       unauthorized,
-      [dropCollection('older'), { ...createEmailIndex, execute: steps }],
+      [
+        dropCollection('older'),
+        { ...createEmailIndex, execute: 'creates' in row ? row.creates : steps },
+      ],
       [{ name: 'email_1', key: { email: 1 } }],
       row.live && usersIndexedBy(row.live),
     );
@@ -581,6 +591,32 @@ describe('MongoMigrationRunner, a createIndex refused after other steps of the s
       says: /[^.]*repeats the steps[^.]*\./.exec(why ?? '')?.[0].trim(),
       again,
     }).toEqual({ says: row.says, again: row.again });
+  });
+
+  it('says it when the user may not read whether the index it waits for is finished', async () => {
+    const harness = makeHarness({ ddlError: unauthorized });
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    const again = 'Once the user has that right, run the command again';
+    Object.assign(harness.deps, {
+      introspectSchema: () =>
+        Promise.reject(
+          structuredError('CONTRACT.INDEX_BUILDS_READ_FAILED', 'Could not read', {
+            nextActions: [
+              { kind: 'user-choice', label: 'Give the right' },
+              { kind: 'user-choice', label: again },
+            ],
+          }),
+        ),
+    });
+
+    await expect(
+      runDirectories(harness, [[{ ...createEmailIndex, execute: steps }]]),
+    ).rejects.toMatchObject({
+      nextActions: [
+        { label: 'Give the right' },
+        { label: expect.stringMatching(new RegExp(`^Only if ${stopped} can run again`)) },
+      ],
+    });
   });
 
   it('names them beside the operations before', async () => {
