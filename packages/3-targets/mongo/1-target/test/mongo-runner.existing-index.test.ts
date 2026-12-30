@@ -644,7 +644,7 @@ async function runDirectories(
   return harness.runner.execute({
     plan: makePlan(migrations.flat()),
     migrationEdges: migrations.map((operations, index) => ({
-      ...(planned ? {} : { dirName: `00${index + 1}` }),
+      dirName: planned ? '' : `00${index + 1}`,
       migrationHash: `hash-${index + 1}`,
       from: contractAt(index),
       to: contractAt(index + 1),
