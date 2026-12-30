@@ -1,6 +1,8 @@
 # The documents of Prisma ORM
 
-**To find what has been decided about something, open the page of its subject in the [contents](#contents) below.** It says what belongs to the subject, and lists the decision records (ADRs) and guides about it.
+These documents describe the design of Prisma ORM: what it is for, how its parts work together, and why it is built this way. Read them to learn how something works, to extend it, to look for a fault, or to judge a change, also in a case that no rule mentions.
+
+**Begin with the [Overview](design/overview.md), and then open the page of your subject in the [contents](#contents) below.** The page explains the design, with its principles, and what has been decided. It leads to the design docs of its subsystems, to the decision records (ADRs), which give the reasons for single choices, and to guides. Read the design first, because a single decision is easily misread without it.
 
 The first line of each page says whether it is binding. All work on Prisma ORM has to keep to the binding pages. The others explain how to do something, or how the code works.
 
@@ -11,6 +13,7 @@ The first line of each page says whether it is binding. All work on Prisma ORM h
 | Look up an error code | [Error reference](reference/error-reference.md) |
 | See what a release has changed | [Release notes](releases/README.md) |
 | Report a vulnerability | [Security policy](../SECURITY.md) |
+| Learn how migrations work, for example, or judge a change to them | [Migrations](design/subjects/migrations.md), and likewise the page of any other subject |
 | Record or change a decision | [Governance](design/policies/governance.md#where-a-decision-is-written-down) |
 | Change a page in this folder | [How to search for decisions and record them](onboarding/Knowledge-Base.md) |
 
@@ -40,7 +43,7 @@ The first line of each page says whether it is binding. All work on Prisma ORM h
   - [Declined features](design/subjects/declined-features.md): What Prisma ORM will not offer, why, and what to use instead. For example: there is no preview of a deploy without the database, and a dry run with a read-only role takes its place. Read it before you propose a feature, or judge a request for one.
   - [Errors](design/subjects/errors.md): What an error contains, its codes, what its text may advise, and how the code reports failures and bugs. For example: an error must have a code. Which errors one part reports, and when, belongs to that part.
   - [Extensions](design/subjects/extensions.md): What a Prisma extension may contribute and rely on, also in its contract (contract spaces). Integrations with other libraries and services, such as Supabase. For example: the contract of an extension can't refer to models of the application. The names of its packages belong to "Packages and layering".
-  - [Migrations](design/subjects/migrations.md): How Prisma creates and changes a database, records in it which contract it matches (the signature), and checks this. Migration files, their graph, refs, the commands for all this, and how databases differ in this. For example: no recovery resets a database. What a contract can say belongs to "Data contract".
+  - [Migrations](design/subjects/migrations.md): How a change of the contract reaches a database, and why it is designed this way: the principles, the model (contracts, migrations as edges between them, their graph, the signature in the database, contract spaces), how a migration is planned and run, and the rules for its commands. For example: no recovery resets a database. When to use `db update` instead belongs to "Changing a database", and what a contract can say to "Data contract".
   - [Packages and layering](design/subjects/packages-and-layering.md): Which packages there are, also for extensions: what they are called, contain, declare and export, and what they may import. For example: packages contain ES modules only. At which level a package is released belongs to "Versions and support".
   - [Queries](design/subjects/queries.md): What a query can express and what it means, in each lane, which is one way to write it: the query builder, the ORM client, raw SQL. The plan that results. For example: separate lookups are never combined into one. What happens once a query is sent belongs to "Runtime and middleware".
   - [Runtime and middleware](design/subjects/runtime-and-middleware.md): Everything from the moment that a client is created: its options, connections, sending a plan, prepared statements, transactions, middleware, what is logged. For example: a client without a logger writes to the console. What a query means belongs to "Queries".

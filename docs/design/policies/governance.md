@@ -23,6 +23,10 @@ Decisions are reached by **maintainer consensus on the relevant PR or issue thre
 
 ### Where a decision is written down
 
+**The design docs hold the design, and the decision records support them.** The page of a subject and the design docs below it explain how a part of Prisma ORM works, and which principles it follows. An Architecture Decision Record (ADR) gives the reasons for one choice within this design. So read the design docs first, and if a record contradicts them, question the record.
+
+**A design doc describes how the system behaves and why, without details of the implementation,** such as the names of internal classes and files, or the order of internal steps. So it goes out of date only when the behaviour or the design changes, and not when somebody rewrites the code. The model, the principles and the architecture that was chosen on purpose aren't such details, although no user would notice if they changed, because a rewrite has to keep to them: for example, that a migration is an edge between two contracts, or which part may depend on which. In doubt, a passage is part of the design, and stays.
+
 **Each decision stands on the page of its subject, with its reason.** [The list of the subjects](../../README.md) says what belongs to each. If the decision is about how Prisma ORM may change, it stands in the policy on this.
 
 **A decision that is architecturally significant also gets an Architecture Decision Record (ADR)** in [`docs/architecture docs/adrs/`](../../architecture%20docs/adrs/), which says what was decided, and why. A decision is architecturally significant if it affects the structure, the qualities of the whole, what Prisma ORM depends on, its interfaces, or how it is built. A choice that is small and local needs no page: a PR description is sufficient.
