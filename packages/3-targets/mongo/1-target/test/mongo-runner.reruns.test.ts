@@ -47,7 +47,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says at a field rename collision that the copy runs again', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -63,7 +63,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says at a collection rename whose new collection exists that the copy runs again', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
@@ -74,7 +74,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says that every operation runs again when idempotency checks are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -91,7 +91,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says that every operation runs again when postchecks are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -108,7 +108,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says that an operation with no check runs again when it is a create from an ops.json written before creates had one', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
     const uncheckedCreate = { ...createCollection('members'), postcheck: [] };
 
@@ -226,7 +226,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   ])(
     'says at $stop that the copy runs again',
     async ({ harness: options, setUp, responses = [], operation, says }) => {
-      const harness = makeHarness(options);
+      const harness = makeHarness({ ...options, signed: true });
       setUp?.(harness);
       for (const rows of [[], ...responses]) harness.driver.queueResponse(rows);
 
@@ -548,7 +548,7 @@ describe('a check that compares in a way the evaluator does not support', () => 
         },
         {
           label:
-            'Once a release that goes around this migration is installed, write its new migration into your project',
+            'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
           command: '{bin} contract emit',
         },
         { label: expect.stringMatching(/^Once the new migration .* run the command again/) },

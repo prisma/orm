@@ -214,7 +214,7 @@ function invalidEntry(
 }
 
 const GO_AROUND =
-  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it';
+  'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it';
 
 const CORRECT = 'If no database has applied this migration, correct it: in migration.ts, ';
 
@@ -222,13 +222,13 @@ const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'run-command',
     label:
-      'Once you have corrected migration.ts, which is right only if no database has applied the migration, run the file again',
+      'After you corrected migration.ts, which is right only if no database has applied the migration, run the file, which writes ops.json again',
     command: 'node <migration folder>/migration.ts',
   },
   { kind: 'user-choice', label: GO_AROUND },
   {
     kind: 'open-url',
-    label: 'The steps for going around a migration',
+    label: 'If a database has applied the migration, follow the steps for going around it',
     url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
   },
 ];
@@ -240,18 +240,17 @@ function changeMigrationTs(change: string): Advice {
   };
 }
 
-const EMIT_AND_RUN_AGAIN: readonly NextAction[] = [
-  {
-    kind: 'run-command',
-    label: 'Once the contract source has changed, emit the contract',
-    command: '{bin} contract emit',
-  },
-  {
-    kind: 'user-choice',
-    label:
-      'Once the changed contract is emitted, run the command again, with the same options, such as --db and --config',
-  },
-];
+/** The steps after a change of the contract source. `after` names the change, since somebody may read only one of them. */
+function emitContract(after: string): readonly NextAction[] {
+  return [
+    {
+      kind: 'run-command',
+      label: `${after}, emit the contract, with the --config of this command if it had one`,
+      command: '{bin} contract emit',
+    },
+    { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
+  ];
+}
 
 const CONTRACT_FILTER =
   'If this is the filter of an index in your contract, write it there without such a value, or take the index out: a contract cannot hold the value yet';
@@ -263,7 +262,7 @@ function changeIndexFilter(change: string): Advice {
     fix: `${CONTRACT_FILTER}. Then emit the contract, and run the command again. If you wrote the filter in migration.ts instead: ${inMigration.fix}`,
     nextActions: [
       { kind: 'edit-file', label: CONTRACT_FILTER },
-      ...EMIT_AND_RUN_AGAIN,
+      ...emitContract('After you changed the filter in the contract'),
       ...inMigration.nextActions,
     ],
   };
@@ -317,7 +316,7 @@ const RENAME_FIELD: Advice = {
       label:
         'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
     },
-    ...EMIT_AND_RUN_AGAIN,
+    ...emitContract('After you gave the field another stored name in the contract'),
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },
     ...AFTER_CORRECTION,
   ],

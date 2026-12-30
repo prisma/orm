@@ -37,12 +37,36 @@ export type MongoMigrationRunnerErrorCode =
  */
 export type OperationSource = 'appMigration' | 'extensionMigration' | 'contract';
 
-/** The step after a change in a `migration.ts`: `run` says what to run. */
-export function runMigrationTs(run = 'run the file again'): NextAction {
+export function choice(label: string): NextAction {
+  return { kind: 'user-choice', label };
+}
+
+export function edit(label: string): NextAction {
+  return { kind: 'edit-file', label };
+}
+
+/** How a step in words says which flags a command that acts on the database takes. */
+export const FLAGS = 'with the same --db and --config as this command';
+
+/** For `runMigrationTs`: running the file of an applied migration can give it another hash. */
+export const CORRECTED =
+  'After you corrected migration.ts, which is right only if no database has applied the migration';
+
+/** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
+export function runMigrationTs(after: string): NextAction {
   return {
     kind: 'run-command',
-    label: `Once you have corrected migration.ts, which is right only if no database has applied the migration, ${run}`,
+    label: `${after}, run the file, which writes ops.json again`,
     command: 'node <migration folder>/migration.ts',
+  };
+}
+
+/** The step after a change of the contract source. `after` names the change. */
+export function emitContract(after: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${after}, emit the contract, with the --config of this command if it had one`,
+    command: '{bin} contract emit',
   };
 }
 
@@ -52,22 +76,26 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
-/** `label` under a condition that comes before every other one it has. */
-export function onlyIf(condition: string | undefined, label: string): string {
-  return condition === undefined
-    ? label
-    : `${condition}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+/** The words of a step after a condition. */
+function continued(label: string): string {
+  return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)
+    ? `${label.charAt(0).toLowerCase()}${label.slice(1)}`
+    : label;
 }
 
-/** The step that ends most ways out, once `when` holds, and only if `condition` does. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
-export function runCommandAgain(when: string, condition?: string): NextAction {
-  return {
-    kind: 'user-choice',
-    label: onlyIf(
-      condition,
-      `${when}, run the command again, with the same options, such as --db and --config`,
-    ),
-  };
+/** `steps`, each beginning with `condition`, if there is one: somebody may read only one of them. */
+export function under(
+  condition: string | undefined,
+  steps: readonly NextAction[],
+): readonly NextAction[] {
+  return condition === undefined
+    ? steps
+    : steps.map((step) => ({ ...step, label: `${condition}: ${continued(step.label)}` }));
+}
+
+/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
+export function runCommandAgain(when: string): NextAction {
+  return choice(`${when}, run the command again, ${FLAGS}`);
 }
 
 /** Steps as advice: the same steps as prose, one sentence each. */
@@ -78,7 +106,7 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   };
 }
 
-const APPLIED = 'If a database has applied this migration';
+const APPLIED = 'If a database has applied the migration';
 
 function goAround(applied: string): string {
   return `${applied}, leave its files as they are, and write a new migration that goes around it`;
@@ -90,7 +118,7 @@ export function goAroundSteps(applied = APPLIED): readonly NextAction[] {
     { kind: 'user-choice', label: goAround(applied) },
     {
       kind: 'open-url',
-      label: 'The steps for going around a migration',
+      label: `${applied}, follow the steps for going around it`,
       url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
     },
   ];
@@ -101,7 +129,11 @@ export function correctOrGoAround(change: string): Advice {
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${goAround(APPLIED)}.`,
-    nextActions: [{ kind: 'edit-file', label: correct }, runMigrationTs(), ...goAroundSteps()],
+    nextActions: [
+      { kind: 'edit-file', label: correct },
+      runMigrationTs(CORRECTED),
+      ...goAroundSteps(),
+    ],
   };
 }
 
@@ -123,10 +155,12 @@ export function askExtensionAuthor(condition?: string): readonly NextAction[] {
     {
       kind: 'run-command',
       label:
-        'Once a release that goes around this migration is installed, write its new migration into your project',
+        'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
       command: '{bin} contract emit',
     },
-    runCommandAgain('Once the new migration of the extension is in your project', condition),
+    ...under(condition, [
+      runCommandAgain('Once the new migration of the extension is in your project'),
+    ]),
   ];
 }
 

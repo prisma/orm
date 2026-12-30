@@ -3,27 +3,18 @@ import {
   type Advice,
   adviceOfSteps,
   askExtensionAuthor,
+  CORRECTED,
+  choice,
+  edit,
+  emitContract,
   goAroundSteps,
   type OperationSource,
-  onlyIf,
   runCommandAgain,
   runMigrationTs,
+  under,
 } from '../mongo-target-errors';
 
-function choice(label: string): NextAction {
-  return { kind: 'user-choice', label };
-}
-
-function edit(label: string): NextAction {
-  return { kind: 'edit-file', label };
-}
-
-/** `rerunOnlyIf` below is the condition of every step that runs the command again or prepares for it by a drop: an operation that ran before the stop would run a second time. */
-const EMIT_CONTRACT: NextAction = {
-  kind: 'run-command',
-  label: 'Once the contract source has changed, emit the contract',
-  command: '{bin} contract emit',
-};
+const EMIT_CONTRACT = emitContract('After you changed the contract source');
 
 /** Whoever plans again without looking at what the stopped migration has changed can lose data. */
 const PLAN_AGAIN: NextAction = {
@@ -42,11 +33,14 @@ function waysOut(heading: string, section: string): NextAction {
   };
 }
 
-/** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has applied it. */
-function correctedOrGoAround(rerunOnlyIf: string | undefined, run?: string): readonly NextAction[] {
+/** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has applied it. `rerunOnlyIf`, here and below, is the condition of every step that runs the command again or prepares for it by a drop: an operation that ran before the stop would run a second time. */
+function correctedOrGoAround(
+  rerunOnlyIf: string | undefined,
+  corrected = CORRECTED,
+): readonly NextAction[] {
   return [
-    runMigrationTs(run),
-    runCommandAgain('Once the corrected migration.ts has run', rerunOnlyIf),
+    runMigrationTs(corrected),
+    ...under(rerunOnlyIf, [runCommandAgain('Once the corrected migration.ts has run')]),
     ...goAroundSteps(),
   ];
 }
@@ -61,7 +55,7 @@ function changeContract(
     ? [
         edit(change),
         EMIT_CONTRACT,
-        runCommandAgain('Once the changed contract is emitted', rerunOnlyIf),
+        ...under(rerunOnlyIf, [runCommandAgain('Once the changed contract is emitted')]),
       ]
     : [
         edit(change),
@@ -84,8 +78,10 @@ function dropIndex(
     ? `stop writes to the collection first, because nothing refuses repeated values until ${creates} is built; then `
     : '';
   return [
-    choice(onlyIf(rerunOnlyIf, `${when}, ${first}drop ${found}: the next run creates ${creates}`)),
-    runCommandAgain(`Once ${found} is dropped`, rerunOnlyIf),
+    ...under(rerunOnlyIf, [
+      choice(`${when}, ${first}drop ${found}: the next run creates ${creates}`),
+      runCommandAgain(`Once ${found} is dropped`),
+    ]),
   ];
 }
 
@@ -139,7 +135,9 @@ export function otherNameSteps(index: {
             ),
             ...correctedOrGoAround(
               rerunOnlyIf,
-              droppedLater ? 'run each file you changed again' : undefined,
+              droppedLater
+                ? 'For each migration.ts that you corrected, which is right only if no database has applied its migration'
+                : undefined,
             ),
           ]
         : [
@@ -218,7 +216,7 @@ function rightGiven(database: string): string {
 export function createIndexRightSteps(database: string, rerunOnlyIf?: string): Advice {
   return adviceOfSteps([
     giveCreateIndexRight(database),
-    runCommandAgain(rightGiven(database), rerunOnlyIf),
+    ...under(rerunOnlyIf, [runCommandAgain(rightGiven(database))]),
   ]);
 }
 
@@ -239,14 +237,15 @@ export function unfinishedIndexSteps(
     case 'gone':
       return adviceOfSteps(
         lacksRightOn === undefined
-          ? [REPAIR_VALUES, runCommandAgain(VALUES_REPAIRED, rerunOnlyIf)]
+          ? [REPAIR_VALUES, ...under(rerunOnlyIf, [runCommandAgain(VALUES_REPAIRED)])]
           : [
               REPAIR_VALUES,
               giveCreateIndexRight(lacksRightOn),
-              runCommandAgain(
-                `${rightGiven(lacksRightOn)}, and no documents hold repeated values that made its build fail`,
-                rerunOnlyIf,
-              ),
+              ...under(rerunOnlyIf, [
+                runCommandAgain(
+                  `${rightGiven(lacksRightOn)}, and no documents hold repeated values that made its build fail`,
+                ),
+              ]),
             ],
       );
     case 'missingOnShards':
@@ -255,9 +254,11 @@ export function unfinishedIndexSteps(
         choice(
           `${VALUES_REPAIRED}, create the index in mongosh, connected to mongos, with the options it has on the other shards`,
         ),
-        runCommandAgain('Once every shard has the index', rerunOnlyIf),
+        ...under(rerunOnlyIf, [runCommandAgain('Once every shard has the index')]),
       ]);
     case 'building':
-      return adviceOfSteps([runCommandAgain('Once the build of the index has ended', rerunOnlyIf)]);
+      return adviceOfSteps([
+        ...under(rerunOnlyIf, [runCommandAgain('Once the build of the index has ended')]),
+      ]);
   }
 }

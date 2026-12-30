@@ -12,14 +12,16 @@ import {
 import type { Advice } from '../src/core/mongo-target-errors';
 
 const labels = ({ nextActions }: Advice) => nextActions.map(({ label }) => label);
-const goAroundWays = 'The steps for going around a migration';
+const goAroundWays =
+  'If a database has applied the migration, follow the steps for going around it';
 const runAgain = (when: string) =>
-  `${when}, run the command again, with the same options, such as --db and --config`;
+  `${when}, run the command again, with the same --db and --config as this command`;
 const goAround = [
-  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it',
+  'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it',
   goAroundWays,
 ];
-const emit = 'Once the contract source has changed, emit the contract';
+const emit =
+  'After you changed the contract source, emit the contract, with the --config of this command if it had one';
 const emitAndRun = [emit, runAgain('Once the changed contract is emitted')];
 const planAgain =
   'Once the contract has changed, and if no database has applied this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in the database, which can rule this out';
@@ -27,16 +29,21 @@ const plannedAnew = [
   emit,
   planAgain,
   'Once the contract has changed, and if a database has applied this migration or a later one, leave its files as they are, and write a new migration that goes around it',
-  goAroundWays,
+  'Once the contract has changed, and if a database has applied this migration or a later one, follow the steps for going around it',
 ];
-const runFile = (file: string) => [
-  `Once you have corrected migration.ts, which is right only if no database has applied the migration, run ${file} again`,
-  runAgain('Once the corrected migration.ts has run'),
+const ranAgain = runAgain('Once the corrected migration.ts has run');
+const runFile = [
+  'After you corrected migration.ts, which is right only if no database has applied the migration, run the file, which writes ops.json again',
+  ranAgain,
+];
+const runFiles = [
+  'For each migration.ts that you corrected, which is right only if no database has applied its migration, run the file, which writes ops.json again',
+  ranAgain,
 ];
 const askAuthor = [
   'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one',
   'Once the extension has a release that goes around this migration, install that release',
-  'Once a release that goes around this migration is installed, write its new migration into your project',
+  'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
   runAgain('Once the new migration of the extension is in your project'),
 ];
 const everyStep = (heading: string) => `The ways out in full, under "${heading}"`;
@@ -113,7 +120,7 @@ describe('the steps for an index to create that exists under another name', () =
       change: { inContract: true, wrongName: true },
       steps: [
         'If no database has applied this migration, give its createIndex call the name by_email',
-        ...runFile('the file'),
+        ...runFile,
         ...goAround,
       ],
     },
@@ -122,7 +129,7 @@ describe('the steps for an index to create that exists under another name', () =
       change: { inContract: true, wrongName: true, droppedLater: true },
       steps: [
         'If no database has applied this migration or a later one, give its createIndex call the name by_email, and remove the later dropIndex call of by_email',
-        ...runFile('each file you changed'),
+        ...runFiles,
         ...goAround,
       ],
     },
@@ -204,7 +211,7 @@ describe('the steps for an index on only _id', () => {
       inContract: false,
       steps: [
         'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts',
-        ...runFile('the file'),
+        ...runFile,
         ...goAround,
       ],
     },
@@ -325,7 +332,9 @@ describe('every step', () => {
 
     expect(again.length).toBeGreaterThan(0);
     for (const { label } of again) {
-      expect(label).toMatch(/^(Once|If) [^;]*, run the command again, with the same options/);
+      expect(label).toMatch(
+        /^(Once|If) [^;]*, run the command again, with the same --db and --config/,
+      );
     }
   });
 
