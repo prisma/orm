@@ -9,38 +9,40 @@ x-presents: [POS-19603, POS-86008]
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-The contract declares what a database must contain, and there are two different acts by which a database gets there. To *migrate* is to advance it along the migration graph, by migrations that were written before. To *reconcile* is to compare the live database with a contract, and to run the operations that make it satisfy this contract. **Reconciling is not migrating:** it doesn't walk the graph, and leaves no migration behind.
-
-Which of them fits depends on the database, and so does what may happen to its data. The commands are the same in development, staging and production, and [safety belongs to the database](../migrations.md#the-principles) and not to the verb. Development environments allow automatic reconciliation, while staging and production enforce strict guardrails and human approval. No command can know which of these a database is, so the database itself records what it permits, and every command obeys it.[^POS-96780]
-
-[^POS-96780]: **POS-96780.** Only the policies that a database records may say which changes are permitted on it, and never whether it is production. *Applies to:* Every command that changes a database. Its URL, the name of its environment and its migration ledger play no part. With `--permit-policy-change`, the policies that the ref declares count. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-
-Prisma 8 changes the schema of the application by one of two *strategies*. `migrate` runs migrations. `reconcile` compares the live schema with a contract and changes it directly, without a migration.[^POS-19603] Each database records which strategies it permits, and whether a change may lose data or remove row-level security.[^POS-51379]
+The contract declares what a database must contain. A database gets there by one of two *strategies*:[^POS-19603]
 
 [^POS-19603]: **POS-19603.** Prisma 8 must change a database's schema by one of two strategies only: `migrate` runs the migrations on a path through the migration graph, and `reconcile` plans the operations that make the live schema satisfy a contract, and runs them. *Applies to:* The application's contract space, for every command, control API and deploy, on every target. The contract space of an extension is always changed by the extension's migrations. For the change policy, `db sign` counts as `reconcile`, although it changes no schema. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
-[^POS-51379]: **POS-51379.** Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository. *Applies to:* Every target. A ref only declares which policies its database should have. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
+- **`migrate`** advances it along the migration graph, by migrations that were written before and can be reviewed.
+- **`reconcile`** compares the live database with a contract, and runs the operations that make it satisfy this contract. This is not migrating: it doesn't walk the graph, and leaves no migration behind.
+
+The commands are the same in development, staging and production, and [safety belongs to the database](../migrations.md#the-principles) and not to the command. No command can know which of these a database is.[^POS-96780] So the database itself records which strategies it permits, and whether a change may lose data or remove row-level security,[^POS-51379] and every command obeys. Staging and production enforce strict guardrails and human approval through the policies that somebody has recorded there, and through the review of each migration. A database in which nobody has recorded any isn't protected.
+
+[^POS-96780]: **POS-96780.** Only the policies that a database records may say which changes are permitted on it, and never whether it is production. *Applies to:* Every command that changes a database. Its URL, the name of its environment and its migration ledger play no part. With `--permit-policy-change`, the policies that the ref declares count. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
+[^POS-51379]: **POS-51379.** Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository. *Applies to:* Every target. A ref only declares which policies its database should have. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md), [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
 ## The two strategies
 
 | Strategy | What happens | Commands |
 | --- | --- | --- |
 | `migrate` | Runs the migrations on a path through the migration graph, from the contract that the database's signature names to the target | `db migrate`, and a deploy with Prisma Composer, our deployment tool |
-| `reconcile` | Plans the operations that are necessary to make the live schema satisfy a contract, runs them, and signs the database with this contract | `db update`. `db init` does the same with operations that only add to the schema, and fails if the contract needs others, or if the signature names another contract.[^POS-38172] `db sign` runs no operation: it checks that the schema satisfies the contract, and signs |
+| `reconcile` | Plans the operations that are necessary to make the live schema satisfy a contract, runs them, and signs the database with this contract | `db update`. `db init` does the same with operations that only add to the schema, and fails if the contract needs others, or if the application's signature names another contract.[^POS-38172] `db sign` counts as `reconcile`, too, but runs no operation: it checks that the schema satisfies the contract, and signs |
 
-[^POS-38172]: **POS-38172.** `db init` must run only operations that add to the schema, and fail if the contract needs any other, or if a signature names another contract. *Applies to:* Every run of `db init`, on every target, also for the migrations of an extension. *Why:* [Migrations](../migrations.md#what-every-command-has-to-respect)
+[^POS-38172]: **POS-38172.** `db init` must run only operations that add to the schema, and fail if the contract needs any other, or if the signature of the application names another contract. *Applies to:* Every run of `db init`, on every target. The contract space of an extension goes on from the contract that its signature names, also only by operations that add to the schema. *Why:* [Migrations](../migrations.md#what-every-command-has-to-respect)
 
 
 **Migrations are for databases whose schema changes have to be controlled, above all to preserve the data.** Their operations stand in the repository before they run, so a team can review them, and try them on a copy of the data. A migration can also say what happens to the data: how values are converted when the type of a field changes, or which value existing rows get in a field that becomes required. `db update` plans its operations only when it runs, and has no file in which somebody could write this down. So it refuses `--backfill`, and `--convert` of a field, and names the `migration plan` to run instead.
 
-**`db update` is the quick strategy where nobody needs this control,** for example while a contract is still changing every hour. It isn't only for local databases or for development: it runs on every database whose change policy permits it.[^POS-76903] In Prisma 7, `db push` did much the same.
+**`reconcile` is the quick strategy, with `db update`, where nobody needs this control,** for example while a contract is still changing every hour. `db update` isn't only for local databases or for development: it runs on every database whose change policy permits it.[^POS-76903] In Prisma 7, `db push` did much the same.
 
 [^POS-76903]: **POS-76903.** No text may call `db update` a command for local databases or development only. *Applies to:* Documents, skills, help and messages, on every target. It runs on every database whose change policy permits `reconcile`, shared or not. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)
 
 
-**The price of `db update` is the way by migrations.** The signature can then name a contract at which no migration starts or ends, and `db migrate` refuses such a database.[^POS-62109] Nor does `db update` run the data changes of the migrations that it passes over. So use it freely on a database that never has to be moved by `db migrate`, and not in between on one that does. For the development database this is ordinary work, because `migration plan` starts at its `db` ref, and prints the way back if this contract isn't in the graph ([ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). Any other database gets back by migrations that lead to its present contract and on from it, or is moved by `db update` from then on ([ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)).
+**The price of `db update` is that the database can leave the migration graph.** The signature can then name a contract at which no migration starts or ends, and `db migrate` refuses such a database.[^POS-62109] Nor does `db update` run the data changes of the migrations that it passes over. So don't use it on a database that `db migrate` has to change later.
 
 [^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+
+The development database is the exception. There, `db update` is ordinary work, because `migration plan` starts at the contract in the `db` ref. If this contract isn't in the graph, the command refuses, and prints the commands that lead back ([ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). Any other database gets back by migrations that lead to its present contract and on from it, or is changed with `db update` from then on ([ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)).
 
 **`db update` neither reads the migration graph nor writes a migration.**[^POS-40320] It plans from the live schema, whatever contract the signature names.[^POS-69522] So it also corrects drift, such as a column that somebody dropped by hand. If the repository has a snapshot of the contract that the signature names, `db update` uses it, for example to name what would be lost and to recognize what was renamed ([Migration System](../../../architecture%20docs/subsystems/7.%20Migration%20System.md#the-origin-of-db-update)).
 
@@ -102,13 +104,13 @@ A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`. In the database and in a ref f
 [^POS-62694]: **POS-62694.** `db init` isn't checked against the data protection policy, because it only adds to the schema. *Applies to:* Every target. If `accessWidening` ever covers creating a row-level security policy, `db init` must be checked, too.
 
 
-**`db migrate` never asks,** because its operations could be reviewed before the run. So under `with-consent`, it runs what nobody was asked about: a change of access, and a loss that somebody wrote into a migration by hand. Only `forbidden` stops these.[^POS-69727]
+**`db migrate` never asks,** because its operations could be reviewed before the run. So under `with-consent`, it runs what nobody was asked about: an operation that `accessWidening` covers, and a loss that somebody wrote into a migration by hand. Only `forbidden` stops these.[^POS-69727]
 
 **Prisma doesn't read what raw SQL and data transforms do.** They count as a loss only if their recorded class is `destructive`, and never for `accessWidening`. So what they do can pass even under `forbidden`.[^POS-79931]
 
 **Under `forbidden`, it doesn't help to copy the data first.** A migration that copies the data elsewhere and then drops the original is refused, too. Only a *[statement](../../glossary.md#statement-migration)* by which nothing is lost changes the outcome: `--rename`, or `--convert` for `migration plan`.[^POS-79931]
 
-**A command checks the policies before it runs an operation on the user's schema.**[^POS-35999] By then, it may have brought Prisma's own tables up to date.
+**A command checks the policies before it runs an operation on the user's schema.**[^POS-35999] By then, it may have brought the [Prisma contract space](../../glossary.md#prisma-contract-space) up to date.
 
 [^POS-35999]: **POS-35999.** A command must check the policies of the database before it runs the first operation on the user's schema. *Applies to:* Every command that changes a database, on every target. Prisma's own tables may have been brought up to date before the check. *Why:* [ADR 320](../../../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)
 
@@ -146,7 +148,7 @@ A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`. In the database and in a ref f
 
 ## What a dry run shows
 
-A pull request adds two migrations, and CI asks what the deploy will do:
+CI asks what the deploy of a pull request will do:
 
 ```bash
 prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
