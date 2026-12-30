@@ -20,6 +20,7 @@ import {
   setValidation,
 } from '../src/core/migrations/migration-factories';
 import { newApplyProgress } from '../src/core/migrations/mongo-apply-progress';
+import { signatureMovedSinceRead } from '../src/core/migrations/mongo-apply-records';
 import { outCopyRerunText } from '../src/core/migrations/mongo-out-copy-reruns';
 import {
   recordedMigrationsText,
@@ -33,6 +34,7 @@ import {
   makeHarness,
   makePlan,
   NOOP_SIGNATURE_OPS,
+  rememberingSignatureOps,
 } from './mongo-runner-harness';
 
 const unchecked = (name: string) =>
@@ -285,6 +287,8 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
         'edit-file',
         'run-command',
         'user-choice',
+        'user-choice',
+        'open-url',
       ]);
       expect(JSON.stringify(failure.nextActions)).not.toContain('{bin} db');
       expect(failure.nextActions?.some(({ label }) => label.includes('db sign'))).toBe(signs);
@@ -522,6 +526,46 @@ describe('the advice after a stop', () => {
     },
   );
 
+  it.each([
+    [
+      'has changed the database',
+      true,
+      [
+        'Wait until the other command has ended, and see then with db verify how the database differs from the contract, with the same --db and --config as this command',
+        'Once the other command has ended, look at the data that the data transforms of this run change, and correct what one of them has changed twice, if it is not safe to run twice',
+        'Only once the other command has ended, and the schema and the data are as they should be, run the command again',
+      ],
+    ],
+    [
+      'has changed nothing',
+      false,
+      [
+        'Wait until the other command has ended, and run the command again, which goes on from where that one left the database',
+      ],
+    ],
+  ])(
+    'says to wait for the other command in each step when that one moved the signature and this run %s',
+    async (_name, operationsChangedDatabase, labels) => {
+      const signature = { storageHash: 'c1', profileHash: 'p1', invariants: [] };
+      const failure = await signatureMovedSinceRead(
+        {
+          ...rememberingSignatureOps(),
+          readSignature: async () => ({ ...signature, storageHash: 'c2', updatedAt: new Date(0) }),
+        },
+        {
+          space: 'app',
+          options: { plan: makePlan([]), destinationContract: makeContract('p1') },
+          progress: { ...newApplyProgress(), operationsChangedDatabase },
+          signature,
+          foundDone: [],
+        },
+        step('001', 0, 1),
+      );
+
+      expect(failure?.nextActions?.map(({ label }) => label)).toEqual(labels);
+    },
+  );
+
   it('gives the remedy of the failed check when a run that began without a signature has changed the database', () => {
     const failure = Object.assign(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'), {
       nextActions: [{ kind: 'edit-file' as const, label: 'Change the index' }],
@@ -548,7 +592,11 @@ describe('the advice after a stop', () => {
 
   it.each([
     ['with a signature', 'c0', ['open-url', 'edit-file', 'user-choice', 'user-choice', 'open-url']],
-    ['without a signature', null, ['open-url', 'user-choice', 'edit-file']],
+    [
+      'without a signature',
+      null,
+      ['open-url', 'user-choice', 'edit-file', 'user-choice', 'open-url'],
+    ],
   ])(
     'puts the steps about an earlier stop before those the failure already has, %s',
     (_name, startedAt, kinds) => {

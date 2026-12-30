@@ -29,6 +29,17 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
 
+export function choice(label: string): NextAction {
+  return { kind: 'user-choice', label };
+}
+
+export function edit(label: string): NextAction {
+  return { kind: 'edit-file', label };
+}
+
+/** How a step in words says which flags a command that acts on the database takes. */
+export const FLAGS = 'with the same --db and --config as this command';
+
 /** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
 export function runMigrationTs(after: string): NextAction {
   return {

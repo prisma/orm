@@ -68,7 +68,7 @@ const REFUSED: readonly Refused[] = [
       /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
       /^if occasions is a temporary name .*no database has applied this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source/,
       /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
-      /^once the contract with the other temporary name is emitted, plan the migration again$/,
+      /^once the contract with the other temporary name is emitted, plan the migration again with migration plan, with the --config of this command if it had one$/,
     ],
     ofExtension: 1,
   },
@@ -95,7 +95,7 @@ const REFUSED: readonly Refused[] = [
       /^find the documents with .* in mongosh, change them to another value, and run the command again$/,
       /^if no database has applied the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source$/,
       /^after you added the new member to the enum, emit the contract/,
-      /^once the contract with the new member is emitted, plan the migration again, and rename the enum value to the new member instead of removing it$/,
+      /^once the contract with the new member is emitted, plan the migration again with migration plan, .*, and rename the enum value to the new member instead of removing it$/,
     ],
     ofExtension: 1,
   },
@@ -110,7 +110,7 @@ const REFUSED: readonly Refused[] = [
     responses: [[{ _id: 1 }], [{ documents: 1, documentId: 5 }]],
     steps: [
       /^find the documents with .* in mongosh, and change each to fit the new validator with an update\. Then run the command again$/,
-      /^if no database has applied the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this operation, or .* checkDocuments to false on this operation$/,
+      /^if no database has applied the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this operation, or set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them$/,
       /^after you added the dataTransform or set checkDocuments in migration\.ts, run the file/,
       /^once the file with the dataTransform or the changed checkDocuments has run, run the command again$/,
     ],
@@ -174,7 +174,8 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
     for (const command of commands) {
       expect(['node <migration folder>/migration.ts', '{bin} contract emit']).toContain(command);
     }
-    const [first, signing, ...remedy] = labels;
+    const [first, signing, ...rest] = labels;
+    const remedy = rest.slice(0, -2);
 
     expect(first?.startsWith(EARLIER_STOP)).toBe(true);
     expect(signing).toContain('adopt it with db sign, with the same --db and --config');
@@ -224,7 +225,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
 
     const { why, labels } = await stopAt(refused);
 
-    expect(labels.slice(2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
+    expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
       expect.stringMatching(
         /^if no other database has applied this migration, run its migration\.ts as it is, which writes ops\.json again with the after-check/,
       ),
@@ -233,8 +234,9 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       ),
       'drop orders only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it',
       expect.stringMatching(
-        /^if orders holds documents you need, .*Moving a MongoDB collection aside/,
+        /^if orders holds documents you need, stop the application's writes to it, and move it aside: /,
       ),
+      'if orders holds documents you need, follow "Moving a MongoDB collection aside"',
       expect.stringMatching(
         /^leave the migration as it is, .* check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, with the same --db and --config as this command$/,
       ),
@@ -245,6 +247,70 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
     });
     expect(changed.labels.join('\n')).not.toContain('db sign');
     expect(changed.why).not.toContain('db sign checks');
+  });
+
+  it('say what the database has and what the migration creates, also where the steps are not shown', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [
+      { name: 'orders', options: { capped: true, size: 4096 } },
+    ];
+    const validator = { $jsonSchema: { bsonType: 'object' } };
+
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [createCollection('orders', { validator, validationLevel: 'strict' })],
+      { dirName: '20261201T0000_change', spaceId: 'audit' },
+    );
+
+    expect(result.assertNotOk().why).toContain(
+      'The database has collection orders with the options {"capped":true,"size":4096}, and this migration creates it with the options {"validator":{"$jsonSchema":{"bsonType":"object"}},"validationLevel":"strict"}.',
+    );
+  });
+
+  it('say how to go on from a field name that no validator accepts', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'users' }];
+    const refused: Refused = {
+      check: '',
+      operation: setValidation(
+        'users',
+        { bsonType: 'object', properties: {}, additionalProperties: false },
+        { checkDocuments: true },
+      ),
+      collections: ['users'],
+      responses: [
+        [{ _id: 1 }],
+        [{ documents: 1, documentId: 5 }],
+        [{ fields: [['a.b', 'int', 1]] }],
+      ],
+      steps: [],
+      ofExtension: 0,
+    };
+
+    const { labels } = await stopAt(refused);
+    const { labels: ofExtension } = await stopAt(refused, { spaceId: 'audit' });
+
+    expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
+      expect.stringMatching(
+        /^if no database has applied the migration, give the field a name without "\."/,
+      ),
+      expect.stringMatching(
+        /^after you gave the field another name in the contract source, emit the contract/,
+      ),
+      expect.stringMatching(/^once the contract with the other field name is emitted, plan/),
+      expect.stringMatching(
+        /^if no database .* you can instead keep the field: set checkDocuments to false .* can then refuse updates to them$/,
+      ),
+      expect.stringMatching(
+        /^after you set checkDocuments to false in migration\.ts, run the file/,
+      ),
+      expect.stringMatching(
+        /^once the file with the changed checkDocuments has run, run the command again$/,
+      ),
+    ]);
+    expect(ofExtension.slice(2).join()).toMatch(
+      /ask the author of the extension for a release that stores the field/,
+    );
   });
 
   it('say what the next run skips', async () => {
