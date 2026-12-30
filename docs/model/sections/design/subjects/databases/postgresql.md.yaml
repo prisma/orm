@@ -10,6 +10,6 @@
 - heading: "Prisma ORM compares policies by a name that contains a hash of their content"
   hash: "c7c84da9"
   entries: "POS-61863 7a6c8d8c, POS-84921 8c9733a4"
-- heading: "Prisma ORM doesn't drop a policy unasked if that could expose rows"
-  hash: "d6a9cd1f"
+- heading: "Prisma ORM drops a policy only together with its table, if the contract has neither"
+  hash: "229bcfba"
   entries: "POS-27266 2d7ab75f, POS-30933 8379eb4d, POS-33021 f786d12e, POS-34087 463b412b"

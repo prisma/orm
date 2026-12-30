@@ -11,6 +11,8 @@ x-belongs-to: "/README.md"
 
 User-facing terminology for Prisma 8. This is the **source of truth** for how we name things in documentation, CLI output, error messages, and public APIs.
 
+Types in the code have the names that the team uses when it speaks, even if two names then aren't symmetrical, such as `ApplicationDomain` and `Storage`.
+
 Where internal terminology currently diverges from the desired user-facing term, the divergence is noted with a refactoring status.
 
 ---

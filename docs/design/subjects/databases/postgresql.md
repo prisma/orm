@@ -58,7 +58,7 @@ If a policy exists already, its author can state the exact name with `@@map`. It
 
 [^POS-61863]: **POS-61863.** A policy whose exact name the author states with `@@map` must get no hash, and Prisma ORM must compare its content as well, the condition character by character. *Applies to:* PostgreSQL, for policies that exist already. If the author writes such a condition by hand, Prisma ORM warns, because only the text as PostgreSQL prints it is compared reliably.
 
-## Prisma ORM doesn't drop a policy unasked if that could expose rows
+## Prisma ORM drops a policy only together with its table, if the contract has neither
 
 A role in PostgreSQL is a user or a group of users, and a policy applies to certain roles. Whoever removes a policy can thereby change who sees which rows. So these rules apply:
 

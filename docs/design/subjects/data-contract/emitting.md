@@ -68,7 +68,7 @@ The same mistake always gives the same message.[^POS-10519] It says what can be 
 [^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [Prisma Schema Language](prisma-schema-language.md#the-editor-reports-the-same-mistakes-as-contract-emit)
 [^POS-97115]: **POS-97115.** `contract.json` must not say in which language or where its source was written, so that no other part of Prisma ORM has to know it. *Applies to:* Every contract. Neither a path nor a line number gets into it, and support for a further language can be added without a change to the other parts. *Why:* [Data contract: `contract emit` writes `contract.json`, and its types to `contract.d.ts`](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [Data contract: Emitting is deterministic, so CI can check the committed files](../data-contract.md#emitting-is-deterministic-so-ci-can-check-the-committed-files)
 
-## `contract.d.ts` names the models, and TypeScript computes the field types
+## `contract.d.ts` names the models, and TypeScript computes most field types
 
 The file describes the type of the contract, with the exact names of its models, tables and columns. From this, TypeScript computes the types of the fields and columns by general rules that come with Prisma ORM.[^POS-24851] For a source in TypeScript, it applies the same rules, so both kinds of source give the same types.[^POS-74986]
 

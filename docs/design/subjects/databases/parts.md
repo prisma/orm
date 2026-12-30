@@ -14,7 +14,7 @@ A *target*, the support for one database, consists of a target descriptor, an ad
 
 [^POS-57191]: **POS-57191.** A database target must consist of a target descriptor, an adapter and a driver, kept separate so that one can be exchanged. *Applies to:* Every target. An application that reaches PostgreSQL over HTTP, for example, uses another driver with the same target descriptor and adapter. *Why:* [Databases](../databases.md#a-database-target-consists-of-a-target-descriptor-an-adapter-and-a-driver)
 
-## Descriptors can be imported without side effects
+## Descriptors can be imported without connecting to a database
 
 A *[descriptor](../../glossary.md#descriptor)* is an immutable object that says what a part contributes and to which family and target it belongs.[^POS-13269] Its function `create()` makes the part that does the work, the *instance*.[^POS-13269] Everything that changes, such as an open connection, is in the instance.[^POS-13269] So a tool can import the config of an application and read it, without connecting to a database.[^POS-47571]
 
@@ -24,7 +24,7 @@ A *[descriptor](../../glossary.md#descriptor)* is an immutable object that says 
 Each part has two descriptors, in entry points of their own: one for the commands, which belong to the *control plane* (`/control`), and one for queries in the application, the *execution plane* (`/runtime`).[^POS-35739] This is also true of the target descriptor.[^POS-35739] The IDs are literal types in TypeScript. That is what makes it a type error to combine parts of different databases ([ADR 151](../../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md), [ADR 152](../../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)).[^POS-88731]
 
 [^POS-35739]: **POS-35739.** Each part of a target must have two descriptors in entry points of their own: `/control` for the commands and `/runtime` for queries. *Applies to:* Target descriptors, adapters and drivers.
-[^POS-88731]: **POS-88731.** Parts of different databases must not be combinable: this must be a type error. *Applies to:* Target descriptors, adapters and drivers, whose descriptors name their target by an ID with a literal type. *Why:* [Databases](../databases.md#an-application-imports-its-database-target-through-a-facade-such-as-prismaorm-mysql)
+[^POS-88731]: **POS-88731.** Parts of different databases must not be combinable: this must be a type error. *Applies to:* Target descriptors, adapters and drivers, whose descriptors name their target by an ID with a literal type. *Why:* [Databases](../databases.md#an-application-usually-imports-its-database-target-through-a-facade-such-as-prismaorm-mysql)
 
 An instance is known only by its interface.[^POS-23428] The class behind it isn't exported, so it can be exchanged.[^POS-23428] One exception is a class that another package has to extend.[^POS-23428]
 

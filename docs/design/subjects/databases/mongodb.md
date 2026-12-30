@@ -109,7 +109,7 @@ Several models can share a collection without being variants of each other. A do
 [^POS-11293]: **POS-11293.** A document in a collection that several models share must match one of these models. *Applies to:* MongoDB, for models that aren't variants of each other.
 [^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Applies to:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand.
 
-## The ORM client has the same calls as on SQL, and adds MongoDB's native operations
+## The ORM client is used much as on SQL, and adds MongoDB's native operations
 
 The ORM client chains the same calls, and the ORM clients for MongoDB and for SQL databases are meant to be symmetrical, and not identical.[^POS-62198] Where MongoDB has a usual way of its own, that way is kept.[^POS-15548] An update can add to a number in the document, for example, instead of assigning the result.[^POS-88626] Every read is an aggregation pipeline, MongoDB's list of steps, and the query builder puts such pipelines together.[^POS-34762] [Queries on MongoDB](../queries/mongodb.md) explains this.
 
@@ -141,7 +141,7 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 [^POS-91106]: **POS-91106.** Only an `ObjectId` may be left out as an ID, and TypeScript must ask for an ID of any other type unless it is generated. *Applies to:* MongoDB, which fills in an `ObjectId` itself.
 
-## MongoDB can't roll back a failed migration
+## MongoDB can't roll back a schema change
 
 MongoDB has a schema that migrations can change: collections with their options, indexes, and validators. Migrations are planned, reviewed and run as on SQL ([Migrations](../migrations.md)).[^POS-37762]
 

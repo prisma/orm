@@ -46,7 +46,7 @@ This page uses the models `User` and `Post` from [Queries](../queries.md). It de
 
 The client chooses between the two ways from the contract alone, and never tries out what the database can do ([ADR 164](../../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).[^POS-16049]
 
-[^POS-16049]: **POS-16049.** The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database. *Applies to:* Every read and write of the ORM client on SQL databases. *Why:* [Databases](../databases.md#if-the-contract-lacks-a-capability-the-orm-client-falls-back-to-another-plan-or-refuses-the-call), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
+[^POS-16049]: **POS-16049.** The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database. *Applies to:* Every read and write of the ORM client on SQL databases. *Why:* [Databases](../databases.md#if-the-contract-lacks-a-capability-the-orm-client-takes-another-way-or-refuses-the-call), [Queries](../queries.md#one-call-of-the-orm-client-can-run-several-plans)
 
 ## A write that takes several statements runs in one transaction
 
