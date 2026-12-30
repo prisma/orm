@@ -7,7 +7,7 @@ import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/cont
 import { MongoMigrationRunner } from '@internal/target-mongo/control';
 import { createIndex, dropIndex } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
@@ -231,12 +231,12 @@ const storedBy801 = [
   },
 ];
 
-async function run(
+function execute(
   operations: readonly unknown[],
   contract: MongoContract,
   strictVerification = true,
 ) {
-  const result = await new MongoMigrationRunner(
+  return new MongoMigrationRunner(
     controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
   ).execute({
     plan: {
@@ -257,6 +257,10 @@ async function run(
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     frameworkComponents: [],
   });
+}
+
+async function run(...args: Parameters<typeof execute>) {
+  const result = await execute(...args);
   return result.ok
     ? { ok: true, executed: result.value.operationsExecuted }
     : {
@@ -378,6 +382,40 @@ describe('indexes of a collection with a default collation', {
       );
     },
   );
+
+  it.each([
+    ['a date', new Date('2020-01-01T00:00:00Z')],
+    ['an ObjectId', new ObjectId('64b000000000000000000001')],
+  ])('names the index that has the same partial filter with %s', async (_, value) => {
+    const filter = { partialFilterExpression: { at: { $gt: value } } };
+    await db.collection('people').createIndex({ email: 1 }, { name: 'found', ...filter });
+
+    expect(
+      await run([createIndex('people', email, { name: 'new', ...filter })], contractWith([])),
+    ).toEqual({
+      ok: false,
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Op index.people.create(new) stopped: collection people already has this index, under the name found',
+      index: 'found',
+    });
+  });
+
+  it('offers no drop of an index with a date in its partial filter that the contract has too', async () => {
+    const filter = { partialFilterExpression: { at: { $gt: new Date('2020-01-01T00:00:00Z') } } };
+    const found = { name: 'any_case', ...filter };
+    await db.collection('people').createIndex({ email: 1 }, found);
+
+    const failure = (
+      await execute(
+        [createIndex('people', email, { name: 'exact', collation: { locale: 'en' }, ...filter })],
+        contractWith([{ ...found, collation, keys: email }]),
+      )
+    ).assertNotOk();
+
+    expect(failure.why).toContain('The contract has any_case too, and nothing would create it');
+    expect(failure.fix).not.toContain('drop any_case');
+  });
 
   it('can hold an index beside one that differs in a collation field the call leaves out, once the field is written', async () => {
     const people = db.collection('people');

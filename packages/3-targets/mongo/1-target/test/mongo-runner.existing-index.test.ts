@@ -506,8 +506,9 @@ describe('MongoMigrationRunner, a createIndex refused after other steps of the s
     error: Error,
     operations: readonly AnyMongoMigrationOperation[],
     indexes: Record<string, unknown>[] = [],
+    liveSchema?: MongoSchemaIR,
   ) {
-    const harness = makeHarness();
+    const harness = makeHarness({ ...ifDefined('liveSchema', liveSchema) });
     harness.inspectionExecutor.indexes = indexes;
     Object.assign(harness.deps, {
       executeDdl: async (command: AnyMongoDdlCommand) => {
@@ -547,6 +548,39 @@ describe('MongoMigrationRunner, a createIndex refused after other steps of the s
     );
 
     expect(again).toEqual([expect.stringMatching(new RegExp(`^Only if ${stopped} can`))]);
+  });
+
+  it.each([
+    {
+      state: 'gone',
+      live: undefined,
+      says: 'The next run repeats the steps that the op that stopped had already run.',
+      again: [expect.stringMatching(new RegExp(`^${unchecked}, and ${stopped}, can`))],
+    },
+    {
+      state: 'still being built',
+      live: { building: true },
+      says: 'If the build fails, the next run repeats the steps that the op that stopped had already run.',
+      again: [expect.stringMatching(new RegExp(`^${unchecked}, and ${stopped}, can`))],
+    },
+    {
+      state: 'missing on a shard, after which the next run skips the operation',
+      live: { missingOnShards: ['s2'] },
+      says: undefined,
+      again: [`${IF_UNCHECKED_MAY_REPEAT}: once every shard has the index, run the command again`],
+    },
+  ])('says what the next run repeats when the listed index is $state', async (row) => {
+    const { why, again } = await stop(
+      unauthorized,
+      [dropCollection('older'), { ...createEmailIndex, execute: steps }],
+      [{ name: 'email_1', key: { email: 1 } }],
+      row.live && usersIndexedBy(row.live),
+    );
+
+    expect({
+      says: /[^.]*repeats the steps[^.]*\./.exec(why ?? '')?.[0].trim(),
+      again,
+    }).toEqual({ says: row.says, again: row.again });
   });
 
   it('names them beside the operations before', async () => {
@@ -887,6 +921,46 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}) covers that case.`;
   const foundDone = createIndex('users', [{ field: 'email', direction: 1 }], {
     name: 'users_email',
+  });
+
+  describe('when its partial filter holds a BSON value', () => {
+    const at = new Date('2020-01-01T00:00:00Z');
+    const since = { partialFilterExpression: { at: { $gt: at } } };
+    const create = createIndex('users', [{ field: 'email', direction: 1 }], since);
+
+    it('names the index that exists', async () => {
+      const failure = (await runDirectories(harnessWithOtherName(since), [[create]])).assertNotOk();
+
+      expect(failure.message).toBe(
+        'Op index.users.create(email_1) stopped: collection users already has this index, under the name users_email',
+      );
+    });
+
+    it('offers no drop of an index that the contract has too', async () => {
+      const strict = { locale: 'en', strength: 2 as const };
+      const existing = { ...since, collation: strict };
+      const harness = makeHarness();
+      harness.inspectionExecutor.indexes = [
+        { name: 'users_email', key: { email: 1 }, ...existing },
+      ];
+      const loose = createIndex('users', [{ field: 'email', direction: 1 }], {
+        ...since,
+        collation: { locale: 'en' },
+      });
+
+      const failure = (
+        await runDirectories(harness, [[loose]], {
+          contract: contractWithIndex('users_email', 'email', existing),
+        })
+      ).assertNotOk();
+
+      expect(failure.why).toContain(
+        'The contract has users_email too, and nothing would create it again after a drop.',
+      );
+      expect((failure.nextActions ?? []).map(({ label }) => label).join()).not.toMatch(
+        /drop users_email/,
+      );
+    });
   });
 
   it.each([

@@ -163,7 +163,7 @@ import {
   repeatedValuesSteps,
   unfinishedIndexSteps,
 } from './mongo-index-steps';
-import { deserializeMongoOps } from './mongo-ops-serializer';
+import { deserializeMongoOps, serializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
   type UnionCopy,
@@ -815,6 +815,14 @@ function laterOnCollection(
   return { collection: name, createsIndex, dropsIndex };
 }
 
+/** The checks that hold when the database has this index, read back from their stored form as a run reads those of `ops.json`: the factory writes a BSON value of the filter as Extended JSON, and the database returns the value. */
+function indexChecks(
+  ...index: Parameters<typeof createIndex>
+): AnyMongoMigrationOperation['postcheck'] {
+  const stored: unknown[] = JSON.parse(serializeMongoOps([createIndex(...index)]));
+  return deserializeMongoOps(stored).flatMap(({ postcheck }) => [...postcheck]);
+}
+
 /** Whether the contract has an index named `found`. */
 function nameInContractText(found: string, inContract: boolean): string {
   return inContract
@@ -1318,11 +1326,11 @@ function rerunText(runAgain: string, before: Ran): string {
 }
 
 /** Which operations that ran before the one that stopped the next run repeats, or `undefined` when it skips them all. */
-function repeatedOperationsText(before: Ran): string | undefined {
+function repeatedOperationsText(before: Ran, nextRun = 'The next run'): string | undefined {
   return joinedSentences([
     repeatedEarlierText(before),
     before.repeatsStopped
-      ? 'The next run repeats the steps that the op that stopped had already run.'
+      ? `${nextRun} repeats the steps that the op that stopped had already run.`
       : undefined,
   ]);
 }
@@ -2073,10 +2081,11 @@ function unfinishedIndexFailure(
     state: string,
     why: string | undefined,
     unfinished: Parameters<typeof unfinishedIndexSteps>[0],
+    ran = before,
   ) =>
     runnerFailure('MIGRATION.EXECUTION_FAILED', `Op ${op.id} stopped: ${state}`, {
       ...ifDefined('why', why),
-      ...unfinishedIndexSteps(unfinished, lacksRightOn, rerunCondition(before)),
+      ...unfinishedIndexSteps(unfinished, lacksRightOn, rerunCondition(ran)),
       meta: {
         operationId: op.id,
         mongoCode: Reflect.get(refusal, 'code'),
@@ -2085,7 +2094,6 @@ function unfinishedIndexFailure(
         ...ifDefined('missingOnShards', missingOnShards),
       },
     });
-  const repeated = repeatedOperationsText(before);
   if (found === undefined) {
     return stopped(
       `${index} is no longer listed`,
@@ -2094,26 +2102,29 @@ function unfinishedIndexFailure(
         lacksRight === undefined
           ? 'The next run creates it.'
           : `${lacksRight} So the next run cannot create it.`,
-        repeated,
+        repeatedOperationsText(before),
       ]),
       'gone',
     );
   }
   if (missingOnShards !== undefined) {
+    // Once every shard has the index, the next run skips the operation, so it repeats none of its steps.
+    const earlier = { ...before, repeatsStopped: false };
     return stopped(
       `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
       joinedSentences([
         `An index is missing on a shard when its build failed there, for example because documents hold the same value. ${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
-        repeated,
+        repeatedOperationsText(earlier),
       ]),
       'missingOnShards',
+      earlier,
     );
   }
   return stopped(
     `MongoDB has not finished building ${index}`,
     joinedSentences([
       `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build, and goes on only once it has ended.`,
-      repeated,
+      repeatedOperationsText(before, 'If the build fails, the next run'),
     ]),
     'building',
   );
@@ -3460,7 +3471,7 @@ export class MongoMigrationRunner {
     const isSame = onId
       ? create.keys.length === 1 && create.keys[0]?.field === '_id'
       : await this.evaluateChecks(
-          createIndex(create.collection, create.keys, { ...create, name: found }).postcheck,
+          indexChecks(create.collection, create.keys, { ...create, name: found }),
           inspectionExecutor,
           filterEvaluator,
         );
@@ -3476,11 +3487,11 @@ export class MongoMigrationRunner {
     const asInContract =
       contractIndex !== undefined &&
       (await this.evaluateChecks(
-        createIndex(
+        indexChecks(
           create.collection,
           contractIndex.keys,
           schemaIndexToCreateIndexOptions(contractIndex),
-        ).postcheck,
+        ),
         inspectionExecutor,
         filterEvaluator,
       ));
