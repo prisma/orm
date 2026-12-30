@@ -50,7 +50,7 @@ While an index is missing, don't follow the advice the commands print: `prisma d
 - **It says that an index is missing on a shard.** Repair it in the same way, connected to `mongos`.
 - **`CONTRACT.SIGNATURE_MISMATCH`.** The database is at another contract, for example because a migration is pending, and the command has not looked at the indexes. Run `prisma db verify --schema-only --db <url>`, which also lists what pending migrations still have to change, and `prisma migration status --db <url>`.
 
-  - An index is missing only if a migration that the database has finished creates it, and no later one that it has finished drops it. The database has finished every migration up to the contract it is at, which the second command shows, also one without the mark `applied`.
+  - An index is missing only if a migration that the database has finished creates it, and no later one that it has finished drops it. The database has finished every migration up to the contract it is at, which the second command shows, also one without the mark `applied`. In a project without migrations, every index that it lists is missing, except one that came into the contract after the last `prisma db update` on this database.
   - The first command doesn't compare an index that a pending migration drops, nor any index of a collection that a pending migration renames. For these, run the `$collStats` query in step 4 of `mongo-recorded-migrations` in this upgrade on the collection, under the name it has now. It also shows an index that is still being built. Compare its answer with the `createIndex` operations of the migrations that the database has finished. After you repair such an index, run the query again: step 5 of the repair can't show it.
 - **`CONTRACT.INDEX_BUILDS_READ_FAILED`.** The user lacks a right. Follow `mongo-collstats-right` in this upgrade, then come back.
 - **`extra:`** is something the contract doesn't have, such as an index made by hand. Leave it alone.
@@ -68,13 +68,13 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })
    ```
 
-   Take only the line of the missing index. If the command is refused, for example with `MIGRATION.CHANGE_POLICY_FORBIDS`, or doesn't print the index, or a migration is pending, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index. This one becomes the command above:
+   Take only the line of the missing index. If the command is refused, for example with `MIGRATION.CHANGE_POLICY_FORBIDS`, or doesn't print the index, or a migration is pending, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index, or, in a project without migrations, from the index in the emitted `contract.json`. This operation becomes the command above:
 
    ```json
    { "kind": "createIndex", "collection": "users", "keys": [{ "field": "email", "direction": 1 }], "unique": true, "name": "email_1" }
    ```
 
-   Take over every key and every other option of the operation too, such as `sparse`, `partialFilterExpression` or `collation`.
+   Take over every key and every other option of the operation too, such as `sparse`, `partialFilterExpression` or `collation`. If a migration that the database has finished has renamed the collection since, write its present name, here and in step 2. If the operation has `"valueFormat": "extendedJson"`, write `EJSON.deserialize(<filter>)` for its `partialFilterExpression`, in both steps, or a date in it stays an object.
 2. **For a unique index, look for repeated values,** in `mongosh`, with a line for each field of the index:
 
    ```js
