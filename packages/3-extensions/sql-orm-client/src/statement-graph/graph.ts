@@ -30,7 +30,7 @@ export interface Entry {
 /** The inputs of a write that is the only step. */
 export const nothingTaken: Slots = Object.freeze({});
 
-/** The first write of a graph, while nothing has asked for the states of its tables. */
+/** An insert or update that is the first step of a graph, while nothing has asked for the states of its tables. */
 interface LoneWrite {
   readonly id: NodeId;
   /** The tables it reads, whose states have the places before it. */
@@ -38,7 +38,7 @@ interface LoneWrite {
 }
 
 /**
- * The steps of a call and what each needs from the others. Each step that reads or writes a table is linked to a `State` of it, which keeps the steps in order. Most writes are a single statement, for which no order is needed, so the states of a graph's first write are made when something asks for them: another step, or a look at the whole graph. They get the places they would have had.
+ * The steps of a call and what each needs from the others. Each step that reads or writes a table is linked to a `State` of it, which keeps the steps in order. Most writes are a single statement, for which no order is needed, so the states of an insert or update that is a graph's first step are made when something asks for them: another step, or a look at the whole graph. They get the places they would have had.
  */
 export class Graph {
   readonly #contract: Contract<SqlStorage>;

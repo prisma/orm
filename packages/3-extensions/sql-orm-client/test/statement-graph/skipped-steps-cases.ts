@@ -75,6 +75,7 @@ interface Chain {
   upsert(input: Data): Promise<unknown>;
   deleteFirst(): Promise<unknown>;
   deleteAll(): PromiseLike<unknown>;
+  deleteAndCount(): Promise<number>;
 }
 
 interface Subject {
@@ -342,6 +343,7 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
   updateAndCount: (subject) => updatesOf(subject).map((data) => (c) => c.updateAndCount(data)),
   deleteFirst: () => [(c) => c.deleteFirst()],
   deleteAll: () => [(c) => c.deleteAll()],
+  deleteAndCount: () => [(c) => c.deleteAndCount()],
 };
 
 function updatesOf({ row, keys, field, nested }: Subject): readonly unknown[] {
@@ -486,6 +488,7 @@ export const stepsLeftOutBy: Record<string, readonly Step[]> = {
   updateAndCount: [],
   deleteFirst: ['lookupOfDelete'],
   deleteAll: ['lookupOfDelete'],
+  deleteAndCount: [],
 };
 
 /** Without `RETURNING`, those that return rows do so only for a table without a key, whose rows cannot be read back. */
