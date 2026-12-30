@@ -55,6 +55,8 @@ const drop = (name: string) =>
 const fail = (errno: number) => op('stop', `fail ${errno}`, { leaves: 'has never' });
 const duplicateRow = fail(1062);
 const missingColumn = fail(1072);
+/** Only checks, as `migration plan` writes for rows of a variant that it can't move. */
+const onlyChecks: Op = { ...op('checks', '', { needs: 'lacks never' }), execute: [] };
 const failedCheck = op('stop', 'make never', { needs: 'has never', leaves: 'has never' });
 
 interface Setup {
@@ -382,6 +384,36 @@ describe('the MySQL runner, stopped after an operation that the next run would r
     expect(steps).toHaveLength(1);
   });
 
+  it('says nothing of an operation that only checks, and still asks about an earlier stop', async () => {
+    const { why, steps } = await run({
+      migrations: [
+        ['one', onlyChecks, failedCheck],
+        ['two', make('b')],
+      ],
+    });
+    expect(why).not.toContain('repeats operation');
+    expect(steps?.[0]).toMatch(/^If db migrate of Prisma 8.0.1 ever stopped/);
+  });
+
+  it('asks to look at migration status first when it is not known whether the migration is recorded', async () => {
+    const { why, steps } = await run({
+      tables: ['a'],
+      migrations: [
+        ['one', drop('a'), make('a')],
+        ['two', make('b')],
+      ],
+      failOnce: (sql) => sql === 'COMMIT',
+    });
+    expect(why).toContain(
+      'Whether migration "one" is recorded is not known here; migration status shows it. Only if it is still pending: The next run repeats operation "drop.a"',
+    );
+    expect(steps).toEqual([
+      expect.stringMatching(
+        /^Look at migration status first, with the same --db and --config as this command\. If migration "one" is no longer pending, change nothing and run the command again\. Only if it is still pending: before you run/,
+      ),
+    ]);
+  });
+
   it('says nothing of a drop whose name stays free, nor of an operation whose check holds', async () => {
     const { why, steps } = await run({
       tables: ['a'],
@@ -513,6 +545,18 @@ describe('the MySQL runner, about to change a database without a signature', () 
     });
   });
 
+  it('has recorded nothing after an operation that only checks', async () => {
+    const { signature, ledger } = await run({
+      signedAt: null,
+      tables: ['a'],
+      migrations: [
+        ['one', make('a'), onlyChecks],
+        ['two', failedCheck],
+      ],
+    });
+    expect({ signature, ledger }).toEqual({ signature: null, ledger: [] });
+  });
+
   it('has recorded nothing while it only checks', async () => {
     expect(await statements('lacks b')).toEqual({
       signature: null,
@@ -526,6 +570,7 @@ describe('the MySQL runner, when a statement gets no answer from the server', ()
   it.each([
     ['a lost connection', new Error('socket closed'), false],
     ['an error number of the driver', Object.assign(new Error('closed'), { errno: 45009 }), false],
+    ['a reset connection', Object.assign(new Error('reset'), { errno: -104 }), false],
     ['an answer of the server', Object.assign(new Error('refused'), { errno: 1064 }), true],
   ])('says after %s whether the database is unchanged', async (_name, error, unchanged) => {
     const { databaseUnchanged } = await run({

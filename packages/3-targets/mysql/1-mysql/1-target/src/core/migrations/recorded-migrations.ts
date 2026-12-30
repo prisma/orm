@@ -118,6 +118,7 @@ function operationsNamed(operations: readonly Op[]): string {
 function repeatedOperations(
   { certain, unchecked, partlyRun }: RepeatedOperations,
   stopped: string,
+  mayBeRecorded: boolean,
 ): StopText | undefined {
   const all = [...certain, ...unchecked, ...(partlyRun === undefined ? [] : [partlyRun])];
   if (all.length === 0) return undefined;
@@ -136,11 +137,11 @@ function repeatedOperations(
   ];
   const named = `${operationsNamed(all)} ${of}`;
   return {
-    why: sentences.filter((sentence) => sentence !== undefined).join(' '),
+    why: `${mayBeRecorded ? 'Only if it is still pending: ' : ''}${sentences.filter((sentence) => sentence !== undefined).join(' ')}`,
     nextActions: [
       {
         kind: 'user-choice',
-        label: `Before you run the command again, look at what ${named} did, and change the database so that repeating it does no harm: for example, if a later operation renamed a table or a column to a name that is dropped, rename it back. If you can't tell what would be deleted or changed, don't run the command. Afterwards resolve the cause that the failure names, and run the command`,
+        label: `${mayBeRecorded ? `Look at migration status first, ${FLAGS}. If migration ${JSON.stringify(stopped)} is no longer pending, change nothing and run the command again. Only if it is still pending: before` : 'Before'} you run the command again, look at what ${named} did, and change the database so that repeating it does no harm: for example, if a later operation renamed a table or a column to a name that is dropped, rename it back. If you can't tell what would be deleted or changed, don't run the command. Afterwards resolve the cause that the failure names, and run the command`,
       },
     ],
   };
@@ -242,7 +243,11 @@ export function stopText(
   }
   const schemaDiffers = code === 'MIGRATION.PRECHECK_FAILED' || progress.schemaNotAsExpected;
   const earlier = schemaDiffers ? earlierStop(progress, space, stopped, policies) : undefined;
-  const repeated = repeatedOperations(repeats, stopped);
+  const repeated = repeatedOperations(
+    repeats,
+    stopped,
+    progress.committing.some((migration) => migration === progress.current),
+  );
   const offeredSign = code === 'MIGRATION.PRECHECK_FAILED' && progress.startedAt === null;
   const nextActions =
     repeated?.nextActions ??

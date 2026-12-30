@@ -463,7 +463,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         }
         const execution = await this.#runSteps(run, operation);
         if (!execution.ok) return stop(execution);
-        executedCount += 1;
+        if (operation.execute.length > 0) executedCount += 1;
         progress.finished = [...progress.finished, operation];
         if (runPostchecks) {
           const postcheck = await this.#runChecks(driver, operation, 'postcheck');
@@ -730,7 +730,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
-  /** What of the stopped migration the next run would run again, for the user to look at. An operation that only adds and has a check is left out: repeated, it loses nothing. */
+  /** What of the stopped migration the next run would run again, for the user to look at. Left out are operations without statements, which only check, and those that only add and have a check, which lose nothing when repeated. */
   async #repeatedOperations(
     driver: Driver,
     { finished, partlyRun }: Readonly<SpaceProgress>,
@@ -738,7 +738,8 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const certain: Op[] = [];
     const unchecked: Op[] = [];
     for (const operation of finished) {
-      const { operationClass, postcheck } = operation;
+      const { operationClass, execute, postcheck } = operation;
+      if (execute.length === 0) continue;
       if (postcheck.length === 0) {
         certain.push(operation);
       } else if (operationClass === 'destructive' || operationClass === 'data') {
