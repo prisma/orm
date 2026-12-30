@@ -2715,7 +2715,7 @@ The `why` names the operation and the check. When the check states the object it
 
 #### A MongoDB index to create exists under another name
 
-MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. After `db init`, which gives only its general advice, go by [the part on `db init`](#a-mongodb-index-stops-db-init) below. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
+MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. `db init` and `db update` usually see such an index when they plan, so this stop comes mostly from `db migrate`. For `db init`, go by [the part on `db init`](#a-mongodb-index-stops-db-init) below. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
 
 **If the `why` says that the `createIndex` call has the wrong name,** the contract already names the index `posts_author`, so keep the index. If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, give the call that name in its `migration.ts`. If the `why` names a later `dropIndex` call that would drop the index, remove that call. Run each file you changed with `node`, and run the command again. If a database has applied the migration, leave its files as they are, and [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied). An extension's migration can't be changed in your project: ask its author for a new version.
 
@@ -2741,7 +2741,7 @@ MongoDB fills in the collation fields that an index leaves out, and the check be
 
 #### A MongoDB index stops db init
 
-When what the database has conflicts with the contract, `db init` expects the contract to change, so don't drop the index. Change the contract source to describe the index that the database has, run `contract emit`, and run `db init` again.
+Usually `db init` meets such an index when it plans, and stops with `MIGRATION.PLANNING_FAILED` and `widening operation disallowed: Drop index …`. It then advises `db update`, which drops the index and creates the one in the contract. If the index was created after the plan, `db init` stops with this code instead. To keep the index, change the contract source to describe the index that the database has, run `contract emit`, and run `db init` again.
 
 - **The index exists under another name.** Give the index in the contract the name the summary names, such as `map: "posts_author"` in a Prisma schema or `name: "posts_author"` in TypeScript. If the contract already has an index of that name on the collection, look at what that one is. If it is the same index, remove the one the operation creates. If it is a different one, give that one another name first.
 - **The index has a collation that may be another one.** To keep the database's index as the only one, give the index in the contract its name and the collation field that the `why` says it has, such as `strength: 2`. To have both, write the field in the collation of the new index with the value you mean, such as `strength: 3`.
