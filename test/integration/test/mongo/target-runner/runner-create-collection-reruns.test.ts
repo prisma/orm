@@ -125,7 +125,7 @@ describe('a migration that creates a collection, run again', {
       code: 'MIGRATION.CONCURRENT_CHANGE',
       message:
         'Operation collection.members.create stopped: members already exists in the database',
-      why: 'This command planned to create collection members, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
+      why: 'This command planned to create collection members, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now; operations that already ran are skipped. The failed apply changed nothing.',
     });
   });
 });

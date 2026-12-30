@@ -134,13 +134,21 @@ describe('dbInitPlanningFailedError', () => {
     });
   });
 
-  it('keeps the planning failure as it is when no conflict is with the database', () => {
+  it("gives a conflict's own advice as the only step when none is with the database", () => {
     const error = dbInitPlanningFailedError([reservedName], context(true));
 
-    expect({ code: error.code, why: error.why, fix: error.fix }).toEqual({
+    expect({
+      code: error.code,
+      why: error.why,
+      fix: error.fix,
+      nextActions: error.nextActions,
+      meta: error.meta,
+    }).toEqual({
       code: 'MIGRATION.PLANNING_FAILED',
       why: reservedName.summary,
       fix: reservedName.why,
+      nextActions: [{ kind: 'user-choice', label: reservedName.why }],
+      meta: { conflicts: [reservedName] },
     });
   });
 

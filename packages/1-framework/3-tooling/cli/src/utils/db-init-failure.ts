@@ -141,21 +141,22 @@ export function dbInitPlanningFailedError(
       isDatabaseConflict(conflict) ? withDbInitWhy(conflict) : conflict,
     ),
   });
-  if (!conflicts.some(isDatabaseConflict)) {
-    return planningFailed;
-  }
   const ownAdvice = conflicts
     .filter((conflict) => !isDatabaseConflict(conflict))
-    .flatMap(({ why }) => (why === undefined ? [] : [why]))
-    .join('\n');
-  const advice = matchDatabaseAdvice(
-    '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
-    context,
-  );
+    .flatMap(({ why }) => (why === undefined ? [] : [why]));
+  const matchDatabase = conflicts.some(isDatabaseConflict)
+    ? matchDatabaseAdvice(
+        '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
+        context,
+      )
+    : [];
+  if (ownAdvice.length === 0 && matchDatabase.length === 0) return planningFailed;
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
     why: planningFailed.why,
-    fix: ownAdvice === '' ? stepsText(advice) : `${ownAdvice}\n${stepsText(advice)}`,
-    nextActions: ownAdvice === '' ? advice : [chooseAction(ownAdvice), ...advice],
+    fix: [...ownAdvice, ...(matchDatabase.length === 0 ? [] : [stepsText(matchDatabase)])].join(
+      '\n',
+    ),
+    nextActions: [...ownAdvice.map(chooseAction), ...matchDatabase],
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
   });

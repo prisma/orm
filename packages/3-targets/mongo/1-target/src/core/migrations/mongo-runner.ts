@@ -735,7 +735,7 @@ function plannedCreateRefusal(
     });
   }
   return runnerFailure('MIGRATION.CONCURRENT_CHANGE', summary, {
-    why: `This command planned to create collection ${name}, because the database had none when it was read. Another program has created it since. ${rerunText('Run the command again, which plans from what the database has now', before)} If it stops here again, map the model to another collection name in the contract source, and run contract emit first.`,
+    why: `This command planned to create collection ${name}, because the database had none when it was read. Another program has created it since. ${rerunText('Run the command again, which plans from what the database has now', before)}`,
     meta: { reason: 'collectionExists', operationId: op.id },
     ...adviceOfSteps([
       choice(
