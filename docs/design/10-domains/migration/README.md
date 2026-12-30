@@ -1,7 +1,7 @@
 ---
 type: Design Doc
 title: "Migration domain"
-description: "The terms of the migration system one by one, what each command does, which questions the commands answer, and why each word was chosen, such as `set` for a ref. How a database is initialized or signed. For example: \"schema\" always means the live database. `migrate` is now `db migrate`, and `ref` is `migration ref`. `migration compile`, `contract show` and `contract diff` don't exist."
+description: "The terms of the migration system one by one, what each command does, which questions the commands answer, and why each word was chosen, such as `set` for a ref. How a database is initialized or signed. For example: \"schema\" always means the live database. `migrate` is now `db migrate`, and `ref` is `migration ref`. `contract show` and `contract diff` don't exist."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
@@ -128,7 +128,7 @@ Grouped by intent.
 - **`contract emit`** — produce `contract.json` + `contract.d.ts` from contract source.
 - **`migration plan`** — diff `<ref>` ref's contract → current contract; scaffold a migration package with ops auto-filled; with `--advance <ref>`, advance the ref of an environment to the new contract's hash. *The "freeze + promise" verb.*
 - **`migration new`** — scaffold a migration package with `from`/`to` storage hashes but **no ops**. For hand-authored migrations. *Sibling of `plan` — same artifact shape, different ops source.*
-- **`migration compile`** — execute `migration.ts`, (re)write `ops.json` + `migration.json`. The TS → JSON build step; consumers run this after editing `migration.ts` by hand.
+- **`node migrations/app/<dir>/migration.ts`** — execute `migration.ts`, (re)write `ops.json` + `migration.json`. The TS → JSON build step; consumers run this after editing `migration.ts` by hand. There is no Prisma command for it ([ADR 196](../../../architecture%20docs/adrs/ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)).
 - **`ref set <name> <contract>`** — directly set a ref's target contract. Rarely used by hand; the normal path is `migration plan --advance <ref>` advancing a ref atomically. Verb is `set` (not `move`) because refs are stored values being written, not entities traversing the graph — the spatial-movement vocabulary is reserved for `migrate`. No default contract: writing a production-class ref accidentally is too dangerous. Given another ref as `<contract>`, it promotes: the ref takes that ref's contract and the invariants of both refs, so a promotion never drops a data change either requires.
 - **`ref invariant add <ref> <id>...` / `ref invariant delete <ref> <id>...`** — record, or stop requiring, the data changes a ref requires. `add` refuses an id no migration provides. A refused deploy is not a reason to delete an id; only a misspelt one is ever deleted on advice ([Refs](../../subjects/migrations/refs.md#invariants)).
 
@@ -231,7 +231,7 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
 - **`migration` (noun) vs `migrate` (verb).** Noun = on-disk artifact; verb = the live act of walking the graph. The mutating/read-only and live/offline axes are load-bearing across the CLI.
 - **One verb for migrating.** `migrate --to <ref>`, same in dev/staging/prod. No `migrate dev`, no `migrate deploy`.
 - **`migration plan` vs `migration new`.** Two distinct authoring entry points: `plan` derives ops from a contract diff; `new` scaffolds an empty package for hand-authored ops. Kept separate.
-- **`migration compile`** for `migration.ts` → `ops.json`. The TS → JSON build step.
+- **Running `migration.ts` with Node** for `migration.ts` → `ops.json`. The TS → JSON build step needs no command of its own, because the file writes its own `ops.json` ([ADR 196](../../../architecture%20docs/adrs/ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)).
 - **No `db reset`.** Dev iteration uses `db update --to <hash>`. Off-graph reconciliation parameterized by target.
 - **No "baseline" noun.** A `∅ → H` migration is just a regular migration.
 - **`db init` vs `db sign`.** Distinct: init lays down structure (live, mutates); sign verifies + writes contract signature (no structural mutation, refuses if DB doesn't already satisfy the contract).
@@ -247,7 +247,7 @@ The choices below are the load-bearing ones — the ones that, if reversed, woul
   - **`migration check [<m>]`** — artifact / graph integrity. With `<m>`: that migration's hashes recompute and its on-disk artifacts are complete. Without: graph-wide consistency (every migration self-consistent; every edge's `from` and `to` line up with neighbouring contracts; no orphan nodes; no dangling refs). Offline, read-only. Verb borrowed from `cargo check` and Atlas's "pre-migration checks" — naturally scopes from a single artifact to a holistic sweep.
 - **A `migration preflight` built into the CLI is rejected.** An earlier draft included a third verification verb: sandbox execution of a migration against a shadow database. Rejected — diffing is fully offline against on-disk contract snapshots, and Prisma ORM does not use a shadow database. Core behavioural enforcement happens during the real apply (pre/post invariants, destination-hash check).
 - **`db init` and `prisma orm init` both kept.** The namespace disambiguates: `prisma orm init` is project scaffolding; `prisma db init` lays down DB structure. No rename needed.
-- **`contract emit` and `migration plan + compile` are asymmetric on purpose — the asymmetry is structural, not stylistic.** The two operations have fundamentally different shapes:
+- **`contract emit` and `migration plan` + compile are asymmetric on purpose — the asymmetry is structural, not stylistic.** The two operations have fundamentally different shapes:
 
   Contract authoring is **one-step**:
 

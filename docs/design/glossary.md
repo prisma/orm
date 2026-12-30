@@ -455,7 +455,7 @@ A read-only filesystem operation that verifies on-disk migration packages are in
 | `MIGRATION.CHECK_SPACE_DISJOINTNESS_VIOLATION` | A storage element is claimed by more than one contract space |
 | `MIGRATION.CHECK_CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
 
-Codes `001`/`002` are reported per package across every contract space (the app space plus extensions); `007`–`015` are aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run in the graph-wide form. Does not consult the database.
+`CHECK_UNREACHABLE_MIGRATION`, `CHECK_DANGLING_REF`, `CHECK_SNAPSHOT_HASH_MISMATCH` and `CHECK_SNAPSHOT_UNPARSEABLE` are app-space on-disk graph and snapshot checks. `CHECK_HASH_MISMATCH` and `CHECK_FILE_MISSING` are reported per package across every contract space (the app space plus extensions). The others are the aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run only in the graph-wide form. Does not consult the database.
 
 ---
 

@@ -70,7 +70,7 @@ migration plan --advance <ref>  # diff the ref's contract against current,
                                 # scaffold the migration package,
                                 # advance the ref in one act
 # review the generated migration.ts, edit ops if needed
-migration compile               # lower migration.ts -> ops.json (if you edited)
+node migrations/app/<dir>/migration.ts  # write ops.json again (if you edited)
 ```
 
 This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance <ref>`.
