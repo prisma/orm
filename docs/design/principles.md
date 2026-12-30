@@ -83,7 +83,7 @@ A fault should be found at the earliest step that can detect it. Fast, targeted 
 
 Prisma ORM shows what it will do before it does it, checks its own work afterwards, and asks before it destroys anything. This is what lets people and agents hand work to it.
 
-The answer can be given beforehand. A migration carries the consent that was given when it was planned, and somebody can record in a database that losses are permitted there. Then no command asks a second time ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). What is ruled out is a loss to which nobody has agreed.
+The answer can be given beforehand. A migration carries the consent that was given when it was planned, and somebody can record in a database that losses are permitted there. Then no command asks a second time ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). Prisma never plans a loss to which nobody has agreed. One that somebody writes into a migration by hand runs, unless the database forbids losses.
 
 ### Advice the user can follow
 

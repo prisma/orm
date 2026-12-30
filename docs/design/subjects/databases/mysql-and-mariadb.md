@@ -14,7 +14,7 @@ MySQL and MariaDB are targets of the SQL family. What applies to every target is
 
 - **MariaDB extends MySQL and replaces only what differs,** one value or one method at a time. This is how any target can be built on another: it carries the other's implementation until it needs to diverge.
 - **MariaDB is a target, and not a mode of MySQL,** because the target is recorded in `contract.json` and in every migration. So Prisma can refuse a contract or a migration that was made for the other database ([ADR 325](../../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
-- **Neither can run changes of the schema in a transaction.** So a migration that fails leaves the operations that ran before, and each contract space is applied by itself ([Migrations](../migrations.md)).
+- **Neither can run changes of the schema in a transaction.** So a migration that fails leaves the operations that ran before, and each contract space is applied by itself ([Migration System](../../../architecture%20docs/subsystems/7.%20Migration%20System.md#per-space-planner--runner--verifier)).
 
 [How MySQL and MariaDB store, report and compare scalar columns](../../../reference/mysql-mariadb-scalar-column-behaviour.md) has what we measured on both.
 
