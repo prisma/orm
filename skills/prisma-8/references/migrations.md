@@ -871,7 +871,7 @@ In a terminal the command asks each question in turn; type `delete`, `allow`, or
 After planning or applying, you can inspect the migration graph offline:
 
 - `pnpm prisma migration list` — enumerate all on-disk migrations, rendered as a graph tree. Supports `--legend` (print the glyph key), `--ascii` (pipe-safe glyphs), and `--json`.
-- `pnpm prisma migration log --db $DATABASE_URL` — flat chronological table of applied migrations, read from the live DB. Supports `--ascii` and `--json`.
+- `pnpm prisma migration log --db $DATABASE_URL` — flat chronological table of applied migrations, read from the live DB. The times are local unless you give `--utc`. Supports `--ascii` and `--json`.
 
 For the full graph topology: `pnpm prisma migration graph` (also supports `--legend`, `--ascii`, `--dot`, `--json`).
 
