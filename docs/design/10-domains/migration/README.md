@@ -161,7 +161,7 @@ Consequences:
 
 Two distinct entry points for bringing a database under contract control:
 
-- **`db init`** — create what the contract declares and the database lacks, then write the [contract signature](../../../glossary.md#contract-signature). It serves a new, empty database (greenfield) and an existing one that is brought under Prisma. Your own contract's part is planned from the difference between the contract and the database, not from the migration graph. An extension's [contract space](#contract-spaces) runs the extension's own migrations, and an apply refuses one that does more than add. It advances the `db` ref by the [same rule as `db update`](../../../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md).
+- **`db init`** — create what the contract declares and the database lacks, then write the [contract signature](../../glossary.md#contract-signature). It serves a new, empty database (greenfield) and an existing one that is brought under Prisma. Your own contract's part is planned from the difference between the contract and the database, not from the migration graph. An extension's [contract space](#contract-spaces) runs the extension's own migrations, and an apply refuses one that does more than add. It advances the `db` ref by the [same rule as `db update`](../../../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md).
 - **`db sign`** — declare that an existing live database satisfies a contract. Verifies live schema satisfies the contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural changes. The adoption path when the DB already happens to match.
 
 `db sign` is a sibling of `db verify` (both verify the live DB against a contract), not a sibling of `migrate` (no structural mutation).
@@ -191,7 +191,7 @@ The wrong advice would be to run `db update`, which would convert the column. Ad
 
 The advice never points to a command that would change or delete what is there. Somebody can still want the database to change, and [other commands](#mutating-a-live-database) do that, but it is a decision of its own, and `db init` doesn't suggest it.
 
-Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
+Judge every change to what `db init` does, or to what it says when it stops on a conflict, by these four points. When it stops for another reason, the error says itself what to do. Examples are a [change policy](../../glossary.md#change-policy) that permits only migrations, a server that lacks something the contract requires, and a conflict with an extension's contract, which the user can't change.
 
 ##### Where `db init` doesn't keep the rule today
 
