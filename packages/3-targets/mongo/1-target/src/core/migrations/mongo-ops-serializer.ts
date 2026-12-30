@@ -1000,7 +1000,7 @@ function adviceOnRefusal(ofExtension: boolean): Advice {
       nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
     };
   }
-  const correct = correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', CHANGE_OPERATION);
+  const correct = correctOrGoAround(CHANGE_OPERATION);
   return {
     fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${correct.fix} If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: please report it with the operation.`,
     nextActions: [

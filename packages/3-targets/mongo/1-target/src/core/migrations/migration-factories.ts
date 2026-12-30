@@ -921,7 +921,7 @@ function storedValuePlace(
       'MIGRATION.INVALID_OPERATION_ENTRY',
       `${factory} cannot match value ${mongoshText(value)} in field ${field} of collection ${collectionName}: it compares only strings, booleans, and numbers other than NaN, the infinities and -0.`,
       {
-        ...correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', SEARCH_WITH_RAW_UPDATE),
+        ...correctOrGoAround(SEARCH_WITH_RAW_UPDATE),
         meta: {
           context: factory,
           collection: collectionName,

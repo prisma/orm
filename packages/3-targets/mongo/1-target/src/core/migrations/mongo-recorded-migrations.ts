@@ -19,7 +19,9 @@ import {
   choice,
   FLAGS,
   goAroundSteps,
+  IF_UNCHECKED_MAY_REPEAT,
   SIGN_FLAGS,
+  under,
 } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
@@ -66,18 +68,6 @@ function migrationsText(names: readonly string[]): string {
 }
 
 const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
-
-/** The words of a step after a condition. */
-function continued(label: string): string {
-  return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)
-    ? `${label.charAt(0).toLowerCase()}${label.slice(1)}`
-    : label;
-}
-
-/** `steps`, each beginning with `condition`: somebody may read only one of them. */
-function under(condition: string, steps: readonly NextAction[]): readonly NextAction[] {
-  return steps.map((step) => ({ ...step, label: `${condition}: ${continued(step.label)}` }));
-}
 
 /** `first`, the step about an earlier stop, and then `steps` under `condition`, that there was no such stop. */
 function adviceAfter(first: NextAction, condition: string, steps: readonly NextAction[]): Advice {
@@ -138,6 +128,8 @@ export function givesOwnSteps(progress: Readonly<ApplyProgress>, space: string):
  *
  * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
+ * The refusal of an index that is not finished, or that the user may not create, has another code and is included. A lost connection is not, nor a signature that another command moved.
+ *
  * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None holds a `prisma` command to copy: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database or another project. So a step names such a command in words, and says that it takes the same flags.
  */
 export function unrecordedStop(
@@ -146,8 +138,9 @@ export function unrecordedStop(
   space: string,
   policies: DatabasePolicies | undefined,
 ): { readonly why: string; readonly advice: Advice } | undefined {
+  const complete = progress.refusalBringsEveryStep;
   if (
-    failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
+    (failure.code !== 'MIGRATION.PRECHECK_FAILED' && !complete) ||
     progress.operationsChangedDatabase ||
     !givesOwnSteps(progress, space)
   ) {
@@ -167,11 +160,14 @@ export function unrecordedStop(
         'If db migrate of Prisma 8.0.1 never stopped on this database',
         [
           ...remedy,
-          {
-            kind: 'user-choice',
-            label: `To see how the database differs from the contract, run db verify, ${FLAGS}`,
-          },
-          ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
+          ...(complete
+            ? []
+            : [
+                choice(
+                  `To see how the database differs from the contract, run db verify, ${FLAGS}`,
+                ),
+                ...(space === APP_SPACE_ID ? goAroundSteps() : []),
+              ]),
         ],
       ),
     };
@@ -199,7 +195,7 @@ export function unrecordedStop(
             : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
         ...remedy,
-        ...(ofApplication ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
+        ...(ofApplication && !complete ? goAroundSteps() : []),
       ],
     ),
   };
@@ -233,15 +229,14 @@ export function stopAfterUnsignedStart(
       recorded.length > 0
         ? undefined
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
-    advice: adviceOfSteps([
-      ...(runsAgain
-        ? under(
-            'Only if the ops without a check that this migration has already run, such as a dropCollection, can run again without harm',
-            remedy,
-          )
-        : remedy),
-      ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
-    ]),
+    advice: adviceOfSteps(
+      progress.refusalBringsEveryStep
+        ? remedy
+        : [
+            ...under(runsAgain ? IF_UNCHECKED_MAY_REPEAT : undefined, remedy),
+            ...(space === APP_SPACE_ID ? goAroundSteps() : []),
+          ],
+    ),
   };
 }
 

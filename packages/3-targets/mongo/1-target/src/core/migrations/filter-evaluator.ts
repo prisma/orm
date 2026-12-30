@@ -15,7 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { type Advice, correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
+import { correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,15 +106,12 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
-const changeCheck = (change: string): Advice =>
-  correctOrGoAround('MIGRATION.OPERATION_UNSUPPORTED', change);
-
-const LET_MONGODB_COMPARE = changeCheck(
+const LET_MONGODB_COMPARE = correctOrGoAround(
   "put the condition in the $match of the check's query, where MongoDB evaluates it",
 );
 
 /** For a check on the list of indexes or collections, which has no query to put a condition in. */
-export const COMPARE_LISTED = changeCheck(
+export const COMPARE_LISTED = correctOrGoAround(
   'write the condition with $exists, $eq, $ne or $in, or with $gt, $gte, $lt or $lte and a number, a string, a boolean, a date, an ObjectId, a timestamp or binary data, which a check on a list of indexes or collections can compare',
 );
 

@@ -94,4 +94,26 @@ describe('mongoSchemaToView indexes', () => {
       ['index-users-User_email_idx', 'User_email_idx'],
     ]);
   });
+
+  it.each([
+    { state: { building: true }, label: 'index (email) (still being built)' },
+    { state: { missingOnShards: ['s2'] }, label: 'index (email) (missing on shard s2)' },
+  ])('says what the database reports of an index: $label', ({ state, label }) => {
+    const email = new MongoSchemaIndex({
+      name: 'email_1',
+      keys: [{ field: 'email', direction: 1 }],
+      ...state,
+    });
+    const view = mongoSchemaToView(
+      new MongoSchemaIR([new MongoSchemaCollection({ name: 'users', indexes: [email] })], {
+        fromDatabase: true,
+      }),
+    );
+
+    const index = view.root.children?.[0]?.children?.[0];
+    expect({
+      label: index?.labelParts.map(({ text }) => text).join(''),
+      meta: index?.meta,
+    }).toMatchObject({ label, meta: state });
+  });
 });

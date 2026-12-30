@@ -27,7 +27,7 @@ const destination = new MongoSchemaIndex({
 // The contract calls this "idx_users_email"
 ```
 
-Are these the same index? If yes, the planner emits no operations — the database already has what's needed. If no, the planner drops one and creates the other, which on a large collection can take minutes and block writes during foreground index builds.
+Are these the same index? The planner pairs them, because only the name differs. When this ADR was written, it then emitted no operations. Since [ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md), it drops the index and creates it under the new name, because MongoDB cannot rename one. On two unrelated indexes it does the same, which on a large collection can take minutes and block writes during foreground index builds.
 
 Getting this wrong in either direction is costly: unnecessary rebuilds waste time and risk downtime; missing a real structural change leaves the database out of sync with the contract.
 
@@ -57,7 +57,7 @@ function buildIndexLookupKey(index: MongoSchemaIndex): string {
 }
 ```
 
-Object-valued options (`partialFilterExpression`, `wildcardProjection`, `collation`, `weights`) use `canonicalize()` — a key-order-independent serialization — so that `{ locale: 'en', strength: 2 }` and `{ strength: 2, locale: 'en' }` produce the same lookup key.
+Object-valued options (`partialFilterExpression`, `wildcardProjection`, `collation`, `weights`) use `canonicalize()` — a key-order-independent serialization — so that `{ locale: 'en', strength: 2 }` and `{ strength: 2, locale: 'en' }` produce the same lookup key. This also holds inside a document that a filter compares with, although MongoDB tells two such filters apart: the contract is written with its keys sorted, so it can't hold that order ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#checks)).
 
 Two indexes that produce the same lookup key are the same index. For example:
 
@@ -74,7 +74,8 @@ The planner builds a `Map<string, MongoSchemaIndex>` for both origin and destina
 
 - Key in destination but not in origin → `createIndex`
 - Key in origin but not in destination → `dropIndex`
-- Key in both → no-op
+- Key in both, under different names → `dropIndex` and `createIndex`
+- Key in both, under the same name → no-op, unless the database has [not finished the index](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built); then → `createIndex`
 
 This gives O(1) per-index comparison and deterministic results.
 
@@ -98,7 +99,7 @@ Each component is included because it changes the index's behavior at the databa
 
 **Name.** Index names are metadata, not behavior. An index named `email_1` and an index named `idx_users_email` with identical keys and options serve the same purpose — keeping both would be redundant. This follows [ADR 009 (Deterministic Naming Scheme)](ADR%20009%20-%20Deterministic%20Naming%20Scheme.md), which establishes that names are derived metadata, not identity.
 
-One consequence: intentional name-only renames cannot be expressed through the planner. If a team wants to rename `email_1` to `idx_users_email` without changing structure, the planner sees a no-op. This requires a hand-authored migration. In practice this is rare — index names are almost never meaningful to application code — and the cost of getting structural matching wrong (unnecessary rebuilds on large collections) is far higher.
+The name still has an effect once two indexes are paired: if a team renames `email_1` to `idx_users_email` without changing structure, the planner drops the index and creates it under the new name ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md)). When this ADR was written, that was a no-op.
 
 ## Alternatives considered
 
@@ -106,10 +107,10 @@ One consequence: intentional name-only renames cannot be expressed through the p
 
 Match indexes by name: same name = same index, different name = different index. This is simpler to implement but produces worse behavior:
 
-- **Renames cause rebuilds.** Changing an index name would appear as a drop + create, potentially rebuilding a large index and blocking writes. Structural matching correctly treats this as a no-op.
+- **Renames cause rebuilds.** Changing an index name would appear as a drop + create, potentially rebuilding a large index and blocking writes. Structural matching treated this as a no-op, until [ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md) decided for the rebuild, so that the database has the names of the contract.
 - **Auto-generated names are fragile.** MongoDB's default naming convention (`field_direction`) can differ between driver versions or manual creation. Two identical indexes created in different ways could have different names, causing the planner to emit redundant operations.
 - **Names aren't semantically meaningful.** Unlike table or column names in SQL, index names are rarely referenced in application code. They're an implementation detail of the database, not part of the application's contract with the data layer.
 
 ### Hybrid matching (name as tiebreaker)
 
-Match by structure first, use name as a tiebreaker when structure is identical. This adds complexity without benefit — if two indexes have identical structure, they're functionally identical regardless of name. There's nothing to "break."
+Match by structure first, use name as a tiebreaker when structure is identical. This adds complexity without benefit — if two indexes have identical structure, they're functionally identical regardless of name. There's nothing to "break." [ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md) has since given the name a part: a pair whose names differ is dropped and created again.

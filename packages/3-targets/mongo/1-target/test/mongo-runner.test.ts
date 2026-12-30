@@ -860,10 +860,12 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['user-choice', expect.stringContaining('drop occasions only if it holds no documents')],
       [
         'edit-file',
-        expect.stringMatching(/no database has finished this migration, .*delete the migration/),
+        expect.stringMatching(
+          /the contract source still has it, and no database has finished this migration or a later one, you can instead give the model/,
+        ),
       ],
       ['user-choice', expect.stringContaining('run contract emit, with the --config')],
-      ['user-choice', expect.stringContaining('plan the migration again')],
+      ['open-url', expect.stringContaining('plan a new migration in its place')],
       ['user-choice', expect.stringContaining('a database has finished the migration')],
       ['open-url', expect.stringContaining('follow the steps for going around it')],
     ]);
@@ -1134,26 +1136,7 @@ describe('MongoMigrationRunner, a failure after an earlier space changed the dat
   });
 });
 
-describe('MongoMigrationRunner, an index check that finds an index of the same keys', () => {
-  it('names the keys it matched when another index holds the same keys and options', async () => {
-    const harness = makeHarness();
-    harness.inspectionExecutor.indexes = [{ name: 'by_email', key: { email: 1 } }];
-
-    const result = await execute(
-      harness,
-      [createIndex('users', [{ field: 'email', direction: 1 }])],
-      {
-        prechecks: true,
-        postchecks: false,
-        idempotencyChecks: false,
-      },
-    );
-
-    expect(result.assertNotOk().why).toBe(
-      'Before operation index.users.create(email_1) runs, it checks: no index with the same keys and options exists on users. That check failed: the database already has an index on { email: 1 } in "users". The failed apply changed nothing.',
-    );
-  });
-
+describe('MongoMigrationRunner, an index check that finds an index of the same name', () => {
   it('names the index name it matched when another index holds the name', async () => {
     const harness = makeHarness();
     harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { name: 1 } }];

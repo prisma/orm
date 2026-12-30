@@ -8,6 +8,7 @@ import {
 } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
 import {
+  docsUrlFor,
   type NextAction,
   type StructuredError,
   structuredError,
@@ -228,7 +229,7 @@ const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'open-url',
     label: 'If a database has finished the migration, follow the steps for going around it',
-    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+    url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
   },
 ];
 
@@ -315,8 +316,8 @@ const RENAME_FIELD: Advice = {
   nextActions: [
     {
       kind: 'edit-file',
-      label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
-      reason: 'Prisma does not move the values stored under the old name.',
+      label:
+        'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
     },
     ...emitContract('After you gave the field another stored name in the contract'),
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },

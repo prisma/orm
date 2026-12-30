@@ -3,6 +3,7 @@ import { SchemaTreeNode } from '@internal/framework-components/control';
 import { validatorRootShapesOf } from '@internal/mongo-contract';
 import type { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
+import { shardsText } from './shards-text';
 
 export function mongoSchemaToView(schema: MongoSchemaIR): CoreSchemaView {
   const collectionNodes = schema.collections.map((collection) =>
@@ -35,6 +36,8 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
     if (index.sparse) options.push('sparse');
     if (index.expireAfterSeconds != null) options.push(`ttl: ${index.expireAfterSeconds}s`);
     if (index.partialFilterExpression) options.push('partial');
+    if (index.building) options.push('still being built');
+    if (index.missingOnShards) options.push(`missing on ${shardsText(index.missingOnShards)}`);
 
     children.push(
       new SchemaTreeNode({
@@ -53,6 +56,8 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
           name: index.name,
           keys: index.keys,
           unique: index.unique,
+          ...ifDefined('building', index.building || undefined),
+          ...ifDefined('missingOnShards', index.missingOnShards),
           ...ifDefined('sparse', index.sparse || undefined),
           ...ifDefined('expireAfterSeconds', index.expireAfterSeconds ?? undefined),
           ...ifDefined('partialFilterExpression', index.partialFilterExpression ?? undefined),

@@ -201,12 +201,6 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       says: 'Change or remove the documents that would collide, then run the command again.',
     },
     {
-      stop: 'a unique index that cannot be built',
-      harness: { ddlError: mongoError(11000, 'DuplicateKey', { keyValue: { email: 'a' } }) },
-      operation: createIndex('orders', [{ field: 'email', direction: 1 }], { name: 'email_1' }),
-      says: 'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again.',
-    },
-    {
       stop: 'a removed value that documents still hold',
       responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
       operation: removeStoredValue({
@@ -578,14 +572,20 @@ describe('a check that compares in a way the evaluator does not support', () => 
       message: expect.stringContaining('data_transform.fill at'),
       fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
       nextActions: [
-        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
-        { label: 'Install the release that goes around this migration' },
         {
           label: expect.stringMatching(
-            /^After you installed that release, run contract emit, with the --config of this command if it had one, which/,
+            /^This migration belongs to an extension, so leave its files as they are, and ask the author/,
           ),
         },
-        { label: expect.stringMatching(/run the command again$/) },
+        {
+          label:
+            'Once the extension has a release that goes around this migration, install that release',
+        },
+        {
+          label:
+            'Once a release that goes around this migration is installed, run contract emit, with the --config of this command if it had one, which writes its new migration into your project',
+        },
+        { label: expect.stringMatching(/^Once the new migration .* run the command again/) },
       ],
     });
   });

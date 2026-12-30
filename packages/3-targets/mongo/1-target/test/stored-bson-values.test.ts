@@ -23,6 +23,7 @@ import {
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
+import { isStructuredError } from '@internal/utils/structured-error';
 import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
@@ -51,8 +52,19 @@ import {
   deserializeMongoOps,
   serializeMongoOps,
 } from '../src/core/migrations/mongo-ops-serializer';
-import { callInSentence, RemoveStoredValueCall } from '../src/core/migrations/op-factory-call';
+import {
+  CreateCollectionCall,
+  CreateIndexCall,
+  callInSentence,
+  DropIndexCall,
+  RemoveStoredValueCall,
+} from '../src/core/migrations/op-factory-call';
 import { renderOps } from '../src/core/migrations/render-ops';
+import {
+  ASK_EXTENSION_AUTHOR,
+  emitContract,
+  isEmitContractStep,
+} from '../src/core/mongo-target-errors';
 
 const at = new Date('2020-01-01T00:00:00Z');
 const ref = new ObjectId('64b000000000000000000001');
@@ -195,7 +207,7 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'open-url',
             label: 'If a database has finished the migration, follow the steps for going around it',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],
       }),
@@ -292,6 +304,85 @@ describe('the documents an operation factory is given', () => {
     }
   });
 
+  it.each([
+    {
+      of: 'a field name of the contract',
+      call: new CreateCollectionCall('events', {
+        validator: { $jsonSchema: { properties: { $date: {} } } },
+      }),
+      change:
+        'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
+      after: 'After you gave the field another stored name in the contract',
+    },
+    {
+      of: 'the filter of an index in the contract',
+      call: new CreateIndexCall('events', [{ field: 'a', direction: 1 }], {
+        name: 'a_1',
+        partialFilterExpression: { a: { $oid: '64b000000000000000000001' } },
+      }),
+      change: expect.stringMatching(/^If this is the filter of an index in your contract/),
+      after: 'After you changed the filter in the contract',
+    },
+  ])(
+    'names only the steps for the contract when the planner builds the operation: $of',
+    ({ call, change, after }) => {
+      const steps = [
+        change,
+        `${after}, run contract emit, with the --config of this command if it had one`,
+        'Once the contract is emitted, run the command again',
+      ];
+
+      expect(() => renderOps([call])).toThrow(
+        expect.objectContaining({
+          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+          fix: expect.not.stringContaining('migration.ts'),
+          nextActions: steps.map((label) => expect.objectContaining({ label })),
+        }),
+      );
+    },
+  );
+
+  it('ends before the steps for a dropIndex that the user wrote when the planner builds the drop', () => {
+    const filter = { a: { $oid: '64b000000000000000000001' } };
+    const drop = new DropIndexCall('events', [{ field: 'a', direction: 1 }], {
+      name: 'a_1',
+      partialFilterExpression: filter,
+    });
+    const labelsOf = (build: () => unknown): readonly string[] => {
+      try {
+        build();
+      } catch (error) {
+        if (isStructuredError(error)) return (error.nextActions ?? []).map(({ label }) => label);
+      }
+      return [];
+    };
+    const written = labelsOf(() => drop.toOp());
+    const own = written.findIndex((label) => label.startsWith('If you wrote this dropIndex'));
+
+    expect(own).toBeGreaterThan(0);
+    expect(labelsOf(() => renderOps([drop]))).toEqual(written.slice(0, own));
+    expect(written[own - 1]).toBe(
+      'Once ops.json is written, run the migration with db migrate, with the same --db and --config as this command',
+    );
+  });
+
+  it('finds the step that emits the contract, also in the advice of the family', () => {
+    let refusal: unknown;
+    try {
+      setValidation(collection, { properties: { $date: {} } });
+    } catch (error) {
+      refusal = error;
+    }
+    const familySteps = isStructuredError(refusal) ? (refusal.nextActions ?? []) : [];
+
+    expect(familySteps.map(isEmitContractStep)).toEqual(
+      familySteps.map(({ label }) => label.includes('contract emit')),
+    );
+    for (const steps of [familySteps, ASK_EXTENSION_AUTHOR.nextActions, [emitContract('After')]]) {
+      expect(steps.filter(isEmitContractStep)).toHaveLength(1);
+    }
+  });
+
   it('refuses a field named like a key of Extended JSON, and points at the contract', () => {
     expect(() => setValidation(collection, { properties: { $date: {} } })).toThrow(
       expect.objectContaining({
@@ -301,8 +392,8 @@ describe('the documents an operation factory is given', () => {
         nextActions: [
           {
             kind: 'edit-file',
-            label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
-            reason: 'Prisma does not move the values stored under the old name.',
+            label:
+              'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
           },
           {
             kind: 'user-choice',
@@ -330,7 +421,7 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'open-url',
             label: 'If a database has finished the migration, follow the steps for going around it',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],
       }),

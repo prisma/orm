@@ -162,7 +162,7 @@ prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
 
 The dry run lists the migrations that the deploy would run, in order, each with the contracts at which it starts and ends. If the deploy would be refused before its first operation, the dry run is refused with the same code.[^POS-79473] [The exceptions](#what-a-dry-run-that-passes-doesnt-promise) are below.
 
-[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with these exceptions. It doesn't check whether the server has the capabilities that the contract requires. It doesn't check what only a read beyond Prisma's own tables would show (POS-35483), such as, on MongoDB, whether a migration would probably delete documents which an earlier run has renamed. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
+[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with these exceptions. It doesn't check whether the server has the capabilities that the contract requires. It doesn't check what only a read beyond Prisma's own tables would show (POS-35483), such as, on MongoDB, whether the user of the database may read which indexes are finished, or whether a migration would probably delete documents which an earlier run has renamed. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
 
 
 - **A dry run takes exactly the inputs of the run it previews,** besides `--config` and options for the output.[^POS-34633]
@@ -194,7 +194,10 @@ So a pull request check without access to production has no preview.[^POS-66222]
 
 **The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of each target's runner, and to make it without a run would take a new interface on every target.
 
-**The dry run doesn't check what only a read beyond Prisma's own tables would show,**[^POS-79473] because it has to work for a role that may read nothing else.[^POS-35483] On MongoDB, this is whether a migration would probably delete documents which an earlier run has renamed. The run refuses with `MIGRATION.PRECHECK_FAILED` if so ([ADR 190](../../../architecture%20docs/adrs/ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#a-drop-whose-name-an-earlier-run-has-filled-again)): it lists the project's collections with their options and indexes, and can count documents.
+**The dry run doesn't check what only a read beyond Prisma's own tables would show,**[^POS-79473] because it has to work for a role that may read nothing else.[^POS-35483] On MongoDB, these are two checks:
+
+- whether the user of the database may read which indexes are finished. The run refuses with `CONTRACT.INDEX_BUILDS_READ_FAILED` if not.[^POS-79473]
+- whether a migration would probably delete documents which an earlier run has renamed. The run refuses with `MIGRATION.PRECHECK_FAILED` if so ([ADR 190](../../../architecture%20docs/adrs/ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#a-drop-whose-name-an-earlier-run-has-filled-again)): it lists the project's collections with their options and indexes, and can count documents.[^POS-79473]
 
 **On a database of a release candidate, the dry run refuses although the run would succeed.**[^POS-79473] Release candidates kept Prisma's own tables in another place. The run moves them before it plans. The dry run may write nothing, so it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, until the first command that changes the database has moved them.
 

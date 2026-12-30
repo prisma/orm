@@ -3,7 +3,7 @@ import type {
   StructuredError,
   StructuredErrorOptions,
 } from '@internal/utils/structured-error';
-import { structuredError } from '@internal/utils/structured-error';
+import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
 
 export type MongoTargetErrorCode =
   | `MIGRATION.${MigrationSubcode}`
@@ -28,6 +28,14 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.PRECHECK_FAILED'
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
+
+/**
+ * What advice can ask the user to change for an operation: the `migration.ts` of an application
+ * migration on disk; nothing in this project for an extension's migration, whose operations come
+ * from its package; or the contract, for an operation planned from it with no migration directory,
+ * as under `db update` and `db init`.
+ */
+export type OperationSource = 'appMigration' | 'extensionMigration' | 'contract';
 
 export function choice(label: string): NextAction {
   return { kind: 'user-choice', label };
@@ -64,19 +72,50 @@ export function emitContract(after: string): NextAction {
   return choice(`${after}, ${RUN_CONTRACT_EMIT}`);
 }
 
-/** The condition of a step that deletes a migration or plans it again. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
-export const AFTER_A_LOOK_AT_THE_STOPPED =
-  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop';
+/** Whether `step` is one that runs `contract emit`, also one of the family's stored operations. */
+export function isEmitContractStep({ label }: NextAction): boolean {
+  return label.includes(RUN_CONTRACT_EMIT);
+}
 
 /** The first words of a step that moves `collections`, continued with "then": a write in between makes a collection anew under the old name, which the run can then drop. `until` says when they may go on. */
 export function stopWrites(collections: string, until: string): string {
   return `stop the application's writes to ${collections}, and keep them stopped until ${until}`;
 }
 
-/** What to do about an error, as prose and as steps. */
+/** The condition of a step that plans a stopped migration again, or prepares for it. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
+export const AFTER_A_LOOK_AT_THE_STOPPED =
+  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop';
+
+/** What to do about an error, as prose and as steps. Somebody may read and do one step alone, so each begins with the condition it is right under. The terminal prints no `reason`, so a warning belongs in the label. */
 export interface Advice {
   readonly fix: string;
   readonly nextActions: readonly NextAction[];
+}
+
+/** The condition of a step that runs the command again, when an operation without a check ran before the stop: the next run repeats it. */
+export const IF_UNCHECKED_MAY_REPEAT =
+  'Only if the ops without a check that this migration has already run, such as a dropCollection, can run again without harm';
+
+/** The words of a step after a condition. */
+function continued(label: string): string {
+  return /^(?!Prisma\b)[A-Z][a-z]*\b/.test(label)
+    ? `${label.charAt(0).toLowerCase()}${label.slice(1)}`
+    : label;
+}
+
+/** `steps`, each beginning with `condition`, if there is one: somebody may read only one of them. */
+export function under(
+  condition: string | undefined,
+  steps: readonly NextAction[],
+): readonly NextAction[] {
+  return condition === undefined
+    ? steps
+    : steps.map((step) => ({ ...step, label: `${condition}: ${continued(step.label)}` }));
+}
+
+/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know its flags, and it names none, because a list that isn't complete would leave out others, such as `--to`. */
+export function runCommandAgain(when: string): NextAction {
+  return choice(`${when}, run the command again`);
 }
 
 /** Steps as advice: the same steps as prose, one sentence each. */
@@ -87,19 +126,34 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   };
 }
 
-const GO_AROUND =
-  'If a database has finished the migration, leave its files as they are, and write a new migration that goes around it';
+/** The section with the look and every step for planning a stopped migration again. */
+export const PLANNING_AGAIN_URL = docsUrlFor('planning-a-stopped-mongodb-migration-again');
 
-/** The way out when a database has finished the migration: the steps stand in the error reference under `code`. */
-export function goAroundSteps(
-  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
-): readonly NextAction[] {
+/** The step that plans a new migration in place of the stopped one, which `step` says. The section has the look and every command, and deletes the stopped migration last, because the plan starts from it. `more` are whole sentences to add. */
+export function planAgain(step: string, more: readonly string[] = []): NextAction {
+  return {
+    kind: 'open-url',
+    label: [`${step}, ${AFTER_A_LOOK_AT_THE_STOPPED}.`, ...more].join(' ').replace(/\.$/, ''),
+    url: PLANNING_AGAIN_URL,
+  };
+}
+
+const GOING_AROUND_URL = docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied');
+
+const FINISHED = 'If a database has finished the migration';
+
+function goAround(finished: string): string {
+  return `${finished}, leave its files as they are, and write a new migration that goes around it`;
+}
+
+/** The way out when a database has finished the migration, which `finished` says. */
+export function goAroundSteps(finished = FINISHED): readonly NextAction[] {
   return [
-    { kind: 'user-choice', label: GO_AROUND },
+    { kind: 'user-choice', label: goAround(finished) },
     {
       kind: 'open-url',
-      label: 'If a database has finished the migration, follow the steps for going around it',
-      url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+      label: `${finished}, follow the steps for going around it`,
+      url: GOING_AROUND_URL,
     },
   ];
 }
@@ -109,22 +163,19 @@ export function goAroundLink(condition: string): NextAction {
   return {
     kind: 'open-url',
     label: `If ${condition}, follow the steps for going around that migration`,
-    url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+    url: GOING_AROUND_URL,
   };
 }
 
 /** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has finished it. */
-export function correctOrGoAround(
-  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
-  change: string,
-): Advice {
+export function correctOrGoAround(change: string): Advice {
   const correct = `If no database has finished this migration, correct it: in migration.ts, ${change}`;
   return {
-    fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
+    fix: `${correct}. Then run the file again. ${goAround(FINISHED)}.`,
     nextActions: [
       { kind: 'edit-file', label: correct },
       runMigrationTs(CORRECTED_MIGRATION_TS),
-      ...goAroundSteps(code),
+      ...goAroundSteps(),
     ],
   };
 }
@@ -133,26 +184,29 @@ export const EXTENSION_MIGRATION_TEXT =
   'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 const ASK_FOR_RELEASE =
-  'Ask the author of the extension for a release with a migration that goes around this one';
+  'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one';
 
-/** For a migration an extension ships, which the application can neither change nor go around. */
-export const ASK_EXTENSION_AUTHOR: Advice = {
-  fix: `This migration belongs to an extension, so leave its files as they are. ${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
-  nextActions: [
+/** The steps for a migration an extension ships, which the application can neither change nor go around. The last one runs the command again, only if `condition` holds. */
+export function askExtensionAuthor(condition?: string): readonly NextAction[] {
+  return [
+    { kind: 'user-choice', label: ASK_FOR_RELEASE },
     {
       kind: 'user-choice',
-      label: ASK_FOR_RELEASE,
-      reason: 'This migration belongs to an extension, so leave its files as they are.',
+      label:
+        'Once the extension has a release that goes around this migration, install that release',
     },
-    { kind: 'user-choice', label: 'Install the release that goes around this migration' },
     choice(
-      `After you installed that release, ${RUN_CONTRACT_EMIT}, which writes its new migration into your project`,
+      `Once a release that goes around this migration is installed, ${RUN_CONTRACT_EMIT}, which writes its new migration into your project`,
     ),
-    {
-      kind: 'user-choice',
-      label: 'Once the new migration of the extension is in your project, run the command again',
-    },
-  ],
+    ...under(condition, [
+      runCommandAgain('Once the new migration of the extension is in your project'),
+    ]),
+  ];
+}
+
+export const ASK_EXTENSION_AUTHOR: Advice = {
+  fix: `${ASK_FOR_RELEASE}. Install that release, run contract emit, and run the command again.`,
+  nextActions: askExtensionAuthor(),
 };
 
 export function mongoTargetError(

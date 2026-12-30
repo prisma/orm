@@ -346,6 +346,8 @@ export function makeHarness(
     /** Whether the database has a contract signature, so that the CLI gives the steps after a failed check, and not the runner. */
     readonly signed?: boolean;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
+    readonly liveSchema?: MongoSchemaIR;
+    readonly assertIndexBuildsReadable?: () => Promise<void>;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -365,7 +367,9 @@ export function makeHarness(
     prismaCollectionOps:
       options.prismaCollectionOps ??
       rememberingSignatureOps(options.signed === true ? SIGNED_AT_START : null),
-    introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    introspectSchema: async () =>
+      options.liveSchema ?? new MongoSchemaIR([], { fromDatabase: false }),
+    ...ifDefined('assertIndexBuildsReadable', options.assertIndexBuildsReadable),
   };
   return {
     runner: new MongoMigrationRunner(deps),

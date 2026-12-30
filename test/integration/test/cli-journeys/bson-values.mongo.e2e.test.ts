@@ -373,7 +373,6 @@ describe('Journeys (MongoDB): BSON values in a migration', {
         ns: { $in: [`${db.databaseName}.events`, `${db.databaseName}.checked`] },
         $or: [
           { op: 'update' },
-          { 'command.createIndexes': { $exists: true } },
           { 'command.collMod': { $exists: true } },
           { 'command.create': { $exists: true } },
         ],
@@ -483,7 +482,8 @@ describe('Journeys (MongoDB): BSON values in a migration', {
       expect(output).toContain(
         'In the contract, give the field another stored name (@map in a Prisma schema)',
       );
-      expect(output).not.toContain('run the file again');
+      expect(output).toContain('Once the contract is emitted, run the command again');
+      expect(output).not.toContain('migration.ts');
     }
   });
 

@@ -565,7 +565,7 @@ describe('FilterEvaluator', () => {
           {
             kind: 'open-url',
             label: 'If a database has finished the migration, follow the steps for going around it',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.OPERATION_UNSUPPORTED',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],
         meta: { operator: '$regex' },

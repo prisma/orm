@@ -34,6 +34,7 @@ import {
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createIndex } from '../src/core/migrations/migration-factories';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
 import type { PlannerProducedMongoMigration } from '../src/exports/control';
@@ -189,6 +190,79 @@ describe('MongoMigrationPlanner', () => {
       const origin = irWithCollection('users', [ascIndex('email')]);
       const plan = planSuccess(planner, contract, origin);
       expect(plan.operations).toHaveLength(0);
+    });
+
+    it('creates an index the database is still building, and drops one the contract lacks', () => {
+      const contract = makeContract({
+        users: { indexes: [{ name: 'email_1', keys: [{ field: 'email', direction: 1 }] }] },
+      });
+      const origin = new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            indexes: ['email', 'name'].map(
+              (field) =>
+                new MongoSchemaIndex({
+                  name: `${field}_1`,
+                  keys: [{ field, direction: 1 }],
+                  building: true,
+                }),
+            ),
+          }),
+        ],
+        { fromDatabase: true },
+      );
+
+      expect(planSuccess(planner, contract, origin).operations.map(({ id }) => id)).toEqual([
+        'index.users.drop(name_1)',
+        'index.users.create(email_1)',
+      ]);
+    });
+
+    it('creates an index that a shard lacks', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const contract = makeContract({ users: { indexes: [{ name: 'email_1', keys }] } });
+      const origin = new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            indexes: [new MongoSchemaIndex({ name: 'email_1', keys, missingOnShards: ['s2'] })],
+          }),
+        ],
+        { fromDatabase: true },
+      );
+
+      expect(planSuccess(planner, contract, origin).operations.map(({ id }) => id)).toEqual([
+        'index.users.create(email_1)',
+      ]);
+    });
+
+    it('creates an index the database is still building as the contract writes it, whatever the order of its partial filter there', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const partialFilterExpression = { a: { $gt: 1 }, b: { $exists: true } };
+      const contract = makeContract({
+        users: { indexes: [{ name: 'email_1', keys, partialFilterExpression }] },
+      });
+      const origin = new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            indexes: [
+              new MongoSchemaIndex({
+                name: 'email_1',
+                keys,
+                partialFilterExpression: { b: { $exists: true }, a: { $gt: 1 } },
+                building: true,
+              }),
+            ],
+          }),
+        ],
+        { fromDatabase: true },
+      );
+
+      expect(JSON.stringify(planSuccess(planner, contract, origin).operations)).toBe(
+        JSON.stringify([createIndex('users', keys, { name: 'email_1', partialFilterExpression })]),
+      );
     });
 
     it('treats indexes with same keys but different name as equivalent (no-op)', () => {

@@ -77,7 +77,7 @@ describe('a refused Mongo operation names where it is', () => {
           {
             kind: 'open-url',
             label: 'If a database has finished the migration, follow the steps for going around it',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
           { kind: 'user-choice', label: expect.stringContaining('report it') },
         ],
@@ -94,19 +94,25 @@ describe('a refused Mongo operation names where it is', () => {
     }
     expect(caught).toMatchObject({
       fix: expect.stringMatching(
-        /leave its files as they are\. Ask the author of the extension for a release with a migration that goes around this one/,
+        /leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one/,
       ),
       nextActions: [
         { label: expect.stringContaining('restore it from version control') },
         { label: expect.stringContaining('upgrade Prisma') },
-        { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
-        { label: 'Install the release that goes around this migration' },
         {
           label: expect.stringMatching(
-            /^After you installed that release, run contract emit, with the --config of this command if it had one, which/,
+            /^This migration belongs to an extension, so leave its files as they are, and ask the author/,
           ),
         },
-        { label: expect.stringMatching(/run the command again$/) },
+        {
+          label:
+            'Once the extension has a release that goes around this migration, install that release',
+        },
+        {
+          label:
+            'Once a release that goes around this migration is installed, run contract emit, with the --config of this command if it had one, which writes its new migration into your project',
+        },
+        { label: expect.stringMatching(/^Once the new migration .* run the command again/) },
       ],
     });
     expect(JSON.stringify(caught)).not.toContain('migration.ts');

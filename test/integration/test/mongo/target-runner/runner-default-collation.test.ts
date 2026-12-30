@@ -7,7 +7,7 @@ import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/cont
 import { MongoMigrationRunner } from '@internal/target-mongo/control';
 import { createIndex, dropIndex } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
@@ -231,12 +231,12 @@ const storedBy801 = [
   },
 ];
 
-async function run(
+function execute(
   operations: readonly unknown[],
   contract: MongoContract,
   strictVerification = true,
 ) {
-  const result = await new MongoMigrationRunner(
+  return new MongoMigrationRunner(
     controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
   ).execute({
     plan: {
@@ -257,9 +257,18 @@ async function run(
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     frameworkComponents: [],
   });
+}
+
+async function run(...args: Parameters<typeof execute>) {
+  const result = await execute(...args);
   return result.ok
     ? { ok: true, executed: result.value.operationsExecuted }
-    : { ok: false, code: result.failure.code };
+    : {
+        ok: false,
+        code: result.failure.code,
+        message: result.failure.message,
+        index: result.failure.meta['index'],
+      };
 }
 
 const email = [{ field: 'email', direction: 1 as const }];
@@ -340,6 +349,106 @@ describe('indexes of a collection with a default collation', {
     expect(await run(storedBy801, contractWith([inherited]))).toMatchObject({
       ok: false,
       code: 'MIGRATION.PRECHECK_FAILED',
+    });
+  });
+
+  it.each([
+    { creates: 'none', options: { name: 'new' }, found: 'inherits' },
+    {
+      creates: 'the simple one',
+      options: { name: 'new', collation: { locale: 'simple' } },
+      found: 'simple',
+    },
+  ])(
+    'names the one of two indexes on the same keys that a createIndex with the collation $creates repeats',
+    async ({ options, found }) => {
+      const people = db.collection('people');
+      await people.createIndex({ email: 1 }, { name: 'simple', collation: { locale: 'simple' } });
+      await people.createIndex({ email: 1 }, { name: 'inherits' });
+
+      expect(
+        await run(
+          [createIndex('people', email, options)],
+          contractWith([{ ...options, keys: email }]),
+        ),
+      ).toEqual({
+        ok: false,
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message: `Op index.people.create(new) stopped: collection people already has this index, under the name ${found}`,
+        index: found,
+      });
+      await expect(people.createIndex({ email: 1 }, options)).rejects.toThrow(
+        `Index already exists with a different name: ${found}`,
+      );
+    },
+  );
+
+  it.each([
+    ['a date', new Date('2020-01-01T00:00:00Z')],
+    ['an ObjectId', new ObjectId('64b000000000000000000001')],
+  ])('names the index that has the same partial filter with %s', async (_, value) => {
+    const filter = { partialFilterExpression: { at: { $gt: value } } };
+    await db.collection('people').createIndex({ email: 1 }, { name: 'found', ...filter });
+
+    expect(
+      await run([createIndex('people', email, { name: 'new', ...filter })], contractWith([])),
+    ).toEqual({
+      ok: false,
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Op index.people.create(new) stopped: collection people already has this index, under the name found',
+      index: 'found',
+    });
+  });
+
+  it('offers no drop of an index with a date in its partial filter that the contract has too', async () => {
+    const filter = { partialFilterExpression: { at: { $gt: new Date('2020-01-01T00:00:00Z') } } };
+    const found = { name: 'any_case', ...filter };
+    await db.collection('people').createIndex({ email: 1 }, found);
+
+    const failure = (
+      await execute(
+        [createIndex('people', email, { name: 'exact', collation: { locale: 'en' }, ...filter })],
+        contractWith([{ ...found, collation, keys: email }]),
+      )
+    ).assertNotOk();
+
+    expect(failure.why).toContain('The contract has any_case too, and nothing would create it');
+    expect(failure.fix).not.toContain('drop any_case');
+  });
+
+  it('can hold an index beside one that differs in a collation field the call leaves out, once the field is written', async () => {
+    const people = db.collection('people');
+    const anyCase = { name: 'any_case', keys: email };
+    const exact = (written: { locale: string; strength?: number }) => ({
+      name: 'exact',
+      collation: written,
+    });
+    const createExact = (written: { locale: string; strength?: number }) =>
+      run(
+        [createIndex('people', email, exact(written))],
+        contractWith([anyCase, { ...exact(written), keys: email }]),
+      );
+    const names = async () => (await people.listIndexes().toArray()).map(({ name }) => name);
+    await people.createIndex({ email: 1 }, { name: 'any_case' });
+
+    const refused = await createExact({ locale: 'en' });
+    await people.createIndex({ email: 1 }, exact({ locale: 'en' }));
+    const heldByMongoDB = await names();
+    await people.dropIndex('exact');
+    const applied = await createExact({ locale: 'en', strength: 3 });
+
+    expect({ refused, heldByMongoDB, applied, held: await names() }).toEqual({
+      refused: {
+        ok: false,
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message:
+          'Op index.people.create(exact) stopped: index any_case of collection people has the same keys, and a collation that index exact does not say it differs from',
+        index: 'any_case',
+      },
+      heldByMongoDB: ['_id_', 'any_case', 'exact'],
+      applied: { ok: true, executed: 1 },
+      held: ['_id_', 'any_case', 'exact'],
     });
   });
 

@@ -94,7 +94,7 @@ The migration planner pairs an index of the starting state with an index of the 
 
 This is why a MongoDB index name holds no content hash, unlike the SQL family's index names ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). SQL puts a hash of an index's content into its name because Postgres rewrites expression text, so SQL cannot compare two indexes' content directly and compares their names instead. MongoDB index content can be compared for equality exactly, so the planner compares the content itself, and the name only has to be the name the database holds.
 
-A pair whose content matches but whose names differ is planned as a drop and then a create, because MongoDB cannot rename an index. A pair with the same name and the same content plans nothing. Drops run before creates in every plan, which MongoDB needs: it refuses an index with the content of one it already holds.
+A pair whose content matches but whose names differ is planned as a drop and then a create, because MongoDB cannot rename an index. A pair with the same name and the same content plans nothing, unless the database has [not finished the index](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built): then it plans the create. Drops run before creates in every plan, which MongoDB needs: it refuses an index with the content of one it already holds.
 
 ## Schemas read from a database
 
@@ -126,7 +126,7 @@ The rewritten forms are used for pairing only. Each create is built from the con
 
 ## The operations
 
-`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options.
+`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options. When the second precheck finds the index under another name, the failure names that index, because the run can go on once it is dropped. To keep it, the contract has to give the index the name it has. That changes the storage hash, so the migration that stopped can't end at the same contract any more. The [error reference](../../reference/error-reference.md#a-mongodb-index-to-create-exists-under-another-name) has the steps.
 
 `dropIndex(collection, keys, options)` drops the index named `options.name`. `options` lists every option the index has. Its precheck requires an index with that name, those keys and exactly those options. Of a collation, both operations compare the fields that are written, and read a missing one as [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#checks) describes. Its postcheck requires that no index with that name is left.
 
@@ -137,6 +137,8 @@ Both factories accept a call without a name. Then the index is named after its k
 ## `db verify`
 
 `db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`.
+
+An index under the contract's name that isn't [finished](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built) is a failure too, and its explanation says so.
 
 ## Consequences
 
@@ -151,7 +153,7 @@ Both factories accept a call without a name. Then the index is named after its k
   index({ email: 1 }, { name: 'exact', collation: { locale: 'en' } }) // write strength: 3 too
   ```
 
-  MongoDB gives the second one strength 3, so it holds both. But the check before `createIndex` compares only the written `locale`. When `any_case` exists, the check finds it and stops the create of `exact` with `MIGRATION.PRECHECK_FAILED`. When one plan creates both, that depends on their names, because a contract lists indexes by name. With `strength: 3` written, both are always created.
+  MongoDB gives the second one strength 3, so it holds both. But the check before `createIndex` compares only the written `locale`. When `any_case` exists, the check finds it and stops the create of `exact` with `MIGRATION.PRECHECK_FAILED`, which names the field to write. When one plan creates both, that depends on their names, because a contract lists indexes by name. With `strength: 3` written, both are always created.
 - A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because contract signatures, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
 
 ## Alternatives considered

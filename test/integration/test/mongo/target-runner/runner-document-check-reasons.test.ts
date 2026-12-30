@@ -109,7 +109,7 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         expect.stringMatching(
           /^find the documents with db\.getCollection\("users"\)\.find\(.*\) in mongosh, and change each to fit the new validator with an update command that sets bypassDocumentValidation: true, .*\. Then run the command again$/,
         ),
-        'if no database has finished the migration, you can instead give "plan" values you choose: delete the migration, and plan it again with migration plan and --backfill User.plan, with the --config of this command if it had one, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop',
+        'if no database has finished this migration or a later one, you can instead give "plan" values you choose: plan a new migration in its place with migration plan --from <stopped migration>^ and --backfill User.plan, with the --config of this command if it had one, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop',
         expect.stringMatching(
           /^if no database has finished the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this op/,
         ),
