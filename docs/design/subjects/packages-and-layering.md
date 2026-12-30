@@ -167,7 +167,7 @@ export interface OperationVisitor<R> {
 - **A tree with one consumer,** however many kinds it has. A union of plain objects and a single `switch` are cheaper to read.
 - **Structures on a hot path, where allocation dominates.** An instance for each node costs measurably more than a plain object. Measure first.
 
-**Take care** that no constructor forgets to freeze, and don't offer the abstract base to consumers: they see the framework's interface and the union of the concrete classes. The base of a family is exported only for the targets, which have to extend it.
+**Take care** that no constructor forgets to freeze, and don't offer the abstract base to consumers: they see the framework's interface and the union of the concrete classes. The base of a family is exported only so that targets and extensions can extend it for the kinds that they add.
 
 ### One tree on three levels: framework, family and target
 

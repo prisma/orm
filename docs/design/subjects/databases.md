@@ -67,7 +67,7 @@ Four mistakes defeat this design:
 
 ### How a feature that not every database has is used
 
-PostgreSQL and SQLite support `RETURNING` on `INSERT`, and MySQL doesn't. The framework can't pretend that the feature is universal, and it can't check for the database wherever `RETURNING` might apply. Instead, it asks whether the contract requires the capability `db.returning`. If it does, the clause is there. If not, the ORM client reads the rows with a separate `SELECT`, and the query builder, whose plans are one statement each, refuses the method.
+PostgreSQL and SQLite support `RETURNING` on `INSERT`, and MySQL doesn't. The framework can't pretend that the feature is universal, and it can't check for the database wherever `RETURNING` might apply. Instead, it asks whether the contract requires the capability `db.returning`. If it does, the clause is there. If not, the ORM client reads the rows with a separate `SELECT`, and the query builder, whose plans are one statement each, refuses the method. The ORM client refuses, too, where a `SELECT` can't find the rows: creating several rows whose keys the database generates, and returning them, would need all of these keys, and a database without `RETURNING` reports at most one for each statement ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
 
 The gate stands where the feature is used, and names a capability, never a target. The check for a target looks similar, but only the capability is honest about what the code depends on. Who declares a capability, and where it is checked, is in [ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).
 
