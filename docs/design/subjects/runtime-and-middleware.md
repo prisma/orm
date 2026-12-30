@@ -71,7 +71,7 @@ An annotation is how a user opts a single query in to a middleware, for example 
 - **A transaction in a transaction is a savepoint** ([ADR 326](../../architecture%20docs/adrs/ADR%20326%20-%20A%20nested%20transaction%20is%20a%20savepoint.md)).
 - **A connection in an unknown state is never used again.** If beginning or rolling back fails, or the deadline of a transaction passes, it is destroyed and doesn't go back to the pool. A deadline makes sure that nothing is committed late. It doesn't promise that the call fails exactly then, or that a query on the server stops.
 - **The client's defaults for isolation and deadline apply only to transactions that are written as a callback.** Those that are begun by hand on a connection, and those that the ORM client opens by itself, don't inherit them.
-- **A write of the ORM client with several statements runs in a transaction,** and a read opens none ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)). On PostgreSQL, its `BEGIN` goes by itself and not together with the first statement, although that costs a round trip ([ADR 363](../../architecture%20docs/adrs/ADR%20363%20-%20PostgreSQL%20gets%20BEGIN%20and%20COMMIT%20each%20by%20themselves.md)).
+- **A write of the ORM client with several statements runs in a transaction,** and a read opens none ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
 - **What it doesn't offer:** automatic retry, a transaction that is begun and ended by separate calls, one that takes a list of queries, and a limit on how long to wait for a connection. The error codes of Prisma 7 for transactions aren't kept either.
 
 ### Generated values
