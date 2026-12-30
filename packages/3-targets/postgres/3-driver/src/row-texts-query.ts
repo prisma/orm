@@ -35,6 +35,7 @@ interface PgQuery {
   handleDataRow(message: DataRow): void;
   handleEmptyQuery(connection: Connection): void;
   handleCommandComplete(message: unknown, connection: Connection): void;
+  handleError(error: Error, connection: Connection): void;
   handleReadyForQuery(connection: Connection): void;
 }
 
@@ -52,6 +53,7 @@ const QUERY_METHODS = [
   'handleDataRow',
   'handleEmptyQuery',
   'handleCommandComplete',
+  'handleError',
   'handleReadyForQuery',
 ] as const satisfies readonly (keyof PgQuery)[];
 
@@ -69,6 +71,9 @@ function pgQueryClass(): PgQueryClass | undefined {
   return isPgQueryClass(queryClass) ? queryClass : undefined;
 }
 
+/** What a {@link RowTextsQuery} has seen last. */
+type Progress = 'made' | 'sent' | 'has-columns' | 'has-no-columns' | 'completed' | 'ended';
+
 interface RowTextsQuery extends PgQuery {
   /** The answer, or `undefined` when this object has not seen all of it. It can be taken once. */
   takeAnswer(result: QueryResult): RowTextsAnswer | undefined;
@@ -76,10 +81,29 @@ interface RowTextsQuery extends PgQuery {
 
 type RowTextsQueryClass = new (config: QueryConfig, callback: Callback) => RowTextsQuery;
 
+interface NoDataReceiver {
+  handleNoData(): void;
+}
+
+/** The query that waits for an answer on each connection. `undefined` when there is none. */
+const receivers = new WeakMap<Connection, { current: NoDataReceiver | undefined }>();
+
+/** Has `query` get the `NoData` message of `connection`, until `query` is `undefined`. PostgreSQL sends it in the place of the column names when a statement returns no rows, and pg passes it on as an event only. One listener for each connection is cheaper than one for each statement. */
+function receiveNoData(connection: Connection, query: NoDataReceiver | undefined): void {
+  let receiver = receivers.get(connection);
+  if (receiver === undefined) {
+    const added: { current: NoDataReceiver | undefined } = { current: undefined };
+    connection.on('noData', () => added.current?.handleNoData());
+    receivers.set(connection, added);
+    receiver = added;
+  }
+  receiver.current = query;
+}
+
 /**
  * A query object that keeps each row as the texts that pg's protocol parser read from the server. pg's own query object would run a type parser over each value, build a row, announce it to listeners and add it to a result. The driver needs none of that, because the runtime decodes the texts itself.
  *
- * It also records which of the server's messages have reached it. An answer counts only when all of them did, and in the order in which PostgreSQL sends them: the columns, the rows, the end of the statement, and the end of the whole answer. Otherwise a copy of this object was sent, the installed pg hands messages over in another way, or something between the driver and the server dropped one.
+ * It also records which of the server's messages have reached it. An answer counts only when all of them did, and in the order in which PostgreSQL sends them: the column names or the news that there are none, the rows, the end of the statement, and the end of the whole answer. Otherwise a copy of this object was sent, the installed pg hands messages over in another way, or something between the driver and the server dropped one.
  */
 function createRowTextsQueryClass(): RowTextsQueryClass {
   const QueryOfPg = pgQueryClass();
@@ -87,10 +111,10 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
     throw new InvariantError('The installed pg has no query class that the driver can extend');
   }
 
-  return class extends QueryOfPg implements RowTextsQuery {
-    #columns: readonly string[] | undefined;
+  return class extends QueryOfPg implements RowTextsQuery, NoDataReceiver {
+    #columns: readonly string[] = [];
     #rows: RowTexts[] = [];
-    #progress: 'made' | 'sent' | 'completed' | 'ended' = 'made';
+    #progress: Progress = 'made';
     #outOfOrder = false;
 
     constructor(config: QueryConfig, callback: Callback) {
@@ -99,38 +123,53 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
 
     override submit(connection: Connection): Error | null | undefined {
       this.#advance('made', 'sent');
+      receiveNoData(connection, this);
       return super.submit(connection);
     }
 
     override handleRowDescription({ fields }: RowDescription): void {
-      if (this.#progress !== 'sent' || this.#columns !== undefined) this.#outOfOrder = true;
+      this.#advance('sent', 'has-columns');
       this.#columns = fields.map(({ name }) => name);
     }
 
+    handleNoData(): void {
+      this.#advance('sent', 'has-no-columns');
+    }
+
     override handleDataRow({ fields }: DataRow): void {
-      if (this.#progress !== 'sent' || fields.length !== this.#columns?.length) {
+      if (this.#progress !== 'has-columns' || fields.length !== this.#columns.length) {
         this.#outOfOrder = true;
       }
       this.#rows.push(fields);
     }
 
     override handleEmptyQuery(connection: Connection): void {
-      this.#advance('sent', 'completed');
+      this.#advance('has-no-columns', 'completed');
       super.handleEmptyQuery(connection);
     }
 
     override handleCommandComplete(message: unknown, connection: Connection): void {
-      this.#advance('sent', 'completed');
+      this.#advance(
+        this.#progress === 'has-columns' ? 'has-columns' : 'has-no-columns',
+        'completed',
+      );
       super.handleCommandComplete(message, connection);
+    }
+
+    override handleError(error: Error, connection: Connection): void {
+      this.#rows = [];
+      receiveNoData(connection, undefined);
+      super.handleError(error, connection);
     }
 
     override handleReadyForQuery(connection: Connection): void {
       this.#advance('completed', 'ended');
+      receiveNoData(connection, undefined);
       super.handleReadyForQuery(connection);
     }
 
     takeAnswer({ command, rowCount }: QueryResult): RowTextsAnswer | undefined {
-      const columns = this.#columns ?? [];
+      const columns = this.#columns;
       const rows = this.#rows;
       this.#rows = [];
       if (this.#progress !== 'ended' || this.#outOfOrder) return undefined;
@@ -139,7 +178,7 @@ function createRowTextsQueryClass(): RowTextsQueryClass {
       return { columns, rows, command };
     }
 
-    #advance(from: 'made' | 'sent' | 'completed', to: 'sent' | 'completed' | 'ended'): void {
+    #advance(from: Progress, to: Progress): void {
       if (this.#progress !== from) this.#outOfOrder = true;
       this.#progress = to;
     }
@@ -184,6 +223,10 @@ function answerNotReceivedError(): DriverRuntimeError {
       ],
     },
   );
+}
+
+export function isAnswerNotReceivedError(error: unknown): error is DriverRuntimeError {
+  return error instanceof Error && 'code' in error && error.code === 'DRIVER.ANSWER_NOT_RECEIVED';
 }
 
 /** Runs a statement for which {@link canFetchRowTexts} is true. When the answer is not complete, it closes the connection, because pg could give each later answer to the wrong statement. */

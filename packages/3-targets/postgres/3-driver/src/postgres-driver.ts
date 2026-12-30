@@ -59,7 +59,7 @@ import {
   watchClientLoss,
 } from './pg-client-state';
 import { dropRows, takeRows } from './pg-result-rows';
-import { canFetchRowTexts, fetchRowTexts } from './row-texts-query';
+import { canFetchRowTexts, fetchRowTexts, isAnswerNotReceivedError } from './row-texts-query';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -249,7 +249,8 @@ function normalizeErrorForCaller(client: ClientBase, error: unknown): Error {
 }
 
 function normalizeStatementError(client: ClientBase, error: unknown): Error {
-  if (isTransactionClosedError(error)) return error;
+  // The driver closes the connection for this one, so it would look like the error of a lost connection.
+  if (isTransactionClosedError(error) || isAnswerNotReceivedError(error)) return error;
   const normalized = normalizeErrorForCaller(client, error);
   if (
     (SqlQueryError.is(normalized) || SqlConnectionError.is(normalized)) &&
@@ -420,9 +421,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     try {
       assertClientUsable(client);
       if (canFetchRowTexts(client, config)) {
-        const answer = await fetchRowTexts(client, config);
-        clearFailureUnlessEmptyStatement(client, answer);
-        return answer;
+        const { columns, rows, command } = await fetchRowTexts(client, config);
+        clearFailureUnlessEmptyStatement(client, { command });
+        return { columns, rows };
       }
       const { fields, rows } = await this.sendBuffered(client, config);
       return { columns: fields?.map(({ name }) => name) ?? [], rows };
@@ -1223,7 +1224,8 @@ class PostgresPoolDriverImpl
   async releaseClient(client: PoolClient): Promise<void> {
     if (mayHoldTransaction.has(client)) evictClient(client, unansweredTransactionClosure());
     // pg-pool would hand out a client that the driver has given up until pg notices that its socket is closed.
-    else client.release(hasLostConnection(client));
+    else if (hasLostConnection(client)) client.release(true);
+    else client.release();
   }
 }
 
