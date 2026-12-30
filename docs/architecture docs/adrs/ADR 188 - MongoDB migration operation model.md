@@ -177,8 +177,6 @@ So an index in the list doesn't count as created until every shard that holds pa
 
 `listIndexes` doesn't say whether an index is finished, so introspection also reads `$collStats`, which every shard that holds part of the collection answers. Through `mongos` only one shard answers `listIndexes`: an index that this shard lacks isn't seen, although others have it. This needs the `collStats` right, which the built-in roles `read` and `readWrite` include. Without it these commands stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because they can't know that. `db migrate` asks before it applies any of the user's migrations.
 
-**Rejected: `listIndexes` with `includeBuildUUIDs`.** It marks an unfinished index in the list itself and needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
-
 ### DML operations and unified check shape
 
 The envelope described above covers DDL operations — creating indexes, modifying collections. DML operations, which read and write documents (backfills, field renames and removals, seed inserts), use the same three-phase envelope but carry different payloads. A data transform is a DML operation built with `dataTransform`.
@@ -444,3 +442,11 @@ We could add a `displayCommands: string[]` field to each operation, populated by
 - **Our own tags, or a codec id beside each value.** Extended JSON is MongoDB's standard, and its users know it.
 - **No marker, and a guess from the keys.** An operation stored by an earlier release may hold a document with a `$date` key that MongoDB is to store as it is.
 - **Conversion by the framework, before it hashes an operation.** The framework would have to know BSON. It would also come too late for the operation's id, label and checks, which the factory builds.
+
+### Another treatment of an index that is still being built
+
+- **Skip an operation as soon as its postchecks hold.** `listIndexes` lists an index whose build can still fail, so the migration would be recorded without its index.
+- **Read the unfinished indexes with `listIndexes` and its option `includeBuildUUIDs`.** It needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
+- **Without the `collStats` right, take every index as finished.** Nobody would know that the check was skipped.
+- **Stop with a message while an index is being built.** The user could only wait and run the command again. A run that waits can be killed safely, because MongoDB goes on building without it.
+- **Leave an unfinished index out of what the commands read.** `db update` would not see one that the contract doesn't have, and would not plan to drop it.
