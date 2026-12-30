@@ -53,9 +53,10 @@ export const NUMBER_TYPE_PATTERN = new RegExp(
 /**
  * Matches a Postgres array literal default of the form `'{...}'::elemtype[]`.
  * The literal body is captured in group 1; the cast (including `[]`) is optional.
+ * An element may hold a line break, which Postgres prints as it is.
  * Examples: `'{}'::text[]`, `'{1,2}'::integer[]`, `'{}'`
  */
-export const ARRAY_LITERAL_PATTERN = /^'(\{.*\})'(?:::.+\[\])?$/;
+export const ARRAY_LITERAL_PATTERN = /^'(\{.*\})'(?:::.+\[\])?$/s;
 
 /**
  * Matches the constructor spelling Postgres reports for a default written as
@@ -323,9 +324,20 @@ function listElementBodies(expression: string): readonly (string | null)[] | und
   return elements;
 }
 
+const ARRAY_WHITESPACE = ' \t\n\r\v\f';
+
+/** `text` without the whitespace an array literal ignores around an element. That is six ASCII characters; `trim` also removes others, such as a no-break space, which PostgreSQL keeps as part of the element. It walks in from each end, since a regular expression such as `/ +$/` costs time quadratic in the length of an earlier run. */
+function withoutArrayWhitespace(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && ARRAY_WHITESPACE.includes(text.charAt(start))) start += 1;
+  while (end > start && ARRAY_WHITESPACE.includes(text.charAt(end - 1))) end -= 1;
+  return text.slice(start, end);
+}
+
 /** The elements of an array literal (`{...}`): a quoted element is its text, and an unquoted `NULL` is SQL NULL. */
 function arrayLiteralElements(literal: string): readonly (string | null)[] | undefined {
-  const inner = literal.slice(1, -1).trim();
+  const inner = withoutArrayWhitespace(literal.slice(1, -1));
   if (inner === '') return [];
   const tokens = splitArrayElements(inner);
   if (tokens === undefined) return undefined;
@@ -335,7 +347,7 @@ function arrayLiteralElements(literal: string): readonly (string | null)[] | und
       elements.push(token.value);
       continue;
     }
-    const element = token.value.trim();
+    const element = withoutArrayWhitespace(token.value);
     if (element === '') return undefined;
     elements.push(element.toUpperCase() === 'NULL' ? null : element);
   }
