@@ -24,7 +24,8 @@ const declareBson = {
 const leaveOut = {
   kind: 'edit-file',
   label: 'In a Prisma 6 schema, leave the field out with select instead',
-  reason: 'Unsupported("...") would hide the field from the Prisma 6 client.',
+  reason:
+    'Load related documents with a query of their own. Unsupported("...") would hide the field from the Prisma 6 client.',
 };
 
 function untyped<T>(value: unknown): T {
@@ -181,7 +182,7 @@ describe('mongoBinaryCodec', () => {
         {
           kind: 'user-choice',
           label:
-            'Declare the field Uuid after rewriting any plain bytes it also holds, or Bson if you cannot rewrite them',
+            'In a Prisma 8 schema, declare the field Uuid after rewriting any plain bytes it also holds, or Bson if you cannot rewrite them',
           reason: 'Bson reads both, but an _id cannot be Bson.',
         },
         leaveOut,
@@ -201,7 +202,13 @@ describe('mongoBinaryCodec', () => {
       code: 'RUNTIME.DECODE_FAILED',
       message: `mongo/binary@1 wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${PRISMA_6}`,
       meta: { codecId: 'mongo/binary@1', received: 'binData', subtype },
-      nextActions: [declareBson, leaveOut],
+      nextActions: [
+        {
+          ...declareBson,
+          label: 'In a Prisma 8 schema, declare the field Bson, which keeps the subtype',
+        },
+        leaveOut,
+      ],
     });
   });
 });

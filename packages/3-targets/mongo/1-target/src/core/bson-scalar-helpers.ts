@@ -481,7 +481,8 @@ const DECLARE_BSON: NextAction = {
 const LEAVE_OUT_WITH_SELECT: NextAction = {
   kind: 'edit-file',
   label: 'In a Prisma 6 schema, leave the field out with select instead',
-  reason: 'Unsupported("...") would hide the field from the Prisma 6 client.',
+  reason:
+    'Load related documents with a query of their own. Unsupported("...") would hide the field from the Prisma 6 client.',
 };
 const BSON_READS_BOTH = 'Bson reads both, but an _id cannot be Bson.';
 
@@ -496,7 +497,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
         {
           kind: 'user-choice',
           label:
-            'Declare the field Uuid after rewriting any plain bytes it also holds, or Bson if you cannot rewrite them',
+            'In a Prisma 8 schema, declare the field Uuid after rewriting any plain bytes it also holds, or Bson if you cannot rewrite them',
           reason: BSON_READS_BOTH,
         },
         LEAVE_OUT_WITH_SELECT,
@@ -508,7 +509,13 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
     codecId,
     `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${LEAVE_OUT_ON_PRISMA_6}`,
     subtype,
-    [DECLARE_BSON, LEAVE_OUT_WITH_SELECT],
+    [
+      {
+        ...DECLARE_BSON,
+        label: 'In a Prisma 8 schema, declare the field Bson, which keeps the subtype',
+      },
+      LEAVE_OUT_WITH_SELECT,
+    ],
   );
 }
 

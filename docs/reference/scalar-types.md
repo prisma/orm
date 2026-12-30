@@ -155,7 +155,7 @@ await client.close();
 
 A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and the plan prints the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text, but it doesn't notice plain bytes.
 
-No plan or validator checks the stored values when a field changes from `Bytes` to `Uuid`, because to MongoDB both are binary data. `migration plan` has nothing to do for a field of a model. For a field inside an embedded document it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`.
+No plan or validator checks the stored values when a field changes from `Bytes` to `Uuid`, because to MongoDB both are binary data. `migration plan` has nothing to do for a field of a model. For a field of a composite type (`valueObject` in TypeScript) it prints `MIGRATION.DOCUMENTS_NOT_REWRITTEN`.
 
 So in each of these cases, first count what the field holds, with `count` of `mongo-uuids.mjs` or the query above, against each database. If there are plain bytes, rewrite them, with one of the two scripts, before the application reads them. A document that still holds plain bytes makes the read fail with `RUNTIME.DECODE_FAILED`.
 

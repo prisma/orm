@@ -359,7 +359,7 @@ describe.each<[string, MongoClientOptions]>([
               subtype: 4,
             },
             nextActions: [
-              { kind: 'user-choice', label: expect.stringContaining('Declare the field Uuid') },
+              { kind: 'user-choice', label: expect.stringContaining('declare the field Uuid') },
               { kind: 'edit-file' },
               { kind: 'open-url' },
             ],
