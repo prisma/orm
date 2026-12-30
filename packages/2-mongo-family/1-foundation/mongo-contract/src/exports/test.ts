@@ -1,4 +1,3 @@
-export { deriveContractValidators } from '../derive-collection-validators';
 export {
   mongoCodecLookup,
   mongoDataTypeLookup,

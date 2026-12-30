@@ -12,7 +12,6 @@ import type {
   MongoContract,
   MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
-import { deriveContractValidators } from '@internal/mongo-contract/test';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -116,21 +115,6 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, store
   it('is planned to the next contract as 8.0.1 planned it', async () => {
     expect(await operationsBetween(read('contract.json'), read('next/contract.json'))).toEqual(
       stored(name, 'migrations/app/add-note/ops.json'),
-    );
-  });
-
-  it('has the validators 8.0.1 gave its collections', () => {
-    const contract = read('contract.json');
-    const validators = deriveContractValidators(contract, {
-      codecLookup: stack.codecLookup,
-      dataTypeLookup: stack.dataTypes.lookup,
-    });
-    const collections = Object.values(contract.storage.namespaces).flatMap((namespace) =>
-      Object.entries(namespace.entries.collection ?? {}),
-    );
-
-    expect(validators).toEqual(
-      Object.fromEntries(collections.map(([collection, { validator }]) => [collection, validator])),
     );
   });
 

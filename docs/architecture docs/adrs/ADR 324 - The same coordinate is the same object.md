@@ -175,14 +175,14 @@ The variants of two paired root models pair by discriminator value. When the roo
 
 In documents of a shape that pairs, a fill, a cast or a removal may already have run when that check stops, as in any migration that stops.
 
-What a plan does in a collection depends on how many root models the old validator describes, because the stored documents are theirs:
+**A plan changes a field only when every stored document the change reaches is known to be of the model or variant it is meant for.** How many root models the validators describe decides that, because nothing in a document says which root model it belongs to:
 
-- **One root model.** Its documents are every document of the collection. A changed type is cast, also when the change adds a second model. A new required field is filled when the new validator has one root model, too. When the change removes a variant, a cast reaches only the documents of the variants that stay, and a new required field that the removed variant's documents would get too is left out.
-- **Several root models.** Nothing tells their documents apart. No changed type is cast, also not in a variant, and none is refused: the document check decides, and stops at a document that does not fit. The only field filled is a new required one of a variant that both validators have, in the documents with its discriminator value.
+- **The old validator describes one root model.** Its documents are every document of the collection. A changed type is cast, also when the change adds a second model. A new required field is filled when the new validator has one root model, too, and one of a variant also beside an added model. When the change removes a variant, a cast reaches only the documents of the variants that stay, and a new required field that the removed variant's documents would get too is left out. A root model that has no variants any more keeps the documents of those it had.
+- **It describes several.** No changed type is cast, also not in a variant, and none is refused: the document check decides, and stops at a document that does not fit. The only field filled is a new required one of a variant that both validators have, in the documents with its discriminator value.
 
-A required field that is new, or may be, and is left out gets the warning `MIGRATION.REQUIRED_FIELD_NOT_FILLED`. It may be new when neither the model's shape nor a shape of the old validator found a counterpart, because the two may be one model with other fields. A model that is plainly new has no documents, so it gets none.
+A required field that is left out, and that some stored document may lack, gets the warning `MIGRATION.REQUIRED_FIELD_NOT_FILLED`. That includes a field of a model whose shape and an old one both found no counterpart, because the two may be one model with other fields, and one inside a value object or an embedded model, where a plan without an origin contract fills nothing. A model that is plainly new has no documents, so it gets none.
 
-A field that a model loses is not offered for removal in a collection whose old or new validator describes several root models, or when the change removes a variant that had it. The document check stops while a document with the field fits no model.
+A field that a model loses, or that a value object in it loses, is not offered for removal in a collection whose old or new validator describes several root models, or when the change removes a variant that had it. The document check stops while a document with the field fits no model.
 
 ## Why
 

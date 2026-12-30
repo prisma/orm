@@ -66,9 +66,6 @@ const schemaWithPlan = {
 const CHECK_DOCUMENTS_FALSE =
   "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.";
 const NO_VALIDATOR_BY_HAND = 'Change them with an update in mongosh.';
-const NO_VALIDATOR_IN_MIGRATION =
-  "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh.";
-
 const usersWithPlan = {
   target: 'mongo',
   targetFamily: 'mongo',
@@ -256,7 +253,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       }
       const query = `db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: schemaWithPlan }] })})`;
       expect(fromMigration.failure.why).toBe(
-        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_IN_MIGRATION} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. The next steps say how to give "plan" a value. ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
       );
       if (fromExtension.ok) {
         throw new Error('Expected the validator change to stop at its document check');

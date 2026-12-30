@@ -101,7 +101,7 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
       {
         kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: 'New required field "Ticket.state" gets no value in the existing documents',
-        why: 'Prisma has no saved copy of the contract the database is at. The collection stores several models, and the old validator does not show which documents are of this one. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
+        why: 'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
       },
     ]);
   });

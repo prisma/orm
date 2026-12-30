@@ -10,8 +10,6 @@ import {
   collectionOfModel,
   type MongoContract,
   ownStoredNameOf,
-  pairValidators,
-  parseValidator,
   propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
@@ -33,6 +31,7 @@ import {
   type FieldRemovalInput,
   modelAt,
 } from './mongo-statement-planning';
+import { storedKindsOf } from './mongo-stored-kinds';
 import { CastFieldCall } from './op-factory-call';
 
 type Document = Record<string, unknown>;
@@ -195,13 +194,12 @@ export function planValidatorTypeChanges(input: {
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const before = parseValidator(originCollection.validator.jsonSchema);
-    if (before.rootShapes.length > 1) return [];
-    const { documentShapes, unpairedBefore } = pairValidators(
-      before,
-      parseValidator(destination.validator.jsonSchema),
+    const stored = storedKindsOf(
+      { contract: input.contract, schema: input.origin, destination: input.destination },
+      collection,
     );
-    const changes = documentShapes.flatMap(({ before, after, matchedBy }) => {
+    if (stored === undefined || !stored.mayCast) return [];
+    const changes = stored.pairing.documentShapes.flatMap(({ before, after, matchedBy }) => {
       if (matchedBy !== 'kind') return [];
       return Object.keys(after.properties)
         .filter((field) => field !== '_id' && Object.hasOwn(before.properties, field))
@@ -227,10 +225,9 @@ export function planValidatorTypeChanges(input: {
     };
     const planned = new Map<string, TypeChange>();
     for (const { shape, field, from, to } of changes) {
-      const isOfUnpairedKind = unpairedBefore.some((each) => Object.hasOwn(each.properties, field));
       const whole =
         shape.discriminator === undefined ||
-        (!isOfUnpairedKind && sameEverywhere(field, shape.root));
+        (!stored.isInRemovedKind(field) && sameEverywhere(field, shape.root));
       const variant = whole ? undefined : shape.discriminator;
       const key = JSON.stringify([field, variant ?? null]);
       if (planned.has(key)) continue;

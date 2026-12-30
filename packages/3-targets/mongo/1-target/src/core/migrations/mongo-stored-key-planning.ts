@@ -22,7 +22,6 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
-  pairValidators,
   parseValidator,
   type SelectedVariant,
   unaddressableKeyReason,
@@ -44,6 +43,7 @@ import {
 } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 import { renameRefused } from './mongo-storage-renames';
+import { storedKindsOf } from './mongo-stored-kinds';
 import {
   type StoredPlace,
   type StoredType,
@@ -604,7 +604,7 @@ function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. A field that a root model or a variant without a counterpart in the destination declares is left alone, as `planValidatorFieldRemovals` does.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. Only keys of a field that `StoredKinds` lets go are offered.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -617,10 +617,10 @@ function validatorKeyRemovals(
     const shapesBefore = parseValidator(origin.validator.jsonSchema);
     const shapesAfter = parseValidator(after);
     const kept = declaredKeysOf(shapesAfter.documentShapes);
-    const { unpairedBefore } = pairValidators(shapesBefore, shapesAfter);
+    const stored = storedKindsOf(input, collection);
     const declared = declaredKeysOf(shapesBefore.documentShapes);
     return [...declared].flatMap(([field, objects]) => {
-      if (unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field))) return [];
+      if (stored?.mayRemoveFrom(field) !== true) return [];
       const keptObjects = kept.get(field);
       if (keptObjects === undefined || unaddressableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {

@@ -576,7 +576,38 @@ describe('Journeys (MongoDB): variant statements', {
     });
   });
 
-  it('V10: under db migrate, the stop for a first discriminator says to delete the migration that stopped and plan it again from its origin with --backfill Task.type, and that command plans', async () => {
+  /** Puts `lines` into the migration in `dirName`, directly before its validator change, as the error says to, and runs the file. */
+  async function addToMigration(
+    ctx: JourneyContext,
+    dirName: string,
+    functions: string,
+    lines: string,
+  ) {
+    const migrationDir = join(ctx.testDir, 'migrations/app', dirName);
+    const path = join(migrationDir, 'migration.ts');
+    const source = readFileSync(path, 'utf-8');
+    writeFileSync(
+      path,
+      source
+        .replace(/collMod(,|\s*})/, `collMod, ${functions}$1`)
+        .replace('collMod(', `${lines}\ncollMod(`),
+    );
+    const emitted = await selfEmitMigration(ctx, [
+      '--dir',
+      migrationDir,
+      '--config',
+      ctx.configPath,
+    ]);
+    expect(emitted.exitCode, `node migration.ts: ${emitted.stderr}`).toBe(0);
+  }
+
+  /** The steps of a stop, joined, and whether one of them would delete the migration. */
+  function stepsOf(failure: ReturnType<typeof engineError>) {
+    const steps = failure?.nextActions?.map(({ label }) => label).join('\n') ?? '';
+    return { code: failure?.code, steps, deletes: /delete|--backfill/.test(steps) };
+  }
+
+  it('V10: under db migrate, the stop for a first discriminator keeps the migration, and the lines it gives for it apply', async () => {
     const dbName = 'mongo_v10_migrate';
     const ctx = setup(dbName);
     await emit(ctx, PLAIN, 'V10.01');
@@ -590,26 +621,23 @@ describe('Journeys (MongoDB): variant statements', {
     expect(planned.exitCode, `V10.05: ${planned.stdout}\n${planned.stderr}`).toBe(0);
     const stoppedDir = latestMigrationDirName(ctx);
 
-    const failure = engineError(await runMigrate(ctx, ['--json']));
-    const advice = failure?.nextActions?.map(({ label }) => label).join('\n') ?? '';
-    const command = /`[^`]*migration plan (--from \S+ --name disc --backfill Task\.type)`/.exec(
-      advice,
-    )?.[1];
-    expect({
-      code: failure?.code,
-      deletesStopped: new RegExp(`delete \`[^\`]*${stoppedDir}\``).test(advice),
-      command,
-      documents: await documents(dbName),
-    }).toEqual({
+    expect(stepsOf(engineError(await runMigrate(ctx, ['--json'])))).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
-      deletesStopped: true,
-      command: expect.stringContaining('--backfill Task.type'),
-      documents: [{ title: 'a' }],
+      steps: expect.stringContaining(
+        'fillField({ collection: "tasks", field: "type", value: <value>, filter: <filter> }),',
+      ),
+      deletes: false,
     });
 
-    rmSync(join(ctx.testDir, 'migrations/app', stoppedDir), { recursive: true, force: true });
-    const replanned = await runMigrationPlan(ctx, (command ?? '').split(' '));
-    expect(replanned.exitCode, `V10.07: ${replanned.stdout}\n${replanned.stderr}`).toBe(0);
+    await addToMigration(
+      ctx,
+      stoppedDir,
+      'fillField',
+      "fillField({ collection: 'tasks', field: 'type', value: 'bug', filter: { title: 'a' } }),",
+    );
+    const applied = await runMigrate(ctx);
+    expect(applied.exitCode, `V10.06: ${applied.stdout}\n${applied.stderr}`).toBe(0);
+    expect(await documents(dbName)).toEqual([{ title: 'a', type: 'bug' }]);
   });
 
   /** Writes `update` into the slot of the backfill of `Task.type` in the latest migration, runs the file, and applies it with `db migrate`. */
@@ -640,7 +668,7 @@ describe('Journeys (MongoDB): variant statements', {
     { title: 'b', type: 'bug', severity: 'low' },
   ];
 
-  it('V11: a first discriminator whose new variant has a required field: the stop names --backfill Task.type only, and its update setting both fields applies, under db update and under db migrate', async () => {
+  it('V11: a first discriminator whose new variant has a required field: the stop names --backfill Task.type only, and its update setting both fields applies; under db migrate, the lines for the migration do', async () => {
     const updated = setup('mongo_v11_update');
     await emit(updated, PLAIN, 'V11.01');
     expect((await runDbUpdate(updated, ['--no-interactive'])).exitCode, 'V11.02').toBe(0);
@@ -687,23 +715,19 @@ describe('Journeys (MongoDB): variant statements', {
       'V11.15',
     ).toBe(0);
     const stoppedDir = latestMigrationDirName(migrated);
-    const failure = engineError(await runMigrate(migrated, ['--json']));
-    const replan = /`[^`]*migration plan (--from \S+ --name disc --backfill Task\.type)`/.exec(
-      failure?.nextActions?.map(({ label }) => label).join('\n') ?? '',
-    )?.[1];
-    expect({
-      code: failure?.code,
-      advice: JSON.stringify(failure ?? {}).includes(NEW_VARIANT_FIELD_ADVICE),
-      replan,
-    }).toEqual({
+    expect(stepsOf(engineError(await runMigrate(migrated, ['--json'])))).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
-      advice: true,
-      replan: expect.stringContaining('--backfill Task.type'),
+      steps: expect.stringContaining('fillField({ collection: "tasks", field: "type"'),
+      deletes: false,
     });
-    rmSync(join(migrated.testDir, 'migrations/app', stoppedDir), { recursive: true, force: true });
-    const replanned = await runMigrationPlan(migrated, (replan ?? '').split(' '));
-    expect(replanned.exitCode, `V11.16: ${replanned.stdout}\n${replanned.stderr}`).toBe(0);
-    await fillTypeBackfillAndMigrate(migrated, SET_BOTH, 'V11.17');
+    await addToMigration(
+      migrated,
+      stoppedDir,
+      'fillField',
+      "fillField({ collection: 'tasks', field: 'type', value: 'bug', filter: { title: { $in: ['a', 'b'] } } }),\nfillField({ collection: 'tasks', field: 'severity', value: 'low', filter: { type: 'bug' } }),",
+    );
+    const applied = await runMigrate(migrated);
+    expect(applied.exitCode, `V11.17: ${applied.stdout}\n${applied.stderr}`).toBe(0);
     expect(await documents('mongo_v11_migrate')).toEqual(BUGS);
     await verifiedAndSettled(
       migrated,

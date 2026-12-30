@@ -1,6 +1,6 @@
 import { MongoCollection } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { collMod, renameField, renameStoredKey } from '@internal/target-mongo/migration';
+import { collMod, fillField, renameField, renameStoredKey } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { contract } from './runner-statements-fixtures';
@@ -14,17 +14,40 @@ type Directory = { readonly dirName: string; readonly spaceId?: string };
 
 const STRING = { bsonType: 'string' };
 const DIRECTORY: Directory = { dirName: '20261201T0000_plan' };
-const FILE = 'migrations/app/20261201T0000_plan/migration.ts';
+const FILE =
+  'the migration.ts of migration 20261201T0000_plan (in migrations/app/, unless your config keeps migrations elsewhere)';
 const MIGRATION_MODULE = '@prisma/orm-mongo/migration';
-
-const KEEP = 'If the values were stored under an old name, the next steps say how to keep them.';
-const MAY_BE_REMOVED =
-  'That document may also belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
-const END = [
-  'Find them all with <query>.',
-  'An update that removes them has to set bypassDocumentValidation: true, because the old validator may refuse it.',
-  'This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The database is recorded at contract origin, so the next run starts at migration "20261201T0000_plan" again. The failed apply changed nothing.',
+const PLACE = `to the operations in ${FILE}, directly before the collMod( of collection "items"`;
+const EXAMPLE =
+  'such as { <field>: { $exists: true } } with a field that only they have, or { <field>: { $exists: false } } with one that only the others have';
+const RUN_STEPS = [
+  {
+    kind: 'user-choice',
+    label:
+      'When you have changed that migration.ts, run it with node, which writes its ops.json; until then, the same error comes back',
+  },
+  { kind: 'user-choice', label: 'When it has run, run the command again' },
 ];
+
+const KEEP = 'The next steps say how to keep the values, whether or not the field was renamed.';
+const QUERY = 'Find them all with <query>.';
+const BYPASS =
+  'An update that removes these values has to set bypassDocumentValidation: true, because the old validator may refuse it.';
+const MAY_BE_REMOVED =
+  'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.';
+const END =
+  'This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The database is recorded at contract origin, so the next run starts at migration "20261201T0000_plan" again. The failed apply changed nothing.';
+
+/** The step that adds `line`, which calls `name`, to the migration that stopped. */
+const added = (condition: string, line: string, name: string, after: string) => ({
+  kind: 'edit-file',
+  label: `${condition}, add this line ${PLACE}:\n${line}\nand add ${name} to the import from "${MIGRATION_MODULE}". ${after}`,
+});
+const STORED_NAMES = 'All names are those stored in the database';
+const unchecked = (field: string) => ({
+  kind: 'edit-file',
+  label: `If "${field}" was not renamed, and its values are needed, set checkDocuments to false in the collMod( of collection "items" in ${FILE}: it then changes the validator without looking at any document. Once this migration is applied, declare the field in the contract source, optional unless every document has it, run contract emit, and plan and apply the next migration. Until that one is applied, MongoDB refuses updates of the documents that have the field`,
+});
 
 function closed(properties: Record<string, object>, required = Object.keys(properties)) {
   return {
@@ -52,6 +75,13 @@ const changeItems = (jsonSchema: Schema) =>
     { id: 'validator.items.update', checkDocuments: true },
   );
 
+const itemsContract = (storageHash: string, jsonSchema: Schema, models: Models = {}) =>
+  contract(storageHash, models, {
+    items: new MongoCollection({
+      validator: { jsonSchema, validationLevel: 'strict', validationAction: 'error' },
+    }),
+  });
+
 /** Runs `rewrites` and then the change of the validator to `after`. */
 const run = (
   rewrites: readonly AnyMongoMigrationOperation[],
@@ -59,14 +89,9 @@ const run = (
   models: Models = {},
   directory?: Directory,
 ) => {
-  const validator = {
-    jsonSchema: after,
-    validationLevel: 'strict' as const,
-    validationAction: 'error' as const,
-  };
   return live.run(
     [...rewrites, changeItems(after)],
-    contract('dest', models, { items: new MongoCollection({ validator }) }),
+    itemsContract('dest', after, models),
     directory,
   );
 };
@@ -116,13 +141,19 @@ async function errorOnce(...input: Parameters<typeof errorOf>) {
   return error;
 }
 
-describe('MongoMigrationRunner, a document that only fields unknown to the new validator keep from fitting', () => {
+/** The line a step adds, between the words before and after it. */
+const lineIn = (label = '') => label.split('\n')[1];
+
+const SPIN_UP = timeouts.spinUpMongoMemoryServer;
+const renamed = closed({ headline: STRING, text: STRING }, ['text']);
+
+describe('MongoMigrationRunner, a document with a field the new validator does not know', () => {
   it(
-    'says for a migration on disk how to put the rename into it, and prints no command that deletes',
+    'says how to put the rename into a migration on disk, how to keep a field that was not renamed, and prints nothing that deletes',
     async () => {
       const error = await errorOf(
         strings('title', 'text'),
-        closed({ headline: STRING, text: STRING }, ['text']),
+        renamed,
         { title: 'a', text: 'b' },
         { Post: { collection: 'items', fields: ['_id', 'headline', 'text'] } },
         DIRECTORY,
@@ -133,47 +164,124 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
           'It has _id <id>. That document has "title", a field the new validator does not name.',
           KEEP,
           'If nobody needs the values of "title", remove them from the documents of collection "items".',
-          ...END,
+          BYPASS,
+          QUERY,
+          END,
         ].join(' '),
         nextActions: [
-          {
-            kind: 'edit-file',
-            label: `If "title" was renamed, add renameField("items", "title", "<new name>") to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "${MIGRATION_MODULE}". All names are those stored in the database`,
-          },
-          {
-            kind: 'run-command',
-            label:
-              'When you have added it, run the file, which writes its ops.json; until then, the same error comes back',
-            command: `node ${FILE}`,
-          },
-          { kind: 'user-choice', label: 'When the file has run, run the command again' },
+          added(
+            'If "title" was renamed',
+            'renameField("items", "title", "<new name>"),',
+            'renameField',
+            STORED_NAMES,
+          ),
+          unchecked('title'),
+          ...RUN_STEPS,
         ],
       });
+
+      const result = await run([renameField('items', 'title', 'headline')], renamed, {}, DIRECTORY);
+      expect({ ok: result.ok, documents: await stored() }).toEqual({
+        ok: true,
+        documents: [{ headline: 'a', text: 'b' }],
+      });
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
   );
 
   it(
-    'keeps every value when the printed line stands before the validator change',
+    'offers the rename beside a value when the document also lacks a required field, and both lines work',
     async () => {
-      const after = closed({ headline: STRING, text: STRING }, ['text']);
-      await store(strings('title', 'text'), [{ title: 'a', text: 'b' }, { text: 'c' }]);
+      const after = strings('headline', 'text');
+      const { why, nextActions } = await errorOf(
+        strings('title', 'text'),
+        after,
+        { title: 'a', text: 'b' },
+        {},
+        DIRECTORY,
+      );
+
+      expect({ why: why.split(' Find them all')[0], nextActions }).toEqual({
+        why: `This validator change makes "headline" required. It has _id <id>. That document has no "headline" and has "title", a field the new validator does not name. ${KEEP} If nobody needs the values of "title", remove them from the documents of collection "items". ${BYPASS}`,
+        nextActions: [
+          added(
+            'If "title" was renamed',
+            'renameField("items", "title", "<new name>"),',
+            'renameField',
+            STORED_NAMES,
+          ),
+          added(
+            'If "headline" is not the new name of another field, but needs a value',
+            'fillField({ collection: "items", field: "headline", value: <value> }),',
+            'fillField',
+            '<value> is an aggregation expression, such as "none" or { $toLong: 0 }',
+          ),
+          unchecked('title'),
+          ...RUN_STEPS,
+        ],
+      });
 
       const result = await run([renameField('items', 'title', 'headline')], after, {}, DIRECTORY);
-
       expect({ ok: result.ok, documents: await stored() }).toEqual({
         ok: true,
-        documents: [{ headline: 'a', text: 'b' }, { text: 'c' }],
+        documents: [{ headline: 'a', text: 'b' }],
       });
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
+  );
+
+  it(
+    'gives the lines for a required field of a value object, also inside a list',
+    async () => {
+      const place = (street: string) => ({
+        bsonType: 'object',
+        required: [street],
+        properties: stringFields(['city', street]),
+        additionalProperties: false,
+      });
+      const schema = (street: string) =>
+        closed({ home: place(street), stops: { bsonType: 'array', items: place(street) } });
+
+      const { nextActions } = await errorOf(
+        schema('street'),
+        schema('road'),
+        { home: { street: 'a' }, stops: [{ street: 'b' }] },
+        {},
+        DIRECTORY,
+      );
+
+      expect(nextActions?.slice(0, 2).map(({ label }) => label.split('\n').slice(1, 3))).toEqual([
+        [
+          'renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }),',
+          'renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }),',
+        ],
+        [
+          'fillStoredKey({ collection: "items", field: "home", path: "$.road", value: <value> }),',
+          'fillStoredKey({ collection: "items", field: "stops", path: "$[*].road", value: <value> }),',
+        ],
+      ]);
+      const result = await run(
+        [
+          renameStoredKey({ collection: 'items', field: 'home', path: '$.street', to: 'road' }),
+          renameStoredKey({ collection: 'items', field: 'stops', path: '$[*].street', to: 'road' }),
+        ],
+        schema('road'),
+        {},
+        DIRECTORY,
+      );
+      expect({ ok: result.ok, documents: await stored() }).toEqual({
+        ok: true,
+        documents: [{ home: { road: 'a' }, stops: [{ road: 'b' }] }],
+      });
+    },
+    SPIN_UP,
   );
 
   it(
     'asks for a filter, and prints no line without one, when another model has a field of that name',
     async () => {
       const page = strings('path', 'title');
-      const after = anyOf(page, closed({ headline: STRING, text: STRING }, ['text']));
+      const after = anyOf(page, renamed);
       const { why, nextActions } = await errorOf(
         anyOf(page, strings('text', 'title')),
         after,
@@ -185,15 +293,22 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
         DIRECTORY,
       );
 
-      expect({ why, edit: nextActions?.[0]?.label }).toEqual({
+      expect({ why, rename: nextActions?.[0] }).toEqual({
         why: [
           'It has _id <id>. Read as "Post", it has "title", a field the new validator does not name.',
           KEEP,
           'If nobody needs the values of "title", remove them only from the documents of model "Post", because other documents of the collection may need theirs.',
+          BYPASS,
+          QUERY,
           MAY_BE_REMOVED,
-          ...END,
+          END,
         ].join(' '),
-        edit: `If "title" was renamed, add renameField("items", "title", "<new name>", { filter: <filter> }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameField to the import from "${MIGRATION_MODULE}". All names are those stored in the database. For <filter>, write one that selects only the documents of model "Post": other documents of the collection may need their "title", and a rename without a filter changes those too`,
+        rename: added(
+          'If "title" was renamed',
+          'renameField("items", "title", "<new name>", { filter: <filter> }),',
+          'renameField',
+          `${STORED_NAMES}. For <filter>, write one that selects only the documents of model "Post", ${EXAMPLE}: other documents of the collection may need their "title", and a rename without a filter changes those too`,
+        ),
       });
 
       await live.db().collection('items').insertOne({ path: '/', title: 'p' });
@@ -212,158 +327,288 @@ describe('MongoMigrationRunner, a document that only fields unknown to the new v
         ],
       });
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
   );
 
   it(
-    'asks for a filter when a removed model or variant had the field',
+    'asks for a filter whenever another old kind of document had the field, except for a field the variants have from their model',
     async () => {
-      const tasks = (variants: readonly string[], ...fields: readonly string[]) => {
+      const tasks = (
+        variants: Readonly<Record<string, readonly string[]>>,
+        ...fields: readonly string[]
+      ) => {
         const { properties } = strings('type', ...fields);
         return {
           bsonType: 'object',
-          required: ['_id', 'type', ...fields],
+          required: ['_id', 'type'],
           properties,
-          oneOf: variants.map((variant) => ({
+          oneOf: Object.entries(variants).map(([variant, own]) => ({
             required: ['type'],
-            properties: { ...properties, type: { enum: [variant] } },
+            properties: { ...properties, type: { enum: [variant] }, ...stringFields(own) },
             additionalProperties: false,
           })),
         };
       };
-      const lineOf = async (before: Schema, after: Schema, document: Record<string, unknown>) => {
-        const { nextActions } = await errorOnce(before, after, document, {}, DIRECTORY);
-        return nextActions?.[0]?.label.match(/renameField\([^)]*\)/)?.[0];
-      };
-      const withFilter = 'renameField("items", "note", "<new name>", { filter: <filter> })';
-      const ticket = { title: 'a', note: 'n' };
+      const home = (own: string, ...fields: readonly string[]) =>
+        closed({ [own]: STRING, home: place(...fields) }, ['home']);
+      const lineOf = async (before: Schema, after: Schema, document: Record<string, unknown>) =>
+        lineIn((await errorOnce(before, after, document, {}, DIRECTORY)).nextActions?.[0]?.label);
+      const bug = { type: 'bug', sev: 'low' };
+      const ofSev = (options = '') => `renameField("items", "sev", "<new name>"${options}),`;
+      const filtered = ', { filter: <filter> }';
 
       expect({
-        model: await lineOf(
-          anyOf(strings('at', 'note'), strings('title', 'note')),
-          anyOf(strings('title')),
-          ticket,
+        ofTwoVariants: await lineOf(
+          tasks({ bug: ['sev'], story: ['sev'] }),
+          tasks({ bug: ['severity'], story: ['priority'] }),
+          bug,
         ),
-        variant: await lineOf(tasks(['bug', 'story'], 'title', 'note'), tasks(['story'], 'title'), {
-          ...ticket,
-          type: 'story',
-        }),
-        neither: await lineOf(
-          anyOf(strings('at'), strings('title', 'note')),
-          anyOf(strings('at'), strings('title')),
-          ticket,
+        ofOneVariant: await lineOf(
+          tasks({ bug: ['sev'], story: [] }),
+          tasks({ bug: ['severity'], story: [] }),
+          bug,
+        ),
+        ofTheModel: await lineOf(
+          tasks({ bug: [], story: [] }, 'sev'),
+          tasks({ bug: [], story: [] }, 'severity'),
+          bug,
+        ),
+        ofARemovedVariant: await lineOf(
+          tasks({ bug: [], story: [] }, 'sev'),
+          tasks({ bug: [] }, 'severity'),
+          bug,
+        ),
+        ofARemovedModel: await lineOf(
+          anyOf(strings('at', 'sev'), strings('type', 'sev')),
+          anyOf(strings('type')),
+          bug,
+        ),
+        insideTwoModels: await lineOf(
+          anyOf(home('name', 'street'), home('title', 'street')),
+          anyOf(home('name', 'road'), home('title', 'lane')),
+          { name: 'n', home: { street: 'a' } },
         ),
       }).toEqual({
-        model: withFilter,
-        variant: withFilter,
-        neither: 'renameField("items", "note", "<new name>")',
+        ofTwoVariants: ofSev(filtered),
+        ofOneVariant: ofSev(),
+        ofTheModel: ofSev(),
+        ofARemovedVariant: ofSev(filtered),
+        ofARemovedModel: ofSev(filtered),
+        insideTwoModels:
+          'renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>", filter: <filter> }),',
       });
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
   );
 
   it(
-    'gives the line for a field of a value object, also inside a list, and it works as printed',
+    'names --rename under db update, how to rename by hand, and how to declare the field',
     async () => {
-      const schema = (street: string) =>
-        closed({ home: place('city', street), stops: { bsonType: 'array', items: place(street) } });
-
-      const { nextActions } = await errorOf(
-        schema('street'),
-        schema('road'),
-        { home: { city: 'Oslo', street: 'a' }, stops: [{}, { street: 'b' }] },
-        {},
-        DIRECTORY,
-      );
-
-      expect(nextActions?.[0]?.label).toBe(
-        `For each of "home.street" and "stops.street" that was renamed, add renameStoredKey({ collection: "items", field: "home", path: "$.street", to: "<new name>" }) and renameStoredKey({ collection: "items", field: "stops", path: "$[*].street", to: "<new name>" }) to the operations in ${FILE}, directly before the collMod( of collection "items", and add renameStoredKey to the import from "${MIGRATION_MODULE}". All names are those stored in the database`,
-      );
-      const result = await run(
-        [
-          renameStoredKey({ collection: 'items', field: 'home', path: '$.street', to: 'road' }),
-          renameStoredKey({ collection: 'items', field: 'stops', path: '$[*].street', to: 'road' }),
-        ],
-        schema('road'),
-        {},
-        DIRECTORY,
-      );
-      expect({ ok: result.ok, documents: await stored() }).toEqual({
-        ok: true,
-        documents: [{ home: { city: 'Oslo', road: 'a' }, stops: [{}, { road: 'b' }] }],
+      const ticket = { title: 'a', note: 'n' };
+      const { nextActions } = await errorOf(strings('title', 'note'), strings('title'), ticket, {
+        Post: { collection: 'items', fields: ['_id', 'title'] },
       });
-    },
-    timeouts.spinUpMongoMemoryServer,
-  );
 
-  it(
-    'names --rename under db update, with the model when it is known',
-    async () => {
-      const step = (name: string, owner: string) => [
+      expect(nextActions).toEqual([
         {
           kind: 'user-choice',
-          label: `If "${name}" was renamed, run the command again with --rename ${owner}.<old field>:${owner}.<new field>. These are the names of the fields in the contract; "${name}" is the name stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it`,
+          label:
+            'If "note" was renamed, run the command again with --rename Post.<old field>:Post.<new field>. These are the names of the fields in the contract; "note" is the name stored in the database. When Prisma has no saved copy of the contract the database is at, the command says how to save it',
         },
-      ];
-      const ticket = { title: 'a', note: 'n' };
-      const errors = [
-        await errorOnce(strings('title', 'note'), strings('title'), ticket, {
-          Post: { collection: 'items', fields: ['_id', 'title'] },
-        }),
-        await errorOnce(strings('title', 'note'), strings('title'), ticket),
-        await errorOnce(closed({ home: place('city', 'zip') }), closed({ home: place('city') }), {
-          home: { city: 'Oslo', zip: '0150' },
-        }),
-      ];
-
-      expect(errors.map(({ nextActions }) => nextActions)).toEqual([
-        step('note', 'Post'),
-        step('note', '<Model>'),
-        step('home.zip', '<ValueObject>'),
+        {
+          kind: 'user-choice',
+          label:
+            'If Prisma refuses that --rename because it has already happened, change the documents yourself: run db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true }, "<new name>": { $exists: false } }, u: { $rename: { "note": "<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh. Then run the command again without --rename',
+        },
+        {
+          kind: 'edit-file',
+          label:
+            'If "note" was not renamed, and its values are needed, declare the field in the contract source, optional unless every document has it; then run contract emit, and run the command again',
+        },
       ]);
+
+      await live.db().command({
+        update: 'items',
+        updates: [
+          {
+            q: { note: { $exists: true }, remark: { $exists: false } },
+            u: { $rename: { note: 'remark' } },
+            multi: true,
+          },
+        ],
+        bypassDocumentValidation: true,
+      });
+      expect(await stored()).toEqual([{ title: 'a', remark: 'n' }]);
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
   );
 
   it(
-    "gives no rename for an extension's migration, for a document with another problem, or for one of two kinds",
+    'gives the rename by hand under db update a filter, and none for a list, which $rename does not reach into',
     async () => {
-      const errors = {
-        extension: await errorOnce(
+      const byHand = async (...input: Parameters<typeof errorOnce>) =>
+        (await errorOnce(...input)).nextActions?.[1]?.label.match(
+          /change the documents yourself: (.*?)(\. For <filter>|\. Then)/,
+        )?.[1];
+      const page = strings('path', 'title');
+      const stops = (street: string) =>
+        closed({ stops: { bsonType: 'array', items: place(street) } });
+
+      expect([
+        await byHand(anyOf(page, strings('text', 'title')), anyOf(page, renamed), {
+          title: 'a',
+          text: 'b',
+        }),
+        await byHand(closed({ home: place('street') }), closed({ home: place('road') }), {
+          home: { street: 'a' },
+        }),
+        await byHand(stops('street'), stops('road'), { stops: [{ street: 'a' }] }),
+      ]).toEqual([
+        'run db.runCommand({ update: "items", updates: [{ q: { $and: [<filter>, { "title": { $exists: true }, "<new name>": { $exists: false } }] }, u: { $rename: { "title": "<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh',
+        'run db.runCommand({ update: "items", updates: [{ q: { "home.street": { $exists: true }, "home.<new name>": { $exists: false } }, u: { $rename: { "home.street": "home.<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh',
+        'rename "stops.street" with an update of your own, because $rename does not reach into a list',
+      ]);
+    },
+    SPIN_UP,
+  );
+
+  it(
+    "gives no steps for an extension's migration, for a document with another problem, or for one of two kinds",
+    async () => {
+      const typed = closed({ title: STRING, level: { bsonType: 'int' } });
+      const errors = [
+        await errorOnce(
           strings('title', 'note'),
           strings('title'),
           { title: 'a', note: 'n' },
           {},
           { ...DIRECTORY, spaceId: 'audit' },
         ),
-        anotherProblem: await errorOnce(
-          strings('title'),
-          strings('headline'),
-          { title: 'a' },
+        await errorOnce(
+          strings('title', 'level', 'note'),
+          typed,
+          { title: 'a', level: '1', note: 'n' },
           {},
           DIRECTORY,
         ),
-        twoKinds: await errorOnce(
+        await errorOnce(
           closed({ text: STRING, title: STRING }, []),
           anyOf(strings('text'), strings('title')),
           { text: 'x', title: 'y' },
           {},
           DIRECTORY,
         ),
-      };
+      ];
 
       expect(
-        Object.values(errors).map(({ why, nextActions }) => ({
-          nextActions,
-          keep: why.includes(KEEP),
-          canGo: why.includes('If nobody needs'),
-        })),
+        errors.map(({ why, nextActions }) => [nextActions, why.includes('If nobody needs')]),
       ).toEqual([
-        { nextActions: undefined, keep: false, canGo: true },
-        { nextActions: undefined, keep: false, canGo: false },
-        { nextActions: undefined, keep: false, canGo: false },
+        [undefined, true],
+        [undefined, false],
+        [undefined, false],
       ]);
     },
-    timeouts.spinUpMongoMemoryServer,
+    SPIN_UP,
+  );
+});
+
+describe('MongoMigrationRunner, a document that lacks a required field, in a migration on disk', () => {
+  const fillStepOf = async (
+    before: Schema,
+    after: Schema,
+    document: Record<string, unknown>,
+    models?: Models,
+  ) => {
+    const { why, nextActions } = await errorOnce(before, after, document, models, DIRECTORY);
+    return {
+      deletes: /delete|--backfill/.test(`${why} ${JSON.stringify(nextActions)}`),
+      steps: nextActions?.length,
+      step: nextActions?.[0],
+    };
+  };
+  const VALUE = '<value> is an aggregation expression, such as "none" or { $toLong: 0 }';
+
+  it(
+    'gives the line that fills it, never says to delete the migration, and the line works',
+    async () => {
+      const after = strings('title', 'plan');
+
+      expect(await fillStepOf(strings('title'), after, { title: 'a' })).toEqual({
+        deletes: false,
+        steps: 3,
+        step: added(
+          'To give "plan" a value',
+          'fillField({ collection: "items", field: "plan", value: <value> }),',
+          'fillField',
+          VALUE,
+        ),
+      });
+
+      await store(strings('title'), [{ title: 'a' }]);
+      const result = await run(
+        [fillField({ collection: 'items', field: 'plan', value: 'none' })],
+        after,
+        {},
+        DIRECTORY,
+      );
+      expect({ ok: result.ok, documents: await stored() }).toEqual({
+        ok: true,
+        documents: [{ title: 'a', plan: 'none' }],
+      });
+    },
+    SPIN_UP,
+  );
+
+  it(
+    'asks for a filter when another model does without the field, and for a line for each variant when it is the discriminator',
+    async () => {
+      const { properties } = strings('title', 'type');
+      const tasks = {
+        bsonType: 'object',
+        required: ['_id', 'title', 'type'],
+        properties,
+        oneOf: ['bug', 'story'].map((variant) => ({
+          required: ['type'],
+          properties: { ...properties, type: { enum: [variant] } },
+          additionalProperties: false,
+        })),
+      };
+      const page = strings('path');
+
+      expect([
+        await fillStepOf(
+          anyOf(page, strings('title')),
+          anyOf(page, strings('title', 'plan')),
+          { title: 'a' },
+          {
+            Page: { collection: 'items', fields: ['_id', 'path'] },
+            Post: { collection: 'items', fields: ['_id', 'title', 'plan'] },
+          },
+        ),
+        await fillStepOf(strings('title'), tasks, { title: 'a' }),
+      ]).toEqual([
+        {
+          deletes: false,
+          steps: 3,
+          step: added(
+            'To give "plan" a value',
+            'fillField({ collection: "items", field: "plan", value: <value>, filter: <filter> }),',
+            'fillField',
+            `${VALUE}. For <filter>, write one that selects only the documents of model "Post", ${EXAMPLE}: other documents of the collection may do without "plan"`,
+          ),
+        },
+        {
+          deletes: false,
+          steps: 3,
+          step: added(
+            'To give "type" a value',
+            'fillField({ collection: "items", field: "type", value: <value>, filter: <filter> }),',
+            'fillField',
+            `${VALUE}. Write the line for "type" once for each variant, with its value and a filter that selects its documents`,
+          ),
+        },
+      ]);
+    },
+    SPIN_UP,
   );
 });

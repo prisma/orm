@@ -1,4 +1,4 @@
-import { asNamespaceId, type ContractModel } from '@internal/contract/types';
+import { asNamespaceId } from '@internal/contract/types';
 import { fieldRewriteOf, prismaCollectionsMissingFailure } from '@internal/family-mongo/control';
 import type {
   MongoRunnerDependencies,
@@ -47,10 +47,8 @@ import {
   documentFitOf,
   isSameValidatorSchema,
   type MongoContract,
-  type MongoModelStorage,
   modelFieldStoredAs,
   modelsOfShapes,
-  mongoModelsOf,
   type PairedDocumentShape,
   type ParsedValidator,
   pairValidators,
@@ -165,6 +163,7 @@ import {
 } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
+import { modelsByName } from './mongo-stored-kinds';
 import {
   isReadWhole,
   schemaDepth,
@@ -172,10 +171,10 @@ import {
   typedValueFrom,
 } from './mongo-typed-document';
 import {
+  changeMigrationSteps,
+  fieldProblemsOf,
+  keepValuesUnderDbUpdate,
   removableValuesText,
-  renameInMigration,
-  renameWithStatement,
-  unknownFieldsOf,
 } from './mongo-unknown-fields';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
@@ -921,18 +920,30 @@ function problemText(problem: DocumentProblem): string {
   }
 }
 
+/** The contract that `migration` leads to: a later migration of the run may rename its models. */
+function contractAfter(
+  { edge }: PlannedMigration,
+  destination: MongoContract,
+): Pick<MongoContract, 'domain'> | undefined {
+  if (edge === undefined || edge.to === destination.storage.storageHash) return destination;
+  return edge.destinationContractJson === undefined
+    ? undefined
+    : blindCast<
+        Pick<MongoContract, 'domain'>,
+        'the caller read this contract from its snapshot, and its domain has the same form in JSON'
+      >(edge.destinationContractJson);
+}
+
 /** Names the kind of document a shape of the new validator describes, by its model; `undefined` when the shape could be of several models. */
 type KindNames = (shape: ValidatorDocumentShape) => string | undefined;
 
 function kindNamesOf(
-  contract: MongoContract,
+  contract: Pick<MongoContract, 'domain'> | undefined,
   collection: string,
   validator: ParsedValidator,
 ): KindNames {
-  const models: Readonly<Record<string, ContractModel<MongoModelStorage>>> = Object.assign(
-    {},
-    ...Object.keys(contract.domain.namespaces).map((id) => mongoModelsOf(contract.domain, id)),
-  );
+  if (contract === undefined) return () => undefined;
+  const models = modelsByName(contract);
   const rootNames = modelsOfShapes(validator, models, collection);
   return ({ root, discriminator }) => {
     const rootName = rootNames.get(root);
@@ -2610,7 +2621,11 @@ export class MongoMigrationRunner {
               operation,
               failing,
               options.destinationContract,
-              { ...position, migration: source },
+              {
+                ...position,
+                migration: source,
+                contractAfter: contractAfter(migration, options.destinationContract),
+              },
             )) ??
             runnerFailure(
               'MIGRATION.PRECHECK_FAILED',
@@ -2892,6 +2907,8 @@ export class MongoMigrationRunner {
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;
+      /** The contract this migration leads to, which names its models; `undefined` when the run does not have it. */
+      readonly contractAfter: Pick<MongoContract, 'domain'> | undefined;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const { operationIndex, plan } = position;
@@ -2938,49 +2955,54 @@ export class MongoMigrationRunner {
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
     const kindsBefore = fields === undefined ? [] : possibleKindsOf(fields, before);
     const kindBefore = kindsBefore.length === 1 ? kindsBefore[0] : undefined;
-    const unknownFields =
+    const fieldProblems =
       fields !== undefined && fit !== undefined && after.complete && isReadWhole(schemaAfter)
-        ? unknownFieldsOf(fields, fit, [
-            ...after.documentShapes,
-            ...pairing.unpairedBefore.filter((shape) => shape !== kindBefore),
-          ])
-        : [];
-    const hasOnlyUnknownFields = unknownFields.length > 0;
+        ? fieldProblemsOf(fields, fit, {
+            before: before.documentShapes,
+            after: after.documentShapes,
+            removed: pairing.unpairedBefore,
+            own: kindBefore,
+          })
+        : undefined;
+    const unknownFields = fieldProblems?.unknown ?? [];
+    const hasUnknownFields = unknownFields.length > 0;
+    const hasFieldProblems = hasUnknownFields || (fieldProblems?.missing ?? []).length > 0;
     const kindName: KindNames = (shape) =>
       otherMisfits.length > 0 ||
       (fields !== undefined && misfit !== undefined && isKnownKind(fields, after, misfit))
-        ? kindNamesOf(contract, collection, after)(shape)
+        ? kindNamesOf(position.contractAfter, collection, after)(shape)
         : undefined;
     const model =
-      !hasOnlyUnknownFields || misfit === undefined || misfit.shape.discriminator !== undefined
+      !hasFieldProblems || misfit === undefined || misfit.shape.discriminator !== undefined
         ? undefined
         : kindName(misfit.shape);
     const { dirName } = position.migration;
-    const renameSteps =
-      !hasOnlyUnknownFields || source === 'extensionMigration'
-        ? undefined
-        : dirName === undefined
-          ? renameWithStatement(unknownFields, model)
-          : renameInMigration(collection, unknownFields, model, dirName);
+    const ownSteps = (() => {
+      if (fieldProblems === undefined || !hasFieldProblems) return undefined;
+      if (source === 'appMigration' && dirName !== undefined) {
+        return changeMigrationSteps(collection, fieldProblems, model, dirName);
+      }
+      return source === 'contract' && hasUnknownFields
+        ? keepValuesUnderDbUpdate(collection, fieldProblems, model)
+        : undefined;
+    })();
+    const mayBeRemoved =
+      kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape)) &&
+      misfits.some(({ problems }) => problems.some(({ kind }) => kind === 'undeclared'));
     const found = [
       `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...misfitSentences(fit, kindName, after),
-      ...(renameSteps === undefined
+      ...(ownSteps === undefined || !hasUnknownFields
         ? []
-        : ['If the values were stored under an old name, the next steps say how to keep them.']),
-      ...removableValuesText(collection, unknownFields, model),
-      ...(kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape))
-        ? [
-            `${hasOnlyUnknownFields ? 'That document may also' : 'It may'} belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.`,
-          ]
-        : []),
+        : ['The next steps say how to keep the values, whether or not the field was renamed.']),
+      ...removableValuesText(collection, unknownFields, model, hadValidator),
       `Find them all with ${query} in mongosh.`,
     ];
     const uncheckable =
       misfits.length > 0 &&
       misfits.every(({ problems }) => problems.every(({ kind }) => kind === 'unaddressableName'));
     const backfills =
-      uncheckable || hasOnlyUnknownFields || !hadValidator || source === 'extensionMigration'
+      uncheckable || hasUnknownFields || !hadValidator || source !== 'contract'
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
@@ -2998,12 +3020,12 @@ export class MongoMigrationRunner {
           'A document that holds such a field can never fit the validator, so changing the documents does not help: store the field under a name without "." that does not start with "$".',
         ];
       }
-      if (hasOnlyUnknownFields) {
-        return hadValidator
-          ? [
-              'An update that removes them has to set bypassDocumentValidation: true, because the old validator may refuse it.',
-            ]
-          : [];
+      if (hasUnknownFields) return [];
+      if (ownSteps !== undefined) {
+        return [
+          `The next steps say how to give ${quotedList((fieldProblems?.missing ?? []).map(({ path }) => path.join('.')))} a value.`,
+          ...(hadValidator ? [byHandAdvice(collection, source)] : []),
+        ];
       }
       if (hadValidator) return [...backfills.sentences, byHandAdvice(collection, source)];
       return [
@@ -3015,8 +3037,13 @@ export class MongoMigrationRunner {
     const why = [
       ...found,
       ...advice,
+      ...(mayBeRemoved
+        ? [
+            'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.',
+          ]
+        : []),
       ...{
-        appMigration: hasOnlyUnknownFields
+        appMigration: hasUnknownFields
           ? []
           : [
               "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
@@ -3037,7 +3064,7 @@ export class MongoMigrationRunner {
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'does' : 'do'} not fit the new validator`,
       {
         why,
-        ...renameSteps,
+        ...ownSteps,
         meta: {
           operationId: op.id,
           documentsFailingValidator: {

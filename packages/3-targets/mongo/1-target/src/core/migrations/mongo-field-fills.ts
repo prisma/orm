@@ -8,19 +8,12 @@ import {
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import {
-  canonicalize,
   collectionOfModel,
   embeddingModelOf,
   type MongoContract,
-  modelsOfShapes,
-  mongoModelsOf,
   ownStoredNameOf,
-  pairValidators,
-  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  type ValidatorRootShape,
-  type ValidatorShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -43,6 +36,7 @@ import {
   originModelOf,
   storedFieldsKeptOf,
 } from './mongo-statement-planning';
+import { fieldInKind, type RequiredFieldPlan, storedKindsOf } from './mongo-stored-kinds';
 import { FillFieldCall } from './op-factory-call';
 
 const EMPTY_LIST: MongoTemporaryValue = { expression: [], text: '[]' };
@@ -62,7 +56,8 @@ export type NotFilledReason =
   | 'noTemporaryValue'
   | 'underUniqueIndex'
   | 'reachesRemovedKind'
-  | 'mayBeNew';
+  | 'mayBeNew'
+  | 'insideObject';
 
 const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   noTemporaryValue:
@@ -70,7 +65,9 @@ const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
   underUniqueIndex:
     'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
   mayBeNew:
-    'Prisma has no saved copy of the contract the database is at. The collection stores several models, and the old validator does not show which documents are of this one. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator.',
+    'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator.',
+  insideObject:
+    'Prisma has no saved copy of the contract the database is at, and without it the plan fills no field inside an object that a document holds. Applying the plan stops while a document that lacks the field fails the new validator.',
   reachesRemovedKind:
     'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
 };
@@ -147,98 +144,29 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
   );
 }
 
-/** What is known of a required field in the documents already stored: they had it, or may have had it, before the change; it is new to them; or it may be new, because nothing says which documents are its model's. */
-type OriginOfField = 'stored' | 'new' | 'mayBeNew';
-
-/**
- * Without an origin contract, what the validators say of a field of `model`. When its root model's shape pairs, that shape's old counterpart decides. When it does not, each old shape without a counterpart may be the model's, with other fields; with no such shape the model is new, and has no documents. With no validator in the destination there is no shape to look for, and any model's field of that name counts.
- */
-function inOriginValidator(
-  { contract, schema, destination }: FillInput,
-  model: ModelCoordinate,
-  collection: string,
-  storedName: string,
-): OriginOfField {
-  const before = schema.collection(collection)?.validator;
-  if (before === undefined) return 'stored';
-  const shapesBefore = parseValidator(before.jsonSchema);
-  const after = destination.collection(collection)?.validator;
-  const isDeclaredBy = (shape: ValidatorShape) => Object.hasOwn(shape.properties, storedName);
-  const isDeclaredIn = (root: ValidatorRootShape) => [root, ...root.variants].some(isDeclaredBy);
-  if (after === undefined) {
-    return shapesBefore.documentShapes.some(isDeclaredBy) ? 'stored' : 'new';
-  }
-  const shapes = parseValidator(after.jsonSchema);
-  const rootName = modelAt(contract, model)?.base?.model ?? model.model;
-  const names = modelsOfShapes(
-    shapes,
-    mongoModelsOf(contract.domain, model.namespaceId),
-    collection,
-  );
-  const pairs = pairValidators(shapesBefore, shapes).rootShapes;
-  const counterpartOf = (root: ValidatorRootShape) =>
-    pairs.find((pair) => pair.after === root)?.before;
-  const named = shapes.rootShapes.find((root) => names.get(root) === rootName);
-  const known = named === undefined ? undefined : counterpartOf(named);
-  if (known !== undefined) return isDeclaredIn(known) ? 'stored' : 'new';
-  const possible =
-    named === undefined ? shapes.rootShapes.filter((root) => !names.has(root)) : [named];
-  const counterparts = possible.map(counterpartOf);
-  const candidates = [
-    ...counterparts.flatMap((root) => (root === undefined ? [] : [root])),
-    ...(counterparts.includes(undefined)
-      ? shapesBefore.rootShapes.filter((root) => !pairs.some((pair) => pair.before === root))
-      : []),
-  ];
-  return candidates.every(isDeclaredIn) ? 'stored' : 'mayBeNew';
-}
-
-/**
- * Without an origin contract, whether a fill of `model`'s field would also write into documents of a kind the destination validator is not known to describe, such as those of a removed variant.
- */
-function reachesUnpairedKind(
-  { contract, schema, destination, match }: FillInput,
-  model: ModelCoordinate,
-  collection: string,
-): boolean {
-  const before = schema.collection(collection)?.validator;
-  const after = destination.collection(collection)?.validator;
-  if (match !== undefined || before === undefined || after === undefined) return false;
-  const variant = selectedVariantOf(contract.domain, model);
-  const { unpairedBefore } = pairValidators(
-    parseValidator(before.jsonSchema),
-    parseValidator(after.jsonSchema),
-  );
-  return unpairedBefore.some(({ discriminator, properties, closed }) => {
-    if (variant === undefined) return true;
-    if (discriminator?.field === variant.field) {
-      return canonicalize(discriminator.value) === canonicalize(variant.value);
-    }
-    return !closed || Object.hasOwn(properties, variant.field);
-  });
-}
-
-/** What the origin says of the field: whether the origin model stored it, unless a rename moves the origin's field of that name away, or, without an origin contract, what the origin validator says. */
-function inOrigin(
+/** What to do with a required field: nothing when the origin model stored it, unless a rename moves the origin's field of that name away; without an origin contract, the stored kinds of document decide. */
+function requiredFieldPlan(
   input: FillInput,
   field: FieldCoordinate,
   collection: string,
   storedName: string,
-): OriginOfField {
-  if (input.match === undefined) {
-    return inOriginValidator(input, field, collection, storedName);
+): RequiredFieldPlan {
+  const { match } = input;
+  if (match === undefined) {
+    return (
+      storedKindsOf(input, collection)?.requiredField(field, fieldInKind(storedName)) ?? 'nothing'
+    );
   }
-  const origin = originModelOf(field, input.match);
-  const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);
-  if (origin === undefined || model === undefined) return 'stored';
-  const originField = originFieldOf(field, input.match.fieldRenames);
+  const origin = originModelOf(field, match);
+  const model = origin === undefined ? undefined : modelAt(match.fromContract, origin);
+  if (origin === undefined || model === undefined) return 'nothing';
+  const originField = originFieldOf(field, match.fieldRenames);
   const movedAway =
-    destinationFieldOf({ ...origin, field: originField }, input.match.fieldRenames) !== field.field;
+    destinationFieldOf({ ...origin, field: originField }, match.fieldRenames) !== field.field;
   return !movedAway &&
-    (Object.hasOwn(model.fields, originField) ||
-      storedFieldsKeptOf(input.match, origin).has(storedName))
-    ? 'stored'
-    : 'new';
+    (Object.hasOwn(model.fields, originField) || storedFieldsKeptOf(match, origin).has(storedName))
+    ? 'nothing'
+    : 'fill';
 }
 
 /** Whether a unique index covers the field, so that one value in every document would break it. */
@@ -368,20 +296,20 @@ export function planFieldFills(
           return [];
         }
         if (backfilled(input.statements, coordinate)) return [];
-        const origin = inOrigin(input, coordinate, collection, storedName);
-        if (origin === 'stored') return [];
+        const planned = requiredFieldPlan(input, coordinate, collection, storedName);
+        if (planned === 'nothing') return [];
         if (definition.discriminator?.field === field) {
           const refusal = newDiscriminatorRefusal(input, model, field, collection);
           if (refusal !== undefined) refusals.push(refusal);
           return [];
         }
-        if (origin === 'mayBeNew') return notFilled(coordinate, collection, 'mayBeNew');
+        if (planned === 'leaveUncertain') return notFilled(coordinate, collection, 'mayBeNew');
         if (underUniqueIndex(input.destination, collection, storedName)) {
           return notFilled(coordinate, collection, 'underUniqueIndex');
         }
         const value = temporaryValueOf(contractField, input.lookups);
         if (value === undefined) return notFilled(coordinate, collection, 'noTemporaryValue');
-        if (reachesUnpairedKind(input, model, collection)) {
+        if (planned === 'leaveRemovedKind') {
           return notFilled(coordinate, collection, 'reachesRemovedKind');
         }
         const variant = selectedVariantOf(input.contract.domain, model);

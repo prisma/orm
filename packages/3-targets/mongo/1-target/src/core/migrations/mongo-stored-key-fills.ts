@@ -45,6 +45,7 @@ import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
+import { keyInKind, storedKindsOf } from './mongo-stored-kinds';
 import {
   type StoredPlace,
   type StoredType,
@@ -251,10 +252,14 @@ function fieldText(required: RequiredField, contract: MongoContract): string {
 }
 
 /** The field as a statement names it, such as `Address.zip`. */
+function subjectText(subject: RequiredField['subject'], contract: MongoContract): string {
+  return subject.kind === 'valueObjectField'
+    ? valueObjectFieldStatementText(contract, subject)
+    : fieldStatementText(contract, subject);
+}
+
 function statementText(required: RequiredField, contract: MongoContract): string {
-  return required.subject.kind === 'valueObjectField'
-    ? valueObjectFieldStatementText(contract, required.subject)
-    : fieldStatementText(contract, required.subject);
+  return subjectText(required.subject, contract);
 }
 
 function refused(
@@ -409,8 +414,36 @@ function plannedRewriteOf(fill: PlannedFill, contract: MongoContract): PlannedRe
   };
 }
 
+/** Without an origin contract: the required fields inside value objects and embedded models that some stored documents may lack. */
+function keysNotFilledWarnings(input: StoredKeyFillInput): readonly MongoPlannerConflict[] {
+  const { contract } = input;
+  const placesOf = storedPlacesOf(contract);
+  return storedTypesOf(contract).flatMap(({ type, storedNames, subjectOf, isRequired }) => {
+    const places = placesOf(type);
+    if (!places.ok) return [];
+    return Object.entries(storedNames).flatMap(([name, key]) => {
+      const mayLackIt = places.value.some(
+        (place) =>
+          collectionControlPolicy(contract, place.collection) === 'managed' &&
+          (storedKindsOf(input, place.collection)?.requiredField(
+            place.model,
+            keyInKind(place, key),
+          ) ?? 'nothing') !== 'nothing',
+      );
+      if (!isRequired(name) || !mayLackIt) return [];
+      return [
+        requiredFieldNotFilledWarning(
+          subjectText(subjectOf(name), contract),
+          'insideObject',
+          'byHand',
+        ),
+      ];
+    });
+  });
+}
+
 /**
- * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; such a field, and one whose type has none, gets a warning, and is left with a field that was optional to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is known to have changed.
+ * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; such a field, and one whose type has none, gets a warning, and is left with a field that was optional to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is filled, and a key that some stored objects may lack gets the warning.
  */
 export function planStoredKeyFills(input: StoredKeyFillInput): Result<
   {
@@ -438,7 +471,9 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
       }),
     );
   if (fromContract === null) {
-    return conflicts.length > 0 ? notOk(conflicts) : ok({ fills: [], warnings: [] });
+    return conflicts.length > 0
+      ? notOk(conflicts)
+      : ok({ fills: [], warnings: keysNotFilledWarnings(input) });
   }
   const contracts = { fromContract, contract };
   const placesOf = storedPlacesOf(contract);
@@ -540,6 +575,7 @@ function storedTypesOf(contract: MongoContract) {
     ({ coordinate, valueObject }) => ({
       type: { kind: 'valueObject', valueObject: coordinate } as const,
       storedNames: valueObjectStoredNamesOf(valueObject),
+      isRequired: (field: string) => valueObject.fields[field]?.nullable === false,
       subjectOf: (field: string) => ({
         kind: 'valueObjectField' as const,
         namespaceId: asNamespaceId(coordinate.namespaceId),
@@ -556,6 +592,7 @@ function storedTypesOf(contract: MongoContract) {
           {
             type: { kind: 'embeddedModel', model: coordinate } as const,
             storedNames: ownStoredNamesOf(model),
+            isRequired: (field: string) => model.fields[field]?.nullable === false,
             subjectOf: (field: string) => ({ kind: 'field' as const, ...coordinate, field }),
           },
         ];

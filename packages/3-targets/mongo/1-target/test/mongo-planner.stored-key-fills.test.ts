@@ -639,3 +639,60 @@ describe('MongoMigrationPlanner, a value object that loses a field and gains a r
     });
   });
 });
+
+describe('MongoMigrationPlanner, a required field inside a value object and no origin contract', () => {
+  const text = { bsonType: 'string' };
+  const schema = (...fields: readonly string[]) => ({
+    bsonType: 'object',
+    required: ['_id', 'addresses'],
+    properties: {
+      _id: { bsonType: 'objectId' },
+      addresses: {
+        bsonType: 'array',
+        items: {
+          bsonType: 'object',
+          required: fields,
+          properties: Object.fromEntries(fields.map((field) => [field, text])),
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  });
+  const warningsOf = (before: Record<string, unknown>, address: Record<string, FieldTypeSpec>) => {
+    const outcome = plan({
+      from: null,
+      to: users('to', address, { jsonSchema: schema(...Object.keys(address)) }),
+      schema: [schemaCollection('users', { jsonSchema: before })],
+      fromDatabase: true,
+    });
+    if (outcome.kind !== 'success') throw new Error(JSON.stringify(outcome.conflicts));
+    return (outcome.warnings ?? []).map(({ summary, why }) => ({ summary, why }));
+  };
+
+  it('is not filled, and gets a warning when stored objects may lack it', () => {
+    const withoutAddresses = {
+      bsonType: 'object',
+      required: ['_id'],
+      properties: { _id: { bsonType: 'objectId' } },
+      additionalProperties: false,
+    };
+
+    expect({
+      new: warningsOf(schema('street'), { street: STRING, code: STRING }),
+      optional: warningsOf(schema('street'), { street: STRING, code: OPTIONAL_STRING }),
+      stored: warningsOf(schema('street', 'code'), { street: STRING, code: STRING }),
+      fieldItselfNew: warningsOf(withoutAddresses, { code: STRING }).map(({ summary }) => summary),
+    }).toEqual({
+      new: [
+        {
+          summary: 'New required field "Address.code" gets no value in the existing documents',
+          why: 'Prisma has no saved copy of the contract the database is at, and without it the plan fills no field inside an object that a document holds. Applying the plan stops while a document that lacks the field fails the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
+        },
+      ],
+      optional: [],
+      stored: [],
+      fieldItselfNew: [],
+    });
+  });
+});

@@ -8,7 +8,7 @@ import { useUsersDatabase } from './runner-users-fixtures';
 const live = useUsersDatabase('runner_document_check_shared_test');
 
 const MAY_BE_REMOVED =
-  'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
+  'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.';
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
 const RUN_AGAIN =
@@ -115,9 +115,9 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       expect(withoutIdAndQuery(why)).toBe(
         [
           'It has _id <id>. That document has no "name", holds a value of type string in "level", which the new validator does not allow there, and has "title", a field the new validator does not name.',
-          MAY_BE_REMOVED,
           'Find them all with <query>.',
           BY_HAND,
+          MAY_BE_REMOVED,
           RUN_AGAIN,
         ].join(' '),
       );
