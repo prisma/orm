@@ -81,7 +81,7 @@ Your contract requires database capabilities first available in PostgreSQL 17 (d
 (`db.mergeReturning` is made up. The supported versions of PostgreSQL all provide the same capabilities today.) This refusal isn't reported as drift, and the message suggests no command, because none can upgrade a server.[^POS-95954][^POS-80263] No setting turns the check off.[^POS-24456]
 
 [^POS-95954]: **POS-95954.** A capability that the server lacks must be reported as a refusal of its own, and never as drift. *Applies to:* Every command that compares a database with a contract, on every SQL database.
-[^POS-80263]: **POS-80263.** The refusal of a database that lacks a capability must suggest no command, and advise to upgrade the database or to remove the capability from the contract. *Applies to:* Every command that checks the capabilities, because no command can upgrade a server. For a key that no known version provides, it advises only to remove it.
+[^POS-80263]: **POS-80263.** The refusal of a database that lacks a capability must suggest no command, and advise to upgrade the database or to remove the capability from the contract. *Applies to:* Every command that checks the capabilities, because no command can upgrade a server. For a key that no known version provides, it advises only to remove it. *Why:* [Errors](../errors.md#no-error-advises-resetting-a-database-or-changing-its-policies)
 
 - A key that no known version provides, such as a typing error, is refused in the same way.[^POS-84666] So Prisma ORM needs no list of all valid keys.[^POS-84666]
 - A database older than the oldest supported version is always refused.[^POS-60946]

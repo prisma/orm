@@ -128,7 +128,7 @@ Each attribute is described in one place, with its arguments.[^POS-71398] `contr
 
 Each mistake is reported at its place in the text, while the team is still writing, and long before a query or a migration reaches a database.[^POS-35112]
 
-[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [From a source to the files](emitting.md#contract-emit-validates-the-contract-without-a-database)
+[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-contractjson-and-its-types-to-contractdts), [From a source to the files](emitting.md#contract-emit-validates-the-contract-without-a-database), [Errors](../errors.md#prisma-orm-catches-mistakes-in-the-editor-while-emitting-and-before-a-statement-is-sent), [Writing an error or a warning](../errors/writing-errors.md#warnings-of-the-same-kind-are-collected-and-shown-together)
 
 <!-- recall:begin -->
 

@@ -30,6 +30,14 @@ A value passes through several forms on its way: it is written in a contract, st
 
 [Scalar types](../../reference/scalar-types.md) lists the types of each database.
 
+## Prisma ORM reads a `BigInt` or a `Decimal` with all its digits, or reports an error
+
+This section comes with wmadden-electric/docs-subjects-2.
+
+## `DateTime` is read as a JavaScript `Date`, and calendar dates as text
+
+This section comes with wmadden-electric/docs-subjects-2.
+
 <!-- recall:begin -->
 
 ## More on this subject

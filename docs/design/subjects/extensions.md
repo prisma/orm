@@ -52,9 +52,17 @@ An extension also has limits on what it may cost. Emitting a contract takes time
 - **Prisma changes the storage of extensions before the application's** ([ADR 212](../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
 - **An extension can't replace a built-in operator.** If `eq` would give wrong results on its data type, it offers an operator under a name of its own ([ADR 214](../../architecture%20docs/adrs/ADR%20214%20-%20Extension%20operator%20surface%20namespaced%20replacement%20operators.md)). Two extensions can use one name for operators on different codecs, but not on the same one ([ADR 342](../../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md)).
 
+## A team adds an extension by naming it in the config and in the client
+
+This section comes with wmadden-electric/docs-subjects-2.
+
 <!-- recall:begin -->
 
 ## More on this subject
+
+**Subject Page**
+
+- [Writing an extension](extensions/writing-an-extension.md): A placeholder for the page of this name that wmadden-electric/docs-subjects-2 brings.
 
 **ADR**
 

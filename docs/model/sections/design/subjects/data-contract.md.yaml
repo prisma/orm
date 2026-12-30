@@ -38,5 +38,5 @@
   hash: "68b5dddc"
   entries: "POS-24901 cd72710f, POS-50891 db7b42c1, POS-74986 c328e319"
 - heading: "Tools read `contract.json` without running any code of the application"
-  hash: "d5f48d45"
-  entries: "POS-20160 06cf939a, POS-23366 ffe9f9c8, POS-24030 1be3eb84, POS-26203 ae47a36e, POS-29807 e7607dd2, POS-84006 73d78b92, POS-90446 401b287f"
+  hash: "9537ca9d"
+  entries: "POS-20160 06cf939a, POS-23366 ffe9f9c8, POS-24030 1be3eb84, POS-26203 b70e01a8, POS-29807 e7607dd2, POS-84006 73d78b92, POS-90446 401b287f"

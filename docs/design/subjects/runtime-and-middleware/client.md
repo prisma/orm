@@ -118,7 +118,7 @@ Some problems don't stop a query, and only the log tells of them:
 
 So a client without the option `log` writes errors, warnings and information to the console.[^POS-55053] If it wrote nothing, nobody would learn, for example, that the application is connected to the wrong database. Messages at debug level are left out, because at least one comes with every statement.[^POS-11107] Each message is an object with fields, such as a code, and not only a line of text.[^POS-33995]
 
-[^POS-55053]: **POS-55053.** If the application passes no logger, the client must write errors, warnings and information to the console. *Applies to:* Every client on every database.
+[^POS-55053]: **POS-55053.** If the application passes no logger, the client must write errors, warnings and information to the console. *Applies to:* Every client on every database. *Why:* [Errors](../errors.md#prisma-orm-warns-about-a-problem-that-neednt-stop-the-work)
 [^POS-11107]: **POS-11107.** Without a logger of the application, the client must leave out messages at debug level. *Applies to:* Every client on every database. A logger that the application passes gets them, too, if it has a method for them.
 [^POS-33995]: **POS-33995.** Each message that the client logs must be an object with fields, and not only a line of text. *Applies to:* Every message, on the console and to the application's own logger.
 
