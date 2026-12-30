@@ -125,7 +125,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     it('is refused in a plan from the contracts, which says to stop the writes before the migration is applied', () => {
       expect(whyOf(plan('prisma_locks', APP_SPACE_ID, null, false))).toEqual([
-        `${RESERVED} ${MAP} Then run the command again. If a database already holds documents in "prisma_locks", a migration planned from the contract that database is at renames the collection with them. Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. Only then apply the migration.`,
+        `${RESERVED} ${MAP} Then run the command again. If a database already holds documents in "prisma_locks", a migration planned from the contract that database is at renames the collection with them. On a database that Prisma's migrations have not changed yet, a plan does not see the collection: rename it by hand before you apply one, with db.getCollection("prisma_locks").renameCollection(<new name>). Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. Only then apply the migration.`,
       ]);
     });
 
@@ -206,7 +206,12 @@ describe("collections of Prisma's names in a contract", () => {
           { kind: 'edit-file' },
           { kind: 'run-command', command: '{bin} contract emit' },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
-          { kind: 'user-choice', label: expect.stringMatching(/^Plan a migration/) },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once the emitted contract has the new name and nothing writes/,
+            ),
+          },
           { kind: 'user-choice' },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
         ],
@@ -222,7 +227,7 @@ describe("collections of Prisma's names in a contract", () => {
         fix: 'Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Install that version. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Then run contract emit, and run the command again.',
         nextActions: [
           { kind: 'user-choice' },
-          { kind: 'user-choice', label: 'Install that version' },
+          { kind: 'user-choice', label: 'Once there is such a version, install it' },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           { kind: 'run-command', command: '{bin} contract emit' },
         ],

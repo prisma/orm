@@ -13,6 +13,7 @@ import { AggregateCommand, type MongoQueryPlan } from '@internal/mongo-query-ast
 import { ifDefined } from '@internal/utils/defined';
 import { ASK_EXTENSION_AUTHOR, correctOrGoAround, mongoTargetError } from '../mongo-target-errors';
 import {
+  holdsPrismaRecords,
   isPrismaCollection,
   isReservedCollectionName,
   PRISMA_COLLECTION_MARK,
@@ -20,18 +21,17 @@ import {
 import { migrationPlaceOf } from './mongo-ops-serializer';
 import { copyTargetOf, readPlanOperations } from './mongo-runner';
 
-/** The collections that the `$merge` and `$out` stages of a query write into. */
+/** The collections of this database that the `$merge` and `$out` stages of a query write into. */
 function copyTargetsOf(plan: MongoQueryPlan): readonly string[] {
   const { command } = plan;
   if (command instanceof AggregateCommand) {
     return command.pipeline.flatMap((stage) => {
-      if (stage.kind === 'out') return [stage.collection];
-      if (stage.kind !== 'merge') return [];
-      return [typeof stage.into === 'string' ? stage.into : stage.into.coll];
+      if (stage.kind === 'out') return stage.db === undefined ? [stage.collection] : [];
+      return stage.kind === 'merge' && typeof stage.into === 'string' ? [stage.into] : [];
     });
   }
-  const copied = copyTargetOf(plan)?.collection;
-  return copied === undefined ? [] : [copied];
+  const copied = copyTargetOf(plan);
+  return copied === undefined || copied.database !== undefined ? [] : [copied.collection];
 }
 
 function collectionsOfOperation(operation: AnyMongoMigrationOperation): readonly string[] {
@@ -75,7 +75,11 @@ export async function ensureNoOperationOnPrismaCollections(
     'MIGRATION.CONTRACT_SPACE_VIOLATION',
     `Operation ${operation.id} is on collection "${collection}", in which Prisma keeps its own records in this database.`,
     {
-      why: `${place}The operation is for a collection of the project's own that had this name. In this database, a later release of Prisma has created the collection for itself, which the property "${PRISMA_COLLECTION_MARK}" in its validator shows. The operation would change Prisma's records. This command has changed none of the project's collections.`,
+      why: `${place}The operation is for a collection of the project's own that had this name. In this database, ${
+        holdsPrismaRecords(collection)
+          ? 'the collection is one of those in which every release of Prisma 8 keeps its records'
+          : `a later release of Prisma has created the collection for itself, which the property "${PRISMA_COLLECTION_MARK}" in its validator shows`
+      }. The operation would change Prisma's records. This command has changed none of the project's collections.`,
       ...(space === APP_SPACE_ID
         ? correctOrGoAround(
             'MIGRATION.CONTRACT_SPACE_VIOLATION',

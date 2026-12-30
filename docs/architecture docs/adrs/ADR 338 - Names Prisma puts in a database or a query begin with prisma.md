@@ -66,7 +66,7 @@ The release candidates of Prisma 8 are published and keep the names they had. A 
 | PostgreSQL schema | `prisma_contract`, holding `marker`, `ledger`, `contract` | `prisma`, holding `signatures`, `config`, `ledger`, `contract` |
 | SQLite, MySQL and MariaDB tables | `_prisma_marker`, `_prisma_ledger` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
 | MongoDB collection | `_prisma_migrations` | `prisma_signatures`, `prisma_config`, `prisma_ledger` |
-| Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored |
+| Temporary names while a migration swaps enum values or storage names | `prisma_swap`, `prisma_swap_<name>` | unchanged; nothing is stored, except that on MongoDB a project declares a collection `prisma_swap_<name>` for a time, which holds its documents |
 | Column aliases in queries the ORM client generates | `__prisma_distinct_rn`, `__prisma_page_rn`, `__prisma_aggregate`, `__prisma_parent_key_…`, `__prisma_polymorphic_discriminator`, `__prisma_combine__…` | `prisma_…`; they are never stored and never seen by a user |
 
 PostgreSQL, SQLite, MySQL, MariaDB and MongoDB follow this table. The query aliases do not yet: the six column aliases it lists still begin `__prisma_`, and they move to `prisma_…` in the same change that refuses a user's stored name beginning `prisma_`, so a user's column can never collide with one. The ORM client's other generated names do not follow the rule either: its subquery aliases, such as `posts__rows`, `posts__distinct` and `posts__ranked`, and its order and placeholder columns, `__order_<n>`, `<relation>__order_<n>` and `__row`.
@@ -81,3 +81,4 @@ A user who moves a database from Prisma 7 may still have its `_prisma_migrations
 - **The schema without an underscore on PostgreSQL, the prefix with one elsewhere**, so the underscore appears only where Prisma's tables sit beside the user's. Rejected: two spellings for the same things across targets, in every document, message and tool that names them.
 - **Two underscores.** Rejected: it adds nothing once the rule is stated.
 - **Relying on the rule that a contract space's name begins with a letter** to keep the space id out of the user's repository. Rejected as an argument for any database name: that is a check on names, and a structural property must not depend on a check on names.
+- **On MongoDB, reserving only the names of the collections that exist.** This is how it was up to `8.0.1-ea.0`. Rejected: a later release that takes a new name would then refuse the contract of a project that already uses it, within a major version.

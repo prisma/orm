@@ -85,6 +85,16 @@ describe('an operation on a collection a later release added for Prisma', () => 
     });
   });
 
+  it("gives today's collections of Prisma as the reason for one of their names", async () => {
+    const { error } = await check([renameCollection('prisma_config', 'app_config')], {
+      listed: [{ name: 'prisma_config', options: {} }],
+    });
+
+    expect(error).toMatchObject({
+      why: `In migration "${OLD_MIGRATION}" of space "app": The operation is for a collection of the project's own that had this name. In this database, the collection is one of those in which every release of Prisma 8 keeps its records. The operation would change Prisma's records. This command has changed none of the project's collections.`,
+    });
+  });
+
   it('is refused in an extension, whose author has to change it', async () => {
     const { error } = await check([indexLocks()], { space: 'audit' });
 
@@ -121,6 +131,13 @@ describe('an operation on a collection a later release added for Prisma', () => 
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
       meta: { collection: 'prisma_locks' },
     });
+  });
+
+  it.each([
+    ['$merge', copy({ $merge: { into: { db: 'archive', coll: 'prisma_locks' } } })],
+    ['$out', copy({ $out: { db: 'archive', coll: 'prisma_locks' } })],
+  ])('is allowed when it copies into another database with %s', async (_stage, operation) => {
+    expect((await check([operation])).error).toBeUndefined();
   });
 
   it("is allowed in Prisma's own contract space, which does not look at the database for it", async () => {

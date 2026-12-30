@@ -2,7 +2,7 @@
  * Collection names that begin with `prisma_` are Prisma's (ADR 338), so a MongoDB project may not declare one. A release leaves alone a collection that a later one added for Prisma, which it knows by a mark in the validator (ADR 339). Any other collection of such a name is the project's own.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -15,12 +15,15 @@ import {
   engineError,
   type JourneyContext,
   parseJsonOutput,
+  planMigrationAndSelfEmit,
   runContractEmit,
   runDbInit,
   runDbSchema,
   runDbSign,
   runDbUpdate,
   runDbVerify,
+  runMigrate,
+  selfEmitMigration,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
@@ -126,6 +129,58 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
         }
         expect(await db.collection('prisma_later').countDocuments()).toBe(1);
       },
+    );
+  });
+
+  it("db migrate refuses the old migrations of a project's own collection of the same name, and changes nothing", async () => {
+    const { ctx, db, storeIn } = await setup('locks');
+    const migrationsDir = join(ctx.testDir, 'migrations/app');
+    /** Plans a migration, and writes it as one of the time when the project's collection was `prisma_locks`. */
+    const planAsPrismaLocks = async (name: string, from: string) => {
+      const before = existsSync(migrationsDir) ? readdirSync(migrationsDir) : [];
+      expectSuccess(
+        await planMigrationAndSelfEmit(ctx, ['--name', name, '--from', from]),
+        `plan ${name}`,
+      );
+      const dirName = readdirSync(migrationsDir).find(
+        (entry) => !before.includes(entry) && entry.endsWith(name),
+      );
+      const file = join(migrationsDir, dirName ?? '', 'migration.ts');
+      const source = readFileSync(file, 'utf-8');
+      writeFileSync(file, source.replaceAll(/(['"])locks\1/g, "'prisma_locks'"), 'utf-8');
+      expect(readFileSync(file, 'utf-8')).toContain("'prisma_locks'");
+      const emitted = await selfEmitMigration(ctx, ['--dir', join(migrationsDir, dirName ?? '')]);
+      expect(emitted.exitCode, emitted.stderr).toBe(0);
+      return dirName ?? '';
+    };
+    const first = await planAsPrismaLocks('create_locks', '@empty');
+    await storeIn('app_locks');
+    await planAsPrismaLocks('rename_locks', first);
+    await db.createCollection('prisma_locks', {
+      validator: {
+        $jsonSchema: {
+          bsonType: 'object',
+          properties: { _id: { bsonType: 'int' }, _prisma: { bsonType: ['null', 'bool'] } },
+        },
+      },
+    });
+    await db.collection<{ _id: number }>('prisma_locks').insertOne({ _id: 1 });
+
+    const refused = await runMigrate(ctx, ['--json']);
+
+    expect(engineError(refused)).toMatchObject({
+      code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+      nextActions: [
+        { kind: 'edit-file' },
+        { kind: 'run-command' },
+        { kind: 'user-choice' },
+        { kind: 'open-url' },
+      ],
+      meta: { collection: 'prisma_locks', spaceId: 'app' },
+    });
+    expect(await db.collection('prisma_locks').find().toArray()).toEqual([{ _id: 1 }]);
+    expect(await db.listCollections({ name: { $in: ['locks', 'app_locks'] } }).toArray()).toEqual(
+      [],
     );
   });
 

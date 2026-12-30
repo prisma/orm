@@ -16,6 +16,7 @@ import ops from '../migrations/20261214T1200_create_prisma_collections/ops.json'
 import contractJson from '../src/contract.json' with { type: 'json' };
 import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import {
+  holdsPrismaRecords,
   isPrismaCollection,
   PRISMA_COLLECTION_MARK,
   PRISMA_COLLECTION_NAMES,
@@ -63,12 +64,17 @@ function beyondAdditions(
   pkg: MigrationPackage,
 ): readonly string[] {
   const problems: string[] = [];
+  const created = new Set<string>();
   if (pkg.metadata.providedInvariants.length > 0) problems.push('provides an invariant');
   for (const op of pkg.ops) {
     const steps = (
       op as {
         readonly execute?: readonly {
-          readonly command: { readonly kind: string; readonly collection?: string };
+          readonly command: {
+            readonly kind: string;
+            readonly collection?: string;
+            readonly validator?: unknown;
+          };
         }[];
       }
     ).execute;
@@ -77,17 +83,21 @@ function beyondAdditions(
       continue;
     }
     for (const { command } of steps) {
-      const createsNew =
-        command.kind === 'createCollection' &&
-        command.collection !== undefined &&
-        start[command.collection] === undefined;
-      if (!createsNew && !LATER_COMMAND_KINDS.has(command.kind)) {
-        problems.push(`${op.id} runs ${command.kind}`);
+      const { kind, collection, validator } = command;
+      const isNew = collection !== undefined && start[collection] === undefined;
+      const creates = kind === 'createCollection' && isNew;
+      if (!creates && !LATER_COMMAND_KINDS.has(kind)) problems.push(`${op.id} runs ${kind}`);
+      const mustHaveMark =
+        creates || (validator !== undefined && !holdsPrismaRecords(collection ?? ''));
+      if (mustHaveMark && !isPrismaCollection({ name: collection, options: { validator } })) {
+        problems.push(`${op.id} gives ${collection} a validator without the mark`);
       }
+      if (creates) created.add(collection);
     }
   }
   for (const [name, { validator }] of Object.entries(end)) {
     if (start[name] !== undefined) continue;
+    if (!created.has(name)) problems.push(`has no operation that creates ${name}`);
     const listed = { name, options: { validator: { $jsonSchema: validator?.jsonSchema } } };
     if (!isPrismaCollection(listed)) {
       problems.push(`adds collection ${name}, which the releases before it would drop`);
@@ -298,24 +308,56 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
         },
       },
     };
-    const createLocks = {
-      id: 'op.createCollection',
-      label: 'createCollection',
-      operationClass: 'additive',
-      precheck: [],
-      execute: [
-        {
-          description: 'create',
-          command: { kind: 'createCollection', collection: 'prisma_locks' },
-        },
-      ],
-      postcheck: [],
-    } as unknown as MigrationPackage['ops'][number];
+    const onLocks = (kind: string, collection?: SpaceCollection) =>
+      ({
+        id: `op.${kind}`,
+        label: kind,
+        operationClass: 'additive',
+        precheck: [],
+        execute: [
+          {
+            description: kind,
+            command: {
+              kind,
+              collection: 'prisma_locks',
+              ...(collection === undefined
+                ? {}
+                : { validator: { $jsonSchema: collection.validator?.jsonSchema } }),
+            },
+          },
+        ],
+        postcheck: [],
+      }) as unknown as MigrationPackage['ops'][number];
+    const withLocks = { ...start, prisma_locks: marked };
 
     it('adds a collection with the mark', () => {
       expect(
-        beyondAdditions(start, { ...start, prisma_locks: marked }, later([createLocks])),
+        beyondAdditions(start, withLocks, later([onLocks('createCollection', marked)])),
       ).toEqual([]);
+      expect(beyondAdditions(withLocks, withLocks, later([onLocks('collMod', marked)]))).toEqual(
+        [],
+      );
+    });
+
+    it.each([
+      ['no validator', undefined],
+      ['a validator without the mark', signatures],
+    ])('refuses a create with %s, although the contract declares the mark', (_name, collection) => {
+      expect(
+        beyondAdditions(start, withLocks, later([onLocks('createCollection', collection)])),
+      ).toEqual(['op.createCollection gives prisma_locks a validator without the mark']);
+    });
+
+    it('refuses a new collection that no operation creates', () => {
+      expect(beyondAdditions(start, withLocks, later([]))).toEqual([
+        'has no operation that creates prisma_locks',
+      ]);
+    });
+
+    it('refuses a later validator without the mark, although the contract declares it', () => {
+      expect(
+        beyondAdditions(withLocks, withLocks, later([onLocks('collMod', signatures)])),
+      ).toEqual(['op.collMod gives prisma_locks a validator without the mark']);
     });
 
     it('keeps the mark of a collection it changes', () => {

@@ -83,11 +83,11 @@ export function reservedCollectionRefusal(
       fix: `${ask}. Install that version. ${stop}. Then run contract emit, and run the command again.`,
       nextActions: [
         { kind: 'user-choice', label: ask },
-        { kind: 'user-choice', label: 'Install that version' },
+        { kind: 'user-choice', label: 'Once there is such a version, install it' },
         { kind: 'user-choice', label: stop },
         {
           kind: 'run-command',
-          label: 'Write its new migration into your project, and then run the command again',
+          label: `Once that version is installed and nothing writes to "${name}", write its new migration into your project, and then run the command again`,
           command: '{bin} contract emit',
         },
       ],
@@ -106,7 +106,10 @@ export function reservedCollectionRefusal(
       { kind: 'edit-file', label: map },
       { kind: 'run-command', label: 'Emit the contract', command: '{bin} contract emit' },
       { kind: 'user-choice', label: stop },
-      { kind: 'user-choice', label: rename },
+      {
+        kind: 'user-choice',
+        label: `Once the emitted contract has the new name and nothing writes to "${name}", plan a migration that renames the collection, if the project has none yet, and apply it. The documents move with the collection`,
+      },
       { kind: 'user-choice', label: destination },
       {
         kind: 'open-url',
@@ -128,7 +131,7 @@ function prefixWhy(
   const map = `map every model stored in "${name}" to one other collection name in the contract source, and run \`prisma contract emit\``;
   if (mappedBefore === false) return `${PREFIX_RESERVED} So ${map}. Then run the command again.`;
   if (!fromDatabase) {
-    return `${PREFIX_RESERVED} So ${map}. Then run the command again. If a database already holds documents in "${name}", a migration planned from the contract that database is at renames the collection with them. ${stopWrites(name, 'that uses the new name')}. Only then apply the migration.`;
+    return `${PREFIX_RESERVED} So ${map}. Then run the command again. If a database already holds documents in "${name}", a migration planned from the contract that database is at renames the collection with them. On a database that Prisma's migrations have not changed yet, a plan does not see the collection: rename it by hand before you apply one, with db.getCollection(${JSON.stringify(name)}).renameCollection(<new name>). ${stopWrites(name, 'that uses the new name')}. Only then apply the migration.`;
   }
   return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. ${stopWrites(name, 'that uses the new name')}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection(${JSON.stringify(name)}).renameCollection(<new name>). Then run this command again, and deploy the application. MongoDB before 9.0 cannot rename a time-series collection: for that, the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} have the steps.`;
 }
