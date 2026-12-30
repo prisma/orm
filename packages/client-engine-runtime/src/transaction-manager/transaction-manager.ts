@@ -690,8 +690,10 @@ export class TransactionManager {
     if (!options.timeout) throw new TransactionManagerError('timeout is required')
     if (!options.maxWait) throw new TransactionManagerError('maxWait is required')
 
-    // Snapshot level only supported for MS SQL Server, which is not supported via driver adapters so far.
-    if (options.isolationLevel === 'SNAPSHOT') throw new InvalidTransactionIsolationLevelError(options.isolationLevel)
+    // Only SQL Server has the snapshot level.
+    if (options.isolationLevel === 'SNAPSHOT' && this.driverAdapter.provider !== 'sqlserver') {
+      throw new InvalidTransactionIsolationLevelError(options.isolationLevel)
+    }
 
     return {
       ...options,
