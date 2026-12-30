@@ -7,7 +7,7 @@ x-belongs-to: "/design/overview.md"
 
 # TypeScript and Architecture Patterns
 
-> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Overview](../design/overview.md). <!-- recall -->
+> The rules on this page are binding. Its steps and its descriptions of the code are not. It belongs to [Overview](../design/overview.md). <!-- recall -->
 
 This document covers important TypeScript patterns and architectural principles used in this codebase.
 

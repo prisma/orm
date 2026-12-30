@@ -134,7 +134,7 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 **The database fills in no default values.** `@default` is therefore refused, and the message names what to use instead: a value that the ORM client generates, as in `createdAt DateTime @onCreate(now())`.[^POS-67151] Such a value applies to all documents of a collection, so for a model with variants it belongs to the base.[^POS-52308] Documents from before the field was added don't have it, and need a backfill.
 
-[^POS-67151]: **POS-67151.** Prisma ORM must refuse `@default` on MongoDB, and the message must name a value that the ORM client generates, such as `@onCreate(now())`. *Applies to:* Every contract source for Prisma 8 on MongoDB, because the database fills in no default values. In the schema of a Prisma 6 project, `@default(now())` is read as a time that the ORM client generates on creation, and other defaults are refused. *Why:* [Generated values](../types-and-values/generated-values.md#prisma-orm-generates-values-in-the-same-way-for-every-database)
+[^POS-67151]: **POS-67151.** Prisma ORM must refuse `@default` on MongoDB, and the message must name a value that the ORM client generates, such as `@onCreate(now())`. *Applies to:* Every contract source for Prisma 8 on MongoDB, because the database fills in no default values. In the schema of a Prisma 6 project, `@default(now())` is read as a time that the ORM client generates on creation, `@default(auto())` on an ObjectId id is accepted and left out, because MongoDB fills in such an id, and other defaults are refused. *Why:* [Generated values](../types-and-values/generated-values.md#prisma-orm-generates-values-in-the-same-way-for-every-database)
 [^POS-52308]: **POS-52308.** A value that the ORM client generates must belong to the base if the model has variants. *Applies to:* MongoDB, because such a value applies to all documents of a collection.
 
 **Only an `ObjectId` is filled in as an ID.** MongoDB does this itself.[^POS-91106] An ID of another type has to be given or generated, and TypeScript asks for it.[^POS-91106]
@@ -162,7 +162,7 @@ MongoDB can use transactions for changes to data, if it runs as a replica set or
 
 ## More on this subject
 
-**Undivided Page**
+**Design Doc**
 
 - [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md): Decides how MongoDB fits into Prisma ORM: a family of its own, one storage location per model, what the contract builder refuses, which collections get validators, how generated values and ids are filled, and that each contract space is migrated by itself. Explains the packages, the query builder's states, the runtime and how migrations are written.
 

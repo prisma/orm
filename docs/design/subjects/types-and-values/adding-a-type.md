@@ -25,11 +25,11 @@ The same applies to a *target*, the package that supports one database. A descri
 - **The name for the source,** such as `pgvector.Vector`, with its arguments. The same description serves the Prisma schema and TypeScript, so a type has the same name in both ([ADR 241](../../../architecture%20docs/adrs/ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md)).[^POS-76362]
 - **How values are written in a Prisma schema,** if the type needs a tag of its own.
 
-[^POS-76362]: **POS-76362.** A type must have the same name in a Prisma schema and in TypeScript. *Applies to:* Every type of a target or an extension. In TypeScript, it is a function. *Why:* [Types and values](../types-and-values.md#a-convenience-type-such-as-datetime-names-the-kind-of-value-and-not-the-column-type)
+[^POS-76362]: **POS-76362.** A type must have the same name in a Prisma schema and in TypeScript. *Applies to:* Every type of a target or an extension that can be written in both. In TypeScript, it is a function. A type whose codec has parameters of its own, such as the schema of arktype, can be written only in TypeScript. *Why:* [Types and values](../types-and-values.md#a-convenience-type-such-as-datetime-names-the-kind-of-value-and-not-the-column-type)
 
-If Prisma ORM knows the type of the database already, an extension brings no data type, and only a codec for it.[^POS-38282] The extension for arktype, a library that checks values against a schema, does this: it stores them as `jsonb`.
+If Prisma ORM already has a data type with the same values, an extension brings no data type, and only a codec for it. Values of another kind need a data type of their own, even if they are stored in a known column type, as a duration is stored as text.[^POS-38282] The extension for arktype, a library that checks values against a schema, does this: it stores them as `jsonb`.
 
-[^POS-38282]: **POS-38282.** An extension must bring only a codec, and no data type, for a database type that Prisma ORM knows already. *Applies to:* Every extension, such as the one for arktype, which stores its values as `jsonb`.
+[^POS-38282]: **POS-38282.** An extension must bring only a codec, and no data type, if Prisma ORM already knows a data type with the same values. *Applies to:* Every extension, such as the one for arktype, whose values are JSON documents of the type `jsonb`. If the values are of another kind and are only stored in a known column type, such as a duration as text, the extension brings a data type that is stored as the known one.
 
 When the packages of an application are loaded together, Prisma ORM checks that they fit. A codec for a data type that nobody has described is an error, and so are two types with the same name.[^POS-14514][^POS-58262] The message names the package. So a mistake shows there, and not in the first query.
 
@@ -44,14 +44,14 @@ Conformance tests exist for codecs. They check, for example, that a value is the
 
 It declares this with *traits*. There are five, and each brings certain operators:[^POS-68410]
 
-[^POS-68410]: **POS-68410.** There must be exactly five traits: `equality`, `order`, `boolean`, `numeric` and `textual`, each of which brings certain operators. *Applies to:* Every codec. A package can't add another trait.
+[^POS-68410]: **POS-68410.** There must be exactly five traits that bring built-in operators: `equality`, `order`, `boolean`, `numeric` and `textual`. *Applies to:* Every codec. A package can't add another trait that brings a built-in operator. An extension can give its codecs traits of its own, with its name in front, such as `cipherstash:equality`, which only its own functions use.
 
 | Trait | What the values allow | Operators |
 | --- | --- | --- |
 | `equality` | comparing two of them for equality | `eq`, `neq` |
 | `order` | ordering them | `gt`, `lt`, `gte`, `lte`, and sorting with `asc` and `desc` |
 | `boolean` | using them as a condition | in `where` and `having`, and with `and`, `or` and `not` |
-| `numeric` | calculating with them | `sum`, `avg` and other arithmetic |
+| `numeric` | calculating with them | arithmetic, and `sum` and `avg` where the target declares them for the type |
 | `textual` | treating them as text | `like`, `ilike` and other functions for text |
 
 A type without `equality` thus can't be filtered with `eq`, and no enum can have it.[^POS-23116] A codec usually declares several traits: a number has `equality`, `order` and `numeric`. A codec without traits has only the functions that are registered for it.[^POS-39212] These don't depend on traits.
@@ -73,7 +73,7 @@ A trait isn't a *capability*.[^POS-37838] A capability depends on the version of
 These rules make it possible to exchange a driver, and to rely on every type in the same way ([ADR 155](../../../architecture%20docs/adrs/ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md)):
 
 - **It reads what the driver passes on,** and never expects that the driver's library has parsed it.[^POS-87037] On PostgreSQL, that is the text that the server prints, or bytes.
-- **It leaves the SQL to the adapter.** On PostgreSQL, the *adapter*, which writes the SQL, decides by the data type whether a parameter needs a cast, such as `$1::vector`.[^POS-26275] The author of a type has nothing to set for this.[^POS-26275]
+- **It leaves the SQL to the adapter.**[^POS-22232] On PostgreSQL, the *adapter*, which writes the SQL, decides by the data type whether a parameter needs a cast, such as `$1::vector`.[^POS-26275] The author of a type has nothing to set for this.[^POS-26275]
 - **It always gives the driver the same kind of value.**[^POS-28156] This is usually text, or bytes. It doesn't change between the two from value to value.
 - **It refuses what its application value can't represent.**[^POS-51538] A codec for a JavaScript `number` refuses an integer beyond 2^53 − 1, and one for a JavaScript `Date` refuses `infinity`. Digits of a second are an exception. A codec for a JavaScript `Date` refuses them in a default if they are smaller than a millisecond, but drops them when it reads a row ([ADR 254](../../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md), [ADR 279](../../../architecture%20docs/adrs/ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)).[^POS-85659]
 - **It gives the same value for a row and for the contract.**[^POS-57968] A default or a value of an enum in the contract is read as what a query would return for it.
@@ -81,9 +81,10 @@ These rules make it possible to exchange a driver, and to rely on every type in 
 - **It says which JSON type it writes,** if it is for PostgreSQL.[^POS-84902] Without this, a field of a value object can't have its type, because the check of the value object needs to know it ([ADR 309](../../../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)).
 
 [^POS-87037]: **POS-87037.** A codec must never rely on what the driver's library makes of a value. *Applies to:* Codecs for SQL databases, so that a driver can be exchanged. On PostgreSQL, a codec reads the text that the server prints, or bytes. On MongoDB, codecs read the BSON values that the driver gives. *Why:* [Types and values: Types and values](../types-and-values.md#types-and-values), [Types and values: The codec converts each value on its way to the database and back](../types-and-values.md#the-codec-converts-each-value-on-its-way-to-the-database-and-back)
+[^POS-22232]: **POS-22232.** A codec must not write SQL text: only the adapter does. *Applies to:* Codecs for SQL databases. A codec describes as an expression, and not as text, how its values are written into JSON, and on MySQL and MariaDB also a cast that its parameter needs.
 [^POS-26275]: **POS-26275.** The adapter must decide by itself where a statement needs a cast, and the author of a type must have nothing to set for this. *Applies to:* PostgreSQL. Its adapter casts a parameter unless its type is one that PostgreSQL recognizes reliably, and casts a list. The exception is a value for a raw column, also a list, which never gets a cast, because a cast could cut it. *Why:* [Target descriptor, adapter and driver in detail](../databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract)
-[^POS-28156]: **POS-28156.** A codec must always give the driver the same kind of value, and not change it from value to value. *Applies to:* Every codec. It is usually text, or bytes.
-[^POS-51538]: **POS-51538.** A codec must refuse a value that its application value can't represent. *Applies to:* Every codec, such as an integer beyond 2^53 − 1 for a JavaScript `number`. The exception are digits below a millisecond, which a codec for a JavaScript `Date` refuses in a default but drops when it reads a row.
+[^POS-28156]: **POS-28156.** A codec must always give the driver the same kind of value, and not change it from value to value. *Applies to:* Codecs for SQL databases. It is usually text, or bytes, and for some types a number, a boolean or a `bigint`. `null` stays `null`. The codec of raw columns is an exception, because it passes each value on as it is.
+[^POS-51538]: **POS-51538.** A codec must refuse a value that its application value can't represent. *Applies to:* Every codec, such as an integer beyond 2^53 − 1 for a JavaScript `number`. There are two exceptions. A codec for a JavaScript `Date` refuses digits below a millisecond in a default, but drops them when it reads a row. And numbers inside a JSON document become a JavaScript `number`, which can round them.
 [^POS-85659]: **POS-85659.** A codec for a JavaScript `Date` must drop digits below a millisecond when it reads a row. *Applies to:* Columns that store more than three digits after the second. A default with such digits is refused. *Why:* [Types and values](../types-and-values.md#datetime-is-read-as-a-javascript-date-and-calendar-dates-as-text)
 [^POS-57968]: **POS-57968.** A codec must read a default or an enum's value in the contract as what a query would return for it. *Applies to:* Every codec.
 [^POS-80601]: **POS-80601.** A codec must say how the database writes its values into JSON, in a form that the codec reads like that of an ordinary row. *Applies to:* Codecs for SQL databases, because `include` can load rows as JSON. There is no default for this, because an omission would go unnoticed until it changes a value. *Why:* [Types and values](../types-and-values.md#the-codec-converts-each-value-on-its-way-to-the-database-and-back)
@@ -91,7 +92,7 @@ These rules make it possible to exchange a driver, and to rely on every type in 
 
 Whether a value or a parameter is valid for the type at all is checked by the data type.[^POS-53637] `numeric(10,2)` refuses a third digit after the point, and `vector(3)` a fourth number. A codec checks only parameters that it has for itself.[^POS-53637] An example is the schema in the type that the extension for the library arktype brings. Such a parameter can be set only in a TypeScript contract, and not in a Prisma schema.[^POS-52360]
 
-[^POS-53637]: **POS-53637.** The data type must check whether a value or a parameter is valid, and a codec only the parameters that it has for itself. *Applies to:* Every type, so `numeric(10,2)` refuses a third digit after the point in a default.
+[^POS-53637]: **POS-53637.** The data type must check whether a value or a parameter is valid for the type, and a codec only the parameters that it has for itself. *Applies to:* Every type, so `numeric(10,2)` refuses a third digit after the point in a default. A codec also refuses a value that its application value can't represent, or that its database can't store, such as `NaN` on SQLite.
 [^POS-52360]: **POS-52360.** A parameter that a codec has for itself can be set only in a TypeScript contract. *Applies to:* Every such parameter, such as the schema in the type of the extension for arktype.
 
 The TypeScript type can depend on the parameters: `Vector(1536)` is read as `Vector<1536>` ([ADR 186](../../../architecture%20docs/adrs/ADR%20186%20-%20Codec-dispatched%20type%20rendering.md)).[^POS-12493]
@@ -141,7 +142,7 @@ An extension for encryption may have to register each column that can be searche
 
 It writes `Raw` with the name that the database itself prints for the type:[^POS-38374]
 
-[^POS-38374]: **POS-38374.** A team must be able to use a column type that no package knows, with `Raw` and the name that the database itself prints for the type, and Prisma ORM must create and verify the column. *Applies to:* SQL databases, such as `` Raw(sql`circle`) ``, and `integer`, not `int4`. *Why:* [Types and values](../types-and-values.md#column-types-come-from-targets-and-extensions-and-not-from-the-core)
+[^POS-38374]: **POS-38374.** A team must be able to use a column type that no package knows, with `Raw` and the name that the database itself prints for the type, and Prisma ORM must create and verify the column. *Applies to:* PostgreSQL and SQLite, such as `` Raw(sql`circle`) ``, and `integer`, not `int4`. *Why:* [Types and values](../types-and-values.md#column-types-come-from-targets-and-extensions-and-not-from-the-core)
 
 ```prisma
 model Shop {
