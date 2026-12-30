@@ -61,8 +61,8 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
     await replSet?.stop().catch(() => {});
   }, timeouts.spinUpMongoMemoryServer);
 
-  /** A database at a contract without the index, with `documents`, and the contract that adds it. */
-  async function setup(documents: readonly Document[]) {
+  /** A database that satisfies a contract without the index, with `documents`, and the contract that adds it. Without `signed`, the database has no contract signature, as one that is brought under Prisma. */
+  async function setup(documents: readonly Document[], { signed }: { readonly signed: boolean }) {
     databases += 1;
     const dbName = `unique_index_documents_${databases}`;
     const url = new URL(replSet.getUri());
@@ -84,6 +84,12 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
     await declare('');
     expectSuccess(await planMigrationAndSelfEmit(ctx, ['--name', 'init']), 'first migration');
     expectSuccess(await runMigrate(ctx, []), 'first db migrate');
+    if (!signed) {
+      await client
+        .db(dbName)
+        .collection<{ _id: string }>('prisma_signatures')
+        .deleteOne({ _id: 'app' });
+    }
     const items = client.db(dbName).collection('items');
     await items.insertMany(documents.map((document) => ({ ...document })));
     await declare('@unique');
@@ -106,7 +112,7 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
   it.each(cases)(
     'db init says to change the contract when two documents $documents, and then succeeds',
     async ({ stored, says }) => {
-      const { ctx, items, declare } = await setup(stored);
+      const { ctx, items, declare } = await setup(stored, { signed: false });
 
       const stopped = await runDbInit(ctx, ['--no-interactive', '--json']);
 
@@ -133,7 +139,7 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
   it.each(cases)(
     'db update and db migrate say what the index needs when two documents $documents, and succeed once each has its own value',
     async ({ stored, says }) => {
-      const { ctx, items } = await setup(stored);
+      const { ctx, items } = await setup(stored, { signed: true });
 
       const update = await runDbUpdate(ctx, ['--no-interactive', '--json']);
       expectSuccess(await planMigrationAndSelfEmit(ctx, ['--name', 'unique-code']), 'plan');
@@ -167,7 +173,7 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
   );
 
   it('db init says to change the contract when the database has the index under another name, and then succeeds and keeps the index', async () => {
-    const { ctx, items, declare } = await setup([{ code: 'a' }]);
+    const { ctx, items, declare } = await setup([{ code: 'a' }], { signed: false });
     await items.createIndex({ code: 1 }, { unique: true, name: 'by_code' });
     const indexNames = async () => (await items.indexes()).map(({ name }) => name).sort();
 

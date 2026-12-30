@@ -112,7 +112,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 
 - **Adoption** — bringing an existing database under contract control. Three paths: **greenfield**, **brownfield-conservative**, **brownfield-incremental**.
 - **Introspection** — read-only schema discovery of a live database.
-- **Initialization** — `db init`. Creates what the contract declares and the database lacks, in an empty database (greenfield) or an existing one, and signs it. Only adds, [with a few exceptions](../../subjects/migrations/changing-a-database.md#if-the-contract-and-the-database-conflict-db-init-keeps-the-database); see [the rule for conflicts](../../subjects/migrations/changing-a-database.md#if-the-contract-and-the-database-conflict-db-init-keeps-the-database).
+- **Initialization** — `db init`. Creates what the contract declares and the database lacks, in an empty database (greenfield) or an existing one, and signs it. Only adds, with a few exceptions; [Changing a database](../../subjects/migrations/changing-a-database.md#if-the-contract-and-the-database-conflict-db-init-keeps-the-database) has these, and the rule for conflicts.
 - **Signing** — `db sign`. Verifies a live DB satisfies a contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). The adoption path for an already-matching database. No structural changes.
 - **Reconciliation** — `db update`. Live-introspect, diff against a target contract, execute the difference. Off-graph; refused by a database whose change policy permits only `migrate`.
 - **Squash** — collapsing a range of migrations into a single equivalent migration.

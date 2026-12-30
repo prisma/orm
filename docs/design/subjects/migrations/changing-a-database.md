@@ -67,19 +67,25 @@ Say a database has a table `user` whose column `age` is `text`, and the contract
 
 **It then says to change the contract, and never the database.** The steps are to declare `age` as text, to run `contract emit`, and to run `db init` again.[^POS-81675]
 
-[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must say to change the contract, and never the database. *Applies to:* Its messages and next actions about the application's contract, while it plans and while it runs, on every target. What a database has is its objects and their definitions, the values in its rows, and who can see the rows. In the contract space of an extension, the advice is another version of the extension. *Why:* [Migrations](../migrations.md#db-update-changes-a-database-without-a-migration)
+[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must say to change the contract, and never the database. *Applies to:* Its messages and next actions about the application's contract, while it plans and while it runs, on every target. What a database has is its objects and their definitions, the values in its rows, and who can see the rows. It concerns a database that the application has not signed with another contract: there, `db init` fails for that reason (POS-38172). In the contract space of an extension, the advice is another version of the extension. *Why:* [Migrations](../migrations.md#db-update-changes-a-database-without-a-migration)
 
 The reason is why people run `db init`: to set up a new database, or to bring an existing one under Prisma. So we take them to have decided that Prisma must not change what is there. That is the objects and their definitions, the values in the rows, and who can see the rows. `db update` would convert the column, and a warning or a dry run before it doesn't make that the right advice. Somebody can still want the database to change, but that is a decision of its own, and `db init` doesn't suggest it.
 
 The conflict can also be in the rows. They have no value for a new required enum field: then the field is made optional. Or a new unique constraint meets duplicates: then it is left out.
 
-When `db init` stops for another reason, the error itself says what to do. Examples are a change policy that permits only migrations, a capability that the server lacks, and a name that is reserved for Prisma. A conflict in the contract space of an extension is another case, because its contract isn't the user's to change: there, the advice is another version of the extension.
+When `db init` stops for another reason, the error itself says what to do. Examples are a change policy that permits only migrations, a signature that names another contract,[^POS-38172] a capability that the server lacks, and a name that is reserved for Prisma. A conflict in the contract space of an extension is another case, because its contract isn't the user's to change: there, the advice is another version of the extension.
 
-`db init` doesn't keep the rule everywhere yet. Don't take these cases as examples:
+What `db init` should say on a database that it has signed, and that has changed since, is open (TML-4676). The changed contract would be another one than the signature names, so the next run would have to fail.
 
-- On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist. On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop in both cases is open (TML-4616).
-- On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so (TML-4618).
-- On PostgreSQL, two texts still advise to change the database, although the steps beside them are right (TML-4677). One is the explanation of an extension that is in the schema of Prisma's own tables. The other is the description of the check that the name of a new sequence is free.
+`db init` still changes something that is there in two cases:
+
+- On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist. That is the planner's rule for every command.[^POS-67696][^POS-96003] On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop instead is open (TML-4616).
+- On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a fault (TML-4618).
+
+[^POS-67696]: **POS-67696.** If a plan gives existing rows a temporary value, it must report the value. *Applies to:* A new required field of a model, on every target. Where its type has no safe value, or the field is unique or an enum, there is none, and the migration runs only while the table is empty. An optional field of a model that becomes required gets none either. In `migration plan`, `--backfill` lets the user choose the value. For a field of a value object, POS-94698 says when it gets one. *Why:* [Planning a migration](planning.md), [Planning a migration: What the planner decides, asks and refuses](planning.md#what-the-planner-decides-asks-and-refuses)
+[^POS-96003]: **POS-96003.** `migration plan`, `db init` and `db update` must use the same planner. *Applies to:* Every target, for the application's contract space. `migration plan` gives it the schema derived from the contract at the start, and the other two the live schema. *Why:* [Planning a migration](planning.md#all-commands-plan-with-the-same-planner)
+
+And two texts on PostgreSQL still break the rule, although the steps beside them are right (TML-4677). One is the explanation of an extension that is in the PostgreSQL schema of Prisma's own tables. The other is the description of the check that the name of a new sequence is free.
 
 ## Which changes a database allows
 
