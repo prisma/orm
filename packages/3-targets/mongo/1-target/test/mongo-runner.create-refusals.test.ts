@@ -11,10 +11,8 @@ import {
   makeContract,
   makeHarness,
   makePlan,
-  NO_SIGNATURE,
-  NO_SIGNATURE_OR_SIGNING,
-  ofSpace,
   rememberingSignatureOps,
+  SIGNED_AT_START,
   synthEdges,
 } from './mongo-runner-harness';
 
@@ -32,8 +30,11 @@ const NEXT_STOP =
 const SIGNED_BY_HAND =
   "Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
 
+const NEXT_START = (migration: string) =>
+  `The database is recorded at contract empty, so the next run starts at migration "${migration}" again. The failed apply changed nothing.`;
+
 async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], spaceId?: string) {
-  const harness = makeHarness();
+  const harness = makeHarness({ signed: true });
   harness.inspectionExecutor.collections = [{ name: 'orders' }];
   const plan = {
     ...makePlan([{ ...createCollection('orders'), postcheck: [] }]),
@@ -43,10 +44,7 @@ async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], 
   if (edge === undefined) throw new Error('synthEdges made no edge');
   return harness.runner.execute({
     plan,
-    migrationEdges: [
-      { ...edge, dirName: '20261101T0000_empty', operationCount: 0 },
-      { ...edge, dirName: '20261127T0000_orders', operationCount: 1 },
-    ],
+    migrationEdges: [{ ...edge, dirName: '20261127T0000_orders', operationCount: 1 }],
     destinationContract: makeContract('dest'),
     policy: ALL_POLICY,
     frameworkComponents: [],
@@ -56,7 +54,7 @@ async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], 
 
 describe('MongoMigrationRunner, a create whose collection already exists', () => {
   it('says the runner did not compare the options, and that only postchecks and idempotency checks skip the create, when they are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -69,13 +67,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message: 'Operation collection.orders.create stopped: collection orders already exists',
-      why: `${NO_SIGNATURE} Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.`,
+      why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('names the validator among the options when the create sets one, and that the create is then skipped', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -85,12 +83,12 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${NO_SIGNATURE} If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.`,
+      `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
   it("names the extension's operation, not a migration.ts, for an extension's migration", async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(harness, [createCollection('orders')], {
@@ -102,13 +100,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
-      why: `${ofSpace('audit', NO_SIGNATURE)} If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. The failed apply changed nothing.`,
+      why: `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('names the contract, not a migration.ts, when db update made the create, which writes none', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const checked = await execute(harness, [createCollection('orders')]);
@@ -136,7 +134,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
   });
 
   it('says the runner cannot tell who made the collection when the create has no after-check, and gives the three ways on', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     const result = await executeFromMigrationDirectory(
@@ -149,13 +147,13 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         "Operation collection.orders.create stopped: collection orders already exists, and this migration's create has no after-check that lets a run skip it",
-      why: `${NO_SIGNATURE} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      why: `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
   });
 
   it('treats a create with no after-check and no migration directory as a defect, since only an ops.json an earlier release wrote has one', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
     await expect(
@@ -167,7 +165,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate', 'reconcile']);
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${NO_SIGNATURE} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${SIGNED_BY_HAND} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
@@ -176,7 +174,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     const { why } = failureFields(result.assertNotOk());
     expect(why).toBe(
-      `${NO_SIGNATURE_OR_SIGNING} ${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${FIRST_TWO_WAYS} ${MOVED_ASIDE('20261127T0000_orders')} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
     expect(why).not.toMatch(/db sign|permit-policy-change|reconcile|policy/);
   });
@@ -185,7 +183,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const result = await executeUnderChange(['migrate'], 'audit');
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `${ofSpace('audit', NO_SIGNATURE_OR_SIGNING)} ${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
+      `${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} ${NEXT_START('20261127T0000_orders')}`,
     );
   });
 
@@ -198,7 +196,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     const policies = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate' as const] };
     const harness = makeHarness({
       prismaCollectionOps: {
-        ...rememberingSignatureOps(),
+        ...rememberingSignatureOps(SIGNED_AT_START),
         readDatabaseConfig: async () => ({ policies }),
       },
     });
@@ -239,31 +237,17 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(why).not.toMatch(/users|tags|notes|items|logs|archive/);
   });
 
-  it('leaves out the db sign way once a run that began without a signature has changed the database', async () => {
-    const whyOf = async (operations: readonly ReturnType<typeof unchecked>[]) => {
-      const harness = makeHarness();
-      harness.inspectionExecutor.collections = [{ name: 'orders' }];
-      const result = await executeFromMigrationDirectory(harness, operations, {
-        dirName: '20261127T0000_orders',
-      });
-      return result.assertNotOk().why;
-    };
-
-    expect(await whyOf([unchecked('orders')])).toContain('then run db sign with the name');
-    const changed = await whyOf([unchecked('users'), unchecked('orders')]);
-    expect(changed).not.toContain('then run db sign');
-    expect(changed).toContain('Drop orders only if it holds nothing you need');
-  });
-
   it("names no other collection for an extension's migration either", async () => {
     const result = await executeMigrations(
-      [[unchecked('orders')], [unchecked('users'), unchecked('items')]],
+      [[], [unchecked('orders')], [unchecked('users'), unchecked('items')]],
       ['orders', 'items'],
       'audit',
     );
 
-    expect(failureFields(result.assertNotOk()).why).toBe(
-      `${ofSpace('audit', NO_SIGNATURE_OR_SIGNING)} ${EXTENSION_FIRST_TWO_WAYS} ${EXTENSION_MOVED_ASIDE} ${NEXT_STOP} The failed apply changed nothing.`,
-    );
+    const { why, nextActions } = result.assertNotOk();
+    const steps = (nextActions ?? []).map(({ label }) => label).join('\n');
+    expect(steps).toContain('drop orders only if it holds nothing you need');
+    expect(steps).not.toContain('migration.ts');
+    expect(`${why}${steps}`).not.toMatch(/users|items/);
   });
 });

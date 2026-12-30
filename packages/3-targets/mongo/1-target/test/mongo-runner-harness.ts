@@ -11,6 +11,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import type {
   MongoAdapter,
@@ -65,9 +66,21 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   writeLedgerEntries: async () => {},
 };
 
+type StoredSignature = Awaited<ReturnType<PrismaCollectionOperations['readSignature']>>;
+
+/** A signature at the contract where the harness's plans start. */
+export const SIGNED_AT_START: StoredSignature = {
+  storageHash: EMPTY_CONTRACT_HASH,
+  profileHash: 'dest',
+  invariants: [],
+  updatedAt: new Date(0),
+};
+
 /** The signature operations of a database that keeps what the runner writes. */
-export function rememberingSignatureOps(): PrismaCollectionOperations {
-  let signature: Awaited<ReturnType<PrismaCollectionOperations['readSignature']>> = null;
+export function rememberingSignatureOps(
+  initial: StoredSignature = null,
+): PrismaCollectionOperations {
+  let signature = initial;
   const write = async (
     destination: Parameters<PrismaCollectionOperations['initSignature']>[1],
   ): Promise<boolean> => {
@@ -330,6 +343,8 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
+    /** Whether the database has a contract signature, so that the CLI gives the steps after a failed check, and not the runner. */
+    readonly signed?: boolean;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
@@ -347,7 +362,9 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    prismaCollectionOps: options.prismaCollectionOps ?? rememberingSignatureOps(),
+    prismaCollectionOps:
+      options.prismaCollectionOps ??
+      rememberingSignatureOps(options.signed === true ? SIGNED_AT_START : null),
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {

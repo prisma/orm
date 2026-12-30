@@ -14,7 +14,13 @@ import {
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { adviceOfSteps, EXTENSION_MIGRATION_TEXT } from '../mongo-target-errors';
+import {
+  adviceOfSteps,
+  choice,
+  EXTENSION_MIGRATION_TEXT,
+  edit,
+  runMigrationTs,
+} from '../mongo-target-errors';
 import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import { copiesInto, copyTargetOfCommand } from './mongo-copy-target';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -347,11 +353,19 @@ export async function dropOfRenamedCollection(
   const { fix, nextActions } = adviceOfSteps([
     ...stop.steps,
     ...(databaseUnknown
-      ? [
-          choice(
-            `If the copy writes into this database, ${ofApplication ? 'and no database has applied its migration, take the name of the database out of it' : 'only a new version of the extension can take the name of the database out of it'}. Then run the command again`,
-          ),
-        ]
+      ? ofApplication
+        ? [
+            edit(
+              'If the copy that names a database writes into this one, and no database has applied its migration, take the name of the database out of it',
+            ),
+            runMigrationTs('After you took the name of the database out of the copy'),
+            choice('Once the file with the changed copy has run, run the command again'),
+          ]
+        : [
+            choice(
+              'If the copy that names a database writes into this one, only a new version of the extension can take the name out of it: run the command again once you have that version',
+            ),
+          ]
       : []),
   ]);
   return migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', stop.summary, {
@@ -373,10 +387,6 @@ interface Stop {
   readonly summary: string;
   readonly why: string;
   readonly steps: readonly NextAction[];
-}
-
-function choice(label: string): NextAction {
-  return { kind: 'user-choice', label };
 }
 
 /** The step to the upgrade instructions, for when `condition` holds. */
@@ -468,15 +478,24 @@ function sameMigrationSteps(
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
+  const repeats = `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms. One that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already. One that fills ${from} from ${to} with $out needs a check that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}`;
   return [
     followStep(`${condition}, and db migrate of Prisma 8.0.1 stopped on this database`),
-    choice(
-      `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms. One that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already. One that fills ${from} from ${to} with $out needs a check that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}. ${
-        ofApplication
-          ? 'If no database has applied the migration, add these in migration.ts and run that file with node. If one has, stop here and go around the migration'
-          : `${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds these`
-      }`,
-    ),
+    ...(ofApplication
+      ? [
+          edit(
+            `${repeats}. If no database has applied the migration, add these in its migration.ts`,
+          ),
+          runMigrationTs('After you added the checks and filters in migration.ts'),
+          choice(
+            'If a database has applied the migration, and one of its data transforms needs a check or a filter, stop here and go around the migration',
+          ),
+        ]
+      : [
+          choice(
+            `${repeats}. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds these`,
+          ),
+        ]),
     choice(
       `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter: ${aside}undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}, and run the command again`,
     ),

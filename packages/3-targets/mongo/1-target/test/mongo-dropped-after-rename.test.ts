@@ -252,7 +252,15 @@ describe('dropOfRenamedCollection', () => {
     [
       'one migration',
       [[DROP, RENAME]],
-      ['user-choice', 'open-url', 'user-choice', 'user-choice', 'user-choice'],
+      [
+        'user-choice',
+        'open-url',
+        'edit-file',
+        'run-command',
+        'user-choice',
+        'user-choice',
+        'user-choice',
+      ],
     ],
   ])(
     'says what is at stake, and to look at the collection first and restore the other one last, for %s',
@@ -270,11 +278,11 @@ describe('dropOfRenamedCollection', () => {
         'Only if a does not hold the documents that were in b, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
       );
       const goOn = steps.filter((step) => step.includes('run the command again'));
-      expect(goOn).toHaveLength(steps.length === 3 ? 1 : 2);
+      expect(goOn).toHaveLength(migrations.length === 2 ? 1 : 2);
       for (const step of goOn) {
         expect(step).toMatch(/^Only if a (holds|does not hold) the documents that were in b, /);
       }
-      expect(stop?.nextActions?.some(({ command }) => command !== undefined)).toBe(false);
+      expect(JSON.stringify(stop?.nextActions)).not.toContain('{bin} db');
     },
   );
 
@@ -390,7 +398,13 @@ describe('dropOfRenamedCollection', () => {
     const steps = stepsOf(await stopOf([[DROP, RENAME]], ['a']));
 
     expect(steps[2]).toMatch(
-      /runs again from its first operation\. .*from a missing a it empties b\. If no database has applied the migration, add these in migration\.ts .* If one has, stop here and go around the migration$/,
+      /runs again from its first operation\. .*from a missing a it empties b\. If no database has applied the migration, add these in its migration\.ts$/,
+    );
+    expect(steps[3]).toMatch(
+      /^After you added the checks and filters in migration\.ts, run the file/,
+    );
+    expect(steps[4]).toMatch(
+      /^If a database has applied the migration, .* go around the migration$/,
     );
   });
 

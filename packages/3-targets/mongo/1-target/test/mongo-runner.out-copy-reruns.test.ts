@@ -852,21 +852,37 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     );
   });
 
-  it('keeps the advice for a copy that finished when the callback after it throws', async () => {
+  it('passes on an error that MongoDB did not raise after a copy finished', async () => {
     const harness = makeHarness();
     const broke = new Error('the progress display broke');
 
-    const result = await execute(harness, [unionCopy, deletion], undefined, {
-      onOperationComplete: (operation) => {
-        if (operation.id === unionCopy.id) throw broke;
-      },
-    });
+    await expect(
+      execute(harness, [unionCopy, deletion], undefined, {
+        onOperationComplete: (operation) => {
+          if (operation.id === unionCopy.id) throw broke;
+        },
+      }),
+    ).rejects.toBe(broke);
+  });
 
-    expect(failureFields(result.assertNotOk())).toMatchObject({
-      code: 'MIGRATION.EXECUTION_FAILED',
-      message: `The apply stopped after operation ${unionCopy.id} finished: the progress display broke`,
-      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
-    });
+  it.each([
+    ['a copy it recognises', unionCopy],
+    [
+      'a copy it does not recognise',
+      dataTransform('merge members', {
+        run: () =>
+          rawAggregate('events', [
+            { $match: FILTER },
+            { $merge: { into: 'members', on: 'email' } },
+          ]),
+      }),
+    ],
+  ])('passes on an error that MongoDB did not raise during %s', async (_name, copy) => {
+    const harness = makeHarness();
+    const bug = new TypeError('undefined is not a function');
+    harness.driver.failCopiesWith(bug, harness.adapter);
+
+    await expect(execute(harness, [copy, deletion])).rejects.toBe(bug);
   });
 
   it('calls a failed $out copy a copy, which wrote nothing', async () => {

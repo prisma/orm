@@ -285,7 +285,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     };
   }
 
-  it('begins the steps with an earlier stop, and offers no command, when a check stops a database that an earlier run may have left unrecorded', async () => {
+  it('begins the steps with an earlier stop, and offers no command that acts on the database, when a check stops a database that an earlier run may have left unrecorded', async () => {
     startProject('ahead_of_its_signature');
     const from = () => ['--from', latestMigrationToHash(ctx)];
     await planMigration('initial', '', '', []);
@@ -337,7 +337,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         ...(signed.json?.nextActions ?? []),
         ...(unsigned.json?.nextActions ?? []),
       ]) {
-        expect({ command, commands }).toEqual({ command: undefined, commands: undefined });
+        expect([command, ...(commands ?? [])].join('\n')).not.toMatch(/\bdb\b/);
       }
     }
 
@@ -366,7 +366,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       `Migration "${first}" is recorded, so the next run starts at migration "${second}". The database has a contract signature now.`,
     );
     expect(shown).toContain(
-      `→ Change what the check names in the database, or correct migration "${second}" if no database has applied it. Then run the command again`,
+      '→ Change the database so that this holds: no index named name_1 exists on users. Then run the command again',
     );
     expect(shown).not.toMatch(/prisma\S* db sign|no contract signature/);
 
@@ -379,10 +379,13 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     });
     expect(json?.nextActions.map(({ kind }) => kind)).toEqual([
       'user-choice',
+      'edit-file',
+      'run-command',
+      'user-choice',
       'user-choice',
       'open-url',
     ]);
-    expect(JSON.stringify(json?.nextActions)).not.toMatch(/db sign|"command"/);
+    expect(JSON.stringify(json?.nextActions)).not.toMatch(/db sign|{bin} db/);
   });
 
   it.each([

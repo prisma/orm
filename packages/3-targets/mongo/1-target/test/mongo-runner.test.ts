@@ -855,10 +855,14 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
           /: if an earlier operation of this migration created occasions, .*occasions holds no documents, and no database has applied the migration, change its migration\.ts: /,
         ),
       ],
+      ['run-command', expect.stringContaining('after you moved the rename in migration.ts')],
+      ['user-choice', expect.stringContaining('drop occasions only if it holds no documents')],
       [
-        'user-choice',
+        'edit-file',
         expect.stringMatching(/no database has applied this migration, .*delete the migration/),
       ],
+      ['run-command', expect.stringContaining('emit the contract')],
+      ['user-choice', expect.stringContaining('plan the migration again')],
     ]);
   });
 
@@ -897,7 +901,12 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
         'user-choice',
         'Look at occasions, and export what you need of it with mongodump. Then drop it, run the command again, and import the documents into occasions',
       ],
-      ['edit-file', expect.stringMatching(/^If occasions is a temporary name .*contract emit/)],
+      [
+        'edit-file',
+        expect.stringMatching(/^If occasions is a temporary name .*another temporary name/),
+      ],
+      ['run-command', expect.stringContaining('emit the contract')],
+      ['user-choice', expect.stringContaining('run the command again')],
     ]);
   });
 });

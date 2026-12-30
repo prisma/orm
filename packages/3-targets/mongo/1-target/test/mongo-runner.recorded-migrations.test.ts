@@ -299,8 +299,11 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
         'open-url',
         'user-choice',
         'user-choice',
+        'edit-file',
+        'run-command',
+        'user-choice',
       ]);
-      expect(failure.nextActions?.some(({ command }) => command !== undefined)).toBe(false);
+      expect(JSON.stringify(failure.nextActions)).not.toContain('{bin} db');
       expect(failure.nextActions?.some(({ label }) => label.includes('db sign'))).toBe(signs);
       expect(failure.fix).toMatch(/^If a db migrate ever stopped part way on this database/);
     },
@@ -322,7 +325,10 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
         label: expect.stringMatching(/^If a db migrate ever stopped part way/),
       }),
       expect.objectContaining({ label: expect.stringContaining('adopt it with db sign') }),
-      expect.objectContaining({ label: expect.stringContaining('which belongs to an extension') }),
+      expect.objectContaining({
+        label:
+          'If no db migrate ever stopped part way on this database: change the database so that this holds: collection missing exists. Then run the command again. Only a new version of the extension can change its migration',
+      }),
     ]);
   });
 
@@ -332,20 +338,18 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       migrations: [[unchecked('first')], [renameCollection('missing', 'renamed')]],
       written: ['c1'],
       why: /The database has a contract signature now\. db sign compares only the schema/,
-      stopped: '002',
-      step: 'Change what the check names in the database',
+      step: 'Change the database so that this holds: collection missing exists',
     },
     {
       state: 'changed the database in its first migration',
       migrations: [[unchecked('first'), renameCollection('missing', 'renamed')]],
       written: [],
       why: /^The database has no contract signature yet, and this run has changed it\. db sign compares only the schema/,
-      stopped: '001',
-      step: 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change what the check names in the database',
+      step: 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change the database so that this holds: collection missing exists',
     },
   ])(
     'carries steps without db sign when a check stops a run that began without a signature and $state',
-    async ({ migrations, written: expected, why, stopped, step }) => {
+    async ({ migrations, written: expected, why, step }) => {
       const { harness, written } = harnessWithSignature();
 
       const failure = (await runMigrations(harness, migrations)).assertNotOk();
@@ -357,9 +361,9 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       expect(failure.why).toMatch(why);
       expect(failure.nextActions?.[0]).toEqual({
         kind: 'user-choice',
-        label: `${step}, or correct migration "${stopped}" if no database has applied it. Then run the command again`,
+        label: `${step}. Then run the command again`,
       });
-      expect(JSON.stringify(failure.nextActions)).not.toMatch(/db sign|"command"/);
+      expect(JSON.stringify(failure.nextActions)).not.toMatch(/db sign|{bin} db/);
     },
   );
 
@@ -526,7 +530,7 @@ describe('the advice after a stop', () => {
         )?.advice.nextActions ?? [];
 
       expect(first?.kind).toBe('open-url');
-      expect(later.length).toBeGreaterThan(1);
+      expect(later.length).toBeGreaterThan(0);
       for (const { label } of later) {
         expect(label).toMatch(
           /^If (no db migrate ever stopped part way|db migrate of Prisma 8\.0\.1 never stopped) on this database: [a-z]/,
@@ -535,7 +539,7 @@ describe('the advice after a stop', () => {
     },
   );
 
-  it('leaves the steps a failure already has when a run that began without a signature has changed the database', () => {
+  it('gives the remedy of the failed check when a run that began without a signature has changed the database', () => {
     const failure = Object.assign(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'), {
       nextActions: [{ kind: 'edit-file' as const, label: 'Change the index' }],
     });
@@ -551,11 +555,16 @@ describe('the advice after a stop', () => {
         },
         'app',
       ),
-    ).toEqual({ why: expect.stringContaining('db sign compares only'), advice: undefined });
+    ).toMatchObject({
+      why: expect.stringContaining('db sign compares only'),
+      advice: {
+        nextActions: [{ label: 'Change the index' }, { kind: 'user-choice' }, { kind: 'open-url' }],
+      },
+    });
   });
 
   it.each([
-    ['with a signature', 'c0', ['open-url', 'edit-file']],
+    ['with a signature', 'c0', ['open-url', 'edit-file', 'user-choice', 'user-choice', 'open-url']],
     ['without a signature', null, ['open-url', 'user-choice', 'edit-file']],
   ])(
     'puts the steps about an earlier stop before those the failure already has, %s',
@@ -584,7 +593,7 @@ describe('the advice after a stop', () => {
       const [first, ...later] = advice?.nextActions ?? [];
       expect(first?.label).not.toContain(condition);
       for (const { label } of later) expect(label.startsWith(condition)).toBe(true);
-      expect(later.at(-1)).toEqual({ ...own, label: `${condition}change the index` });
+      expect(later).toContainEqual({ ...own, label: `${condition}change the index` });
       expect(advice?.fix).toContain(`${condition}change the index.`);
     },
   );

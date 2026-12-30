@@ -146,12 +146,18 @@ export function useUsersDatabase(dbName: string) {
     });
   });
 
-  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */
+  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it; with `unsigned`, on a database without a contract signature. */
   async function run(
     operations: readonly AnyMongoMigrationOperation[],
     contract: MongoContract,
-    directory?: { readonly dirName: string; readonly spaceId?: string },
+    directory?: {
+      readonly dirName: string;
+      readonly spaceId?: string;
+      readonly unsigned?: boolean;
+    },
   ) {
+    const unsigned = directory?.unsigned === true;
+    if (unsigned) await live().collection('prisma_signatures').deleteMany({});
     if (directory?.spaceId !== undefined) {
       await controlAdapter.initSignature(
         new MongoControlDriver(live(), connected()),
@@ -172,7 +178,7 @@ export function useUsersDatabase(dbName: string) {
       migrationEdges: [
         {
           ...buildFabricatedMigrationEdge({
-            currentSignatureStorageHash: 'origin',
+            currentSignatureStorageHash: unsigned ? undefined : 'origin',
             destinationStorageHash: 'dest',
             operationCount: operations.length,
           }),

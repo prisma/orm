@@ -47,7 +47,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says at a field rename collision that the copy runs again', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -63,7 +63,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says at a collection rename whose new collection exists that the copy runs again', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
@@ -75,15 +75,19 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const steps = nextActions?.map(({ label }) => label) ?? [];
     const checkFirst = steps.findIndex((step) => step.startsWith('First look at the operations'));
     expect(steps[checkFirst]).toMatch(
-      /needs a check before you rename events: if no database has applied the migration, .*otherwise go around the migration$/,
+      /If one reads events, and no database has applied the migration, give it a check in migration\.ts before you rename events$/,
     );
-    expect(steps[checkFirst + 1]).toMatch(
+    expect(steps[checkFirst + 1]).toMatch(/^After you gave the operation .* a check, run the file/);
+    expect(steps[checkFirst + 2]).toMatch(
+      /a database has applied the migration, don't rename events, and go around the migration$/,
+    );
+    expect(steps[checkFirst + 3]).toMatch(
       /^Only once no operation that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
     );
   });
 
   it('says that every operation runs again when idempotency checks are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -100,7 +104,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says that every operation runs again when postchecks are off', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.driver.queueResponse([]);
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 2 }]);
@@ -117,7 +121,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   });
 
   it('says that an operation with no check runs again when it is a create from an ops.json written before creates had one', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
     const uncheckedCreate = { ...createCollection('members'), postcheck: [] };
 
@@ -235,7 +239,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
   ])(
     'says at $stop that the copy runs again',
     async ({ harness: options, setUp, responses = [], operation, says }) => {
-      const harness = makeHarness(options);
+      const harness = makeHarness({ ...options, signed: true });
       setUp?.(harness);
       for (const rows of [[], ...responses]) harness.driver.queueResponse(rows);
 
@@ -547,8 +551,9 @@ describe('a check that compares in a way the evaluator does not support', () => 
       fix: expect.stringMatching(/^(?!.*migration\.ts).*a migration that goes around this one/),
       nextActions: [
         { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
-        { label: 'Install that release' },
+        { label: 'Install the release that goes around this migration' },
         { command: '{bin} contract emit' },
+        { label: expect.stringMatching(/run the command again$/) },
       ],
     });
   });
