@@ -43,6 +43,7 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
+import { AFTER_POLICIES_RECORDED } from './mongo-apply-records';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -94,7 +95,8 @@ function signaturesMovedAfterPolicies(
       'MIGRATION.CONCURRENT_CHANGE',
       "The contract signature was changed by another process while this run recorded the database's policies.",
       {
-        why: `The signature of space "${space}" moved from ${expected ?? 'nothing'} to ${found ?? 'nothing'} while this run recorded the database's policies, under the policies the other process read before this run changed them. The policies and the signatures stand as written. Check the database's state with db verify and migration status before you run anything else.`,
+        why: `The signature of space "${space}" moved from ${expected ?? 'nothing'} to ${found ?? 'nothing'} while this run recorded the database's policies, under the policies the other process read before this run changed them. The policies and the signatures stand as written.`,
+        ...AFTER_POLICIES_RECORDED,
         meta: {
           reason: 'storageHash',
           spaceId: space,

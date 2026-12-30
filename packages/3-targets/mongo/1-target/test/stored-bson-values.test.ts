@@ -305,9 +305,11 @@ describe('the documents an operation factory is given', () => {
           },
           {
             kind: 'run-command',
-            label: 'Emit the contract, and then run the command again',
+            label:
+              'After you gave the field another stored name in the contract, emit the contract, with the --config of this command if it had one',
             command: '{bin} contract emit',
           },
+          { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
           {
             kind: 'edit-file',
             label:
