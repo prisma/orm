@@ -318,7 +318,7 @@ Whether a change to a database may lose data or widen who can read or write rows
 
 The word has two meanings.
 
-**In a contract,** a group of tables or collections with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
+**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
 
 **Of an extension,** a unique name that identifies it. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
