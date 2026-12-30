@@ -145,7 +145,7 @@ The motivation is *"so your app can actually run against your database"*, not *"
 
 - **Everything already wired.** Go straight to writing and reading a row (see *Your first arc — connect, write, read* above). Adapt the snippet to whatever model the contract declares.
 - **`DATABASE_URL` not set.** If there is no database yet, follow [`database-connection.md`](database-connection.md) first; it sets `DATABASE_URL`. Otherwise have the user set it in `.env` (not in `prisma.config.ts` — see Pitfall 5). If the user declines a new database and has not set one up yet, stop here: `db init` needs a connection. Once `DATABASE_URL` points at a database, run `pnpm prisma db init` to apply the current contract to that database and write the contract signature row. Now the app can connect.
-- **Database is connectable but not yet aware of the contract** (signature row missing; `db verify` reports drift). Run `pnpm prisma db init`. (`db update` is the alternative for quick dev cycles — it's looser, doesn't write a migration history, and is what users reach for when they want to iterate on the schema fast. Mention it if the user asks how to make schema changes flow to the DB; don't pre-explain it.)
+- **Database is connectable but not yet aware of the contract** (signature row missing; `db verify` reports drift). Run `pnpm prisma db init`. (`db update` is the alternative for quick dev cycles — it's looser, writes no migration, and is what users reach for when they want to iterate on the schema fast. Mention it if the user asks how to make schema changes flow to the DB; don't pre-explain it.)
 - **Contract is empty** (bootstrap left the source blank). Add **one** model with **two** fields (e.g. `User { id, email }`), `pnpm prisma contract emit`, then `pnpm prisma db init`. Minimal — get the round-trip working, *then* extend.
 
 The user encounters `db init` (and optionally `db update`, `contract emit`) here because they're the commands their current move *requires*. They learn what those commands are by using them.
@@ -279,7 +279,7 @@ A reference table — not a script to recite at the user. Commands surface in th
 |---|---|---|
 | Apply the current contract to the DB the first time | `prisma db init` | this skill |
 | Re-emit `contract.json` + `contract.d.ts` after editing the contract source | `prisma contract emit` | `references/contract.md` |
-| Move a database whose history does not need to be kept to the contract (no migration written) | `prisma db update` | `references/migrations.md` |
+| Make a database match the contract without a migration, where its change policy permits it | `prisma db update` | `references/migrations.md` |
 | Plan a migration from a contract diff | `prisma migration plan --name <slug>` | `references/migrations.md` |
 | Apply pending migrations | `prisma db migrate` | `references/migrations.md` |
 | Inspect the live database | `prisma db schema` | `references/debug.md` |
@@ -318,7 +318,7 @@ Switch authoring later by re-running `prisma orm init` in the same directory. Th
 ## What Prisma 8 doesn't do yet
 
 - **Migration from another ORM.** Prisma 8 doesn't migrate your schema *from* Drizzle / Sequelize / TypeORM / Kysely / Knex / a raw driver. A Prisma 6 MongoDB schema and a Prisma 7 Postgres schema are the exception: they can be the contract source as they are (`prisma6Schema` / `prisma7Schema`, see `references/contract.md`). For the others, treat the source as a brownfield database. On Postgres, `contract infer` writes a contract from it. Only the Postgres target implements inference: on SQLite, MySQL and MongoDB, `contract infer` fails with `CONTRACT.INFER_UNSUPPORTED`, so write the contract by hand. If you need a guided migration flow built-in, file a feature request via the `references/feedback.md` skill.
-- **`prisma db push`-style production sync.** `db update` is for databases whose migration history does not need to be kept (local, development, staging, preview); for production, use migrations (`migration plan` + `db migrate`). Prisma 8 deliberately does not offer a "push-to-prod-without-a-migration" surface — see `references/migrations.md`.
+- **Knowing that a database is production.** No command does, so `prisma db update`, which changes a database directly much as Prisma 7's `db push` did, runs on every database whose change policy permits it. Where schema changes have to be controlled, above all to preserve data, as in production, use `migration plan` + `db migrate`, and have the database permit only migrations — see `references/migrations.md`.
 
 ## Reference Files
 

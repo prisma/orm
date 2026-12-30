@@ -22,7 +22,7 @@ Two distinct entry points for bringing a database under contract control:
 
 `db sign` is a sibling of `db verify` (both verify the live DB against a contract), not a sibling of `migrate` (no structural mutation).
 
-### Anti-patterns (rejected by name)
+## Anti-patterns (rejected by name)
 
 - **`freeze`** — not how anyone talks. Replaced with explicit verbs (`migration plan`, `migration new`).
 - **A "baseline" as a kind of migration of its own.** A baseline is an ordinary migration from the empty contract, and no command or file format treats it differently.
@@ -115,7 +115,7 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Introspection** — read-only schema discovery of a live database.
 - **Initialization** — `db init`. Bootstraps an empty database (greenfield) or applies initial migrations to an existing one. Lays down structure.
 - **Signing** — `db sign`. Verifies a live DB satisfies a contract, then writes the contract hash into the contract signature and advances the `db` ref to it (`--advance-ref <name>` overrides; `--db` does not suppress it; `--no-advance-ref` skips it). The adoption path for an already-matching database. No structural changes.
-- **Reconciliation** — `db update`. Live-introspect, diff against a target contract, execute the difference. Off-graph; for databases whose migration history does not need to be kept.
+- **Reconciliation** — `db update`. Live-introspect, diff against a target contract, execute the difference. Off-graph; refused by a database whose change policy permits only `migrate`.
 - **Squash** — collapsing a range of migrations into a single equivalent migration.
 - **Promotion** — moving a ref forward (typically: advancing `production` to match a freshly-merged change).
 
@@ -139,7 +139,7 @@ Grouped by intent.
 
 - **`migrate --to <contract>`** — *the* migration verb. Walks the graph from the contract signature's current contract to the target. Forward-only. Same verb everywhere (dev, staging, production); only the DB URL changes.
 - **`db init`** — bootstrap an empty database, or adopt an existing one by executing initial migrations from `∅`. Lays down structure. Live, may mutate.
-- **`db update`** — off-graph reconciliation. `db update` reconciles to the current contract; `db update --to <hash>` reconciles to any contract we can name on disk. For databases whose migration history does not need to be kept. Does not produce a migration and does not consult the graph; against the configured URL outside CI it advances the `db` ref (`--advance-ref <name>` overrides; `--db <url>`, CI and `--no-advance-ref` opt out; see [Refs](../../subjects/migrations/refs.md#which-commands-move-a-ref)).
+- **`db update`** — off-graph reconciliation. `db update` reconciles to the current contract; `db update --to <hash>` reconciles to any contract we can name on disk. Refused by a database whose change policy permits only `migrate` ([when to use it](../../subjects/migrations/changing-a-database.md#the-two-ways)). Does not produce a migration and does not consult the graph; against the configured URL outside CI it advances the `db` ref (`--advance-ref <name>` overrides; `--db <url>`, CI and `--no-advance-ref` opt out; see [Refs](../../subjects/migrations/refs.md#which-commands-move-a-ref)).
 - **`db sign [<contract>]`** *(explicit form: `db sign --contract <contract>`)* — verify the live DB satisfies a contract, then write the contract hash into the signature and advance the `db` ref to the signed hash (`--advance-ref <name>` overrides; unlike `db init` / `db update`, `--db` does not suppress it; `--no-advance-ref` skips it). **Refuses if it doesn't satisfy.** No structural mutation. The adoption path for an already-matching DB. Without an argument, defaults to the current `contract.json`. The argument names *the thing being signed* — distinct from `--to` (movement) used by `migrate` and `db update`.
 
 ### Verification

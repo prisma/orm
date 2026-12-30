@@ -360,7 +360,7 @@ The directed graph of contracts (nodes) connected by migrations (edges). Built b
 
 ### Ref (Contract Ref)
 
-A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`hash`, `invariants`, and an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have). The contract resolves by its hash through the store at `migrations/snapshots/` ([ADR 240](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)). Refs are named after environments (`production`, `staging`), and say where the next deploy brings the database of that environment. The `db` ref records the contract that the development database was last brought to. See [Refs](subjects/migrations/refs.md).
+A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`hash`, `invariants`, and an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have). The contract resolves by its hash through the store at `migrations/snapshots/` ([ADR 240](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)). Teams usually name a ref after an environment (`production`, `staging`), and `db migrate --to <ref>` takes the database of that environment to the contract that the ref names. The `db` ref records the contract with which the development database was last signed. See [Refs](subjects/migrations/refs.md).
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
@@ -423,8 +423,9 @@ The argument grammar for "name a migration" (used by `migration show <m>`, `migr
 
 | Form | Meaning |
 | --- | --- |
-| `<hash>` or `<hash-prefix>` | Bare hex, matched against migration hashes |
+| `<hash>` or `<hash-prefix>` | Bare hex (6+ chars), matched against migration hashes |
 | `<migration-dir-name>` | The migration directly |
+| `<migration-dir-path>` | The same as the directory name: a path to the migration's directory |
 
 The CLI distinguishes contract-grammar input where a migration is expected (or vice versa) with a "wrong grammar" diagnostic naming the right verb-grammar pair.
 
