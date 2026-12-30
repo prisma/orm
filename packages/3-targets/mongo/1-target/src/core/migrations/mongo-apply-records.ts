@@ -156,7 +156,7 @@ export function signatureNotAtPlanStart(
   return recorded === undefined
     ? undefined
     : refusal(
-        `The contract signature already records what ${quotedList(recorded.flatMap((migration) => migrationNameOf(migration) ?? []))} in this run would do (${invariantsOf(recorded, progress).join(', ')}).`,
+        `The contract signature already records what ${quotedList(recorded.flatMap((migration) => migrationNameOf(migration) ?? []))} in this run ${recorded.length === 1 ? 'provides' : 'provide'} (${invariantsOf(recorded, progress).join(', ')}).`,
       );
 }
 

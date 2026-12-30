@@ -540,6 +540,11 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         const late = await run(route, { destinationFields: [] });
 
         const names = other.map(({ name }) => name);
+        expect(late.result.ok ? '' : late.result.failure.message).toMatch(
+          names.length === 1
+            ? /already records what "two" in this run provides \(counted-two\)\.$/
+            : /already records what "away" and "back" in this run provide \(counted-away, counted-back\)\.$/,
+        );
         expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
           outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
           completed: [],
