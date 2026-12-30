@@ -255,8 +255,8 @@ describe('the operations a migration.ts gives', () => {
 });
 
 describe('Extended JSON in the documents a factory is given', () => {
-  const refusal = (place: string) => {
-    const encoder = createDocumentEncoder('createIndex of collection events');
+  const refusal = (place: string, factory = 'createIndex') => {
+    const encoder = createDocumentEncoder(`${factory} of collection events`);
     const encode = () => encoder.encode(place, { at: { $gt: { $date: '2020-01-01T00:00:00Z' } } });
     return expect(encode);
   };
@@ -282,6 +282,23 @@ describe('Extended JSON in the documents a factory is given', () => {
           expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
           { kind: 'user-choice', label: expect.stringContaining('goes around it') },
           expect.objectContaining({ kind: 'open-url' }),
+        ],
+      }),
+    );
+  });
+
+  it('says how to drop an index with such a filter, which stays refused when the contract loses it', () => {
+    refusal('partialFilterExpression', 'dropIndex').toThrow(
+      expect.objectContaining({
+        fix: expect.stringContaining(
+          '{ ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter',
+        ),
+        nextActions: [
+          { kind: 'edit-file', label: expect.stringContaining('the only change of the contract') },
+          expect.objectContaining({ command: '{bin} migration new --name drop-index' }),
+          { kind: 'edit-file', label: expect.stringContaining('precheck: []') },
+          expect.objectContaining({ command: 'node <migration folder>/migration.ts' }),
+          expect.objectContaining({ command: '{bin} db migrate' }),
         ],
       }),
     );

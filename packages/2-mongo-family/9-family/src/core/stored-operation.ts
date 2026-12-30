@@ -260,6 +260,31 @@ function changeIndexFilter(change: string): Advice {
   };
 }
 
+const ONLY_THIS_INDEX = 'Let taking this index out be the only change of the contract, and emit it';
+
+const DROP_BY_NAME =
+  'In its migration.ts, return { ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter';
+
+/** For an index an earlier release made with a filter that is refused now. The check before the drop compares the filter, so it has to go, too. */
+const DROP_BY_HAND: Advice = {
+  fix: `Write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new. ${DROP_BY_NAME}, run the file, and then run db migrate.`,
+  nextActions: [
+    { kind: 'edit-file', label: ONLY_THIS_INDEX },
+    {
+      kind: 'run-command',
+      label: 'Write an empty migration',
+      command: '{bin} migration new --name drop-index',
+    },
+    { kind: 'edit-file', label: DROP_BY_NAME },
+    {
+      kind: 'run-command',
+      label: 'Run the file',
+      command: 'node <migration folder>/migration.ts',
+    },
+    { kind: 'run-command', label: 'Apply the migration', command: '{bin} db migrate' },
+  ],
+};
+
 const RENAME_IN_VALIDATOR =
   'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
 
@@ -277,10 +302,10 @@ const RENAME_FIELD: Advice = {
   ],
 };
 
-function adviceOn(place: string, refusal: ExtendedJsonRefusal): Advice {
+function adviceOn(owner: string, place: string, refusal: ExtendedJsonRefusal): Advice {
   if (refusal.kind === 'fieldName') return RENAME_FIELD;
   if (refusal.kind === 'extendedJsonKey' && place === 'partialFilterExpression') {
-    return changeIndexFilter(refusal.fix);
+    return owner.startsWith('dropIndex ') ? DROP_BY_HAND : changeIndexFilter(refusal.fix);
   }
   const isWholeFilter =
     refusal.kind === 'undefined' && refusal.path === '' && /(?:^|\.)filter$/.test(place);
@@ -298,7 +323,7 @@ function refusalError(owner: string, place: string, refusal: ExtendedJsonRefusal
     path === ''
       ? `${sentence.slice(0, 1).toUpperCase()}${sentence.slice(1)}`
       : `At ${path}, ${sentence}`;
-  return invalidEntry(message, adviceOn(place, refusal), {
+  return invalidEntry(message, adviceOn(owner, place, refusal), {
     context: owner,
     path,
   });
