@@ -10,8 +10,6 @@ x-belongs-to: /design/subjects/migrations.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md).
-
 A *contract space* is a contract with its migrations, and with a [signature](../../glossary.md#contract-signature) of its own in the database. The application has one, each extension that needs tables or types in the database has one, and so does Prisma ORM itself. In this way, they can all keep their tables in the same database, and an extension can get a new version while the application stays as it is. **On disk, the spaces are apart. They come together only in the database** ([ADR 212](../../../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spaces.md)).
 
 ## Each table has one owner

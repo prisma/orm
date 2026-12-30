@@ -10,8 +10,6 @@ x-belongs-to: /design/subjects/migrations.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md).
-
 `migration plan` compares two contracts and writes a migration with the operations that lead from the first schema to the second. The contracts say which tables, columns and constraints there are before and after. A person says what the contracts can't, such as that a field was renamed. **What neither of them says, the planner doesn't guess.** It asks, or it refuses. In one case it writes a temporary value, and then it reports it.
 
 ## All commands plan with the same planner

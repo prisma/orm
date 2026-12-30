@@ -10,8 +10,6 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md).
-
 A migration is a versioned change to a database, usually to its schema. Its files are kept in the repository with the application's code, and the same change is made in each of the application's databases: a developer's own, staging, production.
 
 With migrations, a team controls how the schema of its databases changes, and what happens to the data in the process. Prisma ORM has two main commands for this. `migration plan` writes the migration, as a list of operations that the team can read and correct before anything runs. `db migrate` runs exactly these operations, and checks before and after each one that the database is as expected. Then it records in the database that the new schema is in place. The next time, it reads this record to find out which migrations the database still needs.

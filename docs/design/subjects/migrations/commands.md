@@ -10,8 +10,6 @@ x-belongs-to: /design/subjects/migrations.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md). <!-- recall -->
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Migrations](../migrations.md).
-
 Prisma ORM has separate commands for writing migrations, running them and checking them. **Each command has to show, before it is run, what it acts on and what it changes.** The commands are written for software agents first and for developers second, and an agent chooses a command by its name and its help. After these come database administrators who review migrations, operators of deploys, and authors of extensions. What developers see may be a selection with simpler labels, but never a second vocabulary. The words of a command are technical and exact, and a program can check its result ([Command line](../command-line.md)).[^POS-79843]
 
 [^POS-79843]: **POS-79843.** The commands and their messages are written for software agents first and for developers second, so their words must be technical and exact, and their results checkable by a program. *Applies to:* Every command of the subject Migrations.
