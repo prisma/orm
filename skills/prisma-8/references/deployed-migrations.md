@@ -4,6 +4,8 @@
 
 This reference covers what to do once a migration has reached a deployed database: a deploy that refuses because someone changed the database by hand, and a migration on `main` whose result has to change. Authoring migrations is `references/migrations.md`; what a deploy will run, and merging `main` into a branch, is `references/migration-review.md`.
 
+With `prisma6Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: Prisma 6 owns the database, so change it with that one.
+
 ## When to Use
 
 - `db migrate` on a deployed database fails with `MIGRATION.PRECHECK_FAILED` because a column or index the migration creates is already there in another form, or with `MIGRATION.SCHEMA_VERIFY_FAILED` because a table it creates was already there.

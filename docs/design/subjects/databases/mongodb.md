@@ -243,6 +243,10 @@ Legend: ✅ strong / native — 🟡 partial / manual — ❌ missing / none —
 
 - [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md): Decides how MongoDB fits into Prisma ORM: a family of its own, one storage location per model, what the contract builder refuses, which collections get validators, how generated values and ids are filled, and that each contract space is migrated by itself. Explains the packages, the query builder's states, the runtime and how migrations are written.
 
+**Pages of other subjects that concern this one**
+
+- [ADR 359: The MongoDB ORM does not retry an upsert after a duplicate key](../../../architecture%20docs/adrs/ADR%20359%20-%20The%20MongoDB%20ORM%20does%20not%20retry%20an%20upsert%20after%20a%20duplicate%20key.md) (Queries): If several calls insert the same new document at once, MongoDB can refuse one with a duplicate-key error (code 11000). The MongoDB ORM does not send the `upsert` again: the error reaches the caller, and the application decides. With a `where` that is nothing but the unique key, MongoDB settles most such races itself.
+
 **Pages that aren't binding**
 
 - [MongoDB Feature Support Priorities](../../../reference/mongodb-feature-support-priorities.md): Which MongoDB features matter most to users, by the judgement of MongoDB's Node.js driver team, and which of them Prisma ORM 6 supported. It was input for the design of Prisma 8 and doesn't say what Prisma 8 supports.

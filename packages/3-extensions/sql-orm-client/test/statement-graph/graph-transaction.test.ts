@@ -2,6 +2,7 @@ import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlTransactionOptions } from '@internal/sql-relational-core/ast';
 import { describe, expect, it, vi } from 'vitest';
 import type { Graph } from '../../src/statement-graph/graph';
+import { Insert } from '../../src/statement-graph/insert';
 import { executeGraph, queryGraph } from '../../src/statement-graph/run-graph';
 import { baseContract, createCollectionFor, withoutCapabilityKeys } from '../collection-fixtures';
 import { createMockRuntime, type MockRuntime } from '../helpers';
@@ -10,6 +11,8 @@ import {
   columnMappings,
   contextOf,
   findUsers,
+  insertInto,
+  insertOwner,
   nameIsAda,
   newGraph,
   rowsOfUsers,
@@ -97,6 +100,21 @@ describe('the transaction a graph runs in', () => {
     await executeGraph(readThenWrite(), contextOf(transactional.runtime));
 
     expect(transactional.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens one for a single node that sends several statements', async () => {
+    const { runtime, open } = withTransaction(createMockRuntime());
+    const graph = newGraph();
+    const rows = [[{ email: 'a' }], [{ name: 'Bea' }]].map((group) =>
+      insertInto('users', group, ['id']),
+    );
+    graph.setResult(graph.addInsert(new Insert(rows, insertOwner), {}));
+    runtime.setNextResults([[{ id: 1 }], [{ id: 2 }]]);
+
+    await queryGraph(graph, contextOf(runtime), rowsOfUsers({ selectedFields: ['id'] })).toArray();
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(runtime.executions).toHaveLength(2);
   });
 
   it('passes the implicit options outside a transaction and none inside one', async () => {

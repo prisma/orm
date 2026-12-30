@@ -17,7 +17,7 @@ const EPOCH_DATE = { expression: { $toDate: '1970-01-01T00:00:00.000Z' }, text: 
 const MIDNIGHT = { expression: { $literal: '00:00:00.000' }, text: '"00:00:00.000"' };
 
 describe('the temporary value of each MongoDB codec', () => {
-  it('is a typed expression for the scalar codecs, and none for binary, Bson or vector', () => {
+  it('is a typed expression for the scalar codecs, and none for binary, UUID, Bson or vector', () => {
     const codecs = [
       'mongo/string@1',
       'mongo/int32@1',
@@ -36,6 +36,7 @@ describe('the temporary value of each MongoDB codec', () => {
       'mongo/duration-string@1',
       'mongo/objectId@1',
       'mongo/binary@1',
+      'mongo/uuid@1',
       'mongo/json@1',
       'mongo/bson@1',
       'mongo/vector@1',
@@ -64,6 +65,7 @@ describe('the temporary value of each MongoDB codec', () => {
         text: '"000000000000000000000000"',
       },
       'mongo/binary@1': undefined,
+      'mongo/uuid@1': undefined,
       'mongo/json@1': { expression: { $literal: {} }, text: '{}' },
       'mongo/bson@1': undefined,
       'mongo/vector@1': undefined,

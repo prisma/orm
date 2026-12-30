@@ -230,7 +230,7 @@ describe('a MongoDB contract whose fields are stored under other names', () => {
         });
         expect([updated, inserted.visits, matched.visits, inserted.id === matched.id]).toEqual([
           { ...rowOf(id), visits: 3, addresses: [{ street: 'Side', city: 'London' }] },
-          5,
+          ada.visits,
           6,
           true,
         ]);
