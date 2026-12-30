@@ -42,15 +42,18 @@ export function reservedCollectionSummary(collection: string): string {
   return `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`;
 }
 
-/**
- * Why a contract may not map a model to the collection `name`, and what to do instead. `mappedBefore` says whether the contract the plan starts from already maps a model to it, so a database may hold the project's documents there; `undefined` when that is not known.
- */
-export function reservedCollectionWhy(
-  name: string,
-  mappedBefore: boolean | undefined,
-  spaceId: string,
-): string {
-  if (!holdsPrismaRecords(name)) return prefixWhy(name, mappedBefore, spaceId);
+interface ReservedCollectionUse {
+  /** Whether the contract the plan starts from already maps a model to the collection, so a database may hold the project's documents there; `undefined` when that is not known. */
+  readonly mappedBefore: boolean | undefined;
+  readonly spaceId: string;
+  /** Whether the command plans from a database, as `db init` and `db update` do, and not from a contract. */
+  readonly fromDatabase: boolean;
+}
+
+/** Why a contract may not map a model to the collection `name`, and what to do instead. */
+export function reservedCollectionWhy(name: string, use: ReservedCollectionUse): string {
+  if (!holdsPrismaRecords(name)) return prefixWhy(name, use);
+  const { mappedBefore } = use;
   const reserved = `Prisma keeps its own records in the collections ${Object.values(PRISMA_COLLECTION_NAMES).join(', ')}, and the release candidates of Prisma 8 kept them in ${RELEASE_CANDIDATE_COLLECTION_NAME}. A project's own collection never takes one of these names, so that Prisma's collections are never mixed with it. This command has changed none of the project's collections.`;
   const throughMigration = `rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say, and not by hand, which would leave the contract signature at a collection that no longer exists; a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand`;
   const byHand = `rename it by hand first, with db.${name}.renameCollection(<new name>)`;
@@ -67,20 +70,30 @@ export function reservedCollectionWhy(
 
 const PREFIX_RESERVED = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so that a later release can add a collection of its own. This command has changed none of the project's collections.`;
 
+/** `application` tells the application that has to be deployed before writes go on. */
+function stopWrites(name: string, application: string): string {
+  return `Stop every write to "${name}" until the application ${application} is deployed, because a later write would create the old collection again`;
+}
+
 /** What the runner's refusal of a migration to a contract that declares the collection `name` says: the reason, and the steps apart from it, because a thrown error keeps typed steps. The planner's conflicts carry only a `why`, {@link reservedCollectionWhy}. */
 export function reservedCollectionRefusal(
   name: string,
   spaceId: string,
 ): { readonly why: string } & Partial<Advice> {
-  if (holdsPrismaRecords(name)) return { why: reservedCollectionWhy(name, undefined, spaceId) };
+  if (holdsPrismaRecords(name))
+    return {
+      why: reservedCollectionWhy(name, { mappedBefore: undefined, spaceId, fromDatabase: true }),
+    };
   if (spaceId !== APP_SPACE_ID) {
     const ask = `Ask the author of extension "${spaceId}" for a version that stores its documents in a collection of another name`;
+    const stop = stopWrites(name, 'with that version');
     return {
       why: `${PREFIX_RESERVED} The contract is that of extension "${spaceId}", so only its author can change it.`,
-      fix: `${ask}. Install that version, run contract emit, and run the command again.`,
+      fix: `${ask}. Install that version. ${stop}. Then run contract emit, and run the command again.`,
       nextActions: [
         { kind: 'user-choice', label: ask },
         { kind: 'user-choice', label: 'Install that version' },
+        { kind: 'user-choice', label: stop },
         {
           kind: 'run-command',
           label: 'Write its new migration into your project, and then run the command again',
@@ -92,14 +105,16 @@ export function reservedCollectionRefusal(
   const map =
     'If the contract source still maps a model to this collection, map it to another collection name';
   const rename = `Plan a migration that renames collection "${name}", if the project has none yet, and apply it. The documents move with the collection`;
+  const stop = stopWrites(name, 'that uses the new name');
   const destination =
     'If the command was given an earlier contract as its destination, give it one that has the new name';
   return {
     why: PREFIX_RESERVED,
-    fix: `${map}, and run contract emit. ${rename}. ${destination}.`,
+    fix: `${map}, and run contract emit. ${stop}. ${rename}. ${destination}.`,
     nextActions: [
       { kind: 'edit-file', label: map },
       { kind: 'run-command', label: 'Emit the contract', command: '{bin} contract emit' },
+      { kind: 'user-choice', label: stop },
       { kind: 'user-choice', label: rename },
       { kind: 'user-choice', label: destination },
       {
@@ -112,16 +127,19 @@ export function reservedCollectionRefusal(
 }
 
 /** {@link reservedCollectionWhy} for a name that is reserved only for a later release: no release keeps records there, so this one can move the project's documents out of it. */
-function prefixWhy(name: string, mappedBefore: boolean | undefined, spaceId: string): string {
-  const reserved = PREFIX_RESERVED;
+function prefixWhy(
+  name: string,
+  { mappedBefore, spaceId, fromDatabase }: ReservedCollectionUse,
+): string {
   if (spaceId !== APP_SPACE_ID) {
-    return `${reserved} The contract is that of extension "${spaceId}": ask its author for a version that stores its documents in a collection of another name.`;
+    return `${PREFIX_RESERVED} The contract is that of extension "${spaceId}": ask its author for a version that stores its documents in a collection of another name. ${stopWrites(name, 'with that version')}.`;
   }
-  const remap =
-    'map the model to another collection name in the contract source, run `prisma contract emit`, and run the command again';
-  return mappedBefore === false
-    ? `${reserved} So ${remap}.`
-    : `${reserved} So ${remap}. If a database already holds documents in "${name}", \`prisma migration plan\` and \`prisma db migrate\` rename the collection with them, and \`prisma db update\` says how to rename it by hand first.`;
+  const map = `map every model stored in "${name}" to one other collection name in the contract source, and run \`prisma contract emit\``;
+  if (mappedBefore === false) return `${PREFIX_RESERVED} So ${map}. Then run the command again.`;
+  if (!fromDatabase) {
+    return `${PREFIX_RESERVED} So ${map}. Then run the command again. If a database already holds documents in "${name}", a migration planned from the contract that database is at renames the collection with them. ${stopWrites(name, 'that uses the new name')}. Only then apply the migration.`;
+  }
+  return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: it can create the new collection empty and leave them behind. ${stopWrites(name, 'that uses the new name')}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection(${JSON.stringify(name)}).renameCollection(<new name>). Then run this command again, and deploy the application.`;
 }
 
 interface LeftBehindCollection {

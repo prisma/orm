@@ -299,11 +299,11 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
         conflicts: reserved.map((collection) => ({
           kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
           summary: reservedCollectionSummary(collection),
-          why: reservedCollectionWhy(
-            collection,
-            reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+          why: reservedCollectionWhy(collection, {
+            mappedBefore: reservedCollectionMappedBy(spaceId, collection, options.fromContract),
             spaceId,
-          ),
+            fromDatabase: mongoSchemaOf(options.schema).fromDatabase,
+          }),
         })),
       };
     }

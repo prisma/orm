@@ -240,6 +240,34 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
     return { ctx, db };
   }
 
+  it.each([
+    { command: 'db update', run: runDbUpdate },
+    { command: 'db init', run: runDbInit },
+  ])(
+    '$command says to rename the collection before it runs again, on a database with no signature',
+    async ({ run }) => {
+      const { ctx, db, storeIn } = await setup('locks');
+      expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+      await db.collection('locks').rename('prisma_locks');
+      await db.collection('prisma_locks').insertOne({ name: 'kept' });
+      await db.collection<{ _id: string }>('prisma_signatures').deleteOne({ _id: 'app' });
+      await storeIn('prisma_locks');
+
+      const refused = await run(ctx, ['--no-interactive', '--json']);
+
+      const why = engineError(refused)?.meta?.['conflicts'];
+      expect(JSON.stringify(why)).toMatch(
+        /do not run this command again yet: .* Stop every write to .* Then rename the collection: .* Then run this command again/,
+      );
+      await storeIn('app_locks');
+      await db.collection('prisma_locks').rename('app_locks');
+      const again = await run(ctx, ['--no-interactive', '--json']);
+      expectSuccess(again, 'the command after the rename');
+      expect(again.stdout).not.toContain('MIGRATION.COLLECTION_NOT_READ');
+      expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
+    },
+  );
+
   it('db update refuses to leave the documents behind, and its command moves them', async () => {
     const { ctx, db } = await setupOldName({ snapshot: true });
 

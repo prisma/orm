@@ -46,7 +46,6 @@ import {
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,
   PRISMA_CONFIG_DOCUMENT_ID,
-  unreadCollectionWhy,
 } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -68,6 +67,7 @@ import {
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, requireMongoControlDriver } from './mongo-control-driver';
+import { unreadCollectionWhy } from './unread-collection-why';
 
 function policiesDocument(policies: DatabasePolicies): MongoValue {
   const stored = storedDatabasePolicies(policies);
