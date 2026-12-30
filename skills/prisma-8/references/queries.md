@@ -87,18 +87,18 @@ const required = await db.orm.public.User.where({ id }).all().firstOrThrow();
 
 For genuine single-row reads, prefer the *collection*-level `.first()` or `.firstOrThrow()` (which add `LIMIT 1` to the SQL on Postgres) over `.all().first()` / `.all().firstOrThrow()` (which fetch all rows and discard the rest). Collection-level `.firstOrThrow()` runs the same query as `.first()`, returns the row without `null`, and rejects with `RUNTIME.NO_ROWS` when nothing matches: `await db.orm.public.User.firstOrThrow({ id })` on Postgres, `await db.orm.users.where({ email }).firstOrThrow()` on Mongo (no arguments there). The result-level helpers are for cases where you already need the full result and want the first row without an extra round-trip.
 
-**The result is single-consumption.** Each `AsyncIterableResult` instance can be consumed once — by `await`, by `.toArray()`, or by `for await`. Trying to consume it a second time throws **`RUNTIME.ITERATOR_CONSUMED`**. The fix is almost always to store the array in a variable on first consumption and reuse the variable:
+**The rows can be looped over once.** Awaiting a result, or calling `.toArray()`, reads every row into an array, and awaiting it again gives the same array without a second query. A `for await` loop reads the rows once and keeps none. So a second loop, a loop after an `await`, and an `await` after a loop all fail with **`RUNTIME.ITERATOR_CONSUMED`**. When you need the rows more than once, await the result and use the array:
 
 ```typescript
-// Bad — second await throws RUNTIME.ITERATOR_CONSUMED.
+// Bad — the loop fails with RUNTIME.ITERATOR_CONSUMED, because the await already read the rows.
 const result = db.orm.public.User.select('id', 'email').all();
-const a = await result;
-const b = await result;
+const count = (await result).length;
+for await (const user of result) console.log(user.email);
 
-// Good — buffer once, reuse the array.
+// Good — await once, then use the array.
 const users = await db.orm.public.User.select('id', 'email').all();
-const a = users;
-const b = users;
+const count = users.length;
+for (const user of users) console.log(user.email);
 ```
 
 If you've seen `collect(...)` / `toArray(...)` helpers in a codebase wrapping `.all()`, they're vestigial — `await` does the same thing for free. Remove them when you touch the surrounding code.
@@ -219,7 +219,7 @@ Inside an ORM `.orderBy(...)`: a to-one relation's field (`(p) => p.author.name.
 
 1. **Using Postgres examples on a Mongo project (or vice versa).** Check `db.ts` and load the correct target guide ([`queries-postgres.md`](./queries-postgres.md) or [`queries-mongo.md`](./queries-mongo.md)).
 2. **Writing a `collect()` / `toArray()` helper to convert `.all()` to an array.** `.all()` returns an `AsyncIterableResult<Row>` which *is* a `PromiseLike<Row[]>` — `await collection.all()` directly yields `Row[]`. See *Consuming the result* above.
-3. **Consuming an `AsyncIterableResult` twice.** Each result is single-use. The second consumer throws `RUNTIME.ITERATOR_CONSUMED`. Buffer once into a variable and reuse the variable.
+3. **Looping over an `AsyncIterableResult` that was already read.** A second loop, a loop after an `await`, or an `await` after a loop fails with `RUNTIME.ITERATOR_CONSUMED`. Await the result once and use the array.
 
 Target-specific pitfalls live in the per-target guides.
 
@@ -228,7 +228,7 @@ Target-specific pitfalls live in the per-target guides.
 - **Many-to-many relations work through the junction.** `.include('tags', (tag) => tag.select(...))` traverses an N:M relation's `through` table, and nested `create` / `connect` / `disconnect` on an N:M relation write the junction rows for you (`examples/prisma-8-demo/src/orm-client/get-post-tags.ts`, `create-post-with-tags.ts`). The one refusal: a junction with required payload columns the relation API cannot populate throws `ORM.OPERATION_UNSUPPORTED` — write that junction directly or use the SQL builder.
 - **Ordering grouped aggregates by an aggregate alias (Postgres).** `db.orm.<ns>.<Model>.groupBy(...)` supports `.orderBy(...)` on group keys plus `.limit(...)` / `.offset(...)`, but the grouped collection cannot order by an aggregate alias such as `SUM(amount)`. A "top-N groups by SUM" query therefore falls back to JS-side sort + slice over the full grouped result, which is fine at small cardinalities and bad at scale. Workarounds: (a) drop to `db.sql.<ns>.<table>` and write the `GROUP BY` + `ORDER BY` + `LIMIT` against the aggregated table directly; (b) live with the JS-side sort/slice if the grouped cardinality is bounded. File a feature request via `references/feedback.md` if this is hitting you in production.
 - **Set operations, window functions and `WITH` in the SQL builder.** `db.sql` has no `union` / `intersect` / `except`, no `OVER (...)` and no common table expressions. Write the whole query as raw SQL (next entry). If you want them in the builder, file a feature request via `references/feedback.md`.
-- **A raw-SQL lane.** This one exists. Write whole-query raw SQL through the client's raw lane: ``db.raw.sql`SELECT ...`.returnsRow({ ... }).build()`` for rows, or `.affectedCount()` for a mutation's row count. Each declared column names the codec that decodes it, so the row stays typed. For an expression fragment inside a builder query, use `fns.raw` in a `.select(...)`, `.where(...)` or `.orderBy(...)` callback instead, ending it with `.returns(codecId)`, so `fns.ilike` or `fns.eq` accepts it; an expression that holds an array, such as ``fns.raw`array_append(${f.tags}, 'x')` ``, ends with `.returns({ codecId: 'pg/text@1', many: { elementNullable: false } })`, so a list column's `update` value or `fns.eq` accepts it.
+- **A raw-SQL lane.** This one exists. Write whole-query raw SQL through the client's raw lane: ``db.raw.sql`SELECT ...`.returnsRow({ ... }).build()`` for rows, or `.affectedCount()` for a mutation's row count. Each declared column names the codec that decodes it, so the row stays typed. In a raw SQL template, double every backslash the database should receive, as in any JavaScript string: `'\\s+'`, `'\\$'`, `ESCAPE '\\'`, `'C:\\'`. A single one is also sent when JavaScript has no escape for it, as in `'\s+'`, but `\n` sends a line break, `\$` sends `$`, and `\b` and `\x41` throw. MySQL and MariaDB process backslashes in a string literal themselves, so there write four: `'\\\\s+'`, `ESCAPE '\\\\'`. For an expression fragment inside a builder query, use `fns.raw` in a `.select(...)`, `.where(...)` or `.orderBy(...)` callback instead, ending it with `.returns(codecId)`, so `fns.ilike` or `fns.eq` accepts it; an expression that holds an array, such as ``fns.raw`array_append(${f.tags}, 'x')` ``, ends with `.returns({ codecId: 'pg/text@1', many: { elementNullable: false } })`, so a list column's `update` value or `fns.eq` accepts it.
 - **TypedSQL (`.sql` files compiled into typed callables).** Not implemented. For a repeated query, use `db.prepare(...)` (see *Prepared statements* above) or a function that returns the built plan and `db.query(plan)` at the call site. If you want a `.sql`-file compile path, file a feature request via `references/feedback.md`.
 - **`EXPLAIN` / query-plan inspection.** Prisma 8 does not expose an `.explain()` method. Workaround: connect a `pg.Pool` you control via the runtime's `pg:` binding (see `references/runtime.md`) and issue `EXPLAIN ANALYZE` through it. If you want a first-class plan-inspection surface, file a feature request via `references/feedback.md`.
 - **Multi-statement batching (Prisma-7-style `db.$transaction([call1, call2])`).** Prisma 8 runs each call sequentially. Workaround: wrap atomically-related work in `db.transaction(async (tx) => { ... })` on Postgres. If you want batch-as-array semantics, file a feature request via `references/feedback.md`.

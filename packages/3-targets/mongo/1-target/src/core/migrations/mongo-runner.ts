@@ -60,6 +60,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -86,6 +87,7 @@ import {
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -95,12 +97,19 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
-import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  EXTENSION_MIGRATION_TEXT,
+  type MongoMigrationRunnerErrorCode,
+  mongoTargetError,
+} from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -253,12 +262,16 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with `advice` at the end of its why. */
-function withStructuredAdvice(error: StructuredError, advice: string): StructuredError {
-  const advised = structuredError(error.code, error.message, {
-    why: withSentence(error.why, advice),
-    ...ifDefined('fix', error.fix),
-    ...ifDefined('nextActions', error.nextActions),
+/** The same thrown error, with another message, why or advice. */
+function rewritten(
+  error: StructuredError,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
+): StructuredError {
+  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
+  const advised = structuredError(error.code, message, {
+    ...ifDefined('why', why),
+    ...ifDefined('fix', fix),
+    ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
     ...ifDefined('meta', error.meta),
@@ -267,6 +280,24 @@ function withStructuredAdvice(error: StructuredError, advice: string): Structure
   });
   if (error.stack !== undefined) advised.stack = error.stack;
   return advised;
+}
+
+function isUnsupportedCheck(error: unknown): error is StructuredError {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED';
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated, with advice for an extension's migration if it is one; any other error as it is. */
+function namingOperation(
+  error: unknown,
+  { id }: AnyMongoMigrationOperation,
+  ofExtension: boolean,
+): unknown {
+  return isUnsupportedCheck(error)
+    ? rewritten(error, {
+        message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
+        ...(ofExtension ? ASK_EXTENSION_AUTHOR : {}),
+      })
+    : error;
 }
 
 /**
@@ -472,7 +503,7 @@ function precheckFind(op: MongoDmlOperation, collection: string): string {
     source instanceof RawAggregateCommand
       ? Reflect.get(source.pipeline[0] ?? {}, '$match')
       : undefined;
-  return `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match ?? {})})`;
+  return `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match ?? {})})`;
 }
 
 /**
@@ -674,9 +705,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -933,7 +961,7 @@ function problemsAgainst(
       allowed.some((member) => canonicalize(member) === canonicalize(value))
       ? []
       : [
-          `holds ${mongoshValue(value)} in ${named(field)}, a value the new validator does not allow there`,
+          `holds ${mongoshText(value)} in ${named(field)}, a value the new validator does not allow there`,
         ];
   });
   const undeclared = shape.closed
@@ -1186,39 +1214,6 @@ function byHandAdvice(collection: string, source: OperationSource): string {
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
   return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
-}
-
-function bsonTypeOf(value: object): unknown {
-  return Reflect.get(value, '_bsontype');
-}
-
-function uuidText(bytes: Uint8Array): string {
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join('-');
-}
-
-/** A value as `mongosh` writes it: `ObjectId("…")`, `ISODate("…")`, `UUID("…")`, anything else as JSON. */
-function mongoshValue(value: unknown): string {
-  if (value instanceof Date) return `ISODate(${JSON.stringify(value.toISOString())})`;
-  if (typeof value === 'object' && value !== null) {
-    if (bsonTypeOf(value) === 'ObjectId') return `ObjectId(${JSON.stringify(String(value))})`;
-    const bytes: unknown = Reflect.get(value, 'buffer');
-    if (
-      bsonTypeOf(value) === 'Binary' &&
-      Reflect.get(value, 'sub_type') === 4 &&
-      bytes instanceof Uint8Array &&
-      bytes.length === 16
-    ) {
-      return `UUID(${JSON.stringify(uuidText(bytes))})`;
-    }
-  }
-  return JSON.stringify(value) ?? String(value);
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1817,7 +1812,7 @@ function rejectedDocumentOf(
     typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
   const unnamed = { text: '', findable: false };
   if (id === undefined) return unnamed;
-  const value = mongoshValue(id);
+  const value = mongoshText(id);
   const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
   const copying = command.pipeline.filter((stage) =>
     WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
@@ -2203,6 +2198,39 @@ function isCollation(value: unknown): value is MongoCollation {
   );
 }
 
+/** Plans produced by the contract-space-aware planner carry `spaceId`; a plan without one is the application's. */
+function spaceOfPlan(plan: MigrationPlan): string {
+  return plan.spaceId ?? APP_SPACE_ID;
+}
+
+/** Reads every operation of a space's plan, and throws a refusal that names the operation and its migration. */
+export function readPlanOperations({
+  plan,
+  migrationEdges,
+}: Pick<
+  MigrationRunnerPerSpaceOptions,
+  'plan' | 'migrationEdges'
+>): readonly AnyMongoMigrationOperation[] {
+  return deserializeMongoOps(
+    blindCast<
+      readonly unknown[],
+      'framework migration plans serialize operations as a readonly JSON entry array'
+    >(plan.operations),
+    { space: spaceOfPlan(plan), migrations: migrationEdges },
+  );
+}
+
+/** The default collation `listCollections` reports for the collection `name`. */
+function collectionCollationIn(
+  collections: readonly Record<string, unknown>[],
+  name: string,
+): MongoCollation | undefined {
+  const options = collections.find((info) => info['name'] === name)?.['options'];
+  const collation: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
+  return isCollation(collation) ? collation : undefined;
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
@@ -2230,12 +2258,14 @@ export class MongoMigrationRunner {
         },
         progress,
       );
-    } catch (error) {
-      if (isInvariantError(error)) throw error;
+    } catch (thrown) {
+      if (isInvariantError(thrown)) throw thrown;
       const text = advice();
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
-      if (stopped === undefined) throw error;
+      if (stopped === undefined) throw thrown;
+      const ofExtension = !prismaContractSpace && spaceOfPlan(options.plan) !== APP_SPACE_ID;
+      const error = namingOperation(thrown, stopped, ofExtension);
       if (prismaContractSpace && !isStructuredError(error)) {
         const removedDuringRun =
           releaseCandidateAtStart === true &&
@@ -2247,7 +2277,7 @@ export class MongoMigrationRunner {
         if (copy === undefined) throw error;
         result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
       } else if (isStructuredError(error)) {
-        throw withStructuredAdvice(error, text);
+        throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
@@ -2277,17 +2307,8 @@ export class MongoMigrationRunner {
     progress: ApplyProgress,
   ): Promise<Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>> {
     const { inspectionExecutor, adapter, driver, executeDdl, prismaCollectionOps } = this.deps;
-    // Plans produced by the contract-space-aware planner stamp `spaceId`
-    // onto the plan; plans without one fall through to the application's
-    // well-known space.
-    const space = options.plan.spaceId ?? APP_SPACE_ID;
-    const operations = deserializeMongoOps(
-      blindCast<
-        readonly unknown[],
-        'framework migration plans serialize operations as a readonly JSON entry array'
-      >(options.plan.operations),
-      { space, migrations: options.migrationEdges },
-    );
+    const space = spaceOfPlan(options.plan);
+    const operations = readPlanOperations(options);
     progress.operations = operations;
 
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
@@ -2835,7 +2856,7 @@ export class MongoMigrationRunner {
       path === undefined
         ? `in field ${field}`
         : `at path ${JSON.stringify(path)} in field ${field}`;
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match)})`;
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match)})`;
     const coordinate =
       enumValue === undefined
         ? undefined
@@ -2858,7 +2879,7 @@ export class MongoMigrationRunner {
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'holds' : 'hold'} value ${JSON.stringify(value)} ${place}, which is required`,
       {
         why: [
-          `${one ? 'It has' : 'One of them has'} _id ${mongoshValue(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
+          `${one ? 'It has' : 'One of them has'} _id ${mongoshText(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
           `To keep them, add a new member to the enum and rename ${named} to it instead of removing it, or change those documents to another value first.`,
           rerunText('Once the documents are fixed, run the command again', ranBefore(position)),
         ].join(' '),
@@ -2922,8 +2943,8 @@ export class MongoMigrationRunner {
     });
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(failing)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(failing)})`;
     const inPlace = await this.collectionInPlace(collection);
     const validatorBefore = inPlace.validator;
     const touched = fieldsTouched(
@@ -3062,8 +3083,8 @@ export class MongoMigrationRunner {
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
     const one = documents === 1;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${JSON.stringify(match)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${mongoshText(match)})`;
     return runnerFailure(
       'MIGRATION.POSTCHECK_FAILED',
       `Operation ${op.id} failed: after its update, ${documents} ${one ? 'document' : 'documents'} in collection ${command.collection} still ${one ? 'matches' : 'match'} its check`,
@@ -3243,15 +3264,10 @@ export class MongoMigrationRunner {
     const collections = await this.deps.inspectionExecutor.listCollections(
       new ListCollectionsCommand(),
     );
-    const collationOf = (name: string) => {
-      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
-      const collation: unknown =
-        typeof options === 'object' && options !== null
-          ? Reflect.get(options, 'collation')
-          : undefined;
-      return isCollation(collation) ? collation : undefined;
-    };
-    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+    return collationsMatch(
+      collectionCollationIn(collections, copy.into),
+      collectionCollationIn(collections, copy.source),
+    );
   }
 
   /**
@@ -3359,14 +3375,58 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationCheck | undefined> {
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
-          )
+        ? await this.inspectionMatches(
+            check.filter,
+            check.source,
+            inspectionExecutor,
+            filterEvaluator,
+          ).catch((error: unknown) => {
+            throw isUnsupportedCheck(error) ? rewritten(error, COMPARE_LISTED) : error;
+          })
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
     }
     return undefined;
+  }
+
+  private async inspectionMatches(
+    filter: MongoFilterExpr,
+    source: AnyMongoInspectionCommand,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    const documents = await source.accept(inspectionExecutor);
+    if (source.kind !== 'listIndexes') {
+      return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
+    }
+    let collection: Promise<MongoCollation | undefined> | undefined;
+    for (const index of documents) {
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return true;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return true;
+    }
+    return false;
+  }
+
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
+    collection: string,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  ): Promise<MongoCollation | undefined> {
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(

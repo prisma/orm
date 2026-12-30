@@ -19,13 +19,21 @@
 (not exported) type MongoScaffoldInput<Extensions extends ExtensionsConstraint> = Omit<ContractScaffold<MongoFamilyPack, MongoTargetPack, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = MongoStaticContext<TContract>['enums']
 (not exported) type UnboundEnums_2<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
+./bson: export BSONRegExp from mongodb
+./bson: export BSONSymbol from mongodb
 ./bson: export BigNumber from @prisma/orm-framework/type-implementations/big-number
 ./bson: export Binary from mongodb
+./bson: export Code from mongodb
 ./bson: export Decimal128 from mongodb
+./bson: export Double from mongodb
+./bson: export Int32 from mongodb
 ./bson: export Long from mongodb
+./bson: export MaxKey from mongodb
+./bson: export MinKey from mongodb
 ./bson: export MongoClient from mongodb
 ./bson: export ObjectId from mongodb
 ./bson: export Timestamp from mongodb
+./bson: export UUID from mongodb
 ./bson: export type FutureCase from @prisma/orm-framework/utils/types
 ./bson: export type NonExhaustive from @prisma/orm-framework/utils/types
 ./components/runtime: everything from @prisma/orm-framework/components/runtime

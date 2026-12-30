@@ -3768,6 +3768,7 @@
 ./relational-core/ast: function isMembershipInArray(expr: BinaryExpr): boolean
 ./relational-core/ast: function opaqueSql(text: string): OpaqueSql
 ./relational-core/ast: function renderOpaqueSql(sql: OpaqueSql): string
+./relational-core/ast: function resultAfterTransactionClosedError(): Error
 ./relational-core/ast: interface Adapter, readonly required property profile: AdapterProfile
 ./relational-core/ast: interface Adapter, required method lower(ast: Ast, context: LowererContext<TContract>): TBody
 ./relational-core/ast: interface Adapter<Ast = unknown, TContract = unknown, TBody = LoweredStatement>
@@ -3897,8 +3898,12 @@
 ./relational-core/ast: interface SqlExecuteRequest, readonly required property sql: string
 ./relational-core/ast: interface SqlExplainResult, readonly required property rows: ReadonlyArray<Row>
 ./relational-core/ast: interface SqlExplainResult<Row = Record<string, unknown>>
+./relational-core/ast: interface SqlQueryResult
+./relational-core/ast: interface SqlQueryResult, readonly required property columns: readonly string[]
+./relational-core/ast: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core/ast: interface SqlQueryable
 ./relational-core/ast: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core/ast: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core/ast: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core/ast: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core/ast: interface SqlStatementStats
@@ -4084,6 +4089,7 @@
 ./relational-core/expression: function isExpression(value: unknown): value is Expression<ScopeField>
 ./relational-core/expression: function param<T>(value: T, opts: { codecId: string; }): ParamRef
 ./relational-core/expression: function returnsNullOnNullInput<CodecId extends string>(codecId: CodecId, operands: readonly unknown[]): { readonly codecId: CodecId; readonly nullable: never; }
+./relational-core/expression: function templatePartText(strings: TemplateStringsArray, part: number): string | undefined
 ./relational-core/expression: function toExpr(value: unknown, codec?: CodecRef): AnyExpression
 ./relational-core/expression: interface AffectedCount extends SqlStatementStats
 ./relational-core/expression: interface AffectedCount, readonly required property [affectedCountResult]: true
@@ -4720,7 +4726,9 @@
 ./relational-core: function param<T>(value: T, opts: { codecId: string; }): ParamRef
 ./relational-core: function planFromAst<Row = unknown>(ast: AnyQueryAst, contract: Contract<SqlStorage>, laneId?: string): SqlQueryPlan<Row>
 ./relational-core: function renderOpaqueSql(sql: OpaqueSql): string
+./relational-core: function resultAfterTransactionClosedError(): Error
 ./relational-core: function returnsNullOnNullInput<CodecId extends string>(codecId: CodecId, operands: readonly unknown[]): { readonly codecId: CodecId; readonly nullable: never; }
+./relational-core: function templatePartText(strings: TemplateStringsArray, part: number): string | undefined
 ./relational-core: function toExpr(value: unknown, codec?: CodecRef): AnyExpression
 ./relational-core: interface Adapter, readonly required property profile: AdapterProfile
 ./relational-core: interface Adapter, required method lower(ast: Ast, context: LowererContext<TContract>): TBody
@@ -4905,8 +4913,12 @@
 ./relational-core: interface SqlQueryPlan, readonly required property ast: AnyQueryAst
 ./relational-core: interface SqlQueryPlan, readonly required property params: readonly unknown[]
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
+./relational-core: interface SqlQueryResult
+./relational-core: interface SqlQueryResult, readonly required property columns: readonly string[]
+./relational-core: interface SqlQueryResult, readonly required property rows: ReadonlyArray<Readonly<Record<string, unknown>>> | ReadonlyArray<readonly unknown[]>
 ./relational-core: interface SqlQueryable
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core: interface SqlStatementStats
@@ -5047,7 +5059,7 @@
 ./runtime: function startActivityOn<K extends ClientActivityKind>(target: RuntimeScope, activity: StartActivity<K>): Promise<ActivityHandle<K>>
 ./runtime: function toRuntimeOptions<TTargetId extends string>(options: SqlExecutionOptions<TTargetId>): RuntimeExecutionOptions
 ./runtime: function withTransaction<R>(runtime: ConnectionProvider, fn: (tx: TransactionContext) => PromiseLike<R>, options?: RuntimeTransactionOptions, parent?: ActivityParent): Promise<R>
-./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers): TransactionContext & TMembers
+./runtime: function withTransactionMembers<TMembers extends object>(txCtx: TransactionContext, members: TMembers & { readonly invalidated?: never; }): TransactionContext & TMembers
 ./runtime: interface ActivityExecuteOptions extends RuntimeExecuteOptions
 ./runtime: interface ActivityExecuteOptions, readonly optional property activityParent?: ActivityParent | undefined
 ./runtime: interface ActivityHandle, readonly required property activity: ClientActivity<K>

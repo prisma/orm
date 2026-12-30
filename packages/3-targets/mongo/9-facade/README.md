@@ -193,11 +193,11 @@ import { ObjectId } from '@internal/mongo/bson';
 const id = new ObjectId();
 ```
 
-Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`, `Timestamp`.
+Exports: `BigNumber`, `Binary`, `BSONRegExp`, `BSONSymbol`, `Code`, `Decimal128`, `Double`, `Int32`, `Long`, `MaxKey`, `MinKey`, `MongoClient`, `ObjectId`, `Timestamp`, `UUID`.
 
 ### `@internal/mongo/runtime`
 
-The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open.
+The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open. Of the options of a `mongoClient` the caller passed, Prisma overrides one, `forceServerObjectId`, for its own commands: the driver makes the `_id` of each document that `create()`, `createAll()` or another insert sends without one, so that the insert can return it. The caller's own use of the client is unchanged.
 
 Options besides the binding:
 

@@ -756,11 +756,20 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/1-foundation/mongo-contract',
           name: '@internal/mongo-contract',
           entry: 'contract',
+          subpaths: ['.', 'data-type', 'entity-kinds', 'normal-form'],
+          unpublished: {
+            'stored-names': 'only the ORM and the contract builder need these names',
+          },
         },
         {
           dir: 'packages/2-mongo-family/1-foundation/mongo-value',
           name: '@internal/mongo-value',
           entry: 'value',
+          subpaths: ['.', 'bson-text'],
+          unpublished: {
+            'bson-scalar-key': "only the MongoDB family's own packages import it",
+            'extended-json': "only the MongoDB family's own packages import it",
+          },
         },
         {
           dir: 'packages/2-mongo-family/2-authoring/contract-prisma6',

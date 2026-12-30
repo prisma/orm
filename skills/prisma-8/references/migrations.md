@@ -63,7 +63,7 @@ Files under `migrations/<space-id>/<timestamp>/migration.ts` (for your own app, 
 
 **Postgres** rendered imports point at `@prisma/orm-postgres/migration` (or `@prisma/orm-sqlite/migration` for SQLite projects): one line carrying `Migration`, `MigrationCLI`, `col`, `placeholder`, `rawSql`, `sql` when the file writes a `sql` value, and any other free helper the operations need.
 
-**Mongo** rendered imports point at one module too, `@prisma/orm-mongo/target/migration`, which carries `Migration`, `MigrationCLI`, `placeholder`, and the operation factories (`createIndex`, `dataTransform`, …). Raw command classes for data transforms come from `@prisma/orm-mongo/query-ast/execution`.
+**Mongo** rendered imports point at one module too, `@prisma/orm-mongo/target/migration`, which carries `Migration`, `MigrationCLI`, `placeholder`, the operation factories (`createIndex`, `dataTransform`, …), and `rawAggregate` and `rawUpdateMany` for the queries of a data transform. BSON classes such as `ObjectId` come from `@prisma/orm-mongo/bson`.
 
 Treat the rendered import lines as framework-managed on both targets:
 
@@ -79,7 +79,8 @@ Treat the rendered import lines as framework-managed on both targets:
 | `MIGRATION.FILE_MISSING` | Reading a migration package | `migration.ts`, `migration.json`, or `ops.json` is absent. Recover from version control, re-emit via `migration.ts`, or run `prisma migration new` for a fresh one. |
 | `MIGRATION.INVALID_DEFAULT_EXPORT` | Loading `migration.ts` | The file's default export is not a `Migration` subclass or factory function. Restore the planner-emitted scaffold from version control or re-run `migration plan` for a clean package. |
 | `MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH` | Building a data-transform query plan | The query plan's `storageHash` differs from the contract passed to `this.dataTransform(...)`. Build the queries with `postgres({ contract: contractFromJson<End>(endContract) }).sql` and keep `this.endContract` as the first argument of `this.dataTransform`. |
-| `MIGRATION.HASH_MISMATCH` *Migration package is corrupt* | `db migrate` (or any read of the package) | `ops.json` / `migration.json` were edited by hand or only partly written. If a database has applied the migration, restore the package from version control. Otherwise run `node <package dir>/migration.ts` to re-emit, then re-run `db migrate`. |
+| `MIGRATION.INVALID_OPERATION_ENTRY` | Running `migration.ts`, `db migrate`, or planning on MongoDB | On running `migration.ts`, an operation is not one Prisma can write, and the message says why. On MongoDB it is often a value `ops.json` cannot store; see *Dates, ObjectIds and other BSON values* below. `migration plan`, `db init` and `db update` raise it, when they write a collection's validator, for a field of a MongoDB contract stored under a name such as `$date`: give the field another stored name in the contract. On `db migrate`, an operation is not in a format this release reads: `… must be removed` can mean that a newer Prisma wrote it, so check whether everyone is on the same release. |
+| `MIGRATION.HASH_MISMATCH` *Migration package is corrupt* | `db migrate` (or any read of the package) | `ops.json` / `migration.json` were edited by hand or only partly written. On MongoDB, Prisma 8.0.1 or earlier also wrote such a package when `migration.ts` held a date, an ObjectId or some other BSON values; `db migrate` then stops with `MIGRATION.CONTRACT_SPACE_VIOLATION` and `does not match computed hash`. If a database has applied the migration, restore the package from version control. Otherwise run `node <package dir>/migration.ts` to re-emit, then re-run `db migrate`. |
 | `CLI.CONSENT_REQUIRED` | `migration plan` / `db update` run with nobody to answer (`--no-interactive`, CI, `--yes`) | The plan would lose data or (on `db update`) widen access. `meta.unanswered` and `nextActions` list each question with the flags that answer it: `--delete <subject>`, `--rename <subject>:<new name>`, `--allow <Model>`. Re-run with the ones you mean. `--confirm` and `--yes` answer none of them. |
 | `CLI.CONSENT_UNUSED` | `migration plan` / `db update` | Every question was answered, and a `--delete` or `--allow` was left over: a typo, a subject the plan does not touch, or a `--confirm` (which consents to nothing). Fix or drop the flag. A typo next to a question nobody answered is reported as `CLI.CONSENT_REQUIRED` instead, which names the flag that matched nothing. On `db update --dry-run` the same mistake is `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`. |
 | `MIGRATION.VARIANT_ROWS_NOT_MOVED` (warning), then `MIGRATION.PRECHECK_FAILED` with `meta.variantRowsNotMoved` | `migration plan` / `db update` when a variant gains or loses a table of its own; `db migrate` / `db update` when the database holds rows of it | The plan does not move the variant's rows. Write the move by hand as *A variant that gains or loses a table of its own* says; with no rows of the variant, apply as planned. |
@@ -379,11 +380,23 @@ Self-emit regenerates `ops.json` and recomputes `migrationHash` in `migration.js
 
 ### Mongo
 
-Mongo `dataTransform` operations are free factories taking `{ check, run }` objects whose `source` / `run` return Mongo query-plan shapes (often `RawAggregateCommand` / `RawUpdateManyCommand` from `@prisma/orm-mongo/query-ast/execution`). The planner may leave `placeholder(...)` inside those sources until you fill them. A rendered package binds its bookends through `startContractJson` / `endContractJson` exactly as on Postgres; a hand-authored `migration new` package may instead override `describe()` with the `from` / `to` hashes from its `migration.json`, as below. Everything comes from one import:
+Mongo `dataTransform` is a free factory that takes `{ check, run }`. Write both queries with `rawAggregate(collection, pipeline)` and `rawUpdateMany(collection, filter, update)`, which take the stored collection and field names. `db migrate` cannot yet apply a write made with the typed query builder, such as `query.from('users').match(…).updateMany(…)`: it stops with `Unknown DML command kind`. `check.source` finds a document that still has to change, so a run that stopped part way is finished by the next `db migrate`. The planner may leave `placeholder(...)` in place of a query until you write it. A rendered package binds its bookends through `startContractJson` / `endContractJson` exactly as on Postgres; a hand-authored `migration new` package may instead override `describe()` with the `from` / `to` hashes from its `migration.json`, as below.
 
 ```typescript
-import { createIndex, dataTransform, Migration, MigrationCLI } from '@prisma/orm-mongo/target/migration';
-import { RawAggregateCommand, RawUpdateManyCommand } from '@prisma/orm-mongo/query-ast/execution';
+import { ObjectId } from '@prisma/orm-mongo/bson';
+import {
+  dataTransform,
+  Migration,
+  MigrationCLI,
+  rawAggregate,
+  rawUpdateMany,
+} from '@prisma/orm-mongo/target/migration';
+
+const openOldOrders = {
+  customerId: new ObjectId('64b000000000000000000001'),
+  createdAt: { $lt: new Date('2020-01-01T00:00:00Z') },
+  state: 'open',
+};
 
 class M extends Migration {
   override describe() {
@@ -392,27 +405,11 @@ class M extends Migration {
 
   override get operations() {
     return [
-      createIndex('users', [{ field: 'name', direction: 1 }]),
-      dataTransform('lowercase-user-name', {
+      dataTransform('close-old-orders', {
         check: {
-          source: () => ({
-            collection: 'users',
-            command: new RawAggregateCommand('users', [
-              { $match: { name: { $regex: '[A-Z]' } } },
-              { $limit: 1 },
-            ]),
-            meta: { target: 'mongo', storageHash: '…', lane: 'mongo-pipeline', paramDescriptors: [] },
-          }),
+          source: () => rawAggregate('orders', [{ $match: openOldOrders }, { $limit: 1 }]),
         },
-        run: () => ({
-          collection: 'users',
-          command: new RawUpdateManyCommand(
-            'users',
-            { name: { $exists: true } },
-            [{ $set: { name: { $toLower: '$name' } } }],
-          ),
-          meta: { target: 'mongo', storageHash: '…', lane: 'mongo-raw', paramDescriptors: [] },
-        }),
+        run: () => rawUpdateMany('orders', openOldOrders, { $set: { state: 'closed' } }),
       }),
     ];
   }
@@ -422,7 +419,15 @@ export default M;
 MigrationCLI.run(import.meta.url, M);
 ```
 
-Self-emit the same way: `node <package dir>/migration.ts`.
+Self-emit the same way: `node <package dir>/migration.ts`. If the contract has not changed, the transform also needs an `invariantId` and a ref, or `db migrate` does not run it: see *Workflow — Author a migration by hand*.
+
+**Dates, ObjectIds and other BSON values.** Write the value itself, in any filter, update, pipeline, check, validator or partial index (in a pipeline from the typed query builder, only in filters and literals; otherwise use `rawAggregate`): `new Date('2020-01-01T00:00:00Z')`, `/^a/i`, or a class imported from `@prisma/orm-mongo/bson` (`ObjectId`, `Long`, `Decimal128`, `UUID`, `BSONRegExp`, …). `ops.json` stores it as MongoDB Extended JSON (`{ "$oid": "…" }`), and `db migrate` turns it back. A string does not match a stored date or ObjectId.
+
+- **Don't write Extended JSON in `migration.ts`,** such as `{ $oid: '…' }` copied from Compass or `mongoexport`. MongoDB does not read it as that value, so self-emit refuses it, and the message names the class to write. (In an operation that has the field `valueFormat` already, such as one you change with a spread, it is taken for a stored value, and refused only if it is not in the form Prisma writes.) Operators such as `{ $regex: '^a', $options: 'i' }` are fine.
+- **Self-emit also refuses `undefined`,** because `{ _id: undefined }` would select every document (write the missing value; don't leave the key out), and a regular expression with a flag other than `i`, `m` and `s`. The error is `MIGRATION.INVALID_OPERATION_ENTRY`; it gives the path of the value and what to write.
+- **Pass an operation you assemble yourself, or change after a factory made it, to `encodeBsonValues` if it holds a value JSON cannot hold,** imported with the factories: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`. The factories do this by themselves. Self-emit refuses an operation that needs it.
+- **Change an operation with a spread, not by copying some of its fields.** An operation whose documents hold Extended JSON has a field `valueFormat` that says so. `{ ...made, label: 'Mine' }` keeps it. `{ id, label, operationClass, name, run: made.run, … }` loses it, and self-emit refuses that.
+- **A `filter` you write in a check compares as MongoDB does,** so a missing field equals `null`, and `$gt` or `$lt` holds only between values of the same type. Numbers of different types, such as an `int` and a `double`, are compared by value. One difference: it compares an array as a whole, so `{ tags: 'a' }` does not match `tags: ['a', 'b']`. For a comparison it cannot make, such as `$gt` with a document or `$in` with a regular expression, `db migrate` stops with `MIGRATION.OPERATION_UNSUPPORTED`: put that condition in the `$match` of the check's query, where MongoDB evaluates it. If a database has applied the migration, leave it as it is, and go around it ([`deployed-migrations.md`](./deployed-migrations.md)).
 
 ## A variant that gains or loses a table of its own
 
@@ -436,7 +441,7 @@ To keep the rows, write the move in the planned `migration.ts` (with `db update`
 
 ## Data changes go in a data transform
 
-**The rule.** A statement that inserts, updates or deletes rows, or selects rows to decide what to write, goes in a data transform (`dataTransform`), never in a `rawSql` step. `rawSql` is for DDL that no operation factory expresses. DDL includes statements that convert stored values as part of a schema change, such as `ALTER COLUMN … TYPE … USING` and SQLite's table recreation: use the operation factory (`this.alterColumnType`, `this.recreateTable`). A `rawSql` step you write carries a precheck and a postcheck that test the live schema, and the class *Operation classes* under *Key Concepts* describes.
+**The rule.** A statement that inserts, updates or deletes rows, or selects rows to decide what to write, goes in a data transform (`dataTransform`), not in a `rawSql` step. The exception is a migration that changes only rows on SQLite or MySQL, because only a `rawSql` step can carry its `invariantId` there: [`deployed-migrations.md`](./deployed-migrations.md) § *Change what a deployed migration did*, step 3, has the form. Otherwise `rawSql` is for DDL that no operation factory expresses. DDL includes statements that convert stored values as part of a schema change, such as `ALTER COLUMN … TYPE … USING` and SQLite's table recreation: use the operation factory (`this.alterColumnType`, `this.recreateTable`). A `rawSql` step you write carries a precheck and a postcheck that test the live schema, and the class *Operation classes* under *Key Concepts* describes.
 
 **Why.** Migrations form a graph (`references/migration-model.md`), and a migration is an edge. `db migrate` can run a migration on any database whose contract signature is at its `from` hash, however that database got there. Those databases share a schema but not their rows: on one the work is already done, on another it was never needed. A data transform stays correct on all of them for two reasons:
 
@@ -502,7 +507,7 @@ The concept: the same `Migration` class shape lets you author operations directl
 pnpm prisma migration new --name <snake_slug>
 ```
 
-When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration must have a data step: without one, `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again. With one, `db migrate` runs it only when the ref it goes to requires an invariant the migration provides; otherwise it reports the database as up to date. On PostgreSQL and MongoDB, give its data transform a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped), add that id to the `invariants` of a new ref, one that declares no policies, that names the contract (`migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id), and apply it with `db migrate --to <ref>`. On SQLite (whose `dataTransform` takes no `invariantId`) and MySQL (which has no `dataTransform`), a `dataTransform` cannot carry a data change at a contract the database is already at: run that SQL against the database yourself.
+When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration must have a data step: without one, `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again. With one, `db migrate` runs it only when the ref it goes to requires an invariant the migration provides; otherwise it reports the database as up to date. On PostgreSQL and MongoDB, give its data transform a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped), add that id to the `invariants` of a new ref, one that declares no policies, that names the contract (`migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id), and apply it with `db migrate --to <ref>`. On SQLite (whose `dataTransform` takes no `invariantId`) and MySQL (which has no `dataTransform`), a `rawSql` step carries the id instead: [`deployed-migrations.md`](./deployed-migrations.md) § *Change what a deployed migration did*, step 3, has the form.
 
 On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
@@ -515,16 +520,17 @@ On Postgres the operations are **methods on the `Migration` base class**, each t
 - Enums: `createNativeEnumType`, `addNativeEnumValue`, `dropNativeEnumType`.
 - Row-level security: `enableRowLevelSecurity`, `disableRowLevelSecurity`, `createRlsPolicy`, `renameRlsPolicy`, `dropRlsPolicy`.
 - Dependencies: `createSchema`, `createExtension`, `dropExtension`, `setExtensionSchema`, `installExtension`.
-- Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Never use `rawSql` for inserts, updates or deletes; see *Data changes go in a data transform*. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
+- Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Don't use `rawSql` for inserts, updates or deletes, with the one exception *Data changes go in a data transform* names. Its SQL is an ordinary JavaScript string, and so is the one `run` returns on SQLite. JavaScript drops a single backslash there with no error, so double every backslash the database should receive (`'\\'`), and write four on MySQL and MariaDB, which drop one inside a quoted string too. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
 - Data transforms: `this.dataTransform(this.endContract, name, { check, run })`, using the migration's hydrated `this.endContract` view.
 
 **Mongo** factories (from `@prisma/orm-mongo/target/migration`):
 
 - Collections: `createCollection`, `dropCollection`, `renameCollection(from, to)` (keeps the documents, indexes and validator), `validatedCollection`, `setValidation`.
 - Indexes: `createIndex`, `dropIndex`.
-- Document rewrites: `renameField(collection, from, to, { filter? })` and `unsetField(collection, field, { filter? })`, each one `updateMany` that skips validation; `filter` limits them to one variant's documents, such as `{ filter: { type: 'bug' } }`. Inside a field's value: `renameStoredKey`, `removeStoredKey` and `fillStoredKey`, each taking `{ collection, field, path, filter? }` with `path` a JSONPath such as `'$[*].street'`. Stored values: `replaceStoredValue` and `removeStoredValue`, taking `{ collection, field, path?, … }`. `deleteDocuments({ collection, filter })` deletes documents.
+- Document rewrites: `renameField(collection, from, to, { filter? })` and `unsetField(collection, field, { filter? })`, each one `updateMany` that skips validation; `filter` limits them to one variant's documents, such as `{ filter: { type: 'bug' } }`. `fillField({ collection, field, value, filter? })` sets a field where it is missing or `null`, to any BSON value, such as `new Date('2020-01-01T00:00:00Z')`. The value is an aggregation expression, so write text that starts with `$` as `{ $literal: '$name' }`: `'$name'` would copy the field `name`. `castField({ collection, field, from: ['string'], to: 'int', filter? })` converts a field's values to another BSON type. Inside a field's value: `renameStoredKey`, `removeStoredKey` and `fillStoredKey`, each taking `{ collection, field, path, filter? }` with `path` a JSONPath such as `'$[*].street'`. Stored values: `replaceStoredValue` and `removeStoredValue`, taking `{ collection, field, path?, … }`. `deleteDocuments({ collection, filter })` deletes documents.
 - Collection options: `collMod`.
-- Data transforms: `dataTransform(name, { check, run })` (free factory; `check`/`run` use Mongo query-plan shapes).
+- Data transforms: `dataTransform(name, { check, run })` (free factory), with `rawAggregate(collection, pipeline)` and `rawUpdateMany(collection, filter, update)` for its queries.
+- An operation you assemble yourself: `encodeBsonValues(operation)`, see *Dates, ObjectIds and other BSON values* above.
 
 Self-emit (`node <package dir>/migration.ts`) after each edit.
 
@@ -720,7 +726,7 @@ Use `db verify` to confirm which side is wrong, then re-run it after either bran
 
 ## Workflow — Recover from a partially-applied migration
 
-The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **MySQL**, every DDL statement commits as it runs, so no transaction can undo an apply. The runner applies one contract space at a time and writes each space's signature and ledger entries (its record of the migrations it ran) as soon as that space's schema check passes. So a failure leaves every space before it migrated and signed, and leaves the operations that ran in the failing space applied. That space still records the contract it had, while holding part of the migration. Running `db migrate` again skips each operation whose check shows it already ran. On **Mongo**, DDL is resumable with verify-gated signature advancement. On MySQL and Mongo, diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
+The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **MySQL**, every DDL statement commits as it runs, so no transaction can undo an apply. The runner applies one contract space at a time and writes each space's signature and ledger entries (its record of the migrations it ran) as soon as that space's schema check passes. So a failure leaves every space before it migrated and signed, and leaves the operations that ran in the failing space applied. That space still records the contract it had, while holding part of the migration. Running `db migrate` again skips each operation whose check shows it already ran. On **Mongo**, DDL is resumable with verify-gated signature advancement. On MySQL and Mongo, diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`. If another database has applied that migration, leave its files as they are, and follow `references/deployed-migrations.md` § *Workflow — Go around a migration that a database has applied*.
 
 Failures that *can* leak partial state: MySQL and Mongo DDL that applied before the failure, and external side-effects (calls out to other systems from a `run` closure). On Postgres nothing runs outside the transaction — `rawSql(...)` steps are ordinary steps inside it and roll back with the rest.
 
@@ -744,7 +750,7 @@ If the failure was an out-of-band side-effect that left external systems half-ch
 
 ## Workflow — Recover from `MIGRATION.HASH_MISMATCH`
 
-The concept: `migrationHash` is content-addressed. A mismatch means `migration.json`'s stored hash disagrees with the hash recomputed from `ops.json` (and metadata). The cause is that `ops.json` or `migration.json` was edited by hand or only partly written; an edit to `migration.ts` alone does not cause it. If a database has already applied the migration, restore the package from version control: self-emitting keeps an edited `createdAt`, or writes a new one when the file cannot be read, and so can give the migration a new hash that the database's ledger does not know. If no database has applied it, self-emit it:
+The concept: `migrationHash` is content-addressed. A mismatch means `migration.json`'s stored hash disagrees with the hash recomputed from `ops.json` (and metadata). The cause is that `ops.json` or `migration.json` was edited by hand or only partly written; an edit to `migration.ts` alone does not cause it. On MongoDB, Prisma 8.0.1 or earlier also wrote such a package when `migration.ts` held a date, an ObjectId or another BSON value; self-emitting with a later release repairs it. If a database has already applied the migration, restore the package from version control: self-emitting keeps an edited `createdAt`, or writes a new one when the file cannot be read, and so can give the migration a new hash that the database's ledger does not know. If no database has applied it, self-emit it:
 
 ```bash
 node <package dir>/migration.ts
@@ -809,7 +815,7 @@ In a terminal the command asks each question in turn; type `delete`, `allow`, or
 10. **Hand-authoring `migration.ts` from a blank file, or rewriting the rendered import line.** Migration files are framework-rendered — let `prisma migration plan` (or `migration new`) render the package, then fill the holes the framework leaves for you (or add operations to the empty `operations` getter in a `migration new` scaffold). Leave the rendered migration import path alone (`@prisma/orm-postgres/migration`, `@prisma/orm-sqlite/migration`, or `@prisma/orm-mongo/target/migration`) and add extra migration helper symbols to that line rather than rewriting it; additional imports needed for data-transform queries (`@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/query-ast/execution` on Mongo) go alongside it.
 12. **Replaying migrations onto a database that is already ahead.** `db migrate` on a database with no contract signature runs every migration, skipping operations already applied. When the database is already past a migration (it has `x int8` where the migration adds `x int4`), the run stops at that migration's precheck with `MIGRATION.PRECHECK_FAILED`. Adopt such a database with `prisma db sign` (after `contract infer` if needed), not by replaying history.
 13. **Running Prisma 7 `migrate` commands against Prisma 8.** Each one answers `CLI.V7_COMMAND` with its Prisma 8 command: `migrate dev` is `contract emit`, `migration status` (which prints the `migration plan` that takes the database to the new contract), running that `migration plan`, then `db migrate`; when migrations on disk already lead to the new contract, `migration status` prints no plan, so skip that step and run `db migrate`; `migrate deploy` is `db migrate`; `migrate reset` has no equivalent, because Prisma 8 has no reset: `db update` brings the database to the contract instead, asking before it loses data, but it keeps existing rows and runs no seed steps or data transforms (a database that changes only through migrations is moved with `db migrate`); `migrate status` is `migration status`; `migrate diff` is `db update --dry-run`, or `migration plan` to write a migration package; `migrate resolve` is `db sign <migration>`, which moves the database's contract signature to that migration after checking its schema, but leaves `migration status` without an applied mark. While Prisma 7 still owns the migrations, install Prisma 7's CLI with `npm install --save-dev @prisma/prisma7@7` and run every one of them except `migrate diff`, whose replacement only reads, as `prisma7 migrate <command>` instead; `migrate resolve` runs as `prisma7 migrate resolve --applied <migration>`.
-14. **Changing rows outside a data transform.** A `rawSql` step that inserts, updates or deletes rows, or a Postgres transform whose query comes from `db.raw.sql` or contains `fns.raw`. Write it in a `dataTransform` (with a `check` on Postgres and Mongo); on Postgres, build its queries with the SQL query builder. *Data changes go in a data transform* explains why. If the builder cannot express it, stop (see *When the SQL query builder cannot express the transform*).
+14. **Changing rows outside a data transform.** A `rawSql` step that inserts, updates or deletes rows, except in a migration that changes only rows on SQLite or MySQL, or a Postgres transform whose query comes from `db.raw.sql` or contains `fns.raw`. Write it in a `dataTransform` (with a `check` on Postgres and Mongo); on Postgres, build its queries with the SQL query builder. *Data changes go in a data transform* explains why. If the builder cannot express it, stop (see *When the SQL query builder cannot express the transform*).
 15. **A data transform without `check` (Postgres, Mongo).** It runs `run` on every database, including those where the work is already done, and can never refuse bad data. Always write `check`.
 16. **Passing a statement for a changed `@@map` or `@map`.** A model or field that keeps its name is the same model or field, so when only `@@map` or `@map` changes, `migration plan` and `db update` rename the table or column, and its constraints and indexes, with no question and no statement. This needs a snapshot of the contract the database is at, and a table whose control policy is `managed` in both contracts. Without a snapshot, the change is planned as a drop and a create and asked about, as before, except a table name whose only change is a capital first letter (`users` to `Users`): that is refused with `MIGRATION.TABLE_NAME_CASE_CHANGED`, whose message gives the steps to rename the table; for a table that is not `managed`, nothing is renamed, and the plan is what that control policy allows. `--rename User:User` is refused with `MIGRATION.STATEMENT_INVALID`, and a `--delete User` left in a script from earlier releases fails with `CLI.CONSENT_UNUSED`. To get an empty table under the new name instead, remove the model in one change and add it back in a second. A rename the planner cannot order is refused with `MIGRATION.PLANNING_FAILED`: two models or fields that swap tables or columns, a chain where one moves to a name another frees, a model that takes the table of a removed one, and a rename statement that moves something into the old name. The message gives two plans through a name nothing uses (`prisma_swap_<name>`), or, for a takeover, a first plan that removes the model or field holding the name; follow it. One swap is not refused by `migration plan`: when two tables or columns of the same shape swap names and nothing else changes, the storage does not change, so `migration plan` reports no change and writes nothing, and the rows are then read as the other model's; `db update` refuses it. Make such a swap through a name nothing uses in the same way. The table is renamed only when everything stored in it moves, so a variant that gains or loses a table of its own is still asked about, as a data migration. MySQL plans no renames, so there a changed `@@map` is still a drop and a create. MongoDB does the same with collections, document keys (in every place an embedded model is stored) and enum stored values. Its operations run one at a time with no transaction, so it also refuses enum values that shift along a chain, and `--rename` of a model whose collection another model shares; each message gives its route.
 
@@ -847,8 +853,8 @@ The CLI collects anonymous usage data by default. To opt out, set `PRISMA_DISABL
 - [ ] For `migration plan`: ran `migration show <dir>` to review before `db migrate`.
 - [ ] Filled every `placeholder(...)` in `migration.ts` (if any). On Postgres: SQL query builder queries over the end contract, keeping `this.endContract` as the first argument of `this.dataTransform`. On SQLite and Mongo: the forms in *What each target checks*.
 - [ ] `check` closures are rowset queries, not scalar aggregates.
-- [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo; on Postgres its queries come from the SQL query builder, not `db.raw.sql` or `fns.raw`.
-- [ ] Every `rawSql` step you wrote is DDL that no operation factory expresses, with a precheck and a postcheck that test the live schema.
+- [ ] Every insert, update and delete is in a `dataTransform` (or, when a migration on SQLite or MySQL changes only rows, in a `rawSql` step with an `invariantId`), with a `check` on Postgres and Mongo; on Postgres its queries come from the SQL query builder, not `db.raw.sql` or `fns.raw`.
+- [ ] Every other `rawSql` step you wrote is DDL that no operation factory expresses, with a precheck and a postcheck that test the live schema.
 - [ ] Self-emitted (`node <package dir>/migration.ts`) after editing the TS.
 - [ ] Ran `db migrate` (or `db update`) and saw it complete.
 - [ ] Used `db verify` only when diagnosing drift — not as a routine post-apply step.

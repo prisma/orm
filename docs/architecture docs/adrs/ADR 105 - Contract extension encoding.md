@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Contract extension encoding"
+description: "What an extension adds to a contract stands as plain JSON under `extensions.<namespace>`, without code. Extensions don't override core types and declare no capabilities. What the record says of decorations and constructs no longer holds: what an extension adds are entities of the contract (ADR 225)."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 105 — Contract extension encoding
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 > **Note (2026-12-21):** The IVFFlat index metadata this ADR's examples encode (an `operatorClasses` construct, and `index` and `lists` in a column decoration) does not exist. An HNSW or IVFFlat index is declared as an expression index whose expression names the operator class, with the `hnsw` and `ivfflat` index types the pgvector package registers. See [Indexes in the pgvector README](../../../packages/3-extensions/pgvector/README.md#indexes).
 
@@ -6,7 +17,7 @@
 
 We need a precise, deterministic way to encode third-party and target-specific features in the canonical data contract JSON. Examples include pgvector dimensions and distance metrics, PostGIS geometry metadata and index strategies, custom operator families, and pack-defined codecs.
 
-This encoding must be safe to parse without executing code, round-trip from both PSL-first and TS-first authoring, and be consumable by adapters, lowerers, the runtime, and external services like PPg preflight.
+This encoding must be safe to parse without executing code, round-trip from both PSL-first and TS-first authoring, and be consumable by adapters, lowerers, the runtime, and external services like PPg.
 
 ## Problem
 
@@ -142,7 +153,7 @@ Emitter validates three layers:
 - JSON Schema for each decoration and construct kind
 - Reference resolution to existing core nodes
 
-New error codes (map to `RuntimeError` per ADR 027 and ADR 068):
+New error codes, which become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 - `EMIT_EXT_REF_NOT_FOUND` when a ref does not resolve
 - `EMIT_EXT_DUP_REF` when the same ref appears twice in a decoration array
 - `EMIT_EXT_CONSTRUCT_DUP_NAME` duplicate construct name within a namespace

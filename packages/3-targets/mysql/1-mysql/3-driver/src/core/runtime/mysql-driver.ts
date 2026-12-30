@@ -1,6 +1,5 @@
 import { EventEmitter } from 'node:events';
 import type { Readable } from 'node:stream';
-import { finished } from 'node:stream/promises';
 import { errorRuntime } from '@internal/errors/execution';
 import type { SessionSettings } from '@internal/framework-components/components';
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
@@ -33,6 +32,7 @@ import {
 import { SessionSettingsGuard } from '../session-settings';
 import { statementFor } from '../statement';
 import { Canceller, type CancelOutcome } from './canceller';
+import { RowStream, type StoppedStream, type TransactionEnding } from './row-stream';
 
 /** Where the runtime driver connects: a `mysql://` URL. */
 export type MysqlBinding = { readonly kind: 'url'; readonly url: string };
@@ -111,31 +111,6 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
   throw normalizeMysqlError(error, server);
 }
 
-/**
- * Whether the package has received the end of the result, so that any rows the caller has not read are already in the stream's buffer. The package pushes the end of the stream when MySQL's last packet arrives; Node records that in `_readableState.ended`, and its public API reports the end only after the caller has read every row.
- */
-function resultReceived(rows: Readable): boolean {
-  const state: unknown = '_readableState' in rows ? rows._readableState : undefined;
-  return typeof state === 'object' && state !== null && 'ended' in state && state.ended === true;
-}
-
-/**
- * Reads and drops what is left of a stream's result. The package's `close()` stops it keeping new rows; the rows already buffered are read here with `read()`, which works whether or not the caller's iterator is still attached to the stream, so an iterator the caller abandoned cannot hold the drain up.
- */
-async function dropRest(rows: Readable & { close?: () => void }): Promise<void> {
-  rows.close?.();
-  const drain = () => {
-    while (rows.read() !== null) {}
-  };
-  rows.on('readable', drain);
-  try {
-    drain();
-    await finished(rows);
-  } finally {
-    rows.off('readable', drain);
-  }
-}
-
 function cancelNotConfirmed(displayName: string) {
   return errorRuntime(
     'DRIVER.NOT_CONNECTED',
@@ -153,17 +128,19 @@ function connectionReleased(displayName: string) {
   });
 }
 
-/** The package can report an error on a stream after the caller stopped reading it, such as MySQL's for a statement the driver cancelled; the generator has already settled by then. */
-function ignoreAfterStop(): void {}
+/** Whether a statement that is still sending rows may be cancelled when nobody reads them any more. A cancelled statement leaves nothing it wrote, so one that may write, such as MariaDB's `INSERT ... RETURNING` or a `CALL`, runs to its end instead. */
+function mayBeCancelled(sql: string): boolean {
+  return /^[\s(]*(?:select|with|values|table)\b/i.test(sql);
+}
 
 /**
  * Cancels the statement running on a connection, by its MySQL thread id, from another connection: MySQL cannot cancel a statement on its own connection. Resolves whether the cancel was sent. Never rejects.
  */
 type CancelStatement = (threadId: number | null) => Promise<CancelOutcome>;
 
-/** MySQL's error for a statement `KILL QUERY` cancelled (`ER_QUERY_INTERRUPTED`). The package marks it fatal when it arrives in the middle of a result, but the connection stays usable. */
-function isQueryInterrupted(error: unknown): boolean {
-  return error instanceof Error && 'errno' in error && error.errno === 1317;
+/** Takes a `KILL QUERY` that the server confirmed but that came too late for its statement. MariaDB can keep it for the next statement on the connection, which would fail in its place. */
+async function absorbLateCancel(client: PoolConnection): Promise<void> {
+  await client.query('DO 0').catch(() => undefined);
 }
 
 abstract class MysqlQueryable implements SqlQueryable {
@@ -183,8 +160,13 @@ abstract class MysqlQueryable implements SqlQueryable {
   }
 
   /** Records a stream that is open, and returns the call that records its end. */
-  protected streamOpened(_rows: Readable): () => void {
+  protected streamOpened(_stream: RowStream): () => void {
     return () => {};
+  }
+
+  /** The `COMMIT`, `ROLLBACK`, `RELEASE` or `ROLLBACK TO` that waits for its turn on the client, if one does. A stream that gets its turn before it was sent before it. */
+  protected get waitingEnd(): TransactionEnding | undefined {
+    return undefined;
   }
 
   /** Takes the client's lock, which keeps statements on it one at a time in the order sent. */
@@ -251,25 +233,43 @@ abstract class MysqlQueryable implements SqlQueryable {
       throw error;
     }
     try {
-      const rows = startStream(client, request, outcome, this.server);
-      rows.on('error', ignoreAfterStop);
-      const streamClosed = this.streamOpened(rows);
+      const stream = new RowStream({
+        rows: startStream(client, request, outcome, this.server),
+        mayWrite: !mayBeCancelled(request.sql),
+        cancel: () => this.cancelStatement(client.threadId),
+        onStopped: (stopped) => this.#streamStopped(client, stopped, outcome),
+        freeClient: () => {
+          streamClosed();
+          releaseLock();
+        },
+      });
+      const streamClosed = this.streamOpened(stream);
       let settled = false;
+      let failure: unknown;
       try {
-        for await (const row of rows.iterator({ destroyOnReturn: false })) {
+        while (true) {
+          const next = await stream.next();
+          const end = this.waitingEnd;
+          if (end !== undefined && !next.done) void stream.stopForEnd(end);
+          if (next.done) break;
           yield blindCast<
             Row,
             'the package streams the rows the statement produces, shaped by the query'
-          >(row);
+          >(next.value);
         }
         settled = true;
       } catch (error) {
         settled = true;
+        if (stream.refusedWith(error)) throw error;
         settle(error, outcome, this.server);
       } finally {
-        if (!settled && !this.handedBack) await this.#stopEarly(client, rows, outcome);
-        if (outcome.destroy) rows.destroy();
+        const stoppedByReader = !settled && !stream.isStopped;
+        if (!settled) {
+          const stopped = await stream.stopForReader();
+          if (stoppedByReader) failure = stream.failureOf(stopped);
+        }
         streamClosed();
+        if (failure !== undefined) settle(failure, outcome, this.server);
       }
     } finally {
       releaseLock();
@@ -278,15 +278,15 @@ abstract class MysqlQueryable implements SqlQueryable {
   }
 
   /**
-   * Ends a stream the caller stopped reading early, and keeps the client usable. While its result is still arriving, the statement is first cancelled with `KILL QUERY`, so a large result is not downloaded only to be thrown away; MySQL does not say how many rows remain. On a held connection or in a transaction, as on a pooled one: `KILL QUERY` ends only the statement, the session survives, and in a transaction MySQL rolls back only that statement. The rest of the result is then read and dropped, MySQL's error for the cancelled statement among it. The client is never destroyed while its statement runs: the package's `destroy()` would send `KILL` itself, on a connection whose failure it does not handle.
+   * Runs when a stream that was stopped has ended, whoever stopped it: a caller who read no further, the end of the transaction, or the release of the connection. A read whose rows were still arriving was cancelled with `KILL QUERY`, so that a large result is not downloaded only to be thrown away; MySQL does not say how many rows remain. `KILL QUERY` ends only the statement: the session survives, and in a transaction MySQL rolls back only that statement. The client is never destroyed while its statement runs: the package's `destroy()` would send `KILL` itself, on a connection whose failure it does not handle.
    */
-  async #stopEarly(client: PoolConnection, rows: Readable, outcome: Outcome): Promise<void> {
-    const cancel = resultReceived(rows) ? 'unsent' : await this.cancelStatement(client.threadId);
-    await dropRest(rows).catch((error: unknown) => {
-      if (isFatal(error) && !(cancel !== 'unsent' && isQueryInterrupted(error))) {
-        outcome.destroy = true;
-      }
-    });
+  async #streamStopped(
+    client: PoolConnection,
+    { cancel, interrupted, error }: StoppedStream,
+    outcome: Outcome,
+  ): Promise<void> {
+    if (isFatal(error)) outcome.destroy = true;
+    if (cancel === 'sent' && !interrupted && !outcome.destroy) await absorbLateCancel(client);
     if (cancel === 'unconfirmed') this.cancelUnconfirmed(outcome);
   }
 
@@ -300,8 +300,10 @@ abstract class MysqlQueryable implements SqlQueryable {
 
 /** The state of a held connection, shared by the connection and its transactions as the Postgres driver shares its transaction state. */
 interface HeldState {
-  /** The streams open on the client, which a release or destroy cancels and reads to their end. */
-  readonly streams: Set<Readable>;
+  /** The streams open on the client, which a release or destroy cancels and reads to their end, and the end of a transaction closes. */
+  readonly streams: Set<RowStream>;
+  /** The `COMMIT`, `ROLLBACK`, `RELEASE` and `ROLLBACK TO` that wait for their turn on the client. */
+  readonly waitingEnds: Set<TransactionEnding>;
   /** Set once a cancel on the client went out without an answer: a late `KILL QUERY` could interrupt a later statement, so the release closes the connection instead of returning it. */
   cancelUnconfirmed: boolean;
   /** The statements that are not streams and hold the client's lock, which a release lets finish. */
@@ -339,9 +341,14 @@ abstract class MysqlHeldQueryable extends MysqlQueryable {
     return this.held.cancel;
   }
 
-  protected override streamOpened(rows: Readable): () => void {
-    this.held.streams.add(rows);
-    return () => this.held.streams.delete(rows);
+  protected override streamOpened(stream: RowStream): () => void {
+    this.held.streams.add(stream);
+    return () => this.held.streams.delete(stream);
+  }
+
+  protected override get waitingEnd(): TransactionEnding | undefined {
+    const [end] = this.held.waitingEnds;
+    return end;
   }
 
   protected override get handedBack(): boolean {
@@ -399,9 +406,16 @@ abstract class MysqlHeldQueryable extends MysqlQueryable {
   protected async releaseClient(): Promise<void> {}
 
   /** Runs one of the package's transaction calls under the client's lock, taken as a statement takes it, so it keeps its place among the statements sent. */
-  protected async underLock(call: () => Promise<void>): Promise<void> {
-    const client = await this.acquireClient();
-    const releaseLock = await this.lockClient(client);
+  protected async underLock(
+    call: () => Promise<void>,
+    turnHasCome: () => unknown = () => {},
+  ): Promise<void> {
+    let releaseLock: () => void;
+    try {
+      releaseLock = await this.lockClient(await this.acquireClient());
+    } finally {
+      turnHasCome();
+    }
     try {
       await this.runStatement(call);
     } catch (error) {
@@ -409,6 +423,25 @@ abstract class MysqlHeldQueryable extends MysqlQueryable {
     } finally {
       releaseLock();
     }
+  }
+
+  /** Runs a call that ends a transaction or savepoint. It keeps its place behind the statements sent before it, but closes the streams that callers are still reading, so that it does not wait for those callers. An end that `keeps` the work is not sent when one of them was a write that failed on a row nobody had read: no one else would learn of it. */
+  protected endUnderLock(keeps: boolean, call: () => Promise<void>): Promise<void> {
+    let settled = () => {};
+    const answered = new Promise<void>((resolve) => {
+      settled = resolve;
+    });
+    const ending: TransactionEnding = { answered, failure: undefined };
+    this.held.waitingEnds.add(ending);
+    const ended = this.underLock(
+      async () => {
+        if (keeps && ending.failure !== undefined) throw ending.failure;
+        await call();
+      },
+      () => this.held.waitingEnds.delete(ending),
+    );
+    for (const stream of this.held.streams) void stream.stopForEnd(ending);
+    return ended.finally(settled);
   }
 }
 
@@ -426,6 +459,7 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
       client,
       {
         streams: new Set(),
+        waitingEnds: new Set(),
         cancelUnconfirmed: false,
         running: new Set(),
         cancel,
@@ -462,19 +496,26 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
   }
 
   /**
-   * Returns the connection to the pool, as the Postgres driver's `release()` does. From then on the connection refuses every statement, those still waiting for its lock included, so none runs later in another caller's session. A statement that is not a stream and is already running finishes, as on Postgres. A stream still open, such as one the caller dropped, is cancelled and read to its end by the driver: the package's release sends `ROLLBACK` behind that statement and waits for it, which would otherwise never finish, where `pg`'s release does not wait on the server.
+   * Returns the connection to the pool, as the Postgres driver's `release()` does. From then on the connection refuses every statement, those still waiting for its lock included, so none runs later in another caller's session. A statement that is not a stream and is already running finishes, as on Postgres. A stream still open, such as one the caller dropped, is cancelled and read to its end by the driver, or only read to its end when it may write, and `release()` rejects when such a write failed on a row nobody had read: the package's release sends `ROLLBACK` behind that statement and waits for it, which would otherwise never finish, where `pg`'s release does not wait on the server.
    */
   async release(): Promise<void> {
     if (this.held.handedBack.done) return;
     this.held.handedBack.refuse();
+    let failure: unknown;
     try {
-      if (this.held.streams.size > 0) await this.#cancelRunning();
+      for (const stream of this.held.streams) {
+        const refusal = connectionReleased(this.displayName);
+        failure ??= stream.failureOf(
+          await stream.stopForRelease(refusal, { cancelsWrites: false }),
+        );
+      }
       await this.#runningSettled();
       if (this.held.cancelUnconfirmed) await this.#close();
       else await this.client.release();
     } finally {
       this.#released();
     }
+    if (failure !== undefined) throw normalizeMysqlError(failure, this.server);
   }
 
   /** Closes the connection instead of returning it. It refuses every statement from then on, cancels whatever still runs and waits for it to end, so the package's `destroy()` never sends a `KILL` of its own. */
@@ -482,7 +523,10 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
     if (this.held.handedBack.done) return;
     this.held.handedBack.refuse();
     try {
-      if (this.held.streams.size > 0 || this.held.running.size > 0) await this.#cancelRunning();
+      for (const stream of this.held.streams) {
+        await stream.stopForRelease(connectionReleased(this.displayName), { cancelsWrites: true });
+      }
+      if (this.held.running.size > 0) await this.#cancelRunning();
       await this.#runningSettled();
       await this.#close();
     } finally {
@@ -500,7 +544,6 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
     if ((await this.held.cancel(this.client.threadId)) === 'unconfirmed') {
       this.held.cancelUnconfirmed = true;
     }
-    await Promise.all([...this.held.streams].map((rows) => dropRest(rows).catch(() => undefined)));
   }
 
   async #runningSettled(): Promise<void> {
@@ -510,11 +553,11 @@ class MysqlConnectionImpl extends MysqlHeldQueryable implements SqlConnection {
 
 class MysqlTransactionImpl extends MysqlHeldQueryable implements SqlTransaction {
   async commit(): Promise<void> {
-    await this.underLock(() => this.client.commit());
+    await this.endUnderLock(true, () => this.client.commit());
   }
 
   async rollback(): Promise<void> {
-    await this.underLock(() => this.client.rollback());
+    await this.endUnderLock(false, () => this.client.rollback());
   }
 
   async savepoint(name: string): Promise<SqlTransaction> {
@@ -534,11 +577,11 @@ class MysqlSavepointImpl extends MysqlHeldQueryable implements SqlTransaction {
   }
 
   async commit(): Promise<void> {
-    await this.underLock(() => this.client.query(`RELEASE SAVEPOINT ${this.name}`));
+    await this.endUnderLock(true, () => this.client.query(`RELEASE SAVEPOINT ${this.name}`));
   }
 
   async rollback(): Promise<void> {
-    await this.underLock(() => this.client.query(`ROLLBACK TO SAVEPOINT ${this.name}`));
+    await this.endUnderLock(false, () => this.client.query(`ROLLBACK TO SAVEPOINT ${this.name}`));
   }
 
   async savepoint(name: string): Promise<SqlTransaction> {

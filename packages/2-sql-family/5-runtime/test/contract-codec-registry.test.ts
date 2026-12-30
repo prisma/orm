@@ -172,6 +172,39 @@ describe('ContractCodecRegistry', () => {
     expect((resolved as Codec & { meta: { length: number } }).meta.length).toBe(768);
   });
 
+  it('makes a codec whose factory fills in a default, and leaves the contract as it is', () => {
+    const typeParams = Object.freeze({ length: 768 });
+    const column = Object.freeze({
+      dataType: 'pgvector/vector',
+      codecId: 'pg/vector@1',
+      nullable: false,
+      typeParams,
+    });
+    const base = createVectorExtensionDescriptor();
+    const extension: SqlRuntimeExtensionDescriptor<'postgres'> = {
+      ...base,
+      codecs: () =>
+        base.codecs().map((descriptor) => ({
+          ...descriptor,
+          factory: (params: object) => {
+            Object.assign(params, { metric: 'l2' });
+            return () => makeVectorCodec({ ...params });
+          },
+        })) as unknown as ReadonlyArray<CodecDescriptor>,
+    };
+
+    const context = createTestContext(
+      createTestContract({ Doc: { embedding: column } }),
+      createStubAdapter(),
+      { extensions: [extension] },
+    );
+
+    expect(context.contractCodecs.forColumn('unbound', 'Doc', 'embedding')).toMatchObject({
+      meta: { length: 768, metric: 'l2' },
+    });
+    expect(typeParams).toEqual({ length: 768 });
+  });
+
   it('forColumn returns the same per-instance codec for columns with equal type params', () => {
     const contract = createTestContract({
       Doc: {
