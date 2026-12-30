@@ -85,7 +85,7 @@ describe("collections of Prisma's names in a contract", () => {
             kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
             why: expect.stringMatching(
-              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", rename it through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Stop every write to .*Otherwise, map the model/,
+              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", stop every write to ".+" until .*; then rename the collection through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
             ),
           }),
         ],
@@ -101,6 +101,7 @@ describe("collections of Prisma's names in a contract", () => {
   it.each(['prisma_signatures', 'prisma_config', 'prisma_ledger'])(
     'the planner says to find out whose %s is before it is renamed by hand',
     (collection) => {
+      expect(whyWithoutOrigin(collection)).not.toContain('records no contract signature');
       expect(whyWithoutOrigin(collection)).toMatch(
         /that the application created itself, find out first whether this release has already started on that database: .* If it has, "\w+" there is Prisma's, so leave it as it is\. Otherwise rename it by hand/,
       );
@@ -108,6 +109,9 @@ describe("collections of Prisma's names in a contract", () => {
   );
 
   it('the planner lets a _prisma_migrations of the application be renamed by hand', () => {
+    expect(whyWithoutOrigin('_prisma_migrations')).toContain(
+      'a database that records no contract signature for the contract space whose model maps to it may have it renamed by hand',
+    );
     expect(whyWithoutOrigin('_prisma_migrations')).toContain(
       'that the application created itself, rename it by hand first',
     );
@@ -118,7 +122,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
     expect(why).toMatch(
-      /The contract the plan starts from already maps a model to collection "prisma_config".*rename it through a migration planned and applied with the Prisma release the project used before/,
+      /The contract the plan starts from already maps a model to collection "prisma_config".*rename the collection through a migration planned and applied with the Prisma release the project used before/,
     );
     expect(why).not.toContain('renameCollection(');
   });
@@ -356,7 +360,7 @@ describe("collections of Prisma's names in a contract", () => {
             {
               kind: 'user-choice',
               label: expect.stringMatching(
-                /^Once nothing writes to .* with the Prisma release the project used before/,
+                /^If the contract a database is at maps a model to .*, and once nothing writes to it, rename .* with the Prisma release the project used before/,
               ),
             },
             { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
@@ -464,6 +468,7 @@ describe("collections of Prisma's names in a contract", () => {
           },
         ],
       });
+      expect(JSON.stringify(error)).not.toContain('db init');
     });
   });
 });

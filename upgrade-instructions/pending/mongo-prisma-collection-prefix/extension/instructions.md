@@ -24,9 +24,9 @@ This applies only to an extension with a MongoDB contract of its own that stores
 
 1. Run `prisma migration plan --name rename-locks`. The plan creates the new collection, for new databases, and does not touch the old one: `createCollection('audit_locks', { timeseries: … })`, without a `validator`. If it has a `validator`, set the control policy first and plan again. Do not add a `dropCollection` of the old collection, because it would delete the documents of a user who has not moved them.
 2. Tell your users to move the documents by hand before they install the new version, as the instructions for applications with this name (`mongo-prisma-collection-prefix`) say, and to drop the old collection only once they have checked the copy. Give them the new collection's name and its `timeseries` options. The migration then skips the creation, because the collection is there with these options.
-3. Tell them to create the new collection with these options only. If it also has `expireAfterSeconds`, the migration stops with `MIGRATION.PRECHECK_FAILED`. They can set it after the migration: `db.runCommand({ collMod: "audit_locks", expireAfterSeconds: <seconds> })`.
+3. Tell them to set `expireAfterSeconds`, if the old collection had it, only after the migration, as the last of those steps says. A new collection that has it already stops the migration with `MIGRATION.PRECHECK_FAILED`.
 
 Tell your users two things:
 
 - **Stop every write to the extension's collection before the migration, until the application with the new version runs.** A deploy usually migrates first. If the application with the old version writes in between, MongoDB creates the old collection again, and those documents are left behind.
-- `prisma db init` refuses the new version, on an existing database and on a new one: it applies the extension's whole history and allows only operations that add, and a rename is not one. Use `prisma db update` or `prisma db migrate`.
+- `prisma db init` refuses a new version that renames the collection, on an existing database and on a new one: it applies the extension's whole history and allows only operations that add, and a rename is not one. Use `prisma db update` or `prisma db migrate`.

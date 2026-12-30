@@ -39,9 +39,10 @@ This applies only to a MongoDB project with a model stored in a collection whose
 
 **A time-series collection** (`timeseries` in the collection's options) is not renamed by Prisma. In place of steps 4 and 5, a person has to move its documents by hand, so ask the user first, and make a backup of the database. In `mongosh`, for each database, with the writes stopped as in step 3:
 
-1. Create the new collection with the same options, which `db.getCollectionInfos({ name: "prisma_locks" })[0].options` shows: `db.createCollection("app_locks", { timeseries: <timeseries> })`. If the options have `collation` or `expireAfterSeconds`, give these, too, because they can't all be added later.
+1. Look at the options of the old collection, `db.getCollectionInfos({ name: "prisma_locks" })[0].options`, and keep them. Create the new collection with the same `timeseries`: `db.createCollection("app_locks", { timeseries: <timeseries> })`. If the contract declares a `collation`, give this, too, because it can't be added later. Leave out `expireAfterSeconds`: the migration in step 4 would stop with `MIGRATION.PRECHECK_FAILED`, and MongoDB could delete old documents during the copy.
 2. Copy the documents: `db.getCollection("prisma_locks").find().forEach((document) => db.getCollection("app_locks").insertOne(document))`. If it stops part way, drop `app_locks` and begin again, because a second run would insert the same documents twice.
 3. Check that both collections have the same number of documents. Create the indexes that the project needs. Then drop `prisma_locks`.
 4. Run `prisma db update`, or `prisma migration plan` and `prisma db migrate`, with the new name in the contract. If `migration plan` refuses, because the contract does not leave the collection to somebody else with `controlPolicy: 'tolerated'`, stop and ask the user. Then deploy the application.
+5. If the old collection had `expireAfterSeconds`, set it now: `db.runCommand({ collMod: "app_locks", expireAfterSeconds: <seconds> })`.
 
 **If both collections exist already,** because the application with the new name has written first, or if the models of one collection are to go to several, a rename does not help. The documents then have to be copied, and only the user can say which version of a document counts. Ask the user, and keep the old collection until the copy has been checked.
