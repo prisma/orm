@@ -5,15 +5,15 @@ import {
   collect,
   done,
   iteratorOf,
-  type Options,
   row,
+  type SourceOptions,
   source,
   withResource,
 } from './rows-on-first-read-fixtures';
 
 describe('rowsOnFirstRead(rows, { assertCanRead })', () => {
   /** Refuses at the given call of `assertCanRead`. */
-  function checked(refusedAt: number, options: Options = {}) {
+  function checked(refusedAt: number, options: SourceOptions = {}) {
     const trace: string[] = [];
     let calls = 0;
     const result = rowsOnFirstRead(

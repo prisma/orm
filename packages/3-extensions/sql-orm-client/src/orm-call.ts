@@ -168,9 +168,9 @@ export function streamOrmCall<Row>(
     (opened: RunningCall<Row> | readonly Row[]) =>
       isInterceptedRows(opened) ? opened : rowsOf(opened),
     {
-      open: () => openOrmCall(source, call),
+      open: () => startOrmCallOrGetInterceptedRows(source, call),
       close: async (opened, end) => {
-        if (!isInterceptedRows(opened)) await closeOrmCall(opened, end);
+        if (!isInterceptedRows(opened)) await endOrmCall(opened, end);
       },
     },
   );
@@ -182,7 +182,7 @@ function isInterceptedRows<Row>(
   return Array.isArray(opened);
 }
 
-async function openOrmCall<Row>(
+async function startOrmCallOrGetInterceptedRows<Row>(
   source: ActivitySource,
   call: OrmCall<Row[]>,
 ): Promise<RunningCall<Row> | readonly Row[]> {
@@ -192,7 +192,7 @@ async function openOrmCall<Row>(
   return { handle, collected: annotated ? [] : undefined };
 }
 
-async function closeOrmCall<Row>(
+async function endOrmCall<Row>(
   { handle, collected }: RunningCall<Row>,
   end:
     | { readonly outcome: 'succeeded' | 'stopped' }

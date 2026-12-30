@@ -3,13 +3,13 @@ import {
   isRowSource,
   iteratorConsumedError,
   MappedRows,
+  PlainRowGenerator,
   type RowConsumer,
-  RowIterator,
   readAll,
   sameRow,
 } from './row-source';
 import { runtimeError } from './runtime-error';
-import { claimStatementRows } from './statement-rows';
+import { claimIfStatementRows } from './statement-rows';
 
 async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown> {
   yield* await Promise.reject<readonly Row[]>(error);
@@ -41,7 +41,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     const { generator } = this;
     if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
     invariant(generator !== undefined, 'A result that was not read has its rows');
-    claimStatementRows(generator);
+    claimIfStatementRows(generator);
     this.consumedBy = consumer;
     // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
     this.generator = undefined;
@@ -50,7 +50,7 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {
     const rows = this.take('iterator');
-    return isRowSource(rows) ? new RowIterator(rows) : rows;
+    return isRowSource(rows) ? new PlainRowGenerator(rows) : rows;
   }
 
   toArray(): Promise<Row[]> {

@@ -1762,7 +1762,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An extension that makes two results from one `StatementRows` gets this error when it reads the second; `consumedBy` is then `'anotherResultOfSameRows'`. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'`, `'mappedResult'` or `'otherResult'`), `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. An extension that makes two results from one `StatementRows` gets this error when it reads the second; `consumedBy` is then `'otherResultOfStatementRows'`. To make a new result from one that you have, use `mapRows(result, …)`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'`, `'mappedResult'` or `'otherResultOfStatementRows'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 

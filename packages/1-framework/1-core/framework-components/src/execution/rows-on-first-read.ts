@@ -3,17 +3,17 @@ import { AsyncIterableResult, takeRows } from './async-iterable-result';
 import {
   callCloseErrorHandler,
   closeErrorHandlerOf,
-  isPending,
+  isRowPromise,
   iteratorConsumedError,
-  nextUnqueued,
+  nextSkippingQueue,
   noMoreRows,
+  type QueueSkippableRowSource,
   ReadQueue,
   type RowResult,
   RowSource,
   readAll,
-  readNextUnqueued,
+  readNextAsOnlyReader,
   setCloseErrorHandler,
-  type UnqueuedRowSource,
 } from './row-source';
 
 type ResultOrArray<Row> = AsyncIterableResult<Row> | readonly Row[];
@@ -37,7 +37,7 @@ function takeGenerator<Row>(rows: ResultOrArray<Row>): AsyncGenerator<Row, void,
 }
 
 /** The rows of an array. `return()` doesn't end these rows, so the reader has to drop them. */
-class ArrayRows<Row> implements UnqueuedRowSource<Row> {
+class ArrayRows<Row> implements QueueSkippableRowSource<Row> {
   readonly #rows: Iterator<Row, void>;
 
   constructor(rows: readonly Row[]) {
@@ -46,18 +46,22 @@ class ArrayRows<Row> implements UnqueuedRowSource<Row> {
 
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     const read: Out[] = [];
-    for (let next = this[nextUnqueued](); next.done !== true; next = this[nextUnqueued]()) {
+    for (
+      let next = this[nextSkippingQueue]();
+      next.done !== true;
+      next = this[nextSkippingQueue]()
+    ) {
       read.push(map(next.value));
     }
     return read;
   }
 
-  [nextUnqueued](): RowResult<Row> {
+  [nextSkippingQueue](): RowResult<Row> {
     return this.#rows.next();
   }
 
   async next(): Promise<RowResult<Row>> {
-    return this[nextUnqueued]();
+    return this[nextSkippingQueue]();
   }
 
   async return(): Promise<RowResult<Row>> {
@@ -75,8 +79,7 @@ class ArrayRows<Row> implements UnqueuedRowSource<Row> {
   async [Symbol.asyncDispose](): Promise<void> {}
 }
 
-/** The rows of the result that `getRows` returns. `getRows` is called on the first read. */
-class LazyRows<Row> implements UnqueuedRowSource<Row> {
+class LazyRows<Row> implements QueueSkippableRowSource<Row> {
   #getRows: (() => ResultOrArray<Row>) | undefined;
   readonly #assertCanRead: (() => void) | undefined;
   readonly #queue = new ReadQueue<Row>();
@@ -99,7 +102,7 @@ class LazyRows<Row> implements UnqueuedRowSource<Row> {
     return readAll(rows, checkedMap);
   }
 
-  [nextUnqueued](): RowResult<Row> | Promise<RowResult<Row>> {
+  [nextSkippingQueue](): RowResult<Row> | Promise<RowResult<Row>> {
     if (this.#getRows !== undefined) {
       this.#rows = this.#takeRows();
     } else if (this.#rows === undefined) {
@@ -113,13 +116,13 @@ class LazyRows<Row> implements UnqueuedRowSource<Row> {
     }
     let row: RowResult<Row> | Promise<RowResult<Row>>;
     try {
-      row = readNextUnqueued(this.#rows);
+      row = readNextAsOnlyReader(this.#rows);
     } catch (error) {
       return this.#fail(error);
     }
-    return isPending(row)
-      ? Promise.resolve(row).then(this.#checkRow, this.#fail)
-      : this.#checkRow(row);
+    return isRowPromise(row)
+      ? Promise.resolve(row).then(this.#checkOrFinish, this.#fail)
+      : this.#checkOrFinish(row);
   }
 
   next(): Promise<RowResult<Row>> {
@@ -137,7 +140,9 @@ class LazyRows<Row> implements UnqueuedRowSource<Row> {
     return this.#queue.run(() => {
       this.#getRows = undefined;
       // A generator that somebody wrote may catch the error and go on, so its rows are kept until they end.
-      return this.#rows?.throw(error).then(this.#checkRow, this.#fail) ?? Promise.reject(error);
+      return (
+        this.#rows?.throw(error).then(this.#checkOrFinish, this.#fail) ?? Promise.reject(error)
+      );
     });
   }
 
@@ -149,10 +154,10 @@ class LazyRows<Row> implements UnqueuedRowSource<Row> {
     await this.return();
   }
 
-  readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => this[nextUnqueued]();
+  readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => this[nextSkippingQueue]();
 
-  /** Refuses a row that may not be read any more, and lets go of the rows after the last one. */
-  readonly #checkRow = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
+  /** Calls `assertCanRead` for a row that has arrived. When there are no more rows, it drops `#rows`. */
+  readonly #checkOrFinish = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> => {
     if (result.done === true) {
       this.#rows = undefined;
       return result;
@@ -203,7 +208,7 @@ interface OpenedResource<Resource, Row> {
 }
 
 /** Rows that need something open while they are read, such as a connection. */
-class RowsWithResource<Resource, Row> implements UnqueuedRowSource<Row> {
+class RowsWithResource<Resource, Row> implements QueueSkippableRowSource<Row> {
   readonly #getRows: (resource: Resource) => ResultOrArray<Row>;
   readonly #lifecycle: ResourceLifecycle<Resource>;
   readonly #queue = new ReadQueue<Row>();
@@ -258,7 +263,7 @@ class RowsWithResource<Resource, Row> implements UnqueuedRowSource<Row> {
     }
   }
 
-  [nextUnqueued](): RowResult<Row> | Promise<RowResult<Row>> {
+  [nextSkippingQueue](): RowResult<Row> | Promise<RowResult<Row>> {
     if (this.#canOpen) return this.#openAndReadFirst();
     const rows = this.#openedResource?.rows;
     return rows === undefined ? noMoreRows : this.#nextOf(rows);
@@ -304,7 +309,7 @@ class RowsWithResource<Resource, Row> implements UnqueuedRowSource<Row> {
     await this.return();
   }
 
-  readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => this[nextUnqueued]();
+  readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => this[nextSkippingQueue]();
 
   async #openAndReadFirst(): Promise<RowResult<Row>> {
     this.#canOpen = false;
@@ -322,11 +327,11 @@ class RowsWithResource<Resource, Row> implements UnqueuedRowSource<Row> {
   #nextOf(rows: AsyncGenerator<Row, void, unknown>): RowResult<Row> | Promise<RowResult<Row>> {
     let row: RowResult<Row> | Promise<RowResult<Row>>;
     try {
-      row = readNextUnqueued(rows);
+      row = readNextAsOnlyReader(rows);
     } catch (error) {
       return this.#endAndThrow(error);
     }
-    return isPending(row)
+    return isRowPromise(row)
       ? Promise.resolve(row).then(this.#endIfDone, this.#fail)
       : this.#endIfDone(row);
   }

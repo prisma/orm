@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
-import { consumed, done, type Row, statement } from './row-source-fixtures';
+import { consumedError, done, type Row, statementRows } from './row-source-fixtures';
 import { collect } from './statement-fixtures';
 
 describe('StatementRows from which two results are made', () => {
   const refusedToSecond = {
-    ...consumed,
-    details: { consumedBy: 'anotherResultOfSameRows' },
-    why: expect.stringContaining('another result made from the same rows'),
+    ...consumedError,
+    details: { consumedBy: 'otherResultOfStatementRows' },
+    message: expect.stringContaining(
+      'another AsyncIterableResult that was made from the same StatementRows',
+    ),
+    why: expect.stringContaining('through only one result'),
     nextActions: [{ kind: 'edit-file', label: expect.stringContaining('only one result') }],
   };
   const itself = (result: AsyncIterableResult<Row>) => result;
@@ -28,7 +31,7 @@ describe('StatementRows from which two results are made', () => {
       ['was awaited', (result) => result.toArray(), true],
       ['was looped over', collect, true],
     ])('refuse every read of the second while or after the first %s', async (_n, read, wait) => {
-      const { rows, trace } = statement();
+      const { rows, trace } = statementRows();
       const first = layer(new AsyncIterableResult(rows));
       const second = layer(new AsyncIterableResult(rows));
 
@@ -45,13 +48,13 @@ describe('StatementRows from which two results are made', () => {
   });
 
   it('give the first every row, also when the second is read in between', async () => {
-    const { rows } = statement();
+    const { rows } = statementRows();
     const first = new AsyncIterableResult(rows);
     const read: Row[] = [];
 
     for await (const row of first) {
       read.push(row);
-      await expect(new AsyncIterableResult(rows).toArray()).rejects.toMatchObject(consumed);
+      await expect(new AsyncIterableResult(rows).toArray()).rejects.toMatchObject(consumedError);
     }
 
     expect(read).toEqual([{ id: 1 }, { id: 2 }, { id: 3 }]);
@@ -61,7 +64,7 @@ describe('StatementRows from which two results are made', () => {
 describe('a new result from the iterator of another one', () => {
   const four = () => [1, 2, 3, 4];
   const numbers = () =>
-    mapRows(new AsyncIterableResult(statement({ ids: four() }).rows), ({ id }) => id);
+    mapRows(new AsyncIterableResult(statementRows({ ids: four() }).rows), ({ id }) => id);
   const kinds: ReadonlyArray<readonly [string, () => AsyncIterableResult<number>]> = [
     ['a statement', () => mapRows(numbers(), (id) => id)],
     ['rows opened on the first read', () => rowsOnFirstRead(four)],
@@ -106,7 +109,7 @@ describe('a new result from the iterator of another one', () => {
   });
 
   it('closes the statement when its loop stops', async () => {
-    const { rows, trace } = statement();
+    const { rows, trace } = statementRows();
     const iterator = new AsyncIterableResult(rows)[Symbol.asyncIterator]();
 
     for await (const _row of new AsyncIterableResult(

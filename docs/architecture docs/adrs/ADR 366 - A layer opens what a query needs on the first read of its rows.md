@@ -25,16 +25,17 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 });
 ```
 
-- **A layer that opens something and then passes on the rows of another result does so on the first read, with `rowsOnFirstRead`.** The caller gets an `AsyncIterableResult`. If nobody reads it, `open` never runs, so a forgotten query takes no connection.[^POS-80833]
-- **What was opened is closed once, when the reading has ended.** `close` learns the outcome: `succeeded`, `stopped` or `failed`. When nothing failed before, the caller gets the error of `close`. Only a `RowSource` that an extension wrote itself can hide from the layer that closing the query failed, as [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) describes.[^POS-68106]
-- **A layer that has to refuse rows while they are read does so with `assertCanRead` of the same function.** `db.transaction()` does: once the transaction has closed, the rows of its queries can't be read any more.
+- **A layer that opens something and then passes on the rows of another result does so on the first read, with `rowsOnFirstRead`.** The caller gets an `AsyncIterableResult`. If nobody reads it, `open` never runs, so a forgotten query takes no connection. A layer that only has to do something before the query is sent, as the ORM when it compiles its statement, passes no `open`.[^POS-80833]
+- **What was opened is closed once, when the reading has ended.** `close` learns the outcome: `succeeded`, `stopped` or `failed`. When nothing failed before, the caller gets the error of `close`.[^POS-68106]
+- **A layer that has to refuse rows while they are read passes `assertCanRead` to the same function,** instead of `open` and `close`. `db.transaction()` does: once the transaction has closed, the rows of its queries can't be read any more.[^POS-14432]
 - **The function stands in the framework and is public.** Authors of extensions may use it, too.[^POS-39610]
 
 [^POS-80833]: **POS-80833.** A layer that opens something and then passes on the rows of another result does so on the first read of the rows, with `rowsOnFirstRead`. *Applies to:* every layer of Prisma ORM that opens something for a query, such as a connection, on every database, except one that has to do more and implements `RowSource` itself.
 [^POS-68106]: **POS-68106.** What `rowsOnFirstRead` opened is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `rowsOnFirstRead`, on every database, except that it isn't told when closing the query fails after a function given to `mapRows` threw, if the rows come from a `RowSource` outside the framework.
+[^POS-14432]: **POS-14432.** A layer that has to refuse rows while they are read passes `assertCanRead` to `rowsOnFirstRead`, instead of `open` and `close`. *Applies to:* every layer of Prisma ORM that passes on the rows of another result and opens nothing for them, on every database.
 [^POS-39610]: **POS-39610.** `rowsOnFirstRead` is public and stands in the framework, as an exception from the rule that the framework gets no new concept and no code only to share it. *Applies to:* `rowsOnFirstRead` in `components/runtime` of the framework package.
 
-A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
+A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so in the framework. Outside it, such a layer costs a loop a promise for each row. It can also hide a failure from the layer around it: when the application awaits the result, a function that it gave to `mapRows` throws, and closing the query then fails, too, `close` may get `stopped`. The layer in the example would then give a broken connection back. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
 
 ## Why
 
@@ -42,11 +43,11 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 
 **Why in the framework.** [The rule on the framework](../../../.agents/rules/never-change-the-framework-domain.mdc) allows no new concept there, and no code only to share it. `rowsOnFirstRead` is an exception, because of what loops cost:
 
-- **A loop gets a row that it doesn't have to wait for through all layers in one call,** without a promise for each layer. For this, the framework's row sources ask each other for the next row through a method whose name is a symbol that the framework doesn't export. A layer outside the framework can't have this method, so it costs a loop a promise for each row.
+- **When a row is already in memory, one call brings it through all layers to the loop,** without a promise for each layer. For this, the framework's row sources ask each other for the next row through a method for loops, whose name is a symbol that the framework doesn't export. A layer outside the framework can't have it.
 - **What it is worth:** we ran a loop over 500 rows of an ORM call in one process, without a database. With a `rowsOnFirstRead` outside the framework, the loop took about 44% more CPU than with the one inside. With a database, whose driver takes CPU of its own, the share is smaller.
 - **Why the symbol isn't exported instead:** the method is only safe when one reader uses it and waits for each row before it asks for the next. Code that breaks this loses rows without an error. And a layer outside would need more internals beside it, such as the queue for overlapping reads. One function with `open` and `close` is easier to keep and harder to misuse.
 
-**The exception rests on that method.** Without it, `rowsOnFirstRead` would save nothing in a loop that a `RowSource` in each layer wouldn't save. The rows of an ORM call and of `tx.query()` come from the function for the same reason: a `RowSource` of their own would cost a loop a promise for each row.
+**The exception rests on the method for loops.** Without it, a loop would be as fast with a `RowSource` in each layer. The rows of an ORM call and of `tx.query()` come from the function for the same reason: a `RowSource` of their own would cost a loop a promise for each row.
 
 **Why it also takes `assertCanRead`.** Without it, `db.transaction()` would need a layer of its own to refuse rows, outside the framework. Loops over many rows in a transaction would then gain nothing.
 

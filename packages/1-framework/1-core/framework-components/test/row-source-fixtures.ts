@@ -1,4 +1,4 @@
-import type { UnqueuedRowSource } from '../src/execution/row-source';
+import type { QueueSkippableRowSource } from '../src/execution/row-source';
 import type {
   ActivityContext,
   ParamRefMutator,
@@ -10,22 +10,27 @@ import { contextFields, exec, type MockExec } from './statement-fixtures';
 export type Row = { readonly id: number };
 
 export const done = { done: true, value: undefined } as const;
-export const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
+export const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 
-export interface Options {
+export interface StatementRowsOptions {
   readonly ids?: readonly number[];
   readonly closeError?: Error;
   /** What the driver fails with after its rows. */
   readonly driverError?: Error;
-  /** Middleware hands over the rows, so that no step waits. */
-  readonly supplied?: boolean;
+  /** Middleware supplies the rows instead of the driver, so each row is there without waiting. */
+  readonly suppliedByMiddleware?: boolean;
 }
 
-export function statement({ ids = [1, 2, 3], closeError, driverError, supplied }: Options = {}) {
+export function statementRows({
+  ids = [1, 2, 3],
+  closeError,
+  driverError,
+  suppliedByMiddleware,
+}: StatementRowsOptions = {}) {
   const trace: string[] = [];
   const middleware: RuntimeMiddleware<MockExec> = {
     name: 'trace',
-    ...(supplied
+    ...(suppliedByMiddleware
       ? { intercept: { onQuery: async () => ({ rows: ids.map((id) => ({ id })) }) } }
       : {}),
     async onRow(row) {
@@ -67,6 +72,6 @@ export function statement({ ids = [1, 2, 3], closeError, driverError, supplied }
     open: (run) => run.openRows(exec, driver, (row) => ({ id: Number(row['id']) })),
     ended: (outcome) => trace.push(`rows ${outcome}`),
     closed: () => trace.push('done'),
-  }) satisfies UnqueuedRowSource<Row>;
+  }) satisfies QueueSkippableRowSource<Row>;
   return { rows, trace };
 }

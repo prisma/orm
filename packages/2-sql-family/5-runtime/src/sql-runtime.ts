@@ -2049,13 +2049,13 @@ function guardedTransactionContext(
   PreparedStatementExecuteTarget &
   ActivitySourceTarget {
   function rowsWhileTransactionOpen<Row>(
-    open: () => AsyncIterableResult<Row>,
+    getRows: () => AsyncIterableResult<Row>,
   ): AsyncIterableResult<Row> {
     let opened = false;
     return rowsOnFirstRead(
       () => {
         opened = true;
-        return open();
+        return getRows();
       },
       {
         assertCanRead: () => {

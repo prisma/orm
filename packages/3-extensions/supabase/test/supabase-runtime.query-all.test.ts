@@ -62,7 +62,7 @@ const readers: readonly [awaited: readonly [string, Read], loop: readonly [strin
 function spyOnReadsOfOneRow(): { readonly calls: () => number; readonly restore: () => void } {
   const { prototype } = StatementRows;
   const unqueued = Object.getOwnPropertySymbols(prototype).filter(
-    ({ description }) => description === 'nextUnqueued',
+    ({ description }) => description === 'nextSkippingQueue',
   );
   const spies = ['next', ...unqueued].map((key) => vi.spyOn(prototype, key as 'next'));
   return {

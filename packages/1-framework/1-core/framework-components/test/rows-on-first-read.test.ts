@@ -5,18 +5,18 @@ import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 import {
   assertRowSource,
   collect,
-  consumed,
+  consumedError,
   done,
   iteratorOf,
-  lazy,
   row,
   source,
+  withoutResource,
   withResource,
 } from './rows-on-first-read-fixtures';
 
 describe('rowsOnFirstRead(rows)', () => {
   it('calls rows on the first read, in the same turn', async () => {
-    const { result, trace } = lazy();
+    const { result, trace } = withoutResource();
     expect(trace).toEqual([]);
 
     const reading = result.toArray();
@@ -26,7 +26,7 @@ describe('rowsOnFirstRead(rows)', () => {
   });
 
   it('gives a loop one row after the other', async () => {
-    const { result, trace } = lazy();
+    const { result, trace } = withoutResource();
 
     expect(await collect(result)).toEqual([1, 2]);
     expect(trace).toEqual(['rows', 'next', 'next', 'next']);
@@ -84,7 +84,7 @@ describe('rowsOnFirstRead(rows)', () => {
 
   it('never calls rows when the caller stops or throws before the first read', async () => {
     for (const stop of ['return', 'throw'] as const) {
-      const { result, trace } = lazy();
+      const { result, trace } = withoutResource();
       const iterator = iteratorOf(result);
 
       await iterator[stop](new Error('caller')).catch(() => undefined);
@@ -94,12 +94,12 @@ describe('rowsOnFirstRead(rows)', () => {
   });
 
   it('passes on that the caller stops or throws', async () => {
-    const stopped = lazy();
+    const stopped = withoutResource();
     const first = iteratorOf(stopped.result);
     await first.next();
     await first.return();
 
-    const thrown = lazy();
+    const thrown = withoutResource();
     const second = iteratorOf(thrown.result);
     await second.next();
     await expect(second.throw(new Error('caller'))).rejects.toThrow('caller');
@@ -156,13 +156,13 @@ describe('rowsOnFirstRead(rows)', () => {
   });
 
   it('refuses a second read, also of rows that were read already', async () => {
-    const { result } = lazy();
+    const { result } = withoutResource();
     await result;
-    await expect(collect(result)).rejects.toMatchObject(consumed);
+    await expect(collect(result)).rejects.toMatchObject(consumedError);
 
-    const read = lazy().result;
+    const read = withoutResource().result;
     await read;
-    await expect(rowsOnFirstRead(() => read).toArray()).rejects.toMatchObject(consumed);
+    await expect(rowsOnFirstRead(() => read).toArray()).rejects.toMatchObject(consumedError);
   });
 });
 
@@ -207,7 +207,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     });
 
     it.each([
-      ['rows throws', { rowsFailure: new Error('failed') }],
+      ['rows throws', { getRowsFailure: new Error('failed') }],
       ['reading fails', { rowFailure: new Error('failed') }],
     ])(
       'tells close when %s, and keeps that error when closing fails too',

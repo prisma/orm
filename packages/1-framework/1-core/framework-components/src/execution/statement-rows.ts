@@ -2,9 +2,9 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import type { ExecutionPlan } from './query-plan';
 import {
   callCloseErrorHandler,
-  isPending,
+  isRowPromise,
   iteratorConsumedError,
-  nextUnqueued,
+  nextSkippingQueue,
   noMoreRows,
   ReadQueue,
   type RowResult,
@@ -58,7 +58,7 @@ export interface StatementRowsBody<
 }
 
 /** Records that a result reads `rows`. Throws when `rows` is a {@link StatementRows} that another result already reads, because each of the two would get only some of the rows. */
-export let claimStatementRows: (rows: object) => void;
+export let claimIfStatementRows: (rows: object) => void;
 
 /**
  * The rows of one `query()` statement, run as an activity. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
@@ -73,9 +73,9 @@ export class StatementRows<
 > implements RowSource<Row>
 {
   static {
-    claimStatementRows = (rows) => {
+    claimIfStatementRows = (rows) => {
       if (!(#claimed in rows)) return;
-      if (rows.#claimed) throw iteratorConsumedError('anotherResultOfSameRows');
+      if (rows.#claimed) throw iteratorConsumedError('otherResultOfStatementRows');
       rows.#claimed = true;
     };
   }
@@ -104,7 +104,7 @@ export class StatementRows<
     try {
       while (true) {
         const step = steps.next();
-        const result = isPending(step) ? await step : step;
+        const result = isRowPromise(step) ? await step : step;
         if (result.done === true) break;
         failedAs = 'stopped';
         read.push(map(result.value));
@@ -119,8 +119,8 @@ export class StatementRows<
     return read;
   }
 
-  /** For the row sources built on this one, see `UnqueuedRowSource`. @internal */
-  [nextUnqueued](): RowResult<Row> | Promise<RowResult<Row>> {
+  /** Only a row source that reads this one may call this. `QueueSkippableRowSource` says why. @internal */
+  [nextSkippingQueue](): RowResult<Row> | Promise<RowResult<Row>> {
     if (this.#readWhole) return Promise.reject(iteratorConsumedError('bufferedArray'));
     return this.#read();
   }
@@ -164,7 +164,7 @@ export class StatementRows<
     } catch (error) {
       return this.#endAndThrow(error, 'failed');
     }
-    return isPending(step)
+    return isRowPromise(step)
       ? Promise.resolve(step).then(this.#endIfDone, this.#fail)
       : this.#endIfDone(step);
   };
@@ -175,7 +175,7 @@ export class StatementRows<
   readonly #fail = (error: unknown): Promise<never> => this.#endAndThrow(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
-    // The caller may also have called `next()` on this object, past the result.
+    // Somebody may have called `next()` on this object while a result reads it, too. Without this check, the statement would be sent twice.
     if (this.#state !== 'idle') throw iteratorConsumedError('iterator');
     const body = this.#body;
     if (body === undefined) throw new InvariantError('The rows of a statement are opened once');

@@ -7,7 +7,7 @@
 (not exported) class DataTypeValueRecord<J extends JsonValue>
 (not exported) const CODEC_TRAITS: readonly ["equality", "order", "boolean", "numeric", "textual"]
 (not exported) const PARAM_REF_MUTATOR_BRAND: unique symbol
-(not exported) const nextUnqueued: unique symbol
+(not exported) const nextSkippingQueue: unique symbol
 (not exported) interface ArgTypeOutput, readonly optional property claims?: (arg: ExpressionAst) => boolean
 (not exported) interface ArgTypeOutput, readonly required property label: string
 (not exported) interface ArgTypeOutput, readonly required property parse: (arg: ExpressionAst, ctx: Ctx) => Result<T, readonly PslDiagnostic[]>

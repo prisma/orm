@@ -53,41 +53,41 @@ export function createStorageRowMapper(
   return createRowMapper(getModelColumnFields(contract, namespaceId, modelName));
 }
 
-/** The columns of a row, and the field of each. A column that no field maps is left out of `fields`. */
-interface ColumnFields {
+/** The columns of a row, and the renames that turn it into a row of fields. A column that no field maps has no rename. */
+interface RowColumns {
   readonly columns: readonly string[];
-  readonly fields: readonly { readonly column: string; readonly field: string }[];
+  readonly renames: readonly { readonly column: string; readonly field: string }[];
 }
 
-const noColumnFields: ColumnFields = { columns: [], fields: [] };
-const lastColumnFields = new WeakMap<Readonly<Record<string, string>>, ColumnFields>();
+const noRowColumns: RowColumns = { columns: [], renames: [] };
+const rowColumnsCache = new WeakMap<Readonly<Record<string, string>>, RowColumns>();
 
-/** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, and most queries of a model return those of the query before, so their fields are looked up only when a row has other columns. */
+/** Maps rows from columns to fields; a column no field maps is dropped. The fields are looked up again only when the columns of a row differ from those of the row before. That row may come from an earlier query, because most queries of a model return the same columns. */
 function createRowMapper(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  let previous = lastColumnFields.get(columnToField) ?? noColumnFields;
+  let previous = rowColumnsCache.get(columnToField) ?? noRowColumns;
   return (row) => {
     const columns = Object.keys(row);
     if (!sameNames(columns, previous.columns)) {
-      previous = columnFieldsOf(columns, columnToField);
-      lastColumnFields.set(columnToField, previous);
+      previous = rowColumnsOf(columns, columnToField);
+      rowColumnsCache.set(columnToField, previous);
     }
     const mapped: Record<string, unknown> = {};
-    for (const { column, field } of previous.fields) mapped[field] = row[column];
+    for (const { column, field } of previous.renames) mapped[field] = row[column];
     return mapped;
   };
 }
 
-function columnFieldsOf(
+function rowColumnsOf(
   columns: readonly string[],
   columnToField: Readonly<Record<string, string>>,
-): ColumnFields {
-  const fields = columns.flatMap((column) => {
+): RowColumns {
+  const renames = columns.flatMap((column) => {
     const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
     return field === undefined ? [] : [{ column, field }];
   });
-  return { columns, fields };
+  return { columns, renames };
 }
 
 function sameNames(names: readonly string[], others: readonly string[]): boolean {

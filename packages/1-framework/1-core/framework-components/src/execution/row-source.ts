@@ -14,32 +14,32 @@ export type RowResult<Row> = IteratorResult<Row, void>;
 
 export const noMoreRows = { done: true, value: undefined } as const;
 
-/** Whether `row` is still a promise. It tests for `done`, because that is faster than a test for `then`, and this runs for each row in each layer. `done` has to be a boolean, because the promises of some libraries have a method `done`. A result without `done` is awaited, which returns it unchanged. */
-export function isPending<Row>(
+/** Whether `row` is still a promise. It tests for `done`, because that is faster than a test for `then`, and this runs for each row in each layer. `done` has to be a boolean, because the promises of some libraries have a method `done`. An iterator that somebody wrote may leave out `done`. Its result then counts as a promise, which does no harm, because `await` gives the same object. */
+export function isRowPromise<Row>(
   row: RowResult<Row> | Promise<RowResult<Row>>,
 ): row is Promise<RowResult<Row>> {
   return !('done' in row && typeof row.done === 'boolean');
 }
 
 /** The key of the method that returns the next row itself when it is already there, and a promise only when it isn't. */
-export const nextUnqueued: unique symbol = Symbol('nextUnqueued');
+export const nextSkippingQueue: unique symbol = Symbol('nextSkippingQueue');
 
-/** A row source that another row source reads. Such a reader asks for one row at a time, so no queue is needed here, and a row that is already there needs no promise. Only the outermost source, which the caller reads, queues overlapping reads and returns promises. */
-export interface UnqueuedRowSource<Row> extends RowSource<Row> {
-  [nextUnqueued](): RowResult<Row> | Promise<RowResult<Row>>;
+/** A row source that can also be read past its queue. Another row source reads it through `[nextSkippingQueue]`, one row at a time, so it needs neither the queue nor a promise for a row that is already there. A caller reads it through `next()`, which queues overlapping reads. */
+export interface QueueSkippableRowSource<Row> extends RowSource<Row> {
+  [nextSkippingQueue](): RowResult<Row> | Promise<RowResult<Row>>;
 }
 
-function isUnqueuedRowSource<Row>(
+function canSkipQueue<Row>(
   rows: AsyncGenerator<Row, void, unknown>,
-): rows is UnqueuedRowSource<Row> {
-  return nextUnqueued in rows;
+): rows is QueueSkippableRowSource<Row> {
+  return nextSkippingQueue in rows;
 }
 
-/** The next row of `rows`, for its only reader. */
-export function readNextUnqueued<Row>(
+/** Reads the next row of `rows`, past its queue if it has one. Call it only when nothing else reads `rows`, and not again before the last call has settled. */
+export function readNextAsOnlyReader<Row>(
   rows: AsyncGenerator<Row, void, unknown>,
 ): RowResult<Row> | Promise<RowResult<Row>> {
-  return isUnqueuedRowSource(rows) ? rows[nextUnqueued]() : rows.next();
+  return canSkipQueue(rows) ? rows[nextSkippingQueue]() : rows.next();
 }
 
 export function isRowSource<Row>(rows: AsyncGenerator<Row, void, unknown>): rows is RowSource<Row> {
@@ -107,23 +107,32 @@ export async function readAll<Row, Out>(
   return read;
 }
 
+function consumedVia(reader: string): string {
+  return `AsyncIterableResult iterator has already been consumed via ${reader}. Each AsyncIterableResult can only be iterated once.`;
+}
+
 const consumers = {
   bufferedArray: {
-    by: 'toArray()/then()',
+    message: consumedVia('toArray()/then()'),
+    why: 'The rows of a result can be read only once, and toArray() or await has already read them.',
     suggestion:
       'If you need to iterate multiple times, store the results from toArray() in a variable and reuse that.',
   },
   iterator: {
-    by: 'for-await loop',
+    message: consumedVia('for-await loop'),
+    why: 'The rows of a result can be read only once, and a loop has already started to read them.',
     suggestion:
       'If you need to iterate multiple times, use toArray() to collect all results first.',
   },
   mappedResult: {
-    by: 'another result that was made from it',
+    message: consumedVia('another result that was made from it'),
+    why: 'The rows of a result can be read only once, and another result that was made from this one reads them.',
     suggestion: 'Read the result that was made from this one.',
   },
-  anotherResultOfSameRows: {
-    by: 'another result made from the same rows',
+  otherResultOfStatementRows: {
+    message:
+      'This AsyncIterableResult cannot be read, because another AsyncIterableResult that was made from the same StatementRows is read already.',
+    why: 'The rows of a StatementRows can be read through only one result, because two would each get only some of the rows.',
     suggestion:
       'Make only one result from each StatementRows. To make a new result from one that you have, use mapRows(result, …).',
   },
@@ -135,23 +144,16 @@ export function iteratorConsumedError(
   consumedBy: RowConsumer,
   suggestion: string = consumers[consumedBy].suggestion,
 ): RuntimeErrorEnvelope {
-  const { by } = consumers[consumedBy];
+  const { message, why } = consumers[consumedBy];
   const nextActions: readonly NextAction[] = [{ kind: 'edit-file', label: suggestion }];
   return Object.assign(
-    runtimeError(
-      'RUNTIME.ITERATOR_CONSUMED',
-      `AsyncIterableResult iterator has already been consumed via ${by}. Each AsyncIterableResult can only be iterated once.`,
-      { consumedBy, suggestion },
-    ),
-    {
-      why: `The rows of a result go to one reader, and they already went to ${by}.`,
-      nextActions,
-    },
+    runtimeError('RUNTIME.ITERATOR_CONSUMED', message, { consumedBy, suggestion }),
+    { why, nextActions },
   );
 }
 
-/** The rows of a result for a caller's loop, with nothing but the methods of a generator. If the caller makes a new result from it, that one reads through `next()`, and so through the queue of `rows`, and not past it. */
-export class RowIterator<Row> implements AsyncGenerator<Row, void, unknown> {
+/** The iterator that a caller's loop gets. It hides `[RowSource]` and `[nextSkippingQueue]`, so that a new result made from this iterator has to use `next()`. Otherwise it would read past the queue, and overlapping reads could lose rows. */
+export class PlainRowGenerator<Row> implements AsyncGenerator<Row, void, unknown> {
   readonly #rows: AsyncGenerator<Row, void, unknown>;
 
   constructor(rows: AsyncGenerator<Row, void, unknown>) {
@@ -203,7 +205,7 @@ export class ReadQueue<Row> {
       this.release();
       return Promise.reject(error);
     }
-    if (!isPending(result)) {
+    if (!isRowPromise(result)) {
       this.release();
       return Promise.resolve(result);
     }
@@ -241,7 +243,7 @@ export class ReadQueue<Row> {
         reject(error);
         continue;
       }
-      if (isPending(result)) {
+      if (isRowPromise(result)) {
         Promise.resolve(result).then(
           (row) => {
             resolve(row);
@@ -261,7 +263,7 @@ export class ReadQueue<Row> {
 }
 
 /** `rows`, each passed through `map`. When `map` throws, or the caller throws in, `rows` is closed as when a loop stops. */
-export class MappedRows<In, Out> implements UnqueuedRowSource<Out> {
+export class MappedRows<In, Out> implements QueueSkippableRowSource<Out> {
   readonly #rows: AsyncGenerator<In, void, unknown>;
   readonly #map: (row: In) => Out;
   readonly #queue = new ReadQueue<Out>();
@@ -279,10 +281,10 @@ export class MappedRows<In, Out> implements UnqueuedRowSource<Out> {
     return readAll(this.#rows, both);
   }
 
-  [nextUnqueued](): RowResult<Out> | Promise<RowResult<Out>> {
+  [nextSkippingQueue](): RowResult<Out> | Promise<RowResult<Out>> {
     if (this.#finished) return noMoreRows;
-    const row = readNextUnqueued(this.#rows);
-    return isPending(row) ? Promise.resolve(row).then(this.#mapped) : this.#mapped(row);
+    const row = readNextAsOnlyReader(this.#rows);
+    return isRowPromise(row) ? Promise.resolve(row).then(this.#mapped) : this.#mapped(row);
   }
 
   next(): Promise<RowResult<Out>> {
@@ -309,7 +311,7 @@ export class MappedRows<In, Out> implements UnqueuedRowSource<Out> {
     await this.return();
   }
 
-  readonly #read = (): RowResult<Out> | Promise<RowResult<Out>> => this[nextUnqueued]();
+  readonly #read = (): RowResult<Out> | Promise<RowResult<Out>> => this[nextSkippingQueue]();
 
   readonly #mapped = (result: RowResult<In>): RowResult<Out> | Promise<RowResult<Out>> => {
     if (result.done === true) return result;

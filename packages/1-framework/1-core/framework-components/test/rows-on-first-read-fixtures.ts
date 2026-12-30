@@ -4,9 +4,9 @@ import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 
 export const done = { done: true, value: undefined };
 export const row = (value: number) => ({ done: false, value });
-export const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
+export const consumedError = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 
-export interface Options {
+export interface SourceOptions {
   readonly rowFailure?: Error;
   readonly returnFailure?: Error;
 }
@@ -18,7 +18,7 @@ export function assertRowSource<Row>(
 }
 
 /** The rows 1 and 2, and a trace of how they are read. */
-export function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
+export function source(trace: string[], { rowFailure, returnFailure }: SourceOptions = {}) {
   let next = 1;
   const rows = {
     async [RowSource]<Out>(map: (value: number) => Out): Promise<Out[]> {
@@ -55,9 +55,9 @@ export function source(trace: string[], { rowFailure, returnFailure }: Options =
   return new AsyncIterableResult<number>(rows);
 }
 
-export interface ResourceTestOptions extends Options {
+export interface ResourceTestOptions extends SourceOptions {
   readonly openFailure?: Error;
-  readonly rowsFailure?: Error;
+  readonly getRowsFailure?: Error;
   readonly closeFailure?: Error;
 }
 
@@ -66,7 +66,7 @@ export function withResource(options: ResourceTestOptions = {}) {
   const result = rowsOnFirstRead(
     (name: string) => {
       trace.push(`rows of ${name}`);
-      if (options.rowsFailure) throw options.rowsFailure;
+      if (options.getRowsFailure) throw options.getRowsFailure;
       return source(trace, options);
     },
     {
@@ -85,7 +85,7 @@ export function withResource(options: ResourceTestOptions = {}) {
   return { result, trace };
 }
 
-export function lazy(options: Options = {}) {
+export function withoutResource(options: SourceOptions = {}) {
   const trace: string[] = [];
   const result = rowsOnFirstRead(() => {
     trace.push('rows');
