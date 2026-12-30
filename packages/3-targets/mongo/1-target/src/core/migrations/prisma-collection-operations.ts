@@ -75,19 +75,19 @@ export async function ensureNoOperationOnPrismaCollections(
   const place = migration === undefined ? '' : `In migration "${migration}" of space "${space}": `;
   throw mongoTargetError(
     'MIGRATION.CONTRACT_SPACE_VIOLATION',
-    `Operation ${operation.id} is on collection "${collection}", in which Prisma keeps its own records in this database.`,
+    `Op ${operation.id} is on collection "${collection}", in which Prisma keeps its own records in this database.`,
     {
-      why: `${place}The operation is for a collection of ${space === APP_SPACE_ID ? "the project's" : "the extension's"} own that had this name. In this database, ${
+      why: `${place}The op is for a collection of ${space === APP_SPACE_ID ? "the project's" : "the extension's"} own that had this name. In this database, ${
         collection === RELEASE_CANDIDATE_COLLECTION_NAME
           ? 'the collection is the one in which the release candidates of Prisma 8 kept its records'
           : holdsPrismaRecords(collection)
             ? 'the collection is one of those in which every release of Prisma 8 keeps its records'
             : `a later release of Prisma has created the collection for itself, which the property "${PRISMA_COLLECTION_MARK}" in its validator shows`
-      }. The operation would change Prisma's records. This command has changed none of the project's collections.`,
+      }. The op would change Prisma's records. This command has changed none of the project's collections.`,
       ...(space === APP_SPACE_ID
         ? correctOrGoAround(
             'MIGRATION.CONTRACT_SPACE_VIOLATION',
-            'give the collection another name in each operation',
+            'give the collection another name in each op',
           )
         : ASK_EXTENSION_AUTHOR),
       meta: {

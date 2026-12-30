@@ -85,7 +85,7 @@ describe("collections of Prisma's names in a contract", () => {
             kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
             summary: `Collection "${collection}" of this contract takes a name reserved for Prisma's own collections.`,
             why: expect.stringMatching(
-              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", stop every write to ".+" until .*; then rename the collection through a migration planned and applied with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
+              /changed none of the project's \w+\. If the contract a database is at maps a model to \w+ ".+", stop every write to ".+" until .*; then rename the collection through a migration planned and run with the Prisma release the project used before, as the upgrade instructions at https:.*, and not by hand.*Otherwise, map the model/,
             ),
           }),
         ],
@@ -122,7 +122,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
     expect(why).toMatch(
-      /The contract the plan starts from already maps a model to collection "prisma_config".*rename the collection through a migration planned and applied with the Prisma release the project used before/,
+      /The contract the plan starts from already maps a model to collection "prisma_config".*rename the collection through a migration planned and run with the Prisma release the project used before/,
     );
     expect(why).not.toContain('renameCollection(');
   });
@@ -156,9 +156,9 @@ describe("collections of Prisma's names in a contract", () => {
       },
     );
 
-    it('is refused in a plan from the contracts, which says to stop the writes before the migration is applied', () => {
+    it('is refused in a plan from the contracts, which says to stop the writes before the migration runs', () => {
       expect(whyOf(plan('prisma_locks', APP_SPACE_ID, null, false))).toEqual([
-        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), and then sign the database with \`prisma db sign\`.`,
+        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has no \`db\` ref yet.`,
       ]);
     });
 
@@ -190,7 +190,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     it('is refused in an extension, whose author has to change it', () => {
       expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
-        `${RESERVED} The contract is that of extension "audit", so only its author can change it. Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, apply its migration with db update or db migrate, and not with db init, which refuses it because it only adds.`,
+        `${RESERVED} The contract is that of extension "audit", so only its author can change it. Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Stop every write to "prisma_locks" until the application with that version is deployed, because a later write would create the old collection again. Once that version is installed, run its migration with db update or db migrate, and not with db init, which refuses it because it only adds.`,
       ]);
     });
 
@@ -201,7 +201,7 @@ describe("collections of Prisma's names in a contract", () => {
         ) ?? [];
 
       expect(why).toContain(
-        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once the documents of "prisma_locks" are in the new collection and that version is installed, apply its migration`,
+        `"prisma_locks" is a time-series collection, which Prisma does not rename. If it holds documents, move them by hand before you install that version, into a collection with the name and the options that its author gives for it, as the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say. Once the documents of "prisma_locks" are in the new collection and that version is installed, run its migration`,
       );
     });
 
@@ -400,7 +400,7 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Once the documents are in the new collection, .* apply it with db migrate, or otherwise run db update, with the same --db and --config/,
+              /^Once the documents are in the new collection, .* run it with db migrate, or otherwise run db update, with the same --db and --config/,
             ),
           },
           { kind: 'user-choice', label: expect.stringMatching(/^If the command was given/) },
