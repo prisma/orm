@@ -318,7 +318,7 @@ Switch authoring later by re-running `prisma orm init` in the same directory. Th
 ## What Prisma 8 doesn't do yet
 
 - **Migration from another ORM.** Prisma 8 doesn't migrate your schema *from* Drizzle / Sequelize / TypeORM / Kysely / Knex / a raw driver. A Prisma 6 MongoDB schema and a Prisma 7 Postgres schema are the exception: they can be the contract source as they are (`prisma6Schema` / `prisma7Schema`, see `references/contract.md`). For the others, treat the source as a brownfield database. On Postgres, `contract infer` writes a contract from it. Only the Postgres target implements inference: on SQLite, MySQL and MongoDB, `contract infer` fails with `CONTRACT.INFER_UNSUPPORTED`, so write the contract by hand. If you need a guided migration flow built-in, file a feature request via the `references/feedback.md` skill.
-- **Knowing that a database is production.** No command does, so `prisma db update`, which changes a database directly much as Prisma 7's `db push` did, runs on every database whose change policy permits it. Where schema changes have to be controlled, above all to preserve data, as in production, use `migration plan` + `db migrate`, and have the database permit only migrations — see `references/migrations.md`.
+- **Knowing that a database is production.** No command does, so `prisma db update`, which changes a database directly much as Prisma 7's `db push` did, runs on every database whose change policy permits it. Where schema changes have to be controlled, above all to preserve data, as in production, use `migration plan` + `db migrate` — see `references/migrations.md`.
 
 ## Reference Files
 

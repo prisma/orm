@@ -670,7 +670,7 @@ pnpm prisma db sign --db $DATABASE_URL
 
 **The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
 
-**Never reset or drop the database.** It can always be moved. The error reads the database's change policy and gives the recovery it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
+**Never reset or drop the database.** It can always be moved. The error reads the database's change policy and gives the recovery it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead.
 
 When the error names an extension's contract space (`meta.spaceId` is not `app`), that space's migrations come with the extension package: install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The recoveries below are for the application space.
 

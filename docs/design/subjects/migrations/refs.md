@@ -61,7 +61,7 @@ What names a contract on the command line is a *[contract reference](../../gloss
 
 **If an input fits more than one contract, the command refuses it and names the candidates.**[^POS-23371] This can happen, because users choose the names of their migration directories, and one can look like the beginning of a hash. A longer or different form settles it.
 
-[^POS-23371]: **POS-23371.** A command must refuse an input that fits more than one contract, and name the candidates. *Applies to:* Every argument that takes a contract. One that takes a migration is meant to do the same for migrations, but today it refuses only two matching hashes: a directory whose name looks like the beginning of another migration's hash is taken without a question.
+[^POS-23371]: **POS-23371.** A command must refuse an input that fits more than one contract or migration, and name the candidates. *Applies to:* Every argument that takes a contract or a migration.
 
 `@contract` stands for the emitted contract, `@db` for the one that the database's signature names, and `@empty` for the empty contract.[^POS-48709] Only some arguments take them:
 
@@ -75,7 +75,7 @@ What names a contract on the command line is a *[contract reference](../../gloss
 [^POS-57948]: **POS-57948.** `migration plan --from` and `migration new --from` accept `@empty`, and must refuse `@contract` and `@db`. *Applies to:* Every target.
 [^POS-47831]: **POS-47831.** `migration plan --to`, `db update --to`, `db sign` and `migration ref set` must refuse `@contract`, `@db` and `@empty`. *Applies to:* Every target. Without an argument, `db sign` and `db update` use the emitted contract.
 
-A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, as a name or a path, or by its migration hash or at least the first six characters of it.[^POS-76672] Here, too, a command is meant to refuse an input that fits more than one.[^POS-23371] Today it does so only if two hashes match. A directory whose name looks like the beginning of another migration's hash is taken without a question.
+A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, as a name or a path, or by its migration hash or at least the first six characters of it.[^POS-76672] Here, too, a command refuses an input that fits more than one, and names the candidates.[^POS-23371]
 
 [^POS-76672]: **POS-76672.** An argument that takes a migration accepts its directory by name or path, its migration hash, or at least six characters from the beginning of this hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
 
@@ -133,7 +133,7 @@ A developer plans a migration, runs it, and plans the next one. The second plan 
 
 **What can be checked is checked before the user's schema changes:** the ref's name, and whether the types of the contract can be written, if the snapshot store doesn't have it yet.[^POS-76766] A snapshot store that can't be read stops `db migrate` at this point, because it reads the store to plan. `db init` and `db update` find it only afterwards, and report it as the warning above.
 
-[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the types of the contract can be written for its snapshot, before it changes the user's schema. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. The types are checked only if they still have to be written. `db migrate` may have brought Prisma's own tables up to date before. That a ref or snapshot can't be written is found only afterwards, and so is a snapshot store that can't be read, except by `db migrate`, which reads it to plan and refuses.
+[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the types of the contract can be written for its snapshot, before it changes the user's schema. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. The types need no check if the snapshot store has the contract already. `db migrate` may have brought Prisma's own tables up to date before. That a ref or snapshot can't be written is found only afterwards, and so is a snapshot store that can't be read, except by `db migrate`, which reads it to plan and refuses.
 
 #### The empty contract
 

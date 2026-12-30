@@ -25,7 +25,9 @@ Prisma 8 changes a database's schema in one of two ways. `db migrate` runs migra
 
 **Migrations are for databases whose schema changes have to be controlled, above all to preserve the data while the schema changes.** The operations of a migration stand in the repository before they run, so a team can review them and try them on a copy of the data. A migration can also say what happens to the data: how the values of a field are converted when its type changes, or which value the existing rows get in a field that becomes required. `db update` can't do that, because it plans its operations when it runs, and has no file in which somebody could write this down. So it refuses `--backfill`, and `--convert` of a field, and names the `migration plan` to run instead.
 
-**`db update` is the quick way where nobody needs this control,** for example while a schema is still changing every hour. It isn't only for local databases or for development: it runs on every database whose change policy permits it, shared or not. It does much the same as `db push` in Prisma 7.
+**`db update` is the quick way where nobody needs this control,** for example while a schema is still changing every hour. It isn't only for local databases or for development: it runs on every database whose change policy permits it, shared or not.[^POS-76903] It does much the same as `db push` in Prisma 7.
+
+[^POS-76903]: **POS-76903.** No text may call `db update` a command for local databases or development only. *Applies to:* Documents, skills, help and messages, on every target. It runs on every database whose change policy permits `reconcile`, shared or not. *Why:* [ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)
 
 **`db update` neither reads the migration graph nor writes a migration.**[^POS-40320] It plans from the live schema, whatever contract the signature names.[^POS-69522] So it also corrects drift, such as a column that somebody dropped by hand. The contract that the signature names still helps `db update`, if the repository has a snapshot of it:
 
@@ -34,9 +36,9 @@ Prisma 8 changes a database's schema in one of two ways. `db migrate` runs migra
 
 - It can say what would be lost in the contract's own terms.
 - On PostgreSQL, SQLite and MongoDB, it can recognize what was renamed.
-- On PostgreSQL, it drops the schemas that this contract declares and the new one doesn't. Without the snapshot, it leaves them.
+- On PostgreSQL, it drops a schema in which this contract has tables, if no contract declares the schema any more. It asks about the tables first, as about any loss, and never drops `public`. Without the snapshot, it leaves such a schema alone.
 
-**These rules concern the [contract space](../migrations.md#the-model) of the application.** The contract space of an extension is changed only by the extension's migrations, so `db init` and `db update` run those, too, even on a database that permits only `reconcile`.[^POS-25785] For this, the signature of the extension has to name a contract in the extension's own graph. And both commands refuse operations of a class that they don't allow, with `MIGRATION.POLICY_VIOLATION`, also in an extension's migration: `db init` allows only operations that add to the schema,[^POS-38172] and `db update` none of the class `data`, such as data transforms. Only `db migrate` runs every migration of an extension.
+**These rules concern the [contract space](../migrations.md#the-model) of the application.** The contract space of an extension is changed only by the extension's migrations, so `db init` and `db update` run those, too, even on a database that permits only `reconcile`.[^POS-25785] For this, the signature of the extension has to name a contract in the extension's own graph. Both commands also limit which classes of operations they run: `db init` only those that add to the schema,[^POS-38172] and `db update` none of the class `data`, such as data transforms. An extension's migration with another operation fails with `MIGRATION.POLICY_VIOLATION`, and only `db migrate` can run it. On MySQL, MariaDB and MongoDB, extensions that came before it have then been changed and signed already.
 
 [^POS-25785]: **POS-25785.** The contract space of an extension must be changed only by the migrations that the extension brings, up to its newest contract. *Applies to:* `db migrate`, `db init` and `db update`. The last two do so also if the change policy permits only `reconcile`, but refuse a migration with an operation of a class that they don't allow: `db init` allows only additive ones, and `db update` none of the class `data`, such as data transforms. An extension that ships no migrations, because Prisma changes nothing that it declares, is only signed. *Why:* [Migrations](../migrations.md#the-model)
 
@@ -145,10 +147,10 @@ A pull request adds two migrations, and CI asks what the deploy will do:
 prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_ONLY_URL"
 ```
 
-**`db migrate --dry-run` takes the same inputs as `db migrate`, and no others:** `--db`, `--to`, `--permit-policy-change`, `--advance-ref` and `--no-advance-ref`, besides `--config` and options for the output.[^POS-34633] Like the run, it starts at the contract that the signature names, and takes into account which *[data invariants](../../glossary.md#invariant)* the signature records. It makes the same checks of the path, the ref, the policies and the migrations on the path, and refuses with the same code. It is meant to refuse whatever the run would refuse before its first operation.[^POS-79473] [Below](#what-a-dry-run-that-passes-doesnt-promise) stands what it doesn't check yet.
+**`db migrate --dry-run` takes the same inputs as `db migrate`, and no others:** `--db`, `--to`, `--permit-policy-change`, `--advance-ref` and `--no-advance-ref`, besides `--config` and options for the output.[^POS-34633] Like the run, it starts at the contract that the signature names, and takes into account which *[data invariants](../../glossary.md#invariant)* the signature records. It refuses with the same code whatever the run would refuse before its first operation.[^POS-79473] There are two exceptions, [below](#what-a-dry-run-that-passes-doesnt-promise).
 
 [^POS-34633]: **POS-34633.** `db migrate --dry-run` must take exactly the inputs that `db migrate` takes, and no others. *Applies to:* Every option except `--config` and options for the output, such as `--json`.
-[^POS-79473]: **POS-79473.** `db migrate --dry-run` is meant to refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target. By decision, it doesn't check whether the server has the capabilities that the contract requires, and it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` on a database whose Prisma tables are still where a release candidate kept them, although the run would succeed. Today, it also misses whether this release can use the database's Prisma tables, and, on SQL, whether a contract declares a reserved name.
+[^POS-79473]: **POS-79473.** `db migrate --dry-run` must refuse, with the same error code, whatever `db migrate` would refuse before it runs its first operation. *Applies to:* Every target, with two exceptions. It doesn't check whether the server has the capabilities that the contract requires. And on a database whose Prisma tables are still where a release candidate kept them, it refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, although the run would succeed.
 
 **It writes nothing, takes no lock, and reads only Prisma's own tables.** So a role that may read these tables and nothing else is enough for CI.[^POS-35483]
 
@@ -183,11 +185,7 @@ A check with access holds a credential for production, and the code of the pull 
 - the database returns an error,
 - another command changes the database between the preview and the deploy.
 
-**Some checks are made only by the run,** before its first operation:[^POS-79473]
-
-- whether the server has the capabilities that the contract requires (`MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`). This check is part of each target's runner, and to make it without a run would take a new interface on every target. So the dry run leaves it out on purpose.
-- whether this release can use Prisma's own tables as they are in the database (`MIGRATION.INSTALLED_SPACE_UNREACHABLE`).
-- on SQL databases, whether a contract declares a name that is reserved for Prisma's own tables.
+**The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, before its first operation, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of each target's runner, and to make it without a run would take a new interface on every target.
 
 **On a database of a release candidate, the dry run refuses although the run would succeed.**[^POS-79473] Release candidates kept Prisma's own tables in another place. The run moves them before it plans. The dry run may write nothing, so it can't, and refuses with `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`. The first command that changes the database moves the tables, and then previews work again.
 

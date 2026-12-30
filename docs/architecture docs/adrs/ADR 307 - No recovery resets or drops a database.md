@@ -28,10 +28,11 @@ No error, document or skill recommends resetting or dropping a database to fix a
 [^POS-37063]: **POS-37063.** Prisma 8 must have no command that resets or drops a database, and no error, document or skill may recommend one to fix a problem with a migration, a signature or a contract. *Applies to:* Every database, also one whose data is disposable.
 [^POS-19603]: **POS-19603.** Prisma 8 must change a database's schema in one of two ways only: `migrate` runs the migrations on a path through the migration graph, and `reconcile` plans the operations that make the live schema satisfy a contract, and runs them. *Applies to:* The application's contract space, for every command, control API and deploy, on every target. The contract space of an extension is always changed by the extension's migrations. For the change policy, `db sign` counts as `reconcile`, although it changes no schema.
 
-- **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It runs on every database whose change policy permits `reconcile`,[^POS-86008] and not only for local development: on a staging or preview database, too, shared or not.
+- **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It runs on every database whose change policy permits `reconcile`,[^POS-86008] and not only for local development: on a staging or preview database, too, shared or not.[^POS-76903]
 - **Authored migrations**, for a database whose schema changes have to be controlled, above all to preserve its data. If its change policy permits only `migrate`, this is the only way.
 
 [^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the way that the command uses. *Applies to:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`.
+[^POS-76903]: **POS-76903.** No text may call `db update` a command for local databases or development only. *Applies to:* Documents, skills, help and messages, on every target. It runs on every database whose change policy permits `reconcile`, shared or not.
 
 The commonest case is a database whose signature names a contract that is not in the migration graph:
 
