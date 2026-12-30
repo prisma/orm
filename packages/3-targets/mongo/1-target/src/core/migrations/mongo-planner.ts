@@ -300,6 +300,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           why: reservedCollectionWhy(collection, {
             mappedBefore: reservedCollectionMappedBy(spaceId, collection, options.fromContract),
             spaceId,
+            contract: mongoContractOf(options.contract),
             fromDatabase: mongoSchemaOf(options.schema).fromDatabase,
           }),
         })),

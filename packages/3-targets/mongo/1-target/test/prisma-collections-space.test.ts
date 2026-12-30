@@ -55,6 +55,13 @@ function collectionsOf(contract: unknown): SpaceCollections {
 /** The kinds of command a migration of the space after the first may run: a `collMod` that changes a validator, and an index's creation. It may also create a collection the space didn't have. */
 const LATER_COMMAND_KINDS = new Set(['collMod', 'createIndex']);
 
+/** Whether the validator a command sets lists the mark among the properties every document must have. */
+function requiresMark(validator: unknown): boolean {
+  const schema = (validator as { readonly $jsonSchema?: { readonly required?: readonly string[] } })
+    ?.$jsonSchema;
+  return schema?.required?.includes(PRISMA_COLLECTION_MARK) ?? false;
+}
+
 /**
  * What a migration of the space after the first does beyond what Prisma 8 allows within the major: it may add indexes, and add properties to a collection's validator that no document must hold, since an earlier release still writes documents without them; and it may add a collection that the releases before it leave alone. It changes nothing else, and runs no data operation and provides no invariant.
  */
@@ -91,6 +98,11 @@ function beyondAdditions(
         creates || (validator !== undefined && !holdsPrismaRecords(collection ?? ''));
       if (mustHaveMark && !isPrismaCollection({ name: collection, options: { validator } })) {
         problems.push(`${op.id} gives ${collection} a validator without the mark`);
+      }
+      if (requiresMark(validator)) {
+        problems.push(
+          `${op.id} requires ${PRISMA_COLLECTION_MARK} in the documents of ${collection}`,
+        );
       }
       if (creates) created.add(collection);
     }
@@ -347,6 +359,26 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
         beyondAdditions(start, withLocks, later([onLocks('createCollection', collection)])),
       ).toEqual(['op.createCollection gives prisma_locks a validator without the mark']);
     });
+
+    it.each(['createCollection', 'collMod'])(
+      'refuses a %s that requires the mark, although the contract does not',
+      (kind) => {
+        const requiring: SpaceCollection = {
+          ...marked,
+          validator: {
+            ...marked.validator,
+            jsonSchema: {
+              ...marked.validator?.jsonSchema,
+              required: [...(schema.required ?? []), PRISMA_COLLECTION_MARK],
+            },
+          },
+        };
+        const from = kind === 'createCollection' ? start : withLocks;
+        expect(beyondAdditions(from, withLocks, later([onLocks(kind, requiring)]))).toEqual([
+          `op.${kind} requires _prisma in the documents of prisma_locks`,
+        ]);
+      },
+    );
 
     it('refuses a new collection that no operation creates', () => {
       expect(beyondAdditions(start, withLocks, later([]))).toEqual([

@@ -124,6 +124,14 @@ describe('an operation on a collection a later release added for Prisma', () => 
     ],
     ['a copy into it with $merge', copy({ $merge: { into: 'prisma_locks' } })],
     ['a copy into it with $out', copy({ $out: 'prisma_locks' })],
+    [
+      'a copy into it with $merge that names a database',
+      copy({ $merge: { into: { db: 'app', coll: 'prisma_locks' } } }),
+    ],
+    [
+      'a copy into it with $out that names a database',
+      copy({ $out: { db: 'app', coll: 'prisma_locks' } }),
+    ],
   ])('is refused when it is %s', async (_name, operation) => {
     const { error } = await check([await operation]);
 
@@ -131,13 +139,6 @@ describe('an operation on a collection a later release added for Prisma', () => 
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
       meta: { collection: 'prisma_locks' },
     });
-  });
-
-  it.each([
-    ['$merge', copy({ $merge: { into: { db: 'archive', coll: 'prisma_locks' } } })],
-    ['$out', copy({ $out: { db: 'archive', coll: 'prisma_locks' } })],
-  ])('is allowed when it copies into another database with %s', async (_stage, operation) => {
-    expect((await check([operation])).error).toBeUndefined();
   });
 
   it("is allowed in Prisma's own contract space, which does not look at the database for it", async () => {

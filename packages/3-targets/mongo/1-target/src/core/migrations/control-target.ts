@@ -163,7 +163,13 @@ function ensureNoSpaceDeclaresReservedCollection(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       reservedCollectionSummary(collection),
       {
-        ...reservedCollectionRefusal(collection, space),
+        ...reservedCollectionRefusal(
+          collection,
+          space,
+          blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
+            destinationContract,
+          ),
+        ),
         meta: { spaceId: space, collection },
       },
     );

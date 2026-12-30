@@ -37,6 +37,11 @@ This applies only to a MongoDB project with a model stored in a collection whose
 
 `prisma db migrate --to` a contract from before the rename is refused from now on, because that contract still declares the old name.
 
-**A time-series collection** can't be renamed on MongoDB before 9.0. `migration plan` says how to copy its documents. If the project uses `db update`, ask the user before you change anything.
+**A time-series collection** (`timeseries` in the collection's options) is not renamed by Prisma. In place of steps 4 and 5, a person has to move its documents by hand, so ask the user first, and make a backup of the database. In `mongosh`, for each database, with the writes stopped as in step 3:
+
+1. Create the new collection with the same options: `db.createCollection("app_locks", { timeseries: <options> })`. `db.getCollectionInfos({ name: "prisma_locks" })` shows `<options>`.
+2. Copy the documents: `db.getCollection("prisma_locks").find().forEach((document) => db.getCollection("app_locks").insertOne(document))`. If it stops part way, drop `app_locks` and begin again, because a second run would insert the same documents twice.
+3. Check that both collections have the same number of documents. Create the indexes that the project needs. Then drop `prisma_locks`.
+4. Run `prisma db update`, or `prisma migration plan` and `prisma db migrate`, with the new name in the contract. Then deploy the application.
 
 **If both collections exist already,** because the application with the new name has written first, or if the models of one collection are to go to several, a rename does not help. The documents then have to be copied, and only the user can say which version of a document counts. Ask the user, and keep the old collection until the copy has been checked.

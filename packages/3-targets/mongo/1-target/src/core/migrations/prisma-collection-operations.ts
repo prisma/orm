@@ -21,17 +21,18 @@ import {
 import { migrationPlaceOf } from './mongo-ops-serializer';
 import { copyTargetOf, readPlanOperations } from './mongo-runner';
 
-/** The collections of this database that the `$merge` and `$out` stages of a query write into. */
+/** The collections that the `$merge` and `$out` stages of a query write into. A stage can name a database. The runner does not know the name of its own, so it takes every named one as this one, and may refuse a copy into another database when Prisma's own collection here has the same name. */
 function copyTargetsOf(plan: MongoQueryPlan): readonly string[] {
   const { command } = plan;
   if (command instanceof AggregateCommand) {
     return command.pipeline.flatMap((stage) => {
-      if (stage.kind === 'out') return stage.db === undefined ? [stage.collection] : [];
-      return stage.kind === 'merge' && typeof stage.into === 'string' ? [stage.into] : [];
+      if (stage.kind === 'out') return [stage.collection];
+      if (stage.kind !== 'merge') return [];
+      return [typeof stage.into === 'string' ? stage.into : stage.into.coll];
     });
   }
   const copied = copyTargetOf(plan);
-  return copied === undefined || copied.database !== undefined ? [] : [copied.collection];
+  return copied === undefined ? [] : [copied.collection];
 }
 
 function collectionsOfOperation(operation: AnyMongoMigrationOperation): readonly string[] {
