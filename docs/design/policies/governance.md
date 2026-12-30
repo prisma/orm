@@ -1,7 +1,7 @@
 ---
 type: Policy
 title: "Governance"
-description: "Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to \"Releases\", and what may break to \"Versions and support\"."
+description: "Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded in ADRs, which are corrected in place when a decision changes, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to \"Releases\", and what may break to \"Versions and support\"."
 x-belongs-to: "/README.md"
 ---
 
@@ -37,13 +37,19 @@ An ADR takes the next free number. The number of a deleted ADR is never free ([l
 
 ### Changing a decision
 
-To change a decision, correct the page that states it, and every other text that does. If the decision has an ADR, write a new one, and correct the old one in the same pull request wherever it no longer holds. If nothing of the old one holds any more, delete it:
+**To change a decision, correct every text that states it, the ADR included, in the same pull request.** The ADR then states the decision as it is now, as if it had always been so. The former design moves to its alternatives, with the reason against it. The ADR keeps its number, and Git keeps the old text.
 
-- Move what is still valid, and the rejected design with the reason against it, to the new ADR.
-- Correct every text that refers to the old one.
+**Don't write a new ADR for the change.** A new ADR is only for an architecturally significant decision that no ADR has yet, and a changed decision is not a new one.
+
+This departs from the usual practice, in which an accepted ADR is never changed and a later one supersedes it. People and agents act on the ADR that they find, and rarely look for a later one. So each ADR has to be current.
+
+**Delete an ADR if nothing of it is true any more and no decision has taken its place in it,** for example because its decision is part of another ADR now:
+
+- Move what is still valid, and the rejected design with the reason against it, to the ADR that has the decision now.
+- Correct every text that refers to the deleted one.
 - Add its number to the [numbers that are not used again](../../architecture%20docs/adrs/README.md#numbers-that-are-not-used-again).
 
-If a published package or skill links to the old ADR, keep a short page at its path that names the new one. Git keeps the old text.
+If a published package or skill links to the deleted ADR, keep a short page at its path that names the other one.
 
 ## Contributor provenance
 

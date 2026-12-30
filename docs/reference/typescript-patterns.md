@@ -86,7 +86,7 @@ interface ColumnBuilderState<
 
 ## Interface-Based Design with Factory Functions
 
-Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. The class normally stays private to its package. One reason to export it is that another package has to extend it: then it is exported to subclass, never to depend on as a type, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes. Another is a class with private properties in an exported type ([see below](#exception-classes-with-private-properties-in-exported-types)).
+Stateful services (registries, runtimes, adapters, drivers) are exported as an interface and a `createX()` factory, and consumers depend on the interface, never on the class. Write out the interface as the return type of the factory, because an inferred type leaks the class. The class normally stays private to its package. One reason to export it is that another package has to extend it: then it is exported to subclass, never to depend on as a type, as [ADR 230](../architecture%20docs/adrs/ADR%20230%20-%20Runtime%20target%20layer%20session-coupled%20connections.md) decides for the runtimes. Another is a class with private properties in an exported type ([see below](#exception-classes-with-private-properties-in-exported-types)).
 
 ## AST/IR class hierarchies
 
@@ -98,7 +98,7 @@ AST/IR nodes are a different shape from the services of the previous section: th
 
 ### When to use which pattern
 
-The heuristic: ask whether the type *is* a polymorphic data tree (AST/IR) or whether it *holds* one (a service). AST/IR uses the class hierarchy and exports its concrete classes; services hide their classes and export interface + factory.
+[Structures that recur in the code](../design/subjects/packages-and-layering.md#structures-that-recur-in-the-code) says of each structure when to use it, when not, and what to take care of. The heuristic: ask whether the type *is* a polymorphic data tree (AST/IR) or whether it *holds* one (a service). AST/IR uses the class hierarchy and exports its concrete classes; services hide their classes and export interface + factory.
 
 ### `kind` discriminator strategy
 
@@ -226,6 +226,17 @@ for (const columnName in table.columns) {
 ### Related Pattern
 
 This is related to the "Type Preservation in Generics" pattern below, which covers preserving literal types through mapped types.
+
+## Registries That Packages Extend
+
+A package closer to the core declares an interface, and others add entries to it by module augmentation, so that the types they contribute reach a generic computation without the application naming them. When to use this and when not is in [Packages and layering](../design/subjects/packages-and-layering.md#types-that-a-package-contributes-a-registry-that-packages-extend). [ADR 272](../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md) has a complete example.
+
+- **The registry has a module of its own,** so that the module which a contributor augments is named for it.
+- **It has one optional member of type `never`.** The lint turns an empty interface into a type alias, and a type alias can't be merged. Whoever reads the registry leaves this member out.
+- **A package outside this repository augments the published name of the module,** and not the internal one. With a wrong name, the registry silently stays empty.
+- **Each entry point that should load an entry exports its type.** An entry point loads a registration only if its declaration file refers to the module that holds the `declare module`, and declaration output drops an import of the value alone. Otherwise, the program sees an empty registry, and no error. A library whose declaration file uses the types only inside function bodies doesn't load it either.
+- **An entry is computed from an input member that the consumer fills in,** and is read by indexed access. A conditional type with `infer` gives the same type at a much higher cost for the type checker.
+- **A base interface constrains what an entry computes,** so that a malformed one fails where it is declared.
 
 ## Type Preservation in Generics
 

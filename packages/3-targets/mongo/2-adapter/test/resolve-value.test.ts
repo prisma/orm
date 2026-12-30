@@ -378,6 +378,19 @@ describe('resolveValue', () => {
       expect(err.cause).toEqual(expect.objectContaining({ code: 'RUNTIME.ENCODE_FAILED' }));
     });
 
+    it('keeps the next actions of a RUNTIME.ENCODE_FAILED from a codec', async () => {
+      const ref = new MongoParamRef('ada', { codecId: 'mongo/uuid@1', name: 'id' });
+      const registry = assembleMongoCodecRegistry([mongoRuntimeTarget]);
+
+      await expect(resolveValue(ref, registry, noCtx)).rejects.toMatchObject({
+        code: 'RUNTIME.ENCODE_FAILED',
+        details: { label: 'id' },
+        nextActions: [
+          { kind: 'edit-file', label: expect.stringContaining('Pass the UUID as text') },
+        ],
+      });
+    });
+
     it('names the field and collection when the parameter carries them', async () => {
       const ref = new MongoParamRef('12.5E', {
         codecId: 'mongo/decimal128@1',

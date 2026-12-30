@@ -1,0 +1,20 @@
+[
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS",
+    "file": "schema.prisma",
+    "line": 10,
+    "message": "@@index([id]) on model \"Post\" has the same fields, with the same sort, as @@unique([id]) on model \"Post\". Prisma 6 refuses this: \"Index already exists in the model.\" Remove one of them."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS",
+    "file": "schema.prisma",
+    "line": 11,
+    "message": "@@index([id(sort: Desc)]) on model \"Post\" has only the id. MongoDB always has an index on `_id`, and Prisma 6's `db push` fails on this one too. Remove it; nothing else changes."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_INDEX_ALREADY_EXISTS",
+    "file": "schema.prisma",
+    "line": 13,
+    "message": "@@unique([id]) on model \"Post\" has the same fields, with the same sort, as @@index([id]) on model \"Post\". Prisma 6 refuses this: \"Index already exists in the model.\" Remove one of them."
+  }
+]

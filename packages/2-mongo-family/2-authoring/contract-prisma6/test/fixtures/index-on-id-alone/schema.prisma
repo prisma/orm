@@ -1,0 +1,14 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  title String
+
+  @@index([id])
+  @@index([id(sort: Desc)], map: "id_desc")
+  @@unique([id, title])
+  @@unique([id])
+}
