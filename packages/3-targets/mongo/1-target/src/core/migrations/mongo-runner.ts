@@ -2159,6 +2159,7 @@ function indexBuildFailure(
     lacking.length === 0
       ? 'A document without the field counts as holding null.'
       : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
+    'The index can be built once no two documents hold the same value of the indexed fields.',
     repeatedOperationsText(before),
   ]);
   return runnerFailure(

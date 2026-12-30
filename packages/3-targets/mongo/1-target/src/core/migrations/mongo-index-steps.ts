@@ -16,12 +16,16 @@ import {
 
 const EMIT_CONTRACT = emitContract('After you changed the contract source');
 
+const PLANNING_AGAIN = docsUrlFor('planning-a-stopped-mongodb-migration-again');
+
+const AFTER_A_LOOK =
+  'but only after a look at what the stopped one has already changed in the database, which can rule this out';
+
 /** Whoever plans again without looking at what the stopped migration has changed can lose data. */
 const PLAN_AGAIN: NextAction = {
   kind: 'open-url',
-  label:
-    'Once the contract has changed, and if no database has applied this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in the database, which can rule this out',
-  url: docsUrlFor('planning-a-stopped-mongodb-migration-again'),
+  label: `Once the contract has changed, and if no database has applied this migration or a later one, plan a new migration in its place, ${AFTER_A_LOOK}`,
+  url: PLANNING_AGAIN,
 };
 
 /** The section of the error reference with every step, which are too many for a message. */
@@ -237,11 +241,13 @@ export function repeatedValuesSteps(stop: {
     ...(statements.length === 0 || source === 'extensionMigration'
       ? []
       : [
-          choice(
-            source === 'appMigration'
-              ? `If no database has applied this migration or a later one, you can instead delete it, and plan it again ${planned}`
-              : `You can instead plan this change ${planned}`,
-          ),
+          source === 'appMigration'
+            ? {
+                kind: 'open-url' as const,
+                label: `If no database has finished this migration or a later one, you can instead plan a new migration in its place ${planned}, ${AFTER_A_LOOK}`,
+                url: PLANNING_AGAIN,
+              }
+            : choice(`You can instead plan this change ${planned}`),
         ]),
   ]);
 }

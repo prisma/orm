@@ -67,7 +67,7 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
           'Operation index.users.create(code_1) failed: the unique index code_1 cannot be built, because two documents in collection users hold the same value { code: null }',
-        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The failed apply changed nothing.',
+        why: 'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The index can be built once no two documents hold the same value of the indexed fields. The failed apply changed nothing.',
         backfill: [expect.stringContaining('migration plan and --backfill User.code')],
       });
     },
@@ -89,7 +89,7 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
 
       if (result.ok) throw new Error('Expected the index build to fail');
       expect(result.failure.why).toBe(
-        'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The failed apply changed nothing.',
+        'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The index can be built once no two documents hold the same value of the indexed fields. The failed apply changed nothing.',
       );
       expect(backfillSteps(result.failure.nextActions)).toEqual([]);
     },

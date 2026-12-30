@@ -321,7 +321,7 @@ describe('the steps for a unique index that repeated values keep from being buil
       steps: [
         values,
         again,
-        'If no database has applied this migration or a later one, you can instead delete it, and plan it again with migration plan and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value',
+        'If no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value, but only after a look at what the stopped one has already changed in the database, which can rule this out',
       ],
     },
     {
@@ -334,7 +334,14 @@ describe('the steps for a unique index that repeated values keep from being buil
       ],
     },
   ] as const)('fit for $source with $statements', ({ source, statements, steps }) => {
-    expect(labels(repeatedValuesSteps({ source, collection: 'users', statements }))).toEqual(steps);
+    const { nextActions } = repeatedValuesSteps({ source, collection: 'users', statements });
+
+    expect(nextActions.map(({ label }) => label)).toEqual(steps);
+    expect(nextActions.flatMap(({ url }) => url ?? [])).toEqual(
+      source === 'appMigration' && statements.length > 0
+        ? [docsUrlFor('planning-a-stopped-mongodb-migration-again')]
+        : [],
+    );
   });
 });
 
@@ -354,7 +361,11 @@ describe('every step', () => {
     collationSteps({ ...contract, ...collations }),
     collationSteps({ ...app, ...collations }),
     createIndexRightSteps('database shop'),
-    repeatedValuesSteps({ source: 'contract', collection: 'users', statements: [] }),
+    repeatedValuesSteps({
+      source: 'appMigration',
+      collection: 'users',
+      statements: ['--backfill User.code'],
+    }),
     unfinishedIndexSteps('gone', undefined),
     unfinishedIndexSteps('gone', 'database shop'),
     unfinishedIndexSteps('missingOnShards', undefined),

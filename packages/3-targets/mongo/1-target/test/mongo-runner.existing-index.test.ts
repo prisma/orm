@@ -374,7 +374,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       code: 'MIGRATION.EXECUTION_FAILED',
       message:
         'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
-      why: 'A document without the field counts as holding null. The failed apply changed nothing.',
+      why: 'A document without the field counts as holding null. The index can be built once no two documents hold the same value of the indexed fields. The failed apply changed nothing.',
       meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
     });
   });
