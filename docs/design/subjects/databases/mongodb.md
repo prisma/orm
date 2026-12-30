@@ -65,7 +65,7 @@ On SQL, data that belongs together is often spread over several tables. In Mongo
 
 Each model is stored in exactly one place.[^POS-88126] If a user's document is also to show the titles of their posts, so that they can be read faster, it stores copies. These are value objects, and the post itself stays in its own collection.[^POS-88126]
 
-[^POS-88126]: **POS-88126.** Each model must be stored in exactly one place, and a copy of its data in another document must be a value object. *Applies to:* Every model on MongoDB. The model itself stays in its own collection.
+[^POS-88126]: **POS-88126.** Each model must be stored in exactly one place, and a copy of its data in another document must be a value object. *Applies to:* Every model on MongoDB. This place is a collection of its own, for an owned model the document of its owner, and for a variant the collection of its base.
 
 Models that own each other form a tree, and none contains itself.[^POS-64840] Data that can be nested to any depth, such as the items of a menu, is a value object, which may contain itself.[^POS-64840]
 
@@ -90,7 +90,7 @@ An index of a variant applies only to the documents of this variant.[^POS-21627]
 
 By itself, MongoDB accepts any document in any collection. But a collection can be given a *validator*, a description that each new or changed document has to match. Prisma ORM derives one from the contract for each collection that it manages, and migrations keep it up to date.[^POS-28549] So a program that writes to the database without Prisma ORM is checked, too.
 
-[^POS-28549]: **POS-28549.** Prisma ORM must derive a validator from the contract for each collection that it manages, and migrations must keep it up to date. *Applies to:* Collections on MongoDB whose control policy is `managed`, so that programs without Prisma ORM are checked, too. A contract that is read from a Prisma 6 schema gets none.
+[^POS-28549]: **POS-28549.** Prisma ORM must derive a validator from the contract for each collection that it manages, and migrations must keep it up to date. *Applies to:* Collections on MongoDB whose control policy is `managed`, so that programs without Prisma ORM are checked, too. A collection gets none if a field is stored under a name that has a meaning of its own in MongoDB's Extended JSON, such as `$date`, or if the contract is read from a Prisma 6 schema.
 
 - **A field that the contract doesn't have is refused.** An article has to match the description of an article, and not only that of some post.[^POS-19147]
 - **What a field may contain follows from its codec.** So a type that an extension adds is checked correctly, without a change to the code that derives the validator.[^POS-27974]
@@ -100,7 +100,7 @@ By itself, MongoDB accepts any document in any collection. But a collection can 
 [^POS-27974]: **POS-27974.** What a field may contain in the validator must follow from its codec, so that a type of an extension needs no change to the code that derives the validator. *Applies to:* Every validator on MongoDB.
 [^POS-58275]: **POS-58275.** The validator must never refuse a document that fits the contract. *Applies to:* Every validator on MongoDB. For data that contains itself, it describes the first level, and accepts any object below that.
 
-A collection whose documents aren't for Prisma ORM to decide gets no validator. That is the case if its *control policy*, by which a contract says what Prisma ORM may change, isn't `managed` ([ADR 224](../../../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).[^POS-28549] Neither does a contract that is read from a Prisma 6 schema get one, because a database of Prisma 6 has none.[^POS-28549]
+A collection whose documents aren't for Prisma ORM to decide gets no validator. That is the case if its *control policy*, by which a contract says what Prisma ORM may change, isn't `managed` ([ADR 224](../../../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).[^POS-28549] A collection also gets none if a field is stored under a name that has a meaning of its own in MongoDB's *Extended JSON*, such as `$date`.[^POS-28549] Neither does a contract that is read from a Prisma 6 schema get one, because a database of Prisma 6 has none.[^POS-28549]
 
 Several models can share a collection without being variants of each other. A document then has to match one of them, but nothing says which one it is.[^POS-11293] So if two of the models have the same field, Prisma ORM doesn't plan to rename or remove it in one of them: this would also change the documents of the other.[^POS-50242] It only plans a rename that all these models make at once, to the same new name.[^POS-50242] The author can move the models to separate collections, or write the change into the migration by hand, with a filter that finds only the right documents.[^POS-50242]
 
@@ -141,7 +141,9 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 ## As on MySQL, a failed migration isn't undone, and is run again
 
-MongoDB has a schema that migrations can change: collections with their options, indexes, and validators. Migrations are planned, reviewed and run as on SQL ([Migrations](../migrations.md)).
+MongoDB has a schema that migrations can change: collections with their options, indexes, and validators. Migrations are planned, reviewed and run as on SQL ([Migrations](../migrations.md)).[^POS-37762]
+
+[^POS-37762]: **POS-37762.** Migrations on MongoDB must be planned, reviewed and run as on SQL databases. *Applies to:* Every migration on MongoDB. A run that fails isn't undone as a whole.
 
 As on MySQL, a failed run can't be undone as a whole, because MongoDB can't change collections or indexes in a transaction. The application and each extension with collections of its own have separate migrations. Prisma ORM calls each such set, with its contract, a [contract space](../migrations/contract-spaces.md), and completes one after the other.[^POS-13969] When the operations of one have run, the schema is checked.[^POS-13969] Only then does Prisma ORM write its *signature*, the record of which contract the database satisfies.[^POS-13969] If a later one fails, the earlier ones stay, and the next run skips them.[^POS-13969] In the one that failed, it also skips each operation whose check shows that its work is done ([Running a migration](../migrations/running.md)).[^POS-99421] This isn't a preference. MongoDB leaves no other way.
 

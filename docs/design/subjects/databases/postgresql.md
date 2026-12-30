@@ -2,7 +2,7 @@
 type: Subject Page
 title: "PostgreSQL"
 description: "What is particular to PostgreSQL among the databases of Prisma ORM: it is the reference for all others, and its target adds row-level security, for which the shared code has no word. For example: policies are compared by a name that contains a hash of their content. How PostgreSQL differs in another respect belongs to the subject of this respect, and which versions are supported belongs to \"Supported platforms\"."
-x-presents: [POS-84921]
+x-presents: [POS-84921, POS-12533, POS-67617]
 x-belongs-to: /design/subjects/databases.md
 ---
 

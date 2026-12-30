@@ -41,7 +41,7 @@ policy_select profile_owner_read {
 
 **An attribute changes an entry of the contract, and a block adds one** with a name of its own.[^POS-27896] `@@rls` turns on row-level security for the table of `Profile`, and `profile_owner_read` is a new policy. The description can also demand that the two go together.[^POS-53174] Without `@@rls` on `Profile`, the policy is an error.[^POS-86036] Prisma ORM checks what an added block or attribute means only when it has read the whole Prisma schema, so the order of the blocks makes no difference.[^POS-10762]
 
-[^POS-27896]: **POS-27896.** A block must add an entry with a name of its own to the contract, and an attribute must belong to the model or field on which it stands. *Applies to:* Every attribute and block that a target or an extension adds.
+[^POS-27896]: **POS-27896.** A block must add an entry with a name of its own to the contract, and an attribute must belong to the model, field or block on which it stands. *Applies to:* Every attribute and block that a target or an extension adds.
 [^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [PostgreSQL](../databases/postgresql.md#users-write-policies-in-the-contract-and-only-postgresqls-target-knows-what-they-mean)
 [^POS-10762]: **POS-10762.** The order of the blocks in a Prisma schema must make no difference. *Applies to:* Every Prisma schema. What an added block or attribute means is checked only when the whole schema has been read.
 
@@ -51,7 +51,7 @@ An extension puts its own name before the types and tags that it adds, as in `pg
 [^POS-64273]: **POS-64273.** Attributes for fields may come only from the family, and attributes for models only from the family and the target. *Applies to:* Attributes of fields and of models in a Prisma schema. The attributes of a block come from whoever adds the block, also from an extension.
 [^POS-22662]: **POS-22662.** The keyword of a block has no prefix, and Prisma ORM must report an error that names both extensions if two claim the same one. *Applies to:* Every block that an extension adds.
 [^POS-16721]: **POS-16721.** The team must add an extension of Prisma ORM in `prisma.config.ts`, and not in the Prisma schema. *Applies to:* Every extension of Prisma ORM. `extension postgis {}` in a Prisma schema declares an extension of PostgreSQL.
-[^POS-96546]: **POS-96546.** A prefix that belongs to no extension of the config must be an error. *Applies to:* Every type and tag in a Prisma schema.
+[^POS-96546]: **POS-96546.** A prefix that belongs neither to the family, the target nor an extension of the config must be an error. *Applies to:* Every type and tag in a Prisma schema. A prefix can also be a namespace of the schema itself, as in `auth.Role`.
 
 ## A Prisma schema can consist of several files
 

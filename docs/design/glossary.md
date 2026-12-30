@@ -99,7 +99,7 @@ The npm package that provides a target, such as `@prisma/orm-target-postgres`. I
 
 The package an application's code imports Prisma from, named after the facade design pattern. There is one for each database, such as `@prisma/orm-postgres` for PostgreSQL.
 
-A facade puts the framework, the family, the target, the adapter and the driver together, so that an application starts with one call, and it re-exports everything application code imports. It is not a [target package](#target-package).
+A facade puts the framework, the family, the target, the adapter and the driver together, so that an application starts with one call, and it re-exports what application code imports, apart from a few classes of the database library, such as `Pool` of `pg`. It is not a [target package](#target-package).
 
 An application's `package.json` lists the facade and, beside it, the [platform packages](#platform-package) the facade is built from ([ADR 329](../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md)).
 
@@ -324,7 +324,7 @@ Whether a change to a database may lose data or widen who can read or write rows
 
 The word has two meanings.
 
-**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. A contract for MySQL, MariaDB or SQLite has only one. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
+**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. A contract for MySQL, MariaDB, SQLite or MongoDB has only one. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
 
 **Of an extension,** a unique name that identifies it. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
@@ -344,7 +344,7 @@ The declaration a pack contributes for a convenience type: its option arguments 
 
 ### Wire Name
 
-The name Prisma 8 derives for an object it names itself: your prefix, an underscore, and eight hex characters of a hash over the object's content — `user_email_idx_46df9cad`. Because the suffix is content-addressed, an unchanged definition always produces the same name, and a name match is a content match. Renaming the prefix while leaving the definition alone keeps the suffix, which is how a rename is recognized as a rename rather than a drop and a create. See [ADR 234](../architecture%20docs/adrs/ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md).
+The name Prisma 8 derives for an object it names itself: your prefix, an underscore, and eight hex characters of a hash over the object's content — `user_email_idx_46df9cad`. Because the suffix is content-addressed, an unchanged definition always produces the same name, and a name match shows that the SQL text is the same. Renaming the prefix while leaving the definition alone keeps the suffix, which is how a rename is recognized as a rename rather than a drop and a create. See [ADR 234](../architecture%20docs/adrs/ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md).
 
 ---
 
@@ -401,7 +401,7 @@ The deterministic hash over a contract's `storage` section. The identity of a *c
 
 ### Profile Hash
 
-The deterministic hash over the sorted list of capability keys in a contract's `requiredCapabilities` section, such as `db.returning`. The contract signature records it beside the storage hash, and the runtime and `prisma db verify` compare it when the contract has one. A change to the listed capabilities changes it without changing the storage hash, so the change needs no migration; the database is signed again with `prisma db sign`. See [ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
+The deterministic hash over the sorted list of capability keys in a contract's `requiredCapabilities` section, such as `db.returning`. The contract signature records it beside the storage hash, and the runtime and `prisma db verify` compare it. A change to the listed capabilities changes it without changing the storage hash, so the change needs no migration; the database is signed again with `prisma db sign`. See [ADR 332](../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md).
 
 ### Execution Hash
 
