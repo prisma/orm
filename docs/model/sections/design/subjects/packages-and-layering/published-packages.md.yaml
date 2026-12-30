@@ -29,5 +29,5 @@
   hash: "9aa7687e"
   entries: "POS-31891 4ce55eab, POS-38641 d96a97f4, POS-49683 ffa6c9d4, POS-54275 32eb04ae, POS-93628 34f896a6"
 - heading: "A deprecated name keeps working until the next major version"
-  hash: "b727b93f"
+  hash: "aa754dbd"
   entries: "POS-14672 659c7290, POS-32022 56433543, POS-54583 1b92e009, POS-99804 addf7b43"

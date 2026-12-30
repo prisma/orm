@@ -186,8 +186,8 @@ This is true of what is Generally Available: the new name is added beside the ol
 [^POS-14672]: **POS-14672.** If a published name is replaced, the old one must keep working beside the new one until the next major version, marked as deprecated. *Applies to:* What is Generally Available.
 [^POS-32022]: **POS-32022.** Internal code must be changed outright, without a layer that keeps the old form alive. *Applies to:* Code that isn't published, and what is published but not Generally Available. Of the latter, only the old name of a function that moves up a level and names on which Prisma's own extensions rely are kept.
 
-- **The old name of a function that moves up a level,** for example from `ea_search` to `preview_search`, if it is still called in the same way.[^POS-99804]
-- **Names on which Prisma's own extensions rely.** They are on a list, because the extension for Supabase uses them.[^POS-54583]
+- **The old name of a function, a type or an option that moves up a level,** for example from `ea_search` to `preview_search`. If a function is then called in another way, its old name is removed.[^POS-99804]
+- **Names on which Prisma's own extensions rely.** They are on a list, because the extension for Supabase uses them. A name stays on it until the next major version, also if no extension uses it any more.[^POS-54583]
 
 [^POS-99804]: **POS-99804.** If a function, a type or another API moves up a maturity level, its old name must keep working until the next major version, marked as deprecated. *Applies to:* Every API below Generally Available whose name shows its level, such as `ea_search` or the type `Ea_Search`. If a function then has other parameters or returns something else, the old name is removed in the same release.
 [^POS-54583]: **POS-54583.** A name below Generally Available on which one of Prisma's own extensions or library integrations relies must be on a list, and stay there and keep working until the next major version, also if that extension or integration stops using it. *Applies to:* Names in packages that are Generally Available. The list is `packages/9-public/kept-level-names.json`.

@@ -33,7 +33,7 @@ Node.js, Bun and Deno are *JavaScript runtimes*, programs that run JavaScript ou
 
 ## We add support for an older version of Node.js or a database only if users need it
 
-What we declare as supported must never go beyond what our tests cover.[^POS-78155] So from release 8.0 of Prisma ORM on, the tests keep running against each oldest supported version until it rises.[^POS-55354] Anything older is untested and unsupported.[^POS-96269] [ADR 222](../../architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md) also lists where the tests don't meet this rule yet, for example for Bun.
+What we declare as supported must never go beyond what our tests cover.[^POS-78155] So from release 8.0 of Prisma ORM on, the tests keep running against each oldest supported version until it rises.[^POS-55354] Anything older is untested and unsupported, and so are Node.js 23 and 25, which never became long-term support releases.[^POS-96269] [ADR 222](../../architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md) also lists where the tests don't meet this rule yet, for example for Bun.
 
 [^POS-78155]: **POS-78155.** What we declare as supported must never go beyond what our tests cover. *Applies to:* Versions of Node.js, Bun, TypeScript and the databases. ADR 222 lists where the tests don't meet this yet, for example for Bun.
 [^POS-55354]: **POS-55354.** The tests must run against each oldest supported version until it rises. *Applies to:* Node.js, Bun, TypeScript and the databases, from release 8.0 on. ADR 222 lists where this isn't so yet.
@@ -115,7 +115,7 @@ The address comes from Hyperdrive here, Cloudflare's service for connections to 
 
 ## `db migrate` belongs in CI or a deploy, and not in a serverless request
 
-Migrations, which change the schema of the database, are run by `prisma db migrate`, in a process that goes on until the work is done: in CI, in a deploy or on a developer's computer.[^POS-86730] A change of the schema gains nothing from a connection that is opened for a single request.
+Migrations, which change the schema of the database, are run by `prisma db migrate`, in a process that goes on until the work is done: in CI, in a deploy or on a developer's computer.[^POS-86730] A change of the schema gains nothing from a connection that is opened for a single request. So the same applies to `prisma db init` and `prisma db update`.
 
 [^POS-86730]: **POS-86730.** Every command that changes the schema of a database must be run in a process that goes on until the work is done, and not in a serverless request. *Applies to:* `db migrate`, `db init` and `db update`, in CI, in a deploy or on a developer's computer.
 
@@ -132,9 +132,10 @@ The command should connect to the database itself, and not through a service tha
 
 ## Prisma ORM is published only as ES modules, and CommonJS isn't supported
 
-*ES modules* are the module format of the JavaScript standard, and *CommonJS* is the older one of Node.js. Our packages have no entry points for CommonJS, and a project that uses it isn't supported.[^POS-36928] Modern build tools work best with ES modules, and can leave out what an application doesn't use ([What a published package contains](packages-and-layering/published-packages.md)). An extension of Prisma ORM must consist purely of ES modules, too, and have no CommonJS dependencies.[^POS-83583]
+*ES modules* are the module format of the JavaScript standard, and *CommonJS* is the older one of Node.js. Our packages have no entry points for CommonJS,[^POS-36928] and a project that uses it isn't supported.[^POS-48942] Modern build tools work best with ES modules, and can leave out what an application doesn't use ([What a published package contains](packages-and-layering/published-packages.md)). An extension of Prisma ORM must consist purely of ES modules, too, and have no CommonJS dependencies.[^POS-83583]
 
 [^POS-36928]: **POS-36928.** Prisma ORM must be published only as ES modules, without entry points for CommonJS. *Applies to:* Every published package, also of extensions. *Why:* [What a published package contains](packages-and-layering/published-packages.md#bundlers-can-tree-shake-prisma-orms-packages)
+[^POS-48942]: **POS-48942.** A project that uses CommonJS isn't supported. *Applies to:* Every application whose own code is CommonJS, with `require()` or `"type": "commonjs"`. This doesn't say that such a project can't work.
 [^POS-83583]: **POS-83583.** An extension of Prisma ORM must consist purely of ES modules, and have no CommonJS dependencies. *Applies to:* Every extension, whoever publishes it.
 
 ## A TypeScript project needs `strict` and a `moduleResolution` for ES modules
