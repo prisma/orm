@@ -208,7 +208,7 @@ const UPGRADE_INSTRUCTIONS: NextAction = {
 };
 
 /** The runner does not know the flags of the command that ran it. */
-const SAME_CONFIG = 'Add the --config of this command if it had one';
+const WITH_CONFIG = 'with the --config of this command if it had one';
 
 function stopWritesOnceThereIsAVersion(name: string): string {
   return `Once there is such a version, and before you install it, stop every write to "${name}" until the application with that version is deployed, because a later write would create the old collection again`;
@@ -288,21 +288,17 @@ function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
       ? [
           choice(moveBeforeCommand(name, declared)),
           UPGRADE_INSTRUCTIONS,
-          {
-            kind: 'run-command' as const,
-            label: `Once the documents are in the new collection and the emitted contract has its name, plan a migration to that contract, if the project uses migrations and has none for it yet. ${SAME_CONFIG}`,
-            command: '{bin} migration plan --name <name>',
-          },
+          choice(
+            `Once the documents are in the new collection and the emitted contract has its name, plan a migration to that contract with migration plan, ${WITH_CONFIG}, if the project uses migrations and has none for it yet`,
+          ),
           choice(
             `Once the documents are in the new collection, and that migration is planned if the project uses migrations, run it with db migrate, or otherwise run db update, ${FLAGS}`,
           ),
         ]
       : [
-          {
-            kind: 'run-command' as const,
-            label: `Once the emitted contract has the new name, plan a migration that renames collection "${name}", if the project has none yet. ${SAME_CONFIG}`,
-            command: '{bin} migration plan --name <name>',
-          },
+          choice(
+            `Once the emitted contract has the new name, plan a migration that renames collection "${name}" with migration plan, ${WITH_CONFIG}, if the project has none yet`,
+          ),
           choice(
             `Once that migration is planned, look into it. If it does not rename "${name}", because the contract it starts from maps no model to it: once nothing writes to "${name}", and if ${holdsDocumentsOf('project')}, rename it ${renameByHand(name)}, before you run the migration. ${UNTIL_THE_OPTIONS_FIT}`,
           ),

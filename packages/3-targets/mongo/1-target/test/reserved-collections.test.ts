@@ -387,9 +387,10 @@ describe("collections of Prisma's names in a contract", () => {
           },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
           {
-            kind: 'run-command',
-            label: expect.stringMatching(/^Once the emitted contract has the new name, plan/),
-            command: '{bin} migration plan --name <name>',
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Once the emitted contract has the new name, plan .* with migration plan, with the --config/,
+            ),
           },
           {
             kind: 'user-choice',
@@ -502,7 +503,10 @@ describe("collections of Prisma's names in a contract", () => {
             label: expect.stringMatching(/^"prisma_locks" is a time-series collection/),
           },
           { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
-          { kind: 'run-command', command: '{bin} migration plan --name <name>' },
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(/^Once the documents are .* with migration plan/),
+          },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
