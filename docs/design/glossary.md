@@ -65,7 +65,7 @@ One act the runtime's middleware observes: a statement sent to the database (`ki
 
 ### Lifecycle event
 
-One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result. An error thrown from `activityStarted` fails the activity. One thrown from `activityEnded` reaches the caller if the activity has succeeded. It is only logged if the activity has failed, or if it is a transaction that was rolled back. One thrown from `activityFinalized` is always only logged.
+One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result. An error thrown from `activityStarted` fails the activity. One thrown from `activityEnded` reaches the caller if the activity has succeeded, or if the application has stopped reading its rows. It is only logged if the activity has failed, or if it is a transaction that was rolled back. One thrown from `activityFinalized` is always only logged.
 
 ### Interceptor
 
