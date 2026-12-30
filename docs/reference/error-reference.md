@@ -1956,13 +1956,24 @@ A savepoint refuses work with this code once its `commit()` or `rollback()` has 
 
 Committing a transaction, or releasing the savepoint of a nested one, failed; the runtime attempts a cleanup rollback and destroys the connection if that also fails. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`.
 
+Fix the problem that the `cause` describes. If the transaction was not nested in another one, and the `cause` doesn't say that the commit was refused, for example because the connection was lost, its changes may have been stored, or the commit may still be running. Wait until the transaction has ended in the database, and check whether its changes were stored before you run it again.
+
+Otherwise, usually nothing was stored. There are two exceptions. In either case, check the database for stored changes before you run the transaction again:
+
+- **The callback caught the error of a failed statement and ran more statements.** Some databases end the transaction when certain statements fail, and store at once what comes after. SQLite does so when a trigger calls `RAISE(ROLLBACK)`, for example.
+- **The callback ran a statement that commits immediately,** as `CREATE TABLE` does on MySQL and MariaDB. What the transaction did before is then stored, too.
+
 On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
 In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
-Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error. The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
+Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error.
+
+Fix the problem that the `cause` describes. Usually, nothing of the transaction was stored, with the same two exceptions as for [`RUNTIME.TRANSACTION_COMMIT_FAILED`](#runtimetransaction_commit_failed). In either case, check the database for stored changes. Then run the transaction again. If it was nested in another one, run the outermost one again, because that has ended, too.
+
+The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
 
 ### RUNTIME.TRANSACTION_SUSPENDED
 

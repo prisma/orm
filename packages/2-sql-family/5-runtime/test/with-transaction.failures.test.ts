@@ -292,7 +292,59 @@ describe('a driver failure and a transaction activityEnded hook that throws', ()
 
     await expect(withTransaction(runtime, async () => undefined)).rejects.toMatchObject({
       code: 'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      why: 'The commit of the transaction was refused, or its answer never came. The cause is the error of the commit.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Fix the problem that the cause describes. It is the error of the commit.',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'If the transaction was not nested in another one, and the cause does not say that the commit was refused, its changes may have been stored, or the commit may still be running. Wait until the transaction has ended in the database, and check whether its changes were stored before you run it again.',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Otherwise, usually nothing was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes before you run the transaction again.',
+        },
+      ],
       details: { commitError },
+      cause: commitError,
+    });
+  });
+
+  it('gives withTransaction the callback error as cause and the ROLLBACK error as rollbackError', async () => {
+    const callbackError = new Error('callback failed');
+    const rollbackError = new Error('rollback failed');
+    const { runtime } = setupWith({ failures: { rollback: rollbackError } });
+
+    await expect(
+      withTransaction(runtime, async () => {
+        throw callbackError;
+      }),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
+      why: 'The callback threw an error, and the rollback after it failed, too. The cause is the error of the callback, and details.rollbackError is the error of the rollback.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Fix the problem that the cause describes. It is the error that the callback threw.',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Usually, nothing of the transaction was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes.',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Then run the transaction again. If it was nested in another one, run the outermost one again, because that has ended, too.',
+        },
+      ],
+      details: { rollbackError },
+      cause: callbackError,
     });
   });
 });

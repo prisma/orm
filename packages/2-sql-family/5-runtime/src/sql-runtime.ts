@@ -60,6 +60,7 @@ import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import {
   isStructuredError,
+  type NextAction,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
@@ -2149,6 +2150,68 @@ function guardedTransactionContext(
   );
 }
 
+function transactionRollbackFailedError(callbackError: unknown, rollbackError: unknown): Error {
+  const nextActions: readonly NextAction[] = [
+    {
+      kind: 'user-choice',
+      label: 'Fix the problem that the cause describes. It is the error that the callback threw.',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        'Usually, nothing of the transaction was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes.',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        'Then run the transaction again. If it was nested in another one, run the outermost one again, because that has ended, too.',
+    },
+  ];
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
+      'Transaction rollback failed after callback error',
+      { rollbackError },
+    ),
+    {
+      why: 'The callback threw an error, and the rollback after it failed, too. The cause is the error of the callback, and details.rollbackError is the error of the rollback.',
+      nextActions,
+      cause: callbackError,
+    },
+  );
+}
+
+function transactionCommitFailedError(commitError: unknown): Error {
+  const nextActions: readonly NextAction[] = [
+    {
+      kind: 'user-choice',
+      label: 'Fix the problem that the cause describes. It is the error of the commit.',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        'If the transaction was not nested in another one, and the cause does not say that the commit was refused, its changes may have been stored, or the commit may still be running. Wait until the transaction has ended in the database, and check whether its changes were stored before you run it again.',
+    },
+    {
+      kind: 'user-choice',
+      label:
+        'Otherwise, usually nothing was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes before you run the transaction again.',
+    },
+  ];
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.TRANSACTION_COMMIT_FAILED',
+      `Transaction commit failed: ${commitError instanceof Error ? commitError.message : String(commitError)}`,
+      { commitError },
+    ),
+    {
+      why: 'The commit of the transaction was refused, or its answer never came. The cause is the error of the commit.',
+      nextActions,
+      cause: commitError,
+    },
+  );
+}
+
 async function runAndSettleTransaction<R>(
   transaction: RuntimeTransaction,
   fn: (tx: TransactionContext) => PromiseLike<R>,
@@ -2194,13 +2257,7 @@ async function runAndSettleTransaction<R>(
           throw selected;
         }
         await settlement?.abandon();
-        const wrapped = runtimeError(
-          'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
-          'Transaction rollback failed after callback error',
-          { rollbackError },
-        );
-        wrapped.cause = selected;
-        throw wrapped;
+        throw transactionRollbackFailedError(selected, rollbackError);
       }
       throw selected;
     }
@@ -2211,13 +2268,7 @@ async function runAndSettleTransaction<R>(
       if (settlement?.rolledBack === true) settlement.logDroppedError(rollbackError);
       else await settlement?.abandon();
     }
-    const wrapped = runtimeError(
-      'RUNTIME.TRANSACTION_COMMIT_FAILED',
-      `Transaction commit failed: ${error instanceof Error ? error.message : String(error)}`,
-      { commitError: error },
-    );
-    wrapped.cause = error;
-    throw wrapped;
+    throw transactionCommitFailedError(error);
   } finally {
     invalidated = true;
     signal.removeEventListener('abort', onAbort);
