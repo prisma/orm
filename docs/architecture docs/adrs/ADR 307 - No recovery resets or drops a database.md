@@ -20,7 +20,7 @@ x-concerns:
 
 No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem, not even if its data is disposable. Prisma 8 has no reset operation.[^POS-37063] A database can be changed instead, by one of the two strategies:[^POS-19603]
 
-[^POS-37063]: **POS-37063.** Prisma 8 must have no command that resets or drops a database, and no error, document or skill may recommend one to fix a problem with a migration, a signature or a contract. *Applies to:* Every database, also one whose data is disposable.
+[^POS-37063]: **POS-37063.** Prisma 8 must have no command that resets or drops a database, and no error, document or skill may recommend one to fix a problem with a migration, a signature or a contract. *Applies to:* Every database, also one whose data is disposable. Whoever has created an empty scratch database to rehearse a deploy may drop it afterwards, because this repairs nothing.
 [^POS-19603]: **POS-19603.** Prisma 8 must change a database's schema by one of two strategies only: `migrate` runs the migrations on a path through the migration graph, and `reconcile` plans the operations that make the live schema satisfy a contract, and runs them. *Applies to:* The application's contract space, for every command, control API and deploy, on every target. The contract space of an extension is always changed by the extension's migrations. For the change policy, `db sign` counts as `reconcile`, although it changes no schema.
 
 

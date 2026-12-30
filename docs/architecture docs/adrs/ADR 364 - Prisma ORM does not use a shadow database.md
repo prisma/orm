@@ -18,7 +18,7 @@ x-concerns:
 
 Prisma ORM does not use a shadow database, and no part of it creates one, manages one or connects to one.[^POS-46342] A shadow database is a temporary second database that a migration tool sets up, to run migrations in it and learn what they do.
 
-[^POS-46342]: **POS-46342.** No part of Prisma ORM may create, manage or connect to a shadow database, a temporary second database in which migrations are tried out. *Applies to:* Every command and every target. Users may run `db migrate` against a copy of a database that they have made themselves.
+[^POS-46342]: **POS-46342.** No part of Prisma ORM may create, manage or connect to a shadow database, a temporary second database in which migrations are tried out. *Applies to:* Every command, and the planning, checking and running of migrations on every target. A service that tries out migrations before a deploy, which an extension or the support for a database may provide, decides itself in which database it does so. Users may also run `db migrate` against a copy of a database that they have made themselves.
 
 Use this instead:
 

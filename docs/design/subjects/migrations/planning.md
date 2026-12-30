@@ -38,7 +38,7 @@ The planner works only on what Prisma manages.[^POS-90784] A contract can also d
 Not every statement reaches the planner. It gets those that change what has to be done: `--rename`, `--convert` and `--backfill`. `--delete`, and `--allow` in `db update`, only give consent, so the planner never sees them.[^POS-86943] The command compares each consent with the finished plan: with what it would lose, and with whose access it would change. If a consent fits nothing there, the command fails before it writes or changes anything,[^POS-47219] so nobody consents to something that isn't in the plan.
 
 [^POS-86943]: **POS-86943.** The planner must never get a consent, but only the statements that say what a change means. *Applies to:* `--rename`, `--convert` and `--backfill` reach it, on every target. `--delete` and `--allow` are compared with the finished plan by the command.
-[^POS-47219]: **POS-47219.** A consent that fits nothing in the plan must make the command fail before it writes or changes anything. *Applies to:* `--delete` in `migration plan` and `db update`, and `--allow` in `db update`, on every target.
+[^POS-47219]: **POS-47219.** A consent that fits nothing in the plan must make the command fail before it writes or changes anything. *Applies to:* `--delete` in `migration plan` and `db update`, and `--allow` in `db update`, on every target. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
 
 **It refuses what it can't do safely,** such as two fields that swap their names.[^POS-33430] On a database for which it doesn't plan a certain statement, such as `--backfill` on MySQL, it refuses, too, and the author writes the migration by hand. `migration new` creates an empty one for this.
 
@@ -64,7 +64,7 @@ On PostgreSQL and SQLite, a required field of a value object is another matter, 
 
 An author who doesn't want the temporary value asks for an operation of their own with `--backfill`. This statement, and `--convert` for a field, need a query or a value, and that needs a file in which the author can write it. So only `migration plan` accepts them, and `db update` refuses.[^POS-70363] Only where one of these two statements asks for it does the planner leave a place for a query or a value open.[^POS-22176] Every other operation that it writes is complete.
 
-[^POS-70363]: **POS-70363.** `--backfill`, and `--convert` for a field, may be accepted only by `migration plan`. *Applies to:* Every target that plans them. `db update` refuses both, because they need a query in a file. It accepts `--convert` for a variant.
+[^POS-70363]: **POS-70363.** `--backfill`, and `--convert` for a field, may be accepted only by `migration plan`. *Applies to:* Every target that plans them. `db update` refuses both, because the user has to write the conversion or the value in a migration file. It accepts `--convert` for a variant. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes), [What a script can rely on](../command-line/what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
 [^POS-22176]: **POS-22176.** The planner may leave a placeholder only where `--backfill`, or `--convert` for a field, asks for a query or a value. *Applies to:* Every target. Every other operation that it writes is complete.
 
 ## Each operation says what it does to the data
