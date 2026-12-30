@@ -1,5 +1,7 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
+  AppliedMigration,
+  PlanMigration,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
   SqlMigrationPlanOperation,
@@ -16,7 +18,9 @@ import {
   ensureNoSpaceDeclaresReservedName,
   fieldOfColumn,
   keepRowsEdit,
+  planMigrationsOf,
   prismaTablesMissingFailure,
+  recordMigration,
   removalsOfMigration,
   requiredColumnsOfMigration,
   rowsHoldingValueFailure,
@@ -49,7 +53,6 @@ import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-pr
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlConnectionError, SqlQueryError } from '@internal/sql-errors';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
 import { notOk, ok, okVoid } from '@internal/utils/result';
 import { sqliteError } from '../errors';
@@ -105,6 +108,11 @@ export function createSqliteMigrationRunner(
   capabilitiesByVersion: CapabilitiesByVersion = sqliteCapabilitiesByVersion,
 ): SqlMigrationRunner<SqlitePlanTargetDetails> {
   return new SqliteMigrationRunner(family, capabilitiesByVersion);
+}
+
+interface ApplyPlanSuccessValue {
+  readonly operationsExecuted: number;
+  readonly executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
 }
 
 class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetails> {
@@ -163,66 +171,87 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const skipOperations = signatureAtDestination && options.plan.origin != null && !isSelfEdge;
 
-    let operationsExecuted: number;
-    let executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
-
-    if (skipOperations) {
-      operationsExecuted = 0;
-      executedOperations = [];
-    } else {
-      const applyResult = await this.applyPlan(driver, options, planOps);
-      if (!applyResult.ok) return applyResult;
-      operationsExecuted = applyResult.value.operationsExecuted;
-      executedOperations = applyResult.value.executedOperations;
-    }
-
-    if (space === APP_SPACE_ID) {
-      const schemaNode = await this.family.introspect({
-        driver,
-        contract: options.destinationContract,
-      });
-      const schemaVerifyResult = verifySqliteDatabaseSchema({
-        contract: options.destinationContract,
-        actualSchema: schemaNode,
-        strict: options.strictVerification ?? true,
-        frameworkComponents: options.frameworkComponents,
-        databaseCapabilitiesNotProvided: sqliteDatabaseCapabilitiesNotProvidedHook(
-          this.capabilitiesByVersion,
-        ),
-      });
-      if (!schemaVerifyResult.ok) {
-        return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
-          why: schemaCheckWhy(schemaVerifyResult.schema.issues),
-          meta: { schemaIssues: schemaVerifyResult.schema.issues },
-        });
-      }
-    }
-
-    // Self-edge no-op detection: see Postgres runner for the rationale
-    // (kept symmetric across both targets).
     const incomingInvariants = options.plan.providedInvariants;
     const existingInvariants = new Set(existingSignature?.invariants ?? []);
-    const incomingIsSubsetOfExisting = incomingInvariants.every((id) => existingInvariants.has(id));
-    const isSelfEdgeNoOp = isSelfEdge && operationsExecuted === 0 && incomingIsSubsetOfExisting;
+    const signatureHoldsPlan =
+      incomingInvariants.every((id) => existingInvariants.has(id)) &&
+      (isSelfEdge || (signatureAtDestination && options.databasePolicies !== undefined));
 
-    const onlyPolicies =
-      operationsExecuted === 0 && signatureAtDestination && incomingIsSubsetOfExisting
-        ? options.databasePolicies
-        : undefined;
-    if (onlyPolicies !== undefined) {
-      await this.family.recordDatabasePolicies({ driver, policies: onlyPolicies });
-    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
-      const signatureResult = await this.upsertSignature(driver, options, existingSignature, space);
-      if (!signatureResult.ok) return signatureResult;
+    const migrations = planMigrationsOf(planOps.length, options.migrationEdges);
+    let signature: Pick<ContractSignatureRecord, 'storageHash'> | null = existingSignature;
+    let operationsExecuted = 0;
+    // Migrations that found nothing to do in a run whose signature already holds what the plan leads to: they are recorded only once an operation has run.
+    let unrecorded: AppliedMigration<SqlitePlanTargetDetails>[] = [];
+    for (const migration of migrations) {
+      const applied: Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure> = skipOperations
+        ? ok({ operationsExecuted: 0, executedOperations: [] })
+        : await this.applyMigration(driver, options, planOps, migration);
+      if (!applied.ok) return applied;
+      operationsExecuted += applied.value.operationsExecuted;
+
+      if (migration === migrations.at(-1)) {
+        const verified = await this.verifySpaceSchema(options, space);
+        if (!verified.ok) return verified;
+      }
+
+      unrecorded.push({ migration, executedOperations: applied.value.executedOperations });
+      if (operationsExecuted === 0 && signatureHoldsPlan) continue;
+      for (const done of unrecorded) {
+        const recorded = await recordMigration(this.family, options, planOps, done, signature);
+        if (!recorded.ok) return recorded;
+        signature = recorded.value;
+      }
+      unrecorded = [];
     }
-    if (!isSelfEdgeNoOp && onlyPolicies === undefined) {
-      await this.recordLedgerEntries(driver, options, executedOperations);
+
+    if (unrecorded.length > 0) {
+      if (signatureAtDestination && options.databasePolicies !== undefined) {
+        await this.family.recordDatabasePolicies({ driver, policies: options.databasePolicies });
+      } else if (options.databasePolicies !== undefined) {
+        const recorded = await recordMigration(
+          this.family,
+          options,
+          planOps,
+          { migration: { edge: undefined, start: 0, end: 0 }, executedOperations: [] },
+          signature,
+        );
+        if (!recorded.ok) return recorded;
+      }
     }
 
     return runnerSuccess({
       operationsPlanned: planOps.length,
       operationsExecuted,
     });
+  }
+
+  /** Compares the application's schema with the contract the run ends at. An extension space does not own the user's tables, so its contract would flag each of them as extra. */
+  private async verifySpaceSchema(
+    options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
+    space: string,
+  ): Promise<Result<void, SqlMigrationRunnerFailure>> {
+    if (space !== APP_SPACE_ID) return okVoid();
+    const { driver } = options;
+    const schemaNode = await this.family.introspect({
+      driver,
+      contract: options.destinationContract,
+    });
+    const schemaVerifyResult = verifySqliteDatabaseSchema({
+      contract: options.destinationContract,
+      actualSchema: schemaNode,
+      strict: options.strictVerification ?? true,
+      frameworkComponents: options.frameworkComponents,
+      databaseCapabilitiesNotProvided: sqliteDatabaseCapabilitiesNotProvidedHook(
+        this.capabilitiesByVersion,
+      ),
+    });
+    if (!schemaVerifyResult.ok) {
+      return runnerFailure('MIGRATION.SCHEMA_VERIFY_FAILED', schemaVerifyResult.summary, {
+        why: schemaCheckWhy(schemaVerifyResult.schema.issues),
+        meta: { schemaIssues: schemaVerifyResult.schema.issues },
+      });
+    }
+    return okVoid();
   }
 
   async execute(options: {
@@ -382,19 +411,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     );
   }
 
-  private async applyPlan(
+  /** Runs the operations of one migration of the plan. */
+  private async applyMigration(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[],
-  ): Promise<
-    Result<
-      {
-        readonly operationsExecuted: number;
-        readonly executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
-      },
-      SqlMigrationRunnerFailure
-    >
-  > {
+    { start, end }: PlanMigration,
+  ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false;
     const runPostchecks = checks?.postchecks !== false;
@@ -403,7 +426,8 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<SqlitePlanTargetDetails>> = [];
 
-    for (const operation of ops) {
+    for (const [position, operation] of ops.slice(start, end).entries()) {
+      const operationIndex = start + position;
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (runPostchecks && runIdempotency) {
@@ -425,7 +449,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
             'precheck',
             {
               contract: options.destinationContract,
-              operationIndex: ops.indexOf(operation),
+              operationIndex,
               operations: ops,
               edges: options.migrationEdges,
             },
@@ -437,7 +461,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
 
         const executeResult = await this.runExecuteSteps(driver, operation.execute, operation, {
           contract: options.destinationContract,
-          operationIndex: ops.indexOf(operation),
+          operationIndex,
           operations: ops,
           edges: options.migrationEdges,
         });
@@ -453,7 +477,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
             'postcheck',
             {
               contract: options.destinationContract,
-              operationIndex: ops.indexOf(operation),
+              operationIndex,
               operations: ops,
               edges: options.migrationEdges,
             },
@@ -975,91 +999,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       );
     }
     return okVoid();
-  }
-
-  private async upsertSignature(
-    driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
-    existingSignature: ContractSignatureRecord | null,
-    space: string,
-  ): Promise<Result<void, SqlMigrationRunnerFailure>> {
-    // Pass the plan's incoming invariants verbatim; `updateSignature` unions them
-    // with the stored set (TS-side, dialect-uniform) under the runner's
-    // BEGIN EXCLUSIVE — no client-side pre-merge here, so there is no
-    // double-merge with the SPI's internal accumulate-dedupe.
-    const destination = {
-      storageHash: options.plan.destination.storageHash,
-      profileHash:
-        options.plan.destination.profileHash ??
-        options.destinationContract.profileHash ??
-        options.plan.destination.storageHash,
-      invariants: options.plan.providedInvariants ?? [],
-      ...ifDefined('databasePolicies', options.databasePolicies),
-    };
-    if (!existingSignature) {
-      await this.family.initSignature({ driver, space, destination });
-      return okVoid();
-    }
-    const updated = await this.family.updateSignature({
-      driver,
-      space,
-      expectedFrom: existingSignature.storageHash,
-      destination,
-    });
-    if (!updated) {
-      const found = await this.family.readSignature({ driver, space });
-      return runnerFailure(
-        'MIGRATION.CONCURRENT_CHANGE',
-        'The contract signature was modified by another process during migration execution.',
-        {
-          meta: {
-            reason: 'storageHash',
-            spaceId: space,
-            expectedStorageHash: existingSignature.storageHash,
-            foundStorageHash: found?.storageHash ?? null,
-            destinationStorageHash: options.plan.destination.storageHash,
-          },
-        },
-      );
-    }
-    return okVoid();
-  }
-
-  private async recordLedgerEntries(
-    driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
-    executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[],
-  ): Promise<void> {
-    const plan = options.plan;
-    const space = plan.spaceId;
-    const edges = options.migrationEdges;
-    const totalEdgeOps = edges.reduce((sum, edge) => sum + edge.operationCount, 0);
-    if (totalEdgeOps !== plan.operations.length) {
-      throw new InvariantError(
-        `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${totalEdgeOps})`,
-      );
-    }
-    // The ledger records the operations as executed — idempotency-skipped ops
-    // are substituted with skip records (empty `execute`) by `applyPlan`, so the
-    // journal reflects what actually ran rather than the raw plan.
-    let offset = 0;
-    for (const edge of edges) {
-      const edgeOps = executedOperations.slice(offset, offset + edge.operationCount);
-      offset += edge.operationCount;
-      await this.family.writeLedgerEntry({
-        driver,
-        space,
-        entry: {
-          edgeId: `${edge.from}->${edge.to}`,
-          from: edge.from,
-          to: edge.to,
-          migrationName: edge.dirName,
-          migrationHash: edge.migrationHash,
-          operations: edgeOps,
-          destinationContractJson: edge.destinationContractJson,
-        },
-      });
-    }
   }
 
   private async beginExclusiveTransaction(

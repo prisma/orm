@@ -1086,6 +1086,7 @@
 (not exported) type StorageTableToScopeTable<T extends StorageTable, ColumnInputs> = { [K in keyof T['columns']]: StorageColumnScopeField<T['columns'][K], [ColumnInputs] extends [never] ? never : K extends keyof ColumnInputs ? ColumnInputs[K] : never>; }
 (not exported) type StorageTypeFromDescriptor<Descriptor extends AuthoringTypeConstructorDescriptor, Args extends readonly unknown[]> = { readonly kind: 'codec-instance'; readonly codecId: ResolveTemplateValue<Descriptor['output']['codecId'], Args>; } & (Descriptor['output'] extends { readonly typeParams: infer TypeParams extends Record<string, unknown>; } ? { readonly typeParams: ResolveTemplateValue<TypeParams, Args>; } : { readonly typeParams: Record<never, never>; })
 (not exported) type StoredEnumValue_2<Value> = Value extends JsonValue ? Value : JsonValue
+(not exported) type StoredSignature = Pick<ContractSignatureRecord, 'storageHash'>
 (not exported) type TableNamesInNamespace<C extends TableProxyContract, NsId extends keyof C['storage']['namespaces']> = keyof TablesInNamespace<C['storage']['namespaces'][NsId]> & string
 (not exported) type TableScopeTable<C extends TableProxyContract, NsId extends string, Name extends string> = StorageTableToScopeTable<NamespaceTable<C, NsId, Name>, ColumnInputTypes<C, NsId, Name>>
 (not exported) type TableScope_2<C extends TableProxyContract, NsId extends string, Name extends string> = DefaultScope<Name, NamespaceTable<C, NsId, Name>, ColumnInputTypes<C, NsId, Name>>
@@ -2345,6 +2346,7 @@
 ./family/control: function partitionCallsByControlPolicy<TCall>(options: { readonly calls: readonly TCall[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (call: TCall) => ControlPolicySubject | undefined; readonly resolveFactoryName: (call: TCall) => string; }): { readonly kept: readonly TCall[]; readonly suppressions: readonly SuppressionRecord[]; }
 ./family/control: function partitionIssuesByControlPolicy<TIssue>(options: { readonly issues: readonly TIssue[]; readonly contract: Contract<SqlStorage>; readonly resolveControlPolicySubject: (issue: TIssue) => ControlPolicySubject | undefined; readonly resolveCreationFactoryName: (issue: TIssue) => string | undefined; }): { readonly plannable: readonly TIssue[]; readonly suppressions: readonly SuppressionRecord[]; }
 ./family/control: function planFieldEventCalls(options: PlanFieldEventOperationsOptions): readonly FieldEventCall[]
+./family/control: function planMigrationsOf(operationCount: number, edges: readonly AggregateMigrationEdgeRef[]): readonly PlanMigration[]
 ./family/control: function planStatements<TCall extends CallWithCompanions>(input: { readonly statements: readonly ResolvedRenameStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly policy: MigrationOperationPolicy; readonly target: StatementPlanningTarget<TCall>; readonly ownership?: StatementOwnership; }): Result<PlannedStatements<TCall>, SqlPlannerConflict>
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
@@ -2356,6 +2358,7 @@
 ./family/control: function probeUnknownKeys(document: unknown, read: (document: unknown) => unknown, openPlaces: readonly DocumentPlace[]): UnknownKeyProbe
 ./family/control: function readColumnDefault(codec: @prisma/orm-framework.Codec, reported: { readonly literal: ReportedLiteralDefault; readonly raw: string; }, written: undefined | { readonly literal: ReportedLiteralDefault; readonly expression: string; }): Promise<ReadColumnDefault>
 ./family/control: function readReportedDefault(codec: @prisma/orm-framework.Codec, literal: ReportedLiteralDefault, raw: string): Promise<ReadReportedDefault>
+./family/control: function recordMigration<TTargetDetails>(family: SqlControlFamilyInstance, options: Pick<SqlMigrationRunnerExecuteOptions<TTargetDetails>, 'databasePolicies' | 'driver' | 'migrationEdges' | 'plan'> & { readonly destinationContract: Pick<Contract<SqlStorage>, 'profileHash'>; }, operations: readonly SqlMigrationPlanOperation<TTargetDetails>[], input: AppliedMigration<TTargetDetails>, signature: StoredSignature | null): Promise<Result<StoredSignature, SqlMigrationRunnerFailure>>
 ./family/control: function removalsOfMigration<TOperation extends { readonly precheck: readonly SqlMigrationPlanOperationStep[]; readonly execute: readonly SqlMigrationPlanOperationStep[]; readonly postcheck: readonly SqlMigrationPlanOperationStep[]; }>(operations: readonly TOperation[], edges: readonly { readonly operationCount: number; }[], operationIndex: number): readonly MarkedRemoval<TOperation>[]
 ./family/control: function requiredColumnMeta(table: string, column: string, reason: RowsWithoutValue['reason'], variants?: RequiredInVariants): { readonly requiredColumn: RequiredColumn; }
 ./family/control: function requiredColumnOf(step: SqlMigrationPlanOperationStep): RequiredColumn | undefined
@@ -2390,6 +2393,9 @@
 ./family/control: function variantStorageMoveCheckId(table: string, rows: RequiredInVariants): string
 ./family/control: function variantStorageMoveCheckText(move: VariantStorageMove): string
 ./family/control: function variantStorageMoveNotice(move: VariantStorageMove): SqlPlannerConflict
+./family/control: interface AppliedMigration, readonly required property executedOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[]
+./family/control: interface AppliedMigration, readonly required property migration: PlanMigration
+./family/control: interface AppliedMigration<TTargetDetails>
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2494,6 +2500,10 @@
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property newContract: Contract<SqlStorage>
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property priorContract: Contract<SqlStorage> | null
 ./family/control: interface PlanFieldEventOperationsOptions, readonly required property tableRenames: readonly TableRename[]
+./family/control: interface PlanMigration
+./family/control: interface PlanMigration, readonly required property edge: AggregateMigrationEdgeRef | undefined
+./family/control: interface PlanMigration, readonly required property end: number
+./family/control: interface PlanMigration, readonly required property start: number
 ./family/control: interface PlannedStatement
 ./family/control: interface PlannedStatement, readonly required property operations: StatementOperations
 ./family/control: interface PlannedStatement, readonly required property statement: ResolvedMigrationStatement
