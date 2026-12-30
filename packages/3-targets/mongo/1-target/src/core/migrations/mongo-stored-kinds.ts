@@ -18,10 +18,10 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import type { JsonPathStep } from './stored-key-path';
 
+type ModelsByName = Readonly<Record<string, ContractModel<MongoModelStorage>>>;
+
 /** The models of every namespace of a contract, by name. */
-export function modelsByName(
-  contract: Pick<MongoContract, 'domain'>,
-): Readonly<Record<string, ContractModel<MongoModelStorage>>> {
+export function modelsByName(contract: Pick<MongoContract, 'domain'>): ModelsByName {
   return Object.assign(
     {},
     ...Object.keys(contract.domain.namespaces).map((id) => mongoModelsOf(contract.domain, id)),
@@ -141,22 +141,23 @@ export function storedKindsOf(
   const before = parseValidator(validatorBefore.jsonSchema);
   const after = parseValidator(validatorAfter?.jsonSchema);
   const pairing = pairValidators(before, after);
-  const models = modelsByName(contract);
-  const rootModels = new Map(Object.entries(collectionRootModelsOf(models))).get(collection) ?? [];
-  const names = modelsOfShapes(after, models, collection);
   const kindsOf = (root: ValidatorRootShape) =>
     before.documentShapes.filter((kind) => kind.root === root);
 
   /** The old shape known to be root model `name`'s, or else each that may be: none for a model that is plainly new. */
   const oldRootsOf = (
     name: string,
+    models: ModelsByName,
   ): { readonly known: boolean; readonly roots: readonly ValidatorRootShape[] } => {
     if (validatorAfter === undefined) {
+      const rootModels =
+        new Map(Object.entries(collectionRootModelsOf(models))).get(collection) ?? [];
       return {
         known: before.rootShapes.length === 1 && rootModels.length === 1,
         roots: before.rootShapes,
       };
     }
+    const names = modelsOfShapes(after, models, collection);
     const counterpartOf = (root: ValidatorRootShape) =>
       pairing.rootShapes.find((pair) => pair.after === root)?.before;
     const named = after.rootShapes.find((root) => names.get(root) === name);
@@ -177,7 +178,10 @@ export function storedKindsOf(
   };
 
   /** The variants a root model had and has no more; one that has no variants any more keeps all its documents. */
-  const removedKindsOf = (name: string): readonly ValidatorDocumentShape[] => {
+  const removedKindsOf = (
+    name: string,
+    models: ModelsByName,
+  ): readonly ValidatorDocumentShape[] => {
     if (validatorAfter !== undefined) return pairing.unpairedBefore;
     const values = Object.keys(models[name]?.variants ?? {});
     return values.length === 0
@@ -189,16 +193,17 @@ export function storedKindsOf(
   };
 
   const requiredField: StoredKinds['requiredField'] = (model, fieldIn) => {
+    const models = modelsByName(contract);
     const name = models[model.model]?.base?.model ?? model.model;
     const variant = selectedVariantOf(contract.domain, model);
-    const { known, roots } = oldRootsOf(name);
+    const { known, roots } = oldRootsOf(name, models);
     const isOwn = (kind: ValidatorDocumentShape) =>
       variant === undefined || hasValue(kind, variant) || canBeSelected(kind, variant);
     const own = roots.flatMap(kindsOf).filter(isOwn);
     const lacks = (kind: ValidatorDocumentShape) => fieldIn(kind) === 'absent';
     if (!known) return own.some(lacks) ? 'leaveUncertain' : 'nothing';
 
-    const removed = removedKindsOf(name);
+    const removed = removedKindsOf(name, models);
     const staying = own.filter((kind) => !removed.includes(kind));
     const reached = before.documentShapes.filter(
       (kind) => variant === undefined || canBeSelected(kind, variant),

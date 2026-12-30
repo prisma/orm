@@ -1,4 +1,5 @@
 import { MongoCollection } from '@internal/mongo-contract';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { collMod } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
@@ -194,7 +195,9 @@ describe('a plan without the saved contract, and the documents of the other mode
     );
     return {
       ok: result.ok,
-      asks: planned.plan.operations.map(({ id }) => id).filter((id) => /unset|remove/.test(id)),
+      asks: (planned.plan.operations as readonly AnyMongoMigrationOperation[])
+        .map(({ id }) => id)
+        .filter((id) => /unset|remove/.test(id)),
       warned: (planned.warnings ?? []).map(({ summary }) => summary.match(/"(.*?)"/)?.[1]),
       documents: await live.documents('items'),
     };
