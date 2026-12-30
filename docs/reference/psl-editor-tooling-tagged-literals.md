@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
 
 # Editor tooling brief: tagged literals
 
-> **This page isn't binding.** It belongs to [Prisma schema language](../design/subjects/data-contract/prisma-schema-language.md), where you find what has been decided. <!-- recall -->
+> **This page isn't binding.** It belongs to [Prisma Schema Language](../design/subjects/data-contract/prisma-schema-language.md), where you find what has been decided. <!-- recall -->
 
 What the PSL editor tools (language server, formatter, highlighting) do for tagged literals such as `` @default(sql`gen_random_uuid()`) `` and `` @@index([id], where: sql`"archived" IS NULL`) ``, and which parts are not done yet.
 

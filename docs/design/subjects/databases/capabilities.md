@@ -1,7 +1,8 @@
 ---
 type: Subject Page
 title: "Capabilities"
-description: "What a capability is, who declares it, and what uses the list in the contract."
+description: "What a capability is, who declares it, how the author of a contract lists what it requires, and when the list is checked against the database and the connection. For example: a list for a version of a database doesn't change within a major version of Prisma ORM. What a query does if a capability is missing is explained on Databases, and all keys are in the capabilities reference."
+x-presents: [POS-21181]
 x-belongs-to: /design/subjects/databases.md
 ---
 
@@ -9,4 +10,123 @@ x-belongs-to: /design/subjects/databases.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Databases](../databases.md). <!-- recall -->
 
-The text of this page follows with the subject "Databases".
+A *capability* is a feature that some versions of databases or some connections have, and others don't, such as `RETURNING` in SQL.[^POS-39994] The words are those of package managers: a database or a connection *provides* a capability, and a contract *requires* it.[^POS-60726] A capability is thus a dependency of the contract, like a package in `package.json`.
+
+[^POS-39994]: **POS-39994.** A feature that not every database or connection offers must be a capability. *Applies to:* Every feature of a SQL database or its connection that Prisma ORM uses only where it exists. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application), [Queries](../queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+[^POS-60726]: **POS-60726.** The contract must list the capabilities that the application requires. *Applies to:* Every contract for a SQL database. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application), [Queries](../queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+
+## The target descriptor declares what a database can do, and the driver what a connection can do
+
+Each capability is declared by the part of Prisma ORM that knows the fact, and by no other:[^POS-74677]
+
+[^POS-74677]: **POS-74677.** The target must declare which capabilities a database has, and the driver which ones a connection has. *Applies to:* Every capability. *Why:* [Databases: The target descriptor says which types, objects and features a database has](../databases.md#the-target-descriptor-says-which-types-objects-and-features-a-database-has), [Databases: The contract lists the features that a database must have for the application](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application), [Queries](../queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+
+| Key | What it is about | Declared by |
+| --- | --- | --- |
+| `db.…`, such as `db.lateral` | What the database can do | The [target descriptor](../databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver), in a table with a list for each version |
+| `conn.…`, such as `conn.interactiveTransactions` | What the connection can do | The driver |
+
+The adapter declares none, because there is no such fact about an adapter.[^POS-58086] Neither does an extension.[^POS-58086] What an extension adds, such as functions and types, is simply there when it is installed.[^POS-58086]
+
+[^POS-58086]: **POS-58086.** Neither an adapter nor an extension may declare capabilities. *Applies to:* Every adapter and every extension. What an extension adds is there when it is installed. *Why:* [Data contract](../data-contract.md#the-support-for-a-database-or-an-extension-such-as-postgis-can-add-column-types-and-other-entries-to-the-contract), [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+A connection is the whole way to the database.[^POS-61980] If a *pooler* stands in between, a program that shares a few connections among many clients, it counts, too.[^POS-61980] Some poolers keep one connection for a client as long as its transaction lasts, and then the driver's list is right. In a mode that allows only single statements, there are no interactive transactions, whatever the driver can do. If an application changes to a way that provides less, the author changes the list, and the database has to be signed again, because the signature also covers the list.[^POS-52242]
+
+[^POS-61980]: **POS-61980.** A connection must be understood as the whole way to the database, a pooler in between included. *Applies to:* Capabilities that begin with `conn.`. Where a pooler allows only single statements, there are no interactive transactions, whatever the driver can do.
+[^POS-52242]: **POS-52242.** If an application changes to a connection that provides less, the author has to change the list in the contract, and the database has to be signed again. *Applies to:* Every contract for a SQL database, because the contract signature also covers the list.
+
+## Whoever writes the contract lists the capabilities that the application requires
+
+The list stands beside the models: in a `capabilities` block in the Prisma schema, or in `requiredCapabilities` in TypeScript.[^POS-90451]
+
+[^POS-90451]: **POS-90451.** The capabilities must be listed beside the models: in a `capabilities` block in the Prisma schema, or in `requiredCapabilities` in TypeScript. *Applies to:* Every contract source for a SQL database.
+
+```prisma
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+```
+
+`+postgres18` stands for all that PostgreSQL 18 provides, and `+postgresDriver` for what the driver's connection provides. Such a list comes with the package for the database, and is called a [supplied mixin](../../glossary.md#supplied-mixin).[^POS-89890] `contract.json` contains the single keys, and no version of a database.[^POS-62686]
+
+[^POS-89890]: **POS-89890.** Prisma ORM must supply a list of capabilities for each version of a database and for each driver, which the author of a contract can include. *Applies to:* The supported versions of SQL databases, and their drivers, for example `postgres18` and `postgresDriver`. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
+[^POS-62686]: **POS-62686.** `contract.json` must contain the single keys of the capabilities, and no version of a database. *Applies to:* Every contract. A supplied list such as `postgres18` is written out as its keys. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+The packages for SQL databases refuse a contract without a list, and Prisma ORM never adds a key to one.[^POS-14665][^POS-33714] If it did, a message could later name a capability that the author has never seen, and advise to remove it. As it is, every key in a message can be found in the author's own source.[^POS-14665]
+
+[^POS-14665]: **POS-14665.** Prisma ORM must never add a capability to those that the author of a contract has listed. *Applies to:* Every contract. So every key in a message can be found in the author's own source. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
+[^POS-33714]: **POS-33714.** A contract for a SQL database must have a list of capabilities, and Prisma ORM must refuse one without it. *Applies to:* The packages for SQL databases. There is no default. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+The author can also leave a key out.[^POS-26767] Then the features that need it are gone, or take another way.[^POS-26767] Without `db.jsonAgg`, for example, the ORM client loads related records with a query for each relation, and not all in one.
+
+[^POS-26767]: **POS-26767.** The author of a contract may leave out a capability that the database has. *Applies to:* Every contract for a SQL database. The features that need it are then unavailable, or the ORM client takes another way. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+## The commands refuse a database that lacks a capability, and the client warns about its connection
+
+Before Prisma ORM *signs* a database, which means recording in it that it satisfies the contract, it checks the keys that begin with `db.`.[^POS-24456] The client checks those that begin with `conn.`.[^POS-61587] A key with any other beginning is stored in the contract, but nothing checks it.[^POS-26265] Prisma ORM itself publishes none.[^POS-26265]
+
+[^POS-24456]: **POS-24456.** Every command that signs a database, verifies it or changes its schema for a contract must read the version of the database and check the capabilities that begin with `db.`. *Applies to:* `db verify`, `db sign`, `db init`, `db update` and `db migrate`, on SQL databases. No setting turns the check off.
+[^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Applies to:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
+[^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Applies to:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
+
+**The commands check the `db.` keys.** `db verify`, `db sign` and every command that changes the schema for a contract read the version of the database.[^POS-24456] They refuse if this version doesn't provide everything that the contract requires:[^POS-88275]
+
+[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
+
+```text
+Your contract requires database capabilities first available in PostgreSQL 17 (db.mergeReturning), but this database runs PostgreSQL 15.4. Either upgrade the database, or remove them from your contract's required capabilities.
+```
+
+(`db.mergeReturning` is made up. The supported versions of PostgreSQL all provide the same capabilities today.) This refusal isn't reported as drift, and the message suggests no command, because none can upgrade a server.[^POS-95954][^POS-80263] No setting turns the check off.[^POS-24456]
+
+[^POS-95954]: **POS-95954.** A capability that the server lacks must be reported as a refusal of its own, and never as drift. *Applies to:* Every command that compares a database with a contract, on every SQL database.
+[^POS-80263]: **POS-80263.** The refusal of a database that lacks a capability must suggest no command, and advise to upgrade the database or to remove the capability from the contract. *Applies to:* Every command that checks the capabilities, because no command can upgrade a server.
+
+- A key that no known version provides, such as a typing error, is refused in the same way.[^POS-84666] So Prisma ORM needs no list of all valid keys.[^POS-84666]
+- A database older than the oldest supported version is always refused.[^POS-60946]
+- A database newer than those in the table counts as the newest one there.[^POS-15242]
+- A server that calls itself MySQL is judged by the version that it reports.[^POS-66896] If it reports a version older than the oldest supported one, it is refused. Then the server has to be upgraded, or set to report the version as which it behaves.[^POS-66896]
+
+[^POS-84666]: **POS-84666.** A key that no known version of the database provides must be refused like a missing capability. *Applies to:* Keys that begin with `db.`, such as one with a typing error. Prisma ORM keeps no list of all valid keys.
+[^POS-60946]: **POS-60946.** A database older than the oldest supported version must always be refused. *Applies to:* Every command that checks the capabilities, on SQL databases.
+[^POS-15242]: **POS-15242.** A database newer than those in the table of its target must count as the newest one there. *Applies to:* Every command that checks the capabilities, on SQL databases.
+[^POS-66896]: **POS-66896.** A server that calls itself MySQL must be judged by the version that it reports. *Applies to:* Every such server. If it reports a version older than the oldest supported one, it has to be upgraded, or set to report the version as which it behaves.
+
+**The client checks the `conn.` keys** against its driver. If one is missing, creating the client is a type error, provided that TypeScript knows the type of the contract.[^POS-61587] At run time, the client logs a warning when it is first used.[^POS-61587] The application can turn this warning off, together with the one about the signature, with `verifyContractSignature: false`.[^POS-61587] The client doesn't check the capabilities of the database again.[^POS-72110] A [contract signature](../../glossary.md#contract-signature) in the database says that this was done.
+
+[^POS-72110]: **POS-72110.** The client must not check the capabilities of the database. *Applies to:* Every client on a SQL database. The contract signature says that a command has checked them.
+
+**A feature whose capability isn't on the list is unavailable.**[^POS-35885] Where TypeScript can see this, using the feature is a type error. Otherwise, the call is refused when it is made, and the error names the missing key.[^POS-35885] If the database and the connection provide it, the author adds it to the list.[^POS-33127] Only one such error first advises something else: if an index is to place `NULL` values first or last on a database that can't store this, it says to leave this out of the index.[^POS-33127] Some calls need a capability only in certain cases, and are refused only then.[^POS-38063] The [example on the page Databases](../databases.md#the-orm-client-plans-a-query-with-the-features-in-the-contract-and-no-others) is one.
+
+[^POS-35885]: **POS-35885.** A feature whose capability the contract doesn't list must be refused, by TypeScript wherever the types can show it, and otherwise by an error that names the capability. *Applies to:* The ORM client and the query builder. The exception is what the ORM client can do in another way. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-orm-client-plans-a-query-with-the-features-in-the-contract-and-no-others), [Queries](../queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+[^POS-33127]: **POS-33127.** The error for a feature whose capability isn't listed must name the key, which the author adds if the database and the connection provide it. *Applies to:* Every such error. The one exception is an index that is to place `NULL` values first or last on a database that can't store this: its error first advises to leave this out of the index.
+[^POS-38063]: **POS-38063.** A call that needs a capability only in certain cases must be refused only in these cases. *Applies to:* Calls of the ORM client and the query builder on SQL databases, such as `upsert` without `db.insertOnConflictTarget`.
+
+## A key keeps its meaning for good, and a supplied list stays the same within a major version
+
+**A key, such as `db.returning`, never gets another meaning.** If a new meaning is needed, there is a new key.[^POS-74545]
+
+[^POS-74545]: **POS-74545.** A published capability must keep its meaning for good, and a new meaning needs a new key. *Applies to:* Every key that Prisma ORM publishes. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+**A supplied list, such as `postgres17`, doesn't change within a major version of Prisma ORM.**[^POS-21181] If a key were added to `postgres17`, every contract with `+postgres17` would require more than before, although nobody has changed it, and each database would have to be signed again. So a new capability can come in a minor release only together with the list for a newly supported version of a database.[^POS-21181]
+
+[^POS-21181]: **POS-21181.** A supplied list of capabilities must not change within a major version of Prisma ORM. *Applies to:* Every list for a version of a database, such as `postgres17`. A new capability can come in a minor release only together with the list for a newly supported version. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it)
+
+## A key stands for one fact about a database or a connection, and not for a use of it
+
+`db.returning` says that a database can return the rows that it writes. It doesn't say what Prisma ORM does with this.[^POS-79829] So two facts get two keys, even if one method needs both.[^POS-79829] Skipping rows that collide with existing ones is one example. `db.insertOnConflictSkip` says that a database can do it. `db.insertOnConflictWithoutTarget` says that it can do it without being told which constraint is meant. For a database that has only the first, the application names the columns in an optional argument that already exists.
+
+[^POS-79829]: **POS-79829.** A capability must stand for one fact about a database or a connection, and not for what Prisma ORM does with it. *Applies to:* Every capability. Two facts get two keys, even if one method needs both.
+
+Not everything that varies is a capability:
+
+- **What every supported database can do** has no key.[^POS-78433] A check that always succeeds tells nobody anything.
+- **What the contract itself needs in order to be valid** is required by its TypeScript type.[^POS-18380] A capability is for features that an application can do without.
+- **A mere choice** is an option of the adapter, such as whether rows are fetched with a cursor or all at once.[^POS-45670] No fact about the database stands behind it. In the same way, the number of values that the ORM client puts into one statement at most is a fixed number of its own.[^POS-45670]
+
+[^POS-78433]: **POS-78433.** What every supported database can do must not be a capability. *Applies to:* Every feature. A check that always succeeds tells nobody anything.
+[^POS-18380]: **POS-18380.** What a contract needs in order to be valid must be required by its TypeScript type, and not by a capability. *Applies to:* Every contract. A capability is for a feature that an application can do without.
+[^POS-45670]: **POS-45670.** A mere choice must not be a capability, but an option of the adapter. *Applies to:* For example whether rows are fetched with a cursor or all at once. No fact about the database stands behind it. In the same way, the number of values that the ORM client puts into one statement at most is a fixed number of its own.
+
+The keys and the lists of each database are in the [capabilities reference](../../../reference/capabilities.md), and the reasons for this design, with what was tried before, in [ADR 335](../../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).

@@ -7,7 +7,7 @@ x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
 
 # ADR 346 — A PSL contract is every file its config's glob matches that opts in
 
-> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma Schema Language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted
 

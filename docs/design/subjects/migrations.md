@@ -22,7 +22,10 @@ A *migration* leads a database from one contract to another, and runs only if th
 
 **Subject Page**
 
+- [Changing a database](migrations/changing-a-database.md): A placeholder for the page of this name that prisma/orm#31759 brings.
+- [Contract spaces](migrations/contract-spaces.md): A placeholder for the page of this name that prisma/orm#31759 brings.
 - [Drawing the migration graph](migrations/drawing-the-graph.md): How the graph of migrations is shown: lines, branches, labels. For example: `migration list`, `migration graph` and `migration status` draw the same tree. What the graph is belongs to "Migrations".
+- [Running a migration](migrations/running.md): A placeholder for the page of this name that prisma/orm#31759 brings.
 
 **ADR**
 

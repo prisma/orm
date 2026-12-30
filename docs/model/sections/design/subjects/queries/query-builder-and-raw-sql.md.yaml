@@ -14,7 +14,7 @@
   hash: "a2143aa5"
   entries: "POS-42598 912c1c38, POS-45163 2981b210"
 - heading: "A read can lock its rows until the transaction ends"
-  hash: "17503fc4"
+  hash: "3ac70b37"
   entries: "POS-28293 85fb9674, POS-37669 f6e741a2, POS-38551 7c80a020, POS-42428 48fbebc4, POS-51744 11754941, POS-76515 91dbd09b, POS-88145 7db4da32"
 - heading: "The author of raw SQL declares which columns come back"
   hash: "13bff7e0"

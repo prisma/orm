@@ -19,7 +19,7 @@ Where internal terminology currently diverges from the desired user-facing term,
 
 ### Contract
 
-A verifiable agreement between an application and its database. Users author their contract in PSL (Prisma Schema Language) or TypeScript builders — describing models, fields, relations, and how they map to storage. The system compiles this into `contract.json` + `contract.d.ts`, which downstream tools (ORM, runtime, migrations) consume. The authored contract definition is the user's source of truth; `contract.json` is a derived build artifact in the same sense as `package-lock.json`.
+A verifiable agreement between an application and its database. Users author their contract in PSL (Prisma Schema Language) or TypeScript builders — describing models, fields, relations, how they map to storage, and the [capabilities](#capability) that the application requires. The system compiles this into `contract.json` + `contract.d.ts`, which downstream tools (ORM, runtime, migrations) consume. The authored contract definition is the user's source of truth; `contract.json` is a derived build artifact in the same sense as `package-lock.json`.
 
 The application carries its contract and the database is signed with the contract's hash, making the agreement verifiable at both migration and runtime.
 
@@ -31,12 +31,13 @@ In other ORMs, "schema" often refers to the user-authored model definitions. In 
 
 ### Contract Provider
 
-The part of your config that tells Prisma 8 where your contract source lives and what format it's in. Prisma 8 ships two built-in providers:
+The part of your config that tells Prisma 8 where your contract source lives and what format it's in. Prisma 8 ships these built-in providers:
 
 | Provider               | Description                              |
 | ---------------------- | ---------------------------------------- |
 | `prismaContract()`     | Reads a `.prisma` PSL file               |
 | `typescriptContract()` | Accepts a TypeScript-defined contract    |
+| `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md#prisma-8-can-read-the-schema-of-a-prisma-7-project-as-the-source-of-its-contract)) |
 
 Configured via the `contract:` property in `prisma.config.ts`.
 
@@ -76,15 +77,19 @@ The compiled form of a query. Before anything touches the database, Prisma 8 com
 
 ### Adapter
 
-The piece that connects Prisma 8 to a specific database. For SQL targets, the adapter translates queries into the correct dialect. For MongoDB, the adapter dispatches commands to the `mongodb` Node.js driver. An adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides.
+The piece that connects Prisma 8 to a specific database. For SQL targets, the adapter translates queries into the correct dialect. On MongoDB, it writes the command that the driver sends. An adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides.
 
 ### Driver
 
-The library that handles the actual network connection to your database. A driver manages connections, transactions, and wire-protocol details for a specific database client (e.g., `pg` for Postgres, `mongodb` for MongoDB). Most users configure a driver once and don't interact with it directly.
+The part of a [target](#target) that connects to the database. It wraps a library, such as `pg` for PostgreSQL or `mongodb` for MongoDB, and manages connections and transactions. Most users configure a driver once and don't interact with it directly.
 
 ### Target
 
 The component of the Prisma ORM stack that provides support for one database — Postgres, MySQL, MongoDB, etc. Its npm package is the [target package](#target-package). Each target belongs to a family (e.g., Postgres is a SQL target; MongoDB is a Mongo target) and supports a specific set of capabilities.
+
+### Target descriptor
+
+The part of a [target](#target) that describes the database: its types, the kinds of objects in it, its migrations, and the [capabilities](#capability) of each version. The other parts are the [adapter](#adapter) and the [driver](#driver). See [Databases](subjects/databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver).
 
 ### Target package
 
@@ -153,11 +158,11 @@ The process of generating `contract.json` and `contract.d.ts` from a Contract IR
 
 ### Aggregate Root
 
-A model that owns its own storage unit (table or collection) and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section, which maps ORM accessor names to model names (e.g., `"users": "User"` produces `db.users`). Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
+A model that owns its own storage unit (table or collection), is no [variant](#variant), and serves as an ORM entry point. In the contract, aggregate roots are declared in the `roots` section. Models not in `roots` are only reachable through a parent — either via an embedded relation or as a polymorphic variant. The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](../architecture%20docs/adrs/ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 
 ### Model (Entity)
 
-A data description with unique identity and a lifecycle. Models appear in the contract's `models` section. Each model has one canonical storage location — either its own table/collection (aggregate root) or inside another model's storage (embedded). The distinction from value objects is identity: two Posts with the same title are still different Posts.
+A data description with unique identity and a lifecycle. Models appear in the contract's `models` section. Each model has one canonical storage location — either its own table/collection (aggregate root) or inside another model's storage (embedded). A [variant](#variant) is stored with its base: in the table or collection of the base, or, on SQL, with the fields that it adds in a table of its own, which is joined with that of the base. The distinction from value objects is identity: two Posts with the same title are still different Posts.
 
 ### Value Object
 
@@ -171,7 +176,7 @@ A domain-level property on a model declaring aggregate membership. If Address sa
 
 ### Relation
 
-A connection between two models in the contract. Relations are plain graph edges: they declare `to` (target model), `cardinality` (`1:N`, `N:1`), and optionally `on` (join details for referenced relations). Relations carry no storage annotations — whether the target model is co-located or independent is determined by whether it has an `owner` property.
+A connection between two models in the contract. Relations are plain graph edges: they declare `to` (target model), `cardinality` (`1:1`, `1:N`, `N:1`, or `N:M` through a table between the two), and optionally `on` (join details for referenced relations). Relations carry no storage annotations — whether the target model is co-located or independent is determined by whether it has an `owner` property.
 
 ### Discriminator
 
@@ -301,7 +306,7 @@ The [contract space](../architecture%20docs/adrs/ADR%20212%20-%20Contract%20spac
 
 ### Contract signature
 
-A small record stored in the database that says which contract a contract space was last signed with: the space's storage and profile hashes, when it was signed, and the invariants it records. Before running queries or migrations, Prisma 8 checks that the contract signature matches the contract the application is carrying. This catches a database and an application that have drifted apart, for example when a migration ran but the application was not redeployed. There is one signature per contract space; `db sign` and the migration runner write it. On PostgreSQL each is a row of `prisma.signatures`, on SQLite, MySQL and MariaDB a row of `prisma_signatures`, and on MongoDB a document of the collection `prisma_signatures`. A signature records a space's contract, not the database's policies: those are the [database config](#database-config), kept in `prisma.config` on PostgreSQL and `prisma_config` on the other targets, and read apart from the signatures on every target. Formerly *marker*. Not a cryptographic signature, nor a function or attribute signature.
+A small record stored in the database that says which contract a contract space was last signed with: the space's storage and profile hashes, when it was signed, and the invariants it records. Before a migration runs, `db migrate` compares the contract signature with the contract from which the migration starts, and stops if they differ. When an application first uses a SQL database, the runtime compares the signature with the application's contract, and only warns. This catches a database and an application that have drifted apart, for example when a migration ran but the application was not redeployed. There is one signature per contract space; `db sign` and the migration runner write it. On PostgreSQL each is a row of `prisma.signatures`, on SQLite, MySQL and MariaDB a row of `prisma_signatures`, and on MongoDB a document of the collection `prisma_signatures`. A signature records a space's contract, not the database's policies: those are the [database config](#database-config), kept in `prisma.config` on PostgreSQL and `prisma_config` on the other targets, and read apart from the signatures on every target. Formerly *marker*. Not a cryptographic signature, nor a function or attribute signature.
 
 ### Database Config
 

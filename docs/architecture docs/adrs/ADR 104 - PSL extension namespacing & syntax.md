@@ -9,7 +9,7 @@ x-concerns:
 
 # ADR 104 — PSL extension namespacing & syntax
 
-> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma Schema Language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 Historical note: the current SQL PSL provider exposes extension-owned storage types via constructor expressions such as `pgvector.Vector(...)`. The attribute-based examples below describe the generic namespaced extension syntax direction captured in this ADR.
 

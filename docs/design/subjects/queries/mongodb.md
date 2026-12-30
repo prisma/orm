@@ -14,14 +14,14 @@ MongoDB stores documents instead of rows, and a document can contain others. Que
 
 [^POS-52397]: **POS-52397.** Prisma ORM must offer three ways to write a query: the ORM client, the query builder and a raw query that the user writes out. *Applies to:* Every database. On SQL databases, the raw query is SQL, and on MongoDB, it is a command of MongoDB. The team chooses for each query the one in which it is easiest to read and review. *Why:* [Queries](../queries.md#queries)
 [^POS-23945]: **POS-23945.** A query must become a plan before it runs. *Applies to:* Every query on every database, from the ORM client, the query builder or a raw query, and from a way to write queries that a package adds. *Why:* [Queries](../queries.md#queries)
-[^POS-90169]: **POS-90169.** A plan must describe exactly one statement. *Applies to:* Every plan. On SQL databases, it is one SQL statement, and on MongoDB one command. *Why:* [Queries: Queries](../queries.md#queries), [Queries: On MongoDB, the ORM client is used in the same way, and the query builder builds pipelines](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
+[^POS-90169]: **POS-90169.** A plan must describe exactly one statement. *Applies to:* Every plan. On SQL databases, it is one SQL statement, and on MongoDB one command. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [Queries: Queries](../queries.md#queries), [Queries: On MongoDB, the ORM client is used in the same way, and the query builder builds pipelines](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
 
 ## The ORM client works with models, and the query builder with one MongoDB collection
 
 The calls of the ORM client are chained as on SQL databases.[^POS-81114][^POS-62198] The aim is that the two are symmetrical and not identical.[^POS-62198] Some calls take other arguments than on SQL databases. The [Prisma 8 skill](../../../../skills/prisma-8/references/queries-mongo.md) shows them. A variant of a model is reached through its base, as in `db.orm.posts.variant('article')`, because it has no collection of its own in the client.[^POS-14645]
 
 [^POS-81114]: **POS-81114.** A query in the ORM client must be written as a chain of calls on the collection of a model. *Applies to:* Every query in the ORM client, on every database. *Why:* [Queries: The ORM client queries models and their relations](../queries.md#the-orm-client-queries-models-and-their-relations), [Queries: On MongoDB, the ORM client is used in the same way, and the query builder builds pipelines](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
-[^POS-62198]: **POS-62198.** The calls of the ORM client for MongoDB must be symmetrical to those on SQL databases, and not identical. *Applies to:* The ORM client for MongoDB. Its calls are chained in the same way, and some take other arguments. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
+[^POS-62198]: **POS-62198.** The calls of the ORM client for MongoDB must be symmetrical to those on SQL databases, and not identical. *Applies to:* The ORM client for MongoDB. Its calls are chained in the same way, and some take other arguments. *Why:* [MongoDB](../databases/mongodb.md#queries-look-like-those-on-postgresql-and-keep-mongodbs-own-operations), [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
 [^POS-14645]: **POS-14645.** The ORM client for MongoDB must offer a variant of a model through its base, and give it no collection of its own. *Applies to:* Every variant on MongoDB, as in `db.orm.posts.variant('article')`. On SQL databases, a variant also has a collection of its own.
 
 The client's collections are named as in the contract, usually like the MongoDB collections: `db.orm.posts`, with no schema before it.[^POS-36255] The client can follow references from one MongoDB collection to another, and names the fields of the models.[^POS-49938][^POS-40483]
@@ -30,9 +30,9 @@ The client's collections are named as in the contract, usually like the MongoDB 
 [^POS-49938]: **POS-49938.** The ORM client for MongoDB must be able to follow references from one MongoDB collection to another. *Applies to:* The ORM client for MongoDB, with `include`. In the query builder, the author writes the join as a stage, `lookup`.
 [^POS-40483]: **POS-40483.** A query in the ORM client for MongoDB must use the names of the models' fields. *Applies to:* Every query in the ORM client for MongoDB. The query builder uses the names as they are stored in the documents.
 
-The query builder writes one command to one MongoDB collection: a read, a write, or both at once, such as "find a waiting job and mark it as running".[^POS-19022] It names the fields as they are stored in the documents.[^POS-25530] Migrations are written with it, too, so nobody has to put commands together by hand.[^POS-58905]
+The query builder writes one command, which starts from one MongoDB collection: a read, a write, or both at once, such as "find a waiting job and mark it as running".[^POS-19022] A read can also take in documents from another collection, or store its result in one.[^POS-19022] It names the fields as they are stored in the documents.[^POS-25530] Migrations are written with it, too, so nobody has to put commands together by hand.[^POS-58905]
 
-[^POS-19022]: **POS-19022.** The query builder for MongoDB must write one command to one MongoDB collection: a read, a write, or both at once. *Applies to:* Every query in the query builder for MongoDB, which is called `db.query`. A read is an aggregation pipeline. The command starts from one collection. Its stages can read others, as `lookup` does, and `merge` and `out` write their result to another. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
+[^POS-19022]: **POS-19022.** The query builder for MongoDB must write one command, which starts from one MongoDB collection: a read, a write, or both at once. *Applies to:* Every query in the query builder for MongoDB, which is called `db.query`. A read is an aggregation pipeline. A read can take in documents from other collections, as the stage `lookup` does, or store its result in one, as `merge` and `out` do. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
 [^POS-25530]: **POS-25530.** The query builder for MongoDB must name the fields as they are stored in the documents. *Applies to:* Every query in the query builder for MongoDB. The ORM client uses the names of the models' fields.
 [^POS-58905]: **POS-58905.** Migrations for MongoDB must be able to write their commands with the query builder, so that nobody has to put them together by hand. *Applies to:* Every migration for MongoDB that reads or writes documents.
 
@@ -44,7 +44,7 @@ For a command that neither offers, there is the raw one.[^POS-52397] Its result 
 
 MongoDB has two ways to read: `find()`, and the *aggregation pipeline*, a list of *stages* through which the documents pass. Prisma ORM always uses the pipeline, also for a simple read.[^POS-34762] `find()` can do nothing that a pipeline can't, but it can't load references. With both, each feature of a query would have to be built twice. A simple `find()` may be a little faster, but not by enough to matter ([ADR 183](../../../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only%2C%20never%20find%20API.md)).
 
-[^POS-34762]: **POS-34762.** Prisma ORM must read from MongoDB with an aggregation pipeline, and never with `find()`. *Applies to:* Every read in the ORM client and the query builder, also a simple one.
+[^POS-34762]: **POS-34762.** Prisma ORM must read from MongoDB with an aggregation pipeline, and never with `find()`. *Applies to:* Every read in the ORM client and the query builder, also a simple one. *Why:* [MongoDB](../databases/mongodb.md#queries-look-like-those-on-postgresql-and-keep-mongodbs-own-operations)
 
 ## Loading related documents with `include` never changes which documents a read returns
 
@@ -65,7 +65,7 @@ What is stored inside a document is read with it.[^POS-29041] A reference to ano
 
 An update with a plain object assigns values, as in SQL.[^POS-88626] MongoDB also has operators that change a value where it is stored, in one atomic step, such as one that appends to a list. The ORM client offers them on the field:[^POS-88626]
 
-[^POS-88626]: **POS-88626.** The ORM client must offer MongoDB's operators that change a value where it is stored, such as `inc` and `push`, on the field. *Applies to:* Updates in the ORM client on MongoDB. An update with a plain object assigns values. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
+[^POS-88626]: **POS-88626.** The ORM client must offer MongoDB's operators that change a value where it is stored, such as `inc` and `push`, on the field. *Applies to:* Updates in the ORM client on MongoDB. An update with a plain object assigns values. *Why:* [MongoDB](../databases/mongodb.md#queries-look-like-those-on-postgresql-and-keep-mongodbs-own-operations), [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
 
 ```ts
 await db.orm.posts
@@ -83,7 +83,7 @@ A field inside a stored object is named by its path, such as `user("address.city
 
 **A delete leaves alone the documents that refer to the deleted one.**[^POS-11111] MongoDB has no foreign keys, and Prisma ORM doesn't pretend to have them.[^POS-11111] The application has to do this itself.[^POS-11111]
 
-[^POS-11111]: **POS-11111.** Prisma ORM must leave alone the documents that refer to a deleted one. *Applies to:* Every delete on MongoDB, which has no foreign keys. The application has to take care of them itself.
+[^POS-11111]: **POS-11111.** Prisma ORM must leave alone the documents that refer to a deleted one. *Applies to:* Every delete on MongoDB, which has no foreign keys. The application has to take care of them itself. *Why:* [MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values-so-the-application-or-the-orm-client-has-to)
 
 ## The query builder offers a call only if MongoDB can carry it out
 
@@ -112,4 +112,3 @@ The query builder has `upsertOne`, which changes one document that matches, or i
 [^POS-38710]: **POS-38710.** The query builder for MongoDB must have `upsertOne`, which changes one document that matches, or inserts one if none does. *Applies to:* The query builder for MongoDB.
 [^POS-28730]: **POS-28730.** The query builder for MongoDB must have no `upsertMany`. *Applies to:* The query builder for MongoDB, because MongoDB would insert at most one document, and the name would promise more.
 [^POS-48429]: **POS-48429.** The number of updated documents must be MongoDB's own, which doesn't count a document that matched but already had the value. *Applies to:* Every update in the query builder for MongoDB.
-

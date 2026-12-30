@@ -1,7 +1,8 @@
 ---
 type: Subject Page
 title: "Databases"
-description: "What Prisma needs from the code for one database: target, adapter, driver, how they are described and put together, and what the code for all databases may ask of them. For example: the adapter writes the SQL, and query code doesn't. How a database differs in one respect belongs to the subject of this respect, and which versions are supported belongs to \"Supported platforms\"."
+description: "How Prisma ORM works with databases that differ: what the target of a database consists of, what a family is, how a query finds out what a database can do, who writes the statement and who sends it, and what somebody has to write to add a database. For example: the adapter writes the SQL, and no shared code asks which database it is working with. How a database differs in one respect, such as its migrations, belongs to the subject of this respect, and which versions are supported belongs to \"Supported platforms\"."
+x-presents: [POS-25954, POS-28075]
 x-belongs-to: /design/overview.md
 ---
 
@@ -9,90 +10,316 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-The code for one database keeps everything that is specific to it out of the runtime, the core and the query lanes. That is what makes the core portable. This section explains the design, which stands in full in [Adapters & Targets](../../architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md).
+Prisma ORM works with PostgreSQL, MySQL, MariaDB, SQLite and MongoDB. For each of them, it has a *[target](../glossary.md#target)*: the code that supports this one database. All other code is shared. It works through the target, and doesn't know which database it is working with.[^POS-28075] So somebody can add a database without changing the shared code.[^POS-75993]
 
-## The design
+[^POS-28075]: **POS-28075.** Shared code must call an interface that each target implements, and never ask which database it is working with. *Applies to:* The framework and the families. Asking the adapter for the name of its database, and then deciding in the shared code, is the same mistake.
+[^POS-75993]: **POS-75993.** It must be possible to add a database without changing the framework. *Applies to:* Every database. If it has the data model and query language of a family, the family stays as it is, too, and only a target is added. Otherwise it also needs a family.
 
-**The goals:** adding a new SQL dialect or a database of another kind is straightforward and doesn't touch the core. The core of the contract stays thin. And all plans stay alike, so that lanes are portable and verification works across them.
+This page follows one call of the *ORM client*, the part of Prisma ORM with which an application queries its models. The application keeps users in a SQL database, and no two of them have the same email address:
 
-Each part has one responsibility:
+```prisma
+model User {
+  id    Int    @id @default(autoincrement())
+  email String @unique
+  role  Role
+}
 
-| Part | Is responsible for | Leaves to others |
-| --- | --- | --- |
-| *Family*, such as SQL | What databases with a common query language and model share | Everything about a single dialect |
-| *Target* | What the database is: its types and values, its kinds of entities, its migrations, and which capabilities each version provides | Rendering queries |
-| *Adapter* | Turning a query into what the database understands, always in the same way. On SQL, parameters are passed safely, and names are quoted and escaped by fixed rules. It maps the database's errors to Prisma's, and brings what the database explains about a query into one form | Connections and transactions. It declares no capabilities |
-| *Driver* | Connections, transactions and sending; whether several streams run at the same time; which capabilities the connection provides | Anything about the dialect |
-| *Extension pack* | Codecs and operations | Capabilities, of which it declares none |
-| *Lane* | Plans | Executing them |
-| *Runtime* | Orchestrating all of these | Dialect and transport |
-
-**What this layer doesn't do:** the runtime and the adapter own no pools and no sockets. The adapter never splits one plan into several statements: what needs several steps emits several plans. And nothing here changes the contract or computes one of its hashes again.
-
-### Principles
-
-- **Thin core, fat targets.** The core defines stable abstractions and validation, and targets and adapters implement the specifics.
-- **Branch on capabilities, not on the target.** Lanes and the runtime read the capabilities that the contract requires, and remain unaware of the database. The components for MongoDB declare none, so its contracts require none. Even a branch on a capability is the second choice: a lane rather states what it means, and the adapter renders it. Code that needs a certain extension uses the typed helpers that this extension exports.
-- **The contract, the adapter and the driver must agree on the target.** The contract names its target and family, and each component names its own. A combination that doesn't match is refused, and never tried. Which adapter and driver are used is a matter of configuration, and not part of the contract.
-- **Deterministic lowering.** For the same contract and the same query, an adapter must always render the same output. Hashes of plans, tests that compare the exact SQL, and agents who predict a result all depend on it ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
-- **One call, one execution unit.** A plan is one SQL statement, or one command on MongoDB. This makes execution predictable and lets it be verified.
-- **A reader who breaks off leaves nothing behind.** If an application breaks out of the loop over the rows or calls `return()`, the driver closes what is still open on the server, and gives back the connection if it took one for this query. Doing so twice does no harm. A write runs to its end. Nobody notices a reader who only stops reading.
-- **A target that extends another replaces only what differs.** It reuses the other's implementations and copies no code. MariaDB is built this way on MySQL ([ADR 325](../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
-- **A database gets a family of its own unless it shares a real interface with others.** SQL databases share a query language and the relational model. "Document databases" share no such thing, so MongoDB is its own family.
-
-### How the framework gets behavior that only a target knows
-
-PostgreSQL writes a cast as `expr::type`, and SQLite as `CAST(expr AS type)`. The code that needs to know can't ask `if (target === 'postgres')`, because the framework is target-agnostic by design, and the set of targets is open. So the decision lives in the adapter. The framework defines one interface, each target ships an object that implements it, and everything that is specific to a dialect goes through it: rendering, mapping errors, reading the contract signature.
-
-```ts
-export interface Adapter<Query, Contract, Statement> {
-  lower(query: Query, contract: Contract): Statement;
-  readContractSignature(database: Queryable): Promise<ContractSignature>;
+enum Role {
+  USER
+  ADMIN
 }
 ```
 
-An adapter is a service: the package of a target exports a function that creates it, and its class stays private ([Packages and layering](packages-and-layering.md#a-service-with-state-interface-and-factory-function)).
+From these models, Prisma ORM makes the *[contract](../glossary.md#contract)*, a file that describes the data that the application needs ([Data contract](data-contract.md)). All other parts work from this file.[^POS-76997]
 
-**One descriptor brings all of this together.** Each target describes itself in a single object, with one property for each interface that the framework may call: planning migrations, reading and writing contracts, verifying a schema. There is no second register beside it. If the framework needs another interface, the descriptor gets one more property, and the targets and the code that exist stay as they are. A target that is built on another can take over its descriptor and replace single properties.
+[^POS-76997]: **POS-76997.** All other parts of Prisma ORM must work from the emitted contract, and take from it what they know of the application's data. *Applies to:* Queries, migrations, checks of a database and tools. *Why:* [Data contract](data-contract.md#data-contract)
 
-**Use an adapter** when shared code needs behavior at run time that varies with the target. **Don't use one** in these cases:
+The call creates a user with a certain email address, or makes the existing one an admin. It returns the user in both cases:
 
-- The answer is the same on every target. The adapter exists to capture variation, and code without variation stays flat.
-- The framework can model the variation itself, as a method of a class that it owns. The adapter is for behavior that the framework cannot model. If it can model it, it should ([Packages and layering](packages-and-layering.md#one-tree-on-three-levels-framework-family-and-target)).
-- It is a single branch in one subsystem, and no second adopter is plausible. An adapter interface with a single permanent implementer is over-abstracted: use a concrete type until the second target exists.
+```ts
+const user = await db.orm.User.upsert({
+  create: { email, role: 'USER' },
+  update: { role: 'ADMIN' },
+  conflictOn: ['email'],
+});
+```
 
-Four mistakes defeat this design:
+An application writes this on MySQL and on SQLite. On PostgreSQL, a database can have several schemas, so the application names the schema as well: `db.orm.public.User`.[^POS-66817] The rest of the call is the same. But PostgreSQL and MySQL need different SQL for it, and MySQL even needs two statements.
 
-- **Asking the adapter who it is.** `adapter.profile.target === 'postgres'` is the same branch with an extra hop. Shared code calls the adapter's methods, and never uses its identity.
-- **An interface that grows with every caller** becomes hard to implement. Ask whether the new caller is really framework code, and divide the interface.
-- **An interface for one target only,** as above.
-- **An adapter that checks for its own target.** PostgreSQL's adapter *is* PostgreSQL. If it has to ask, the wrong abstraction is in play.
+[^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Plans, and new ways to write a query](queries/plans.md#the-schema-of-a-table-is-chosen-when-the-query-is-written-and-never-looked-up-again)
 
-### How a feature that not every database has is used
+## The target of a database consists of a target descriptor, an adapter and a driver
 
-PostgreSQL and SQLite support `RETURNING` on `INSERT`, and MySQL doesn't. The framework can't pretend that the feature is universal, and it can't check for the database wherever `RETURNING` might apply. Instead, it asks whether the contract requires the capability `db.returning`. If it does, the clause is there. If not, the ORM client reads the rows with a separate `SELECT`, and the query builder, whose plans are one statement each, refuses the method. The ORM client refuses, too, where a `SELECT` can't find the rows: creating several rows whose keys the database generates, and returning them, would need all of these keys, and a database without `RETURNING` reports at most one for each statement ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
+Each of the three has one task:[^POS-57191]
 
-The gate stands where the feature is used, and names a capability, never a target. The check for a target looks similar, but only the capability is honest about what the code depends on. Who declares a capability, and where it is checked, is in [ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).
+[^POS-57191]: **POS-57191.** The target of a database must consist of a target descriptor, an adapter and a driver, kept separate so that one can be exchanged. *Applies to:* Every target. An application that reaches PostgreSQL over HTTP, for example, uses another driver with the same target descriptor and adapter. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#target-descriptor-adapter-and-driver-in-detail)
 
-**When a capability is absent, the framework falls back or refuses honestly. It never silently assumes.** A gate that falls back without telling the caller is a trap, because operators discover the difference only when results diverge. So a degradation is surfaced, through a structured warning or a guardrail. If there is no safe fallback, the feature is refused with a clear error ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+- The *target descriptor* describes the database: its types, the kinds of objects in it, how its schema is changed, and what each of its versions can do.[^POS-83521]
+- The *[adapter](../glossary.md#adapter)* writes statements in the language of the database.[^POS-25954]
+- The *[driver](../glossary.md#driver)* connects to the database, sends the statements, and receives the rows.[^POS-25855]
 
-This is about a degradation that nobody chose. The author of a contract can also leave a capability out in order to get another strategy, for example `db.jsonAgg`, so that the ORM client loads related rows with one query per relation. That choice is explicit, and needs no warning ([ADR 335](../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
+[^POS-83521]: **POS-83521.** The target descriptor must say everything that is true of the database itself: its types with their codecs, the kinds of objects in it, how its schema is changed, and what each of its versions can do. *Applies to:* Every target. What has to do with writing or sending a query belongs to the adapter and the driver.
+[^POS-25954]: **POS-25954.** The adapter must write the statement that the database receives, and what builds the plan must leave this to the adapter. *Applies to:* Every plan, from the ORM client, the query builder or a way to write queries that a package adds. The statement is SQL text on SQL databases, and a command on MongoDB. In raw SQL, the user writes the text. *Why:* [Queries](queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs), [The ORM client](queries/orm-client.md#the-orm-client), [Plans, and new ways to write a query](queries/plans.md), [Plans, and new ways to write a query: A new way to write queries is free in its form, but its plans follow the rules of all plans](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
+[^POS-25855]: **POS-25855.** Only the driver may connect to the database, send statements, and begin, commit or roll back transactions. *Applies to:* Every target. No other part of Prisma ORM has a connection.
 
-**Use a capability** for a feature that some databases lack, or that depends on the version of the database or on the connection. **Don't use one** in these cases:
+A query passes through them like this:
 
-- **Every supported database has the feature.** The gate then adds noise without signal, and should be removed.
-- **Without it, the contract would be broken,** and not only a feature unavailable. That belongs into the type of the contract.
-- **It only selects an implementation.** Whether rows are fetched with a cursor, for example, is a configuration option, with no fact about the database behind it. A choice that does follow from such a fact is a capability: the ORM client loads an include in one query only if the contract requires what this needs from the database.
+```mermaid
+flowchart LR
+  O["ORM client"] -- plan --> R["Runtime"]
+  R -- plan --> A["Adapter"]
+  A -- statement --> R
+  R -- "statement, values" --> D["Driver"]
+  D <--> DB[("Database")]
+  D -- rows --> R
+```
 
-A key names what the database or connection can do, not how Prisma uses it, and begins with who must provide it, `db.` or `conn.`, so that each is checked by whoever can see it. Two facts get two keys, even if one method uses both: that a database can skip rows that collide on insert is one capability, and that it can do so without a named constraint is another. This leaves room for a database that has only the first: the method has an optional argument for the constraint, and such a database can require it through the second key, without a change of the API.
+The ORM client turns the call into a *[plan](../glossary.md#plan)*, which says what a single statement is to do. The *runtime*, the part of Prisma ORM that runs queries, has the adapter write this statement, and hands it to the driver.[^POS-37903] *[Codecs](../glossary.md#codec)* convert the values, in both directions: the email address on its way to the database, and the columns of the user on the way back.[^POS-23866]
 
-**A key never changes its meaning once it is published.** A new meaning needs a new key. The lists of what a version of a database or a driver provides don't change within a major version either, so a contract that nobody edits goes on requiring the same.
+[^POS-37903]: **POS-37903.** The runtime must have the adapter write the statement of a plan, and pass it on to the driver without looking into it. *Applies to:* Every query on every database.
+[^POS-23866]: **POS-23866.** Codecs must convert the values between the application and the database, in both directions. *Applies to:* Every query on every database.
 
-## More rules
+The parts are separate, so that one can be exchanged.[^POS-57191] An application that reaches its PostgreSQL over HTTP, for example, uses another driver, and keeps the target descriptor and the adapter.
 
-- **An application names target, adapter and driver in one place,** its `prisma.config.ts`. The commands discover nothing, and import no code for a database themselves ([ADR 150](../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)).
-- **Each is described by a plain object** with a function that creates it. Importing one has no side effects ([ADR 151](../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md), [ADR 152](../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)).
-- **The application installs the library that connects to its database,** such as `pg` or `mongodb`, as a peer dependency ([ADR 219](../../architecture%20docs/adrs/ADR%20219%20-%20Database%20driver%20coupling%20-%20framework%20owns%20user-facing%20types%20and%20driver%20is%20a%20single-major%20peer%20dependency.md)).
+## Databases with the same data model and query language belong to one family
+
+PostgreSQL, MySQL, MariaDB and SQLite all store rows in tables, and are queried in SQL. They form the *SQL [family](../glossary.md#family)*.[^POS-62944] What follows from tables and SQL is written once, in the code of the family: how a contract describes tables, how a plan represents an `INSERT` or a `SELECT`, and the interfaces that each adapter and each driver of the family implements.[^POS-42177] A target adds only what its own database has.[^POS-42177]
+
+[^POS-62944]: **POS-62944.** Databases with the same data model and query language must belong to one family. *Applies to:* PostgreSQL, MySQL, MariaDB and SQLite form the SQL family. MongoDB belongs to the family Mongo.
+[^POS-42177]: **POS-42177.** What several databases of a family have in common must be written once, in the shared code, and a target must add only what its own database has. *Applies to:* Every family. For the SQL family, this is what follows from tables and SQL: how a contract describes tables, how a plan represents a statement, and the interfaces of adapters and drivers.
+
+So there are three levels of code:
+
+1. The *framework* serves all databases. It knows no database and no query language.[^POS-19607]
+2. A family knows one data model and one query language.
+3. A target knows one database.
+
+[^POS-19607]: **POS-19607.** The framework must know no database and no query language. *Applies to:* All code of the framework, which serves every database.
+
+For a target, the first two are the *shared code*. Each level can use the ones before it, and never one after it.[^POS-24250] A family doesn't use another family.[^POS-13727] A target can use another target of its family, as MariaDB's does with [MySQL's](#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs) ([Packages and layering](packages-and-layering.md)).[^POS-64716]
+
+[^POS-24250]: **POS-24250.** Of the three levels of code, a family may use the framework, and a target the framework and its family, but never the other way round. *Applies to:* The framework, the families and the targets.
+[^POS-13727]: **POS-13727.** A family must not use another family. *Applies to:* Every family.
+[^POS-64716]: **POS-64716.** A target may use another target of its family, and then must not copy its code, but replace only what differs. *Applies to:* Every target, such as that of MariaDB, which uses MySQL's. A correction of the one then reaches the other. *Why:* [MySQL and MariaDB](databases/mysql-and-mariadb.md#mysql-and-mariadb)
+
+MongoDB belongs to a family of its own, *Mongo*.[^POS-62944] There is no family for document databases, because these share too little.[^POS-48261] MongoDB and Firestore, for example, have different query languages and organize their data differently, so Firestore would need another family. Mongo has only one target today. Family and target are kept apart all the same, so that a database that is compatible with MongoDB can get a target without a change to the family ([MongoDB](databases/mongodb.md)).[^POS-15132]
+
+[^POS-48261]: **POS-48261.** There must be no common family for document databases. *Applies to:* MongoDB belongs to the family Mongo. Another document database with a query language of its own, such as Firestore, needs another family.
+[^POS-15132]: **POS-15132.** The family Mongo and the target for MongoDB must be kept apart, although the family has only one target. *Applies to:* A database that is compatible with MongoDB can then get a target without a change to the family.
+
+## The target descriptor says which types, objects and features a database has
+
+It is the place for everything that is true of the database itself, and has nothing to do with writing or sending a query:[^POS-83521]
+
+- **The types,** with their codecs. In the model, `email` is only a `String`. PostgreSQL's target stores this as `text`, and MySQL's as `varchar(191)`, which MySQL can index.
+- **The kinds of objects that only this database has.** PostgreSQL has policies for *row-level security*, which say which rows a user of the database can see or change. The framework and the SQL family have no word for them.[^POS-67617] The target adds them to the contract and to migrations, through interfaces that every target and extension can use ([PostgreSQL](databases/postgresql.md)).[^POS-67617]
+- **How the schema is changed:** the operations of a migration, the *planner*, which works out which ones are needed, the *runner*, which carries them out, and the check whether a database satisfies a contract ([Migrations](migrations.md)).
+- **The features of each version.** That PostgreSQL 17 can do something is true with every adapter and every driver.[^POS-74677]
+
+[^POS-67617]: **POS-67617.** A target must add the kinds of objects that only its database has through interfaces that every target and extension can use, and the framework and the family must have no word for them. *Applies to:* Every such kind in the contract and in migrations, for example the policies for row-level security on PostgreSQL. *Why:* [Data contract](data-contract.md#the-support-for-a-database-or-an-extension-such-as-postgis-can-add-column-types-and-other-entries-to-the-contract), [PostgreSQL](databases/postgresql.md#users-write-policies-in-the-contract-and-only-postgresqls-target-knows-what-they-mean)
+[^POS-74677]: **POS-74677.** The target must declare which capabilities a database has, and the driver which ones a connection has. *Applies to:* Every capability. *Why:* [Capabilities](databases/capabilities.md#the-target-descriptor-declares-what-a-database-can-do-and-the-driver-what-a-connection-can-do), [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+
+## The contract lists the features that a database must have for the application
+
+Some features exist only in some databases or versions, or only over some connections. PostgreSQL has `RETURNING`, for example, with which an `INSERT` returns the row that it has written. MySQL doesn't have it. Prisma ORM calls such a feature a *[capability](../glossary.md#capability)*.[^POS-39994] A version of a database or a connection *provides* it, and a contract *requires* it.
+
+[^POS-39994]: **POS-39994.** A feature that not every database or connection offers must be a capability. *Applies to:* Every feature of a SQL database or its connection that Prisma ORM uses only where it exists. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#capabilities), [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+
+Each capability has a key. If the key begins with `db.`, the database has to provide the capability, as with `db.returning`.[^POS-26265] The target descriptor declares this for each version of the database.[^POS-74677] If it begins with `conn.`, the connection has to provide it.[^POS-26265] The driver declares this, because only the driver knows how it connects.[^POS-74677] `conn.interactiveTransactions`, for example, means that a transaction can stay open over several statements. Over HTTP, this isn't always possible.
+
+[^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Applies to:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Why:* [The contents of contract.json](data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
+
+The author of the contract writes the list of the capabilities that the application requires.[^POS-60726] Two lines are usually enough, because Prisma ORM supplies a list for each version and for each driver:[^POS-89890]
+
+[^POS-60726]: **POS-60726.** The contract must list the capabilities that the application requires. *Applies to:* Every contract for a SQL database. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#capabilities), [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+[^POS-89890]: **POS-89890.** Prisma ORM must supply a list of capabilities for each version of a database and for each driver, which the author of a contract can include. *Applies to:* The supported versions of SQL databases, and their drivers, for example `postgres18` and `postgresDriver`. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#whoever-writes-the-contract-lists-the-capabilities-that-the-application-requires)
+
+```prisma
+capabilities {
+  +mysql8_4
+  +mysqlDriver
+}
+```
+
+Prisma ORM adds nothing to what the author has written.[^POS-14665] Before it *signs* a database, which means recording in it that it satisfies the contract, it checks the version, and refuses if a required capability is missing.[^POS-88275] The client checks its connection.[^POS-61587] If something is missing there, creating the client is a type error, provided that TypeScript knows the type of the contract.[^POS-61587] At run time, the client logs a warning ([Capabilities](databases/capabilities.md)).[^POS-61587]
+
+[^POS-14665]: **POS-14665.** Prisma ORM must never add a capability to those that the author of a contract has listed. *Applies to:* Every contract. So every key in a message can be found in the author's own source. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#whoever-writes-the-contract-lists-the-capabilities-that-the-application-requires)
+[^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
+[^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Applies to:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
+
+## The ORM client plans a query with the features in the contract, and no others
+
+When the application makes the call, the ORM client reads the list in the contract.[^POS-16049] It doesn't ask the database.[^POS-16049] So which statements a call needs is known before the application connects. In the example, the contracts for PostgreSQL and MySQL list different capabilities, so the plans differ, too:
+
+[^POS-16049]: **POS-16049.** The ORM client must decide from the call and the contract alone which statements it sends, and try nothing out in the database. *Applies to:* Every read and write of the ORM client on SQL databases. *Why:* [Queries](queries.md#one-call-of-the-orm-client-can-run-several-plans), [The ORM client](queries/orm-client.md#a-read-is-one-statement-wherever-the-database-can-load-related-records-in-it)
+
+| Capability in the contract | Contract for PostgreSQL | Contract for MySQL |
+| --- | --- | --- |
+| `db.insertOnConflictTarget`: the database can be told to react only to a conflict on certain columns | Listed. The plan says: if `email` is taken, update the role | Not listed, because MySQL lacks it. The plan says: if there is any conflict, update the role |
+| `db.returning`: a statement can return the rows that it has written | Listed. The plan also asks for the user | Not listed, because MySQL lacks it. The ORM client makes a second plan, which reads the user by the email address |
+
+Prisma ORM never uses a feature in the hope that it is there.[^POS-89958] If a capability is missing, one of three things happens ([Queries](queries.md)):
+
+[^POS-89958]: **POS-89958.** Prisma ORM must never use a feature in the hope that the database has it. *Applies to:* Every feature that is a capability. If the contract doesn't list it, the ORM client takes another way or refuses the call, or a method doesn't exist.
+
+- **The ORM client takes another way.** The second plan leads to the same result as `RETURNING`.[^POS-50893]
+- **The ORM client refuses the call, if no other way is safe.**[^POS-35885] In the example, "any conflict" can only be one on `email`: the only other unique column is `id`, which the database generates. Suppose that `User` also had a unique `username`. MySQL would then make somebody an admin who has the same `username` and another email address. So the ORM client refuses the call on MySQL.[^POS-56711] The error names the missing capability, `db.insertOnConflictTarget`. No version of MySQL provides it, so it doesn't help there to add it to the list.
+- **A method doesn't exist.** With the *query builder*, the user writes each statement, close to SQL, so it can't add a second one by itself. Without `db.returning`, it has no method `returning()`, and TypeScript shows this while the author types.[^POS-26766]
+
+[^POS-50893]: **POS-50893.** If the contract doesn't list a capability, the ORM client must do what was asked in another way, where there is one. *Applies to:* Every call of the ORM client that would use the capability, such as a query of its own for each relation. Where there is no other way, the feature is refused. *Why:* [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+[^POS-35885]: **POS-35885.** A feature whose capability the contract doesn't list must be refused, by TypeScript wherever the types can show it, and otherwise by an error that names the capability. *Applies to:* The ORM client and the query builder. The exception is what the ORM client can do in another way. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection), [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
+[^POS-56711]: **POS-56711.** If the contract lacks `db.insertOnConflictTarget`, the ORM client must refuse an `upsert` when another unique key than the named one could be taken. *Applies to:* SQL databases on which an upsert can't be limited to certain columns, such as MySQL and MariaDB. A key that the database generates can't be taken. The ORM client knows only the unique indexes that the contract lists. *Why:* [MySQL and MariaDB](databases/mysql-and-mariadb.md#on-both-a-failed-migration-isnt-undone-and-an-upsert-reacts-to-every-unique-key)
+[^POS-26766]: **POS-26766.** Without `db.returning` in the contract, the query builder must have no method `returning()`. *Applies to:* The query builder on SQL databases. It can't add a second statement by itself, and TypeScript shows this while the author types.
+
+The code that makes this choice asks for the capability, and not whether the database is MySQL.[^POS-72939] The capability is what the choice really depends on. So the same code is right for MariaDB, and for a database that somebody adds next year.
+
+[^POS-72939]: **POS-72939.** What builds a query must go by the capabilities that the contract lists, and never by the name of the database. *Applies to:* The ORM client, the query builder and every way to write queries that a package adds, wherever databases differ. *Why:* [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it), [Plans, and new ways to write a query](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
+
+## The adapter writes each plan as one statement in the language of its database
+
+Many differences need no capability, because the databases can do the same and only the words differ.[^POS-25954] The adapter knows these words. From the plans of the example, the two adapters write these statements. The one for PostgreSQL is shortened at the end, where it lists the columns to return:
+
+```sql
+-- PostgreSQL
+INSERT INTO "public"."User" ("email", "role") VALUES ($1, $2)
+  ON CONFLICT ("email") DO UPDATE SET "role" = $3 RETURNING …
+
+-- MySQL, the first of two statements
+INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2) AS `new`
+  ON DUPLICATE KEY UPDATE `role` = ?3
+```
+
+**One plan becomes one statement,** or on MongoDB one command.[^POS-90169] The adapter never makes two out of it.[^POS-83517] What needs two statements has two plans, as on MySQL. So it is predictable what a plan does, and all plans can be verified in the same way, whichever part has built them.
+
+[^POS-90169]: **POS-90169.** A plan must describe exactly one statement. *Applies to:* Every plan. On SQL databases, it is one SQL statement, and on MongoDB one command. *Why:* [Queries: Queries](queries.md#queries), [Queries: On MongoDB, the ORM client is used in the same way, and the query builder builds pipelines](queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines), [Queries on MongoDB](queries/mongodb.md#queries-on-mongodb)
+[^POS-83517]: **POS-83517.** The adapter must neither change what the statement in a plan does nor make several statements of it. *Applies to:* Every plan on SQL databases. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract), [Queries](queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs)
+
+**The same plan always becomes the same statement,** as long as the contract and the version of the adapter are the same.[^POS-33500] The adapter puts nothing into the text that changes by itself, such as the time or a random name.[^POS-61670] So tests can compare the exact SQL, equal queries can be recognized by a hash, and an agent can predict what will be sent ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).[^POS-43751]
+
+[^POS-33500]: **POS-33500.** With the same version of the adapter, the same query must always give the same SQL. *Applies to:* Every query on SQL databases, also from a way to write queries that a package adds. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract), [Plans, and new ways to write a query](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
+[^POS-61670]: **POS-61670.** The adapter must put nothing into a statement that changes by itself, such as the time or a random name. *Applies to:* Every adapter, so that tests can compare the exact text and equal queries can be recognized by a hash. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract)
+[^POS-43751]: **POS-43751.** Tests must compare the exact text that an adapter writes for a set of typical queries, with and without a capability where one matters. *Applies to:* Every adapter for a SQL database. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract)
+
+**The adapter writes no value into the statement.** It writes a placeholder, such as `$1` or `?1`, and the email address is handed to the driver separately.[^POS-45191] How the driver gets both to the database is its own affair ([ADR 155](../../architecture%20docs/adrs/ADR%20155%20-%20Driver%20Codec%20Boundary%20and%20Lowering%20Responsibilities.md)).[^POS-45191] Names of tables and columns do stand in the statement. The adapter quotes them by fixed rules, so that a name can't be taken for SQL.[^POS-98066]
+
+[^POS-45191]: **POS-45191.** The adapter must write no value of a query into the statement, but a placeholder, and the values must reach the driver separately. *Applies to:* Values from the application, on SQL databases. How the driver gets them to the database is its own affair.
+[^POS-98066]: **POS-98066.** The adapter must quote the names of tables and columns by fixed rules, so that a name can't be taken for SQL. *Applies to:* Every adapter for a SQL database. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract)
+
+**The adapter brings the answers to `EXPLAIN` into one form.**[^POS-99632] With `EXPLAIN`, a database says how it would run a query. The errors of all databases reach the application in one form, too.[^POS-99698] So nobody has to know the database to read them ([Errors](errors.md)).
+
+[^POS-99632]: **POS-99632.** The adapter must bring the answer of its database to `EXPLAIN` into the form that is common to all databases. *Applies to:* Every target.
+[^POS-99698]: **POS-99698.** The errors of a database must reach the application in the form that is common to all databases. *Applies to:* Every target.
+
+## The driver connects to the database and sends the statements
+
+The driver opens and closes connections, and begins, commits and rolls back transactions.[^POS-25855] No other part of Prisma ORM has a connection.[^POS-25855] In front of a database library such as `pg`, the driver is Prisma ORM's own layer, so the rest of Prisma ORM doesn't depend on the library.[^POS-96953]
+
+[^POS-96953]: **POS-96953.** The driver must be Prisma ORM's own layer in front of a database library, so that the rest of Prisma ORM doesn't depend on this library. *Applies to:* Every driver, for example in front of `pg`.
+
+It doesn't write or change what a query says.[^POS-68567] It gets the finished statement from the adapter, by way of the runtime, which passes it on without looking into it.[^POS-37903] What a finished statement looks like is agreed between the adapter and the driver of a target.[^POS-68567] The driver for MySQL, for example, knows that `?1` is the first value, and gives its library the plain `?` that this library expects.
+
+[^POS-68567]: **POS-68567.** The driver must not write a query or change what it says. *Applies to:* Every driver. It may bring the statement into the form that its library expects, for example turn `?1` into `?` on MySQL.
+
+On MySQL, the two statements of the example belong to one write, so the ORM client asks for a transaction. The driver keeps it open on one connection until both have run. The runtime never adds a transaction by itself.[^POS-80294]
+
+[^POS-80294]: **POS-80294.** The runtime must never add a transaction by itself. *Applies to:* Every query. The ORM client asks for one if a write takes several statements.
+
+The driver also decides how many queries can run at the same time.[^POS-62665] With a pool of connections, it is several. With a single connection, the next query waits or is refused. Over HTTP, each query is a request of its own.
+
+[^POS-62665]: **POS-62665.** The driver must decide how many queries can run at the same time. *Applies to:* Every driver. With a pool, it is several, with a single connection the next query waits or is refused, and over HTTP each query is a request of its own.
+
+If an application leaves the loop over the rows of a result early, the driver ends the query, and gives back the connection if it had taken one for it.[^POS-89659] A write still runs to its end.[^POS-89659]
+
+[^POS-89659]: **POS-89659.** If an application leaves the loop over the rows of a result early, the driver must end the query, and give back the connection if it had taken one for it. *Applies to:* Every driver, if the application breaks out of the loop or calls `return()`. A write still runs to its end. If the application only stops asking for rows, nobody notices. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#in-an-application-the-driver-is-created-first-and-gets-the-address-of-the-database-later)
+
+## Shared code calls an interface that each target implements, and never asks which database it is
+
+The upsert of the example shows why. MySQL doesn't know `ON CONFLICT`, and PostgreSQL doesn't know `ON DUPLICATE KEY UPDATE`. If shared code wrote the statement itself, with an `if` for each database, nobody could add a database without changing that code, and every other place like it.
+
+So the SQL family only defines an interface: "write this plan as a statement". The adapter of each target implements it, and the runtime calls it without knowing which target answers.[^POS-28075] To ask the adapter for the name of its database, and then decide in the shared code, would be the same `if` again.[^POS-28075]
+
+There is such an interface only where databases really differ.[^POS-70828] What is the same for all is written once, in the shared code, and what only one database will ever need stands only in its target.[^POS-42177][^POS-70828]
+
+[^POS-70828]: **POS-70828.** Shared code may have an interface for targets only where databases really differ, and what only one database will ever need must stand only in its target. *Applies to:* Every interface between shared code and targets. If a second target comes to need it, there is one. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-interfaces-for-targets-are-kept-small-because-every-target-has-to-implement-them)
+
+This is what two of the [principles](../principles.md) mean: "Thin core, fat targets", and "The framework provides affordances; targets implement specifics".
+
+## An application names its database in two files, and a mismatch is refused
+
+The two files are `prisma.config.ts`, for commands such as `db migrate`, and the file that creates the client, for queries. The commands belong to the *control plane* of Prisma ORM, and queries to its *execution plane* ([Overview](../overview.md)). Prisma ORM doesn't detect the database, so these files show what is in use.[^POS-94082]
+
+[^POS-94082]: **POS-94082.** Prisma ORM must not detect which database an application uses: `prisma.config.ts` names it for the commands, and the file that creates the client for queries. *Applies to:* Every application.
+
+Usually, both import a single package, such as `@prisma/orm-mysql`. It is called the *[facade](../glossary.md#facade)* of the database, and has already put the target descriptor, the adapter and the driver together:[^POS-46241]
+
+[^POS-46241]: **POS-46241.** The facade of a database must put its target descriptor, adapter and driver together, so that an application imports a single package. *Applies to:* Every database, for example `@prisma/orm-mysql`.
+
+```ts
+import mysql from '@prisma/orm-mysql/runtime';
+
+const db = mysql({ contract, url });
+```
+
+The two planes import different parts of this package, so the application doesn't load the code for migrations.[^POS-84914]
+
+[^POS-84914]: **POS-84914.** An application that only runs queries must not load the code for migrations. *Applies to:* Every facade. The control plane and the execution plane import different parts of it.
+
+An adapter for PostgreSQL can't be combined with the target descriptor of MySQL: this is a type error.[^POS-88731] The contract also names its target, as in `"target": "mysql"`.[^POS-36459] If an application gives this contract to `postgres()`, the client refuses it.[^POS-36459] The contract doesn't name an adapter or a driver.[^POS-96624] So the application can change to another driver with the same contract, if this driver provides all that the contract requires of a connection.[^POS-96624] If it can't keep a transaction open, for example, `conn.interactiveTransactions` has to come off the list first ([ADR 151](../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md), [ADR 152](../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)).
+
+[^POS-88731]: **POS-88731.** Parts of different databases must not be combinable: this must be a type error. *Applies to:* Target descriptors, adapters and drivers, whose descriptors name their target by an ID with a literal type. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#each-part-has-a-descriptor-and-importing-it-neither-connects-nor-changes-anything)
+[^POS-36459]: **POS-36459.** The contract must name its target, and a client must refuse a contract that names another one. *Applies to:* Every contract and every client. MySQL and MariaDB are two targets. *Why:* [The contents of contract.json](data-contract/contract-json.md#contractjson-leaves-out-entries-that-say-nothing-new-so-equal-contracts-have-equal-hashes), [MySQL and MariaDB](databases/mysql-and-mariadb.md#mariadb-has-its-own-target-so-that-a-contract-says-which-of-the-two-databases-it-is-for)
+[^POS-96624]: **POS-96624.** The contract must not name an adapter or a driver. *Applies to:* Every contract. An application can change to another driver with the same contract if this driver provides what the contract requires of a connection.
+
+## MariaDB's target reuses MySQL's and replaces only what differs
+
+MariaDB descends from MySQL and still resembles it. Its target uses the code for MySQL, without copying it, and replaces single values and methods.[^POS-64716] A target for CockroachDB could build on PostgreSQL's in the same way. If something is corrected for MySQL, the correction reaches MariaDB, too.
+
+The example needs one replacement. In every upsert, MySQL's adapter names the new row `new`, so that an update can use its values, as in `` `new`.`role` ``.[^POS-83199] MariaDB doesn't accept a name there. Its adapter leaves it out, and writes `` VALUES(`role`) `` for such a value.[^POS-83199] The update here needs neither, because it sets a fixed role:
+
+[^POS-83199]: **POS-83199.** In an upsert, MySQL's adapter must read the values of the new row with the name `new`, and MariaDB's with `VALUES()`. *Applies to:* Every upsert on the two databases, because MariaDB doesn't accept a name there. *Why:* [MySQL and MariaDB](databases/mysql-and-mariadb.md#mariadbs-target-replaces-a-few-methods-of-the-adapter-the-list-of-capabilities-and-how-a-schema-is-read)
+
+```sql
+-- MariaDB, the first of two statements
+INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2)
+  ON DUPLICATE KEY UPDATE `role` = ?3
+```
+
+The plans are the same as for MySQL, because the contract for MariaDB lacks the same two capabilities. MariaDB does have `RETURNING` for `INSERT` and `DELETE`, but not for `UPDATE`. The key `db.returning` stands for all three, so MariaDB doesn't provide it.[^POS-83633] So the ORM client makes a second plan here, too.
+
+[^POS-83633]: **POS-83633.** The key `db.returning` must stand for `RETURNING` on `INSERT`, `UPDATE` and `DELETE` together. *Applies to:* Every SQL database. MariaDB has it only for `INSERT` and `DELETE`, so it doesn't provide the capability. *Why:* [MySQL and MariaDB](databases/mysql-and-mariadb.md#mariadbs-target-replaces-a-few-methods-of-the-adapter-the-list-of-capabilities-and-how-a-schema-is-read)
+
+MariaDB still has a target of its own, and isn't an option of MySQL's.[^POS-83930] This way, the contract says for which of the two databases it was made, and the client for the one refuses a contract for the other ([MySQL and MariaDB](databases/mysql-and-mariadb.md)).[^POS-36459]
+
+[^POS-83930]: **POS-83930.** MariaDB must have a target of its own, and not be an option of MySQL's. *Applies to:* Every project on MariaDB, so that the contract says for which of the two databases it was made. *Why:* [MySQL and MariaDB](databases/mysql-and-mariadb.md), [MySQL and MariaDB: MariaDB has its own target, so that a contract says which of the two databases it is for](databases/mysql-and-mariadb.md#mariadb-has-its-own-target-so-that-a-contract-says-which-of-the-two-databases-it-is-for)
+
+## Somebody who adds a database writes a target, and at most a family
+
+The framework stays as it is.[^POS-75993] A new target implements the same interfaces as those that Prisma maintains, and stands in packages of its own.[^POS-80792] So anyone can add one ([Extensions](extensions.md)).
+
+[^POS-80792]: **POS-80792.** A target that somebody else writes must implement the same interfaces as those that Prisma maintains, and stand in packages of its own. *Applies to:* Every target, so that anyone can add one.
+
+How much there is to write depends on the new database. If it resembles one that has a target, only the differences are written.[^POS-64716] If it is another SQL database, it needs a full target, and uses the SQL family. If it has another data model or query language, it also needs a family.[^POS-75993]
+
+For a full target, the target descriptor needs types and codecs, the capabilities of each version, and the operations and the planner for migrations.[^POS-40031] The adapter has to write statements, and bring the answer to `EXPLAIN` into the common form. The driver has to connect, to send, to handle transactions and to pass on an `EXPLAIN`, and declares the capabilities of its connection.[^POS-40031] The errors of the database have to be brought into the common form.[^POS-99698] Tests compare the exact statements and the form of the `EXPLAIN`.[^POS-40031] And a facade puts all of this together for applications.[^POS-46241]
+
+[^POS-40031]: **POS-40031.** A full target must provide types and codecs, the capabilities of each version, the operations and the planner for migrations, an adapter, a driver, the errors of the database in the common form, tests of the exact statements, and a facade. *Applies to:* Every SQL database that doesn't build on another target.
+
+A family needs its own way to describe storage in a contract, its own form of plans, a way to write queries, operations for migrations, and the interfaces for its adapters and drivers.[^POS-34415] Its plans carry the same accompanying information as those of other families, so *middleware*, code that users add to observe or change queries, works with them, too.[^POS-14724]
+
+[^POS-34415]: **POS-34415.** A family must bring its own way to describe storage in a contract, its own form of plans, a way to write queries, operations for migrations, and the interfaces for its adapters and drivers. *Applies to:* Every family.
+[^POS-14724]: **POS-14724.** The plans of every family must carry the same accompanying information, so that middleware works with them all. *Applies to:* Every plan of every family.
+
+MongoDB was added in this way, although it has documents instead of rows, and no foreign keys. In its contract, only the part on storage has another form than for a SQL database.[^POS-86568] So a tool can read the models of any contract without knowing the database.[^POS-86568]
+
+[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Applies to:* Every contract. A tool can read the models of any contract without knowing the database. *Why:* [The contents of contract.json](data-contract/contract-json.md#contractjson-has-separate-sections-for-the-models-their-storage-and-the-required-capabilities), [MongoDB](databases/mongodb.md#mongodb)
+
+## More on this subject
+
+- [PostgreSQL](databases/postgresql.md): the reference for all other databases, and how row-level security comes from its target alone.
+- [MySQL and MariaDB](databases/mysql-and-mariadb.md): what differs between the two, and what they have in common.
+- [MongoDB](databases/mongodb.md): how a database with documents fits into the same design.
+- [Capabilities](databases/capabilities.md): how they are declared, listed and checked, and what becomes one.
+- [Target descriptor, adapter and driver in detail](databases/parts.md): what somebody who writes one has to provide.
 
 <!-- recall:begin -->
 
@@ -100,23 +327,23 @@ A key names what the database or connection can do, not how Prisma uses it, and 
 
 **Subject Page**
 
-- [Capabilities](databases/capabilities.md): What a capability is, who declares it, and what uses the list in the contract.
-- [MongoDB](databases/mongodb.md): What users of MongoDB are promised as a whole, what they give up, and how Prisma 8 compares with the `mongodb` driver, Mongoose and Prisma ORM 6. For example: Prisma 8 is meant to support transactions on MongoDB, and it does not enforce referential integrity there. Not here: how MongoDB differs in one respect, such as its indexes in migrations or what its queries can express. This belongs to the subject of that respect. Which versions of MongoDB are supported is in Supported platforms.
-- [MySQL and MariaDB](databases/mysql-and-mariadb.md): What is true of MySQL and MariaDB as a whole, such as what their users are promised. For example: MariaDB is its own target. How they differ in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
-- [PostgreSQL](databases/postgresql.md): What is true of PostgreSQL as a whole, such as what its users are promised. For example: PostgreSQL is the reference for all other databases. How it differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
-- [SQLite](databases/sqlite.md): What is true of SQLite as a whole, such as what its users are promised. For example: a database has a single namespace, so queries don't name one. How SQLite differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
+- [Capabilities](databases/capabilities.md): What a capability is, who declares it, how the author of a contract lists what it requires, and when the list is checked against the database and the connection. For example: a list for a version of a database doesn't change within a major version of Prisma ORM. What a query does if a capability is missing is explained on Databases, and all keys are in the capabilities reference.
+- [MongoDB](databases/mongodb.md): How a database with documents instead of rows fits into the design of Prisma ORM: which data stands together in one document, how the contract is enforced in MongoDB, what the application has to do itself, and how migrations run without transactions for the schema. For example: Prisma ORM doesn't enforce referential integrity on MongoDB. What queries can express belongs to "Queries on MongoDB", and which versions are supported to "Supported platforms".
+- [MySQL and MariaDB](databases/mysql-and-mariadb.md): How MariaDB's target reuses MySQL's, what differs between the two and in which part each difference stands, and what is the same for both. For example: MariaDB has a target of its own, and isn't an option of MySQL's. How the two differ from other databases in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
+- [Target descriptor, adapter and driver in detail](databases/parts.md): What the parts of a target have to provide, for somebody who writes one: descriptors, the interfaces that the shared code calls, how an adapter keeps its output constant, how a driver connects and stops, and how the commands find out what a family supports. For example: in an application, a driver is created without the address of a database, and gets it later. What the parts are for is explained on Databases.
+- [PostgreSQL](databases/postgresql.md): What is particular to PostgreSQL among the databases of Prisma ORM: it is the reference for all others, and its target adds row-level security, for which the shared code has no word. For example: policies are compared by a name that contains a hash of their content. How PostgreSQL differs in another respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
 
 **ADR**
 
-- [ADR 016: Adapter SPI for lowering relational AST](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md): The adapter of a SQL database turns the query tree into SQL and parameters. The same tree, contract and adapter version always give the same SQL, and golden tests check it. Query code reads the contract's capabilities and never asks which database it is. Changing what a query does or returns is breaking, but the text of the SQL may change in any release. Without a safe fallback, the adapter fails.
-- [ADR 150: Family‑Agnostic CLI and Pack Entry Points](../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md): An application names its family, target, adapter and extensions only in `prisma.config.ts`. No flag adds them, and nothing is discovered. The command line imports no code for a family, and calls what the config supplies. Each package has separate entry points: `/control` for tools and `/runtime` for execution. The helper functions that the record names may be out of date.
-- [ADR 151: Control Plane Descriptors and Instances](../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md): For commands and migrations, each family, target, adapter, driver and extension is an immutable descriptor with a `create()` function that makes an instance. Each `./control` entry point exports its descriptor as default. The IDs of family and target are literal types, so a wrong combination doesn't compile. No descriptor here declares capabilities. ADR 152 does the same for the runtime.
-- [ADR 152: Execution Plane Descriptors and Instances](../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md): At run time, each target, adapter, driver and extension is an immutable descriptor with a `create()` function, exported as default from `./runtime`. Importing one has no side effects. SQL descriptors state codecs and operations themselves, so queries can be built without creating an instance. The family isn't part of the stack. A wrong combination of family or target doesn't compile.
-- [ADR 159: Runtime Driver Lifecycle (Instantiation vs Binding vs Connection)](../../architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md): A driver is created without a connection and without reading the environment. `connect(binding)` then gives it its URL, pool or client, and before that every use fails at once. "Driver" means our interface, not the library below it. A target declares the session settings that it needs, and the driver sets them on each connection. A codec never sets one: it refuses a value that it can't read.
-- [ADR 204: Domain actions vs composable primitives in the control plane](../../architecture%20docs/adrs/ADR%20204%20-%20Domain%20actions%20vs%20composable%20primitives%20in%20the%20control%20plane.md): The interface of a database family has actions, each for one intent of a user, such as `verify`, and primitives, which only return data, such as `introspect`. An action is built from primitives and never calls another action, because one intent would then be reported twice. If two actions need the same logic, it becomes a primitive.
-- [ADR 205: Postgres cast emission is adapter policy, codec metadata stays descriptive](../../architecture%20docs/adrs/ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md): The adapter decides which parameters get a cast in the SQL, such as `$1::vector`, and a codec needs no setting for it. The PostgreSQL adapter lists the types that the database infers reliably, and casts all others, lists and enums included, to the plain name of their data type, without a length or precision. If a query uses a codec that isn't registered, it fails before it is sent.
-- [ADR 207: Family-instance capability views for the framework CLI](../../architecture%20docs/adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md): What only some database families can do, such as inferring a contract, is an optional capability that a family implements, and not part of the interface that all must have. The command line asks through `ControlClient` whether it is there, and never checks which family it has. If it is missing, the error names the capability, not the family. The contract store departs from this in recorded ways.
-- [ADR 219: Database driver coupling: framework owns user-facing types; driver is a single-major peer dependency](../../architecture%20docs/adrs/ADR%20219%20-%20Database%20driver%20coupling%20-%20framework%20owns%20user-facing%20types%20and%20driver%20is%20a%20single-major%20peer%20dependency.md): The application installs the database driver, such as `pg` or `mongodb`, as a peer dependency, and we support one major version at a time. A new major is a breaking release of ours. We re-export driver classes that users exchange with us, such as `ObjectId`, without wrapping them, and build no published type from the driver's option types.
+- [ADR 016: Adapter SPI for lowering relational AST](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)
+- [ADR 150: Family‑Agnostic CLI and Pack Entry Points](../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)
+- [ADR 151: Control Plane Descriptors and Instances](../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md)
+- [ADR 152: Execution Plane Descriptors and Instances](../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)
+- [ADR 159: Runtime Driver Lifecycle (Instantiation vs Binding vs Connection)](../../architecture%20docs/adrs/ADR%20159%20-%20Driver%20Terminology%20and%20Lifecycle.md)
+- [ADR 204: Domain actions vs composable primitives in the control plane](../../architecture%20docs/adrs/ADR%20204%20-%20Domain%20actions%20vs%20composable%20primitives%20in%20the%20control%20plane.md)
+- [ADR 205: Postgres cast emission is adapter policy, codec metadata stays descriptive](../../architecture%20docs/adrs/ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)
+- [ADR 207: Family-instance capability views for the framework CLI](../../architecture%20docs/adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md)
+- [ADR 219: Database driver coupling: framework owns user-facing types; driver is a single-major peer dependency](../../architecture%20docs/adrs/ADR%20219%20-%20Database%20driver%20coupling%20-%20framework%20owns%20user-facing%20types%20and%20driver%20is%20a%20single-major%20peer%20dependency.md)
 
 **Undivided Page**
 
