@@ -913,7 +913,7 @@
 ./components/control: function isStorageHashHex(storageHash: string): boolean
 ./components/control: function issueLabel(issue: SchemaDiffIssue): string
 ./components/control: function issueOutcome(issue: SchemaDiffIssue): ExpectationFailureReason
-./components/control: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
+./components/control: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly fix?: string | undefined; readonly nextActions?: readonly NextAction[] | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
 ./components/control: function migrationStatementJson(statement: ResolvedMigrationStatement): MigrationStatementJson
 ./components/control: function migrationSubjectJson(subject: MigrationSubject): MigrationSubjectJson
 ./components/control: function migrationSubjectKey(subject: MigrationSubject): string
@@ -2136,7 +2136,7 @@
 ./components: function makePslNamespaceEntries(models: readonly PslModel[], compositeTypes: readonly PslCompositeType[], extensionBlocks: readonly PslExtensionBlock[]): Readonly<Record<string, Readonly<Record<string, PslNamespaceEntry>>>>
 ./components: function mapRows<Row, Out>(result: AsyncIterableResult<Row>, map: (row: Row) => Out): AsyncIterableResult<Out>
 ./components: function materializeCodec(descriptor: AnyCodecDescriptor, ref: CodecRef, ctx: CodecInstanceContext): Codec
-./components: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
+./components: function migrationRunnerFailure<TCode extends MigrationRunnerFailure['code']>(code: TCode, message: string, options?: { readonly why?: string | undefined; readonly fix?: string | undefined; readonly nextActions?: readonly NextAction[] | undefined; readonly meta?: MigrationRunnerFailureMeta; readonly cause?: unknown; }): MigrationRunnerFailure & { readonly code: TCode; }
 ./components: function migrationStatementJson(statement: ResolvedMigrationStatement): MigrationStatementJson
 ./components: function migrationSubjectJson(subject: MigrationSubject): MigrationSubjectJson
 ./components: function migrationSubjectKey(subject: MigrationSubject): string

@@ -213,20 +213,21 @@ function invalidEntry(
 }
 
 const GO_AROUND =
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+  'If a database has finished the migration, leave its files as they are, and write a new migration that goes around it';
 
-const CORRECT = 'If no database has applied this migration, correct it: in migration.ts, ';
+const CORRECT = 'If no database has finished this migration, correct it: in migration.ts, ';
 
 const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'run-command',
-    label: 'Run the file again',
+    label:
+      'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
     command: 'node <migration folder>/migration.ts',
   },
   { kind: 'user-choice', label: GO_AROUND },
   {
     kind: 'open-url',
-    label: 'The steps for going around a migration',
+    label: 'If a database has finished the migration, follow the steps for going around it',
     url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
   },
 ];
@@ -238,11 +239,17 @@ function changeMigrationTs(change: string): Advice {
   };
 }
 
-const EMIT_CONTRACT: NextAction = {
-  kind: 'run-command',
-  label: 'Emit the contract, and then run the command again',
-  command: '{bin} contract emit',
-};
+/** The steps after a change of the contract source. `after` names the change, since somebody may read only one of them. */
+function emitContract(after: string): readonly NextAction[] {
+  return [
+    {
+      kind: 'run-command',
+      label: `${after}, emit the contract, with the --config of this command if it had one`,
+      command: '{bin} contract emit',
+    },
+    { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
+  ];
+}
 
 const CONTRACT_FILTER =
   'If this is the filter of an index in your contract, write it there without such a value, or take the index out: a contract cannot hold the value yet';
@@ -254,7 +261,7 @@ function changeIndexFilter(change: string): Advice {
     fix: `${CONTRACT_FILTER}. Then emit the contract, and run the command again. If you wrote the filter in migration.ts instead: ${inMigration.fix}`,
     nextActions: [
       { kind: 'edit-file', label: CONTRACT_FILTER },
-      EMIT_CONTRACT,
+      ...emitContract('After you changed the filter in the contract'),
       ...inMigration.nextActions,
     ],
   };
@@ -298,7 +305,7 @@ function dropByHand(change: string): Advice {
 }
 
 const RENAME_IN_VALIDATOR =
-  'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
+  'Or, if you wrote the validator in migration.ts, and no database has finished that migration, change the name there';
 
 const RENAME_FIELD: Advice = {
   fix: `In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. ${RENAME_IN_VALIDATOR}, and run the file again. ${GO_AROUND}.`,
@@ -308,7 +315,7 @@ const RENAME_FIELD: Advice = {
       label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
       reason: 'Prisma does not move the values stored under the old name.',
     },
-    EMIT_CONTRACT,
+    ...emitContract('After you gave the field another stored name in the contract'),
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },
     ...AFTER_CORRECTION,
   ],

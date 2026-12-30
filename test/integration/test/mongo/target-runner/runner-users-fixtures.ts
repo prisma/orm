@@ -20,6 +20,11 @@ const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** What a stopped run says of the next one when it recorded no migration. */
+export function nextRunText(dirName: string, from = 'origin') {
+  return `The database is recorded at contract ${from}, so the next run starts at migration "${dirName}" again.`;
+}
+
 /** A closed validator of a `users` collection whose documents require every one of `properties`. */
 export function usersSchema(properties: Record<string, Record<string, unknown>>) {
   return {
@@ -141,12 +146,25 @@ export function useUsersDatabase(dbName: string) {
     });
   });
 
-  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it. */
+  /** Runs `operations` as `db update` does, or, given a `directory`, as the migration in it; with `unsigned`, on a database without a contract signature. */
   async function run(
     operations: readonly AnyMongoMigrationOperation[],
     contract: MongoContract,
-    directory?: { readonly dirName: string; readonly spaceId?: string },
+    directory?: {
+      readonly dirName: string;
+      readonly spaceId?: string;
+      readonly unsigned?: boolean;
+    },
   ) {
+    const unsigned = directory?.unsigned === true;
+    if (unsigned) await live().collection('prisma_signatures').deleteMany({});
+    if (directory?.spaceId !== undefined) {
+      await controlAdapter.initSignature(
+        new MongoControlDriver(live(), connected()),
+        directory.spaceId,
+        { storageHash: 'origin', profileHash: 'p1' },
+      );
+    }
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
@@ -160,7 +178,7 @@ export function useUsersDatabase(dbName: string) {
       migrationEdges: [
         {
           ...buildFabricatedMigrationEdge({
-            currentSignatureStorageHash: 'origin',
+            currentSignatureStorageHash: unsigned ? undefined : 'origin',
             destinationStorageHash: 'dest',
             operationCount: operations.length,
           }),

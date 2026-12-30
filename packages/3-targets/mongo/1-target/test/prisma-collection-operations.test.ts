@@ -74,7 +74,7 @@ describe('an operation on a collection a later release added for Prisma', () => 
       message:
         'Op index.prisma_locks.create(name_1) is on collection "prisma_locks", in which Prisma keeps its own records in this database.',
       why: `In migration "${OLD_MIGRATION}" of space "app": The op is for a collection of the project's own that had this name. In this database, a later release of Prisma has created the collection for itself, which the property "_prisma" in its validator shows. The op would change Prisma's records. This command has changed none of the project's collections.`,
-      fix: 'If no database has applied this migration, correct it: in migration.ts, give the collection another name in each op. Then run the file again. If a database has applied it, leave its files as they are, and write a new migration that goes around it.',
+      fix: 'If no database has finished this migration, correct it: in migration.ts, give the collection another name in each op. Then run the file again. If a database has finished the migration, leave its files as they are, and write a new migration that goes around it.',
       nextActions: [
         { kind: 'edit-file' },
         { kind: 'run-command' },

@@ -45,6 +45,7 @@ import {
   NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
+  rememberingSignatureOps,
   StubInspectionExecutor,
   StubMongoAdapter,
   StubMongoDriver,
@@ -419,15 +420,7 @@ function makeLedgerHarness(): {
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const prismaCollectionOps: PrismaCollectionOperations = {
-    signatureLocation: 'prisma_signatures',
-    databaseConfigLocation: 'the collection prisma_config',
-    missingPrismaCollections: async () => [],
-    readSignature: async () => null,
-    readDatabaseConfig: async () => ({ policies: undefined }),
-    initSignature: async () => true,
-    updateSignature: async () => true,
-    deleteSignature: async () => false,
-    recordDatabasePolicies: async () => true,
+    ...rememberingSignatureOps(),
     writeLedgerEntries: async (_space, _startedFrom, entries) => {
       ledgerEntries.push(...entries);
     },
@@ -794,7 +787,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
       meta: {
         operationId: 'data_transform.backfill-status',
         mongoCode: 13,
@@ -830,7 +823,7 @@ describe('MongoMigrationRunner, a field rename stopped because documents already
 
 describe('MongoMigrationRunner, a collection rename stopped because the new collection exists', () => {
   it('says that the new collection exists, names both collections, and once that the failed apply changed nothing', async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
     const result = await executeFromMigrationDirectory(
@@ -844,13 +837,13 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then plan again. The failed apply changed nothing.',
+      why: `If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run \`prisma contract emit\`; then plan again. The database is recorded at contract empty, so the next run starts at migration "20261201T0000_occasions" again. The failed apply changed nothing.`,
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
   });
 
   it("names no migration.ts for an extension's migration, whose operations come from its package", async () => {
-    const harness = makeHarness();
+    const harness = makeHarness({ signed: true });
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
     const result = await executeFromMigrationDirectory(
@@ -860,7 +853,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     );
 
     expect(result.assertNotOk().why).toBe(
-      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.',
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The database is recorded at contract empty, so the next run starts at migration "20261201T0000_occasions" again. The failed apply changed nothing.',
     );
   });
 

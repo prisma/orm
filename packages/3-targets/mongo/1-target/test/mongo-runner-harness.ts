@@ -11,6 +11,7 @@ import type {
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import type {
   MongoAdapter,
@@ -38,6 +39,7 @@ import type {
   AnyMongoWireCommand,
 } from '@internal/mongo-wire';
 import { ifDefined } from '@internal/utils/defined';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import {
   MongoMigrationRunner,
@@ -63,6 +65,53 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   recordDatabasePolicies: async () => true,
   writeLedgerEntries: async () => {},
 };
+
+type StoredSignature = Awaited<ReturnType<PrismaCollectionOperations['readSignature']>>;
+
+/** A signature at the contract where the harness's plans start. */
+export const SIGNED_AT_START: StoredSignature = {
+  storageHash: EMPTY_CONTRACT_HASH,
+  profileHash: 'dest',
+  invariants: [],
+  updatedAt: new Date(0),
+};
+
+/** The signature operations of a database that keeps what the runner writes. */
+export function rememberingSignatureOps(
+  initial: StoredSignature = null,
+): PrismaCollectionOperations {
+  let signature = initial;
+  const write = async (
+    destination: Parameters<PrismaCollectionOperations['initSignature']>[1],
+  ): Promise<boolean> => {
+    signature = {
+      storageHash: destination.storageHash,
+      profileHash: destination.profileHash,
+      invariants: destination.invariants ?? [],
+      updatedAt: new Date(0),
+    };
+    return true;
+  };
+  return {
+    ...NOOP_SIGNATURE_OPS,
+    readSignature: async () => signature,
+    initSignature: (_space, destination) => write(destination),
+    updateSignature: (_space, _expected, destination) => write(destination),
+  };
+}
+
+const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}) covers that case.`;
+
+/** What a check that stops `db migrate` on a database without a signature says first. */
+export const NO_SIGNATURE = `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents. db sign compares only the schema, so there it can also record data changes that never ran. ${UPGRADE_SECTION}`;
+
+/** The same where the database's policies do not permit `db sign`. */
+export const NO_SIGNATURE_OR_SIGNING = `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents. ${UPGRADE_SECTION}`;
+
+/** The same text of the contract space of an extension. */
+export function ofSpace(space: string, text: string): string {
+  return text.replace('The database has', `Contract space "${space}" has`);
+}
 
 export class EventLog {
   readonly entries: string[] = [];
@@ -283,6 +332,7 @@ export function executeFromMigrationDirectory(
 
 export interface Harness {
   readonly runner: MongoMigrationRunner;
+  readonly deps: MongoRunnerDependencies;
   readonly driver: StubMongoDriver;
   readonly adapter: StubMongoAdapter;
   readonly inspectionExecutor: StubInspectionExecutor;
@@ -293,6 +343,8 @@ export interface Harness {
 export function makeHarness(
   options: {
     readonly ddlError?: unknown;
+    /** Whether the database has a contract signature, so that the CLI gives the steps after a failed check, and not the runner. */
+    readonly signed?: boolean;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
   } = {},
 ): Harness {
@@ -310,11 +362,14 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps:
+      options.prismaCollectionOps ??
+      rememberingSignatureOps(options.signed === true ? SIGNED_AT_START : null),
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {
     runner: new MongoMigrationRunner(deps),
+    deps,
     driver,
     adapter,
     inspectionExecutor,

@@ -303,7 +303,7 @@ describe("collections of Prisma's names in a contract", () => {
           {
             kind: 'run-command',
             label:
-              'Once no model is stored in "prisma_locks" in the contract source, emit the contract. Add the --config of this command if it had one',
+              'Once no model is stored in "prisma_locks" in the contract source, emit the contract, with the --config of this command if it had one',
             command: '{bin} contract emit',
           },
           { kind: 'user-choice', label: expect.stringMatching(/^Stop every write/) },
@@ -385,7 +385,7 @@ describe("collections of Prisma's names in a contract", () => {
 
       expect(error).toMatchObject({
         fix: expect.stringMatching(
-          /emit the contract\. .*: `\{bin\} contract emit`\. .*The upgrade instructions .*: https:\S+\. Once the documents/,
+          /emit the contract, .*: `\{bin\} contract emit`\. .*The upgrade instructions .*: https:\S+\. Once the documents/,
         ),
         nextActions: [
           { kind: 'edit-file' },

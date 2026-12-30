@@ -484,10 +484,10 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
     });
   });
 
-  it('changes neither prisma_config nor prisma_ledger in any migration after the first, which the runner cannot yet resume', () => {
+  it('changes neither prisma_config nor prisma_ledger in any migration after the first, as ADR 339 says', () => {
     expect(
       migrationsThatChangeConfigOrLedger(prismaCollectionsSpace().migrations),
-      "A migration after the first changes prisma_config or prisma_ledger. A run that stops after it, before the runner writes the _prisma document, makes the next command run the first migration again, which refuses the changed collection. Make the MongoDB runner write the _prisma space's document after each migration of that space first: see ADR 339, section 'MongoDB'.",
+      "A migration after the first changes prisma_config or prisma_ledger. ADR 339, section 'MongoDB', rules that out until the runner records each migration of the _prisma space, which it does now. Whoever adds the first such migration takes this test out and corrects the ADR.",
     ).toEqual([]);
   });
 

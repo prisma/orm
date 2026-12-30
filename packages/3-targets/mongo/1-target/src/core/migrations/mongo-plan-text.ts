@@ -18,6 +18,13 @@ export function joinedList(items: readonly string[]): string {
     : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+/** Clauses in a list joined with "and", with a comma before it when there are more than two, since a clause can hold a comma of its own. */
+export function joinedClauses(clauses: readonly string[]): string {
+  return clauses.length <= 2
+    ? clauses.join(' and ')
+    : `${clauses.slice(0, -1).join(', ')}, and ${clauses.at(-1)}`;
+}
+
 /** The names, quoted, in a list joined with "and". */
 export function quotedList(names: readonly string[]): string {
   return joinedList(names.map((name) => JSON.stringify(name)));

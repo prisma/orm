@@ -548,22 +548,23 @@ describe('FilterEvaluator', () => {
           {
             kind: 'edit-file',
             label:
-              "If no database has applied this migration, correct it: in migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
+              "If no database has finished this migration, correct it: in migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it",
           },
           {
             kind: 'run-command',
-            label: 'Run the file again',
+            label:
+              'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied it, leave its files as they are/,
+              /^If a database has finished the migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
-            label: 'The steps for going around a migration',
+            label: 'If a database has finished the migration, follow the steps for going around it',
             url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.OPERATION_UNSUPPORTED',
           },
         ],

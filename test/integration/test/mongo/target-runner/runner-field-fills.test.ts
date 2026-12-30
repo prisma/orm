@@ -21,6 +21,7 @@ import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
+import { nextRunText } from './runner-users-fixtures';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -389,7 +390,7 @@ describe('MongoMigrationRunner, a validator change whose documents a rewrite did
 
       if (result.ok) throw new Error('Expected the validator change to stop');
       expect(result.failure.why).toMatch(
-        /This operation did not change the validator\. Once the documents are fixed, run the command again; operations that already ran are skipped\. The operations that ran before the failure stay applied\.$/,
+        /This operation did not change the validator\. Once the documents are fixed, run the command again; operations that already ran are skipped\. The database is recorded at contract origin, .* The operations that ran before the failure stay applied\.$/,
       );
     },
     timeouts.spinUpMongoMemoryServer,
@@ -428,7 +429,7 @@ describe('MongoMigrationRunner, a data transform whose update leaves documents i
         code: 'MIGRATION.POSTCHECK_FAILED',
         message:
           'Operation data_transform.User.age failed: after its update, 1 document in collection users still matches its check',
-        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`,
+        why: `It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). Find them all with ${query} in mongosh. Change the update in the migration's migration.ts so it changes them too; then run that migration.ts with node; then run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_change')} The operations that ran before the failure stay applied.`,
         meta: {
           collection: 'users',
           documents: 1,
@@ -463,7 +464,7 @@ describe('MongoMigrationRunner, a planner rewrite whose check still finds docume
           /^It has _id ObjectId\("64b7f0c2a1b2c3d4e5f60718"\)\. Find them all with .* in mongosh\. The update this operation runs did not change them: another client may have written them during the apply, or the value it writes does not pass its own check\. Run the command again; operations that already ran are skipped\. If they are still found, change them by hand\./,
         ),
       });
-      expect(result.failure.why).not.toContain('migration.ts');
+      expect(result.failure.why).not.toContain('Change the update');
     },
     timeouts.spinUpMongoMemoryServer,
   );

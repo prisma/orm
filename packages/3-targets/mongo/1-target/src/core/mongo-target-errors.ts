@@ -29,12 +29,41 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
 
-/** The step after a change in a `migration.ts`. */
-const RUN_MIGRATION_TS: NextAction = {
-  kind: 'run-command',
-  label: 'Run the file again',
-  command: 'node <migration folder>/migration.ts',
-};
+export function choice(label: string): NextAction {
+  return { kind: 'user-choice', label };
+}
+
+export function edit(label: string): NextAction {
+  return { kind: 'edit-file', label };
+}
+
+/** How a step in words says which flags a command that acts on the database takes. */
+export const FLAGS = 'with the same --db and --config as this command';
+
+/** The same for `db sign`, which moves the project's `db` ref unless it is told not to. */
+export const SIGN_FLAGS = `${FLAGS}, and with --no-advance-ref unless this is your development database`;
+
+/** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
+export function runMigrationTs(after: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${after}, run the file, which writes ops.json again`,
+    command: 'node <migration folder>/migration.ts',
+  };
+}
+
+/** The edit before {@link runMigrationTs} when a wrong migration was corrected, with the condition of that edit. */
+export const CORRECTED_MIGRATION_TS =
+  'After you corrected the migration.ts of a migration that no database has finished';
+
+/** The step after a change of the contract source. `after` names the change. */
+export function emitContract(after: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${after}, emit the contract, with the --config of this command if it had one`,
+    command: '{bin} contract emit',
+  };
+}
 
 /** What to do about an error, as prose and as steps. */
 export interface Advice {
@@ -42,29 +71,44 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
-const GO_AROUND =
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+/** Steps as advice: the same steps as prose, one sentence each. */
+export function adviceOfSteps(steps: readonly NextAction[]): Advice {
+  return {
+    fix: steps.map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`).join(' '),
+    nextActions: steps,
+  };
+}
 
-/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
-export function correctOrGoAround(
-  code:
-    | 'MIGRATION.CONTRACT_SPACE_VIOLATION'
-    | 'MIGRATION.INVALID_OPERATION_ENTRY'
-    | 'MIGRATION.OPERATION_UNSUPPORTED',
-  change: string,
-): Advice {
-  const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
+const GO_AROUND =
+  'If a database has finished the migration, leave its files as they are, and write a new migration that goes around it';
+
+/** The codes whose entry in the error reference has the steps for going around a migration. */
+type GoAroundCode =
+  | 'MIGRATION.CONTRACT_SPACE_VIOLATION'
+  | 'MIGRATION.INVALID_OPERATION_ENTRY'
+  | 'MIGRATION.OPERATION_UNSUPPORTED';
+
+/** The way out when a database has finished the migration: the steps stand in the error reference under `code`. */
+export function goAroundSteps(code: GoAroundCode): readonly NextAction[] {
+  return [
+    { kind: 'user-choice', label: GO_AROUND },
+    {
+      kind: 'open-url',
+      label: 'If a database has finished the migration, follow the steps for going around it',
+      url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+    },
+  ];
+}
+
+/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has finished it. */
+export function correctOrGoAround(code: GoAroundCode, change: string): Advice {
+  const correct = `If no database has finished this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
     nextActions: [
       { kind: 'edit-file', label: correct },
-      RUN_MIGRATION_TS,
-      { kind: 'user-choice', label: GO_AROUND },
-      {
-        kind: 'open-url',
-        label: 'The steps for going around a migration',
-        url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
-      },
+      runMigrationTs(CORRECTED_MIGRATION_TS),
+      ...goAroundSteps(code),
     ],
   };
 }
@@ -84,11 +128,16 @@ export const ASK_EXTENSION_AUTHOR: Advice = {
       label: ASK_FOR_RELEASE,
       reason: 'This migration belongs to an extension, so leave its files as they are.',
     },
-    { kind: 'user-choice', label: 'Install that release' },
+    { kind: 'user-choice', label: 'Install the release that goes around this migration' },
     {
       kind: 'run-command',
-      label: 'Write the new migration into your project, and then run the command again',
+      label:
+        'After you installed that release, write its new migration into your project, with the --config of this command if it had one',
       command: '{bin} contract emit',
+    },
+    {
+      kind: 'user-choice',
+      label: 'Once the new migration of the extension is in your project, run the command again',
     },
   ],
 };

@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import { APP_SPACE_ID, isPrismaContractSpace } from '@internal/framework-components/control';
 import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import type { Advice } from '../mongo-target-errors';
+import { type Advice, choice, edit, emitContract, FLAGS } from '../mongo-target-errors';
 import {
   holdsPrismaRecords,
   holdsPrismaRecordsToday,
@@ -143,17 +143,6 @@ const UPGRADE_INSTRUCTIONS: NextAction = {
 
 /** The runner does not know the flags of the command that ran it. */
 const SAME_CONFIG = 'Add the --config of this command if it had one';
-const SAME_DATABASE = 'with the same --db and --config as this command';
-
-function emitOnce(changed: string): NextAction {
-  return {
-    kind: 'run-command',
-    label: `Once ${changed}, emit the contract. ${SAME_CONFIG}`,
-    command: '{bin} contract emit',
-  };
-}
-
-const step = (label: string): NextAction => ({ kind: 'user-choice', label });
 
 function stopWritesOnceThereIsAVersion(name: string): string {
   return `Once there is such a version, and before you install it, stop every write to "${name}" until the application with that version is deployed, because a later write would create the old collection again`;
@@ -161,12 +150,12 @@ function stopWritesOnceThereIsAVersion(name: string): string {
 
 /** The steps of an extension whose contract declares the collection `name`, which only its author can rename. */
 function extensionSteps(name: string, spaceId: string, contract: Contract): readonly NextAction[] {
-  const ask = step(askAuthor(spaceId));
+  const ask = choice(askAuthor(spaceId));
   if (holdsPrismaRecords(name)) {
     return [
       ask,
-      step(stopWritesOnceThereIsAVersion(name)),
-      step(
+      choice(stopWritesOnceThereIsAVersion(name)),
+      choice(
         `Once there is such a version and nothing writes to "${name}", and if a database holds the extension's documents there, run the migration of that version with the Prisma release the project used before, because this release refuses it`,
       ),
       UPGRADE_INSTRUCTIONS,
@@ -175,11 +164,13 @@ function extensionSteps(name: string, spaceId: string, contract: Contract): read
   const timeSeries = isTimeSeries(contract, name);
   return [
     ask,
-    step(stopWritesOnceThereIsAVersion(name)),
-    ...(timeSeries ? [step(moveExtensionTimeSeriesByHand(name)), UPGRADE_INSTRUCTIONS] : []),
-    emitOnce('that version is installed, so that its new migration is written into your project'),
-    step(
-      `Once ${timeSeries ? `the documents of "${name}" are in the new collection, ` : ''}its new migration is in your project and nothing writes to "${name}", run it with db update or db migrate, ${SAME_DATABASE}${timeSeries ? '' : `, ${NOT_WITH_DB_INIT}`}`,
+    choice(stopWritesOnceThereIsAVersion(name)),
+    ...(timeSeries ? [choice(moveExtensionTimeSeriesByHand(name)), UPGRADE_INSTRUCTIONS] : []),
+    emitContract(
+      'Once that version is installed, so that its new migration is written into your project',
+    ),
+    choice(
+      `Once ${timeSeries ? `the documents of "${name}" are in the new collection, ` : ''}its new migration is in your project and nothing writes to "${name}", run it with db update or db migrate, ${FLAGS}${timeSeries ? '' : `, ${NOT_WITH_DB_INIT}`}`,
     ),
   ];
 }
@@ -187,22 +178,21 @@ function extensionSteps(name: string, spaceId: string, contract: Contract): read
 /** The steps for a name that holds Prisma's records today. The runner does not know whether a database's contract maps a model to it, which decides how it is renamed. By the time it refuses, Prisma has set up today's collections in the database, so one of those names is Prisma's there and no step renames it by hand. */
 function recordsNameSteps(name: string): readonly NextAction[] {
   return [
-    step(
+    choice(
       `If the contract a database is at maps a model to collection "${name}", stop every write to it until the application that uses the new name is deployed, because a later write would create the old collection again`,
     ),
-    step(
+    choice(
       `If the contract a database is at maps a model to collection "${name}", and once nothing writes to it, rename the collection through a migration that you plan and run with the Prisma release the project used before. Do not rename it by hand, which would leave the contract signature at a collection that no longer exists`,
     ),
     UPGRADE_INSTRUCTIONS,
-    {
-      kind: 'edit-file',
-      label: `If no database is at such a contract, map every model stored in "${name}" to another collection name in the contract source`,
-    },
-    emitOnce(`no model is stored in "${name}" in the contract source`),
+    edit(
+      `If no database is at such a contract, map every model stored in "${name}" to another collection name in the contract source`,
+    ),
+    emitContract(`Once no model is stored in "${name}" in the contract source`),
     ...(holdsPrismaRecordsToday(name)
       ? []
       : [
-          step(
+          choice(
             `If a database has a collection "${name}" that the application created itself, and no contract signature of a contract that maps a model to it, rename the collection ${renameByHand(name)}, before you run this command again`,
           ),
         ]),
@@ -213,23 +203,22 @@ function recordsNameSteps(name: string): readonly NextAction[] {
 function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
   const mapped = `no model is stored in "${name}" in the contract source`;
   return [
-    {
-      kind: 'edit-file',
-      label: `If the contract source still stores a model in "${name}", map every such model to one other collection name`,
-    },
-    emitOnce(mapped),
-    step(stopWrites(name, 'that uses the new name')),
+    edit(
+      `If the contract source still stores a model in "${name}", map every such model to one other collection name`,
+    ),
+    emitContract(`Once ${mapped}`),
+    choice(stopWrites(name, 'that uses the new name')),
     ...(isTimeSeries(contract, name)
       ? [
-          step(moveTimeSeriesByHand(name)),
+          choice(moveTimeSeriesByHand(name)),
           UPGRADE_INSTRUCTIONS,
           {
             kind: 'run-command' as const,
             label: `Once the documents are in the new collection and the emitted contract has its name, plan a migration to that contract, if the project uses migrations and has none for it yet. ${SAME_CONFIG}`,
             command: '{bin} migration plan --name <name>',
           },
-          step(
-            `Once the documents are in the new collection, and that migration is planned if the project uses migrations, run it with db migrate, or otherwise run db update, ${SAME_DATABASE}`,
+          choice(
+            `Once the documents are in the new collection, and that migration is planned if the project uses migrations, run it with db migrate, or otherwise run db update, ${FLAGS}`,
           ),
         ]
       : [
@@ -238,11 +227,11 @@ function prefixSteps(name: string, contract: Contract): readonly NextAction[] {
             label: `Once the emitted contract has the new name, plan a migration that renames collection "${name}", if the project has none yet. ${SAME_CONFIG}`,
             command: '{bin} migration plan --name <name>',
           },
-          step(
-            `Once that migration is planned and nothing writes to "${name}", run it with db migrate, ${SAME_DATABASE}. The documents move with the collection`,
+          choice(
+            `Once that migration is planned and nothing writes to "${name}", run it with db migrate, ${FLAGS}. The documents move with the collection`,
           ),
         ]),
-    step(
+    choice(
       'If the command was given an earlier contract as its destination, give it one that has the new name',
     ),
     ...(isTimeSeries(contract, name) ? [] : [UPGRADE_INSTRUCTIONS]),
