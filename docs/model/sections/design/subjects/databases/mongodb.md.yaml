@@ -20,5 +20,5 @@
   hash: "eb8d6d66"
   entries: "POS-52308 9ac904e2, POS-67151 a8379e8e, POS-88806 11eba760, POS-91106 8e2ee543"
 - heading: "As on MySQL, a failed migration isn't undone, and is run again"
-  hash: "bbb88f57"
-  entries: "POS-13969 031f5353, POS-37762 2d67dafe, POS-38907 d2c83cc7, POS-99421 c30911aa"
+  hash: "6d2e9301"
+  entries: "POS-13969 e0788ebf, POS-37762 2d67dafe, POS-38907 d2c83cc7, POS-99421 c30911aa"

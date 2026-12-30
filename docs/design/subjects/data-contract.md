@@ -295,7 +295,7 @@ A contract has up to three hashes, and each is computed from one section of the 
 | --- | --- | --- |
 | `street` in `Address` becomes `line1` | the *[storage hash](../glossary.md#storage-hash)*, of the section `storage`[^POS-60420] | a migration |
 | the application requires one more capability | the *[profile hash](../glossary.md#profile-hash)*, of the list of capabilities | the database is checked and signed again, with `db sign`[^POS-34207] |
-| the ids of orders are made with `uuid(7)` instead of `uuid()` | the *[execution hash](../glossary.md#execution-hash)*, of the section `execution` | nothing: no database records this hash, and nothing compares it[^POS-23355] |
+| the ids of orders are made with `uuid(7)` instead of `uuid()` | the *[execution hash](../glossary.md#execution-hash)*, of the section `execution` | nothing: no signature records this hash, and nothing compares it[^POS-23355] |
 | the relation `orders` is renamed to `purchases` | none, because no hash covers `domain`[^POS-62493] | nothing in the database, but code that uses `orders` has to change |
 
 [^POS-60420]: **POS-60420.** Every change of a contract that needs a migration must change the storage hash. *Applies to:* Every change of the section `storage`, such as another name for a field of a value object. A migration that changes only data has the same contract at both ends.
@@ -339,7 +339,7 @@ The commands for migrations, Studio and hosted services read only this file, als
 [^POS-26203]: **POS-26203.** Tools must read `contract.json` without running code of the application, also if the source is in TypeScript. *Applies to:* The commands for migrations, Studio and hosted services.
 [^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Applies to:* Every contract. *Why:* [From a source to the files](data-contract/emitting.md#code-in-a-typescript-source-may-only-build-plain-data)
 
-The file holds no records and no passwords, so it is safe to commit.[^POS-20160] The contract signature and the *[ledger](../glossary.md#ledger)*, the log of migrations in the database, hold no data of the application either.[^POS-20160]
+The file holds no records and no passwords, so it is safe to commit.[^POS-20160] The contract signature and the *[ledger](../glossary.md#ledger)*, the log of migrations in the database, hold no data of the application either, except values that an author wrote into an operation of a migration.[^POS-20160]
 
 [^POS-20160]: **POS-20160.** Neither `contract.json` nor the contract signature nor the ledger may hold data of the application, and `contract.json` must hold no passwords. *Applies to:* Every contract and every database. The ledger does hold the operations that ran, with the values that their author wrote into them.
 
