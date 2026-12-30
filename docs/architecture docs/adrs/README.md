@@ -34,7 +34,7 @@ These ADRs weren't about architecture, so the page of their subject states their
 
 | Merged | Stands now in |
 | --- | --- |
-| 287 | Its rule was dropped, because no command knows whether a database is production. When to use migrations: [Changing a database: The two ways](../../design/subjects/migrations/changing-a-database.md#the-two-ways) |
+| 287 | Its rule was dropped, because no command knows whether a database is production. When to use migrations: [Changing a database: The two strategies](../../design/subjects/migrations/changing-a-database.md#the-two-strategies) |
 | 327 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
 | 334 | [Changing a database: How the policies change](../../design/subjects/migrations/changing-a-database.md#how-the-policies-change), and [Refs: Who changes what a ref declares](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) |
 | 343 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
