@@ -1,6 +1,7 @@
 import type { SqlControlFamilyInstance } from '@internal/family-sql/control';
 import { createMigrationPlan } from '@internal/family-sql/test';
 import { DEFAULT_DATABASE_POLICIES } from '@internal/framework-components/control';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
@@ -151,8 +152,8 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initSignature ext',
         'writeLedgerEntry ext',
+        'initSignature ext',
         'COMMIT',
         'readSignature',
         'POST app',
@@ -162,8 +163,8 @@ describe('the MySQL migration runner', () => {
         'introspect',
         'verifySchema',
         'START TRANSACTION',
-        'initSignature app',
         'writeLedgerEntry app',
+        'initSignature app',
         'COMMIT',
         'RELEASE_LOCK',
       ],
@@ -329,7 +330,13 @@ describe('the MySQL migration runner, when something throws', () => {
       } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
-      migrationEdges: [],
+      migrationEdges: [
+        buildFabricatedMigrationEdge({
+          currentSignatureStorageHash: plan.origin?.storageHash,
+          destinationStorageHash: HASH,
+          operationCount: plan.operations.length,
+        }),
+      ],
     });
     const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
       targetId: 'mysql',
@@ -389,7 +396,13 @@ describe('the MySQL migration runner, when something throws', () => {
       } as never,
       policy: { allowedOperationClasses: ['additive' as const] },
       frameworkComponents: [],
-      migrationEdges: [],
+      migrationEdges: [
+        buildFabricatedMigrationEdge({
+          currentSignatureStorageHash: plan.origin?.storageHash,
+          destinationStorageHash: HASH,
+          operationCount: plan.operations.length,
+        }),
+      ],
     });
     const selfEdge = createMigrationPlan<MysqlPlanTargetDetails>({
       targetId: 'mysql',

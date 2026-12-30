@@ -133,6 +133,7 @@ function spaceOptions(
   space: string,
   plan: MigrationPlan,
   contract: Contract<SqlStorage>,
+  signedAt: string | undefined,
 ) {
   return {
     space,
@@ -144,7 +145,7 @@ function spaceOptions(
     strictVerification: false,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentSignatureStorageHash: undefined,
+        currentSignatureStorageHash: signedAt,
         destinationStorageHash: plan.destination.storageHash,
         operationCount: plan.operations.length,
       }),
@@ -152,15 +153,17 @@ function spaceOptions(
   };
 }
 
-function apply(
+/** Applies the plans of `spaces`, each planned from the signature its space has now, as every command plans. */
+async function apply(
   family: SqlControlFamilyInstance,
   driver: MysqlControlDriver,
   spaces: readonly (readonly [string, MigrationPlan, Contract<SqlStorage>])[],
 ): Promise<MigrationRunnerResult> {
+  const signedAt = await signatureHashes(family, driver);
   return mysql.migrations.createRunner(family).execute({
     driver,
     perSpaceOptions: spaces.map(([space, plan, contract]) =>
-      spaceOptions(driver, space, plan, contract),
+      spaceOptions(driver, space, plan, contract, signedAt[space]),
     ),
   });
 }

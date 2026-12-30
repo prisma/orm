@@ -2,7 +2,10 @@ import type { ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
   ensureNoSpaceDeclaresReservedName,
+  type PlanMigration,
+  planMigrationsOf,
   prismaTablesMissingFailure,
+  recordMigration,
   runnerFailure,
   runnerSuccess,
   type SqlControlFamilyInstance,
@@ -32,9 +35,11 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
+import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
@@ -43,7 +48,7 @@ import {
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
 } from '../prisma-tables';
-import { isNoSuchTableError } from '../server-errors';
+import { isNoSuchTableError, isSchemaNotAsExpectedError } from '../server-errors';
 import { withSignatureLock } from '../signature-lock';
 import { firstValueHolds, quoteIdentifier } from '../sql-utils';
 import {
@@ -72,6 +77,13 @@ import {
 import type { Op } from './operations';
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
+import {
+  newSpaceProgress,
+  recordedText,
+  type SpaceProgress,
+  type StopText,
+  stopText,
+} from './recorded-migrations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 import { variantRowsCondition } from './variant-rows';
 
@@ -85,9 +97,21 @@ interface AppliedOperations {
   readonly executedCount: number;
 }
 
-/** Whether a space's apply has changed the database so far; it stays set however the apply ends, a thrown error included. */
-interface SpaceProgress {
-  changedDatabase: boolean;
+/** A migration whose operations have run or were found done, with those operations as they ran. */
+interface FinishedMigration {
+  readonly migration: PlanMigration;
+  readonly executedOperations: readonly Op[];
+}
+
+/** The apply of one space, and how far it got. */
+interface SpaceRun {
+  readonly options: Options;
+  readonly operations: readonly Op[];
+  readonly progress: SpaceProgress;
+  /** The signature as the run last read or wrote it. */
+  signature: Pick<ContractSignatureRecord, 'storageHash'> | null;
+  /** The finished migrations that are not recorded yet, in the order they were applied. */
+  unrecorded: readonly FinishedMigration[];
 }
 
 /** An error without a structured code, such as a driver's socket error, thrown while a space applied: reported as `MIGRATION.EXECUTION_FAILED`, with its own code, when it has one, in `errorCode`. */
@@ -101,13 +125,38 @@ function failureFromThrown(error: unknown): MigrationRunnerFailure {
   );
 }
 
-/** The structured error thrown while a space applied, keeping its code, advice and docs link, with the space and whether the database changed added to its facts. */
+/** `why` with `added` after it, each a sentence of its own. */
+function withSentence(why: string | undefined, added: string): string {
+  if (why === undefined) return added;
+  return `${why}${/[.!?]$/.test(why) ? '' : '.'} ${added}`;
+}
+
+/** The structured error thrown while a space applied, keeping its code, advice and docs link, with the space and whether the database changed added to its facts, and the migrations that are recorded to its why. */
 function withSpaceFacts<T extends StructuredError>(
   error: T,
   failingSpace: string,
   databaseUnchanged: boolean,
+  recorded: string | undefined,
 ): T {
-  return Object.assign(error, { meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged } });
+  return Object.assign(error, {
+    meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged },
+    ...(recorded === undefined ? {} : { why: withSentence(error.why, recorded) }),
+  });
+}
+
+function withStopText(failure: MigrationRunnerFailure, text: StopText): MigrationRunnerFailure {
+  const { why, nextActions } = text;
+  if (why === undefined && nextActions === undefined) return failure;
+  return Object.assign(
+    migrationRunnerFailure(failure.code, failure.message, {
+      why: why === undefined ? failure.why : withSentence(failure.why, why),
+      ...ifDefined('nextActions', nextActions),
+      ...ifDefined('fix', nextActions?.map(({ label }) => `${label}.`).join(' ')),
+      meta: failure.meta,
+      ...ifDefined('cause', failure.cause),
+    }),
+    ifDefined('stack', failure.stack),
+  );
 }
 
 /** Whether the database lacks `table`. The server is asked to open it, since `information_schema` also hides a table the role holds no grant on: only its answer that no such table exists means the table is missing, and any other failure is thrown. */
@@ -139,7 +188,7 @@ function skipRecord(operation: Op): Op {
 }
 
 /**
- * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, verifies the space's schema with the caller's strictness (every space but the `_prisma` space, whose tables introspection hides and whose first migration checks their columns itself), and only then writes the space's signature and ledger entries, in one transaction. A failure leaves the spaces before it applied, and running the apply again skips what already holds. The whole apply holds the signature lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
+ * The MySQL migration runner. MySQL commits every DDL statement as it runs, so no transaction can undo an apply: the runner applies one space at a time, checks each operation before and after it runs, and records each migration as soon as its operations have run, its ledger entry and the signature in one transaction. So a failure leaves the migrations before the one that stopped recorded, and no later run repeats them: a check describes the database right after its own operation, and a later migration may change that on purpose. Before it records the last migration, it verifies the space's schema with the caller's strictness (every space but the `_prisma` space, whose tables introspection hides and whose first migration checks their columns itself). Running the apply again skips the operations of the stopped migration whose checks hold. The whole apply holds the signature lock, which MySQL keeps for the session, so it is released on the same connection when the apply ends.
  */
 class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails> {
   constructor(
@@ -173,7 +222,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           );
           if (!policiesCheck.ok) return notOk(withDatabaseUnchanged(policiesCheck.failure, true));
         }
-        const applied = await this.#applySpaces(driver, perSpaceOptions);
+        const applied = await this.#applySpaces(driver, perSpaceOptions, expectedDatabasePolicies);
         if (!applied.ok) return applied;
         const removal = await this.#removeLeftoverSignatures(
           driver,
@@ -187,31 +236,46 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
     ensureNoSpaceDeclaresReservedName([options], MYSQL_RESERVED_TABLES);
-    return this.#applySpace(options, { changedDatabase: false });
+    return this.#applySpace(options, newSpaceProgress());
   }
 
   async #applySpaces(
     driver: Driver,
     perSpaceOptions: ReadonlyArray<Options>,
+    policies: DatabasePolicies | undefined,
   ): Promise<MigrationRunnerResult> {
     const perSpaceResults: { space: string; value: SqlMigrationRunnerSuccessValue }[] = [];
     let changedBefore = false;
     for (const spaceOptions of perSpaceOptions) {
       const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-      const progress: SpaceProgress = { changedDatabase: false };
+      const progress = newSpaceProgress();
       let result: Result<SqlMigrationRunnerSuccessValue, MigrationRunnerFailure>;
       try {
         result = await this.#applySpace({ ...spaceOptions, driver, space }, progress);
       } catch (error) {
         if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
-        if (isStructuredError(error)) throw withSpaceFacts(error, space, databaseUnchanged);
+        if (isStructuredError(error)) {
+          throw withSpaceFacts(error, space, databaseUnchanged, recordedText(progress, space));
+        }
         result = notOk(failureFromThrown(error));
       }
       if (!result.ok) {
         return notOk(
           withFailingSpace(
-            withDatabaseUnchanged(result.failure, !changedBefore && !progress.changedDatabase),
+            withDatabaseUnchanged(
+              withStopText(
+                result.failure,
+                stopText(
+                  result.failure,
+                  progress,
+                  space,
+                  await this.#operationsRepeatedOnRows(driver, progress),
+                  policies,
+                ),
+              ),
+              !changedBefore && !progress.changedDatabase,
+            ),
             space,
           ),
         );
@@ -252,6 +316,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     }
     const originCheck = this.#checkOrigin(existingSignature, options.plan.origin ?? null);
     if (!originCheck.ok) return originCheck;
+    const migrations = planMigrationsOf(operations.length, options.migrationEdges);
+    const startCheck = this.#checkPlannedStart(options, operations, migrations, existingSignature);
+    if (!startCheck.ok) return startCheck;
+    progress.startedAt = existingSignature?.storageHash ?? null;
+    progress.migrationCount = migrations.length;
 
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const atDestination =
@@ -260,42 +329,55 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       (options.plan.destination.profileHash === undefined ||
         existingSignature.profileHash === options.plan.destination.profileHash);
     const skipOperations = atDestination && options.plan.origin != null && !isSelfEdge;
-
-    const applied: AppliedOperations = skipOperations
-      ? { result: okVoid(), executed: [], executedCount: 0 }
-      : await this.#applyOperations(driver, options, operations, progress);
-    if (!applied.result.ok) return applied.result;
-
-    if (!isPrismaContractSpace(space)) {
-      const verified = await this.#verifySchema(driver, options);
-      if (!verified.ok) return verified;
-    }
-
     const existingInvariants = new Set(existingSignature?.invariants ?? []);
-    const incomingIsSubsetOfExisting = options.plan.providedInvariants.every((id) =>
-      existingInvariants.has(id),
-    );
-    const isSelfEdgeNoOp = isSelfEdge && applied.executedCount === 0 && incomingIsSubsetOfExisting;
-    const onlyPolicies =
-      applied.executedCount === 0 && atDestination && incomingIsSubsetOfExisting
-        ? options.databasePolicies
-        : undefined;
-    if (onlyPolicies !== undefined) {
-      await this.#recordPoliciesOnly(driver, onlyPolicies, progress);
-    } else if (!isSelfEdgeNoOp || options.databasePolicies !== undefined) {
-      const written = await this.#writeSignatureAndLedger(
-        driver,
-        options,
-        existingSignature,
-        isSelfEdgeNoOp ? undefined : applied.executed,
-        progress,
-      );
-      if (!written.ok) return written;
+    const signatureHoldsPlan =
+      options.plan.providedInvariants.every((id) => existingInvariants.has(id)) &&
+      (isSelfEdge || (atDestination && options.databasePolicies !== undefined));
+
+    const run: SpaceRun = {
+      options,
+      operations,
+      progress,
+      signature: existingSignature,
+      unrecorded: [],
+    };
+    let operationsExecuted = 0;
+    for (const migration of migrations) {
+      progress.current = migration;
+      progress.finished = [];
+      const applied: AppliedOperations = skipOperations
+        ? { result: okVoid(), executed: [], executedCount: 0 }
+        : await this.#applyOperations(run, migration);
+      if (!applied.result.ok) return applied.result;
+      operationsExecuted += applied.executedCount;
+
+      if (migration.last && !isPrismaContractSpace(space)) {
+        const verified = await this.#verifySchema(driver, options);
+        if (!verified.ok) return verified;
+      }
+
+      run.unrecorded = [...run.unrecorded, { migration, executedOperations: applied.executed }];
+      // While every operation is found done, a database without a signature may be one that `db sign` is to adopt.
+      const mayBeAdopted =
+        existingSignature === null && !migration.last && !isPrismaContractSpace(space);
+      if (operationsExecuted === 0 && (signatureHoldsPlan || mayBeAdopted)) continue;
+      const recorded = await this.#recordFinished(run);
+      if (!recorded.ok) return recorded;
     }
-    return runnerSuccess({
-      operationsPlanned: operations.length,
-      operationsExecuted: applied.executedCount,
-    });
+
+    const { databasePolicies } = options;
+    if (run.unrecorded.length > 0 && databasePolicies !== undefined) {
+      if (atDestination) {
+        await this.#recordPoliciesOnly(driver, databasePolicies, progress);
+      } else {
+        run.unrecorded = [
+          { migration: { edge: undefined, start: 0, end: 0, last: true }, executedOperations: [] },
+        ];
+        const recorded = await this.#recordFinished(run);
+        if (!recorded.ok) return recorded;
+      }
+    }
+    return runnerSuccess({ operationsPlanned: operations.length, operationsExecuted });
   }
 
   async #verifySchema(driver: Driver, options: Options): Promise<Checked> {
@@ -331,12 +413,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     );
   }
 
-  async #applyOperations(
-    driver: Driver,
-    options: Options,
-    operations: readonly Op[],
-    progress: SpaceProgress,
-  ): Promise<AppliedOperations> {
+  /** Runs the operations of one migration of the plan. */
+  async #applyOperations(run: SpaceRun, { start, end }: PlanMigration): Promise<AppliedOperations> {
+    const { options, progress } = run;
+    const { driver } = options;
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false;
     const runPostchecks = checks?.postchecks !== false;
@@ -344,20 +424,22 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const executed: Op[] = [];
     let executedCount = 0;
     const stop = (result: Checked): AppliedOperations => ({ result, executed, executedCount });
-    for (const operation of operations) {
+    for (const operation of run.operations.slice(start, end)) {
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (runPostchecks && runIdempotency && (await this.#allHold(driver, operation.postcheck))) {
           executed.push(skipRecord(operation));
+          progress.finished = [...progress.finished, operation];
           continue;
         }
         if (runPrechecks) {
           const precheck = await this.#runChecks(driver, operation, 'precheck');
           if (!precheck.ok) return stop(precheck);
         }
-        const execution = await this.#runSteps(driver, operation, progress);
+        const execution = await this.#runSteps(run, operation);
         if (!execution.ok) return stop(execution);
         executedCount += 1;
+        progress.finished = [...progress.finished, operation];
         if (runPostchecks) {
           const postcheck = await this.#runChecks(driver, operation, 'postcheck');
           if (!postcheck.ok) return stop(postcheck);
@@ -505,13 +587,15 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return found;
   }
 
-  /** Runs an operation's steps, and records in `progress` each one that reached the database, which a DDL statement changes for good. */
-  async #runSteps(driver: Driver, operation: Op, progress: SpaceProgress): Promise<Checked> {
+  /** Runs an operation's steps. Once one has reached the database, which a DDL statement changes for good, `progress` says so, and the migrations found done before are recorded, since their checks may not hold any more. */
+  async #runSteps(run: SpaceRun, operation: Op): Promise<Checked> {
+    const { progress } = run;
+    const { driver } = run.options;
     for (const step of operation.execute) {
       try {
         await driver.query(step.sql, step.params ?? []);
-        progress.changedDatabase = true;
       } catch (error) {
+        progress.schemaNotAsExpected = isSchemaNotAsExpectedError(error);
         const message = error instanceof Error ? error.message : String(error);
         return runnerFailure(
           'MIGRATION.EXECUTION_FAILED',
@@ -521,6 +605,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
             meta: { operationId: operation.id, stepDescription: step.description, sql: step.sql },
           },
         );
+      }
+      progress.changedDatabase = true;
+      progress.operationsChangedDatabase = true;
+      if (run.unrecorded.length > 0) {
+        const recorded = await this.#recordFinished(run);
+        if (!recorded.ok) return recorded;
       }
     }
     return okVoid();
@@ -572,89 +662,58 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     await driver.query('COMMIT');
   }
 
-  async #writeSignatureAndLedger(
-    driver: Driver,
-    options: Options,
-    existingSignature: ContractSignatureRecord | null,
-    /** The operations to record in the ledger, or `undefined` when the run applied none to record. */
-    executed: readonly Op[] | undefined,
-    progress: SpaceProgress,
-  ): Promise<Checked> {
-    const { plan } = options;
-    const destination = {
-      storageHash: plan.destination.storageHash,
-      profileHash:
-        plan.destination.profileHash ??
-        options.destinationContract.profileHash ??
-        plan.destination.storageHash,
-      invariants: plan.providedInvariants,
-      ...ifDefined('databasePolicies', options.databasePolicies),
-    };
+  /** Records the finished migrations of `run`, each in the ledger and the signature, in one transaction: a run that dies here leaves all of them unrecorded, and the next one finds their operations done. */
+  async #recordFinished(run: SpaceRun): Promise<Checked> {
+    const { options, operations, progress, unrecorded } = run;
+    const { driver } = options;
+    let { signature } = run;
     await driver.query('START TRANSACTION');
     try {
-      if (existingSignature === null) {
-        await this.family.initSignature({ driver, space: plan.spaceId, destination });
-      } else {
-        const swapped = await this.family.updateSignature({
-          driver,
-          space: plan.spaceId,
-          expectedFrom: existingSignature.storageHash,
-          destination,
+      for (const finished of unrecorded) {
+        const recorded = await recordMigration({
+          family: this.family,
+          options,
+          operations,
+          signature,
+          ...finished,
         });
-        if (!swapped) {
+        if (!recorded.ok) {
           await driver.query('ROLLBACK');
-          const found = await this.family.readSignature({ driver, space: plan.spaceId });
-          return runnerFailure(
-            'MIGRATION.CONCURRENT_CHANGE',
-            'The contract signature was modified by another process during migration execution.',
-            {
-              meta: {
-                reason: 'storageHash',
-                spaceId: plan.spaceId,
-                expectedStorageHash: existingSignature.storageHash,
-                foundStorageHash: found?.storageHash ?? null,
-                destinationStorageHash: plan.destination.storageHash,
-              },
-            },
-          );
+          return recorded;
         }
+        signature = recorded.value;
       }
-      if (executed !== undefined) await this.#writeLedger(driver, options, executed);
     } catch (error) {
       await driver.query('ROLLBACK').catch(() => undefined);
       throw error;
     }
+    const migrations = unrecorded.map(({ migration }) => migration);
     progress.changedDatabase = true;
+    progress.committing = migrations;
     await driver.query('COMMIT');
+    progress.committing = [];
+    progress.recorded = [...progress.recorded, ...migrations];
+    run.signature = signature;
+    run.unrecorded = [];
     return okVoid();
   }
 
-  async #writeLedger(driver: Driver, options: Options, executed: readonly Op[]): Promise<void> {
-    const { plan, migrationEdges } = options;
-    const edgeOperations = migrationEdges.reduce((sum, edge) => sum + edge.operationCount, 0);
-    if (edgeOperations !== plan.operations.length) {
-      throw new InvariantError(
-        `Ledger write: plan.operations length (${plan.operations.length}) does not match sum of migrationEdges operationCount (${edgeOperations})`,
-      );
+  /** The finished operations of the stopped migration that the next run would run again and that delete or change rows: those without a check, and those whose check a later operation has since made false. None when the database can no longer be asked. */
+  async #operationsRepeatedOnRows(
+    driver: Driver,
+    { finished }: Readonly<SpaceProgress>,
+  ): Promise<readonly Op[]> {
+    const repeated: Op[] = [];
+    try {
+      for (const operation of finished) {
+        const { operationClass, postcheck } = operation;
+        if (operationClass !== 'destructive' && operationClass !== 'data') continue;
+        if (!(await this.#allHold(driver, postcheck))) repeated.push(operation);
+      }
+    } catch {
+      return repeated;
     }
-    let offset = 0;
-    for (const edge of migrationEdges) {
-      const operations = executed.slice(offset, offset + edge.operationCount);
-      offset += edge.operationCount;
-      await this.family.writeLedgerEntry({
-        driver,
-        space: plan.spaceId,
-        entry: {
-          edgeId: `${edge.from}->${edge.to}`,
-          from: edge.from,
-          to: edge.to,
-          migrationName: edge.dirName,
-          migrationHash: edge.migrationHash,
-          operations,
-          destinationContractJson: edge.destinationContractJson,
-        },
-      });
-    }
+    return repeated;
   }
 
   #checkDestination(
@@ -707,6 +766,49 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           allowedClasses: policy.allowedOperationClasses,
         },
       },
+    );
+  }
+
+  /**
+   * Refuses a plan made before another command recorded a migration. The lock keeps two commands from working at once, but each plans before it takes the lock, and the plans of `db init`, `db update`, and of `db migrate` on a database without a signature, assert no origin. Run after the other command, such a plan would repeat migrations that it finished. The `_prisma` space is left out: every command applies it, and its migration finds its own work done.
+   */
+  #checkPlannedStart(
+    { plan }: Options,
+    operations: readonly Op[],
+    [first]: readonly PlanMigration[],
+    signature: ContractSignatureRecord | null,
+  ): Checked {
+    const edge = first?.edge;
+    if (edge === undefined || signature === null || isPrismaContractSpace(plan.spaceId)) {
+      return okVoid();
+    }
+    const plannedFrom = ledgerOriginFromStored(edge.from);
+    const provided =
+      edge.from === edge.to
+        ? deriveProvidedInvariants(operations.slice(first?.start, first?.end))
+        : [];
+    const appliedSince =
+      provided.length > 0 && provided.every((id) => signature.invariants.includes(id));
+    if (ledgerOriginFromStored(signature.storageHash) === plannedFrom && !appliedSince) {
+      return okVoid();
+    }
+    const again = 'Run the command again: it then plans from where the database is now';
+    return notOk(
+      migrationRunnerFailure(
+        'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        appliedSince
+          ? `The contract signature already records what the first migration provides (${provided.join(', ')}).`
+          : `Existing contract signature (${signature.storageHash}) is not the one this run was planned from (${plannedFrom ?? 'none'}).`,
+        {
+          why: 'Another command changed this database after this one had planned what to do.',
+          fix: `${again}.`,
+          nextActions: [{ kind: 'user-choice', label: again }],
+          meta: {
+            signature: { storageHash: signature.storageHash },
+            expectedOriginStorageHash: plannedFrom,
+          },
+        },
+      ),
     );
   }
 

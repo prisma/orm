@@ -48,7 +48,7 @@ An `autoincrement()` default is different: `setDefault` then creates and attache
 
 ## Runner behavior
 
-The Postgres, SQLite and MongoDB runners all do the same thing for each operation:
+The Postgres, SQLite, MySQL and MongoDB runners all do the same thing for each operation:
 
 1. **Postchecks first.** Run the postchecks. If the list is not empty and every postcheck holds, the operation is already applied: skip it and continue. Postgres and SQLite record the skip with the reason `postcheck_pre_satisfied`. An empty list never skips.
 2. **Prechecks.** Run the prechecks. If one fails, halt with `MIGRATION.PRECHECK_FAILED`.
@@ -57,7 +57,7 @@ The Postgres, SQLite and MongoDB runners all do the same thing for each operatio
 
 After the last operation, the runner introspects the database and compares it with the end contract, the same comparison `db verify` runs. A difference halts with `MIGRATION.SCHEMA_VERIFY_FAILED`, and the contract signature does not move to the end contract. Postgres and SQLite do this for the app space on every run. MongoDB does it on every run except one where no operation ran and the signature is already at the destination.
 
-Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MongoDB has no transaction for DDL. A failed run leaves earlier operations applied. The next run starts at the migration that stopped ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)), and relies on step 1 to pass over the operations of that one that already ran.
+Postgres and SQLite run the whole migration in one transaction, so a halt rolls back every operation (see [ADR 037](ADR%20037%20-%20Transactional%20DDL%20Fallback.md)). MySQL commits each DDL statement as it runs, and MongoDB has no transaction for DDL. A failed run leaves earlier operations applied. The next run starts at the migration that stopped ([ADR 021](ADR%20021%20-%20Contract%20Signature%20Storage.md#ownership-and-lifecycle)), and relies on step 1 to pass over the operations of that one that already ran.
 
 The runner options `prechecks`, `postchecks` and `idempotencyChecks` can each turn a step off. Step 1 runs only when both postchecks and idempotency checks are on.
 
@@ -115,7 +115,7 @@ Each weak case, and what catches a difference:
 - **An index that MongoDB is still building.** The postcheck holds while the build goes on, so a run takes the index as done, although the build can still fail. No later run creates it then; only `db verify` shows that it is missing.
 - **No postcheck at all.** `setDefault` with a literal or function default. The final check compares the value.
 
-On Postgres and SQLite the final check runs inside the migration's transaction, so a failure rolls back the whole run. On MongoDB earlier operations stay applied.
+On Postgres and SQLite the final check runs inside the migration's transaction, so a failure rolls back the whole run. On MySQL and MongoDB earlier operations stay applied.
 
 An operation whose postcheck cannot tell its effect apart from no change at all is refused. A hand-written Postgres `this.alterColumnType` with `using`, on a column that already has the new type in the migration's start contract after the migration's earlier renames, is refused when `migration.ts` builds its operations (see the error reference). Its postcheck checks the column's type, which already holds, so the runner would skip it and the conversion in `using` would never run. A conversion that keeps the type is written as a `dataTransform`, whose checks look at the rows. A type change to the same type without `using` is not refused: skipping it loses nothing.
 
@@ -261,7 +261,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - Every postcheck must be reviewed against the rule; a weak postcheck silently skips work
 - Some operations carry no postcheck and rely on the final check against the end contract
-- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. On MongoDB it does so only after asking whether an earlier run stopped part way on the database, and not at all once this run has changed the database, because `db sign` compares only the schema and would record data changes that never ran.
+- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. On MySQL and MongoDB it does so only after asking whether an earlier run stopped part way on the database, and not at all once this run has changed the database, because `db sign` compares only the schema and would record data changes that never ran.
 
 ## Implementation notes
 

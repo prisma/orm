@@ -19,3 +19,22 @@ export function isNoSuchTableError(error: unknown): boolean {
 export function isTableAccessRefusal(error: unknown): boolean {
   return serverErrorNumber(error) === ER_TABLEACCESS_DENIED_ERROR;
 }
+
+/** What the server answers when a table, column, index or constraint a statement names is missing, or is there already. */
+const SCHEMA_NOT_AS_EXPECTED: ReadonlySet<unknown> = new Set([
+  1050, // ER_TABLE_EXISTS_ERROR
+  1051, // ER_BAD_TABLE_ERROR
+  1054, // ER_BAD_FIELD_ERROR
+  1060, // ER_DUP_FIELDNAME
+  1061, // ER_DUP_KEYNAME
+  1072, // ER_KEY_COLUMN_DOES_NOT_EXITS
+  1091, // ER_CANT_DROP_FIELD_OR_KEY
+  ER_NO_SUCH_TABLE,
+  1824, // ER_FK_CANNOT_OPEN_PARENT
+  1826, // ER_FK_DUP_NAME
+]);
+
+/** Whether `error` is the server's answer that the schema is not the one a statement was written for, rather than, say, that the rows do not fit it. */
+export function isSchemaNotAsExpectedError(error: unknown): boolean {
+  return SCHEMA_NOT_AS_EXPECTED.has(serverErrorNumber(error));
+}
