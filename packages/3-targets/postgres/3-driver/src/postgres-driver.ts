@@ -48,6 +48,7 @@ import {
   readsBinary,
   watchClientLoss,
 } from './pg-client-state';
+import { dropRows, takeRows } from './pg-result-rows';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
 import { timedStatement } from './timed-statement';
@@ -301,17 +302,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
     const client = this.heldClient() ?? (await this.acquireClient());
-    let result: PgQueryResult;
+    let answer: PgAnswer;
     try {
       // Only pg's own client is asked for lists: another may not know them, and code around a client may read the rows as objects. In lists, pg gives a value that came as binary as a text, and in objects as a Buffer.
       const rowMode = hasQueryOfPg(client) && !readsBinary(client) ? 'array' : undefined;
-      result = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
+      answer = await this.fetchBuffered(client, request.sql, request.params, name, rowMode);
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
       await this.releaseClient(client);
     }
-    return { columns: result.fields?.map(({ name }) => name) ?? [], rows: result.rows };
+    return { columns: answer.fields?.map(({ name }) => name) ?? [], rows: answer.rows };
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -409,6 +410,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           >(request.params ?? []),
         });
         clearFailureUnlessEmptyStatement(client, result);
+        dropRows(client, result);
         return { affectedRows: result.rowCount ?? 0 };
       } finally {
         releaseLock();
@@ -539,9 +541,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       if (transactionEndingsOn(this.heldClient()) !== endings) {
         throw cursorFailure;
       }
-      const result = await this.fetchBuffered(client, request.sql, request.params, name);
+      const answer = await this.fetchBuffered(client, request.sql, request.params, name);
       rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-        result.rows,
+        answer.rows,
       );
     } catch (error) {
       throw normalizeStatementError(client, error);
@@ -568,7 +570,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         firstFailureSinceLastSuccess.delete(client);
         return {
           rows: blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-            result.rows,
+            takeRows(client, result),
           ),
         };
       } finally {
@@ -683,15 +685,14 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
   }
 
-  // Returns the whole result, so that the caller can release its pool lease before it hands over
-  // the rows.
+  // Returns every row, so that the caller can release its pool lease before it hands over the rows.
   private async fetchBuffered(
     client: PoolClient | Client,
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
     rowMode?: 'array',
-  ): Promise<PgQueryResult> {
+  ): Promise<PgAnswer> {
     const config: QueryConfig & { rowMode?: 'array' } = {
       name,
       text: sql,
@@ -708,7 +709,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
       if (Array.isArray(result)) throw multipleStatementsError(result.length);
-      return result;
+      return { fields: result.fields, rows: takeRows(client, result) };
     } finally {
       releaseLock();
     }
@@ -1311,6 +1312,8 @@ export function createBoundDriverFromBinding(
   }
 }
 
+type PgAnswer = Pick<PgQueryResult, 'fields' | 'rows'>;
+
 /** pg answers a text with several statements with a list of results, once the server has run them all. */
 function multipleStatementsError(results: number): DriverRuntimeError {
   const advice =
@@ -1322,6 +1325,7 @@ function multipleStatementsError(results: number): DriverRuntimeError {
       { results },
     ),
     {
+      why: 'A query returns the rows of one statement, and its text holds several.',
       fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
       nextActions: [
         {

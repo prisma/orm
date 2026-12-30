@@ -201,6 +201,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
           category: 'DRIVER',
           message: expect.stringContaining('PostgreSQL has run them'),
           fix: expect.stringContaining('one statement'),
+          why: 'A query returns the rows of one statement, and its text holds several.',
           nextActions: [{ kind: 'user-choice' }, { kind: 'edit-file' }],
           details: { results: 2 },
         });

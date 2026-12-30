@@ -86,6 +86,14 @@ The control driver passes `controlTextTypes` instead. Control-plane queries read
 
 The policies are scoped to each driver query; caller-owned clients and the global `pg` type parsers keep their defaults.
 
+### Rows are taken out of pg's result
+
+`client.query()` of `pg`, asked for a promise, keeps the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/reference/freeing-query-memory.md)). So when `queryAll()`, `execute()`, `explain()`, or `query()` without a cursor has the result, the driver takes the rows out of it. The array with the rows itself is not changed. Three rules keep this away from code that uses the results itself:
+
+- **A client whose own `query` was replaced keeps its rows,** whether a function was set on the client, or a subclass or a `Proxy` stands before it. Such code may cache results.
+- **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A test may mock `Client.prototype.query` and give one object for every statement. The results of `pg`'s native client have no such method either.
+- **Otherwise, what stands in the place of the rows throws** `DRIVER.RESULT_ROWS_TAKEN` when somebody reads it. Tracing tools replace `Client.prototype.query` and read the rows at once, which works. Code there that keeps a result and reads it later, or gives it again, gets the error and not an empty list.
+
 ### Liveness check of a pooled connection
 
 A `pg.Pool` notices that an idle connection died only when it emits `error`, and a dead socket emits nothing until the process writes to it. The pool removes an idle connection for other reasons too, such as `idleTimeoutMillis`, but until one applies, a connection that died silently stays eligible for checkout. So after a paused process resumes, or after a NAT or load balancer drops a connection without telling the client, the pool can hand out the dead connection. The pooled driver checks it before it uses it.
