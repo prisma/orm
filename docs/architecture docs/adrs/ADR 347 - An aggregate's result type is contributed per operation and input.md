@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "An aggregate's result type is contributed per operation and input"
+description: "Each SQL target or extension declares its aggregates and what they return for which input, and may add new ones such as `median`. `count`, and `sum` over fixed-width integers, return a `number` and fail outside the safe range instead of rounding. `countBigInt`, `sumBigInt` and `avgDecimal` are exact."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 347 — An aggregate's result type is contributed per operation and input
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 **Status:** Accepted
 

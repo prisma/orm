@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Row locks are a select clause named after the SQL, with one capability per strength or option"
+description: "A read can lock its rows with `forUpdate()`, `forNoKeyUpdate()`, `forShare()` or `forKeyShare()`, with `nowait` or `skipLocked`. Each exists only if the contract requires its capability. The ORM client locks only the model's own rows. A lock with `include()`, `distinct()` or grouping is refused before anything is sent. An adapter writes a lock or refuses it."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 261 — Row locks are a select clause named after the SQL, with one capability per strength or option
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -249,7 +260,7 @@ export class LockingClause extends AstNode {
 - **`of`** holds table names or aliases exactly as they appear in `FROM`. An empty list is stored as `undefined`.
 - **`waitPolicy`** is one field rather than two booleans, so the tree cannot hold `nowait` and `skipLocked` at once. Postgres's own source code uses the same name for this choice.
 - **`SelectAst.locking` is a list**, because Postgres allows several clauses on one select, each naming different tables. `withLocking(clauses)` replaces it.
-- **`LockingClause` is a frozen node** with a static `of(strength, { of, waitPolicy })` factory, following the [frozen-class AST pattern](<../patterns/frozen-class-ast.md>).
+- **`LockingClause` is a frozen node** with a static `of(strength, { of, waitPolicy })` factory, like the tree's other nodes.
 
 `rewrite()` leaves the clause unchanged, because a clause holds names, not expressions. A rewriter that renamed a table source would therefore leave an `of` entry naming the old table. No rewriter that renames tables runs on a select that can carry a lock.
 

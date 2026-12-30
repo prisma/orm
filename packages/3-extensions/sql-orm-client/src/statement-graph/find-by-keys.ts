@@ -54,22 +54,25 @@ export class FindByKeys extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
+    return new AsyncIterableResult(this.#rowsOf(chunks, run));
+  }
+
+  async *#rowsOf(
+    chunks: readonly (readonly StorageRow[])[],
+    run: Run,
+  ): AsyncGenerator<StorageRow, void, unknown> {
     const { owner } = this;
-    const statementFor = (chunk: readonly StorageRow[]) => this.#statementFor(chunk);
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      for (const chunk of chunks) {
-        const rows = await run.query(statementFor(chunk)).toArray();
-        if (rows.length < chunk.length) {
-          throw ormError(
-            'ORM.MUTATION_ROW_MISSING',
-            `${owner.operation}() for model "${owner.modelName}" did not find the row it wrote`,
-            { meta: { operation: owner.operation, model: owner.modelName, phase: 'read-back' } },
-          );
-        }
-        yield* rows;
+    for (const chunk of chunks) {
+      const rows = await run.query(this.#statementFor(chunk)).toArray();
+      if (rows.length < chunk.length) {
+        throw ormError(
+          'ORM.MUTATION_ROW_MISSING',
+          `${owner.operation}() for model "${owner.modelName}" did not find the row it wrote`,
+          { meta: { operation: owner.operation, model: owner.modelName, phase: 'read-back' } },
+        );
       }
-    };
-    return new AsyncIterableResult(generator());
+      yield* rows;
+    }
   }
 
   #statementFor(keys: readonly StorageRow[]): SelectAst {

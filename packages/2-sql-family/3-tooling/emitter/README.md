@@ -49,5 +49,5 @@ const result = await emit(contractIR, options, sqlEmission);
 
 ## Related Documentation
 
-- [Package Layering](../../../../docs/architecture docs/Package-Layering.md)
-- [ADR 140 - Package Layering & Target-Family Namespacing](../../../../docs/architecture docs/adrs/ADR 140 - Package Layering & Target-Family Namespacing.md)
+- [Package Layering](../../../../docs/architecture%20docs/Package-Layering.md)
+- [ADR 140 - Package Layering & Target-Family Namespacing](../../../../docs/architecture%20docs/adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)

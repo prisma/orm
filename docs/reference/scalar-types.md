@@ -1,4 +1,13 @@
+---
+type: Reference
+title: "Scalar types"
+description: "Every scalar type of PostgreSQL, SQLite, MySQL, MariaDB and MongoDB: its name in PSL and TypeScript, its codec id, what the database stores and what the application reads. The page also compares the types across databases and with the names in Prisma 6 and 7, and explains what each type refuses, how defaults are written, and how to work with a `BigNumber`."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # Scalar types
+
+> **This page isn't binding.** It belongs to [Types and values](../design/subjects/types-and-values.md), where you find what has been decided. <!-- recall -->
 
 Each target names its scalar types after what the database stores ([ADR 257](../architecture%20docs/adrs/ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md)). This page lists every scalar type per target, then maps the types across targets by concept, with the Prisma 6/7 name for readers migrating a schema. Other docs link here rather than repeat the lists.
 

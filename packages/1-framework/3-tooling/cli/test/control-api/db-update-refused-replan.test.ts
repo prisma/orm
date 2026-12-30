@@ -75,7 +75,6 @@ const GENERAL_ADVICE = [
     label: 'Or inspect conflicts',
     command: '{bin} db verify --schema-only',
   },
-  { kind: 'user-choice', label: 'Or ensure the database is empty' },
 ];
 
 /** Without statements, the plan drops `Profile` and its `nickname`; with a rename, it refuses it, to be written by hand. */

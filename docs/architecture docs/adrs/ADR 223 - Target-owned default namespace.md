@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Target-owned default namespace"
+description: "Each target declares on its descriptor in which namespace a model lands if its author names none: `public` on PostgreSQL, and `unbound` on all others. No shared code names a database for this. Only authoring reads the value. At run time, a name without a namespace resolves only if the contract has a single one, and otherwise there is an error, never a guess."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 223 — Target-owned default namespace
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-01

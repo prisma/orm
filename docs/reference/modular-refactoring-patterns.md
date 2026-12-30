@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Modular Refactoring Patterns"
+description: "How to divide a large source file into modules in small steps without changing its public API: first pure helpers, then modules by domain, then state, then a thin facade. Two earlier refactorings serve as examples. The packages in its examples no longer exist."
+x-belongs-to: "/design/overview.md"
+---
+
 # Modular Refactoring Patterns
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 This document covers patterns for refactoring large monolithic files into modular, maintainable structures while maintaining API stability.
 
