@@ -57,11 +57,10 @@ const waysAround: readonly [string, (around: Around) => new () => pg.Client][] =
   [
     'a Proxy',
     (around) =>
-      class {
-        constructor(config?: pg.ClientConfig) {
-          const client = new pg.Client(config);
+      new Proxy(pg.Client, {
+        construct: (Client, [config]: [pg.ClientConfig?]) => {
+          const client = new Client(config);
           const wrapped = around(throughQueryOf(client));
-          // biome-ignore lint/correctness/noConstructorReturn: a pool makes its clients with `new`
           return new Proxy(client, {
             get: (target, key) => {
               if (key === 'query') return wrapped;
@@ -69,8 +68,8 @@ const waysAround: readonly [string, (around: Around) => new () => pg.Client][] =
               return typeof value === 'function' ? value.bind(target) : value;
             },
           });
-        }
-      } as unknown as new () => pg.Client,
+        },
+      }),
   ],
 ];
 

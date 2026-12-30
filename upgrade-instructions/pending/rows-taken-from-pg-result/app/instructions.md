@@ -12,7 +12,7 @@ changes:
 
 ## `rows-taken-from-pg-result`
 
-This applies only to code that replaces the `query` method of `pg`'s `Client` class for all clients, `Client.prototype.query`. Nothing changes for code that sets `query` on a client (`client.query = …`), for a subclass of `Client`, or for tests with a stand-in for a client. Tracing tools replace the method too, but they read a result when the query ends, which works as before.
+This applies only to code that replaces the `query` method of `pg`'s `Client` class for all clients, `Client.prototype.query`. Nothing changes for code that sets `query` on a client (`client.query = …`), for a subclass of `Client` with a `query` method of its own, or for tests with a stand-in for a client. Tracing tools replace the method too, but they read a result when the query ends, which works as before.
 
 Prisma now takes the rows out of a result when it has read them, so that they don't stay in memory. The array that held the rows is not changed. Reading `result.rows` afterwards throws an error with the code `DRIVER.RESULT_ROWS_TAKEN`. Change code that does one of these:
 
