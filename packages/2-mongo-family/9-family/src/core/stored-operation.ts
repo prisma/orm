@@ -283,9 +283,9 @@ function dropByHand(change: string): Advice {
       { kind: 'user-choice', label: DROP_IN_MONGOSH },
       { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
       {
-        kind: 'run-command',
-        label: 'Write an empty migration from the contract that still has the index',
-        command: '{bin} migration new --from <contract> --name drop-index',
+        kind: 'user-choice',
+        label:
+          'Once the contract without the index is emitted, write an empty migration with migration new, from the contract that still has the index, with the --config of this command if it had one',
       },
       { kind: 'edit-file', label: DROP_BY_NAME },
       {
@@ -293,7 +293,11 @@ function dropByHand(change: string): Advice {
         label: 'Run the file',
         command: 'node <migration folder>/migration.ts',
       },
-      { kind: 'run-command', label: 'Apply the migration', command: '{bin} db migrate' },
+      {
+        kind: 'user-choice',
+        label:
+          'Once ops.json is written, run the migration with db migrate, with the same --db and --config as this command',
+      },
       {
         kind: 'user-choice',
         label: 'If you wrote this dropIndex in migration.ts yourself, take these steps instead',

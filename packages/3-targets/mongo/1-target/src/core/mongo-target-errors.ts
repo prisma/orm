@@ -64,11 +64,6 @@ export function emitContract(after: string): NextAction {
   return choice(`${after}, ${RUN_CONTRACT_EMIT}`);
 }
 
-/** Whether `step` is one that runs `contract emit`, also one of the family's stored operations. */
-export function isEmitContractStep({ label }: NextAction): boolean {
-  return label.includes(RUN_CONTRACT_EMIT);
-}
-
 /** The condition of a step that deletes a migration or plans it again. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
 export const AFTER_A_LOOK_AT_THE_STOPPED =
   'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop';
