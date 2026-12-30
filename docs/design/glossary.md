@@ -49,15 +49,19 @@ Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for e
 
 Configured via the `extensions` array in `prisma.config.ts`; emitted into the contract under the top-level `extensions` key. Concept-level type names (`ExtensionPackRef`, `ControlExtensionDescriptor`) keep the "pack" vocabulary.
 
+### Client
+
+The object with which an application runs its queries, usually called `db`. A function of the package for the database, such as `postgres()`, creates it from the contract. Older documents and the code also call a package that runs queries for the user a client, as in "client activity". The *serverless client*, which `postgresServerless()` creates, holds no database connection itself: each request opens a connection with its `connect`, and that connection has everything a client has except `connect`. See [Creating and closing a client](subjects/runtime-and-middleware/client.md).
+
 ### Middleware
 
-An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, which can change or stop a statement while the runtime runs it. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware.
+An object of hooks that the runtime calls for every activity: lifecycle events, which observe each activity, and interceptors, with which it can change a statement, stop it, or answer it in place of the database. Middleware can inspect statements, enforce limits, collect metrics, or block unsafe operations — without changing how queries are built. Example: the cache middleware, the only one that Prisma ORM brings.
 
 At the framework level, middleware is defined by the `RuntimeMiddleware` interface in `@internal/framework-components`. A middleware can be family-agnostic (runs in any runtime) or scoped to a specific family (`familyId: 'sql'`) and/or target (`targetId: 'postgres'`). Family-specific interfaces (`SqlMiddleware`, `MongoMiddleware`) narrow the plan and context types.
 
 ### Activity
 
-One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a client starts itself, such as a call of the ORM (`kind: 'orm-call'`; the kind of a client always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
+One act the runtime's middleware observes: a statement sent to the database (`kind: 'statement'`), a transaction from `transaction()` to its `commit()` or `rollback()` (`kind: 'transaction'`), or an act that a package reports which runs queries for the user, such as a call of the ORM client on a SQL database (`kind: 'orm-call'`; a kind that a package has defined always contains a hyphen). An activity has an `id`, a `kind`, the `annotations` the user put on it, and may have a parent: a statement sent on an open transaction is that transaction's child, and what an ORM call does is beneath that call: its statements, or the transaction in which they run. A savepoint is a transaction beneath another activity, for which `ctx.inTransaction()` is true. Every hook of one activity receives the same context, with `ctx.state(key)` for per-activity state. See ADR 271.
 
 ### Lifecycle event
 
@@ -65,11 +69,11 @@ One of the three hooks every activity has: `activityStarted` when the act begins
 
 ### Interceptor
 
-A hook that can change or stop a statement while the runtime runs it: `beforeCompile` (SQL only) rewrites the query tree, `beforeEncode` can block the statement or change its parameter values, `intercept.onQuery` and `intercept.onExecute` can supply its result instead of running it, and `onRow` sees each row the driver returns.
+A hook that can change or stop a statement while the runtime runs it: `beforeCompile` (SQL only) rewrites the query tree, `beforeEncode` can block the statement or change its parameter values, `intercept.onQuery` and `intercept.onExecute` can supply its result instead of running it, and `onRow` sees each row the driver returns. `intercept.onActivity` can supply the result of a whole activity of a package, such as a call of the ORM client. A transaction has no interceptor.
 
 ### Finalized
 
-An activity is finalized when its effects are final, and `activityFinalized` reports the outcome: `committed`, `rolled-back`, or `unknown` when the runtime cannot tell whether the writes landed. A statement with no enclosing transaction is finalized right after it ends; one inside a transaction is finalized when the transaction ends, with the transaction's outcome.
+An activity is finalized when its effects are final, and `activityFinalized` reports the outcome: `committed`, `rolled-back`, or `unknown` when the runtime cannot tell whether the writes landed. A statement with no enclosing transaction is finalized right after it ends; one inside a transaction is finalized when the transaction ends, with its outcome, or when a savepoint around it is rolled back, as `rolled-back`. A statement whose rows are still being read at that moment is finalized when the reading ends.
 
 ### Plan
 
