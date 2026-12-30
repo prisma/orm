@@ -45,7 +45,7 @@ interface WriteWithoutStates {
  *
  * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names, whether it reads that table or writes to it. A write also has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
  *
- * Most writes are a single statement, so no rule has to know whether another write came in between. When the first node is an insert or an update, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
+ * Most writes are a single statement, so no rule has to know whether another write came in between. When `addInsert` or `addUpdate` adds the first node, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
  */
 export class Graph {
   readonly #contract: Contract<SqlStorage>;
