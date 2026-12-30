@@ -22,13 +22,15 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  pairValidators,
+  parseValidator,
   type SelectedVariant,
-  validatorDocumentShapesOf,
+  unaddressableKeyReason,
+  type ValidatorDocumentShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { capitalized, changeInContractSource, thenEmit } from './mongo-plan-text';
@@ -295,7 +297,7 @@ function unrewritableKeyRefusal(
   contracts: StoredKeyContracts,
 ): MongoPlannerConflict | undefined {
   for (const key of keys) {
-    const reason = unrewritableKeyReason(key);
+    const reason = unaddressableKeyReason(key);
     if (reason === undefined) continue;
     return refused(
       change,
@@ -305,7 +307,7 @@ function unrewritableKeyRefusal(
     );
   }
   if (change.to === undefined) return undefined;
-  const reason = unrewritableKeyReason(change.to);
+  const reason = unaddressableKeyReason(change.to);
   return reason === undefined
     ? undefined
     : refused(
@@ -380,7 +382,6 @@ export function rewriteCollectionOf(schema: MongoSchemaIR, name: string): Rewrit
   const collection = schema.collection(name);
   return {
     timeSeries: collection?.options?.timeseries !== undefined,
-    validator: collection?.validator?.jsonSchema,
   };
 }
 
@@ -586,13 +587,13 @@ function declaredKeys(
   }
 }
 
-/** The keys each root field's objects are declared with, over every kind of document a validator describes. */
-function declaredKeysOf(jsonSchema: unknown) {
+/** The keys each root field's objects are declared with, over `shapes`. */
+function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
   const byField = new Map<
     string,
     Map<string, { readonly steps: readonly JsonPathStep[]; readonly keys: Set<string> }>
   >();
-  for (const shape of validatorDocumentShapesOf(jsonSchema)) {
+  for (const shape of shapes) {
     for (const [field, schema] of Object.entries(shape.properties)) {
       const found = byField.get(field) ?? new Map();
       byField.set(field, found);
@@ -603,7 +604,7 @@ function declaredKeysOf(jsonSchema: unknown) {
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. A field that a root model or a variant without a counterpart in the destination declares is left alone, as `planValidatorFieldRemovals` does.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -613,17 +614,22 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const kept = declaredKeysOf(after);
-    return [...declaredKeysOf(origin.validator.jsonSchema)].flatMap(([field, objects]) => {
+    const shapesBefore = parseValidator(origin.validator.jsonSchema);
+    const shapesAfter = parseValidator(after);
+    const kept = declaredKeysOf(shapesAfter.documentShapes);
+    const { unpairedBefore } = pairValidators(shapesBefore, shapesAfter);
+    const declared = declaredKeysOf(shapesBefore.documentShapes);
+    return [...declared].flatMap(([field, objects]) => {
+      if (unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field))) return [];
       const keptObjects = kept.get(field);
-      if (keptObjects === undefined || unrewritableKeyReason(field) !== undefined) return [];
+      if (keptObjects === undefined || unaddressableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {
         const keptKeys = keptObjects.get(text)?.keys;
         if (keptKeys === undefined) return [];
         const members = steps.flatMap((step) => (step.kind === 'member' ? [step.name] : []));
-        if (members.some((key) => unrewritableKeyReason(key) !== undefined)) return [];
+        if (members.some((key) => unaddressableKeyReason(key) !== undefined)) return [];
         return [...keys]
-          .filter((key) => !keptKeys.has(key) && unrewritableKeyReason(key) === undefined)
+          .filter((key) => !keptKeys.has(key) && unaddressableKeyReason(key) === undefined)
           .sort()
           .map((key) => ({
             call: new RemoveStoredKeyCall({

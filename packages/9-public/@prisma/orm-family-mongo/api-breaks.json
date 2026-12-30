@@ -97,5 +97,59 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./contract",
+    "export": "SameKindOfDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "ValidatorDocumentShape",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "c5bcc7e73fd51c13",
+    "reason": "A `ValidatorDocumentShape` no longer has `key` and `rootIndex`, which held the position of a root model in a validator, and its `root` is now the root model's shape. Use `pairValidators` to find the same documents in another validator. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "sameKindOfDocumentIn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "validatorRootShapesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).rootShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "validatorDocumentShapesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).documentShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "validatorFieldNamesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and the names are the properties of its `documentShapes`. See upgrade-instructions/pending/mongo-validator-pairing."
   }
 ]

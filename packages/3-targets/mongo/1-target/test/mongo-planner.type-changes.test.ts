@@ -442,7 +442,7 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
       ]);
     });
 
-    it('refuses a cast in a collection two root models share, whichever order the validator lists them in', () => {
+    it('leaves a type change in a collection two root models share to the document check, whichever order the validator lists them in', () => {
       const root = (age: string) => closedSchema({ age: { bsonType: age } });
       const other = closedSchema({ age: { bsonType: 'string' }, name: { bsonType: 'string' } });
       const sharedSchema = (order: 'changed first' | 'changed last', age: string) => ({
@@ -464,22 +464,19 @@ describe('MongoMigrationPlanner, a field whose type changes', () => {
         );
 
       expect(
-        (['changed first', 'changed last'] as const).map((order) =>
-          refusal(
-            plan({
-              from: null,
-              to: destination(order),
-              schema: [schemaCollection('users', { jsonSchema: sharedSchema(order, 'string') })],
-            }),
-          ).map(({ summary }) => summary),
+        (['changed first', 'changed last'] as const).map(
+          (order) =>
+            planned(
+              plan({
+                from: null,
+                to: destination(order),
+                schema: [schemaCollection('users', { jsonSchema: sharedSchema(order, 'string') })],
+              }),
+            ).labels,
         ),
       ).toEqual([
-        [
-          'Cannot cast field "age" in collection "users": the collection stores several root models',
-        ],
-        [
-          'Cannot cast field "age" in collection "users": the collection stores several root models',
-        ],
+        ['Update validator on users (changed: age)'],
+        ['Update validator on users (changed: age)'],
       ]);
     });
 

@@ -336,6 +336,50 @@ describe('db verify + db sign for Mongo (end-to-end)', {
       ]);
     });
 
+    it('signs a database whose validator has its branches in another order', async () => {
+      const root = (field: string) => ({
+        bsonType: 'object',
+        required: ['_id', field],
+        properties: { _id: { bsonType: 'objectId' }, [field]: { bsonType: 'string' } },
+        additionalProperties: false,
+      });
+      const validator = (...fields: readonly string[]) => ({
+        jsonSchema: { bsonType: 'object', anyOf: fields.map(root) },
+        validationLevel: 'strict' as const,
+        validationAction: 'error' as const,
+      });
+      const contract: MongoContract = {
+        ...baseContract,
+        storage: {
+          ...baseContract.storage,
+          namespaces: {
+            unbound: {
+              id: 'unbound' as const,
+              kind: 'mongo-namespace' as const,
+              entries: {
+                collection: {
+                  users: new MongoCollection({ validator: validator('email', 'title') }),
+                },
+              },
+            },
+          },
+        },
+      };
+      await db.createCollection('users', {
+        validator: { $jsonSchema: validator('title', 'email').jsonSchema },
+      });
+      const instance = createInstance();
+
+      const checked = instance.verifySchema({
+        contract,
+        schema: await instance.introspect({ driver: makeDriver(), contract }),
+        strict: false,
+        frameworkComponents: [],
+      });
+
+      expect([checked.ok, (await signApp(contract, null))[0]?.status]).toEqual([true, 'created']);
+    });
+
     it('re-signing with same contract is idempotent', async () => {
       await signApp(baseContract, null);
 

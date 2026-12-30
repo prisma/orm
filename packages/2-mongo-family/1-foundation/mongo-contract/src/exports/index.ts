@@ -64,6 +64,8 @@ export {
   deriveContractValidators,
 } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
+export type { DocumentFit, DocumentMisfit, DocumentProblem } from '../document-fit';
+export { documentFitOf } from '../document-fit';
 export {
   documentIdRefusalReason,
   MONGO_OBJECTID_CODEC_ID,
@@ -140,6 +142,7 @@ export { applyPolymorphicScopeToMongoIndex } from '../polymorphic-index-scope';
 export { modelKey, recursiveGroupsOf, valueObjectKey } from '../recursive-groups';
 export type { MongoToOneRelationFields } from '../relation-fields';
 export { isEmbedRelation, resolveMongoToOneRelationFields } from '../relation-fields';
+export type { StoredDocument, TypedStoredValue } from '../stored-document';
 export {
   DOCUMENT_ID,
   hasOwnFieldStoredAs,
@@ -149,6 +152,7 @@ export {
   ownStoredNameOf,
   ownStoredNamesOf,
   storedNamesOf,
+  unaddressableKeyReason,
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
@@ -158,16 +162,23 @@ export {
   validatorEnumRefusalOf,
 } from '../validator-enum-refusal';
 export type {
-  SameKindOfDocument,
+  PairedDocumentShape,
+  PairedShapes,
+  ValidatorPairing,
+} from '../validator-pairing';
+export {
+  isSameValidatorSchema,
+  modelsOfShapes,
+  pairValidators,
+} from '../validator-pairing';
+export type {
+  ParsedValidator,
   ValidatorDiscriminator,
   ValidatorDocumentShape,
   ValidatorRootShape,
   ValidatorShape,
 } from '../validator-shapes';
 export {
+  parseValidator,
   propertyBsonTypesOf,
-  sameKindOfDocumentIn,
-  validatorDocumentShapesOf,
-  validatorFieldNamesOf,
-  validatorRootShapesOf,
 } from '../validator-shapes';

@@ -24,13 +24,14 @@ import {
   ownStoredNamesOf,
   type SelectedVariant,
   selectedVariantOf,
+  unaddressableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec, codecStoresValue } from '@internal/mongo-contract/data-type';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { type StoredValue, unrewritableKeyReason } from './migration-factories';
+import type { StoredValue } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {
@@ -861,14 +862,14 @@ function placeRefusals(
         }
         continue;
       }
-      const unrewritable = keys.find((key) => unrewritableKeyReason(key) !== undefined);
+      const unrewritable = keys.find((key) => unaddressableKeyReason(key) !== undefined);
       if (unrewritable !== undefined) {
         push(
           refused(
             enums,
             change,
             `the stored name "${unrewritable}" cannot be rewritten`,
-            `${unrewritableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. ${capitalized(keepAdvice(enums, change))}.`,
+            `${unaddressableKeyReason(unrewritable)}, so the plan cannot rewrite the value there. ${capitalized(keepAdvice(enums, change))}.`,
           ),
         );
         continue;

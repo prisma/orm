@@ -49,7 +49,7 @@ describe('MongoMigrationPlanner, a collection that stores several root models', 
     });
   });
 
-  it('unsets a field without an origin contract when no branch of the anyOf validator declares it', () => {
+  it('leaves a field no branch declares to the document check without an origin contract, since it may be of a removed model', () => {
     expect(
       planned(
         plan({
@@ -63,20 +63,10 @@ describe('MongoMigrationPlanner, a collection that stores several root models', 
         }),
       ),
     ).toEqual({
-      labels: [
-        'Remove field nickname from collection users',
-        'Update validator on users (removed: nickname)',
-      ],
-      classes: ['destructive', 'widening'],
+      labels: ['Update validator on users (removed: nickname)'],
+      classes: ['widening'],
       applied: [],
-      dataLoss: [
-        {
-          operationIndex: 0,
-          subject: { kind: 'storage', name: 'users.nickname' },
-          loss: 'drop',
-          label: 'Remove field nickname from collection users',
-        },
-      ],
+      dataLoss: [],
     });
   });
 });

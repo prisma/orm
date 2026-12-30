@@ -401,7 +401,7 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
 
       if (result.ok) throw new Error('Expected the validator change to stop at its document check');
       expect(result.failure.why?.split(' Find them all')[0]).toBe(
-        'This validator change makes "home.line1" required and changes what "addresses" and "home" accept. It has _id ObjectId("64b7f0c2a1b2c3d4e5f6071a"). That document has no "home.line1" and holds an element in "addresses" that is not an object.',
+        'This validator change makes "home.line1" required and changes what "addresses" and "home" accept. It has _id ObjectId("64b7f0c2a1b2c3d4e5f6071a"). That document holds an element in "addresses" that is not an object and has no "home.line1".',
       );
     },
     timeouts.spinUpMongoMemoryServer,
