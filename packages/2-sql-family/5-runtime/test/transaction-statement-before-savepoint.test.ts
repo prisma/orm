@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { SqlMiddleware } from '../src/middleware/sql-middleware';
+import { deferred } from './closed-runtime-stub';
+import { createSetup, rawPlan, trace } from './transaction-activity-fixtures';
+
+function holdInMiddleware(sql: string) {
+  const entered = deferred();
+  const resume = deferred();
+  const middleware: SqlMiddleware = {
+    name: 'held-encoding',
+    familyId: 'sql',
+    async beforeEncode(plan) {
+      if (!plan.sql.includes(sql)) return;
+      entered.resolve();
+      await resume.promise;
+    },
+  };
+  return { middleware, entered, resume };
+}
+
+const failure = new Error('undo');
+const turns = async (count: number) => {
+  for (let turn = 0; turn < count; turn++) await undefined;
+};
+
+async function begin() {
+  const held = holdInMiddleware('insert outer');
+  const setup = createSetup({ middleware: [held.middleware] });
+  const driverConnection = await setup.driver.acquireConnection();
+  const driverTransaction = await driverConnection.beginTransaction();
+  vi.mocked(driverTransaction.execute).mockImplementation(async ({ sql }) => {
+    setup.events.push({ name: sql });
+    return { affectedRows: 1 };
+  });
+  vi.mocked(driverTransaction.query).mockImplementation(async function* ({ sql }) {
+    setup.events.push({ name: sql });
+    yield { id: 1 };
+  });
+  const connection = await setup.runtime.connection();
+  const transaction = await connection.transaction();
+  return { ...setup, held, connection, transaction };
+}
+
+describe('a statement still being prepared when a savepoint opens above it', () => {
+  it('is sent before the SAVEPOINT, so that the savepoint rollback does not undo it', async () => {
+    const { held, events, transaction } = await begin();
+    const written = transaction.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+
+    const opening = transaction.transaction();
+    await turns(100);
+    held.resume.resolve();
+    const savepoint = await opening;
+    expect(await written).toEqual({ affectedRows: 1 });
+    await savepoint.rollback();
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(
+      /insert outer, SAVEPOINT sp_1, ROLLBACK TO SAVEPOINT sp_1, commit$/,
+    );
+  });
+
+  it('is sent before the SAVEPOINT when it returns rows', async () => {
+    const { held, events, transaction } = await begin();
+    const reading = transaction.query(rawPlan('insert outer')).toArray();
+    await held.entered.promise;
+
+    const opening = transaction.transaction();
+    await turns(100);
+    held.resume.resolve();
+    await (await opening).rollback();
+    expect(await reading).toEqual([{ id: 1 }]);
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(
+      /insert outer, SAVEPOINT sp_1, ROLLBACK TO SAVEPOINT sp_1, commit$/,
+    );
+  });
+
+  it('is sent before a second SAVEPOINT when it was sent on the first', async () => {
+    const { held, events, transaction } = await begin();
+    const first = await transaction.transaction();
+    const written = first.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+
+    const opening = first.transaction();
+    await turns(100);
+    held.resume.resolve();
+    await (await opening).rollback();
+    await written;
+    await first.commit();
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(
+      /SAVEPOINT sp_1, insert outer, insert outer, SAVEPOINT sp_2, ROLLBACK TO SAVEPOINT sp_2, RELEASE SAVEPOINT sp_1, commit$/,
+    );
+  });
+
+  it('is sent before a savepoint that commits, in calls sent together', async () => {
+    const { held, events, transaction } = await begin();
+    const written = transaction.execute(rawPlan('insert outer'));
+    const opening = transaction.transaction();
+    await turns(100);
+    held.resume.resolve();
+    await written;
+    await (await opening).commit();
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(/insert outer, SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, commit$/);
+  });
+
+  it('does not hold up the transaction timeout', async () => {
+    const held = holdInMiddleware('insert outer');
+    const setup = createSetup({ middleware: [held.middleware] });
+    const connection = await setup.runtime.connection();
+    const transaction = await connection.transaction({ timeout: 20 });
+    const written = transaction.execute(rawPlan('insert outer'));
+
+    await expect(transaction.transaction()).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_TIMEOUT',
+    });
+    held.resume.resolve();
+    await expect(written).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
+    expect(trace(setup.events)).not.toContain('SAVEPOINT');
+  });
+
+  it.each(['with', 'without'] as const)(
+    'sends no SAVEPOINT when the timeout passed before it was due, %s an unanswered statement',
+    async (statement) => {
+      const held = holdInMiddleware('insert outer');
+      const slowStart = deferred();
+      const setup = createSetup({
+        middleware: [
+          held.middleware,
+          {
+            name: 'slow-start',
+            familyId: 'sql',
+            async activityStarted(activity, ctx) {
+              if (activity.kind === 'transaction' && ctx.inTransaction()) await slowStart.promise;
+            },
+          },
+        ],
+      });
+      const connection = await setup.runtime.connection();
+      const transaction = await connection.transaction({ timeout: 20 });
+      const written =
+        statement === 'with'
+          ? Promise.allSettled([transaction.execute(rawPlan('insert outer'))])
+          : undefined;
+      const opening = transaction.transaction();
+      transaction.signal.addEventListener('abort', () => slowStart.resolve());
+
+      await expect(opening).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
+      held.resume.resolve();
+      await written;
+      expect(trace(setup.events)).not.toContain('SAVEPOINT');
+    },
+  );
+
+  it('lets the savepoint open when it fails before it is sent', async () => {
+    const setup = createSetup({
+      middleware: [
+        {
+          name: 'refuses',
+          familyId: 'sql',
+          async beforeEncode(plan) {
+            if (plan.sql !== 'insert outer') return;
+            await turns(50);
+            throw failure;
+          },
+        },
+      ],
+    });
+    const connection = await setup.runtime.connection();
+    const transaction = await connection.transaction();
+
+    const [written, savepoint] = await Promise.allSettled([
+      transaction.execute(rawPlan('insert outer')),
+      transaction.transaction(),
+    ]);
+
+    expect(written).toEqual({ status: 'rejected', reason: failure });
+    expect(savepoint.status).toBe('fulfilled');
+  });
+
+  it('opens a savepoint inside a loop over rows of the transaction, with more rows to come', async () => {
+    const { runtime, events } = createSetup();
+    const connection = await runtime.connection();
+    const transaction = await connection.transaction();
+
+    const rows: unknown[] = [];
+    for await (const row of transaction.query(rawPlan('select outer'))) {
+      const savepoint = await transaction.transaction();
+      await savepoint.commit();
+      rows.push(row);
+    }
+    await transaction.commit();
+
+    expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(trace(events)).toBe(
+      'begin, SAVEPOINT sp_1, RELEASE SAVEPOINT sp_1, SAVEPOINT sp_2, RELEASE SAVEPOINT sp_2, commit',
+    );
+  });
+});

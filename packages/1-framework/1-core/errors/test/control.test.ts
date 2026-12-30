@@ -408,7 +408,6 @@ describe('Config Errors', () => {
     const error = errorMigrationPlanningFailed({ conflicts });
     expect(error.nextActions).toEqual([
       { kind: 'run-command', label: 'Inspect conflicts', command: '{bin} db verify --schema-only' },
-      { kind: 'user-choice', label: 'Or ensure the database is empty' },
     ]);
   });
 

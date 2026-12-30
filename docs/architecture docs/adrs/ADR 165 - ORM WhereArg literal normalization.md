@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "ORM WhereArg literal normalization"
+description: "No longer in force: the ORM would replace each parameter in a filter from another query interface with its value, so that its own filters held none. Today `where` takes such a filter through `toWhereExpr()` and keeps its parameters, which carry their own codecs (ADR 205, Execution metadata lives on AST). Prepared ORM queries depend on this."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 165 — ORM `WhereArg` literal normalization
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

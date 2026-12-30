@@ -1,6 +1,6 @@
 {
-  "before": "be16b2f8bfdea87cc7a2444fe0e3e42c0f73e9c1",
-  "after": "d696ab3c91f91a49438b9c10c575be63b1b45377",
+  "before": "5717055976cef1ece9c8e272e33f3e57a49d8145",
+  "after": "8ed3ed4cefd4fafea9e549465e486b3cab8ca2dd",
   "moved": [
     {
       "where": "packages/3-targets/postgres/1-target/src/core/psl-print/refusals.ts#unsupported",
@@ -29,6 +29,15 @@
         "Correct only amounts that read right today"
       ],
       "reason": "corrected: the old text said to change the setting first and mentioned the stored amounts last, and whoever followed that order read wrong amounts with no error; it is now a step before the change, and says how to correct the amounts"
+    },
+    {
+      "where": "packages/3-targets/postgres/3-driver/src/postgres-driver.ts#multipleStatementsError",
+      "sentence": "What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.",
+      "now": [
+        "Check what the statements have stored before you send them again",
+        "What they wrote is stored, unless the transaction they ran in is rolled back"
+      ],
+      "reason": "the first action already said to check, so the reason for it now follows in the same label"
     }
   ]
 }

@@ -15,10 +15,9 @@ import { chooseAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, cliCommand, printedWayToTarget, quotedPlan } from './printed-command';
 
-/** The general advice that `errorMigrationPlanningFailed` in `control.ts` of the errors package gives, as alternatives to the plan. Change both together. */
+/** The general advice that `errorMigrationPlanningFailed` in `control.ts` of the errors package gives, as an alternative to the plan. Change both together. */
 const generalAdvice = (invocation: CliInvocation) => [
   runCommandAction('Or inspect conflicts', cliCommand(invocation, 'db verify', ['--schema-only'])),
-  chooseAction('Or ensure the database is empty'),
 ];
 
 /**

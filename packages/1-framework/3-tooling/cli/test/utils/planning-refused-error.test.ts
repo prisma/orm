@@ -114,7 +114,6 @@ describe('a planning refusal that can be written by hand', () => {
           label: 'Or inspect conflicts',
           command: '{bin} db verify --schema-only',
         },
-        { kind: 'user-choice', label: 'Or ensure the database is empty' },
       ]);
     },
   );
@@ -148,7 +147,7 @@ describe('a planning refusal that can be written by hand', () => {
         targetId: 'postgres',
       }).nextActions ?? [];
 
-    expect(general).toHaveLength(2);
+    expect(general).toHaveLength(1);
     expect(afterThePlan.map((action) => ({ ...action, label: withoutOr(action.label) }))).toEqual(
       general.map((action) => ({ ...action, label: withoutOr(action.label) })),
     );

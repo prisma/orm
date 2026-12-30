@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A package publishes what someone outside it uses, and only a facade passes on another package's names"
+description: "A package at General Availability publishes a path or name only if generated files, applications, our documentation or another package or product of ours use it, or a published signature names it. Only a facade re-exports names of our other packages. Exceptions need a listed reason, and `pnpm lint:deps` checks this. No published name contains \"internal\"."
+x-belongs-to: "/design/subjects/packages-and-layering.md"
+x-concerns:
+  - "/oss/versioning.md"
+---
+
 # ADR 345 — A package publishes what someone outside it uses, and only a facade passes on another package's names
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Packages and layering](../../design/subjects/packages-and-layering.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-16
