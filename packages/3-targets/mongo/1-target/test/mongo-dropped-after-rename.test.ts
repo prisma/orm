@@ -90,7 +90,7 @@ async function stopOn(
   live: Readonly<Record<string, Collection>>,
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
   space = 'app',
-  database: string | undefined = 'shop',
+  database: string | null = 'shop',
 ) {
   const inspection = new InspectionOf(live);
   let end = 0;
@@ -112,7 +112,7 @@ async function stopOn(
     {
       inspection,
       countDocuments: async (collection) => live[collection]?.documents,
-      databaseOf: async () => database,
+      databaseOf: async () => database ?? undefined,
     },
     space,
   );
@@ -446,6 +446,58 @@ describe('dropOfRenamedCollection', () => {
       why: expect.stringContaining('Prisma could not read the name of this one'),
     });
   });
+
+  describe.each([
+    ['of the application', 'app'],
+    ['of an extension', 'geo'],
+  ])(
+    'gives a condition on the documents in every step that runs the command again,',
+    (_of, space) => {
+      const copyInOwnDatabase = rawCopy({ $merge: { into: { db: 'shop', coll: 'b' } } });
+      const inTwo = [[DROP], [RENAME]];
+      const inOne = [[DROP, RENAME]];
+      const withCopy = [[DROP], [copyInOwnDatabase, RENAME]];
+      const CONDITION =
+        /^(Only if|If) .*(holds? the documents that were in|filled on purpose|renamed the real|no db migrate has stopped)/;
+
+      it.each<
+        [
+          string,
+          readonly (readonly AnyMongoMigrationOperation[])[],
+          Readonly<Record<string, Collection>>,
+          boolean,
+        ]
+      >([
+        ['one is missing, in two migrations', inTwo, { a: MANAGED }, true],
+        ['one is missing, in one migration', inOne, { a: MANAGED }, true],
+        ['one is missing, and the database is unknown', withCopy, { a: MANAGED }, false],
+        ['both are missing', inTwo, { other: MANAGED }, true],
+        ['both are missing, and the database is unknown', withCopy, { other: MANAGED }, false],
+        ['one looks made for a write, in two migrations', inTwo, { a: MANAGED, b: BARE }, true],
+        ['one looks made for a write, in one migration', inOne, { a: MANAGED, b: BARE }, true],
+        [
+          'one looks made for a write, and the database is unknown',
+          withCopy,
+          { a: MANAGED, b: BARE },
+          false,
+        ],
+      ])(`${_of}, when %s`, async (_name, migrations, live, known) => {
+        const stop = await stopOn(migrations, live, undefined, space, known ? 'shop' : null);
+        const again = stepsOf(stop).filter((step) =>
+          /run the command again|run the file/.test(step),
+        );
+
+        expect(again.length).toBeGreaterThan(0);
+        expect(stop?.why?.includes('could not read the name of this one')).toBe(!known);
+        for (const step of again.filter((text) => !text.startsWith('After you added the checks'))) {
+          expect(step).toMatch(CONDITION);
+          expect(step).toMatch(
+            /no( other)? db migrate|if db migrate of Prisma 8\.0\.1 ever stopped/,
+          );
+        }
+      });
+    },
+  );
 
   it('stops when one operation both drops and renames', async () => {
     const both = { ...DROP, execute: [...DROP.execute, ...RENAME.execute] };

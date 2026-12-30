@@ -312,6 +312,7 @@ export async function dropOfRenamedCollection(
     made !== undefined
       ? {
           summary: mayHold,
+          safeToRun: `${made} was filled on purpose, and no db migrate of Prisma 8.0.1 has stopped on this database`,
           ...madeByWriteStop({
             stillToRename: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations make from ${made}`}.`,
             name,
@@ -324,6 +325,7 @@ export async function dropOfRenamedCollection(
       : exists(name)
         ? {
             summary: mayHold,
+            safeToRun: `${name} does not hold the documents that were in ${from}, and no db migrate of Prisma 8.0.1 has stopped on this database`,
             why: `${sourceMissing(failing.from)} An earlier db migrate may have renamed it already, and then stopped without recording that. Then ${name} holds the only copy of the documents that were in ${from}. ${signAndUpdateText(name)}`,
             steps: [
               choice(
@@ -338,6 +340,7 @@ export async function dropOfRenamedCollection(
           }
         : {
             summary: `Nothing was dropped: collections ${from} and ${name} are both missing, and their documents may be gone`,
+            safeToRun: 'no db migrate has stopped on this database',
             why: `${sourceMissing(from)} An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. db sign compares only the schema, so it can record data changes that never ran.`,
             steps: [
               choice(
@@ -358,17 +361,21 @@ export async function dropOfRenamedCollection(
       ? ofApplication
         ? [
             edit(
-              'If the copy that names a database writes into this one, and no database has finished its migration, take the name of the database out of it',
+              `Only if ${stop.safeToRun}: if the copy that names a database writes into this one, and no database has finished its migration, take the name of the database out of it`,
             ),
-            runMigrationTs('After you took the name of the database out of the copy'),
-            choice('Once the file with the changed copy has run, run the command again'),
+            runMigrationTs(
+              `Only if ${stop.safeToRun}: after you took the name of the database out of the copy`,
+            ),
+            choice(
+              `Only if ${stop.safeToRun}: once the file with the changed copy has run, run the command again`,
+            ),
             goAroundLink(
-              'the copy that names a database writes into this one, and a database has finished its migration',
+              `${stop.safeToRun}, the copy that names a database writes into this one, and a database has finished its migration`,
             ),
           ]
         : [
             choice(
-              'If the copy that names a database writes into this one, only a new version of the extension can take the name out of it: run the command again once you have that version',
+              `Only if ${stop.safeToRun}: if the copy that names a database writes into this one, only a new version of the extension can take the name out of it, so run the command again once you have that version`,
             ),
           ]
       : []),
@@ -390,6 +397,8 @@ export async function dropOfRenamedCollection(
 /** What a stop says: what happened and what is at stake in `why`, and what to do in `steps`. */
 interface Stop {
   readonly summary: string;
+  /** What has to be true before the run may drop the collection. Somebody may read only one step, so each that leads to another run names it. */
+  readonly safeToRun: string;
   readonly why: string;
   readonly steps: readonly NextAction[];
 }

@@ -28,6 +28,7 @@ import { outCopyRerunText } from '../src/core/migrations/mongo-out-copy-reruns';
 import {
   recordedMigrationsText,
   stopAfterUnsignedStart,
+  stopBesideOtherCommand,
   unrecordedStop,
 } from '../src/core/migrations/mongo-recorded-migrations';
 import {
@@ -187,15 +188,22 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       'the policies changed',
       { policies: { ...DEFAULT_DATABASE_POLICIES, change: ['migrate' as const] }, signs: true },
       /policies changed.*change moved from/,
+      undefined,
     ],
     [
       'another run signed the database first',
       { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform that is not safe to run twice may have run twice/,
+      /^Another command changed this database at the same time, so run the command again only once that one has ended\. .*Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform that is not safe to run twice may have run twice/,
+      [
+        'Once the other command has ended, fix what stopped this run: Operation data_transform.second failed: connection dropped',
+        'Wait until the other command has ended, and see then with db verify how the database differs from the contract, with the same --db and --config as this command',
+        'Once the other command has ended, look at the data that the data transforms of this run change, and correct what one of them has changed twice, if it is not safe to run twice',
+        'If the other command stopped with an error, first do what its error says. Only once it has ended, and the schema and the data are as they should be, run the command again',
+      ],
     ],
   ])(
     'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
-    async (_name, { policies, signs }, expected) => {
+    async (_name, { policies, signs }, expected, labels) => {
       const { harness } = harnessWithSignature();
       const ops = harness.deps.prismaCollectionOps;
       const { initSignature, readSignature } = ops;
@@ -231,8 +239,29 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
       expect(failure.message).toBe('Operation data_transform.second failed: connection dropped');
       expect(failure.why).toMatch(expected);
+      expect(failure.nextActions?.map(({ label }) => label)).toEqual(labels);
     },
   );
+
+  it('puts the steps of a stop under the condition that the other command has ended', () => {
+    const beside = stopBesideOtherCommand(
+      'stopped',
+      { nextActions: [{ kind: 'user-choice', label: 'Drop users. Then run the command again' }] },
+      {
+        ...newApplyProgress(),
+        foundAfterStop: {
+          of: 'signature',
+          why: 'moved',
+          nextActions: [{ kind: 'user-choice', label: 'Wait' }],
+        },
+      },
+    );
+
+    expect(beside?.advice.nextActions.map(({ label }) => label)).toEqual([
+      'Only once the other command has ended, and the schema and the data are as they should be: drop users. Then run the command again',
+      'Wait',
+    ]);
+  });
 
   describe('names the upgrade instructions for a database 8.0.1 stopped, with a signature,', () => {
     const missing = renameCollection('missing', 'renamed');
@@ -418,12 +447,15 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
   });
 
   describe('when recording the migrations found done stops, too,', () => {
-    const stopThenRecord = (error: Error) => {
+    const stopThenRecord = (
+      error: Error,
+      stop: Error = new MongoNetworkError('connection dropped'),
+    ) => {
       const { harness } = harnessWithSignature();
       Object.assign(harness.deps.prismaCollectionOps, {
         writeLedgerEntries: () => Promise.reject(error),
       });
-      harness.driver.failUpdateManyWith(new MongoNetworkError('connection dropped'));
+      harness.driver.failUpdateManyWith(stop);
       return runMigrations(harness, [[checked('first')], [unchecked('second')]]);
     };
 
@@ -442,6 +474,21 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       await expect(stopThenRecord(bug)).rejects.toMatchObject({
         message: expect.stringMatching(/undefined is not a function.*connection dropped/),
         errors: [bug, expect.objectContaining({ message: 'connection dropped' })],
+      });
+    });
+
+    it('throws it together with a stop that the operation returned as a failure', async () => {
+      const bug = new TypeError('undefined is not a function');
+      const refused = Object.assign(new Error('Document failed validation'), {
+        name: 'MongoServerError',
+        code: 121,
+      });
+
+      await expect(stopThenRecord(bug, refused)).rejects.toMatchObject({
+        message: expect.stringMatching(
+          /undefined is not a function.*after it had stopped: Operation data_transform\.second failed/,
+        ),
+        errors: [bug, expect.objectContaining({ code: 'MIGRATION.EXECUTION_FAILED' })],
       });
     });
   });
