@@ -1814,7 +1814,7 @@ function unfinishedIndexFailure(
     return stopped(
       `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
       joinedSentences([
-        `${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
+        `An index is missing on a shard when its build failed there, for example because documents hold the same value. ${reason} So the run cannot create it there, and goes on only once every shard has the index with the same options.`,
         repeated,
       ]),
       'missingOnShards',

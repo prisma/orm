@@ -235,6 +235,8 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     const noRight =
       'The user lacks the createIndex right on database shop, which the built-in role readWrite includes.';
     const whenEnded = 'So the run cannot wait for the build, and goes on only once it has ended.';
+    const failedThere =
+      'An index is missing on a shard when its build failed there, for example because documents hold the same value.';
     const createThere =
       'So the run cannot create it there, and goes on only once every shard has the index with the same options.';
     const unchanged = 'The failed apply changed nothing.';
@@ -290,8 +292,8 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     });
 
     it.each([
-      { refused: conflict, why: `${otherOptions} ${createThere} ${unchanged}` },
-      { refused: unauthorized, why: `${noRight} ${createThere} ${unchanged}` },
+      { refused: conflict, why: `${failedThere} ${otherOptions} ${createThere} ${unchanged}` },
+      { refused: unauthorized, why: `${failedThere} ${noRight} ${createThere} ${unchanged}` },
     ])('stops when a shard lacks the index ($refused.codeName)', async ({ refused, why }) => {
       const harness = harnessWithIndex({
         ddlError: refused,

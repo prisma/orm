@@ -12,6 +12,10 @@ import {
 const labels = ({ nextActions }: Advice) => nextActions.map(({ label }) => label);
 const goAround =
   'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+const plannedAnew = [
+  'Then, if no database has applied this migration or a later one, plan it again',
+  'If a database has applied it or a later one, leave its files as they are, and write a new migration that goes around it',
+];
 const askAuthor =
   'Ask the author of the extension for a release with a migration that goes around this one';
 const everyStep = (heading: string) => `Every step is under "${heading}" in the error reference`;
@@ -50,7 +54,7 @@ describe('the steps for an index to create that exists under another name', () =
       change: {},
       steps: [
         drop,
-        'Or keep by_email: give the index that name in the contract source, and plan this migration again, if no database has applied it or a later one',
+        'Or keep by_email: give the index that name in the contract source, run contract emit, and plan this migration again, but only if no database has applied it or a later one',
       ],
     },
     {
@@ -103,7 +107,6 @@ describe('the steps for an index with a collation that may be another one', () =
     'If you need only exact, drop any_case, and run the command again, which creates exact';
   const write =
     'strength: 3, or the value you mean, in the collation of exact in the contract source';
-  const again = 'and plan this migration again, if no database has applied it or a later one';
   const stop = {
     source: 'appMigration',
     found: 'any_case',
@@ -118,7 +121,7 @@ describe('the steps for an index with a collation that may be another one', () =
     {
       when: 'an application migration creates it',
       change: {},
-      steps: [drop, `Or keep both: write ${write}, ${again}`],
+      steps: [drop, `Or keep both: write ${write}, and run contract emit`, ...plannedAnew],
     },
     {
       when: 'db update creates it',
@@ -138,7 +141,7 @@ describe('the steps for an index with a collation that may be another one', () =
     {
       when: 'the contract has both',
       change: { inContract: true, asInContract: true },
-      steps: [`Write ${write}, ${again}`, goAround],
+      steps: [`Write ${write}, and run contract emit`, ...plannedAnew],
     },
     {
       when: "the contract has both, for an extension's migration",
@@ -157,10 +160,7 @@ describe('the steps for an index on only _id', () => {
     {
       source: 'appMigration',
       inContract: true,
-      steps: [
-        'Remove this index from the contract source, and plan this migration again, if no database has applied it or a later one',
-        goAround,
-      ],
+      steps: ['Remove this index from the contract source, and run contract emit', ...plannedAnew],
     },
     {
       source: 'appMigration',
@@ -186,7 +186,7 @@ describe('the steps for an index on only _id', () => {
 describe('the steps for an index that is not finished', () => {
   const right =
     'Give the database user a role that includes createIndex on database shop, or have somebody else build the index; then run the command again';
-  const repair = 'If the build failed because documents hold the same value, repair them first';
+  const repair = 'If its build failed because documents hold the same value, repair them first';
 
   it.each([
     {
@@ -199,6 +199,7 @@ describe('the steps for an index that is not finished', () => {
       state: 'missingOnShards',
       lacks: undefined,
       steps: [
+        repair,
         'Create the index in mongosh, connected to mongos, with the options it has on the other shards; then run the command again',
       ],
     },

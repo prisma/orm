@@ -47,6 +47,14 @@ const GO_AROUND = choice(
   'If a database has applied it, leave its files as they are, and write a new migration that goes around it',
 );
 
+/** After a change of the contract source: an application migration that stopped has to end at the new contract. Both ways need the change first, or the new migration stops at the same check. */
+const NEW_CONTRACT_WAYS = [
+  choice('Then, if no database has applied this migration or a later one, plan it again'),
+  choice(
+    'If a database has applied it or a later one, leave its files as they are, and write a new migration that goes around it',
+  ),
+];
+
 const ASK_EXTENSION_AUTHOR = choice(
   'Ask the author of the extension for a release with a migration that goes around this one',
   'This migration belongs to an extension, so leave its files as they are.',
@@ -61,13 +69,14 @@ function everyStep(heading: string): NextAction {
   };
 }
 
-/** `change` of the contract source, and how it reaches the database: an application migration that stopped has to be planned again, because it ends at another contract then. */
-function changeContract(change: string, source: Exclude<OperationSource, 'extensionMigration'>) {
+/** `change` of the contract source, and how it reaches the database. */
+function changeContract(
+  change: string,
+  source: Exclude<OperationSource, 'extensionMigration'>,
+): readonly NextAction[] {
   return source === 'contract'
-    ? edit(`${change}, run contract emit, and run the command again`)
-    : choice(
-        `${change}, and plan this migration again, if no database has applied it or a later one`,
-      );
+    ? [edit(`${change}, run contract emit, and run the command again`)]
+    : [edit(`${change}, and run contract emit`), ...NEW_CONTRACT_WAYS];
 }
 
 function dropIndex(drop: string, creates: string, unique: boolean): NextAction {
@@ -79,19 +88,19 @@ function dropIndex(drop: string, creates: string, unique: boolean): NextAction {
   );
 }
 
+const REMOVE_ID_INDEX = 'Remove this index from the contract source';
+
 /** For a `createIndex` on only `_id`, whose index MongoDB makes itself. */
 export function idIndexSteps(source: OperationSource, inContract: boolean): Advice {
   const steps =
     source === 'extensionMigration'
       ? [ASK_EXTENSION_AUTHOR]
-      : source === 'contract'
-        ? [changeContract('Remove this index from the contract source', source)]
+      : source === 'contract' || inContract
+        ? changeContract(REMOVE_ID_INDEX, source)
         : [
-            inContract
-              ? changeContract('Remove this index from the contract source', source)
-              : edit(
-                  'If no database has applied this migration, remove the createIndex call from its migration.ts, run that file with node, and run the command again',
-                ),
+            edit(
+              'If no database has applied this migration, remove the createIndex call from its migration.ts, run that file with node, and run the command again',
+            ),
             GO_AROUND,
           ];
   return adviceOf([...steps, everyStep('A MongoDB index to create is on only _id')]);
@@ -108,6 +117,7 @@ export function otherNameSteps(index: {
   readonly droppedLater: boolean;
 }): Advice {
   const { source, found, creates, unique, inContract, wrongName, droppedLater } = index;
+  const keep = `Or keep ${found}: give the index that name in the contract source`;
   const steps =
     wrongName && source === 'extensionMigration'
       ? [ASK_EXTENSION_AUTHOR]
@@ -123,10 +133,11 @@ export function otherNameSteps(index: {
             ...(source === 'extensionMigration' || inContract
               ? []
               : [
-                  changeContract(
-                    `Or keep ${found}: give the index that name in the contract source`,
-                    source,
-                  ),
+                  source === 'contract'
+                    ? edit(`${keep}, run contract emit, and run the command again`)
+                    : choice(
+                        `${keep}, run contract emit, and plan this migration again, but only if no database has applied it or a later one`,
+                      ),
                 ]),
           ];
   return adviceOf([...steps, everyStep('A MongoDB index to create exists under another name')]);
@@ -146,13 +157,10 @@ export function collationSteps(index: {
   const both =
     source === 'extensionMigration'
       ? [ASK_EXTENSION_AUTHOR]
-      : [
-          changeContract(
-            `${asInContract ? 'Write' : 'Or keep both: write'} ${fields}, or the value you mean, in the collation of ${creates} in the contract source`,
-            source,
-          ),
-          ...(source === 'appMigration' && asInContract ? [GO_AROUND] : []),
-        ];
+      : changeContract(
+          `${asInContract ? 'Write' : 'Or keep both: write'} ${fields}, or the value you mean, in the collation of ${creates} in the contract source`,
+          source,
+        );
   const steps = asInContract
     ? both
     : [
@@ -175,6 +183,10 @@ export function createIndexRightSteps(database: string): Advice {
   ]);
 }
 
+const REPAIR_VALUES = choice(
+  'If its build failed because documents hold the same value, repair them first',
+);
+
 /** For an index that is not finished, and that MongoDB refuses to finish for this run. */
 export function unfinishedIndexSteps(
   state: 'gone' | 'missingOnShards' | 'building',
@@ -183,13 +195,14 @@ export function unfinishedIndexSteps(
   switch (state) {
     case 'gone':
       return adviceOf([
-        choice('If the build failed because documents hold the same value, repair them first'),
+        REPAIR_VALUES,
         ...(lacksRightOn === undefined
           ? [choice('Run the command again, which creates the index')]
           : createIndexRightSteps(lacksRightOn).nextActions),
       ]);
     case 'missingOnShards':
       return adviceOf([
+        REPAIR_VALUES,
         choice(
           'Create the index in mongosh, connected to mongos, with the options it has on the other shards; then run the command again',
         ),
