@@ -29,16 +29,18 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import {
   errorStatementInvalid,
   errorStatementOriginUnknown,
   errorStatementUnresolved,
 } from '../../utils/cli-errors';
+import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { parseConsentStatement } from './parse-consent';
 import { type ParsedFieldStatement, parseFieldStatement } from './parse-field-statement';
 import {
-  mixedSidesFix,
+  mixedSidesAdvice,
   type ParsedRename,
   parseRenameStatement,
   type StatementSide,
@@ -88,7 +90,7 @@ interface FoundModel {
 
 interface Refusal {
   readonly reason: string;
-  readonly fix: string;
+  readonly nextActions: readonly NextAction[];
   /** Set when a field's model has no origin counterpart: the model, as the destination names it. */
   readonly modelWithoutCounterpart?: string;
   /** Set when the name is a value object's rather than a model's: the value object's name. */
@@ -169,11 +171,11 @@ const MODEL_RENAMES = 'model';
 const FIELD_RENAMES = 'field';
 const LISTED_LIMIT = 20;
 
-const CHECK_NAMES_FIX =
+const CHECK_NAMES_ADVICE =
   'The old name must exist in the origin contract and not in the destination contract, and the new name the other way round. Names match exactly, including case.';
 const STORED_NAME_ONLY =
   'A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).';
-const REPEATED_NAME_FIX =
+const REPEATED_NAME_ADVICE =
   'Give each model, field or enum value at most one statement, and each new name to one model, field or enum value only.';
 
 function qualifiedModel(coordinate: ModelCoordinate): string {
@@ -216,7 +218,7 @@ function sentence(reason: string): string {
 }
 
 function unresolved(statement: StatementText, refusal: Refusal): CliStructuredError {
-  return errorStatementUnresolved(statement, sentence(refusal.reason), refusal.fix);
+  return errorStatementUnresolved(statement, sentence(refusal.reason), refusal.nextActions);
 }
 
 function modelIn(
@@ -261,13 +263,17 @@ function hasField(model: ContractModelBase, field: string): boolean {
 }
 
 function missing(reason: string): Refusal {
-  return { reason, fix: CHECK_NAMES_FIX };
+  return { reason, nextActions: [chooseAction(CHECK_NAMES_ADVICE)] };
 }
 
 function valueObjectRefusal(name: string): Refusal {
   return {
     reason: `"${name}" is a value object, and value object renames are not supported in this release`,
-    fix: `Leave the value object itself out of the statements. A statement can rename, delete or backfill its fields, as --rename ${name}.<field>:${name}.<new name>.`,
+    nextActions: [
+      chooseAction(
+        `Leave the value object itself out of the statements. A statement can rename, delete or backfill its fields, as --rename ${name}.<field>:${name}.<new name>.`,
+      ),
+    ],
     valueObject: name,
   };
 }
@@ -337,7 +343,9 @@ function lookupModel(
     return {
       kind: 'refused',
       reason: `"${name}" is a model in more than one namespace of the ${contract.name} contract (${listed(candidates)})`,
-      fix: `Name the model with its namespace, for example ${candidates[0]}.`,
+      nextActions: [
+        chooseAction(`Name the model with its namespace, for example ${candidates[0]}.`),
+      ],
     };
   }
   const storageNamespaceIds = Object.keys(contract.contract.storage.namespaces);
@@ -380,7 +388,9 @@ function lookupEnum(
     return {
       kind: 'refused',
       reason: `"${name}" is an enum in more than one namespace of the ${contract.name} contract (${listed(candidates)})`,
-      fix: `Name the enum with its namespace, for example ${candidates[0]}.`,
+      nextActions: [
+        chooseAction(`Name the enum with its namespace, for example ${candidates[0]}.`),
+      ],
     };
   }
   const enums = Object.entries(namespaces).flatMap(([id, namespace]) =>
@@ -452,7 +462,9 @@ function lookupValueObject(
     return {
       kind: 'refused',
       reason: `"${name}" is a value object in more than one namespace of the ${contract.name} contract (${listed(candidates)})`,
-      fix: `Name the value object with its namespace, for example ${candidates[0]}.`,
+      nextActions: [
+        chooseAction(`Name the value object with its namespace, for example ${candidates[0]}.`),
+      ],
     };
   }
   const within = namespaceId === undefined ? '' : ` in namespace "${namespaceId}"`;
@@ -559,15 +571,19 @@ function oneReading(
   );
   return notOk({
     reason: `"${text}" resolves ${joinedAs(readings.map(readingText))}`,
-    fix:
+    nextActions:
       unnameable === undefined
-        ? `Name it with its namespace: ${written.join(', ')}.`
-        : `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} can only be written "${text}", which also reads as ${readings
-            .filter((reading) => reading !== unnameable)
-            .map(readingText)
-            .join(
-              ' and as ',
-            )}. To refer to the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
+        ? [chooseAction(`Name it with its namespace: ${written.join(', ')}.`)]
+        : [
+            chooseAction(
+              `Write ${written.join(', ')}. The ${ENTITY_WORDS[unnameable.entity]} can only be written "${text}", which also reads as ${readings
+                .filter((reading) => reading !== unnameable)
+                .map(readingText)
+                .join(
+                  ' and as ',
+                )}. To refer to the ${ENTITY_WORDS[unnameable.entity]}, rename ${readings.map(readingContainer).join(' or ')} in the contract source so that only one reading resolves; then run ${emit}; then run the command again.`,
+            ),
+          ],
   });
 }
 
@@ -637,7 +653,11 @@ function readOldField(
       const name = qualifiedModel(destination.coordinate);
       return notOk({
         reason: `the destination model "${name}" has no counterpart in the origin contract: the origin has no model "${name}" and no earlier statement renames a model to it`,
-        fix: `Rename the origin model to "${name}" with its own --rename statement before this one, or check the names.`,
+        nextActions: [
+          chooseAction(
+            `Rename the origin model to "${name}" with its own --rename statement before this one, or check the names.`,
+          ),
+        ],
         modelWithoutCounterpart: name,
       });
     }
@@ -687,7 +707,7 @@ function valueObjectFieldThroughModel(
   if (type?.kind !== 'valueObject') return undefined;
   return {
     reason: `"${modelName}.${fieldName}" holds value object "${type.entityName}", and a statement names a value object field through its value object, not through a model field`,
-    fix: `Name the field as ${type.entityName}.${valueObjectField}.`,
+    nextActions: [chooseAction(`Name the field as ${type.entityName}.${valueObjectField}.`)],
   };
 }
 
@@ -705,7 +725,11 @@ function readSide(
     if (qualified.ok && dotted.ok) {
       return notOk({
         reason: `"${first}.${second}.${third}" resolves both as namespace "${first}" model "${second}" field "${third}" and as model "${first}" field "${second}.${third}"`,
-        fix: `Rename namespace "${first}" or model "${first}" in the contract source so that only one reading resolves; then run ${state.emit}; then run the command again.`,
+        nextActions: [
+          chooseAction(
+            `Rename namespace "${first}" or model "${first}" in the contract source so that only one reading resolves; then run ${state.emit}; then run the command again.`,
+          ),
+        ],
       });
     }
     const asField = qualified.ok || !dotted.ok ? qualified : dotted;
@@ -733,7 +757,9 @@ function readSide(
   if (asModel.ok && asField.ok) {
     return notOk({
       reason: `"${first}.${second}" resolves both as namespace "${first}" model "${second}" and as model "${first}" field "${second}"`,
-      fix: 'Write the field as namespace.Model.field if you mean the field.',
+      nextActions: [
+        chooseAction('Write the field as namespace.Model.field if you mean the field.'),
+      ],
     });
   }
   if (asModel.ok || asField.ok || asEnumValue.ok || asValueObjectField.ok) {
@@ -762,10 +788,14 @@ function readSide(
   );
   return notOk({
     reason: `"${first}.${second}" resolves neither ${readings.slice(0, -1).join(', ')}${readings.length > 2 ? ',' : ''} nor ${readings.at(-1)}`,
-    fix:
+    nextActions:
       sameButCase === undefined
-        ? CHECK_NAMES_FIX
-        : `Names match exactly, including case: write ${sameButCase}, not ${first}.`,
+        ? [chooseAction(CHECK_NAMES_ADVICE)]
+        : [
+            chooseAction(
+              `Names match exactly, including case: write ${sameButCase}, not ${first}.`,
+            ),
+          ],
     ...ifDefined('modelWithoutCounterpart', asField.failure.modelWithoutCounterpart),
   });
 }
@@ -803,7 +833,7 @@ function resolveModelRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedModel(from)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -812,7 +842,7 @@ function resolveModelRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a model to "${qualifiedModel(to)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -838,7 +868,7 @@ function resolveModelRename(
       errorStatementUnresolved(
         statement,
         `"${qualifiedModel(to)}" already exists in the origin contract, so it cannot be the new name of a model.`,
-        CHECK_NAMES_FIX,
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -847,7 +877,7 @@ function resolveModelRename(
       errorStatementUnresolved(
         statement,
         `"${qualifiedModel(from)}" still exists in the destination contract, so it was not renamed.`,
-        CHECK_NAMES_FIX,
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -887,10 +917,10 @@ function oldModelNotInDestination(
       ? []
       : [`The model also needs its own statement, --rename ${modelStatement}, before it.`]),
   ].join(' ');
-  const fix = modelRenamed
+  const advice = modelRenamed
     ? `Write the statement as --${statement.verb} ${corrected}.`
     : `Write the statements as --rename ${modelStatement} --${statement.verb} ${corrected}.`;
-  return errorStatementInvalid(statement, why, fix);
+  return errorStatementInvalid(statement, why, advice);
 }
 
 function fieldMovesBetweenModels(
@@ -951,7 +981,7 @@ function resolveFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedField(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -960,7 +990,7 @@ function resolveFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a field to "${qualifiedField(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -989,7 +1019,11 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${to.coordinate.field}" already exists on the origin model "${qualifiedModel(from.coordinate)}", so it cannot be the new name of a field.`,
-        newNameTakenFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
+        [
+          chooseAction(
+            newNameTakenAdvice(state.emit, statement, from.coordinate.field, to.coordinate.field),
+          ),
+        ],
       ),
     );
   }
@@ -998,7 +1032,11 @@ function resolveFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${from.coordinate.field}" still exists on the destination model "${toModel}", so it was not renamed.`,
-        oldNameReusedFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
+        [
+          chooseAction(
+            oldNameReusedAdvice(state.emit, statement, from.coordinate.field, to.coordinate.field),
+          ),
+        ],
       ),
     );
   }
@@ -1039,7 +1077,7 @@ function resolveEnumValueRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedEnumValue(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1048,7 +1086,7 @@ function resolveEnumValueRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a value to "${qualifiedEnumValue(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1079,7 +1117,7 @@ function resolveEnumValueRename(
       errorStatementUnresolved(
         statement,
         `The value "${newMember}" already exists in the origin enum "${oldEnum}", so it cannot be the new name of a value.`,
-        CHECK_NAMES_FIX,
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -1088,7 +1126,7 @@ function resolveEnumValueRename(
       errorStatementUnresolved(
         statement,
         `The value "${oldMember}" still exists in the destination enum "${newEnum}", so it was not renamed.`,
-        CHECK_NAMES_FIX,
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -1136,7 +1174,7 @@ function resolveValueObjectFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedValueObjectField(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1145,7 +1183,7 @@ function resolveValueObjectFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a field to "${qualifiedValueObjectField(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1176,7 +1214,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${newField}" already exists in the origin value object "${oldValueObject}", so it cannot be the new name of a field.`,
-        newNameTakenFix(state.emit, statement, oldField, newField),
+        [chooseAction(newNameTakenAdvice(state.emit, statement, oldField, newField))],
       ),
     );
   }
@@ -1185,7 +1223,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${oldField}" still exists in the destination value object "${newValueObject}", so it was not renamed.`,
-        oldNameReusedFix(state.emit, statement, oldField, newField),
+        [chooseAction(oldNameReusedAdvice(state.emit, statement, oldField, newField))],
       ),
     );
   }
@@ -1204,23 +1242,23 @@ function resolveValueObjectFieldRename(
 }
 
 /** How to rename a field onto a name another field of the origin holds: free the name in one migration, then rename. */
-function newNameTakenFix(
+function newNameTakenAdvice(
   emit: string,
   statement: ParsedRename,
   oldName: string,
   newName: string,
 ): string {
-  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
+  return `${CHECK_NAMES_ADVICE} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
 }
 
 /** How to give a renamed field's old name to another field: rename in one migration, then add or rename the other. */
-function oldNameReusedFix(
+function oldNameReusedAdvice(
   emit: string,
   statement: ParsedRename,
   oldName: string,
   newName: string,
 ): string {
-  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
+  return `${CHECK_NAMES_ADVICE} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
 }
 
 /**
@@ -1272,14 +1310,14 @@ function oldSideRefusal(
     return errorStatementUnresolved(
       statement,
       `The statement is the wrong way round: "${newText}" is the old name, in the origin contract, and "${oldText}" the new name, in the destination contract.`,
-      `Write the old name first: --${statement.verb} ${newText}:${oldText}.`,
+      [chooseAction(`Write the old name first: --${statement.verb} ${newText}:${oldText}.`)],
     );
   }
   if (newIsInOrigin && newIsInDestination && !oldIsInDestination) {
     return errorStatementUnresolved(
       statement,
       `The origin contract already has "${newText}" and has no "${oldText}", so this rename has already happened. For db update, the database is already at the new name.`,
-      `Leave out --${statement.verb} ${statement.text}.`,
+      [chooseAction(`Leave out --${statement.verb} ${statement.text}.`)],
     );
   }
   const model = refusal.modelWithoutCounterpart;
@@ -1296,7 +1334,11 @@ function oldSideRefusal(
     return errorStatementUnresolved(
       statement,
       `${sentence(refusal.reason)} A later statement, --${renamesModel.verb} ${renamesModel.text}, renames it, and statements apply in the order given.`,
-      `Put --${renamesModel.verb} ${renamesModel.text} before --${statement.verb} ${statement.text}.`,
+      [
+        chooseAction(
+          `Put --${renamesModel.verb} ${renamesModel.text} before --${statement.verb} ${statement.text}.`,
+        ),
+      ],
     );
   }
   return unresolved(statement, refusal);
@@ -1355,7 +1397,7 @@ function resolveNamespaceRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames namespace "${rename.from}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1364,7 +1406,7 @@ function resolveNamespaceRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a namespace to "${rename.to}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1449,7 +1491,11 @@ function resolveOneNameStatement(
       errorStatementUnresolved(
         statement,
         `"${statement.text}" reads both as a rename of namespace "${from}" to "${to}" and as a rename of model "${oldModel}" to "${newModel}".`,
-        `To rename the model, name it with its namespace: --${statement.verb} ${oldModel}:${newModel}. To rename both the namespace and the model, give both statements: --${statement.verb} ${oldModel}:${newModel} --${statement.verb} ${statement.text}.`,
+        [
+          chooseAction(
+            `To rename the model, name it with its namespace: --${statement.verb} ${oldModel}:${newModel}. To rename both the namespace and the model, give both statements: --${statement.verb} ${oldModel}:${newModel} --${statement.verb} ${statement.text}.`,
+          ),
+        ],
       ),
     );
   }
@@ -1484,11 +1530,11 @@ function resolveStatement(
     const container = statement.from.slice(0, -1).join('.');
     const word = from.value.entity === 'enumValue' ? 'enum' : 'value object';
     return notOk(
-      errorStatementUnresolved(
-        statement,
-        sentence(to.failure.reason),
-        `Write the new name with its ${word}: --${statement.verb} ${statement.from.join('.')}:${container}.${statement.to[0]}.`,
-      ),
+      errorStatementUnresolved(statement, sentence(to.failure.reason), [
+        chooseAction(
+          `Write the new name with its ${word}: --${statement.verb} ${statement.from.join('.')}:${container}.${statement.to[0]}.`,
+        ),
+      ]),
     );
   }
   if (!to.ok) return notOk(unresolved(statement, to.failure));
@@ -1526,7 +1572,7 @@ function resolveStatement(
     errorStatementInvalid(
       statement,
       'The statement names a model on one side and a field on the other.',
-      mixedSidesFix(statement.verb, statement.from, statement.to),
+      mixedSidesAdvice(statement.verb, statement.from, statement.to),
     ),
   );
 }
@@ -1572,7 +1618,7 @@ function resolveVariantConvert(
 ): Result<ResolvedMigrationStatement, CliStructuredError> {
   const flag = statementFlag(statement);
   const refuse = (reason: string) =>
-    notOk(unresolved(statement, { reason, fix: `Leave out ${flag}.` }));
+    notOk(unresolved(statement, { reason, nextActions: [chooseAction(`Leave out ${flag}.`)] }));
   const shown = modelStatementText(state.destination.contract, variant.coordinate);
   const key = `convert:${qualifiedModel(variant.coordinate)}`;
   if (state.fieldStatements.has(key)) {
@@ -1615,10 +1661,14 @@ function resolveOneNameConvert(
   return notOk(
     unresolved(statement, {
       reason: lookup.reason,
-      fix:
+      nextActions:
         lookup.kind === 'missing'
-          ? 'A --convert statement with one name names a variant as the destination contract names it, Variant or namespace.Variant. Names match exactly, including case.'
-          : lookup.fix,
+          ? [
+              chooseAction(
+                'A --convert statement with one name names a variant as the destination contract names it, Variant or namespace.Variant. Names match exactly, including case.',
+              ),
+            ]
+          : lookup.nextActions,
     }),
   );
 }
@@ -1642,7 +1692,11 @@ function readNamespaceVariant(
   return notOk(
     unresolved(statement, {
       reason: `"${statement.text}" reads both as variant "${qualifiedModel(asVariant.coordinate)}" and as field "${field}"`,
-      fix: `Write the field as namespace.Model.field if you mean the field: --convert ${field}.`,
+      nextActions: [
+        chooseAction(
+          `Write the field as namespace.Model.field if you mean the field: --convert ${field}.`,
+        ),
+      ],
     }),
   );
 }
@@ -1660,10 +1714,10 @@ function resolveValueObjectFieldBackfill(
 ): Result<ResolvedMigrationStatement, CliStructuredError> {
   const flag = statementFlag(statement);
   const leaveOut = `Leave out ${flag}.`;
-  const refuse = (reason: string, fix: string = leaveOut) =>
-    notOk(unresolved(statement, { reason, fix }));
+  const refuse = (reason: string, nextActions: readonly NextAction[] = [chooseAction(leaveOut)]) =>
+    notOk(unresolved(statement, { reason, nextActions }));
   const destination = lookupValueObject(state.destination, namespaceId, name);
-  if (destination.kind !== 'found') return refuse(destination.reason, destination.fix);
+  if (destination.kind !== 'found') return refuse(destination.reason, destination.nextActions);
   const coordinate: ValueObjectFieldCoordinate = {
     namespaceId: asNamespaceId(destination.namespaceId),
     valueObject: name,
@@ -1677,7 +1731,11 @@ function resolveValueObjectFieldBackfill(
   if (destinationField === undefined) {
     return refuse(
       `the destination value object "${enumText(state.destination, destination.namespaceId, name)}" has no field "${field}" (fields: ${listed(Object.keys(destinationFields))})`,
-      'A --backfill statement names the field as the destination contract names it. Names match exactly, including case.',
+      [
+        chooseAction(
+          'A --backfill statement names the field as the destination contract names it. Names match exactly, including case.',
+        ),
+      ],
     );
   }
   const key = `backfill:${qualifiedValueObjectField(coordinate)}`;
@@ -1693,7 +1751,7 @@ function resolveValueObjectFieldBackfill(
   if (destinationField.nullable) {
     return refuse(
       `the field "${shown}" is optional in the destination contract, so no existing value needs it`,
-      `${leaveOut} A --backfill statement fills a required field.`,
+      [chooseAction(`${leaveOut} A --backfill statement fills a required field.`)],
     );
   }
   const originNamespace =
@@ -1748,8 +1806,8 @@ function resolveFieldStatement(
   const [namespaceId, modelName, field] = names.length === 3 ? names : [undefined, ...names];
   const flag = statementFlag(statement);
   const leaveOut = `Leave out ${flag}.`;
-  const refuse = (reason: string, fix: string = leaveOut) =>
-    notOk(unresolved(statement, { reason, fix }));
+  const refuse = (reason: string, nextActions: readonly NextAction[] = [chooseAction(leaveOut)]) =>
+    notOk(unresolved(statement, { reason, nextActions }));
   const destination = lookupModel(state.destination, namespaceId, modelName);
   if (destination.kind !== 'found') {
     if (destination.valueObject !== undefined && verb === 'backfill') {
@@ -1763,8 +1821,12 @@ function resolveFieldStatement(
     return refuse(
       destination.reason,
       destination.kind === 'missing'
-        ? `A --${verb} statement names a field as the destination contract names it, Model.field or namespace.Model.field. Names match exactly, including case.`
-        : destination.fix,
+        ? [
+            chooseAction(
+              `A --${verb} statement names a field as the destination contract names it, Model.field or namespace.Model.field. Names match exactly, including case.`,
+            ),
+          ]
+        : destination.nextActions,
     );
   }
   const coordinate: FieldCoordinate = { ...destination.coordinate, field };
@@ -1779,7 +1841,11 @@ function resolveFieldStatement(
   if (destinationField === undefined) {
     return refuse(
       `the destination model "${modelStatementText(state.destination.contract, destination.coordinate)}" has no field "${field}" (fields: ${listed(fieldNames(destination.model))})`,
-      `A --${verb} statement names the field as the destination contract names it: after --rename User.age:User.years, write --${verb} User.years. Names match exactly, including case.`,
+      [
+        chooseAction(
+          `A --${verb} statement names the field as the destination contract names it: after --rename User.age:User.years, write --${verb} User.years. Names match exactly, including case.`,
+        ),
+      ],
     );
   }
   const key = `${verb}:${name}`;
@@ -1795,7 +1861,7 @@ function resolveFieldStatement(
   if (verb === 'backfill' && destinationField.nullable) {
     return refuse(
       `the field "${shown}" is optional in the destination contract, so no existing row needs a value`,
-      `${leaveOut} A --backfill statement fills a required field.`,
+      [chooseAction(`${leaveOut} A --backfill statement fills a required field.`)],
     );
   }
   const counterpart = originCounterpart(state, destination.coordinate);
@@ -1803,9 +1869,13 @@ function resolveFieldStatement(
     const model = modelStatementText(state.destination.contract, destination.coordinate);
     return refuse(
       `the destination model "${model}" has no counterpart in the origin contract: the origin has no model "${model}" and no rename statement renames a model to it`,
-      verb === 'convert'
-        ? `If the model was renamed, add --rename <old name>:${model}. A new model has no values to convert, so leave out ${flag}.`
-        : `A new model has no existing rows to backfill. ${leaveOut}`,
+      [
+        chooseAction(
+          verb === 'convert'
+            ? `If the model was renamed, add --rename <old name>:${model}. A new model has no values to convert, so leave out ${flag}.`
+            : `A new model has no existing rows to backfill. ${leaveOut}`,
+        ),
+      ],
     );
   }
   const originName = state.originOfRenamedField.get(name)?.field ?? field;
@@ -1817,7 +1887,11 @@ function resolveFieldStatement(
       const model = statement.field.slice(0, -1).join('.');
       return refuse(
         `the origin model "${modelStatementText(state.origin.contract, counterpart.coordinate)}" has no field "${field}" (fields: ${listed(fieldNames(counterpart.model))}), and no rename statement renames a field to it`,
-        `If the field was renamed, add --rename ${model}.<old name>:${model}.${field}. A new field has no values to convert, so leave out ${flag}.`,
+        [
+          chooseAction(
+            `If the field was renamed, add --rename ${model}.<old name>:${model}.${field}. A new field has no values to convert, so leave out ${flag}.`,
+          ),
+        ],
       );
     }
     if (sameType(originField, destinationField)) {

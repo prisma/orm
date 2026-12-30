@@ -57,7 +57,6 @@ import {
   printedPath,
   printedPlan,
   printedWayToTarget,
-  quotedPlan,
   selfEmitCommand,
   withoutStatements,
 } from './printed-command';
@@ -139,15 +138,16 @@ export function errorContractArgConflict(options: {
   readonly positional: string;
   readonly flag: string;
 }): ActionableCliError {
-  const fix =
-    'Pass the contract reference once — either as the positional argument or as --contract.';
   return new ActionableCliError(
     'CLI.CONTRACT_ARG_CONFLICT',
     'Cannot specify both a positional contract argument and --contract',
     {
       why: `The positional argument names "${options.positional}" and --contract names "${options.flag}"; there is no rule for which wins.`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [
+        chooseAction(
+          'Pass the contract reference once — either as the positional argument or as --contract.',
+        ),
+      ],
       meta: { positional: options.positional, flag: options.flag },
     },
   );
@@ -161,14 +161,14 @@ export function errorContractArgConflict(options: {
 export function errorAdvanceRefArgConflict(options: {
   readonly advanceRef: string;
 }): ActionableCliError {
-  const fix = 'Pass either --advance-ref <name> or --no-advance-ref, not both.';
   return new ActionableCliError(
     'CLI.ADVANCE_REF_ARG_CONFLICT',
     'Cannot specify both --advance-ref and --no-advance-ref',
     {
       why: `--advance-ref names "${options.advanceRef}" while --no-advance-ref asks for no ref to be written; there is no rule for which wins.`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [
+        chooseAction('Pass either --advance-ref <name> or --no-advance-ref, not both.'),
+      ],
       meta: { advanceRef: options.advanceRef },
     },
   );
@@ -187,7 +187,6 @@ export function errorRefTargetEmpty(options: {
     `Cannot advance ref "${options.name}" to the empty contract`,
     {
       why: 'This run would bring the database to the empty contract. The empty contract is where the planner starts, not a contract a ref can name, so the ref could never be written. Nothing was applied.',
-      fix: 'Run the command again without --advance-ref.',
       nextActions: [runCommandAction('Apply without advancing a ref', options.rerunWithoutRef)],
       meta: { ref: { name: options.name } },
     },
@@ -307,9 +306,11 @@ export function errorSignRefsNotWritten(options: {
     `Database signed, but ${count} ${count === 1 ? 'ref was' : 'refs were'} not written`,
     {
       why: `The database was signed: ${signatures}.${notSigned} These refs were not written: ${refs}.`,
-      fix: `Fix what stopped the write, then run \`${rerunCommand}\` again: the signatures already hold the contracts, so it writes only the refs.`,
       nextActions: [
-        runCommandAction('Sign again to write the refs that were not written', rerunCommand),
+        runCommandAction(
+          'Fix what stopped the write, then sign again to write the refs that were not written; this leaves the signatures already written as they are, and also signs a space that was not signed and can be now',
+          rerunCommand,
+        ),
         ...(refusedSpaces.length === 0 || options.migrateCommand === undefined
           ? []
           : [
@@ -352,15 +353,11 @@ export function errorRefSetHashNotInGraph(
 ): ActionableCliError {
   const reachableList =
     reachableHashes.length > 0 ? reachableHashes.join(', ') : '(none — migration graph is empty)';
-  const fix =
-    reachableHashes.length > 0
-      ? 'Set the ref to the `to` hash of an on-disk migration; `{bin} migration list` shows them.'
-      : 'Run `{bin} migration plan` first.';
   const nextActions =
     reachableHashes.length > 0
       ? [
           runCommandAction(
-            'List the migrations and their destination hashes',
+            'List the on-disk migrations and their destination hashes',
             '{bin} migration list',
           ),
           chooseAction('Set the ref to the `to` hash of one of them'),
@@ -374,7 +371,6 @@ export function errorRefSetHashNotInGraph(
         reachableHashes.length > 0
           ? `The migration graph reaches ${reachableList}; resolved ${resolvedHash} isn't a graph node.`
           : 'The migration graph is empty — no hashes reachable.',
-      fix,
       nextActions,
       meta: {
         storageHash: resolvedHash,
@@ -385,15 +381,16 @@ export function errorRefSetHashNotInGraph(
 }
 
 export function errorRefSetEmptySentinel(input: string, hash: string): ActionableCliError {
-  const fix =
-    'Point the ref at a contract a migration leads to; `{bin} migration list` shows them.';
   return new ActionableCliError(
     'MIGRATION.REF_SET_EMPTY_SENTINEL',
     `A ref cannot point at the empty contract: "${input}"`,
     {
       why: `"${input}" names the empty contract, the state of a database before any migration. \`migration ref set\` points a ref only at a contract a migration leads to.`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [
+        chooseAction(
+          'Point the ref at a contract a migration leads to; `{bin} migration list` shows them.',
+        ),
+      ],
       meta: { input, storageHash: hash },
     },
   );
@@ -411,7 +408,6 @@ export function errorLegendHumanOnly(
     '`--legend` is only available for human-readable output',
     {
       why: `\`--legend\` prints a glyph key to stderr and cannot be combined with ${conflictingFlag}.`,
-      fix: `Omit ${conflictingFlag} to print the legend alongside the tree, or omit --legend when using ${conflictingFlag}.`,
       nextActions: [
         chooseAction(`Omit ${conflictingFlag} to print the legend alongside the tree`),
         chooseAction(`Or omit --legend when using ${conflictingFlag}`),
@@ -435,10 +431,9 @@ export function errorInvalidSpaceId(spaceId: string): ActionableCliError {
     `Invalid contract space id: ${spaceId}`,
     {
       why: 'Contract space ids must match [a-z][a-z0-9_-]{0,63} (lowercase, starts with a letter, max 64 characters — the rule applied to every on-disk space directory).',
-      fix: 'Pass a space id that matches the directory naming rule, or omit --space to list every space.',
       nextActions: [
-        chooseAction('Pass a space id matching [a-z][a-z0-9_-]{0,63}'),
-        runCommandAction('Or list every space', '{bin} migration list'),
+        chooseAction('Pass a space id matching [a-z][a-z0-9_-]{0,63}, the directory naming rule'),
+        runCommandAction('Or omit --space to list every space', '{bin} migration list'),
       ],
       meta: {
         spaceId,
@@ -466,15 +461,14 @@ export function errorSpaceNotFound(
     availableSpaces.length > 0
       ? availableSpaces.join(', ')
       : '(none — no contract spaces on disk yet)';
-  const fix =
-    availableSpaces.length > 0
-      ? `Pick one of: ${availableList}. Run \`{bin} migration list\` (no --space) to see every space's migrations.`
-      : 'Author a migration with `{bin} migration new` to create the first contract-space directory.';
   const nextActions =
     availableSpaces.length > 0
       ? [
           chooseAction(`Pick one of: ${availableList}`),
-          runCommandAction("See every space's migrations", '{bin} migration list'),
+          runCommandAction(
+            "Or see every space's migrations, with no --space",
+            '{bin} migration list',
+          ),
         ]
       : [
           runCommandAction(
@@ -484,7 +478,6 @@ export function errorSpaceNotFound(
         ];
   return new ActionableCliError('MIGRATION.SPACE_NOT_FOUND', `Unknown contract space: ${spaceId}`, {
     why: `No directory named "${spaceId}" exists under the migrations root.`,
-    fix,
     nextActions,
     meta: {
       spaceId,
@@ -494,29 +487,31 @@ export function errorSpaceNotFound(
 }
 
 export function errorContractTypesModuleMissing(): ActionableCliError {
-  const fix =
-    "A config assembled by hand sets `contract.typesModule` to a module that exports the framework's and family's contract types. If the config comes from the `defineConfig` of the package for your database, that package is older than this requirement: upgrade it to a release that sets the member.";
   return new ActionableCliError(
     'CONFIG.CONTRACT_TYPES_MODULE_MISSING',
     'Config names no contract types module',
     {
       why: 'Config.contract.typesModule is not set, so a generated contract.d.ts has no module to import the framework and family contract types from.',
-      fix,
-      nextActions: [editFileAction(fix)],
+      nextActions: [
+        editFileAction(
+          "A config assembled by hand sets `contract.typesModule` to a module that exports the framework's and family's contract types. If the config comes from the `defineConfig` of the package for your database, that package is older than this requirement: upgrade it to a release that sets the member.",
+        ),
+      ],
     },
   );
 }
 
 export function errorMigrationModuleMissing(): ActionableCliError {
-  const fix =
-    "A config assembled by hand sets `migrations.module` to the module that exports the target's migration helpers. If the config comes from the `defineConfig` of the package for your database, that package is older than this requirement: upgrade it to a release that sets the member.";
   return new ActionableCliError(
     'CONFIG.MIGRATION_MODULE_MISSING',
     'Config names no migration module',
     {
       why: 'Config.migrations.module is not set, so a rendered migration.ts has no module to import Migration, MigrationCLI and the operation helpers from.',
-      fix,
-      nextActions: [editFileAction(fix)],
+      nextActions: [
+        editFileAction(
+          "A config assembled by hand sets `migrations.module` to the module that exports the target's migration helpers. If the config comes from the `defineConfig` of the package for your database, that package is older than this requirement: upgrade it to a release that sets the member.",
+        ),
+      ],
     },
   );
 }
@@ -528,12 +523,11 @@ export function errorMigrationModuleMissing(): ActionableCliError {
 export function errorMigrationPackageNotFound(why: string): ActionableCliError {
   return new ActionableCliError('MIGRATION.PACKAGE_NOT_FOUND', 'Migration package not found', {
     why,
-    fix: 'Pass a directory name, hash prefix, or path to an on-disk app-space migration package.',
     nextActions: [
       chooseAction(
         'Pass a directory name, hash prefix, or path to an on-disk app-space migration package',
       ),
-      runCommandAction('List what is on disk', '{bin} migration list'),
+      runCommandAction('Or list what is on disk', '{bin} migration list'),
     ],
   });
 }
@@ -542,7 +536,6 @@ export function errorMigrationPackageNotFound(why: string): ActionableCliError {
 export function errorNoMigrations(appMigrationsRelative: string): ActionableCliError {
   return new ActionableCliError('MIGRATION.NO_MIGRATIONS', 'No migrations found', {
     why: `No migration packages found in ${appMigrationsRelative}`,
-    fix: 'Run `{bin} migration plan` to create a migration first.',
     nextActions: [runCommandAction('Create the first migration', '{bin} migration plan')],
   });
 }
@@ -553,10 +546,9 @@ export function errorRefSetBundleNotFound(hash: string): ActionableCliError {
     `No migration bundle matches graph-node hash ${hash}`,
     {
       why: `The hash is a graph node but no on-disk bundle has metadata.to = ${hash}.`,
-      fix: 'Run `pnpm fixtures:check`, or re-emit the migration that produces this hash so its bundle is restored.',
       nextActions: [
         runCommandAction('Restore the checked-in fixtures', 'pnpm fixtures:check'),
-        chooseAction('Or re-emit the migration that produces this hash'),
+        chooseAction('Or re-emit the migration that produces this hash so its bundle is restored'),
       ],
       meta: {
         storageHash: hash,
@@ -633,17 +625,18 @@ export function errorContractNotInGraph(
       : refName === 'db'
         ? dbRefNotInGraphAdvice(space, hash, invocation, rerun)
         : refNotInGraphAdvice(space, refName, invocation, rerun);
+  const why =
+    refName === undefined
+      ? `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at \`${hash}\`.`
+      : `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at the contract the \`${refName}\` ref points at.`;
   return new ActionableCliError(
     'MIGRATION.HASH_NOT_IN_GRAPH',
     refName === undefined
       ? `Contract \`${hash}\` is not present in your migration graph`
       : `The \`${refName}\` ref points at contract \`${hash}\`, which is not present in your migration graph`,
     {
-      why:
-        refName === undefined
-          ? `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at \`${hash}\`.`
-          : `A new migration can only start from a contract that a migration ends at, and no migration in your migrations directory ends at the contract the \`${refName}\` ref points at.`,
-      ...advice,
+      why: advice.cause === undefined ? why : `${why} ${advice.cause}`,
+      nextActions: advice.nextActions,
       meta: {
         ...options?.meta,
         storageHash: hash,
@@ -686,6 +679,12 @@ function printedStarts(
   };
 }
 
+/** The advice when a new migration was to start at a contract that is not in the migration graph. `cause` is a sentence to add to the error's `why`. */
+interface OutsideGraphAdvice {
+  readonly cause?: string;
+  readonly nextActions: readonly NextAction[];
+}
+
 /**
  * The advice when no plan from the history can carry the command's statements, for `reason`: the
  * plan that runs without them, which the user can run in place of their command, or, when there is
@@ -696,37 +695,38 @@ function noPlanAdvice(
   plans: ReadonlyArray<{ readonly end: string; readonly plan: MigrationPlanArguments }>,
   invocation: CliInvocation | undefined,
   flags: readonly string[],
-): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+): OutsideGraphAdvice {
   const without = printedStarts(plans, invocation, withoutStatements(flags));
   const lead = `No plan from the end of your migration graph can carry the --rename, --delete, --convert or --backfill this command was given: ${reason}.`;
   if (without.starts.length === 0) {
-    const fix = `${lead} ${without.reason}.`;
-    return { fix, nextActions: [chooseAction(fix)] };
+    return { nextActions: [chooseAction(`${lead} ${without.reason}.`)] };
   }
   return {
-    fix: `${lead} Plan without them ${endsText(without.starts)}.`,
-    nextActions: endActions(without.starts, 'Plan without the statements'),
+    cause: lead,
+    nextActions: endActions(without.starts, (from) => `Plan ${from}, without the statements`),
   };
 }
 
-/** The commands as a sentence names them: one, or a choice by the end this branch builds on. */
-function endsText(starts: readonly PrintedStart[]): string {
+/**
+ * One action for each end of the migration graph, with the command that starts there. When there are
+ * several, each label names its end, so the user can pick the one their git branch builds on.
+ * `labelFrom` is called with a phrase for the end, such as "from that end", and returns the label.
+ */
+function endActions(
+  starts: readonly PrintedStart[],
+  labelFrom: (from: string) => string,
+): readonly NextAction[] {
   const [only] = starts;
-  return starts.length === 1 && only !== undefined
-    ? `from the end of your migration graph with \`${only.command}\``
-    : `from the end this branch builds on, one of the ${starts.length} ends of your migration graph, with one of ${starts.map(({ command }) => `\`${command}\``).join(', ')}`;
-}
-
-function endActions(starts: readonly PrintedStart[], label: string): readonly NextAction[] {
-  const [only] = starts;
-  return starts.length === 1 && only !== undefined
-    ? [runCommandAction(label, only.command)]
-    : starts.map(({ end, command }) =>
-        runCommandAction(
-          `If this branch builds on ${end}: ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
-          command,
-        ),
-      );
+  if (starts.length === 1 && only !== undefined) {
+    return [runCommandAction(labelFrom('from the end of your migration graph'), only.command)];
+  }
+  const label = labelFrom('from that end');
+  return starts.map(({ end, command }) =>
+    runCommandAction(
+      `If this branch builds on ${end}, one of the ${starts.length} ends of your migration graph, ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+      command,
+    ),
+  );
 }
 
 /**
@@ -740,7 +740,7 @@ function dbRefNotInGraphAdvice(
   hash: string,
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
-): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+): OutsideGraphAdvice {
   const plans = migrationPlansFromHistoryEnds(space);
   const { starts, reason } =
     rerun.command === 'migration plan'
@@ -761,13 +761,8 @@ function dbRefNotInGraphAdvice(
   const dbUpdate = cliCommand(invocation, 'db update', ['--advance-ref', 'db']);
   const updateAfter = space.emittedHash !== hash;
   return {
-    fix: `${verb} a migration to the emitted contract ${endsText(starts)}.${
-      updateAfter
-        ? ` Once it is written, run \`${dbUpdate}\`, so the development database and the \`db\` ref reach the emitted contract.`
-        : ''
-    }`,
     nextActions: [
-      ...endActions(starts, `${verb} a migration to the emitted contract`),
+      ...endActions(starts, (from) => `${verb} a migration ${from} to the emitted contract`),
       ...(updateAfter
         ? [
             runCommandAction(
@@ -833,16 +828,19 @@ function refNotInGraphAdvice(
   refName: string,
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
-): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+): OutsideGraphAdvice {
   const plans = migrationPlansFromHistoryEnds(space, { kind: 'ref', name: refName });
   const catchUpFlags = [`--name=${shellQuoted(catchUpName(refName, rerun.name))}`];
   const { starts, reason } = printedStarts(plans, invocation, catchUpFlags);
   if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, catchUpFlags);
   const again = rerunFrom(invocation, rerun, refName);
   return {
-    fix: `Plan the migration that reaches the contract the \`${refName}\` ref points at ${endsText(starts)}, which adds it to the migration graph. Then run \`${again}\` again.`,
     nextActions: [
-      ...endActions(starts, `Plan a migration to the contract the ${refName} ref points at`),
+      ...endActions(
+        starts,
+        (from) =>
+          `Plan a migration ${from} to the contract the ${refName} ref points at, which adds that contract to the graph`,
+      ),
       runCommandAction('Then run the command again', again),
     ],
   };
@@ -854,7 +852,7 @@ function contractNotInGraphAdvice(
   ends: readonly string[],
   invocation: CliInvocation | undefined,
   rerun: OriginRerun,
-): { readonly fix: string; readonly nextActions: readonly NextAction[] } {
+): OutsideGraphAdvice {
   const to: MigrationPlanArguments['to'] =
     rerun.to === undefined ? { kind: 'default' } : { kind: 'reference', reference: rerun.to };
   const plans = (refStarts.length > 0 ? refStarts : ends).map((start) => ({
@@ -864,8 +862,15 @@ function contractNotInGraphAdvice(
   const { starts, reason } = printedStarts(plans, invocation, rerun.flags);
   if (starts.length === 0) return noPlanAdvice(reason, plans, invocation, rerun.flags);
   return {
-    fix: `Pass --from a contract a migration ends at, such as ${starts.map(({ command }) => `\`${command}\``).join(' or ')}; \`${cliCommand(invocation, 'migration list')}\` shows them.`,
-    nextActions: starts.map(({ end, command }) => runCommandAction(`Plan from ${end}`, command)),
+    nextActions: [
+      ...starts.map(({ end, command }, index) =>
+        runCommandAction(index === 0 ? `Plan from ${end}` : `Or plan from ${end}`, command),
+      ),
+      runCommandAction(
+        'Or list the contracts that migrations end at, and pass another one of them as --from',
+        cliCommand(invocation, 'migration list'),
+      ),
+    ],
   };
 }
 
@@ -889,9 +894,6 @@ export function errorSnapshotMissing(
   const invocation = options.invocation;
   const advance = cliCommand(invocation, 'db update', ['--advance-ref', identifier]);
   const refSet = cliCommand(invocation, 'migration ref set', [identifier, '<hash>']);
-  const fix = viaRef
-    ? `Create the ref with "${refSet}" (or advance it via "${advance}"), or pass a hash that is a node in the migration graph.`
-    : `No contract source exists for hash "${identifier}" on an empty migration graph. Use --from with a ref name (its contract resolves through the snapshot store), or run db update first.`;
   const nextActions = viaRef
     ? [
         runCommandAction(`Create the ref "${identifier}"`, refSet),
@@ -900,7 +902,15 @@ export function errorSnapshotMissing(
       ]
     : [
         chooseAction('Pass --from a ref name, whose contract resolves through the snapshot store'),
-        runCommandAction('Or populate the graph first', cliCommand(invocation, 'db update')),
+        chooseAction(
+          'Or, if the migrations that record this contract are in version control, restore them under migrations/ and plan again',
+        ),
+        chooseAction(
+          `Or, if the database is at this contract and its change policy permits reconcile, record the contract under a ref: put the contract source back to this version; then run \`${cliCommand(invocation, 'contract emit')}\`; then run \`${cliCommand(invocation, 'db sign', ['--advance-ref', 'db'])}\`; then put the new contract source back; then run \`${cliCommand(invocation, 'contract emit')}\` again; then plan with \`${planFromCommand(invocation, 'db')}\`. \`db\` is the ref for your development database, so for any other database give a ref name that no ref in your migrations uses yet in both commands`,
+        ),
+        chooseAction(
+          `Or, for an empty database, plan from the empty contract with \`${planFromCommand(invocation, '@empty')}\``,
+        ),
       ];
   return new ActionableCliError(
     'MIGRATION.SNAPSHOT_MISSING',
@@ -911,7 +921,6 @@ export function errorSnapshotMissing(
       why: viaRef
         ? `Ref "${identifier}" has no pointer file, and the hash being resolved is not a node in the migration graph either.`
         : `Hash "${identifier}" is not a node in the migration graph (the graph is empty), and it does not name a ref either.`,
-      fix,
       nextActions,
       meta: viaRef ? { ref: { name: identifier } } : { storageHash: identifier },
       ...ifDefined('cause', options.cause),
@@ -923,7 +932,9 @@ export function errorSnapshotMissing(
  * Default origin resolution for `migration plan` found nothing (no `--from`,
  * no `db` ref) while migrations already exist on disk. Planning would silently
  * produce an empty-origin migration that ignores the existing history — almost
- * always a mistake — so the command refuses and names the three exits.
+ * always a mistake — so the command refuses and names the ways out. The one that changes a
+ * database comes last, since the user asked only for a plan. It names the ref,
+ * because `db update` advances none by itself in CI or with `--db`.
  */
 export function errorPlanOriginUnknown(
   reachableRefs: ReadonlyArray<{ readonly name: string; readonly hash: string }>,
@@ -941,21 +952,18 @@ export function errorPlanOriginUnknown(
     'Cannot determine the plan origin: migrations exist but no origin is named',
     {
       why: 'Migrations exist on disk, but there is no `db` ref and no --from was given, so the plan origin would silently fall back to an empty database and the resulting migration would recreate everything the existing migrations already create.',
-      fix: [
-        `${refChoice}, or, on a database whose migration history does not need to be kept, advance it via \`${cliCommand(invocation, 'db update')}\`.`,
-        reachableRefs.length > 0
-          ? `Or pass the origin explicitly: ${reachableRefs.map((r) => `\`${planFromCommand(invocation, r.name)}\``).join(' or ')}.`
-          : `Or pass the origin explicitly: \`${explicit.command}\`. ${explicit.fill}.`,
-        'Or pass --from @empty to deliberately plan from an empty database.',
-      ].join('\n'),
       nextActions: [
-        chooseAction(refChoice),
+        chooseAction(`${refChoice}, then plan again`),
         ...(reachableRefs.length > 0
           ? reachableRefs.map((ref) =>
-              runCommandAction(`Plan from ${ref.name}`, planFromCommand(invocation, ref.name)),
+              runCommandAction(`Or plan from ${ref.name}`, planFromCommand(invocation, ref.name)),
             )
-          : [planAction('Plan from an explicit origin', explicit)]),
-        runCommandAction('Plan from an empty database deliberately', fromEmpty),
+          : [planAction('Or plan from an explicit origin', explicit)]),
+        runCommandAction('Or plan from an empty database deliberately', fromEmpty),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
+        ),
       ],
       meta: {
         reachableRefs: reachableRefs.map((r) => r.name),
@@ -977,15 +985,14 @@ interface WrittenStatement {
 export function errorStatementInvalid(
   statement: WrittenStatement,
   why: string,
-  fix: string,
+  advice: string,
 ): ActionableCliError {
   return new ActionableCliError(
     'MIGRATION.STATEMENT_INVALID',
     `Invalid statement "--${statement.verb} ${statement.text}"`,
     {
       why,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [chooseAction(advice)],
       meta: { statement: statement.text, verb: statement.verb },
     },
   );
@@ -998,15 +1005,14 @@ export function errorStatementInvalid(
 export function errorStatementUnresolved(
   statement: WrittenStatement,
   why: string,
-  fix: string,
+  nextActions: readonly NextAction[],
 ): ActionableCliError {
   return new ActionableCliError(
     'MIGRATION.STATEMENT_UNRESOLVED',
     `Cannot resolve statement "--${statement.verb} ${statement.text}"`,
     {
       why,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions,
       meta: { statement: statement.text, verb: statement.verb },
     },
   );
@@ -1020,14 +1026,13 @@ export function errorStatementDidNotResolveLoss(
   statement: WrittenStatement,
   subject: string,
 ): ActionableCliError {
-  const fix = `Answer the question about "${subject}" with ${statementFlag({ verb: 'delete', text: subject })} if its data may be lost, or give a ${statement.verb} statement that keeps that data.`;
+  const advice = `Answer the question about "${subject}" with ${statementFlag({ verb: 'delete', text: subject })} if its data may be lost, or give a ${statement.verb} statement that keeps that data.`;
   return new ActionableCliError(
     'MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS',
     `"--${statement.verb} ${statement.text}" does not keep the data of "${subject}"`,
     {
       why: `The plan was made again with the statement, and it still loses the data of "${subject}".`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [chooseAction(advice)],
       meta: { statement: statement.text, verb: statement.verb, subject },
     },
   );
@@ -1035,18 +1040,21 @@ export function errorStatementDidNotResolveLoss(
 
 /** `--convert` and `--delete` name the same field, and each answers its type change differently. */
 export function errorConvertAndDelete(field: string): ActionableCliError {
-  const fix = `Give one of them: ${statementFlag({ verb: 'convert', text: field })}, or ${statementFlag({ verb: 'delete', text: field })}.`;
+  const advice = `Give one of them: ${statementFlag({ verb: 'convert', text: field })}, or ${statementFlag({ verb: 'delete', text: field })}.`;
   return new ActionableCliError(
     'MIGRATION.STATEMENT_INVALID',
     `"--convert ${field}" and "--delete ${field}" conflict`,
     {
       why: `Both answer the type change of "${field}": --convert converts each value with code you write in migration.ts, and --delete lets the database cast each value, losing those it cannot keep.`,
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [chooseAction(advice)],
       meta: { statement: field, verb: 'convert' },
     },
   );
 }
+
+const OR_WITHOUT_THESE_STATEMENTS = chooseAction(
+  'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+);
 
 const MIGRATION_PLAN_VERBS: readonly string[] = ['rename', 'delete', 'convert', 'backfill'];
 
@@ -1091,37 +1099,32 @@ export function errorStatementNeedsMigrationFile(
       `db update cannot carry out ${listed}`,
       {
         why: `${why} ${plan.reason}.`,
-        fix:
-          plan.adoptFirst === undefined
-            ? `${edit}, then apply the migrations with \`${plan.apply}\`. Or leave out these statements: db update then asks before it loses any data.`
-            : `${edit}. ${plan.adoptFirst}. Then apply the migrations with \`${plan.apply}\`. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
           chooseAction(edit),
           ...(plan.adoptFirst === undefined ? [] : [adoptFirstAction(plan.adoptFirst)]),
           runCommandAction('Then apply the migrations on disk', plan.apply),
-          chooseAction('Or run db update without these statements'),
+          OR_WITHOUT_THESE_STATEMENTS,
         ],
         meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },
       },
     );
   }
   if (plan.kind === 'none' && plan.applyFirst !== undefined) {
-    const { command, runs, text: applyText, adoptFirst } = plan.applyFirst;
+    const { command, emptyOnly, runs, text: applyText, adoptFirst } = plan.applyFirst;
     return new ActionableCliError(
       'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       `db update cannot carry out ${listed}`,
       {
         why: `${why} ${plan.reason}.`,
-        fix: `${plan.reason}. Or leave out these statements: db update then asks before it loses any data.`,
         nextActions: [
           ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runs
             ? runCommandAction(
-                'Apply the migrations on disk the database has not applied, then run the command again',
+                `${emptyOnly ? 'On an empty database, apply' : 'Apply'} the migrations on disk the database has not applied, then run the command again`,
                 command,
               )
             : chooseAction(applyText),
-          chooseAction('Or run db update without these statements'),
+          OR_WITHOUT_THESE_STATEMENTS,
         ],
         meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },
       },
@@ -1133,8 +1136,11 @@ export function errorStatementNeedsMigrationFile(
       `db update cannot carry out ${listed}`,
       {
         why: `${why} No migration can be planned for them either. ${plan.reason}.`,
-        fix: 'Leave out these statements: db update then asks before it loses any data.',
-        nextActions: [chooseAction('Run db update without these statements')],
+        nextActions: [
+          chooseAction(
+            'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+          ),
+        ],
         meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },
       },
     );
@@ -1144,10 +1150,11 @@ export function errorStatementNeedsMigrationFile(
     `db update cannot carry out ${listed}`,
     {
       why,
-      fix: `Plan the change with ${quotedPlan(plan)}; then fill in the migration.ts that plan writes; then ${plan.afterPlan}. Or leave out these statements: db update then asks before it loses any data.`,
       nextActions: [
         planAction('Plan the change into a migration file to fill in', plan),
-        chooseAction('Or run db update without these statements'),
+        editFileAction('Then fill in the migration.ts that plan writes'),
+        ...plan.afterPlanActions,
+        OR_WITHOUT_THESE_STATEMENTS,
       ],
       meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },
     },
@@ -1210,12 +1217,13 @@ export function errorPlanAnswerInvalid(
   summary: string,
   meta: Readonly<Record<string, unknown>>,
 ): ActionableCliError {
-  const fix =
-    "Return one answer per question, in order, each with a verb from the question's verbs and text its validate accepts, or throw to refuse.";
   return new ActionableCliError('MIGRATION.PLAN_ANSWER_INVALID', summary, {
     why: 'answerQuestions returned answers that do not fit the questions it was asked.',
-    fix,
-    nextActions: [chooseAction(fix)],
+    nextActions: [
+      chooseAction(
+        "Return one answer per question, in order, each with a verb from the question's verbs and text its validate accepts, or throw to refuse.",
+      ),
+    ],
     meta,
   });
 }
@@ -1233,7 +1241,7 @@ export function errorStatementAnswersNoQuestion(
     written.length === 1
       ? `Statement ${written[0]} answers`
       : `Statements ${written.slice(0, -1).join(', ')} and ${written.at(-1)} answer`;
-  const fix =
+  const advice =
     subjects.length === 0
       ? 'Leave the statements out: the plan asks no question.'
       : `Leave them out, or name a subject the plan asks about: ${subjects.join(', ')}.`;
@@ -1242,8 +1250,7 @@ export function errorStatementAnswersNoQuestion(
     `${listed} no question of the plan`,
     {
       why: 'A delete or allow statement consents to an operation the plan asks about, and these name no subject the plan would lose data from or change access to.',
-      fix,
-      nextActions: [chooseAction(fix)],
+      nextActions: [chooseAction(advice)],
       meta: {
         statements: statements.map(({ verb, text }) => ({ verb, text })),
         subjects,
@@ -1257,7 +1264,7 @@ export function errorStatementAnswersNoQuestion(
  * new name, so any advice to run without them says so.
  */
 const WITHOUT_STATEMENTS_DROPS =
-  'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.';
+  'A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does, unless the database permits data loss.';
 
 /** Which ref a recovery step may advance: `db`, the development database's own, or one no ref in the migrations uses yet, so a deploy's ref never moves to a hand-written contract. */
 const REF_NAME_ADVICE =
@@ -1278,7 +1285,9 @@ export function noSignatureSteps(invocation: CliInvocation | undefined): readonl
 
 /** {@link REF_NAME_ADVICE} as a next action's label says it. */
 const REF_NAME_ACTION_ADVICE =
-  'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to';
+  'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production';
+
+const REPLACE_URL_PLACEHOLDER = 'Replace any <url> with the URL of the database';
 
 /** For a refused command given `--no-advance-ref`, which `--advance-ref` cannot be given with: the words that say to replace it, its flag quoted with `quote`. */
 function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined, quote: string): string {
@@ -1287,24 +1296,32 @@ function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined, quote: str
     : '';
 }
 
-/** The last step of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
-function rerunWithNewContractAction(invocation: CliInvocation | undefined): NextAction {
-  return chooseAction(
-    `Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
-  );
+const emitItAction = (invocation: CliInvocation | undefined): NextAction =>
+  runCommandAction('Then emit it', cliCommand(invocation, 'contract emit'));
+
+/** The last steps of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
+function rerunWithNewContractActions(invocation: CliInvocation | undefined): readonly NextAction[] {
+  return [
+    chooseAction('Then put the new contract source back'),
+    emitItAction(invocation),
+    chooseAction(
+      `Then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
+    ),
+  ];
 }
 
-/** {@link noSignatureSteps} as next actions, each step its own, since a command's error reaches the user through its next actions. The first is a choice: the contract source is the user's to write. */
+/** {@link noSignatureSteps} as next actions, one for each command and one for each change of the contract source. */
 function noSignatureActions(invocation: CliInvocation | undefined): readonly NextAction[] {
   return [
     chooseAction(
-      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
     ),
+    emitItAction(invocation),
     runCommandAction(
-      `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
+      `Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
       cliCommand(invocation, 'db sign', ['--advance-ref', 'db']),
     ),
-    rerunWithNewContractAction(invocation),
+    ...rerunWithNewContractActions(invocation),
   ];
 }
 
@@ -1319,6 +1336,26 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
     `1. Put the contract source back to the version the database is at; then run \`${emit}\`.`,
     `2. Replace any \`<url>\` with the URL of the database, run \`${dryRun}\` ${REF_NAME_ADVICE}, and check that it plans no operations. Then run it again without \`--dry-run\`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.`,
     `3. Put the new contract source back; then run \`${emit}\`; then run the refused command again with \`--advance-ref db\`${inPlaceOfNoAdvanceRef(invocation, '`')}, or with the ref name you gave in step 2.`,
+  ];
+}
+
+/** {@link storeOriginSnapshotSteps} as next actions, one for each command and one for each change of the contract source. `lead` opens the first one and says what the steps are for. */
+function storeOriginSnapshotActions(
+  invocation: CliInvocation | undefined,
+  lead: string,
+): readonly NextAction[] {
+  return [
+    chooseAction(`${lead}: put the contract source back to the version the database is at`),
+    emitItAction(invocation),
+    runCommandAction(
+      `Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}`,
+      cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
+    ),
+    runCommandAction(
+      'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
+      cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
+    ),
+    ...rerunWithNewContractActions(invocation),
   ];
 }
 
@@ -1340,14 +1377,9 @@ export function errorStatementOriginUnknown(
       'Cannot resolve statements: the database has no contract signature',
       {
         why: 'The database has no contract signature: Prisma has never initialised or updated it, so there is no earlier contract whose names a statement could rename.',
-        fix: [
-          `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
-          'Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.',
-          ...noSignatureSteps(invocation),
-        ].join('\n'),
         nextActions: [
           chooseAction(
-            `Leave out the statements, and preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
+            `Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. ${WITHOUT_STATEMENTS_DROPS}`,
           ),
           ...noSignatureActions(invocation),
         ],
@@ -1366,13 +1398,15 @@ export function errorStatementOriginUnknown(
       'Cannot resolve statements: the origin contract snapshot cannot be read',
       {
         why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
-        fix: [
-          'Restore migrations/snapshots/ from version control. If no good copy exists, store the snapshot again:',
-          ...storeOriginSnapshotSteps(invocation),
-        ].join('\n'),
         nextActions: [
           chooseAction('Restore migrations/snapshots/ from version control'),
-          chooseAction('Or store the snapshot again from the contract the database is at'),
+          chooseAction(
+            `Or, if no good copy exists, move ${origin.snapshotDirectory} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
+          ),
+          ...storeOriginSnapshotActions(
+            invocation,
+            'Then store the snapshot again from the contract the database is at',
+          ),
         ],
         meta,
       },
@@ -1382,24 +1416,11 @@ export function errorStatementOriginUnknown(
     'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
     'Cannot resolve statements: the origin contract is unknown',
     {
-      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. \`db update\` stores the snapshot of the contract it applies only when it advances a ref: the \`db\` ref by default, or with \`--db <url>\` only the ref named by \`--advance-ref <name>\`. Most likely the run that brought the database to this contract advanced no ref.`,
-      fix: [
-        'Store the snapshot of the contract the database is at, then run the rename:',
-        ...storeOriginSnapshotSteps(invocation),
-        'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
-      ].join('\n'),
-      nextActions: [
-        chooseAction('Put the contract source back to the version the database is at, and emit it'),
-        runCommandAction(
-          `Check that it plans no operations. ${REF_NAME_ACTION_ADVICE}`,
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
-        ),
-        runCommandAction(
-          'Then store its snapshot, which changes nothing in the database',
-          cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
-        ),
-        rerunWithNewContractAction(invocation),
-      ],
+      why: `No contract snapshot for hash "${origin.hash}" was found in ${origin.snapshotDirectory}. Statements name things in the contract the database is at, so the command needs that contract. \`db update\` stores the snapshot of the contract it applies only when it advances a ref: the \`db\` ref by default, or with \`--db <url>\` only the ref named by \`--advance-ref <name>\`. Most likely the run that brought the database to this contract advanced no ref. Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. \`migration plan --from\` does not apply to \`db update\`.`,
+      nextActions: storeOriginSnapshotActions(
+        invocation,
+        'Store the snapshot of the contract the database is at, then run the rename',
+      ),
       meta,
     },
   );
@@ -1455,7 +1476,6 @@ export interface PathUnreachable {
 
 /** What a `PATH_UNREACHABLE` advises: {@link planThenApply} for the app space, or the caller's own. */
 export interface PathUnreachableAdvice {
-  readonly fix: string;
   readonly nextActions: readonly NextAction[];
 }
 
@@ -1471,27 +1491,17 @@ export function planThenApply(
   const printed = printedPlan(invocation, plan, []);
   if (printed.kind === 'none') return noPlanReaches(printed.reason, invocation);
   const to = plan.to.kind === 'reference' ? ['--to', shellQuoted(plan.to.reference)] : [];
-  const planStep =
-    printed.kind === 'runs' ? printed.command : `${printed.command}\n     ${printed.fill}.`;
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
   const adoptFirst = noSignatureText(invocation, plan);
   const emptyOnly = onlyWhenEmpty(adoptFirst, plan);
   return {
-    fix: [
-      ...(adoptFirst === undefined ? [] : [`${adoptFirst}.`]),
-      emptyOnly
-        ? 'On an empty database, plan the missing edge, then apply it:'
-        : 'Plan the missing edge, then apply it:',
-      `  1. ${planStep}`,
-      `  2. ${applyCommand}`,
-      `${ROLLBACK_IS_DESTRUCTIVE}.`,
-      `${RENAMES_AND_DATA_NEED_MORE}.`,
-      `Inspect the on-disk graph with \`${listCommand}\`, or \`${showCommand}\` for any bundle in the path you expected.`,
-    ].join('\n'),
     nextActions: [
-      planAction('Plan the missing edge', printed),
+      planAction(
+        emptyOnly ? 'On an empty database, plan the missing edge' : 'Plan the missing edge',
+        printed,
+      ),
       ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)
@@ -1501,7 +1511,7 @@ export function planThenApply(
       chooseAction(ROLLBACK_IS_DESTRUCTIVE),
       chooseAction(RENAMES_AND_DATA_NEED_MORE),
       runCommandAction('Inspect the on-disk graph', listCommand),
-      runCommandAction('Inspect a bundle in the path you expected', showCommand),
+      runCommandAction('Or inspect a bundle in the path you expected', showCommand),
     ],
   };
 }
@@ -1513,7 +1523,6 @@ export function planThenApply(
 function noPlanReaches(reason: string, invocation: CliInvocation): PathUnreachableAdvice {
   const listCommand = cliCommand(invocation, 'migration list');
   return {
-    fix: [`${reason}.`, `Inspect the on-disk graph with \`${listCommand}\`.`].join('\n'),
     nextActions: [chooseAction(reason), runCommandAction('Inspect the on-disk graph', listCommand)],
   };
 }
@@ -1532,11 +1541,10 @@ export function errorMigrationHasUnfilledPlaceholders(
     'Migration has unfilled placeholders',
     {
       why: `The migration in ${printedPath(invocation, directory)} still has placeholder(...) calls in its migration.ts, so its ops.json does not hold their operations. Applying it would move the database to its contract without them.`,
-      fix: `${edit} Then run ${emit} to write ops.json, and run ${migrate} again.`,
       nextActions: [
         editFileAction(edit),
-        runCommandAction('Write ops.json', emit),
-        runCommandAction('Apply the migration', migrate),
+        runCommandAction('Then write ops.json', emit),
+        runCommandAction('Then apply the migration', migrate),
       ],
       meta: { directory },
     },
@@ -1550,7 +1558,6 @@ export function errorPathUnreachable(
 ): ActionableCliError {
   return new ActionableCliError('MIGRATION.PATH_UNREACHABLE', failure.summary, {
     why: failure.why,
-    fix: advice.fix,
     nextActions: advice.nextActions,
     meta: failure.meta,
   });
@@ -1604,8 +1611,9 @@ export function errorAmbiguousMigrationRef(
     `Ambiguous migration reference: "${ref}" resolves in multiple spaces — qualify with --space <id>`,
     {
       why: `"${ref}" matches migrations in spaces: ${spaceList}.`,
-      fix: `Qualify with --space <id> to select one space. Available matching spaces: ${spaceList}.`,
-      nextActions: [chooseAction(`Qualify with --space <id>, one of: ${spaceList}`)],
+      nextActions: [
+        chooseAction(`Qualify with --space <id> to select one space, one of: ${spaceList}`),
+      ],
       meta: {
         reference: ref,
         spaceIds: [...spaceIds],
@@ -1614,7 +1622,7 @@ export function errorAmbiguousMigrationRef(
   );
 }
 
-function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
+function refNotFoundAdvice(grammar: RefResolutionNotFound['grammar']): string {
   switch (grammar) {
     case 'contract':
       return 'Provide a valid contract hash, ref name, or migration directory name or path.';
@@ -1627,8 +1635,7 @@ function refNotFoundFix(grammar: RefResolutionNotFound['grammar']): string {
 
 export function mapRefResolutionError(error: RefResolutionError): ActionableCliError {
   switch (error.kind) {
-    case 'not-found': {
-      const fix = refNotFoundFix(error.grammar);
+    case 'not-found':
       return new ActionableCliError(
         'MIGRATION.REF_NOT_FOUND',
         `Not a known ${error.grammar} reference: "${error.input}"`,
@@ -1636,19 +1643,16 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
           why:
             error.reason ??
             `No ${error.grammar} matching "${error.input}" exists in the migration graph or refs index.`,
-          fix,
-          nextActions: [chooseAction(fix)],
+          nextActions: [chooseAction(refNotFoundAdvice(error.grammar))],
           meta: { input: error.input, grammar: error.grammar },
         },
       );
-    }
     case 'ambiguous':
       return new ActionableCliError(
         'MIGRATION.REF_AMBIGUOUS',
         `Ambiguous ${error.grammar} reference: "${error.input}"`,
         {
           why: `"${error.input}" matches multiple ${error.grammar}s: ${error.candidates.join(', ')}`,
-          fix: 'Provide a longer prefix or use the full hash to disambiguate.',
           nextActions: [
             chooseAction('Provide a longer prefix or use the full hash to disambiguate'),
           ],
@@ -1658,8 +1662,7 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
     case 'wrong-grammar':
       return new ActionableCliError('MIGRATION.REF_WRONG_GRAMMAR', error.message, {
         why: error.message,
-        fix: error.fix,
-        nextActions: [chooseAction(error.fix)],
+        nextActions: error.nextActions,
         meta: { input: error.input, expectedGrammar: error.expectedGrammar },
       });
     case 'invalid-format':
@@ -1668,7 +1671,6 @@ export function mapRefResolutionError(error: RefResolutionError): ActionableCliE
         `Invalid reference format: "${error.input}"`,
         {
           why: error.reason,
-          fix: 'Provide a valid contract hash, ref name, or migration directory name or path.',
           nextActions: [
             chooseAction(
               'Provide a valid contract hash, ref name, or migration directory name or path',

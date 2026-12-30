@@ -2,6 +2,7 @@ import { asNamespaceId } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import type { StatementText } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -59,7 +60,7 @@ describe('resolveStatements, value object field renames', () => {
       UNRESOLVED,
       '"Place.location" holds value object "GeoPoint", and a statement names a value object field through its value object, not through a model field',
     );
-    expect(failure.fix).toContain('Name the field as GeoPoint.lat.');
+    expect(failure.nextActions).toEqual([chooseAction('Name the field as GeoPoint.lat.')]);
   });
 
   it('refuses a field the destination value object still has', () => {

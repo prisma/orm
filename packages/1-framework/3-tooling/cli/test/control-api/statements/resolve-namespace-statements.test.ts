@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -51,9 +52,13 @@ describe('resolveStatements, namespace renames', () => {
       finance: { models: { Invoice: {} } },
     });
     const failure = expectFailure(resolve(['billing:finance'], origin, destination), UNRESOLVED);
-    expect({ why: failure.why, fix: failure.fix }).toEqual({
+    expect({ why: failure.why, nextActions: failure.nextActions }).toEqual({
       why: '"billing:finance" reads both as a rename of namespace "billing" to "finance" and as a rename of model "app.billing" to "app.finance".',
-      fix: 'To rename the model, name it with its namespace: --rename app.billing:app.finance. To rename both the namespace and the model, give both statements: --rename app.billing:app.finance --rename billing:finance.',
+      nextActions: [
+        chooseAction(
+          'To rename the model, name it with its namespace: --rename app.billing:app.finance. To rename both the namespace and the model, give both statements: --rename app.billing:app.finance --rename billing:finance.',
+        ),
+      ],
     });
   });
 

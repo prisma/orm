@@ -18,7 +18,7 @@ export interface ParsedRename extends StatementText {
 const MAX_SEGMENTS = 3;
 
 /** The forms a statement takes, with an example of each. */
-export function statementFormsFix(verb: string): string {
+export function statementFormsAdvice(verb: string): string {
   return `Write the statement as --${verb} <old>:<new>, where each side is Model, namespace.Model, Model.field or namespace.Model.field, for example --${verb} Profile:User for a model or --${verb} User.name:User.fullName for a field.`;
 }
 
@@ -26,7 +26,7 @@ export function statementFormsFix(verb: string): string {
  * The two statements a user who named a model on one side and a field on the other may have
  * meant, written with their names.
  */
-export function mixedSidesFix(verb: string, from: StatementSide, to: StatementSide): string {
+export function mixedSidesAdvice(verb: string, from: StatementSide, to: StatementSide): string {
   const modelIsOld = from.length < to.length;
   const field = modelIsOld ? to : from;
   const model = (modelIsOld ? from : to).join('.');
@@ -39,7 +39,7 @@ export function mixedSidesFix(verb: string, from: StatementSide, to: StatementSi
 }
 
 function invalid(statement: StatementText, why: string): CliStructuredError {
-  return errorStatementInvalid(statement, why, statementFormsFix(statement.verb));
+  return errorStatementInvalid(statement, why, statementFormsAdvice(statement.verb));
 }
 
 function parseSide(
@@ -87,7 +87,7 @@ export function parseRenameStatement(
       errorStatementInvalid(
         statement,
         'The statement names a model on one side and a field on the other.',
-        mixedSidesFix(statement.verb, from.value, to.value),
+        mixedSidesAdvice(statement.verb, from.value, to.value),
       ),
     );
   }

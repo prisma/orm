@@ -4,6 +4,7 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executeMigrationNewCommand } from '../../src/control-api/operations/migration-new';
+import { runCommandAction } from '../../src/utils/next-actions';
 import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { harness } from './fixtures/migration-plan-project';
 import {
@@ -197,14 +198,18 @@ describe('migration new', () => {
   });
 
   it.each([
-    { config: 'has no value', overrides: {}, update: '{bin} db update --db <url>' },
+    {
+      config: 'has no value',
+      overrides: {},
+      update: '{bin} db update --advance-ref db --db <url>',
+    },
     {
       config: 'has a value',
       overrides: { db: { connection: 'postgres://localhost/app' } },
-      update: '{bin} db update',
+      update: '{bin} db update --advance-ref db',
     },
   ])(
-    'advises $update to advance the db ref when db.connection in the config $config',
+    'advises $update, which moves the db ref, when db.connection in the config $config',
     async ({ overrides, update }) => {
       const project = await createOfflineProject({ storageHash: HASH_TO });
       await seedMigrationPackage({
@@ -224,7 +229,12 @@ describe('migration new', () => {
         client: { renderContractDts: renderContractDtsMock },
       });
 
-      expect(result.ok ? undefined : result.failure.fix).toContain(`advance it via \`${update}\`.`);
+      expect(result.ok ? undefined : result.failure.nextActions).toContainEqual(
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          update,
+        ),
+      );
     },
   );
 
@@ -342,7 +352,7 @@ describe('migration new', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Write a migration to the emitted contract',
+          label: 'Write a migration from the end of your migration graph to the emitted contract',
           command: 'prisma-test migration new --from 20260101T0000_initial --name=catch_up',
         },
         {

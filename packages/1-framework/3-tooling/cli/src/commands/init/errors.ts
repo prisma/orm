@@ -1,7 +1,10 @@
 import { ifDefined } from '@internal/utils/defined';
 import { docsUrlFor } from '@internal/utils/structured-error';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import { formatSourceDiagnostic } from '../../control-api/operations/load-contract-source';
 import { CliStructuredError } from '../../utils/cli-errors';
+import { chooseAction, editFileAction, runCommandAction } from '../../utils/next-actions';
+import { whyWithCause } from '../../utils/why-with-cause';
 import { formatAddArgs, formatInstallCommand, type PackageManager } from './detect-package-manager';
 import type { Prisma6SideBySideSetup } from './prisma6-side-by-side';
 import {
@@ -10,6 +13,27 @@ import {
   PRISMA_ORM_PACKAGE_KEYWORD,
   TARGET_SHORT_NAMES,
 } from './target-packages';
+
+const INIT_COMMAND = '{bin} orm init';
+
+const RUN_INIT_AGAIN = runCommandAction(
+  'Then run this command again, with the flags you gave',
+  INIT_COMMAND,
+);
+const RERUN_INIT = runCommandAction(
+  'Then re-run this command, with the flags you gave',
+  INIT_COMMAND,
+);
+
+const OR_START_A_FRESH_CONTRACT = runCommandAction(
+  'Or, to start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
+  INIT_COMMAND,
+);
+
+const OR_RUN_WITHOUT_THE_PRISMA7_SCHEMA = runCommandAction(
+  'Or run this command with the other flags you gave, but without `--from-prisma7-schema`',
+  INIT_COMMAND,
+);
 
 /**
  * Non-interactive mode is missing one or more required inputs. Lists every
@@ -27,13 +51,13 @@ export function errorInitMissingFlags(options: {
   readonly prisma7SchemaPath: string | undefined;
 }): CliStructuredError {
   const flagList = options.missing.map((flag) => `--${flag}`).join(', ');
-  const fixList = options.missing
+  const flagExamples = options.missing
     .map((flag) => {
       switch (flag) {
         case 'target':
-          return `--target ${[...TARGET_SHORT_NAMES, PACKAGE_NAME_PLACEHOLDER].join('|')}`;
+          return `--target <${[...TARGET_SHORT_NAMES, 'package name'].join('|')}>`;
         case 'authoring':
-          return '--authoring psl|typescript';
+          return '--authoring <psl|typescript>';
         case 'schema-path':
           return '--schema-path <path>';
         default:
@@ -47,7 +71,13 @@ export function errorInitMissingFlags(options: {
       : ` This looks like a Prisma 7 project; to use ${options.prisma7SchemaPath} as the contract source instead, pass \`--from-prisma7-schema ${options.prisma7SchemaPath}\`.`;
   return new CliStructuredError('CLI.INIT_MISSING_FLAGS', 'Missing required flags', {
     why: `${options.why} Missing required flag(s): ${flagList}.${prisma7}`,
-    fix: `Re-run with the missing flag(s) supplied, e.g. \`prisma orm init --yes ${fixList}\`. Use \`prisma orm init --help\` to see every flag.`,
+    nextActions: [
+      runCommandAction(
+        'Re-run with the missing flag(s) supplied, e.g.',
+        `${INIT_COMMAND} --yes ${flagExamples}`,
+      ),
+      runCommandAction('To see every flag, run this command', `${INIT_COMMAND} --help`),
+    ],
     docsUrl: docsUrlFor('CLI.INIT_MISSING_FLAGS'),
     meta: { missingFlags: options.missing, prisma7SchemaPath: options.prisma7SchemaPath ?? null },
   });
@@ -67,7 +97,11 @@ export function errorInitInvalidFlagValue(options: {
     `Invalid value for --${options.flag}`,
     {
       why: `\`--${options.flag} ${options.value}\` is not one of: ${options.allowed.join(', ')}.`,
-      fix: `Use one of: ${options.allowed.map((v) => `--${options.flag} ${v}`).join(', ')}.`,
+      nextActions: [
+        chooseAction(
+          `Use one of: ${options.allowed.map((v) => `--${options.flag} ${v}`).join(', ')}.`,
+        ),
+      ],
       docsUrl: docsUrlFor('CLI.INIT_INVALID_FLAG_VALUE'),
       meta: { flag: options.flag, value: options.value, allowed: options.allowed },
     },
@@ -93,16 +127,25 @@ export function errorInitInvalidTarget(options: {
       ? {
           summary: 'Invalid value for --target',
           why: `\`--target ${options.value}\` is not one of the short names (${SHORT_NAME_LIST}), and init does not take it as a package name: ${problems}.`,
-          fix: `Pass a short name (${SHORT_NAME_FLAGS}) or the full name of the package for your database (\`--target ${PACKAGE_NAME_PLACEHOLDER}\`).`,
+          nextActions: [
+            chooseAction(
+              `Pass a short name (${SHORT_NAME_FLAGS}) or the full name of the package for your database (\`--target ${PACKAGE_NAME_PLACEHOLDER}\`).`,
+            ),
+          ],
         }
       : {
           summary: 'Invalid package name',
           why: `\`${options.value}\`, typed as the name of the package for your database, is not taken as a package name: ${problems}. Nothing was changed.`,
-          fix: `Run \`prisma orm init\` again and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\`.`,
+          nextActions: [
+            runCommandAction(
+              `Run this command again, with the flags you gave, and type the package's name as it is published, or pass it as \`--target ${PACKAGE_NAME_PLACEHOLDER}\``,
+              INIT_COMMAND,
+            ),
+          ],
         };
   return new CliStructuredError('CLI.INIT_INVALID_FLAG_VALUE', wording.summary, {
     why: wording.why,
-    fix: wording.fix,
+    nextActions: wording.nextActions,
     docsUrl: docsUrlFor('CLI.INIT_INVALID_FLAG_VALUE'),
     meta: {
       flag: 'target',
@@ -143,10 +186,13 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
       why:
         `\`--authoring ${options.authoring}\` requires a schema file ending in ${options.expectedExtension}, ` +
         `but \`--schema-path ${options.schemaPath}\` ends in ${options.actualExtension}.`,
-      fix:
-        `Use a matching pair, for example \`--authoring ${expectedAuthoring} --schema-path <path>${options.expectedExtension}\`, ` +
-        'or change `--authoring` to match the path you supplied. ' +
-        'You can also omit `--schema-path` to use the default for the chosen authoring.',
+      nextActions: [
+        chooseAction(
+          `Use a matching pair, for example \`--authoring ${expectedAuthoring} --schema-path <path>${options.expectedExtension}\`, ` +
+            'or change `--authoring` to match the path you supplied. ' +
+            'You can also omit `--schema-path` to use the default for the chosen authoring.',
+        ),
+      ],
       docsUrl: docsUrlFor('CLI.INIT_AUTHORING_SCHEMA_PATH_MISMATCH'),
       meta: {
         authoring: options.authoring,
@@ -166,7 +212,12 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
 export function errorInitUserAborted(): CliStructuredError {
   return new CliStructuredError('CLI.INIT_USER_ABORTED', 'Init cancelled', {
     why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
-    fix: 'Re-run `prisma orm init` and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run.',
+    nextActions: [
+      runCommandAction(
+        'Re-run this command, with the flags you gave, and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run',
+        INIT_COMMAND,
+      ),
+    ],
     severity: 'info',
   });
 }
@@ -185,7 +236,11 @@ export function errorInitStrictProbeWithoutProbe(): CliStructuredError {
     '`--strict-probe` requires `--probe-db`',
     {
       why: '`--strict-probe` only changes how a *failed* probe is reported; without `--probe-db` no probe is attempted in the first place. (`init` is offline-by-default — it never opens a connection to your database without explicit consent.)',
-      fix: 'Add `--probe-db` to opt in to the probe, or drop `--strict-probe` if you do not need the version check.',
+      nextActions: [
+        chooseAction(
+          'Add `--probe-db` to opt in to the probe, or drop `--strict-probe` if you do not need the version check.',
+        ),
+      ],
       docsUrl: docsUrlFor('CLI.INIT_STRICT_PROBE_WITHOUT_PROBE'),
     },
   );
@@ -208,7 +263,12 @@ export function errorInitInvalidManifest(options: {
 }): CliStructuredError {
   return new CliStructuredError('CLI.INIT_INVALID_MANIFEST', `Failed to parse ${options.path}`, {
     why: `\`${options.path}\` is not valid JSON: ${options.cause}`,
-    fix: `Fix the JSON syntax in \`${options.path}\` (a missing comma or unbalanced brace is the most common cause), then re-run \`prisma orm init\`.`,
+    nextActions: [
+      editFileAction(
+        `Fix the JSON syntax in \`${options.path}\` (a missing comma or unbalanced brace is the most common cause)`,
+      ),
+      RERUN_INIT,
+    ],
     docsUrl: docsUrlFor('CLI.INIT_INVALID_MANIFEST'),
     meta: { path: options.path, cause: options.cause },
   });
@@ -233,8 +293,11 @@ export function errorInitInvalidTsconfig(options: {
   readonly cause: string;
 }): CliStructuredError {
   return new CliStructuredError('CLI.INIT_INVALID_TSCONFIG', `Failed to parse ${options.path}`, {
-    why: `\`${options.path}\` is not valid JSON or JSONC: ${options.cause}`,
-    fix: `Fix the syntax in \`${options.path}\` and re-run \`prisma orm init\`. \`init\` accepts JSONC (comments and trailing commas) but cannot recover from unbalanced braces or missing commas.`,
+    why: whyWithCause(
+      `\`${options.path}\` is not valid JSON or JSONC: ${options.cause}`,
+      '`init` accepts JSONC (comments and trailing commas) but cannot recover from unbalanced braces or missing commas.',
+    ),
+    nextActions: [editFileAction(`Fix the syntax in \`${options.path}\``), RERUN_INIT],
     docsUrl: docsUrlFor('CLI.INIT_INVALID_TSCONFIG'),
     meta: { path: options.path, cause: options.cause },
   });
@@ -253,7 +316,7 @@ export function errorInitInvalidPnpmWorkspace(options: {
     `Failed to parse ${options.path}`,
     {
       why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
-      fix: `Fix \`${options.path}\` and re-run \`prisma orm init\`.`,
+      nextActions: [editFileAction(`Fix \`${options.path}\``), RERUN_INIT],
       docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
       meta: { path: options.path, cause: options.cause },
     },
@@ -280,7 +343,11 @@ export function errorInitProbeFailed(options: {
 }): CliStructuredError {
   return new CliStructuredError('CLI.INIT_PROBE_FAILED', 'Database probe failed', {
     why: `\`--probe-db\` could not complete and \`--strict-probe\` was set: ${options.cause}`,
-    fix: 'Confirm `DATABASE_URL` points at a reachable server, or drop `--strict-probe` to treat probe failures as warnings.',
+    nextActions: [
+      chooseAction(
+        'Confirm `DATABASE_URL` points at a reachable server, or drop `--strict-probe` to treat probe failures as warnings.',
+      ),
+    ],
     docsUrl: docsUrlFor('CLI.INIT_PROBE_FAILED'),
     meta: {
       filesWritten: options.filesWritten,
@@ -310,7 +377,15 @@ export function errorInitWriteFailed(options: {
       : ` Before the failure this run renamed ${renamed.join(', ')}; that rename stays, and a re-run writes the missing files beside it.`;
   return new CliStructuredError('CLI.INIT_WRITE_FAILED', `Failed to write ${options.path}`, {
     why: `\`${options.path}\` could not be written: ${options.cause}${renamedNote}`,
-    fix: 'Fix what stopped the write — a directory sitting where the file goes, permissions, a full disk — then run `prisma orm init` again. Interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`); non-interactive runs grant that consent with `--confirm <directory name>`.',
+    nextActions: [
+      chooseAction(
+        'Fix what stopped the write — a directory sitting where the file goes, permissions, a full disk',
+      ),
+      runCommandAction(
+        'Then run this command again, with the flags you gave; interactive runs ask before replacing the files this run already wrote (listed in `meta.filesWritten`), and non-interactive runs grant that consent with `--confirm <directory name>`',
+        INIT_COMMAND,
+      ),
+    ],
     docsUrl: docsUrlFor('CLI.INIT_WRITE_FAILED'),
     meta: {
       path: options.path,
@@ -333,7 +408,11 @@ export function errorInitFlagConflict(options: {
   const [first, second] = options.flags;
   return new CliStructuredError('CLI.INIT_FLAG_CONFLICT', 'Conflicting flags', {
     why: `\`--${first}\` and \`--${second}\` cannot be combined: the first reads an existing schema as the contract source, the second describes a starter schema to write.`,
-    fix: `Pass one or the other. Use \`--${first}\` to adopt an existing Prisma 7 schema, or \`--${second}\` to scaffold a new one.`,
+    nextActions: [
+      chooseAction(
+        `Pass one or the other. Use \`--${first}\` to adopt an existing Prisma 7 schema, or \`--${second}\` to scaffold a new one.`,
+      ),
+    ],
     docsUrl: docsUrlFor('CLI.INIT_FLAG_CONFLICT'),
     meta: { flags: [first, second] },
   });
@@ -351,16 +430,21 @@ export function errorInitPrisma7ProviderUnsupported(options: {
 }): CliStructuredError {
   const declared =
     options.provider === undefined ? 'no string provider' : `\`provider = "${options.provider}"\``;
-  const fix =
+  const nextActions =
     options.provider === undefined
-      ? 'Pass `--target` to name the database, or run `prisma orm init` without `--from-prisma7-schema` to start a fresh Prisma 8 contract.'
-      : 'Run `prisma orm init` without `--from-prisma7-schema` to start a fresh Prisma 8 contract.';
+      ? [chooseAction('Pass `--target` to name the database'), OR_START_A_FRESH_CONTRACT]
+      : [
+          runCommandAction(
+            'To start a fresh Prisma 8 contract, run this command with the other flags you gave, but without `--from-prisma7-schema`',
+            INIT_COMMAND,
+          ),
+        ];
   return new CliStructuredError(
     'CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED',
     'Unsupported Prisma 7 datasource provider',
     {
       why: `\`${options.schemaPath}\` declares ${declared}. Prisma 8 supports: ${PRISMA7_SUPPORTED_PROVIDERS.join(', ')}.`,
-      fix,
+      nextActions,
       docsUrl: docsUrlFor('CLI.INIT_PRISMA7_PROVIDER_UNSUPPORTED'),
       meta: {
         schemaPath: options.schemaPath,
@@ -382,7 +466,10 @@ export function errorInitPrisma7TargetMismatch(options: {
     '--target does not match the Prisma 7 schema',
     {
       why: `\`--target ${options.target}\` does not match \`${options.schemaPath}\`, which declares \`provider = "${options.provider}"\`.`,
-      fix: 'Drop `--target` to use the database the schema declares, or run `prisma orm init` without `--from-prisma7-schema` to start a fresh Prisma 8 contract.',
+      nextActions: [
+        chooseAction('Drop `--target` to use the database the schema declares'),
+        OR_START_A_FRESH_CONTRACT,
+      ],
       docsUrl: docsUrlFor('CLI.INIT_PRISMA7_TARGET_MISMATCH'),
       meta: { schemaPath: options.schemaPath, provider: options.provider, target: options.target },
     },
@@ -400,7 +487,12 @@ export function errorInitPrisma7SchemaInvalid(options: {
       : `\`${options.schemaPath}\` has no \`datasource\` block, so it is not a Prisma 7 schema.`;
   return new CliStructuredError('CLI.INIT_PRISMA7_SCHEMA_INVALID', 'Not a Prisma 7 schema', {
     why,
-    fix: 'Point `--from-prisma7-schema` at the `schema.prisma` file (or schema directory) whose `datasource` block names your database, or run `prisma orm init` without it.',
+    nextActions: [
+      chooseAction(
+        'Point `--from-prisma7-schema` at the `schema.prisma` file (or schema directory) whose `datasource` block names your database',
+      ),
+      OR_RUN_WITHOUT_THE_PRISMA7_SCHEMA,
+    ],
     docsUrl: docsUrlFor('CLI.INIT_PRISMA7_SCHEMA_INVALID'),
     meta: { schemaPath: options.schemaPath, reason: options.reason },
   });
@@ -416,7 +508,15 @@ export function errorInitPrisma7ConfigCollision(options: {
 }): CliStructuredError {
   return new CliStructuredError('CLI.INIT_PRISMA7_CONFIG_COLLISION', 'Two Prisma 7 config files', {
     why: `\`${options.prismaConfigPath}\` is a Prisma 7 config and \`${options.prisma7ConfigPath}\` already exists. Init renames the Prisma 7 config to \`prisma7.config.*\` so Prisma 8 can write its own, and cannot rename onto an existing file.`,
-    fix: `Keep one of them: delete \`${options.prisma7ConfigPath}\` if \`${options.prismaConfigPath}\` is the config Prisma 7 should use, or delete \`${options.prismaConfigPath}\` if the move to \`${options.prisma7ConfigPath}\` is already done. Then re-run \`prisma orm init\`.`,
+    nextActions: [
+      editFileAction(
+        `Keep one of them: delete \`${options.prisma7ConfigPath}\` if \`${options.prismaConfigPath}\` is the config Prisma 7 should use`,
+      ),
+      editFileAction(
+        `Or delete \`${options.prismaConfigPath}\` if the move to \`${options.prisma7ConfigPath}\` is already done`,
+      ),
+      RERUN_INIT,
+    ],
     docsUrl: docsUrlFor('CLI.INIT_PRISMA7_CONFIG_COLLISION'),
     meta: {
       prismaConfigPath: options.prismaConfigPath,
@@ -442,16 +542,29 @@ export function errorInitPrisma7ConfigUnreadable(options: {
     versioned === undefined
       ? `\`${options.path}\` failed to evaluate, so init cannot tell whether it is a Prisma 7 config to rename or a Prisma 8 config to replace: ${options.why}`
       : `\`${options.path}\` failed to evaluate: ${options.why}. \`${versioned}\` already exists, so init leaves \`${options.path}\` alone.`;
-  const fix =
+  const nextActions =
     versioned === undefined
-      ? `Install the project's dependencies so \`${options.path}\` can be evaluated (a Prisma 7 config imports \`prisma/config\`), or rename it to \`prisma7.config.${extension}\` by hand, then re-run \`prisma orm init\`.`
-      : `Install the project's dependencies and fix the error in \`${options.path}\` (a missing export usually means the package it imports from needs updating), then re-run \`prisma orm init\`.`;
+      ? [
+          chooseAction(
+            `Install the project's dependencies so \`${options.path}\` can be evaluated (a Prisma 7 config imports \`prisma/config\`)`,
+          ),
+          editFileAction(
+            `Or rename \`${options.path}\` to \`prisma7.config.${extension}\` by hand`,
+          ),
+          RERUN_INIT,
+        ]
+      : [
+          editFileAction(
+            `Install the project's dependencies and fix the error in \`${options.path}\` (a missing export usually means the package it imports from needs updating)`,
+          ),
+          RERUN_INIT,
+        ];
   return new CliStructuredError(
     'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
     `Could not evaluate ${options.path}`,
     {
       why,
-      fix,
+      nextActions,
       docsUrl: docsUrlFor('CLI.INIT_PRISMA7_CONFIG_UNREADABLE'),
       meta: { path: options.path, why: options.why, prisma7ConfigPath: versioned ?? null },
     },
@@ -466,6 +579,14 @@ export function errorInitPrisma7ConfigUnreadable(options: {
 export const IF_SOMETHING_PINS_IT =
   'If an add or an install is refused, or a copy stays at another version, an override, a resolution or the lockfile pins it, so remove that and install again.';
 
+const WITHOUT_YARN_PLUG_N_PLAY: readonly NextAction[] = [
+  editFileAction(
+    "If the project uses Yarn Plug'n'Play, which `prisma orm init` does not support, set `nodeLinker: node-modules` in `.yarnrc.yml`",
+  ),
+  runCommandAction('Then run this command', 'yarn install'),
+  RUN_INIT_AGAIN,
+];
+
 /**
  * The project does not have the facade: `--skip-install` forbade installing it, or init's
  * install command succeeded and the package still cannot be found from the project. Init takes
@@ -478,31 +599,48 @@ export function errorInitTargetPackageNotInstalled(options: {
   readonly ranCommand: string | undefined;
   /** The package is in no list, so the value was taken as a package name. */
   readonly unlisted: boolean;
-  /** The project's package manager; under Yarn the fix says what to do about Plug'n'Play. */
+  /** The project's package manager; under Yarn the advice says what to do about Plug'n'Play. */
   readonly packageManager: PackageManager;
 }): CliStructuredError {
   const { packageName, ranCommand } = options;
-  const plugNPlay =
-    options.packageManager === 'yarn'
-      ? " `prisma orm init` does not support Yarn Plug'n'Play: set `nodeLinker: node-modules` in `.yarnrc.yml`, run `yarn install`, then run `prisma orm init` again."
-      : '';
+  const plugNPlay = options.packageManager === 'yarn' ? WITHOUT_YARN_PLUG_N_PLAY : [];
   const why =
     ranCommand !== undefined
       ? `\`${ranCommand}\` succeeded, but ${packageName} cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.`
       : `init writes the project from ${packageName}, and \`--skip-install\` forbids installing it. Nothing was changed.`;
-  const fix =
+  const nextActions =
     ranCommand !== undefined
-      ? `Check that \`${options.installCommand}\` makes ${packageName} resolvable from this directory, then run \`prisma orm init\` again.${plugNPlay}`
+      ? [
+          chooseAction(
+            `Check that \`${options.installCommand}\` makes ${packageName} resolvable from this directory`,
+          ),
+          RUN_INIT_AGAIN,
+        ]
       : options.unlisted
-        ? `Run \`prisma orm init\` again without \`--skip-install\`: it checks that ${packageName} lists the keyword \`${PRISMA_ORM_PACKAGE_KEYWORD}\` before installing it.${plugNPlay}`
-        : `Install it with \`${options.installCommand}\`. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again, or run it without \`--skip-install\`.${plugNPlay}`;
+        ? [
+            runCommandAction(
+              `Run this command again with the other flags you gave, but without \`--skip-install\`; it checks that ${packageName} lists the keyword \`${PRISMA_ORM_PACKAGE_KEYWORD}\` before installing it`,
+              INIT_COMMAND,
+            ),
+          ]
+        : [
+            runCommandAction('Install it', options.installCommand),
+            chooseAction(IF_SOMETHING_PINS_IT),
+            runCommandAction(
+              'Then run this command again, with the flags you gave, or run it without `--skip-install`',
+              INIT_COMMAND,
+            ),
+          ];
   return new CliStructuredError(
     'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
     ranCommand !== undefined
       ? `${packageName} cannot be found from the project`
       : `${packageName} is not installed`,
     {
-      ...explainUnlisted(options.unlisted, packageName, { why, fix }),
+      ...explainUnlisted(options.unlisted, packageName, {
+        why,
+        nextActions: [...nextActions, ...plugNPlay],
+      }),
       docsUrl: docsUrlFor('CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED'),
       meta: {
         packageName: options.packageName,
@@ -522,12 +660,12 @@ export function errorInitTargetPackageNotInstalled(options: {
 function explainUnlisted(
   unlisted: boolean,
   packageName: string,
-  wording: { readonly why: string; readonly fix: string },
-): { readonly why: string; readonly fix: string } {
+  wording: { readonly why: string; readonly nextActions: readonly NextAction[] },
+): { readonly why: string; readonly nextActions: readonly NextAction[] } {
   return unlisted
     ? {
         why: `${takenAsPackageName(packageName)} ${wording.why}`,
-        fix: `${wording.fix} ${LISTED_INSTEAD}`,
+        nextActions: [...wording.nextActions, chooseAction(LISTED_INSTEAD)],
       }
     : wording;
 }
@@ -563,8 +701,10 @@ export function errorInitTargetPackageNotVerified(
   const keyword = `\`${PRISMA_ORM_PACKAGE_KEYWORD}\``;
   const required =
     'init requires that keyword of a database package before it installs or uses one';
-  const runAgain = 'run `prisma orm init` again';
-  const maintainer = `If you maintain ${packageName}, add ${keyword} to the keywords in its package.json and publish a new version.`;
+  const checkName = chooseAction('Check the package name.');
+  const maintainer = editFileAction(
+    `If you maintain ${packageName}, add ${keyword} to the keywords in its package.json and publish a new version.`,
+  );
   const wording = (() => {
     switch (options.reason) {
       case 'keyword-missing':
@@ -572,28 +712,60 @@ export function errorInitTargetPackageNotVerified(
           ? {
               summary: `${packageName} does not list the keyword ${keyword}`,
               why: `The installed ${packageName} does not list the keyword ${keyword} in its package.json. ${required}, so it did not use ${packageName}. Nothing was changed.`,
-              fix: `Check the package name. If a newer version of ${packageName} lists the keyword, update it with \`${options.updateCommand}\` and ${runAgain}. ${maintainer}`,
+              nextActions: [
+                checkName,
+                runCommandAction(
+                  `If a newer version of ${packageName} lists the keyword, update it`,
+                  options.updateCommand,
+                ),
+                RUN_INIT_AGAIN,
+                maintainer,
+              ],
             }
           : {
               summary: `${packageName} does not list the keyword ${keyword}`,
               why: `The latest version of ${packageName} on ${options.registry} does not list the keyword ${keyword} in its package.json. ${required}, so it did not install ${packageName}. Nothing was changed.`,
-              fix: `Check the package name. ${maintainer}`,
+              nextActions: [checkName, maintainer],
             };
       case 'not-found':
         return {
           summary: `${packageName} was not found`,
-          why: `No package named ${packageName} was found on ${options.registry}. Nothing was changed.`,
-          fix: `Check the package name. init asks only ${options.registry} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there: install it yourself with \`${installCommand}\` and ${runAgain}, and init reads it from disk.`,
+          why: `No package named ${packageName} was found on ${options.registry}. init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there. Nothing was changed.`,
+          nextActions: [
+            checkName,
+            runCommandAction(
+              'If the package is on another registry or needs credentials, install it yourself',
+              installCommand,
+            ),
+            runCommandAction(
+              'Then run this command again, with the flags you gave, and init reads it from disk',
+              INIT_COMMAND,
+            ),
+          ],
         };
       case 'lookup-failed': {
         const from = options.registry === undefined ? '' : ` from ${options.registry}`;
         return {
           summary: `Could not read the keywords of ${packageName}`,
           why: `init requires the keyword ${keyword} of a database package before it installs or uses one, and it could not read the keywords of ${packageName}${from}: ${options.cause}. Nothing was changed.`,
-          fix:
+          nextActions:
             options.registry === undefined
-              ? `Check the package name. If it is right, reinstall ${packageName} with \`${installCommand}\` and ${runAgain}.`
-              : `Check the package name. If it is right and ${packageName} lists ${keyword}, install it yourself with \`${installCommand}\` and ${runAgain}: init reads the keywords of an installed package from disk.`,
+              ? [
+                  checkName,
+                  runCommandAction(`If it is right, reinstall ${packageName}`, installCommand),
+                  RUN_INIT_AGAIN,
+                ]
+              : [
+                  checkName,
+                  runCommandAction(
+                    `If it is right and ${packageName} lists ${keyword}, install it yourself`,
+                    installCommand,
+                  ),
+                  runCommandAction(
+                    'Then run this command again, with the flags you gave; init reads the keywords of an installed package from disk',
+                    INIT_COMMAND,
+                  ),
+                ],
         };
       }
     }
@@ -634,7 +806,17 @@ export function errorInitContributionUnavailable(options: {
     unloadable: `\`${module}\` could not be loaded: ${detail}.`,
     'invalid-shape': `The default export of \`${module}\` is not an init contribution: ${detail}.`,
   }[options.reason];
-  const byHand = `Write prisma.config.ts by hand, with the defineConfig import the README of ${options.packageName} shows.`;
+  const peersToAdd =
+    options.reason === 'unloadable' && options.missingPeersCommand !== undefined
+      ? {
+          why: ` ${listed(options.missingPeers)}, which ${options.packageName} needs as ${options.missingPeers.length === 1 ? 'a peer, is' : 'peers, are'} not installed: a package manager that installs no peer dependencies leaves them out.`,
+          action: runCommandAction(
+            `Add ${listed(options.missingPeers)}`,
+            options.missingPeersCommand,
+          ),
+        }
+      : undefined;
+  const byHand = `prisma.config.ts by hand, with the defineConfig import the README of ${options.packageName} shows.`;
   return new CliStructuredError(
     'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
     options.reason === 'unloadable'
@@ -642,13 +824,17 @@ export function errorInitContributionUnavailable(options: {
       : `${options.packageName} does not support init`,
     {
       ...explainUnlisted(options.unlisted, options.packageName, {
-        why: `${why} ${options.packageName} is installed; no scaffold file was written.`,
-        fix:
-          options.reason === 'unloadable' && options.missingPeersCommand !== undefined
-            ? `${listed(options.missingPeers)}, which ${options.packageName} needs as ${options.missingPeers.length === 1 ? 'a peer, is' : 'peers, are'} not installed: a package manager that installs no peer dependencies leaves them out. Add them with \`${options.missingPeersCommand}\`, then run \`prisma orm init\` again.`
+        why: `${why} ${options.packageName} is installed; no scaffold file was written.${peersToAdd?.why ?? ''}`,
+        nextActions:
+          peersToAdd !== undefined
+            ? [peersToAdd.action, RUN_INIT_AGAIN]
             : options.reason === 'unloadable'
-              ? `Reinstall ${options.packageName} with your package manager and run \`prisma orm init\` again, or ${byHand.charAt(0).toLowerCase()}${byHand.slice(1)}`
-              : byHand,
+              ? [
+                  chooseAction(`Reinstall ${options.packageName} with your package manager`),
+                  RUN_INIT_AGAIN,
+                  editFileAction(`Or write ${byHand}`),
+                ]
+              : [editFileAction(`Write ${byHand}`)],
       }),
       docsUrl: docsUrlFor('CLI.INIT_CONTRIBUTION_UNAVAILABLE'),
       meta: {
@@ -678,15 +864,21 @@ export function errorInitRequiredPeersNotInstalled(options: {
   readonly restoreCommand: string;
 }): CliStructuredError {
   const { packageName, missing, listedMissing } = options;
-  const steps: string[] = [];
+  const steps: NextAction[] = [];
   if (listedMissing.length > 0) {
     steps.push(
-      `Run \`${options.restoreCommand}\` to install ${listed(listedMissing)}, which package.json already lists`,
+      runCommandAction(
+        `Install ${listed(listedMissing)}, which package.json already lists`,
+        options.restoreCommand,
+      ),
     );
   }
   if (options.installCommand !== undefined) {
     steps.push(
-      `${listedMissing.length === 0 ? 'Add them' : 'add the others'} with \`${options.installCommand}\``,
+      runCommandAction(
+        listedMissing.length === 0 ? 'Add them' : 'Then add the others',
+        options.installCommand,
+      ),
     );
   }
   return new CliStructuredError(
@@ -694,7 +886,7 @@ export function errorInitRequiredPeersNotInstalled(options: {
     `${packageName} needs peer dependencies that are not installed`,
     {
       why: `${packageName} names ${listed(missing)} as required peer dependencies, and ${missing.length === 1 ? 'it cannot' : 'they cannot'} be found from the project or from where ${packageName} is installed. \`--skip-install\` forbids installing them. Nothing was changed.`,
-      fix: `${steps.join(', and ')}. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again.`,
+      nextActions: [...steps, chooseAction(IF_SOMETHING_PINS_IT), RUN_INIT_AGAIN],
       docsUrl: docsUrlFor('CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED'),
       meta: {
         packageName,
@@ -729,7 +921,7 @@ export interface RequiredPeerAtAnotherVersion {
   readonly required: string;
   /** The project's `package.json` line for it, when that line has to change. */
   readonly listed: string | undefined;
-  readonly fix: RefusedPeerCase;
+  readonly remedy: RefusedPeerCase;
 }
 
 /** Under `--skip-install`, a required peer is installed at a version its requirement does not admit. */
@@ -744,35 +936,51 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
   const restoreCommand = formatInstallCommand(packageManager);
   const addCommand = (specifiers: readonly string[]) =>
     [packageManager, ...formatAddArgs([...specifiers])].join(' ');
-  const steps: string[] = packages.flatMap((pkg) => {
-    switch (pkg.fix.case) {
+  const steps: NextAction[] = packages.flatMap((pkg) => {
+    switch (pkg.remedy.case) {
       case 'change-exact':
         return [
-          `Change the line for ${pkg.name} in package.json from ${pkg.listed} to ${pkg.required} and run \`${restoreCommand}\``,
+          editFileAction(
+            `Change the line for ${pkg.name} in package.json from ${pkg.listed} to ${pkg.required}`,
+          ),
+          runCommandAction('Then run this command', restoreCommand),
         ];
       case 'resolve':
         return [
-          `Make the line for ${pkg.name} in package.json resolve to ${pkg.required} (it is \`${pkg.listed}\` now, so change the version where it points, such as the catalog entry or the workspace package) and run \`${restoreCommand}\``,
+          editFileAction(
+            `Make the line for ${pkg.name} in package.json resolve to ${pkg.required} (it is \`${pkg.listed}\` now, so change the version where it points, such as the catalog entry or the workspace package)`,
+          ),
+          runCommandAction('Then run this command', restoreCommand),
         ];
       case 'change-range':
         return [
-          `package.json lists ${pkg.name} at ${pkg.listed}, which does not keep it within ${pkg.required}, the range ${packageName} requires, and ${pkg.found} is installed: change the line to ${pkg.required} with \`${addCommand([pkg.fix.specifier])}\``,
+          runCommandAction(
+            `package.json lists ${pkg.name} at ${pkg.listed}, which does not keep it within ${pkg.required}, the range ${packageName} requires, and ${pkg.found} is installed; change the line to ${pkg.required}`,
+            addCommand([pkg.remedy.specifier]),
+          ),
         ];
       default:
         return [];
     }
   });
   for (const pkg of packages) {
-    if (pkg.fix.case === 'install') {
+    if (pkg.remedy.case === 'install') {
       steps.push(
-        `package.json already lists ${pkg.name} at a version ${packageName} accepts, but ${pkg.found} is installed: run \`${restoreCommand}\``,
+        runCommandAction(
+          `package.json already lists ${pkg.name} at a version ${packageName} accepts, but ${pkg.found} is installed; run this command`,
+          restoreCommand,
+        ),
       );
     }
   }
-  const toAdd = packages.flatMap((pkg) => (pkg.fix.case === 'add' ? [pkg.fix.specifier] : []));
+  const toAdd = packages.flatMap((pkg) =>
+    pkg.remedy.case === 'add' ? [pkg.remedy.specifier] : [],
+  );
   const installCommand = toAdd.length === 0 ? undefined : addCommand(toAdd);
   if (installCommand !== undefined) {
-    steps.push(`${steps.length === 0 ? 'Add them' : 'add the others'} with \`${installCommand}\``);
+    steps.push(
+      runCommandAction(steps.length === 0 ? 'Add them' : 'Then add the others', installCommand),
+    );
   }
   const found = packages.map(
     (pkg) => `${pkg.name} at ${pkg.found}, where ${pkg.required} is required`,
@@ -782,7 +990,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
     `${packageName} needs peer dependencies at versions that are not installed`,
     {
       why: `${packageName} needs its required peer dependencies at the versions it names, and the project has ${listed(found)}. A copy at another version does not stand for the one required, and init cannot tell which peers the required version needs in turn. \`--skip-install\` forbids installing them. Nothing was changed.`,
-      fix: `${steps.join(', and ')}. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again.`,
+      nextActions: [...steps, chooseAction(IF_SOMETHING_PINS_IT), RUN_INIT_AGAIN],
       docsUrl: docsUrlFor('CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION'),
       meta: {
         packageName,
@@ -811,7 +1019,11 @@ export function errorInitAuthoringUnsupported(options: {
     `${options.packageName} does not offer --authoring ${options.authoring}`,
     {
       why: `${options.packageName} offers: ${options.offered.join(', ')}. No scaffold file was written.`,
-      fix: `Use one of: ${options.offered.map((mode) => `--authoring ${mode}`).join(', ')}.`,
+      nextActions: [
+        chooseAction(
+          `Use one of: ${options.offered.map((mode) => `--authoring ${mode}`).join(', ')}.`,
+        ),
+      ],
       docsUrl: docsUrlFor('CLI.INIT_AUTHORING_UNSUPPORTED'),
       meta: {
         packageName: options.packageName,
@@ -852,13 +1064,13 @@ export function packagesAddedAction(added: PackagesAdded, reason: InstallReason)
   const rangeNote =
     added.rewritten.length === 0
       ? ''
-      : `changed the declared range of ${rewritten}; set it back in package.json.`;
+      : `changed the declared range of ${rewritten}; to undo that, set it back in package.json.`;
   if (added.packages.length === 0) {
     return `init ${rangeNote}`;
   }
   const pronoun = added.packages.length === 1 ? 'it' : 'them';
   const packages = listed(added.packages);
-  const remove = `remove ${pronoun} with \`${added.removeCommand}\`.`;
+  const remove = `to undo that, remove ${pronoun} with \`${added.removeCommand}\`.`;
   const sentence =
     reason.kind === 'prisma7-check'
       ? `init added ${packages} to package.json before checking; ${remove}`
@@ -898,28 +1110,47 @@ export function errorInitPrisma7SourceUnavailable(
       ? {
           summary: `Could not load ${options.module}`,
           why: `\`${options.module}\` could not be loaded: ${options.cause}. init cannot check that Prisma 8 reads ${schemaPath}.`,
-          fix: `Reinstall ${packageName} with your package manager, then run \`prisma orm init\` again.`,
+          nextActions: [
+            chooseAction(`Reinstall ${packageName} with your package manager`),
+            RUN_INIT_AGAIN,
+          ],
         }
       : options.reason === 'not-resolvable'
         ? {
             summary: `Could not load ${options.module} from the project`,
             why: `${packageName} was installed, but the project cannot find \`${options.module}\`, a module its init contribution names, so init cannot check that Prisma 8 reads ${schemaPath}.`,
-            fix: `Check that ${packageName} is installed and exports ${options.module}, resolvable from this directory (Yarn Plug'n'Play hides packages from Node), then run \`prisma orm init\` again.`,
+            nextActions: [
+              chooseAction(
+                `Check that ${packageName} is installed and exports ${options.module}, resolvable from this directory (Yarn Plug'n'Play hides packages from Node)`,
+              ),
+              RUN_INIT_AGAIN,
+            ],
           }
         : options.reason === 'unlisted'
           ? {
               summary: `${packageName} cannot keep a Prisma 7 schema`,
               why: `${packageName} is not one of the database packages in Prisma's list (${SHORT_NAME_LIST}), and only a package in that list can keep ${schemaPath} as the contract source. Nothing was changed.`,
-              fix: `Run \`prisma orm init\` without \`--from-prisma7-schema\` to start a fresh contract on ${packageName}. To keep ${schemaPath}, name a database package from the list instead.`,
+              nextActions: [
+                runCommandAction(
+                  `To start a fresh contract on ${packageName}, run this command with the other flags you gave, but without \`--from-prisma7-schema\``,
+                  INIT_COMMAND,
+                ),
+                chooseAction(
+                  `To keep ${schemaPath}, name a database package from the list instead.`,
+                ),
+              ],
             }
           : {
               summary: 'No Prisma 7 contract source for this database',
               why: `${packageName} does not provide a Prisma 7 contract source, so it cannot read ${schemaPath}.`,
-              fix: 'Choose a database whose Prisma 8 package reads Prisma 7 schemas, or run `prisma orm init` without `--from-prisma7-schema`.',
+              nextActions: [
+                chooseAction('Choose a database whose Prisma 8 package reads Prisma 7 schemas'),
+                OR_RUN_WITHOUT_THE_PRISMA7_SCHEMA,
+              ],
             };
   return new CliStructuredError('CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE', wording.summary, {
     why: wording.why,
-    fix: wording.fix,
+    nextActions: wording.nextActions,
     docsUrl: docsUrlFor('CLI.INIT_PRISMA7_SOURCE_UNAVAILABLE'),
     meta: {
       schemaPath: options.schemaPath,
@@ -950,7 +1181,12 @@ export function errorInitPrisma7SchemaRefused(options: {
     `Prisma 8 cannot read ${options.schemaPath}`,
     {
       why: `${options.summary}${findings.join('')}`,
-      fix: `Edit ${options.schemaPath} as each finding says (see the Prisma 7 contract source section of the ${options.packageName} README), or run \`prisma orm init\` without \`--from-prisma7-schema\`.`,
+      nextActions: [
+        editFileAction(
+          `Edit ${options.schemaPath} as each finding says (see the Prisma 7 contract source section of the ${options.packageName} README)`,
+        ),
+        OR_RUN_WITHOUT_THE_PRISMA7_SCHEMA,
+      ],
       docsUrl: docsUrlFor('CLI.INIT_PRISMA7_SCHEMA_REFUSED'),
       meta: {
         schemaPath: options.schemaPath,

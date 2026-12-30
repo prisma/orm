@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import type { StatementText } from '../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../src/utils/next-actions';
 import {
   DESTINATION_HASH,
   migrationsDirWithSnapshot,
@@ -91,7 +92,11 @@ describe('executeDbUpdate with convert and backfill statements', () => {
     );
     expect(refusal).toMatchObject({
       code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
-      fix: expect.not.stringContaining('--from'),
+      nextActions: [
+        chooseAction(
+          'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+        ),
+      ],
     });
   });
 

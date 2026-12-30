@@ -5,14 +5,56 @@ import {
   IF_SOMETHING_PINS_IT,
 } from '../../../src/commands/init/errors';
 
-const PNP =
-  "`prisma orm init` does not support Yarn Plug'n'Play: set `nodeLinker: node-modules` in `.yarnrc.yml`, run `yarn install`, then run `prisma orm init` again.";
+const INIT_AGAIN = {
+  kind: 'run-command',
+  label: 'Then run this command again, with the flags you gave',
+  command: '{bin} orm init',
+};
 
-describe('the fix of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
+const WITHOUT_PLUG_N_PLAY = [
+  {
+    kind: 'edit-file',
+    label:
+      "If the project uses Yarn Plug'n'Play, which `prisma orm init` does not support, set `nodeLinker: node-modules` in `.yarnrc.yml`",
+  },
+  { kind: 'run-command', label: 'Then run this command', command: 'yarn install' },
+  INIT_AGAIN,
+];
+
+const IF_PINNED = { kind: 'user-choice', label: IF_SOMETHING_PINS_IT };
+
+function afterInstall(manager: string) {
+  return [
+    {
+      kind: 'user-choice',
+      label: `Check that \`${manager} add @prisma/orm-postgres pg\` makes @prisma/orm-postgres resolvable from this directory`,
+    },
+    INIT_AGAIN,
+  ];
+}
+
+function underSkipInstall(manager: string) {
+  return [
+    {
+      kind: 'run-command',
+      label: 'Install it',
+      command: `${manager} add @prisma/orm-postgres pg`,
+    },
+    IF_PINNED,
+    {
+      kind: 'run-command',
+      label:
+        'Then run this command again, with the flags you gave, or run it without `--skip-install`',
+      command: '{bin} orm init',
+    },
+  ];
+}
+
+describe('the next actions of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
   it.each([
-    ['after an install', 'yarn add @prisma/orm-postgres pg'],
-    ['under --skip-install', undefined],
-  ])("says what to do about Yarn Plug'n'Play %s in a Yarn project", (_case, ranCommand) => {
+    ['after an install', 'yarn add @prisma/orm-postgres pg', afterInstall('yarn')],
+    ['under --skip-install', undefined, underSkipInstall('yarn')],
+  ])("say what to do about Yarn Plug'n'Play %s in a Yarn project", (_case, ranCommand, advice) => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
       installCommand: 'yarn add @prisma/orm-postgres pg',
@@ -21,10 +63,10 @@ describe('the fix of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
       packageManager: 'yarn',
     });
 
-    expect(error.fix).toContain(PNP);
+    expect(error.nextActions).toEqual([...advice, ...WITHOUT_PLUG_N_PLAY]);
   });
 
-  it('says nothing about Yarn in a project on another package manager', () => {
+  it('say nothing about Yarn in a project on another package manager', () => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
       installCommand: 'pnpm add @prisma/orm-postgres pg',
@@ -33,12 +75,12 @@ describe('the fix of CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED', () => {
       packageManager: 'pnpm',
     });
 
-    expect(error.fix).not.toContain('Yarn');
+    expect(error.nextActions).toEqual(afterInstall('pnpm'));
   });
 });
 
 describe('the advice to install what --skip-install left out', () => {
-  it('ends the advice to install the database package with what to do if something pins it', () => {
+  it('follows the command for the database package with what to do if something pins it', () => {
     const error = errorInitTargetPackageNotInstalled({
       packageName: '@prisma/orm-postgres',
       installCommand: 'pnpm add @prisma/orm-postgres pg',
@@ -47,12 +89,10 @@ describe('the advice to install what --skip-install left out', () => {
       packageManager: 'pnpm',
     });
 
-    expect(error.fix).toBe(
-      `Install it with \`pnpm add @prisma/orm-postgres pg\`. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again, or run it without \`--skip-install\`.`,
-    );
+    expect(error.nextActions).toEqual(underSkipInstall('pnpm'));
   });
 
-  it('ends the advice to install missing required peers with what to do if something pins them', () => {
+  it('follows the command for missing required peers with what to do if something pins them', () => {
     const error = errorInitRequiredPeersNotInstalled({
       packageName: '@prisma/orm-postgres',
       missing: ['temporal-polyfill'],
@@ -61,8 +101,14 @@ describe('the advice to install what --skip-install left out', () => {
       restoreCommand: 'pnpm install',
     });
 
-    expect(error.fix).toBe(
-      `Add them with \`pnpm add temporal-polyfill@^1.0.8\`. ${IF_SOMETHING_PINS_IT} Then run \`prisma orm init\` again.`,
-    );
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Add them',
+        command: 'pnpm add temporal-polyfill@^1.0.8',
+      },
+      IF_PINNED,
+      INIT_AGAIN,
+    ]);
   });
 });

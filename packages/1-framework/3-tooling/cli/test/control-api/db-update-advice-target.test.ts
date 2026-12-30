@@ -26,6 +26,8 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { executeDbUpdate } from '../../src/control-api/operations/db-update';
 import type { PlanQuestion } from '../../src/control-api/statements/plan-questions';
+import type { CliStructuredError } from '../../src/utils/cli-errors';
+import { adviceText } from '../helpers/advice';
 import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import { stubContractSerializer } from './contract-serializer-stub';
@@ -247,17 +249,12 @@ async function runToProduction(options: {
     ...(options.prismaContractSpaceApplied === undefined
       ? {}
       : { prismaContractSpaceApplied: options.prismaContractSpaceApplied }),
-  }).catch((error: unknown) => notOk(error as { readonly fix?: string }));
+  }).catch((error: unknown) => notOk(error as CliStructuredError));
   return { result, asked };
 }
 
 function adviceOf(result: Awaited<ReturnType<typeof runToProduction>>['result']): string {
-  if (result.ok) return '';
-  const failure = result.failure as {
-    readonly fix?: string;
-    readonly nextActions?: readonly { readonly label: string }[];
-  };
-  return [failure.fix ?? '', ...(failure.nextActions ?? []).map(({ label }) => label)].join('\n');
+  return result.ok ? '' : adviceText(result.failure);
 }
 
 const PLAN_TO_PRODUCTION_END = {
@@ -303,9 +300,9 @@ describe('db update --to <ref> with no migration on disk that leads there', () =
 
     const advice = adviceOf(result);
     expect(advice).toContain(
-      '`{bin} migration plan --from db --to production --backfill GeoPoint.latitude`',
+      '{bin} migration plan --from db --to production --backfill GeoPoint.latitude',
     );
-    expect(advice).toContain(APPLY);
+    expect(advice).toContain(`Then run this command: ${APPLY.replaceAll('`', '')}`);
   });
 
   it('plans the conversion to the ref when its data protection policy refuses a type change', async () => {
@@ -393,7 +390,7 @@ describe('db update --to <ref> when migrations on disk already lead there', () =
     expect(result.ok ? undefined : (result.failure as { readonly why?: string }).why).toContain(
       ON_DISK_REASON,
     );
-    expect(advice).toContain(`apply the migrations with ${APPLY}`);
+    expect(advice).toContain(`Then apply the migrations on disk: ${APPLY.replaceAll('`', '')}`);
   });
 
   it('says to write a refused type change in them', async () => {

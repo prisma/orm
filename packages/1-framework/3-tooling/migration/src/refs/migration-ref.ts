@@ -30,7 +30,13 @@ export function parseMigrationRef(
       input,
       expectedGrammar: 'migration',
       message: '`^` syntax addresses contracts, not migrations',
-      fix: 'Pass the migration directory name without `^`, or use a contract-accepting flag like `--to` or `--from`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass the migration directory name without `^`, or use a contract-accepting flag like `--to` or `--from`.',
+        },
+      ],
     });
   }
 
@@ -40,7 +46,13 @@ export function parseMigrationRef(
       input,
       expectedGrammar: 'migration',
       message: `"${input}" is a ref name, not a migration`,
-      fix: 'Refs point at contracts, not migrations. Use a migration directory name or migration hash.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Refs point at contracts, not migrations. Use a migration directory name or migration hash.',
+        },
+      ],
     });
   }
 
@@ -72,7 +84,13 @@ export function parseMigrationRef(
         input,
         expectedGrammar: 'migration',
         message: 'Hash matched a contract but not a migration',
-        fix: 'Use a contract-accepting flag like `--to` or `--from` to reference contracts by hash. Pass `migration show <dir>` for a specific migration.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use a contract-accepting flag like `--to` or `--from` to reference contracts by hash. Pass `migration show <dir>` for a specific migration.',
+          },
+        ],
       });
     }
     return notOk({ kind: 'not-found', input, grammar: 'migration' });
@@ -111,7 +129,13 @@ export function parseMigrationRef(
         input,
         expectedGrammar: 'migration',
         message: 'Hash matched a contract but not a migration',
-        fix: 'Use a contract-accepting flag like `--to` or `--from` to reference contracts by hash. Pass `migration show <dir>` for a specific migration.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use a contract-accepting flag like `--to` or `--from` to reference contracts by hash. Pass `migration show <dir>` for a specific migration.',
+          },
+        ],
       });
     }
   }

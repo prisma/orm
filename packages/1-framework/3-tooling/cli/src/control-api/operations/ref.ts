@@ -42,6 +42,7 @@ import {
   RECORDED_CONTRACT_REF_FORMS,
   reservedContractRefRefusal,
 } from '../../utils/contract-ref-forms';
+import { chooseAction } from '../../utils/next-actions';
 import { snapshotVerifierFor } from '../../utils/snapshot-content-verification';
 import { errorFromCaught } from './caught-errors';
 import { buildReadAggregate } from './contract-space-aggregate-loader';
@@ -78,7 +79,11 @@ export interface RefOperationOptions {
 function cliErrorInvalidRefName(name: string): CliStructuredError {
   return errorRuntime('MIGRATION.INVALID_REF_NAME', `Invalid ref name "${name}"`, {
     why: `Ref name "${name}" does not match the required format`,
-    fix: 'Ref names must be lowercase alphanumeric with hyphens or forward slashes, no `.` or `..` segments',
+    nextActions: [
+      chooseAction(
+        'Ref names must be lowercase alphanumeric with hyphens or forward slashes, no `.` or `..` segments',
+      ),
+    ],
     meta: { ref: { name } },
   });
 }
@@ -99,7 +104,11 @@ export async function executeRefSetCommand(
           argument: 'the contract argument',
           accepted: 'a contract recorded in the migrations directory',
           forms: RECORDED_CONTRACT_REF_FORMS,
-          fix: 'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
+          nextActions: [
+            chooseAction(
+              'Name a contract recorded in the migrations directory; `{bin} migration list` shows the migrations.',
+            ),
+          ],
         }),
       ),
     );

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
+import { adviceText } from '../../helpers/advice';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -75,7 +77,9 @@ describe('resolveStatements, field renames', () => {
         '"app.A" is not a model of the destination contract',
         "Name a field's model as the destination contract names it: --rename B.x:B.y",
       );
-      expect(failure.fix).toBe('Write the statement as --rename B.x:B.y.');
+      expect(failure.nextActions).toEqual([
+        chooseAction('Write the statement as --rename B.x:B.y.'),
+      ]);
     });
 
     it('also asks for the model statement when no earlier statement renames the model', () => {
@@ -87,9 +91,11 @@ describe('resolveStatements, field renames', () => {
         '--rename User.name:User.fullName',
         'needs its own statement, --rename Profile:User',
       );
-      expect(failure.fix).toBe(
-        'Write the statements as --rename Profile:User --rename User.name:User.fullName.',
-      );
+      expect(failure.nextActions).toEqual([
+        chooseAction(
+          'Write the statements as --rename Profile:User --rename User.name:User.fullName.',
+        ),
+      ]);
     });
 
     it('refuses a field statement that names the old model before the statement renaming it', () => {
@@ -100,9 +106,11 @@ describe('resolveStatements, field renames', () => {
         INVALID,
         '--rename Profile.name:User.fullName',
       );
-      expect(failure.fix).toBe(
-        'Write the statements as --rename Profile:User --rename User.name:User.fullName.',
-      );
+      expect(failure.nextActions).toEqual([
+        chooseAction(
+          'Write the statements as --rename Profile:User --rename User.name:User.fullName.',
+        ),
+      ]);
     });
 
     it('gives no corrected statement when the old model was renamed to another model', () => {
@@ -115,7 +123,7 @@ describe('resolveStatements, field renames', () => {
         INVALID,
         'a field cannot move between models',
       );
-      expect(`${failure.why} ${failure.fix}`).not.toContain('--rename');
+      expect(`${failure.why} ${adviceText(failure)}`).not.toContain('--rename');
     });
 
     it('gives no corrected statement when another model was renamed to the new model', () => {
@@ -128,7 +136,7 @@ describe('resolveStatements, field renames', () => {
         INVALID,
         'a field cannot move between models',
       );
-      expect(`${failure.why} ${failure.fix}`).not.toContain('--rename');
+      expect(`${failure.why} ${adviceText(failure)}`).not.toContain('--rename');
     });
 
     it('gives no corrected statement when the new model is also in the origin', () => {
@@ -141,7 +149,7 @@ describe('resolveStatements, field renames', () => {
         INVALID,
         'a field cannot move between models',
       );
-      expect(`${failure.why} ${failure.fix}`).not.toContain('--rename');
+      expect(`${failure.why} ${adviceText(failure)}`).not.toContain('--rename');
     });
 
     it('refuses old and new sides naming two models both contracts have', () => {
@@ -270,7 +278,7 @@ describe('resolveStatements, field renames', () => {
         '--rename User.b:User.c',
         'already renames a field to "app.User.c"',
       );
-      expect(failure.fix).not.toContain('namespace.Model.field');
+      expect(adviceText(failure)).not.toContain('namespace.Model.field');
     });
   });
 });

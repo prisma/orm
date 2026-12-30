@@ -2,6 +2,8 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
+import { adviceText } from '../../helpers/advice';
 import { contractOf, expectFailure } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -34,27 +36,27 @@ const user = unbound({ User: ['id', 'fullName', 'handle'], Post: ['id'] });
 
 function adviceOf(result: ReturnType<typeof resolve>, code: string) {
   const failure = expectFailure(result, code);
-  return { why: failure.why, fix: failure.fix };
+  return { why: failure.why, nextActions: failure.nextActions };
 }
 
 describe('statement errors say what to type', () => {
   it('says a statement the database has already applied should be left out', () => {
     expect(adviceOf(resolve(['Profile:User'], user, user), UNRESOLVED)).toEqual({
       why: 'The origin contract already has "User" and has no "Profile", so this rename has already happened. For db update, the database is already at the new name.',
-      fix: 'Leave out --rename Profile:User.',
+      nextActions: [chooseAction('Leave out --rename Profile:User.')],
     });
   });
 
   it('says the same for a field statement that has already been applied', () => {
-    expect(adviceOf(resolve(['User.name:User.fullName'], user, user), UNRESOLVED).fix).toBe(
-      'Leave out --rename User.name:User.fullName.',
-    );
+    expect(
+      adviceOf(resolve(['User.name:User.fullName'], user, user), UNRESOLVED).nextActions,
+    ).toEqual([chooseAction('Leave out --rename User.name:User.fullName.')]);
   });
 
   it('writes a backwards statement the right way round', () => {
     expect(adviceOf(resolve(['User:Profile'], profile, user), UNRESOLVED)).toEqual({
       why: 'The statement is the wrong way round: "Profile" is the old name, in the origin contract, and "User" the new name, in the destination contract.',
-      fix: 'Write the old name first: --rename Profile:User.',
+      nextActions: [chooseAction('Write the old name first: --rename Profile:User.')],
     });
   });
 
@@ -67,7 +69,11 @@ describe('statement errors say what to type', () => {
       ),
     ).toEqual({
       why: '"Profile.name" and "Profile.handle" swap names: each is both an old name and a new name, and statements cannot swap names in one plan.',
-      fix: 'Make the swap in three plans. First, in the contract source, give "Profile.name" a temporary name; then run `{bin} contract emit`; then plan it with --rename Profile.name:Profile.<temporary name>. Second, give "Profile.handle" the name "Profile.name"; then run `{bin} contract emit`; then plan it with --rename Profile.handle:Profile.name. Third, rename the field with the temporary name to "Profile.handle"; then run `{bin} contract emit`; then plan it with --rename Profile.<temporary name>:Profile.handle.',
+      nextActions: [
+        chooseAction(
+          'Make the swap in three plans. First, in the contract source, give "Profile.name" a temporary name; then run `{bin} contract emit`; then plan it with --rename Profile.name:Profile.<temporary name>. Second, give "Profile.handle" the name "Profile.name"; then run `{bin} contract emit`; then plan it with --rename Profile.handle:Profile.name. Third, rename the field with the temporary name to "Profile.handle"; then run `{bin} contract emit`; then plan it with --rename Profile.<temporary name>:Profile.handle.',
+        ),
+      ],
     });
   });
 
@@ -80,12 +86,14 @@ describe('statement errors say what to type', () => {
     ];
     const [first] = contracts;
     if (first === undefined) throw new Error('expected contracts');
-    const fix = adviceOf(
+    const { nextActions } = adviceOf(
       resolve(['Profile.name:Profile.handle', 'Profile.handle:Profile.name'], first, first),
       INVALID,
-    ).fix;
+    );
     const advised = [
-      ...(fix ?? '').replaceAll('<temporary name>', 'tmp').matchAll(/--rename (\S+?)\.(?:\s|$)/g),
+      ...adviceText({ nextActions })
+        .replaceAll('<temporary name>', 'tmp')
+        .matchAll(/--rename (\S+?)\.(?:\s|$)/g),
     ].map((match) => match[1] ?? '');
     expect(advised).toEqual([
       'Profile.name:Profile.tmp',
@@ -109,14 +117,22 @@ describe('statement errors say what to type', () => {
   it('says a model renamed to itself renames nothing, and what to do when only its stored name changed', () => {
     expect(adviceOf(resolve(['Profile:Profile'], profile, profile), INVALID)).toEqual({
       why: 'The statement renames model "Profile" to itself.',
-      fix: 'Leave out --rename Profile:Profile and plan again. A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).',
+      nextActions: [
+        chooseAction(
+          'Leave out --rename Profile:Profile and plan again. A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).',
+        ),
+      ],
     });
   });
 
   it('says a field renamed to itself renames nothing, and what to do when only its stored name changed', () => {
-    expect(adviceOf(resolve(['Profile.name:Profile.name'], profile, profile), INVALID).fix).toBe(
-      'Leave out --rename Profile.name:Profile.name and plan again. A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).',
-    );
+    expect(
+      adviceOf(resolve(['Profile.name:Profile.name'], profile, profile), INVALID).nextActions,
+    ).toEqual([
+      chooseAction(
+        'Leave out --rename Profile.name:Profile.name and plan again. A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).',
+      ),
+    ]);
   });
 
   it('puts a model statement given after its field statement first', () => {
@@ -126,16 +142,20 @@ describe('statement errors say what to type', () => {
       resolve(['Account.name:Account.fullName', 'Profile:Account'], origin, destination),
       UNRESOLVED,
     );
-    expect(advice.fix).toBe(
-      'Put --rename Profile:Account before --rename Account.name:Account.fullName.',
-    );
+    expect(advice.nextActions).toEqual([
+      chooseAction('Put --rename Profile:Account before --rename Account.name:Account.fullName.'),
+    ]);
     expect(advice.why).not.toContain('namespace.Model');
   });
 
   it('writes both statements a mix of model and field may have meant', () => {
-    expect(adviceOf(resolve(['Profile:User.fullName'], profile, user), INVALID).fix).toBe(
-      "To rename the model, write --rename Profile:User. To rename a field, write --rename User.<old field>:User.fullName, naming the field's model as the new contract names it.",
-    );
+    expect(
+      adviceOf(resolve(['Profile:User.fullName'], profile, user), INVALID).nextActions,
+    ).toEqual([
+      chooseAction(
+        "To rename the model, write --rename Profile:User. To rename a field, write --rename User.<old field>:User.fullName, naming the field's model as the new contract names it.",
+      ),
+    ]);
   });
 });
 

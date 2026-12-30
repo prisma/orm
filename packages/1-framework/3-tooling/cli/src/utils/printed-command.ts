@@ -11,7 +11,7 @@ import {
   noSignatureReplayText,
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted } from '../control-api/statements/statement-flag';
-import { chooseAction, runCommandAction } from './next-actions';
+import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 
 /**
  * Where the user ran the CLI from, the `--config` they gave it, as they typed it, whether they
@@ -353,7 +353,7 @@ export function printedPlan(
  * migrations:
  * - a {@link PrintedPlan} that runs or is a choice: plan a migration with it, then `afterPlan`,
  *   which adds any invariant the target requires, runs the migration.ts it writes and applies it
- *   with `apply`;
+ *   with `apply`; `afterPlanActions` are the same steps as next actions;
  * - `at-target`: the database is already there, as `reason` says, and there is nothing to move;
  * - `on-disk`: migrations on disk lead there; `reason` says why no plan is printed, `text` says to
  *   apply them with `apply`, and `adoptFirst`, for a database with no signature, how to adopt one that
@@ -362,7 +362,10 @@ export function printedPlan(
  *   `applyFirst` when the database has to apply migrations on disk before the command runs again.
  */
 export type PrintedWayToTarget =
-  | (Exclude<PrintedPlan, { readonly kind: 'none' }> & { readonly afterPlan: string })
+  | (Exclude<PrintedPlan, { readonly kind: 'none' }> & {
+      readonly afterPlan: string;
+      readonly afterPlanActions: readonly NextAction[];
+    })
   | { readonly kind: 'none'; readonly reason: string; readonly applyFirst?: ApplyFirst }
   | { readonly kind: 'at-target'; readonly reason: string }
   | {
@@ -376,10 +379,12 @@ export type PrintedWayToTarget =
 /**
  * The `db migrate` that applies migrations on disk the database has not applied, which `runs` as
  * printed unless the user chooses its `--to`, after `adoptFirst` for a database with no signature;
- * `text` says to run it and then the command again.
+ * `text` says to run it and then the command again. When `emptyOnly`, `command` and `text` are right
+ * only for an empty database.
  */
 export interface ApplyFirst {
   readonly command: string;
+  readonly emptyOnly: boolean;
   readonly runs: boolean;
   readonly text: string;
   readonly adoptFirst?: string;
@@ -455,6 +460,22 @@ export function printedWayToTarget(
           adoptFirst === undefined
             ? `${run}; then run \`${apply}\``
             : `${run}. ${adoptFirst}. ${onlyWhenEmpty(adoptFirst, plan) ? 'Then, on an empty database, run' : 'Then run'} \`${apply}\``,
+        afterPlanActions: [
+          ...(missingInvariants.length === 0
+            ? []
+            : [editFileAction(`Then add to it ${transformsText(missingInvariants)}`)]),
+          runCommandAction(
+            'Then run the migration.ts that plan writes',
+            writtenMigrationRunCommand(invocation),
+          ),
+          ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
+          runCommandAction(
+            onlyWhenEmpty(adoptFirst, plan)
+              ? 'Then, on an empty database, run this command'
+              : 'Then run this command',
+            apply,
+          ),
+        ],
       };
     }
     default: {
@@ -531,6 +552,7 @@ function applyUnappliedFirst(
     reason: adoptFirst === undefined ? `${lead}. ${apply}` : `${lead}. ${adoptFirst}. ${apply}`,
     applyFirst: {
       command,
+      emptyOnly,
       runs,
       text: apply,
       ...ifDefined('adoptFirst', adoptFirst),
@@ -565,6 +587,15 @@ function dataTransformsText(invariants: readonly string[]): string {
     : `one \`dataTransform\` for each of ${andList(invariants)}, with that name as its \`invariantId\``;
 }
 
+/** A migration from a contract to itself that provides data changes, and the command that applies it. */
+interface SelfDataMigration {
+  readonly target: string;
+  readonly invariants: readonly string[];
+  readonly newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined;
+  readonly apply: string;
+  readonly reason?: string;
+}
+
 /**
  * The steps that write a migration from `target`, the contract the database is at or must reach, to
  * itself that runs a `dataTransform` for each of `invariants`, then apply it with `apply`, one action
@@ -572,13 +603,7 @@ function dataTransformsText(invariants: readonly string[]): string {
  */
 export function selfDataMigrationText(
   invocation: CliInvocation | undefined,
-  migration: {
-    readonly target: string;
-    readonly invariants: readonly string[];
-    readonly newMigration: { readonly from: string; readonly emitFirst: boolean } | undefined;
-    readonly apply: string;
-    readonly reason?: string;
-  },
+  migration: SelfDataMigration,
 ): string {
   const { target, invariants, newMigration, apply } = migration;
   const lead = [
@@ -612,6 +637,58 @@ export function selfDataMigrationText(
     `Run ${emit} again, because \`db update\` and \`migration plan\` use the emitted contract.`,
     ...finish('the new migration.ts'),
   ].join(' ');
+}
+
+/** {@link selfDataMigrationText} as next actions: one for each command and each file. Text that goes with neither becomes an action of the kind `user-choice`. */
+export function selfDataMigrationActions(
+  invocation: CliInvocation | undefined,
+  migration: SelfDataMigration,
+): readonly NextAction[] {
+  const { target, invariants, newMigration, apply } = migration;
+  const lead = [
+    `Write a migration from ${target} to itself that provides ${andList(invariants)}.`,
+    ...(migration.reason === undefined ? [] : [migration.reason]),
+  ].join(' ');
+  const finish = (migrationTs: string) => [
+    editFileAction(`Then, in ${migrationTs}, add ${dataTransformsText(invariants)}.`),
+    runCommandAction('Then run that migration.ts', writtenMigrationRunCommand(invocation)),
+    runCommandAction('Then run this command', apply),
+  ];
+  if (newMigration === undefined) {
+    return [
+      chooseAction(
+        `${lead} \`migration new\` cannot start at ${target}, because no migration starts or ends there, so write this one by hand.`,
+      ),
+      ...finish('its migration.ts'),
+    ];
+  }
+  const writeIt = cliCommand(invocation, 'migration new', [
+    '--from',
+    newMigration.from,
+    '--name',
+    dataMigrationName(invariants),
+  ]);
+  if (!newMigration.emitFirst) {
+    return [runCommandAction(lead.replace(/\.$/, ''), writeIt), ...finish('the new migration.ts')];
+  }
+  const emit = cliCommand(invocation, 'contract emit');
+  return [
+    chooseAction(
+      [
+        lead,
+        `\`migration new\` writes a migration that ends at the emitted contract, which is not ${target}, so make ${target} the emitted contract first.`,
+        `Change your contract source so it describes ${target}.`,
+      ].join(' '),
+    ),
+    runCommandAction('Then emit it', emit),
+    runCommandAction('Then write the migration', writeIt),
+    chooseAction('Then change your contract source back.'),
+    runCommandAction(
+      'Then run this command again, because `db update` and `migration plan` use the emitted contract',
+      emit,
+    ),
+    ...finish('the new migration.ts'),
+  ];
 }
 
 function targetText(to: MigrationPlanTargetArgument): string {

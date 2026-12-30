@@ -336,13 +336,13 @@ function refuseRequiredPeersAtAnotherVersion(
     packageName,
     packages: wrong.map(({ peer, found, required }) => {
       const line = declared.get(peer.name);
-      const fix = refusedPeerCase(peer, line, found);
+      const remedy = refusedPeerCase(peer, line, found);
       return {
         name: peer.name,
         found,
         required,
-        listed: fix.case === 'add' || fix.case === 'install' ? undefined : line,
-        fix,
+        listed: remedy.case === 'add' || remedy.case === 'install' ? undefined : line,
+        remedy,
       };
     }),
     listedAtRequired: wrong

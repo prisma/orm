@@ -205,11 +205,18 @@ describe('the Prisma 7 check before init changes the project', () => {
           why: 'Prisma 7 schema interpretation failed\n  prisma/schema.prisma:26:1 PSL.PRISMA7_VIEW_UNSUPPORTED View "UserInfo" is not supported; Prisma 8 has no views.',
           nextActions: [
             expect.objectContaining({
-              label: expect.stringMatching(/^Edit prisma\/schema\.prisma as each finding says/),
+              kind: 'edit-file',
+              label:
+                'Edit prisma/schema.prisma as each finding says (see the Prisma 7 contract source section of the @prisma/orm-postgres README)',
+            }),
+            expect.objectContaining({
+              label:
+                'Or run this command with the other flags you gave, but without `--from-prisma7-schema`',
+              command: 'prisma-test orm init',
             }),
             expect.objectContaining({
               label: expect.stringMatching(
-                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres dotenv pg`\.$/,
+                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; to undo that, remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres dotenv pg`\.$/,
               ),
             }),
           ],
@@ -242,9 +249,10 @@ describe('the Prisma 7 check before init changes the project', () => {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
           nextActions: [
             expect.anything(),
+            expect.anything(),
             expect.objectContaining({
               label: expect.stringMatching(
-                /^init added @prisma\/orm-postgres and pg to package\.json before checking; remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres pg`\.$/,
+                /^init added @prisma\/orm-postgres and pg to package\.json before checking; to undo that, remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres pg`\.$/,
               ),
             }),
           ],
@@ -333,7 +341,7 @@ describe('the Prisma 7 check before init changes the project', () => {
           nextActions: expect.arrayContaining([
             expect.objectContaining({
               label: expect.stringMatching(
-                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres dotenv pg`\.$/,
+                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; to undo that, remove them with `\w+ (remove|uninstall) @prisma\/orm-postgres dotenv pg`\.$/,
               ),
             }),
           ]),
@@ -368,7 +376,7 @@ describe('the Prisma 7 check before init changes the project', () => {
           nextActions: expect.arrayContaining([
             expect.objectContaining({
               label: expect.stringContaining(
-                'init added @prisma/orm-postgres, dotenv and pg to package.json before checking; remove them with',
+                'init added @prisma/orm-postgres, dotenv and pg to package.json before checking; to undo that, remove them with',
               ),
             }),
           ]),
@@ -408,7 +416,7 @@ describe('the Prisma 7 check before init changes the project', () => {
           nextActions: expect.arrayContaining([
             expect.objectContaining({
               label: expect.stringMatching(
-                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; remove them with/,
+                /^init added @prisma\/orm-postgres, dotenv and pg to package\.json before checking; to undo that, remove them with/,
               ),
             }),
           ]),

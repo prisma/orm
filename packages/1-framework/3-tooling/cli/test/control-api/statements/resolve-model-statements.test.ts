@@ -2,6 +2,8 @@ import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
+import { adviceText } from '../../helpers/advice';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -156,7 +158,9 @@ describe('resolveStatements, model renames', () => {
         'auth.User',
         'billing.User',
       );
-      expect(failure.fix).toBe('Name the model with its namespace, for example auth.User.');
+      expect(failure.nextActions).toEqual([
+        chooseAction('Name the model with its namespace, for example auth.User.'),
+      ]);
     });
 
     it('does not prefer the default namespace for a bare name', () => {
@@ -203,9 +207,11 @@ describe('resolveStatements, model renames', () => {
         app: { models: { a: { fields: ['b.d'] } } },
       });
       const failure = expectFailure(resolve(['a.b.c:a.b.d'], origin, destination), UNRESOLVED);
-      expect(failure.fix).toBe(
-        'Rename namespace "a" or model "a" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
-      );
+      expect(failure.nextActions).toEqual([
+        chooseAction(
+          'Rename namespace "a" or model "a" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
+        ),
+      ]);
     });
 
     it('refuses a two-segment side that resolves neither way, naming both attempts', () => {
@@ -255,9 +261,11 @@ describe('resolveStatements, model renames', () => {
         UNRESOLVED,
         'value object renames are not supported in this release',
       );
-      expect(failure.fix).toBe(
-        'Leave the value object itself out of the statements. A statement can rename, delete or backfill its fields, as --rename Address.<field>:Address.<new name>.',
-      );
+      expect(failure.nextActions).toEqual([
+        chooseAction(
+          'Leave the value object itself out of the statements. A statement can rename, delete or backfill its fields, as --rename Address.<field>:Address.<new name>.',
+        ),
+      ]);
     });
   });
 
@@ -271,7 +279,7 @@ describe('resolveStatements, model renames', () => {
         '--rename C:B',
         'already renames a model to "app.B"',
       );
-      expect(failure.fix).not.toContain('namespace.Model.field');
+      expect(adviceText(failure)).not.toContain('namespace.Model.field');
     });
 
     it('refuses renaming one model twice', () => {

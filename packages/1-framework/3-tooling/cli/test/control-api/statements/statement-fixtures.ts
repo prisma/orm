@@ -169,12 +169,13 @@ export function expectFailure<T>(
     throw new Error(`Expected ${code}, got success: ${JSON.stringify(result.value)}`);
   }
   expect(result.failure.code).toBe(code);
-  const text = `${result.failure.message}\n${result.failure.why ?? ''}\n${result.failure.fix ?? ''}`;
+  const labels = result.failure.nextActions?.map(({ label }) => label) ?? [];
+  const text = [result.failure.message, result.failure.why ?? '', ...labels].join('\n');
   for (const fragment of fragments) {
     expect(text).toContain(fragment);
   }
   if (code === 'MIGRATION.STATEMENT_INVALID' || code === 'MIGRATION.STATEMENT_UNRESOLVED') {
-    expect(result.failure.nextActions?.map((action) => action.label)).toEqual([result.failure.fix]);
+    expect(result.failure.nextActions).toEqual([{ kind: 'user-choice', label: labels[0] }]);
   }
   return result.failure;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRenameStatement } from '../../../src/control-api/statements/parse-rename';
+import { chooseAction } from '../../../src/utils/next-actions';
 import { expectFailure, expectValue } from './statement-fixtures';
 
 function rename(text: string) {
@@ -80,8 +81,9 @@ describe('parseRenameStatement', () => {
       ],
     ])('writes both statements %s may have meant', (text, fix) => {
       expect(
-        expectFailure(parseRenameStatement(rename(text)), 'MIGRATION.STATEMENT_INVALID').fix,
-      ).toBe(fix);
+        expectFailure(parseRenameStatement(rename(text)), 'MIGRATION.STATEMENT_INVALID')
+          .nextActions,
+      ).toEqual([chooseAction(fix)]);
     });
   });
 });

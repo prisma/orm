@@ -194,7 +194,7 @@ describe('migration status marks pending the route db migrate takes', () => {
       error: {
         code: 'MIGRATION.NO_INVARIANT_PATH',
         summary: `The migrations of extension space "${EXTERNAL_SPACE}" have no path that provides every data change the extension requires`,
-        why: `Extension space "${EXTERNAL_SPACE}" requires data changes its contract signature does not record: "ext-backfill". No path through its migrations from the contract its signature names ("${HASH_EXTERNAL_HEAD}") provides them.`,
+        why: `Extension space "${EXTERNAL_SPACE}" requires data changes its contract signature does not record: "ext-backfill". No path through its migrations from the contract its signature names ("${HASH_EXTERNAL_HEAD}") provides them. The migrations of extension space "${EXTERNAL_SPACE}" come with the extension.`,
         nextActions: [
           {
             kind: 'user-choice',
@@ -207,7 +207,7 @@ describe('migration status marks pending the route db migrate takes', () => {
           },
           {
             kind: 'run-command',
-            label: 'Run db migrate again',
+            label: 'Then run db migrate again',
             command: 'prisma-test db migrate --to prod',
           },
         ],

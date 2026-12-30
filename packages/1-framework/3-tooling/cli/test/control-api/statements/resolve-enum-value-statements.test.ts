@@ -5,6 +5,7 @@ import {
   resolveStatements,
 } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
+import { chooseAction } from '../../../src/utils/next-actions';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
 const UNRESOLVED = 'MIGRATION.STATEMENT_UNRESOLVED';
@@ -91,9 +92,11 @@ describe('resolveStatements, enum value renames', () => {
       ),
       INVALID,
     );
-    expect({ why: failure.why, fix: failure.fix }).toEqual({
+    expect({ why: failure.why, nextActions: failure.nextActions }).toEqual({
       why: 'The old name is a value of enum "Status" and the new name a value of enum "Priority"; a value cannot move between enums.',
-      fix: 'Rename a value within one enum: --rename Status.ARCHIVED:Status.<new name>.',
+      nextActions: [
+        chooseAction('Rename a value within one enum: --rename Status.ARCHIVED:Status.<new name>.'),
+      ],
     });
   });
 
@@ -141,9 +144,11 @@ describe('resolveStatements, enum value renames', () => {
     expect(failure.why).toBe(
       '"Status.ARCHIVED" resolves both as model "Status" field "ARCHIVED" and as enum "Status" value "ARCHIVED".',
     );
-    expect(failure.fix).toBe(
-      'Name it with its namespace: app.Status.ARCHIVED for the field, billing.Status.ARCHIVED for the enum value.',
-    );
+    expect(failure.nextActions).toEqual([
+      chooseAction(
+        'Name it with its namespace: app.Status.ARCHIVED for the field, billing.Status.ARCHIVED for the enum value.',
+      ),
+    ]);
   });
 
   it('renames a value of an enum whose namespace the same run renames, however the sides are written', () => {
@@ -183,9 +188,13 @@ describe('resolveStatements, enum value renames', () => {
       resolve(['Status.ARCHIVED:Status.RETIRED'], both('ARCHIVED'), both('RETIRED')),
       UNRESOLVED,
     );
-    expect({ why: failure.why, fix: failure.fix }).toEqual({
+    expect({ why: failure.why, nextActions: failure.nextActions }).toEqual({
       why: '"Status.ARCHIVED" resolves both as namespace "Status" model "ARCHIVED" and as enum "Status" value "ARCHIVED".',
-      fix: 'Write public.Status.ARCHIVED for the enum value. The model can only be written "Status.ARCHIVED", which also reads as enum "Status" value "ARCHIVED". To refer to the model, rename namespace "Status" or enum "Status" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
+      nextActions: [
+        chooseAction(
+          'Write public.Status.ARCHIVED for the enum value. The model can only be written "Status.ARCHIVED", which also reads as enum "Status" value "ARCHIVED". To refer to the model, rename namespace "Status" or enum "Status" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
+        ),
+      ],
     });
   });
 
@@ -218,10 +227,12 @@ describe('resolveStatements, enum value renames', () => {
           destination,
         ),
         INVALID,
-      ).fix,
-    ).toBe(
-      'Give each model, field or enum value at most one statement, and each new name to one model, field or enum value only.',
-    );
+      ).nextActions,
+    ).toEqual([
+      chooseAction(
+        'Give each model, field or enum value at most one statement, and each new name to one model, field or enum value only.',
+      ),
+    ]);
   });
 });
 
@@ -236,10 +247,10 @@ describe('resolveStatements, enum value statements typed wrong', () => {
       UNRESOLVED,
     );
 
-    expect({ unknown: unknown.why, wrongCase: wrongCase.fix }).toEqual({
+    expect({ unknown: unknown.why, wrongCase: wrongCase.nextActions }).toEqual({
       unknown:
         '"Prio.OLD" resolves neither as namespace.Model (the origin contract has no namespace "Prio" (namespaces: app)), as Model.field (the destination contract has no model "Prio" (models: app.Task)), nor as Enum.value (the origin contract has no enum "Prio" (enums: Priority, Status)).',
-      wrongCase: 'Names match exactly, including case: write Status, not status.',
+      wrongCase: [chooseAction('Names match exactly, including case: write Status, not status.')],
     });
   });
 
@@ -251,8 +262,11 @@ describe('resolveStatements, enum value statements typed wrong', () => {
 
   it('says to write the new name with its enum when only the old side names an enum value', () => {
     expect(
-      expectFailure(resolve(['Status.ARCHIVED:RETIRED'], origin, destination), UNRESOLVED).fix,
-    ).toBe('Write the new name with its enum: --rename Status.ARCHIVED:Status.RETIRED.');
+      expectFailure(resolve(['Status.ARCHIVED:RETIRED'], origin, destination), UNRESOLVED)
+        .nextActions,
+    ).toEqual([
+      chooseAction('Write the new name with its enum: --rename Status.ARCHIVED:Status.RETIRED.'),
+    ]);
   });
 
   it('refuses a delete of the value a rename of the same run renames', () => {
@@ -263,7 +277,11 @@ describe('resolveStatements, enum value statements typed wrong', () => {
       ]),
     ).toMatchObject({
       code: 'MIGRATION.STATEMENT_INVALID',
-      fix: 'Leave out --delete Status.ARCHIVED to keep the data under its new name, or leave out --rename Status.ARCHIVED:Status.RETIRED to delete it.',
+      nextActions: [
+        chooseAction(
+          'Leave out --delete Status.ARCHIVED to keep the data under its new name, or leave out --rename Status.ARCHIVED:Status.RETIRED to delete it.',
+        ),
+      ],
     });
   });
 
@@ -272,9 +290,12 @@ describe('resolveStatements, enum value statements typed wrong', () => {
       app: { models: { Task: { fields: ['status'] } }, enums: { Status: ['OPEN', 'ARCHIVED'] } },
     });
     expect(
-      expectFailure(resolve(['Status.OPEN:Status.ARCHIVED'], swapped, swapped), INVALID).fix,
-    ).toBe(
-      'Make the swap in three plans. First, in the contract source, give "Status.OPEN" a temporary name; then run `{bin} contract emit`; then plan it with --rename Status.OPEN:Status.<temporary name>. Second, give "Status.ARCHIVED" the name "Status.OPEN"; then run `{bin} contract emit`; then plan it with --rename Status.ARCHIVED:Status.OPEN. Third, rename the enum value with the temporary name to "Status.ARCHIVED"; then run `{bin} contract emit`; then plan it with --rename Status.<temporary name>:Status.ARCHIVED. If the members keep their names and only their stored values trade places, leave out the statement: a member that keeps its name needs no statement. Stored values that trade places take two plans, through a stored value no member stores.',
-    );
+      expectFailure(resolve(['Status.OPEN:Status.ARCHIVED'], swapped, swapped), INVALID)
+        .nextActions,
+    ).toEqual([
+      chooseAction(
+        'Make the swap in three plans. First, in the contract source, give "Status.OPEN" a temporary name; then run `{bin} contract emit`; then plan it with --rename Status.OPEN:Status.<temporary name>. Second, give "Status.ARCHIVED" the name "Status.OPEN"; then run `{bin} contract emit`; then plan it with --rename Status.ARCHIVED:Status.OPEN. Third, rename the enum value with the temporary name to "Status.ARCHIVED"; then run `{bin} contract emit`; then plan it with --rename Status.<temporary name>:Status.ARCHIVED. If the members keep their names and only their stored values trade places, leave out the statement: a member that keeps its name needs no statement. Stored values that trade places take two plans, through a stored value no member stores.',
+      ),
+    ]);
   });
 });

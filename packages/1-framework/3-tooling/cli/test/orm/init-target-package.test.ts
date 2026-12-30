@@ -14,6 +14,7 @@ import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
+import { IF_SOMETHING_PINS_IT } from '../../src/commands/init/errors';
 import type { InitContribution } from '../../src/commands/init/init-contribution';
 import { KNOWN_TARGET_PACKAGES } from '../../src/commands/init/target-packages';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
@@ -24,6 +25,7 @@ import {
   type ProjectImport,
 } from '../../src/orm/project-modules';
 import { RELEASE_VERSIONS, type ReleaseVersions } from '../../src/orm/release-versions';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
 import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
@@ -112,7 +114,7 @@ function projectEntries(): string[] {
 const STARTER = ['orm', 'init', '--target', 'postgres', '--authoring', 'psl', '--json'];
 
 const REMOVE_ADDED =
-  'init installed @prisma/orm-postgres, dotenv and pg to read the init contribution of @prisma/orm-postgres; remove them with `pnpm remove @prisma/orm-postgres dotenv pg`.';
+  'init installed @prisma/orm-postgres, dotenv and pg to read the init contribution of @prisma/orm-postgres; to undo that, remove them with `pnpm remove @prisma/orm-postgres dotenv pg`.';
 
 function writePackage(
   name: string,
@@ -222,13 +224,17 @@ describe('init takes the project from the facade', () => {
             packageName: '@prisma/orm-postgres',
             installCommand: `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"`,
           },
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining(
-                `\`pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"\``,
-              ),
-            }),
-          ]),
+          nextActions: [
+            runCommandAction(
+              'Install it',
+              `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"`,
+            ),
+            chooseAction(IF_SOMETHING_PINS_IT),
+            runCommandAction(
+              'Then run this command again, with the flags you gave, or run it without `--skip-install`',
+              'prisma-test orm init',
+            ),
+          ],
         },
       });
       expect(installs).toEqual([]);
@@ -453,7 +459,7 @@ describe('init takes the project from the facade', () => {
             nextActions: expect.arrayContaining([
               expect.objectContaining({
                 label:
-                  'init installed dotenv and pg to read the init contribution of @prisma/orm-postgres; remove them with `pnpm remove dotenv pg`. It also changed the declared range of @prisma/orm-postgres, which was `~8.0.0-rc.1`; set it back in package.json.',
+                  'init installed dotenv and pg to read the init contribution of @prisma/orm-postgres; to undo that, remove them with `pnpm remove dotenv pg`. It also changed the declared range of @prisma/orm-postgres, which was `~8.0.0-rc.1`; to undo that, set it back in package.json.',
               }),
             ]),
           },

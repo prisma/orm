@@ -8,6 +8,8 @@ import {
   type StatementText,
 } from '../../../src/control-api/statements/statement-text';
 import { errorStatementNeedsMigrationFile } from '../../../src/utils/cli-errors';
+import { chooseAction } from '../../../src/utils/next-actions';
+import { adviceText } from '../../helpers/advice';
 import { reference, toEmitted } from '../../utils/plan-origins';
 import { contractOf, expectFailure, expectValue } from './statement-fixtures';
 
@@ -155,9 +157,11 @@ describe('resolveStatements, convert statements', () => {
       app: { models: { User: { fields: ['id', 'Years'], fieldTypes: { Years: int } } } },
     });
     const failure = expectFailure(resolve([convert('User.Years')], from, to), UNRESOLVED);
-    expect(failure.fix).toBe(
-      'If the field was renamed, add --rename User.<old name>:User.Years. A new field has no values to convert, so leave out --convert User.Years.',
-    );
+    expect(failure.nextActions).toEqual([
+      chooseAction(
+        'If the field was renamed, add --rename User.<old name>:User.Years. A new field has no values to convert, so leave out --convert User.Years.',
+      ),
+    ]);
   });
 
   it('gives a field statement its own advice when the model or namespace is unknown', () => {
@@ -173,7 +177,10 @@ describe('resolveStatements, convert statements', () => {
       UNRESOLVED,
       'The destination contract has no namespace "billing"',
     );
-    expect([unknownModel.fix, unknownNamespace.fix]).toEqual([advice, advice]);
+    expect([unknownModel.nextActions, unknownNamespace.nextActions]).toEqual([
+      [chooseAction(advice)],
+      [chooseAction(advice)],
+    ]);
   });
 
   it('refuses a convert of a value object field without speaking of renames', () => {
@@ -185,7 +192,7 @@ describe('resolveStatements, convert statements', () => {
       UNRESOLVED,
       '"Address" is a value object; a --convert statement names a field of a model or a variant',
     );
-    expect(`${failure.why} ${failure.fix}`).not.toMatch(/rename/i);
+    expect(`${failure.why} ${adviceText(failure)}`).not.toMatch(/rename/i);
   });
 
   it('refuses a model, a relation and a model the origin does not have', () => {

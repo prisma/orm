@@ -1,20 +1,43 @@
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import type { NextAction } from '@prisma/cli-engine/protocol';
 import { describe, expect, it } from 'vitest';
 import { migrationPlanForDatabase } from '../src/control-api/operations/plan-arguments';
 import {
   errorStatementNeedsMigrationFile,
   errorStatementOriginUnknown,
-  noSignatureSteps,
 } from '../src/utils/cli-errors';
+import { chooseAction, editFileAction, runCommandAction } from '../src/utils/next-actions';
 import { buildGraph, entry } from './utils/graph-helpers';
 import { NOT_RECORDED, reference, toEmitted } from './utils/plan-origins';
 
 const HASH = 'sha256:abc';
 const DIR = 'migrations/snapshots/sha256:abc';
+const REPLACE_URL = 'Replace any <url> with the URL of the database';
+const REF_NAME =
+  'db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production';
+
+function storeOriginSnapshot(lead: string) {
+  return [
+    chooseAction(`${lead}: put the contract source back to the version the database is at`),
+    runCommandAction('Then emit it', '{bin} contract emit'),
+    runCommandAction(
+      `Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL}. ${REF_NAME}`,
+      '{bin} db update --advance-ref db --dry-run',
+    ),
+    runCommandAction(
+      'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
+      '{bin} db update --advance-ref db',
+    ),
+    chooseAction('Then put the new contract source back'),
+    runCommandAction('Then emit it', '{bin} contract emit'),
+    chooseAction(
+      'Then run the refused command again with --advance-ref db, or with the ref name you used above',
+    ),
+  ];
+}
 
 function adviceOf(error: ReturnType<typeof errorStatementOriginUnknown>): readonly string[] {
-  const envelope = error.toEnvelope();
-  return [envelope.fix ?? '', ...(envelope.nextActions ?? []).map((action) => action.label)];
+  return error.nextActions.map(({ label }) => label);
 }
 
 describe('errorStatementOriginUnknown', () => {
@@ -23,18 +46,38 @@ describe('errorStatementOriginUnknown', () => {
       { hash: HASH, snapshotDirectory: DIR, unreadable: undefined },
       { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: true },
     );
-    expect({
-      commands: error.nextActions.flatMap((action) =>
-        action.kind === 'run-command' ? [action.command] : [],
+    expect(
+      error.nextActions.flatMap(({ label, command }) =>
+        command === undefined ? [] : [{ command, namesUrl: label.includes(REPLACE_URL) }],
       ),
-      step: error.fix?.split('\n')[2]?.split(' (')[0],
-    }).toEqual({
-      commands: [
-        '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
-        '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
-      ],
-      step: '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>`',
-    });
+    ).toEqual([
+      {
+        command: '{bin} contract emit --config app/prisma.config.ts',
+        namesUrl: false,
+      },
+      {
+        command:
+          '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
+        namesUrl: true,
+      },
+      {
+        command: '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
+        namesUrl: false,
+      },
+      { command: '{bin} contract emit --config app/prisma.config.ts', namesUrl: false },
+    ]);
+  });
+
+  it('repeats --config in every command for a database with no signature', () => {
+    const error = errorStatementOriginUnknown(
+      { hash: null, snapshotDirectory: DIR, unreadable: undefined },
+      { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
+    );
+    expect(error.nextActions.flatMap(({ command }) => command ?? [])).toEqual([
+      '{bin} contract emit --config app/prisma.config.ts',
+      '{bin} db sign --advance-ref db --config app/prisma.config.ts',
+      '{bin} contract emit --config app/prisma.config.ts',
+    ]);
   });
 
   const variants = {
@@ -90,31 +133,36 @@ describe('errorStatementOriginUnknown', () => {
     expect(envelope.why).toContain(
       'stores the snapshot of the contract it applies only when it advances a ref',
     );
-    expect(envelope.fix).toBe(
-      [
-        'Store the snapshot of the contract the database is at, then run the rename:',
-        '1. Put the contract source back to the version the database is at; then run `{bin} contract emit`.',
-        '2. Replace any `<url>` with the URL of the database, run `{bin} db update --advance-ref db --dry-run` (`db` is the ref for your development database; for any other database, give here and in step 3 a ref name that no ref in your migrations uses yet, never a ref a deploy runs to, such as `production`), and check that it plans no operations. Then run it again without `--dry-run`: the database matches that contract, so this changes nothing in it, and it stores the contract snapshot. If the dry run plans operations, the database has drifted from that contract; settle that before you go on.',
-        '3. Put the new contract source back; then run `{bin} contract emit`; then run the refused command again with `--advance-ref db`, or with the ref name you gave in step 2.',
-        'Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at. `migration plan --from` does not apply to `db update`.',
-      ].join('\n'),
+    expect(envelope.why).toMatch(
+      /advanced no ref\. Adding --advance-ref to this command alone does not help: it would store the new contract, not the one the database is at\. `migration plan --from` does not apply to `db update`\.$/,
     );
+    expect(envelope.nextActions).toEqual(
+      storeOriginSnapshot(
+        'Store the snapshot of the contract the database is at, then run the rename',
+      ),
+    );
+  });
+
+  it('says how to store an unreadable snapshot again when no good copy exists', () => {
+    expect(variants['unreadable snapshot'].nextActions).toEqual([
+      chooseAction('Restore migrations/snapshots/ from version control'),
+      chooseAction(
+        `Or, if no good copy exists, move ${DIR} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
+      ),
+      ...storeOriginSnapshot('Then store the snapshot again from the contract the database is at'),
+    ]);
   });
 
   it('gives a database with no signature the steps that record the contract it is at, beside leaving the statements out', () => {
     const envelope = variants['no signature'].toEnvelope();
-    expect(envelope.fix).toBe(
-      [
-        'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
-        'Or keep the data of what was renamed: record the contract the database is at, then run the command again with the statements.',
-        ...noSignatureSteps(undefined),
-      ].join('\n'),
-    );
     expect((envelope.nextActions ?? []).map(({ label }) => label)).toEqual([
-      'Leave out the statements, and preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
-      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
-      "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
-      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+      'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does, unless the database permits data loss.',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
+      'Then emit it',
+      `Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL}. ${REF_NAME}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
+      'Then put the new contract source back',
+      'Then emit it',
+      'Then run the refused command again with --advance-ref db, or with the ref name you used above',
     ]);
   });
 
@@ -134,39 +182,28 @@ describe('errorStatementOriginUnknown', () => {
         },
       ).toEnvelope();
 
-      const again =
-        'then run the refused command again with `--advance-ref db` in place of `--no-advance-ref`, or with the ref name you gave in step 2.';
-      expect(envelope.fix).toContain(again);
       expect((envelope.nextActions ?? []).at(-1)?.label).toBe(
-        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
+        'Then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
       );
     },
   );
-
-  it('names the same ref in its actions as in its steps', () => {
-    const envelope = variants['missing snapshot'].toEnvelope();
-    expect(
-      (envelope.nextActions ?? []).map((action) =>
-        'command' in action ? [action.label, action.command] : [action.label],
-      ),
-    ).toEqual([
-      ['Put the contract source back to the version the database is at, and emit it'],
-      [
-        'Check that it plans no operations. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to',
-        '{bin} db update --advance-ref db --dry-run',
-      ],
-      [
-        'Then store its snapshot, which changes nothing in the database',
-        '{bin} db update --advance-ref db',
-      ],
-      [
-        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
-      ],
-    ]);
-  });
 });
 
 describe('errorStatementNeedsMigrationFile', () => {
+  function afterPlan(
+    apply: string,
+    runWritten = 'node <migration directory>/migration.ts',
+  ): readonly NextAction[] {
+    return [
+      editFileAction('Then fill in the migration.ts that plan writes'),
+      runCommandAction('Then run the migration.ts that plan writes', runWritten),
+      runCommandAction('Then run this command', apply),
+      chooseAction(
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+      ),
+    ];
+  }
+
   function commandOf(error: ReturnType<typeof errorStatementNeedsMigrationFile>) {
     return (error.toEnvelope().nextActions ?? []).flatMap((action) =>
       'command' in action && typeof action.command === 'string' ? [action.command] : [],
@@ -181,12 +218,13 @@ describe('errorStatementNeedsMigrationFile', () => {
       { from: reference('db'), to: reference('production') },
     ).toEnvelope();
 
-    expect(envelope.fix).toContain(
-      '`{bin} migration plan --from db --to production --backfill User.email`',
-    );
-    expect(envelope.fix).toContain(
-      'Plan the change with `{bin} migration plan --from db --to production --backfill User.email`; then fill in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to production`. Or leave out these statements: db update then asks before it loses any data.',
-    );
+    expect(envelope.nextActions).toEqual([
+      runCommandAction(
+        'Plan the change into a migration file to fill in',
+        '{bin} migration plan --from db --to production --backfill User.email',
+      ),
+      ...afterPlan('{bin} db migrate --to production'),
+    ]);
   });
 
   it('lists the edit of the migration on disk before the command that applies it', () => {
@@ -208,7 +246,11 @@ describe('errorStatementNeedsMigrationFile', () => {
         label: 'Then apply the migrations on disk',
         command: '{bin} db migrate',
       },
-      { kind: 'user-choice', label: 'Or run db update without these statements' },
+      {
+        kind: 'user-choice',
+        label:
+          'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+      },
     ]);
   });
 
@@ -235,14 +277,14 @@ describe('errorStatementNeedsMigrationFile', () => {
       ],
       ['user-choice', `${adopt}.`],
       ['run-command', 'Then apply the migrations on disk'],
-      ['user-choice', 'Or run db update without these statements'],
+      [
+        'user-choice',
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+      ],
     ]);
-    expect(envelope.fix).toBe(
-      `Write what these statements ask for in the migration.ts of the migration on disk that changes the field, and run that migration.ts with \`node\`. ${adopt}. Then apply the migrations with \`{bin} db migrate\`. Or leave out these statements: db update then asks before it loses any data.`,
-    );
   });
 
-  it('for a database behind its migrations, gives applying them first as the fix and the first next action', () => {
+  it('for a database behind its migrations, gives applying them first as the first next action', () => {
     const A = 'a'.repeat(64);
     const B = 'b'.repeat(64);
     const envelope = errorStatementNeedsMigrationFile(
@@ -256,10 +298,8 @@ describe('errorStatementNeedsMigrationFile', () => {
         '{bin} db sign',
       ),
     ).toEnvelope();
-    const reason = `Migrations on disk that the database has not applied come before where a plan for this change would start, and one of them may already make the change, so the plan could not carry it. Apply them first with \`{bin} db migrate --to ${B}\`, which names the migration.ts to change if one of them fails, then run the command again`;
 
-    expect({ fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
-      fix: `${reason}. Or leave out these statements: db update then asks before it loses any data.`,
+    expect({ nextActions: envelope.nextActions }).toEqual({
       nextActions: [
         {
           kind: 'run-command',
@@ -267,9 +307,48 @@ describe('errorStatementNeedsMigrationFile', () => {
             'Apply the migrations on disk the database has not applied, then run the command again',
           command: `{bin} db migrate --to ${B}`,
         },
-        { kind: 'user-choice', label: 'Or run db update without these statements' },
+        {
+          kind: 'user-choice',
+          label:
+            'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+        },
       ],
     });
+  });
+
+  it('says that applying them first fits only an empty database, when db sign is refused there', () => {
+    const B = 'b'.repeat(64);
+    const error = errorStatementNeedsMigrationFile(
+      [{ verb: 'convert', text: 'User.years' }],
+      [{ verb: 'convert', text: 'User.years' }],
+      undefined,
+      {
+        ...migrationPlanForDatabase(
+          {
+            graph: buildGraph([entry(EMPTY_CONTRACT_HASH, B, 'm1')]),
+            refs: {},
+            emittedHash: 'c'.repeat(64),
+          },
+          null,
+          { kind: 'emitted' },
+          '{bin} db sign',
+        ),
+        signRefused: true,
+      },
+    );
+
+    expect(error.nextActions).toEqual([
+      chooseAction(
+        "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.",
+      ),
+      runCommandAction(
+        'On an empty database, apply the migrations on disk the database has not applied, then run the command again',
+        `{bin} db migrate --to ${B}`,
+      ),
+      chooseAction(
+        'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+      ),
+    ]);
   });
 
   it('names the refused statements, and gives migration plan every statement it accepts, in the order given', () => {
@@ -293,7 +372,13 @@ describe('errorStatementNeedsMigrationFile', () => {
       code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       summary: 'db update cannot carry out "--convert User.years" and "--backfill User.email"',
       why: expect.stringContaining('db update has no migration file to fill'),
-      fix: 'Plan the change with `{bin} migration plan --from db --rename User.age:User.years --convert User.years --delete Legacy --backfill User.email`; then fill in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`. Or leave out these statements: db update then asks before it loses any data.',
+      nextActions: [
+        runCommandAction(
+          'Plan the change into a migration file to fill in',
+          '{bin} migration plan --from db --rename User.age:User.years --convert User.years --delete Legacy --backfill User.email',
+        ),
+        ...afterPlan('{bin} db migrate'),
+      ],
       meta: {
         statements: [
           { verb: 'convert', text: 'User.years' },
@@ -313,7 +398,7 @@ describe('errorStatementNeedsMigrationFile', () => {
 
     expect({
       why: envelope.why,
-      fix: envelope.fix,
+      nextActions: envelope.nextActions,
       commands: commandOf(
         errorStatementNeedsMigrationFile(
           [{ verb: 'convert', text: 'User.years' }],
@@ -324,7 +409,11 @@ describe('errorStatementNeedsMigrationFile', () => {
       ),
     }).toEqual({
       why: `--convert of a field asks for a migration file with a slot for the code that converts its values, and db update has no migration file to fill: it applies its plan directly. No migration can be planned for them either. ${NOT_RECORDED.kind === 'none' ? NOT_RECORDED.reason : ''}.`,
-      fix: 'Leave out these statements: db update then asks before it loses any data.',
+      nextActions: [
+        chooseAction(
+          'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+        ),
+      ],
       commands: [],
     });
   });
@@ -360,23 +449,17 @@ describe('errorStatementNeedsMigrationFile', () => {
     ).toEnvelope();
 
     expect({
-      fix: envelope.fix,
-      commands: commandOf(
-        errorStatementNeedsMigrationFile(
-          [{ verb: 'convert', text: 'User.years' }],
-          [{ verb: 'convert', text: 'User.years' }],
-          {
-            cwd: '/work',
-            configPath: 'app/prisma.config.ts',
-            dbGiven: false,
-          },
-          toEmitted(reference('db')),
-        ),
-      ),
+      nextActions: envelope.nextActions,
     }).toEqual({
-      fix: 'Plan the change with `{bin} migration plan --from db --convert User.years --config app/prisma.config.ts`; then fill in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or leave out these statements: db update then asks before it loses any data.',
-      commands: [
-        '{bin} migration plan --from db --convert User.years --config app/prisma.config.ts',
+      nextActions: [
+        runCommandAction(
+          'Plan the change into a migration file to fill in',
+          '{bin} migration plan --from db --convert User.years --config app/prisma.config.ts',
+        ),
+        ...afterPlan(
+          '{bin} db migrate --config app/prisma.config.ts',
+          'node <migration directory>/migration.ts --config app/prisma.config.ts',
+        ),
       ],
     });
   });
@@ -392,9 +475,8 @@ describe('errorStatementNeedsMigrationFile', () => {
       toEmitted(reference('db')),
     );
 
-    expect(commandOf(error)).toEqual([
+    expect(commandOf(error).slice(0, 1)).toEqual([
       `{bin} migration plan --from db --rename 'Old'\\''s:New' --backfill 'User.$(x)'`,
     ]);
-    expect(error.toEnvelope().fix).toContain(`--backfill 'User.$(x)'`);
   });
 });

@@ -28,6 +28,7 @@ import {
   RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
   reservedContractRefRefusal,
 } from '../../utils/contract-ref-forms';
+import { chooseAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { mapContractAtError } from './contract-at-errors';
 import { type PlanSpace, refsInGraph } from './plan-arguments';
@@ -294,7 +295,11 @@ export function resolveExplicitOrigin(
           argument: '--from',
           accepted: 'a contract recorded in the migrations directory',
           forms: RECORDED_OR_EMPTY_CONTRACT_REF_FORMS,
-          fix: `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to start from an empty database; \`${cliCommand(args.invocation, 'migration list')}\` shows the migrations.`,
+          nextActions: [
+            chooseAction(
+              `Name a contract recorded in the migrations directory, or ${EMPTY_CONTRACT_REF} to start from an empty database; \`${cliCommand(args.invocation, 'migration list')}\` shows the migrations.`,
+            ),
+          ],
         }),
       ),
     );
@@ -419,7 +424,11 @@ export async function resolveToForPlan(
           argument: '--to',
           accepted: 'a contract recorded in the migrations directory',
           forms: RECORDED_CONTRACT_REF_FORMS,
-          fix: 'Name a contract recorded in the migrations directory, or omit --to to plan to the emitted contract.',
+          nextActions: [
+            chooseAction(
+              'Name a contract recorded in the migrations directory, or omit --to to plan to the emitted contract.',
+            ),
+          ],
         }),
       ),
     );
@@ -445,7 +454,11 @@ export async function resolveToForPlan(
         expectedGrammar: 'contract',
         message:
           'The empty contract is only valid as an origin (`--from @empty`); planning a migration to the empty contract is not supported through this shortcut',
-        fix: 'Pass `--to` a contract hash, ref name, or migration directory name or path. To plan starting from an empty database, use `--from @empty`.',
+        nextActions: [
+          chooseAction(
+            'Pass `--to` a contract hash, ref name, or migration directory name or path. To plan starting from an empty database, use `--from @empty`.',
+          ),
+        ],
       }),
     );
   }

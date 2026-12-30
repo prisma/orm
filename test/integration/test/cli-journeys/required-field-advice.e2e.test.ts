@@ -309,7 +309,11 @@ withTempDir(({ createTempDir }) => {
           /No migration can be planned for them either\. The CLI could not read the database: .+\. A plan from `@empty` creates every model, so its statements name nothing it can resolve\.$/,
         );
         expect(engineError(refused)?.nextActions).toEqual([
-          { kind: 'user-choice', label: 'Run db update without these statements' },
+          {
+            kind: 'user-choice',
+            label:
+              'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
+          },
         ]);
         expect(JSON.stringify(engineError(refused)?.nextActions)).not.toContain('"command"');
       },

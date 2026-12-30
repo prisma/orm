@@ -19,6 +19,8 @@ import {
   resolveToForPlan,
 } from '../../src/control-api/operations/plan-resolution';
 import type { ContractIR } from '../../src/control-api/operations/ref-advancement';
+import { chooseAction, runCommandAction } from '../../src/utils/next-actions';
+import { adviceText } from '../helpers/advice';
 
 const E = EMPTY_CONTRACT_HASH;
 const HASH_A = `${'a'.repeat(64)}`;
@@ -124,9 +126,13 @@ function baseInput(
   };
 }
 
-function expectRefuse(error: CliStructuredError, migrationCode: string, fixFragment: string): void {
+function expectRefuse(
+  error: CliStructuredError,
+  migrationCode: string,
+  adviceFragment: string,
+): void {
   expect(error.code).toBe(migrationCode);
-  expect(error.fix).toContain(fixFragment);
+  expect(adviceText(error)).toContain(adviceFragment);
 }
 
 describe('resolveFromForPlan', () => {
@@ -157,8 +163,20 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.PLAN_ORIGIN_UNKNOWN', '--from @empty');
-      expect(result.failure.fix).toContain('--from staging');
-      expect(result.failure.fix).toContain('ref set db');
+      expect(result.failure.nextActions).toEqual([
+        chooseAction(
+          "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names), then plan again",
+        ),
+        runCommandAction('Or plan from staging', '{bin} migration plan --from staging'),
+        runCommandAction(
+          'Or plan from an empty database deliberately',
+          '{bin} migration plan --from @empty',
+        ),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          '{bin} db update --advance-ref db',
+        ),
+      ]);
       expect(result.failure.meta).not.toHaveProperty('graphTipHash');
     }
   });
@@ -171,7 +189,22 @@ describe('resolveFromForPlan', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.PLAN_ORIGIN_UNKNOWN', `--from ${HASH_A}`);
-      expect(result.failure.fix).toContain('ref set db <contract>');
+      expect(result.failure.nextActions).toEqual([
+        chooseAction(
+          'Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, then plan again',
+        ),
+        chooseAction(
+          'Or plan from an explicit origin with `{bin} migration plan --from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`. No `db` ref and no --from say where the plan starts.',
+        ),
+        runCommandAction(
+          'Or plan from an empty database deliberately',
+          '{bin} migration plan --from @empty',
+        ),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          '{bin} db update --advance-ref db',
+        ),
+      ]);
     }
   });
 
@@ -343,11 +376,11 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2`');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from m2');
       expect(result.failure.message).toBe(
         `The \`db\` ref points at contract \`${HASH_ORPHAN}\`, which is not present in your migration graph`,
       );
-      expect(result.failure.fix).not.toContain('--from staging');
+      expect(adviceText(result.failure)).not.toContain('--from staging');
     }
   });
 
@@ -365,10 +398,16 @@ describe('resolveFromForPlan', () => {
       expectRefuse(
         result.failure,
         'MIGRATION.HASH_NOT_IN_GRAPH',
-        '`{bin} migration plan --from m1 --to staging --name=staging`',
+        '{bin} migration plan --from m1 --to staging --name=staging',
       );
-      expect(result.failure.fix).toContain('Then run `{bin} migration plan --from staging` again.');
-      expect(result.failure.fix).not.toContain('ref set');
+      expect(result.failure.nextActions).toEqual([
+        runCommandAction(
+          'Plan a migration from the end of your migration graph to the contract the staging ref points at, which adds that contract to the graph',
+          '{bin} migration plan --from m1 --to staging --name=staging',
+        ),
+        runCommandAction('Then run the command again', '{bin} migration plan --from staging'),
+      ]);
+      expect(adviceText(result.failure)).not.toContain('ref set');
     }
   });
 
@@ -390,7 +429,8 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', HASH_ORPHAN);
+      expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'Pass --from a ref name');
+      expect(result.failure.why).toContain(HASH_ORPHAN);
       expect(result.failure.meta).toEqual({ storageHash: HASH_ORPHAN });
     }
   });
@@ -420,7 +460,11 @@ describe('resolveFromForPlan', () => {
       vi.fn().mockRejectedValue(
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
           why: 'Ref "db" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
-          fix: 'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
+          nextActions: [
+            chooseAction(
+              'Create the ref with "{bin} migration ref set db <hash>" (or advance it via "{bin} db update --advance-ref db"), or pass a hash that is a node in the migration graph.',
+            ),
+          ],
           meta: { ref: { name: 'db' } },
         }),
       ),
@@ -431,7 +475,11 @@ describe('resolveFromForPlan', () => {
     if (!result.ok) {
       expectRefuse(result.failure, 'MIGRATION.SNAPSHOT_MISSING', 'db update --advance-ref db');
       expect(result.failure.meta).toEqual({ ref: { name: 'db' } });
-      expect(result.failure.fix).toContain('ref set db');
+      expect(result.failure.nextActions).toEqual([
+        runCommandAction('Create the ref "db"', '{bin} migration ref set db <hash>'),
+        runCommandAction('Or advance it from the database', '{bin} db update --advance-ref db'),
+        chooseAction('Or pass a hash that is a node in the migration graph'),
+      ]);
     }
   });
 
@@ -455,7 +503,7 @@ describe('resolveFromForPlan', () => {
         vi.fn().mockRejectedValue(
           new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "db" is not resolvable`, {
             why: 'Ref "db" has no pointer file.',
-            fix: 'Create the ref.',
+            nextActions: [chooseAction('Create the ref.')],
             meta: { ref: { name: 'db' } },
           }),
         ),
@@ -514,7 +562,11 @@ describe('resolveFromForPlan', () => {
       vi.fn().mockRejectedValue(
         new MigrationToolsError('MIGRATION.REF_NOT_RESOLVABLE', `Ref "staging" is not resolvable`, {
           why: 'Ref "staging" has no pointer file, and the hash being resolved is not a node in the migration graph either.',
-          fix: 'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
+          nextActions: [
+            chooseAction(
+              'Create the ref with "{bin} migration ref set staging <hash>" (or advance it via "{bin} db update --advance-ref staging"), or pass a hash that is a node in the migration graph.',
+            ),
+          ],
           meta: { ref: { name: 'staging' } },
         }),
       ),
@@ -538,7 +590,7 @@ describe('resolveFromForPlan', () => {
           'Contract failed to deserialize',
           {
             why: `Contract at "/project/migrations/snapshots/${'a'.repeat(64)}/contract.json" failed to deserialize: unsupported legacy shape`,
-            fix: 'Re-emit.',
+            nextActions: [chooseAction('Re-emit.')],
             meta: {
               filePath: `/project/migrations/snapshots/${'a'.repeat(64)}/contract.json`,
               message: 'unsupported legacy shape',
@@ -563,7 +615,7 @@ describe('resolveFromForPlan', () => {
       vi.fn().mockRejectedValue(
         new MigrationToolsError('MIGRATION.INVALID_JSON', 'Invalid JSON', {
           why: `Failed to parse ${snapshotPath}`,
-          fix: 'Fix the JSON.',
+          nextActions: [chooseAction('Fix the JSON.')],
           meta: { filePath: snapshotPath, parseError: 'Unexpected token' },
         }),
       ),
@@ -601,7 +653,7 @@ describe('resolveFromForPlan', () => {
           'Contract failed to deserialize',
           {
             why: 'zzz must be removed',
-            fix: 'Re-emit.',
+            nextActions: [chooseAction('Re-emit.')],
             meta: { filePath: snapshotPath, message: 'zzz must be removed' },
           },
         ),
@@ -642,7 +694,7 @@ describe('resolveFromForPlan', () => {
       vi.fn().mockRejectedValue(
         new MigrationToolsError('MIGRATION.INVALID_REF_FILE', 'Invalid ref file', {
           why: 'Failed to parse as JSON',
-          fix: 'Fix the malformed ref pointer file.',
+          nextActions: [chooseAction('Fix the malformed ref pointer file.')],
         }),
       ),
     );
@@ -850,7 +902,7 @@ describe('resolveDefaultOriginHash', () => {
     const result = resolveDefaultOriginHash(space);
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a`');
+      expectRefuse(result.failure, 'MIGRATION.HASH_NOT_IN_GRAPH', '--from a');
       expect(result.failure.meta).toMatchObject({
         ref: { name: 'db' },
         historyEndDirectories: ['a'],
