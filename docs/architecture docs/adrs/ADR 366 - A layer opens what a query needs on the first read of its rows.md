@@ -30,7 +30,7 @@ return rowsOnFirstRead((session: RoleSession) => session.query(plan), {
 - **The function stands in the framework and is public.** Authors of extensions may use it, too.[^POS-39610]
 
 [^POS-80833]: **POS-80833.** A layer that opens something and then passes on the rows of another result does so on the first read of the rows, with `rowsOnFirstRead`. *Applies to:* every layer of Prisma ORM that opens something for a query, such as a connection, on every database, except one that has to do more and implements `RowSource` itself.
-[^POS-68106]: **POS-68106.** If what `rowsOnFirstRead` opened has to be closed, it is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `rowsOnFirstRead` and `close`, on every database, except that the layer learns of a stop, and not that closing the query failed, when the caller awaits the result, a function that it gave to `mapRows` throws, and the rows come from a `RowSource` outside the framework that gives the layer below a function of its own in the place of the caller's, such as those of an ORM call.
+[^POS-68106]: **POS-68106.** If what `rowsOnFirstRead` opened has to be closed, it is closed once, when the reading has ended, and the layer learns how it ended. *Applies to:* every result made with `rowsOnFirstRead` and `close`, on every database, except that the layer learns of a stop, and not that closing the query failed, when the caller awaits the result, a function that it gave to `mapRows` throws, and the rows come from a `RowSource` outside the framework that doesn't pass the caller's function on unchanged to a row source of the framework, such as those of an ORM call.
 [^POS-39610]: **POS-39610.** `rowsOnFirstRead` is public and stands in the framework, as an exception from the rule that the framework gets no new concept and no code only to share it. *Applies to:* `rowsOnFirstRead` in `components/runtime` of the framework package.
 
 A layer that does more than open something can implement `RowSource` itself. That is the interface of an object that hands over rows one by one or all at once. `StatementRows`, which runs a statement, does so, and so does the result of an ORM call such as `all()`. [Reading the rows](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md#reading-the-rows) has the exact rules.
@@ -39,7 +39,7 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 
 - The caller awaits the result. In a loop, `close` gets `failed`.
 - A function that the caller gave to `mapRows` throws, and closing the query then fails, too.
-- The rows come from a `RowSource` outside the framework that gives the layer below a function of its own in the place of the caller's, as the results of an ORM call and of `tx.query()` do.[^POS-68106]
+- The rows come from a `RowSource` outside the framework that doesn't pass the caller's function on unchanged to a row source of the framework. The results of an ORM call and of `tx.query()` are such rows.[^POS-68106]
 
 A layer could then give a broken connection back. No layer of ours reads such rows while it holds a connection.
 
