@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 16:12 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which waits for you, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
+Updated 2026-12-30 16:13 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
 
-**[Needs you](#what-needs-you):** 1 pull request to approve, and 5 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
 
 ## How far from GA
 
@@ -34,7 +34,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.7 | ⏳ 0/1 | [The packages publish only what we mean to keep](https://linear.app/prisma-company/project/mongodb-ga-the-packages-publish-only-what-we-mean-to-keep-82b9a2b6ba11) | Not started | Starts when 1.3, 1.4 and 1.5 are designed |
 | 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>Halted: [#31641](https://github.com/prisma/orm/pull/31641), [#31655](https://github.com/prisma/orm/pull/31655) | Version 8 of the `mongodb` driver |
 | 1.9 | 🔄 0/15 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | Approved: [#31683](https://github.com/prisma/orm/pull/31683)<br>Halted: [#31695](https://github.com/prisma/orm/pull/31695) | A session of its own, when the open pull requests have merged |
-| 1.10 | 🔄 3/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619)<br>Waits for you: [#31629](https://github.com/prisma/orm/pull/31629) | Merge the UUID type, now in [#31629](https://github.com/prisma/orm/pull/31629) |
+| 1.10 | 🔄 3/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619)<br>In work: [#31629](https://github.com/prisma/orm/pull/31629) | Merge the UUID type, now in [#31629](https://github.com/prisma/orm/pull/31629) |
 | 1.11 | 🔄 1/12 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
 
 ## Stream 2: Upgrade path from Prisma 6
@@ -43,7 +43,7 @@ Test: a real Prisma 6 application upgrades by following the guide.
 
 | # | Progress | Project | Pull requests | Next |
 | --- | --- | --- | --- | --- |
-| 2.1 | 🔄 1/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623)<br>Waits for you: [#31629](https://github.com/prisma/orm/pull/31629)<br>Halted: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | Merge [#31629](https://github.com/prisma/orm/pull/31629), with the UUID type |
+| 2.1 | 🔄 1/9 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | Merged: [#31623](https://github.com/prisma/orm/pull/31623)<br>In work: [#31629](https://github.com/prisma/orm/pull/31629)<br>Halted: [#31631](https://github.com/prisma/orm/pull/31631), [#31644](https://github.com/prisma/orm/pull/31644), [#31651](https://github.com/prisma/orm/pull/31651), [#31658](https://github.com/prisma/orm/pull/31658) | Merge [#31629](https://github.com/prisma/orm/pull/31629), with the UUID type |
 | 2.2 | ⏳ 0/3 | [`contract print` writes a Prisma 8 schema from a Prisma 6 one](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | Not started | Starts when there is room on the build machine |
 | 2.3 | ⏳ 0/1 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Not started | Choose the application |
 
@@ -76,11 +76,7 @@ Test: it runs on the oldest supported server, on Atlas and on a sharded cluster.
 
 ### Pull requests to approve
 
-Best from the top: those hold up the most other work. You can approve one before the one it merges after.
-
-|  | Pull request | What changes | What to weigh | State | Order |
-| --- | --- | --- | --- | --- | --- |
-| 1 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | **Your priority.** `Bytes` stops reading UUIDs, and the error says which type to declare. Some teams have to rewrite data with their programs stopped. `Unsupported` fields become visible in the client | ✅ Ready |  |
+Nothing to approve.
 
 ### Other things
 
@@ -104,6 +100,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
+| [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type, and MongoDB gets a UUID type | First in priority. Gets two sentences in the documents, then Steward judges it |
 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | Its author asks Steward today, about 17:00 UTC |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Prepared beside [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Prepared beside [#31646](https://github.com/prisma/orm/pull/31646) |
