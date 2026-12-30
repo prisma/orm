@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 14:20 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621) and [#31629](https://github.com/prisma/orm/pull/31629).
+Updated 2026-12-30 14:25 UTC. Work is halted since 28 December, except on [#31621](https://github.com/prisma/orm/pull/31621) and [#31629](https://github.com/prisma/orm/pull/31629).
 
 **[Needs you](#what-needs-you):** 19 pull requests to approve, and 4 other things.
 
