@@ -1,0 +1,28 @@
+datasource db {
+  provider = "mongodb"
+}
+
+model Parent {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  children Child[]
+  others Other[]
+  extras Extra[]
+}
+
+model Child {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  pid    String @db.ObjectId
+  parent Parent @relation @relation(fields: [pid], references: [id])
+}
+
+model Other {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  pid    String @db.ObjectId
+  parent Parent @relation(fields: [pid], references: [id]) @relation
+}
+
+model Extra {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  pid    String @db.ObjectId
+  parent Parent @relation(fields: [pid], references: [id]) @relation(fields: [pid], references: [id]) @relation(fields: [pid], references: [id])
+}

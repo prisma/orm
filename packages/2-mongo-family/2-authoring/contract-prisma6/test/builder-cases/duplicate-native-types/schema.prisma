@@ -1,0 +1,13 @@
+datasource db {
+  provider = "mongodb"
+}
+
+model X {
+  id String @id @map("_id") @db.ObjectId
+  n Int @db.Int @db.Long
+  details Details
+}
+
+type Details {
+  n Int @db.Long @db.Long
+}

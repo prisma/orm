@@ -388,6 +388,30 @@ model Profile {
     expect(result.ok, result.ok ? '' : JSON.stringify(result.failure.diagnostics)).toBe(true);
   });
 
+  const fk = '@relation(fields: [userId], references: [id])';
+  it.each([
+    ['@relation', fk],
+    [fk, '@relation'],
+  ])('rejects a second @relation across spaces in %s %s', (first, second) => {
+    const prefix = `  user supabase:auth.User ${first} `;
+    const result = interpretSqlContract(
+      `model Profile {
+  id Int @id
+  userId Int
+${prefix}${second}
+}`,
+      {
+        ...baseInput,
+        composedExtensions: ['supabase'],
+        composedExtensionContracts: new Map([['supabase', makeSupabaseExtensionContract()]]),
+      },
+    );
+
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 4, column: prefix.length + 1 } } },
+    ]);
+  });
+
   it('lowers supabase:auth.User to a FK with spaceId=supabase and namespaceId=auth', () => {
     const result = interpretSqlContract(
       `model Profile {

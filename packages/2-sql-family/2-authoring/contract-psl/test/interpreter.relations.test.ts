@@ -24,6 +24,74 @@ const baseInput = {
 const builtinControlMutationDefaults = createBuiltinLikeControlMutationDefaults();
 
 describe('interpretPslDocumentToSqlContract relations', () => {
+  const cascade = '@relation(fields: [pid], references: [id], onDelete: Cascade)';
+  const restrict = '@relation(fields: [pid], references: [id], onDelete: Restrict)';
+
+  it.each([
+    [cascade, restrict],
+    [restrict, cascade],
+    ['@relation', cascade],
+    [cascade, '@relation'],
+    [cascade, `${cascade} ${cascade}`],
+  ])('rejects a second @relation in %s %s', (first, rest) => {
+    const prefix = `  parent Parent ${first} `;
+    const result = interpretSqlContract(
+      `model Parent {
+  id Int @id
+  children Child[]
+}
+model Child {
+  id Int @id
+  pid Int
+${prefix}${rest}
+}`,
+      baseInput,
+    );
+
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      {
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: '`@relation` declared more than once on field "Child.parent".',
+        span: { start: { line: 8, column: prefix.length + 1 } },
+      },
+    ]);
+  });
+
+  it('rejects a second @relation on a scalar field', () => {
+    const result = interpretSqlContract(
+      `model Child {
+  id Int @id
+  pid Int @relation @relation
+}`,
+      baseInput,
+    );
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 3, column: 21 } } },
+    ]);
+  });
+
+  it('rejects identical @relation attributes on a backrelation', () => {
+    const result = interpretSqlContract(
+      `model Parent {
+  id Int @id
+  children Child[] @relation("Family") @relation("Family")
+}
+model Child {
+  id Int @id
+  pid Int
+  parent Parent @relation("Family", fields: [pid], references: [id])
+}`,
+      baseInput,
+    );
+
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      {
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: '`@relation` declared more than once on field "Parent.children".',
+      },
+    ]);
+  });
+
   it('accepts relation navigation list fields and emits relation metadata for both sides', () => {
     const result = interpretSqlContract(
       `model User {

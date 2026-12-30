@@ -623,6 +623,21 @@ model Item {
     });
   });
 
+  it('reports duplicate mappings and field constraints at their second occurrence', () => {
+    const result = interpret(`model X {
+  id ObjectId @id @map("_id")
+  n String @map("a") @map("b")
+  key String @unique @unique @unique
+  @@map("first")
+  @@map("last")
+}`);
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 3, column: 22 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 4, column: 22 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 3 } } },
+    ]);
+  });
+
   describe('relations', () => {
     const blogSchema = `
       model User {
@@ -638,6 +653,34 @@ model Item {
         author   User @relation(fields: [authorId], references: [id])
       }
     `;
+
+    const fk = '@relation(fields: [authorId], references: [id])';
+    it.each([
+      ['@relation', fk],
+      [fk, '@relation'],
+      [fk, `${fk} ${fk}`],
+    ])('rejects a second @relation in %s %s', (first, rest) => {
+      const result = interpret(blogSchema.replace(fk, `${first} ${rest}`));
+      expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+        {
+          code: 'PSL_DUPLICATE_ATTRIBUTE',
+          message: '`@relation` declared more than once on field "Post.author".',
+          span: { start: { column: '        author   User '.length + first.length + 2 } },
+        },
+      ]);
+    });
+
+    it('rejects a second @relation on the same field', () => {
+      const result = interpret(
+        blogSchema.replace('posts Post[]', 'posts Post[] @relation @relation'),
+      );
+      expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+        {
+          code: 'PSL_DUPLICATE_ATTRIBUTE',
+          message: '`@relation` declared more than once on field "User.posts".',
+        },
+      ]);
+    });
 
     it('reads unbound.User as the top-level User and emits the same contract', () => {
       expect(interpretOk(blogSchema.replace('author   User @', 'author   unbound.User @'))).toEqual(
