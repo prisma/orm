@@ -5,7 +5,7 @@ changes:
       The factory of a parameterized codec now gets a copy of the column's type parameters, so what it writes to them no longer reaches the contract or the codec references. A codec reference is now frozen, and code that writes to it throws. That includes a parameter schema (`paramsSchema`) that writes to its input.
   - id: mocked-aggregate-methods-of-a-collection
     summary: |
-      A collection now inherits its aggregate methods, such as `count()` in an `include` callback, and has none of its own. A test that wraps one with `vi.spyOn(posts, 'count')` or `mock.method(posts, 'count')` can fail, and an aggregate method that is added to the prototype of a collection class after its first use is ignored.
+      A test can fail when it mocks an aggregate method of a collection, such as `count()` in an `include` callback, with `vi.spyOn(posts, 'count')` or `mock.method(posts, 'count')`. And when code writes a method with the name of an aggregate to a collection class after the class was first used, that method is now ignored.
 ---
 
 ## `codec-parameters-are-a-copy`
@@ -86,11 +86,11 @@ Object.assign(posts, { count });
 
   An assigned mock belongs to that one collection, and `vi.restoreAllMocks()` or `mock.restoreAll()` doesn't remove it. `Reflect.deleteProperty(posts, 'count')` gives the real method back.
 
-- **An aggregate method that is added to the prototype of a collection class after the first collection of that class was made is ignored,** without an error, and the ORM's own method is used. Write it before the client makes its first collection of the class, for example right after the class:
+- **A method that your code adds to a collection class too late is ignored.** This is about code such as `Posts.prototype.count = …`, where the method has the name of an aggregate. If it runs after the client has used the class for the first time, Prisma's own `count()` runs instead, without an error. Add the method earlier, for example right after the class:
 
 ```ts
 class Posts extends Collection<Contract, 'Post'> {}
 Object.assign(Posts.prototype, { count: () => 1 });
 ```
 
-  A method that was there at that time can be replaced or mocked on the prototype later, as before.
+  Once the class has the method, you can still replace or mock it on `Posts.prototype` at any time, as before.

@@ -179,7 +179,7 @@ const kept: SqlAggregateDescriptor = { ...sumOfSmallIntegers, operation: 'percen
 db.orm.public.User.include('posts', (posts) => posts.percentile('views'));
 ```
 
-A custom collection class, passed in a client's `collections` option, sits outside that check, and its own members take precedence: a member whose name an operation also carries keeps the name, and the collection has no reducer for that operation. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
+This check doesn't cover a collection class that an application writes and passes in the client's `collections` option. When such a class has a method with the name of an aggregate, the method of the class runs, and the aggregate can't be called on that collection. Where the contract's emitted map declares the operation, TypeScript holds the member to the reducer's signature — the collection surface is the class intersected with the reducer set — so what passes silently is a member the types never promised.
 
 ## What a consumer stamps
 
@@ -198,7 +198,7 @@ The aggregate map is emitted into `contract.d.ts` only; `contract.json` carries 
 TypeError: aggregate.bitOr is not a function
 ```
 
-An include reducer fails the same way — `posts.bitOr('weight')` — because a collection has reducers only for the operations the registry contributes. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
+An include reducer fails the same way — `posts.bitOr('weight')` — because a collection only has methods for the aggregates that the client's database and extensions provide. Nothing structured is raised, and nothing can be: the runtime has no record of what the types were told.
 
 The fix is to make the two agree. Either compose the extension into the runtime that builds `db`, or re-emit the contract from a configuration that omits it, which withdraws the operation from the types as well.
 
