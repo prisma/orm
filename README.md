@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 22:20 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 22:24 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 1 of 11 | 12 of 117 (10%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 40 | 65 |
+| Foundations and breaking changes | 1 of 11 | 12 of 118 (10%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 40 | 66 |
 | Upgrade path from Prisma 6 | 0 of 3 | 2 of 13 (15%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 5 | 6 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **1 of 18** | **14 of 144 (9%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **46** | **84** |
+| **All streams** | **1 of 18** | **14 of 145 (9%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **46** | **85** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -35,7 +35,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.8 | 🔄 2/10 | [Driver and server versions we can stand behind](https://linear.app/prisma-company/project/mongodb-ga-driver-and-server-versions-we-can-stand-behind-for-all-of-da9765fd0742) | Merged: [#31622](https://github.com/prisma/orm/pull/31622), [#31630](https://github.com/prisma/orm/pull/31630)<br>Halted: [#31641](https://github.com/prisma/orm/pull/31641), [#31655](https://github.com/prisma/orm/pull/31655) | Version 8 of the `mongodb` driver |
 | 1.9 | 🔄 0/15 | [No setting is accepted and then ignored](https://linear.app/prisma-company/project/mongodb-ga-no-setting-is-accepted-and-then-ignored-d2c821e53e8e) | Approved: [#31683](https://github.com/prisma/orm/pull/31683)<br>In work: [#31695](https://github.com/prisma/orm/pull/31695) | A session of its own, when the open pull requests have merged |
 | 1.10 | ✅ 5/5 | [ORM reads and writes that return or store the wrong data](https://linear.app/prisma-company/project/mongodb-ga-orm-reads-and-writes-that-return-or-store-the-wrong-data-921b9fab9c42) | Merged: [#31619](https://github.com/prisma/orm/pull/31619), [#31629](https://github.com/prisma/orm/pull/31629) |  |
-| 1.11 | 🔄 1/12 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
+| 1.11 | 🔄 1/13 | [The indexes a schema implies are the ones it gets](https://linear.app/prisma-company/project/mongodb-ga-the-indexes-a-schema-implies-are-the-ones-it-gets-772e1627f483) | Merged: [#31637](https://github.com/prisma/orm/pull/31637)<br>In work: [#31648](https://github.com/prisma/orm/pull/31648)<br>Halted: [#31625](https://github.com/prisma/orm/pull/31625), [#31650](https://github.com/prisma/orm/pull/31650), [#31651](https://github.com/prisma/orm/pull/31651) | `@unique` on an optional field |
 
 ## Stream 2: Upgrade path from Prisma 6
 
@@ -99,17 +99,17 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Steward is judging it. Then you |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Steward reached its cost limit and gave no result. It runs once more now. Then you |
 | [#31769](https://github.com/prisma/orm/pull/31769) | A second `db migrate` no longer repeats finished migrations on MySQL and MariaDB. On PostgreSQL and SQLite, too, several replicas that start at once on a new database no longer repeat them | Its first review went well. Now takes in the part for PostgreSQL and SQLite, then a second review, CI, CodeRabbit, Steward and you. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
-| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Its local review passed the design and found eight points, mostly missing sentences. Its author corrects them. Then CodeRabbit and Steward. Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31686](https://github.com/prisma/orm/pull/31686) |
-| [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | One more push: trials on databases that 8.0.1 had really stopped found faults in the upgrade instructions. Then CodeRabbit and Steward. Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31648](https://github.com/prisma/orm/pull/31648) |
+| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Corrected, and CI is green. CodeRabbit reviews it now, then Steward. Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31686](https://github.com/prisma/orm/pull/31686) |
+| [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Corrected, also the upgrade instructions. CI and CodeRabbit run, then Steward. Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31648](https://github.com/prisma/orm/pull/31648) |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | Has taken in #31707. Goes on after the fix for the loss of documents |
 | [#31640](https://github.com/prisma/orm/pull/31640) | A Prisma 7 schema with `relationMode = "prisma"` can be read, on PostgreSQL. Our #31631 waits for it | Not ours: the session fionn-56 has it and asks you itself |
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Corrected, and its reviewers are satisfied. Waits for CodeRabbit, and for [#31646](https://github.com/prisma/orm/pull/31646) to merge. Then Steward |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Takes in [#31702](https://github.com/prisma/orm/pull/31702). Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
-| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found three faults: some refusals still advise a change to the database. Its author corrects them on top of [#31646](https://github.com/prisma/orm/pull/31646), and it merges after that one |
-| [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected, after two readers compared its messages with the error rules. CI and CodeRabbit run, then Steward. Merges after [#31683](https://github.com/prisma/orm/pull/31683), because its instructions tell users to run `db update`, which on main can still drop an extension's new collection |
+| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Corrected and pushed. Goes to Steward after the result on [#31646](https://github.com/prisma/orm/pull/31646), on which it builds |
+| [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected and pushed. Goes to Steward after the result on [#31646](https://github.com/prisma/orm/pull/31646), on which it builds. Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 
 ## Pull requests: halted
 
