@@ -51,7 +51,12 @@ import {
   deserializeMongoOps,
   serializeMongoOps,
 } from '../src/core/migrations/mongo-ops-serializer';
-import { callInSentence, RemoveStoredValueCall } from '../src/core/migrations/op-factory-call';
+import {
+  CreateCollectionCall,
+  CreateIndexCall,
+  callInSentence,
+  RemoveStoredValueCall,
+} from '../src/core/migrations/op-factory-call';
 import { renderOps } from '../src/core/migrations/render-ops';
 
 const at = new Date('2020-01-01T00:00:00Z');
@@ -291,6 +296,44 @@ describe('the documents an operation factory is given', () => {
       expect(build(new Tenant(members) as never)).toEqual(build({ ...given, ...members } as never));
     }
   });
+
+  it.each([
+    {
+      of: 'a field name of the contract',
+      call: new CreateCollectionCall('events', {
+        validator: { $jsonSchema: { properties: { $date: {} } } },
+      }),
+      change:
+        'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
+      after: 'After you gave the field another stored name in the contract',
+    },
+    {
+      of: 'the filter of an index in the contract',
+      call: new CreateIndexCall('events', [{ field: 'a', direction: 1 }], {
+        name: 'a_1',
+        partialFilterExpression: { a: { $oid: '64b000000000000000000001' } },
+      }),
+      change: expect.stringMatching(/^If this is the filter of an index in your contract/),
+      after: 'After you changed the filter in the contract',
+    },
+  ])(
+    'names only the steps for the contract when the planner builds the operation: $of',
+    ({ call, change, after }) => {
+      const steps = [
+        change,
+        `${after}, emit the contract, with the --config of this command if it had one`,
+        'Once the contract is emitted, run the command again',
+      ];
+
+      expect(() => renderOps([call])).toThrow(
+        expect.objectContaining({
+          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+          fix: expect.not.stringContaining('migration.ts'),
+          nextActions: steps.map((label) => expect.objectContaining({ label })),
+        }),
+      );
+    },
+  );
 
   it('refuses a field named like a key of Extended JSON, and points at the contract', () => {
     expect(() => setValidation(collection, { properties: { $date: {} } })).toThrow(

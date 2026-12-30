@@ -482,6 +482,8 @@ describe('Journeys (MongoDB): BSON values in a migration', {
       expect(output).toContain(
         'In the contract, give the field another stored name (@map in a Prisma schema)',
       );
+      expect(output).toContain('Once the contract is emitted, run the command again');
+      expect(output).not.toContain('migration.ts');
     }
   });
 
