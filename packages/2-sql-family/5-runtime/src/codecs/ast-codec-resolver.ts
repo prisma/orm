@@ -51,7 +51,7 @@ export function createAstCodecResolver(
         'RUNTIME.CODEC_DESCRIPTOR_MISSING',
       );
       const ctx = instanceContextFor(ref);
-      // An extension's schema or factory may write to the parameters, for example to fill in a default. Those of `ref` are frozen, and every query shares them.
+      // An extension's factory may write to the parameters, for example to fill in a default. Those of `ref` are frozen, and every query shares them.
       const ownRef =
         ref.typeParams === undefined
           ? ref

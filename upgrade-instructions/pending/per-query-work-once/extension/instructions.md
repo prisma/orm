@@ -2,11 +2,13 @@
 changes:
   - id: codec-parameters-are-a-copy
     summary: |
-      The factory and the parameter schema of a parameterized codec now get a copy of the column's type parameters. What they write to it stays with that codec, and no longer reaches the contract or the codec references. A codec reference is now frozen, and writing to it throws.
+      The factory of a parameterized codec now gets a copy of the column's type parameters, so what it writes to them no longer reaches the contract or the codec references. A codec reference is now frozen, and code that writes to it throws. That includes a parameter schema (`paramsSchema`) that writes to its input.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\b(?:params|typeParams)\\.\\w+\\s*(?:\\?\\?|\\|\\|)?=(?![=>])"
+        - "\\b(?:params|typeParams)(?:\\.\\w+|\\[[^\\]]+\\])+\\s*(?:\\?\\?|\\|\\|)?=(?![=>])"
+        - "\\bparamsSchema\\b"
+        - "\\bcodecRefForColumn\\("
         - "\\bObject\\.assign\\(\\s*(?:\\w+\\.)*(?:params|typeParams)\\s*,"
   - id: mocked-aggregate-methods-of-a-collection
     summary: |
@@ -21,7 +23,7 @@ changes:
 
 ## `codec-parameters-are-a-copy`
 
-This applies only to an extension with a parameterized codec, such as a vector with its length, and only if its code writes to the type parameters.
+This applies only to an extension with a parameterized codec, such as a vector with its length, and only if its code writes to the type parameters or to a codec reference.
 
 - **A factory that fills in a default,** as in `params.metric ??= 'l2'`, still works, and the codec that it makes has the default. Before, the default could also end up in the application's contract, and so in the codec reference of the column. Code of yours that read it there, for example in an operation or in what renders the column's type, now finds the parameters as the contract has them. Fill in the default there, too:
 
@@ -30,6 +32,18 @@ This applies only to an extension with a parameterized codec, such as a vector w
 const { metric } = codecRef.typeParams;
 // After
 const { metric = 'l2' } = codecRef.typeParams;
+```
+
+- **A parameter schema that writes to its input makes an `include` throw.** Only the factory gets a copy. If the schema fills in a default in place, an `include` of a model with such a column fails with `Cannot add property metric, object is not extensible`. Return a new object from the schema:
+
+```ts
+// Before
+validate: (value) => {
+  value.metric ??= 'l2';
+  return { value };
+},
+// After
+validate: (value) => ({ value: { metric: 'l2', ...value } }),
 ```
 
 - **Writing to a codec reference throws a `TypeError`.** `codecRefForColumn()` now returns one frozen object for each column, which all queries share. Make a copy and change that:
