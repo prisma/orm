@@ -43,6 +43,9 @@ const STOPPING_CHECK = `check: { source: () => rawAggregate('events', [{ $match:
 
 const CORRECT = `check: { source: () => rawAggregate('events', [{ $match: ${RIGHT} }]) }, run: () => rawUpdateMany('events', ${RIGHT}, ${SET_DONE})`;
 
+/** Corrects what the lost value did. It would also remove a value that an application set on another event. */
+const UNDO = `check: { source: () => rawAggregate('events', [{ $match: { name: { $not: /^a/ }, done: true } }]) }, run: () => rawUpdateMany('events', { name: { $not: /^a/ }, done: true }, { $unset: { done: '' } })`;
+
 const transform = (invariantId: string, options: string) =>
   `dataTransform('${invariantId}', { invariantId: '${invariantId}', ${options} })`;
 
@@ -234,6 +237,7 @@ describe('Journeys (MongoDB): going around a migration that one database has app
     expect(await p.migratedBy(p.applied)).toEqual(['later']);
 
     expect(await p.doneIn(p.other)).toEqual(['ann']);
+    expect(await p.doneIn(p.applied), 'its data stays wrong').toEqual(['ann', 'bo']);
     expect(await p.appliedTo(p.other)).toEqual(['around', 'initial']);
     expect(await p.appliedTo(p.applied)).toEqual(['initial', 'later', 'old']);
     await p.verify();
@@ -275,6 +279,7 @@ describe('Journeys (MongoDB): going around a migration that one database has app
     await p.add('old', transform('done', LOST_VALUE));
     p.requireInvariants('old', 'done');
     expect(await p.migratedBy(p.applied)).toEqual(['old']);
+    await p.eventsIn(p.other).insertOne({ _id: 3, name: 'cy', done: true });
 
     await p.plan('around', p.hashAt('initial'));
     await p.add('around', transform('done', CORRECT), transform('done-corrected', CORRECT));
@@ -285,11 +290,13 @@ describe('Journeys (MongoDB): going around a migration that one database has app
     const stuck = await p.migrate(p.applied);
     expect(`${stuck.stdout}\n${stuck.stderr}`).toContain('MIGRATION.NO_INVARIANT_PATH');
     await p.ok(runMigrationNew(p.ctx, ['--name', 'corrected', '--from', p.hashAt('old')]));
-    await p.add('corrected', transform('done-corrected', CORRECT));
+    await p.add('corrected', transform('done-corrected', UNDO));
 
     expect(await p.migratedBy(p.other)).toEqual(['around']);
     expect(await p.migratedBy(p.applied)).toEqual(['corrected']);
-    expect(await p.doneIn(p.other)).toEqual(['ann']);
+    expect(await p.doneIn(p.applied), 'the wrong data is corrected').toEqual(['ann']);
+    expect(await p.doneIn(p.other), 'the value the application set is kept').toEqual(['ann', 'cy']);
+    expect(await p.migratedBy(p.other), 'a second run').toEqual([]);
     expect(await p.appliedTo(p.applied)).toEqual(['corrected', 'initial', 'old']);
     await p.verify();
   });
