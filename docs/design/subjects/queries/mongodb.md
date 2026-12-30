@@ -27,12 +27,12 @@ The calls of the ORM client are chained as on SQL databases.[^POS-81114][^POS-62
 The client's collections are named as in the contract, usually like the MongoDB collections: `db.orm.posts`, with no schema before it.[^POS-36255] The client can follow references from one MongoDB collection to another, and names the fields of the models.[^POS-49938][^POS-40483]
 
 [^POS-36255]: **POS-36255.** The collections of the ORM client for MongoDB must be named as in the contract, with no schema before them. *Applies to:* Every collection of the client on MongoDB, such as `db.orm.posts`.
-[^POS-49938]: **POS-49938.** The ORM client for MongoDB must be able to follow references from one MongoDB collection to another. *Applies to:* The ORM client for MongoDB. A command of the query builder goes to one MongoDB collection.
+[^POS-49938]: **POS-49938.** The ORM client for MongoDB must be able to follow references from one MongoDB collection to another. *Applies to:* The ORM client for MongoDB, with `include`. In the query builder, the author writes the join as a stage, `lookup`.
 [^POS-40483]: **POS-40483.** A query in the ORM client for MongoDB must use the names of the models' fields. *Applies to:* Every query in the ORM client for MongoDB. The query builder uses the names as they are stored in the documents.
 
 The query builder writes one command to one MongoDB collection: a read, a write, or both at once, such as "find a waiting job and mark it as running".[^POS-19022] It names the fields as they are stored in the documents.[^POS-25530] Migrations are written with it, too, so nobody has to put commands together by hand.[^POS-58905]
 
-[^POS-19022]: **POS-19022.** The query builder for MongoDB must write one command to one MongoDB collection: a read, a write, or both at once. *Applies to:* Every query in the query builder for MongoDB, which is called `db.query`. A read is an aggregation pipeline. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
+[^POS-19022]: **POS-19022.** The query builder for MongoDB must write one command to one MongoDB collection: a read, a write, or both at once. *Applies to:* Every query in the query builder for MongoDB, which is called `db.query`. A read is an aggregation pipeline. The command starts from one collection. Its stages can read others, as `lookup` does, and `merge` and `out` write their result to another. *Why:* [Queries](../queries.md#on-mongodb-the-orm-client-is-used-in-the-same-way-and-the-query-builder-builds-pipelines)
 [^POS-25530]: **POS-25530.** The query builder for MongoDB must name the fields as they are stored in the documents. *Applies to:* Every query in the query builder for MongoDB. The ORM client uses the names of the models' fields.
 [^POS-58905]: **POS-58905.** Migrations for MongoDB must be able to write their commands with the query builder, so that nobody has to put them together by hand. *Applies to:* Every migration for MongoDB that reads or writes documents.
 
@@ -107,8 +107,9 @@ db.query
 [^POS-54551]: **POS-54551.** In the query builder for MongoDB, `updateAll` and `deleteAll` must take no filter and change every document, and `updateMany` and `deleteMany` must change those that match. *Applies to:* The query builder for MongoDB. In the ORM client, `updateAll` changes all documents that its filter matches.
 [^POS-76014]: **POS-76014.** `updateAll` and `deleteAll` must change every row that the filter matches. *Applies to:* The ORM client on every database. In the query builder for MongoDB, methods with these names take no filter and change every document. *Why:* [The ORM client](orm-client.md#a-write-that-takes-several-statements-runs-in-one-transaction)
 
-The query builder has `upsertOne`, which changes one document that matches, or inserts one if none does.[^POS-38710] It has no `upsertMany`, because MongoDB would insert at most one document, and the name would promise more.[^POS-38710] And the number of updated documents is MongoDB's own: a document that matched but already had the value isn't counted.[^POS-48429]
+The query builder has `upsertOne`, which changes one document that matches, or inserts one if none does.[^POS-38710] It has no `upsertMany`, because MongoDB would insert at most one document, and the name would promise more.[^POS-28730] And the number of updated documents is MongoDB's own: a document that matched but already had the value isn't counted.[^POS-48429]
 
-[^POS-38710]: **POS-38710.** The query builder for MongoDB must have `upsertOne`, which changes one document that matches or inserts one, and no `upsertMany`. *Applies to:* The query builder for MongoDB, because MongoDB would insert at most one document.
+[^POS-38710]: **POS-38710.** The query builder for MongoDB must have `upsertOne`, which changes one document that matches, or inserts one if none does. *Applies to:* The query builder for MongoDB.
+[^POS-28730]: **POS-28730.** The query builder for MongoDB must have no `upsertMany`. *Applies to:* The query builder for MongoDB, because MongoDB would insert at most one document, and the name would promise more.
 [^POS-48429]: **POS-48429.** The number of updated documents must be MongoDB's own, which doesn't count a document that matched but already had the value. *Applies to:* Every update in the query builder for MongoDB.
 

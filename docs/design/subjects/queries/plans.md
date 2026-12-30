@@ -98,7 +98,7 @@ Its queries then pass the same checks and the same middleware as all others, and
 
 Somebody can also write another *runtime*, the part that runs plans.[^POS-54252] Such a runtime has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.[^POS-90397][^POS-11784][^POS-54252][^POS-59186]
 
-[^POS-54252]: **POS-54252.** Somebody else may write a runtime, the part that runs plans. *Applies to:* Every runtime that isn't Prisma ORM's own. It has to check the hash of the contract in each plan, leave plans unchanged, and document when it calls middleware and what for.
+[^POS-54252]: **POS-54252.** Somebody else may write a runtime, the part that runs plans. *Applies to:* Every runtime that isn't Prisma ORM's own.
 [^POS-59186]: **POS-59186.** A runtime that somebody else has written must document when it calls middleware and what for. *Applies to:* Every runtime that isn't Prisma ORM's own.
 
 ## TypedSQL is the design of a tool that would turn `.sql` files into plans
