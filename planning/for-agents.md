@@ -165,7 +165,7 @@ If you notice that you pass things on without judging them, start a separate rev
 
 **Wait for the review bot after a pull request is marked ready.** It reviews again by itself then. On 2026-12-24 that sent three pull requests back to draft after Will had been asked, one of them after he had approved it.
 
-**A pull request goes to Will only after CodeRabbit and Steward** (since 2026-12-29). Until then it isn't on his list of approvals, also when it was finished before the halt: `halted` in `status/items.json` puts it under "Halted".
+**A pull request goes to Will only after CodeRabbit, and after Steward has passed or escalated the present version** (since 2026-12-29). He asks each time whether Steward has approved it. A gap that a pull request leaves open stands in the document that has the rule, so that Steward asks the owner and doesn't reject. Until then it isn't on his list of approvals, also when it was finished before the halt: `halted` in `status/items.json` puts it under "Halted".
 
 **When you ask Will to approve one,** set its tickets to "In Review" in Linear and link the pull request. He has a view of the tickets in that state, so it means exactly "waits for Will". Set them back to "In Progress" when a pull request becomes a draft again or he has approved it.
 
