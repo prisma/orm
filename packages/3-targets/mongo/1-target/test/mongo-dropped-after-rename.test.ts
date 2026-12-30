@@ -390,7 +390,7 @@ describe('dropOfRenamedCollection', () => {
     const steps = stepsOf(await stopOf([[DROP, RENAME]], ['a']));
 
     expect(steps[2]).toMatch(
-      /runs again from its first operation\. .*from a missing a it empties b\. If no database has applied the migration, add the check in migration\.ts .* If one has, stop here and go around the migration$/,
+      /runs again from its first operation\. .*from a missing a it empties b\. If no database has applied the migration, add these in migration\.ts .* If one has, stop here and go around the migration$/,
     );
   });
 

@@ -471,9 +471,9 @@ function sameMigrationSteps(
   return [
     followStep(`${condition}, and db migrate of Prisma 8.0.1 stopped on this database`),
     choice(
-      `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms without a check: one that must not change the documents twice needs a check, and one that fills ${from} from ${to} with $out needs one that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}. ${
+      `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms without a check: one that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already, and one that fills ${from} from ${to} with $out needs one that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}. ${
         ofApplication
-          ? 'If no database has applied the migration, add the check in migration.ts and run that file with node. If one has, stop here and go around the migration'
+          ? 'If no database has applied the migration, add these in migration.ts and run that file with node. If one has, stop here and go around the migration'
           : `${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check`
       }`,
     ),
