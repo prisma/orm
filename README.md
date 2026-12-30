@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 21:44 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
+Updated 2026-12-30 21:45 UTC. You halted the work on 28 December. It goes on for the fix for the loss of documents ([#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686)), for [#31700](https://github.com/prisma/orm/pull/31700), and for four pull requests that take in others: [#31698](https://github.com/prisma/orm/pull/31698), [#31695](https://github.com/prisma/orm/pull/31695), [#31696](https://github.com/prisma/orm/pull/31696) and [#31626](https://github.com/prisma/orm/pull/31626).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 6 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 1 of 11 | 12 of 116 (10%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 40 | 64 |
+| Foundations and breaking changes | 1 of 11 | 12 of 117 (10%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 40 | 65 |
 | Upgrade path from Prisma 6 | 0 of 3 | 2 of 13 (15%) | `███▒▒▒▒▒▒▒▒░░░░░░░░░` | 5 | 6 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **1 of 18** | **14 of 143 (9%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **46** | **83** |
+| **All streams** | **1 of 18** | **14 of 144 (9%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **46** | **84** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -26,7 +26,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | # | Progress | Project | Pull requests | Next |
 | --- | --- | --- | --- | --- |
 | 1.1 | 🔄 1/11 | [The contract records each collection's fields](https://linear.app/prisma-company/project/mongodb-ga-the-contract-records-each-collections-fields-6435286e24fd) | Merged: [#31628](https://github.com/prisma/orm/pull/31628)<br>In work: [#31626](https://github.com/prisma/orm/pull/31626)<br>Halted: [#31647](https://github.com/prisma/orm/pull/31647) | [#31626](https://github.com/prisma/orm/pull/31626), then the new contract format, [#31647](https://github.com/prisma/orm/pull/31647), after [#31683](https://github.com/prisma/orm/pull/31683) |
-| 1.2 | 🔄 2/21 | [Migration files hold every BSON value, and a stopped migration loses nothing](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | Merged: [#31624](https://github.com/prisma/orm/pull/31624), [#31704](https://github.com/prisma/orm/pull/31704)<br>In work: [#31646](https://github.com/prisma/orm/pull/31646), [#31686](https://github.com/prisma/orm/pull/31686), [#31696](https://github.com/prisma/orm/pull/31696), [#31698](https://github.com/prisma/orm/pull/31698), [#31700](https://github.com/prisma/orm/pull/31700), [#31702](https://github.com/prisma/orm/pull/31702)<br>Halted: [#31657](https://github.com/prisma/orm/pull/31657), [#31660](https://github.com/prisma/orm/pull/31660) | The fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), then [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686). After that the same fault on MySQL, TML-4479, which is not counted here |
+| 1.2 | 🔄 2/22 | [Migration files hold every BSON value, and a stopped migration loses nothing](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | Merged: [#31624](https://github.com/prisma/orm/pull/31624), [#31704](https://github.com/prisma/orm/pull/31704)<br>In work: [#31646](https://github.com/prisma/orm/pull/31646), [#31686](https://github.com/prisma/orm/pull/31686), [#31696](https://github.com/prisma/orm/pull/31696), [#31698](https://github.com/prisma/orm/pull/31698), [#31700](https://github.com/prisma/orm/pull/31700), [#31702](https://github.com/prisma/orm/pull/31702)<br>Halted: [#31657](https://github.com/prisma/orm/pull/31657), [#31660](https://github.com/prisma/orm/pull/31660) | The fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), then [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686). After that the same fault on MySQL, TML-4479, which is not counted here |
 | 1.3 | ⏳ 0/12 | [The pipeline builder encodes what it sends and decodes what it reads](https://linear.app/prisma-company/project/mongodb-ga-the-pipeline-builder-encodes-what-it-sends-and-decodes-what-e02e35693d0e) | Not started | Starts when 1.4 has settled the client API |
 | 1.4 | 🔄 1/13 | [The client's API agrees with PostgreSQL's](https://linear.app/prisma-company/project/mongodb-ga-the-clients-api-agrees-with-postgresqls-2ffc6c9beb9f) | Merged: [#31621](https://github.com/prisma/orm/pull/31621)<br>Halted: [#31633](https://github.com/prisma/orm/pull/31633) | The client names, [#31633](https://github.com/prisma/orm/pull/31633), which can now take in [#31621](https://github.com/prisma/orm/pull/31621) |
 | 1.5 | ⏳ 0/7 | [Polymorphic models are production-ready](https://linear.app/prisma-company/project/mongodb-ga-polymorphic-models-are-production-ready-469a7a83e6de) | Not started | Starts after 1.1 and 1.4 |
@@ -99,7 +99,7 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | CodeRabbit found seven faults, one of which could cost documents. Its author corrects them, then Steward once more, then you |
+| [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations. PostgreSQL and SQLite record each migration when it has finished, too | Seven more corrections are in. CI and CodeRabbit run, then Steward once more, then you |
 | [#31769](https://github.com/prisma/orm/pull/31769) | A second `db migrate` no longer repeats finished migrations on MySQL and MariaDB. On PostgreSQL and SQLite, too, several replicas that start at once on a new database no longer repeat them | Its first review went well. Now takes in the part for PostgreSQL and SQLite, then a second review, CI, CodeRabbit, Steward and you. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Its local review passed the design and found eight points, mostly missing sentences. Its author corrects them. Then CodeRabbit and Steward. Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31686](https://github.com/prisma/orm/pull/31686) |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Corrected after its local review. Then CodeRabbit and Steward, after [#31646](https://github.com/prisma/orm/pull/31646). Ships together with [#31646](https://github.com/prisma/orm/pull/31646) and [#31648](https://github.com/prisma/orm/pull/31648) |
