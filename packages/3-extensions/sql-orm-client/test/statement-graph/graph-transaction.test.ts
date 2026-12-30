@@ -108,7 +108,7 @@ describe('the transaction a graph runs in', () => {
     const rows = [[{ email: 'a' }], [{ name: 'Bea' }]].map((group) =>
       insertInto('users', group, ['id']),
     );
-    graph.setResult(graph.addInsert(new Insert(rows, insertOwner), {}));
+    graph.setResult(graph.addPlainInsert(new Insert(rows, insertOwner), {}));
     runtime.setNextResults([[{ id: 1 }], [{ id: 2 }]]);
 
     await queryGraph(graph, contextOf(runtime), rowsOfUsers({ selectedFields: ['id'] })).toArray();

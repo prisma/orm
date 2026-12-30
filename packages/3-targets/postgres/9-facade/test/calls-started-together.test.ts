@@ -64,7 +64,7 @@ const callsWithOneStatement: Record<
   },
 };
 
-/** Our documentation does not promise in which order calls that start together send their statements. These tests still fix the current order, because an application that starts two calls at once could store or read different data if it changed. */
+/** Our documentation does not promise in which order calls that start together send their statements. These tests fail if the current order changes, because an application that starts two calls at once could then store or read different data. */
 describe('calls that start together in a transaction', () => {
   const calls = Object.values(callsWithOneStatement).flatMap((callsOfKind, turn) =>
     Object.entries(callsOfKind).map(([name, start]) => ({ name, turn, start })),

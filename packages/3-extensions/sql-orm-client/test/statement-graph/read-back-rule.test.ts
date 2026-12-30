@@ -15,7 +15,7 @@ import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
-import { writeToFoldReadInto } from '../../src/statement-graph/read-back-rule';
+import { findWriteToFoldReadInto } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { createCollectionFor } from '../collection-fixtures';
@@ -303,13 +303,13 @@ describe('the rules, on a contract without returning', () => {
   });
 });
 
-describe('writeToFoldReadInto() for the first node of a graph', () => {
+describe('findWriteToFoldReadInto() for the first node of a graph', () => {
   const posts = TableSource.named('posts', undefined, 'public');
   const users = TableSource.named('users', undefined, 'public');
   const graphWithOneInsert = () => {
     const graph = newGraph();
     const insert = new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
-    return { graph, write: graph.addInsert(insert, {}) };
+    return { graph, write: graph.addPlainInsert(insert, {}) };
   };
 
   it.each([
@@ -320,6 +320,6 @@ describe('writeToFoldReadInto() for the first node of a graph', () => {
     const { graph, write } = graphWithOneInsert();
     const read = { table, columns, write };
 
-    expect(writeToFoldReadInto(graph, getTestContract(), read) !== undefined).toBe(found);
+    expect(findWriteToFoldReadInto(graph, getTestContract(), read) !== undefined).toBe(found);
   });
 });

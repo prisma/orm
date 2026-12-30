@@ -47,7 +47,7 @@ const users = { namespaceId: 'public', tableName: 'users' };
 
 type Add = (graph: Graph, node: Insert | Update) => NodeId;
 const leavingStatesOut: Add = (graph, node) =>
-  node instanceof Insert ? graph.addInsert(node, {}) : graph.addUpdate(node, {});
+  node instanceof Insert ? graph.addPlainInsert(node, {}) : graph.addUpdate(node, {});
 const withStates: Add = (graph, node) => addInsertOrUpdateWithStates.call(graph, node, {});
 const graphOf = (
   add: Add,
@@ -150,7 +150,7 @@ describe('Graph', () => {
     });
   });
 
-  describe('addInsert and addUpdate', () => {
+  describe('addPlainInsert and addUpdate', () => {
     it.each<[string, Contract<SqlStorage>, () => Insert | Update]>([
       ['an insert', getTestContract(), insertUser],
       ['an update', getTestContract(), () => updateUsers({ email: 'a' })],

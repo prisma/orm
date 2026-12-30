@@ -101,7 +101,7 @@ export function addInsert(
     owner,
     junction,
   );
-  return graph.addInsert(inserted, {
+  return graph.addPlainInsert(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
     requires: [...requires],
   });

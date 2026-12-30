@@ -30,9 +30,9 @@ import {
 import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
 import { route } from './skipped-steps-switch';
 
-const { addInsert, addUpdate, entriesWithoutAddingStates } = Graph.prototype;
-vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(function (this: Graph, ...args) {
-  return (route.full ? addInsertOrUpdateWithStates : addInsert).apply(this, args);
+const { addPlainInsert, addUpdate, entriesWithoutAddingStates } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addPlainInsert').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addInsertOrUpdateWithStates : addPlainInsert).apply(this, args);
 });
 vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(function (this: Graph, ...args) {
   return (route.full ? addInsertOrUpdateWithStates : addUpdate).apply(this, args);
@@ -471,7 +471,7 @@ export async function compareRoutes(
           const full = await outcomeOf(call, chain);
           if (route.ranWithoutStates)
             expect.fail(
-              `${name}; call ${index}: this test compares two runs of each call. The first is the same as in production, where Graph can leave State nodes out. The second must add every State node, but it left some out, so the comparison proves nothing. Probably a method of Graph that leaves them out is not mocked: add a mock for it in skipped-steps-cases.ts, next to those for addInsert and addUpdate.`,
+              `${name}; call ${index}: this test compares two runs of each call. The first is the same as in production, where Graph can leave State nodes out. The second must add every State node, but it left some out, so the comparison proves nothing. Probably a method of Graph that leaves them out is not mocked: add a mock for it in skipped-steps-cases.ts, next to those for addPlainInsert and addUpdate.`,
             );
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
