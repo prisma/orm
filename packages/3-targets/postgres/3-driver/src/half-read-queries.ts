@@ -15,8 +15,8 @@ export interface TransactionEnding {
   readonly settled: () => void;
 }
 
-/** Closes the queries that were sent on the client before the end of their transaction, so that the end, which has taken its place behind them, does not wait for callers that are still reading. A query that is open is closed now. One that waits for its turn still runs, and is closed after its first batch of rows. That goes on until the caller reports with `turnHasCome()` that the end itself has its turn. */
-export function closeQueriesSentBeforeEnd(client: ClientBase): TransactionEnding {
+/** Call this when a statement that ends a transaction or savepoint, such as `COMMIT`, has taken its place in the client's queue. It closes the queries that were sent before that statement, so that the statement doesn't wait for whoever is still reading their rows. An open query is closed at once. A query that still waits for its turn runs, and is closed after its first batch of rows. Call `turnHasCome()` when it is the turn of the ending statement: queries that run after it are left alone. */
+export function registerTransactionEnd(client: ClientBase): TransactionEnding {
   let settled = () => {};
   const answered = new Promise<void>((resolve) => {
     settled = resolve;

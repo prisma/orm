@@ -9,12 +9,12 @@ export function resultAfterTransactionClosedError(): Error {
       {},
     ),
     {
-      why: 'The transaction ended while this result was still being read: its callback returned, commit() or rollback() was called, it timed out, its connection was released, or a nested transaction in it could not be rolled back.',
+      why: 'The transaction ended while this result was still being read: its callback returned, commit() or rollback() was called, it timed out, its connection was released or destroyed, or a nested transaction in it could not be rolled back.',
       nextActions: [
         {
           kind: 'user-choice' as const,
           label:
-            'If the statement writes, check whether its changes are stored before you send it again. They are when the transaction was committed.',
+            'If the statement writes, check whether its changes are stored before you send it again.',
         },
         {
           kind: 'edit-file' as const,

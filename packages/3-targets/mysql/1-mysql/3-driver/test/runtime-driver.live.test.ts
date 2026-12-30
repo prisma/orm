@@ -1455,7 +1455,7 @@ function describeRuntimeDriver(server: DriverServer): void {
                 }).toEqual({
                   commit: expect.objectContaining({
                     code: 'DRIVER.NOT_CONNECTED',
-                    why: expect.stringContaining('the end of its transaction'),
+                    why: expect.stringContaining('its transaction ended'),
                   }),
                   stored: [],
                 });

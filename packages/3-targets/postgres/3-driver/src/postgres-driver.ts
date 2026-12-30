@@ -40,9 +40,9 @@ import {
   TAKE_ANOTHER_CONNECTION,
 } from './driver-error';
 import {
-  closeQueriesSentBeforeEnd,
   HalfReadQuery,
   isTransactionClosedError,
+  registerTransactionEnd,
 } from './half-read-queries';
 import { livenessCheckLimits, type PoolLastUse, poolLastUse } from './liveness-check';
 import { NamedCursor } from './named-cursor';
@@ -318,7 +318,7 @@ async function endTransactionOn(
 ): Promise<void> {
   transactionEndings.set(client, transactionEndingsOn(client) + 1);
   const locking = acquireClientQueryLock(client);
-  const ending = closeQueriesSentBeforeEnd(client);
+  const ending = registerTransactionEnd(client);
   const releaseLock = await locking;
   ending.turnHasCome();
   try {

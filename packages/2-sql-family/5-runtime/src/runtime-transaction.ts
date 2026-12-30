@@ -166,7 +166,7 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
-      connectionGivenUp: () => stack.interruption.interrupt(),
+      connectionGivenUp: () => stack.interruption.markInterrupted(),
       beginStatement: () => this.unanswered.begin(),
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
@@ -258,7 +258,7 @@ abstract class TransactionBase
     try {
       driverSavepoint = await this.runtime.trackInFlight(async () => {
         if (this.unanswered.active)
-          await this.stack.interruption.waitUnlessInterrupted(this.unanswered.answered());
+          await this.stack.interruption.waitUntilDoneOrInterrupted(this.unanswered.answered());
         this.assertOpen();
         if (this.stack.interruption.interrupted) throw transactionClosedError();
         return this.driverTx.savepoint(name);
@@ -440,7 +440,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
-    this.stack.interruption.interrupt();
+    this.stack.interruption.markInterrupted();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,
@@ -545,7 +545,7 @@ export function transactionClosedError(): Error {
       {},
     ),
     {
-      why: 'The transaction had already ended: its callback had returned, commit() or rollback() had been called, it had timed out, its connection had been released, or a nested transaction in it could not be rolled back.',
+      why: 'The transaction had already ended: its callback had returned, commit() or rollback() had been called, it had timed out, its connection had been released or destroyed, or a nested transaction in it could not be rolled back.',
       nextActions: [
         {
           kind: 'edit-file' as const,
@@ -556,6 +556,11 @@ export function transactionClosedError(): Error {
           kind: 'user-choice' as const,
           label:
             'If the transaction timed out or a nested one could not be rolled back, run the whole transaction again.',
+        },
+        {
+          kind: 'edit-file' as const,
+          label:
+            'If commit() or rollback() failed with this error, call only one of them, and only once.',
         },
       ],
     },

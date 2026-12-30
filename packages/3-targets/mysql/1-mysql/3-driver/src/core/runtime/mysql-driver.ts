@@ -115,12 +115,12 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 function cancelNotConfirmed(displayName: string) {
   const runAgain = `If this happened in a transaction, run all of it again. It was not committed, and ${displayName} rolls it back when the connection is closed.`;
   const release =
-    'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. db.transaction() closes its own connection.';
+    'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. If you used db.transaction(), you have nothing to release.';
   return new CliStructuredError(
     'DRIVER.NOT_CONNECTED',
     `A cancel on this ${displayName} connection could not be confirmed, so the connection can no longer be used`,
     {
-      why: `The caller, or the end of its transaction, stopped a query on this connection before all its rows had been read, so the driver cancelled it with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it.`,
+      why: `A query on this connection was stopped before all its rows had been read, because your code read no further or because its transaction ended. So the driver cancelled the query with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it.`,
       fix: `${runAgain} ${release}`,
       nextActions: [
         { kind: 'user-choice', label: runAgain },
@@ -131,8 +131,12 @@ function cancelNotConfirmed(displayName: string) {
 }
 
 function connectionReleased(displayName: string) {
-  return errorRuntime('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
-    fix: 'Send statements on a connection only until you release it, and await each one before release().',
+  const awaitFirst =
+    'Send statements on a connection only until you release it, and await each one before release().';
+  return new CliStructuredError('DRIVER.NOT_CONNECTED', `${displayName} connection was released`, {
+    why: 'release() or destroy() was called on the connection before this statement was sent, while it waited for its turn, or while its rows were still being read.',
+    fix: awaitFirst,
+    nextActions: [{ kind: 'edit-file', label: awaitFirst }],
   });
 }
 
@@ -765,7 +769,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
   }
 
   /**
-   * Destroys a client only after an error the package marks fatal, or after a cancel that went out without an answer once the rest of its result was read (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`RowStream.stopForReader`).
+   * Destroys a client only after an error the package marks fatal, or, once the rest of a cancelled statement's rows has been read, when the server has not answered the cancel (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`RowStream.stopForReader`).
    */
   protected async releaseClient(client: PoolConnection, { destroy }: Outcome): Promise<void> {
     try {

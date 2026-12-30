@@ -91,6 +91,7 @@ import { runtimeLog } from './console-log';
 import { computeSqlContentHash } from './content-hash';
 import { computeSqlFingerprint } from './fingerprint';
 import { InFlightOperations } from './in-flight-operations';
+import { InterruptionSignal } from './interruption-signal';
 import { lowerSqlPlan } from './lower-sql-plan';
 import { runBeforeCompileChain } from './middleware/before-compile-chain';
 import type { SqlMiddleware, SqlMiddlewareContext } from './middleware/sql-middleware';
@@ -139,7 +140,6 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
-import { TransactionInterruption } from './transaction-interruption';
 import {
   createTransactionStart,
   settlementOf,
@@ -210,11 +210,11 @@ export interface RuntimeTransactionOptions extends SqlTransactionOptions {
 
 export interface RuntimeConnection extends RuntimeQueryable {
   /**
-   * Begins a transaction on this connection. It waits until the database has answered the statements that were sent on the connection before and, when the driver streams rows, until a query on the connection has been read to its end. `timeout` doesn't limit that wait: it counts from the start of the transaction. End the transaction with `commit()` or `rollback()` before you release the connection.
+   * Begins a transaction on this connection. It first waits until the database has answered every statement that was sent on the connection before. If the driver streams rows, it also waits until every query on the connection that is still being read has been read to its end. `timeout` doesn't include that wait: it starts once the transaction has begun. End the transaction with `commit()` or `rollback()` before you release the connection.
    */
   transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>;
   /**
-   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead and does not reject. A client that was given a single connection rather than a pool can't be used after that. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
+   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, without an error that says so. If the Prisma client was created with a single connection instead of a pool, no later call on that client works then. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
    */
   release(): Promise<void>;
   /**
@@ -322,13 +322,17 @@ function runtimeClosedError(): StructuredError {
   });
 }
 
+const END_BEFORE_RELEASE =
+  'Await transaction(), and commit or roll back the transaction, before you release the connection.';
+
 function releasedInTransactionError(cause?: unknown): StructuredError {
   return structuredError(
     'DRIVER.NOT_CONNECTED',
     'The connection was given up before its transaction ended',
     {
       why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so the connection was closed.',
-      fix: 'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+      fix: END_BEFORE_RELEASE,
+      nextActions: [{ kind: 'edit-file', label: END_BEFORE_RELEASE }],
       ...ifDefined('cause', cause),
     },
   );
@@ -398,7 +402,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #holdFinishedChildren: boolean;
   // Each open transaction, keyed by its connection until its commit() or rollback() is called. The entry is always deleted then, because one left behind keeps the transaction in memory. A statement sent on the connection is the transaction's child, as one sent on a TransactionQueryable is. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
-  readonly #startingTransactions = new WeakMap<SqlConnection, TransactionInterruption>();
+  readonly #startingTransactions = new WeakMap<SqlConnection, InterruptionSignal>();
   // The statements sent on each held connection outside a transaction that the database has not answered. A transaction begins there only when those sent before it are answered.
   readonly #unansweredOnConnection = new WeakMap<SqlQueryable, UnansweredStatements>();
   readonly #transactionRuntime: TransactionRuntime = {
@@ -928,7 +932,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     // A transaction still open when its connection is released or destroyed can no longer settle, so close() stops waiting for it, and so does whatever waits to begin in it.
     const dispose = async (teardown: () => Promise<void>): Promise<void> => {
-      this.#startingTransactions.get(held)?.interrupt();
+      this.#startingTransactions.get(held)?.markInterrupted();
       this.#transactions.get(held)?.connectionGivenUp();
       try {
         await this.#inFlight.track(teardown);
@@ -1654,7 +1658,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     owner[transactionStart].refusedBeforeBegin = false;
     const endTransactionWork = this.#openTransactionWork.begin();
     this.#transactionWorkOn.set(connection, endTransactionWork);
-    const interruption = new TransactionInterruption();
+    const interruption = new InterruptionSignal();
     this.#startingTransactions.set(connection, interruption);
     const unanswered = this.#unansweredOnConnection.get(connection);
     const earlierAnswered = unanswered?.active ? unanswered.answered() : undefined;
@@ -1674,7 +1678,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
-      if (earlierAnswered !== undefined) await interruption.waitUnlessInterrupted(earlierAnswered);
+      if (earlierAnswered !== undefined)
+        await interruption.waitUntilDoneOrInterrupted(earlierAnswered);
       if (interruption.interrupted) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,

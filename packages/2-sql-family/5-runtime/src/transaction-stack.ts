@@ -1,7 +1,7 @@
 import type { TransactionActivityRun } from '@internal/framework-components/runtime';
 import { invariant } from '@internal/utils/assertions';
+import { InterruptionSignal } from './interruption-signal';
 import type { SqlMiddlewareContext } from './middleware/sql-middleware';
-import { TransactionInterruption } from './transaction-interruption';
 
 export type TransactionState = 'open' | 'commit-failed' | 'committed' | 'rolled-back';
 
@@ -13,7 +13,7 @@ export interface StackEntry {
 }
 
 export class TransactionStack {
-  readonly interruption = new TransactionInterruption();
+  readonly interruption = new InterruptionSignal();
   readonly #entries: StackEntry[] = [];
   #savepoints = 0;
   #invalidated = false;
@@ -43,7 +43,7 @@ export class TransactionStack {
 
   invalidate(): void {
     this.#invalidated = true;
-    this.interruption.interrupt();
+    this.interruption.markInterrupted();
   }
 
   get invalidated(): boolean {

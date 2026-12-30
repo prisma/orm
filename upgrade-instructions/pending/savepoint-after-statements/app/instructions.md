@@ -13,14 +13,14 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\btransaction\b'
+        - '\.transaction\b'
   - id: failing-write-beside-nested-transaction
     summary: |
       On PostgreSQL, a write that is not awaited before a nested transaction opens no longer runs inside the nested transaction by accident. It runs before the nested transaction, or, as before, is refused with `RUNTIME.TRANSACTION_SUSPENDED` when it had not started yet. When it runs and fails, for example on a unique key, PostgreSQL aborts the whole transaction, which then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` even if the code catches the write's error. Before, a rollback of the nested transaction could repair the transaction.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '[Tt]ransaction|\btx\b'
+        - '\.transaction\b'
   - id: connection-released-before-its-transaction-ended
     summary: |
       A connection from `db.runtime().connection()` that is released while `connection.transaction()` is pending, or before its transaction has been committed or rolled back, is now closed. Before, it went back to the pool with the transaction open, and on PostgreSQL the writes of the next caller were reported as done and never stored. A PostgreSQL client that has only one connection, because it was given a single `pg.Client` or comes from the serverless entry point, is closed with it: every later call fails with `DRIVER.NOT_CONNECTED`. Commit or roll back before `release()`.
@@ -83,7 +83,7 @@ A hook that sends a single statement on the transaction needs no change.
 
 ## `late-write-in-nested-transaction`
 
-In each file matched by `detection`, look at the callbacks of nested transactions, `tx.transaction(...)`, for a write that is started and not awaited, and await it:
+In each file matched by `detection`, look at the callbacks of nested transactions, `tx.transaction(...)`, and at the functions they call, also in other files, for a write that is started and not awaited, and await it:
 
 ```ts
 // before
@@ -98,7 +98,7 @@ await tx.transaction(async (inner) => {
 
 ## `failing-write-beside-nested-transaction`
 
-In each file matched by `detection`, look inside a transaction callback, and the functions that it calls, for a write that may fail, whose error the code handles, and that is not awaited before a nested `tx.transaction()` or a create with a nested create starts. Give that write a nested transaction of its own, and await it first. Its failure then undoes only itself:
+In each file matched by `detection`, look inside a transaction callback, and the functions that it calls, also in other files, for a write that may fail, whose error the code handles, and that is not awaited before a nested `tx.transaction()` or a create with a nested create starts. Give that write a nested transaction of its own, and await it first. Its failure then undoes only itself:
 
 ```ts
 // before
