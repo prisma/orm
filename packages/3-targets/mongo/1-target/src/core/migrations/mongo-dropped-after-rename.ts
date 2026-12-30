@@ -320,6 +320,7 @@ export async function dropOfRenamedCollection(
             name,
             from,
             made,
+            copiedFromDropped: failing === renames[0],
             counts: { dropped: await countDocuments(name), made: await countDocuments(made) },
             undo: undo(`an earlier run renamed the real ${made}`, made),
           }),
@@ -432,13 +433,18 @@ function madeByWriteStop(stop: {
   readonly name: string;
   readonly from: string;
   readonly made: string;
+  /** Whether `made` is to take the name of the collection to drop, so that a script that filled it copied that one. Otherwise it takes the name that this rename frees, and can be a copy of any collection. */
+  readonly copiedFromDropped: boolean;
   readonly counts: {
     readonly dropped: number | undefined;
     readonly made: number | undefined;
   };
   readonly undo: readonly NextAction[];
 }): Pick<Stop, 'why' | 'steps'> {
-  const { stillToRename, name, from, made, counts, undo } = stop;
+  const { stillToRename, name, from, made, copiedFromDropped, counts, undo } = stop;
+  const bringUpToDate = copiedFromDropped
+    ? `${stopWrites(name, 'the run has finished')}. Then compare the two, and bring into ${made} what changed in ${name} after the copy, deletions included, because pending migrations can change those documents, too. If a difference is unclear, stop here`
+    : `${stopWrites(`${name} and the collection that ${made} was copied from`, 'the run has finished')}. Then compare ${made} with the collection it was copied from, which need not be ${name}, and bring into ${made} what changed there after the copy, deletions included, because pending migrations can change those documents, too. If you don't know which collection that is, or a difference is unclear, stop here`;
   const counted = counts.dropped !== undefined && counts.made !== undefined;
   const numbers =
     counts.dropped === undefined || counts.made === undefined
@@ -447,7 +453,7 @@ function madeByWriteStop(stop: {
   return {
     why: [
       `${numbers} ${stillToRename} But ${made} has no validator and no index, while ${name} has a validator. That has one of two causes:`,
-      `1. A migration or a script filled ${made} on purpose. Then it holds about as many documents as ${name}.`,
+      `1. A migration or a script filled ${made} on purpose. Then it holds about as many documents as ${copiedFromDropped ? name : 'the collection it was copied from'}.`,
       `2. An earlier db migrate renamed the real ${made} and then stopped, and MongoDB made ${made} again for a write. Then ${made} holds only a few documents, all recent, and ${name} holds the only copy of those that were in ${from}.`,
       ...(counts.made === 0 ? [`${made} is empty, so neither fits.`] : []),
       `${signAndUpdateText(name)} ${ASIDE_TEXT}`,
@@ -478,7 +484,7 @@ function madeByWriteStop(stop: {
         url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
       },
       choice(
-        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${stopWrites(name, 'the run has finished')}. Then compare the two, and bring into ${made} what changed in ${name} after the copy, deletions included, because pending migrations can change those documents, too. If a difference is unclear, stop here. Then rename ${name} to an unused name, and run the command again, which then drops nothing. Don't run db update while somebody still needs the one set aside, because it drops that one`,
+        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${bringUpToDate}. Then rename ${name} to an unused name, and run the command again, which then drops nothing. Don't run db update while somebody still needs the one set aside, because it drops that one`,
       ),
       ...undo,
     ],

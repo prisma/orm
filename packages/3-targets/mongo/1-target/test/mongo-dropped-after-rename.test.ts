@@ -392,6 +392,21 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.why).not.toContain('the database has no b');
   });
 
+  it('compares a collection that a later rename leads to the freed name with the one it was copied from', async () => {
+    const stop = await stopOn([[DROP], [RENAME], [renameCollection('c', 'b')]], {
+      a: MANAGED,
+      b: MANAGED,
+      c: BARE,
+    });
+
+    expect(stop?.why).toContain(
+      'filled c on purpose. Then it holds about as many documents as the collection it was copied from.',
+    );
+    expect(stepsOf(stop)[3]).toMatch(
+      /^Only if c was filled on purpose, .*: stop the application's writes to a and the collection that c was copied from, .*\. Then compare c with the collection it was copied from, which need not be a, and bring into c what changed there after the copy, .* If you don't know which collection that is, or a difference is unclear, stop here\. Then rename a to an unused name, /,
+    );
+  });
+
   it('answers at once for many renames back and forth', async () => {
     const backAndForth = Array.from({ length: 40 }, () => [
       renameCollection('a', 'b'),
