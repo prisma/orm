@@ -528,8 +528,25 @@ test('with explicit isolation level', async () => {
   await expect(transactionManager.rollbackTransaction(id)).rejects.toBeInstanceOf(TransactionClosedError)
 })
 
-test('with isolation level only supported in MS SQL Server, "snapshot"', async () => {
-  const driverAdapter = new MockDriverAdapter()
+test('with isolation level "snapshot" on MS SQL Server', async () => {
+  const driverAdapter = new MockDriverAdapter({ provider: 'sqlserver' })
+  const adapterStart = vi.spyOn(driverAdapter, 'startTransaction')
+  const transactionManager = new TransactionManager({
+    driverAdapter,
+    transactionOptions: TRANSACTION_OPTIONS,
+    tracingHelper: noopTracingHelper,
+  })
+
+  const id = await startTransaction(transactionManager, { isolationLevel: 'SNAPSHOT' })
+  await transactionManager.commitTransaction(id)
+
+  expect(adapterStart).toHaveBeenCalledWith('SNAPSHOT')
+  expect(driverAdapter.commitMock).toHaveBeenCalled()
+})
+
+test.each(['postgres', 'mysql', 'sqlite'] as const)('with isolation level "snapshot" on %s', async (provider) => {
+  const driverAdapter = new MockDriverAdapter({ provider })
+  const adapterStart = vi.spyOn(driverAdapter, 'startTransaction')
   const transactionManager = new TransactionManager({
     driverAdapter,
     transactionOptions: TRANSACTION_OPTIONS,
@@ -539,6 +556,7 @@ test('with isolation level only supported in MS SQL Server, "snapshot"', async (
   await expect(startTransaction(transactionManager, { isolationLevel: 'SNAPSHOT' })).rejects.toBeInstanceOf(
     InvalidTransactionIsolationLevelError,
   )
+  expect(adapterStart).not.toHaveBeenCalled()
 })
 
 test('transaction times out during starting', async () => {
