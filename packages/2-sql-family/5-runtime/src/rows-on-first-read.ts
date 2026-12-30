@@ -3,6 +3,7 @@ import {
   mapRows,
   RowSource,
 } from '@internal/framework-components/runtime';
+import { resultAfterTransactionClosedError } from '@internal/sql-relational-core/ast';
 import { transactionClosedError } from './runtime-transaction';
 
 const noMoreRows = { done: true, value: undefined } as const;
@@ -83,11 +84,11 @@ async function* refusedBetweenRows<Row>(
 export class TransactionRows<Row> extends RowsOnFirstRead<Row> {
   constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
     const refuse = () => {
-      if (isClosed()) throw transactionClosedError();
+      if (isClosed()) throw resultAfterTransactionClosedError();
     };
     super(
       () => {
-        refuse();
+        if (isClosed()) throw transactionClosedError();
         return mapRows(open(), (row) => {
           refuse();
           return row;
