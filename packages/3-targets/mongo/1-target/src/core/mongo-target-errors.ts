@@ -42,6 +42,14 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
+/** Steps as advice: the same steps as prose, one sentence each. */
+export function adviceOfSteps(steps: readonly NextAction[]): Advice {
+  return {
+    fix: steps.map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`).join(' '),
+    nextActions: steps,
+  };
+}
+
 const GO_AROUND =
   'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
 
