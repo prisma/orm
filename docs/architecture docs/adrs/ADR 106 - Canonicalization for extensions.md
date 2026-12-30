@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Canonicalization for extensions"
+description: "What extensions put in a contract is written in one fixed form, so that the same content always gives the same hash: sorted keys, defaults left out, and a schema that says whether the order of a list matters. The rules are for the decorations and constructs of ADR 105, which no longer hold."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 106 — Canonicalization for extensions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
@@ -182,7 +193,7 @@ Decorations are sorted by the following comparator:
 - `EMIT_EXT_DUP_ENTRY`: duplicate construct name or duplicate decoration ref
 - `EMIT_EXT_UNSUPPORTED_NUMERIC`: non-finite or non-canonical number encountered
 
-Errors map to the common envelope per ADR 027 and to adapter-specific contexts per ADR 068.
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ## Test strategy
 

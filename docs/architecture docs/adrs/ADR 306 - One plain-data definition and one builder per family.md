@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "One plain-data definition and one builder per family"
+description: "Each source of a contract, such as TypeScript, Prisma 8 PSL or a Prisma 6 schema, produces one plain-data definition, and one builder per family turns it into the contract. The builder checks each family rule once, returns refusals as data, and never tidies what the source wrote. MongoDB works this way. SQL doesn't fully: its builder throws the first refusal, and PSL adds polymorphism afterwards."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 306 — One plain-data definition and one builder per family
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

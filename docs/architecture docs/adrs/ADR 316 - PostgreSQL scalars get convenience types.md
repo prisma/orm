@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "PostgreSQL scalars get convenience types"
+description: "On PostgreSQL, `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean`, `Bytes` and `Json` are convenience types: `storage:` and `as:` choose an explicit type such as `Int4` or `Varchar`. A bare `Json` is a `json` column, without equality filters or indexes. Use `Json(storage: jsonb)` for these. `BigInt` stays separate from `Int`. A convenience type and an explicit type never share a name."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 316 — PostgreSQL scalars get convenience types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Accepted, amended 2026-11-17: `Json` is a convenience type too, and `sql.String(n)` is renamed `sql.Varchar(n)`. [ADR 322](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md) gives the other targets the same convenience types, starting with MongoDB, and its rule 4 replaces this ADR's suffix rule: an explicit type carries a suffix where its database type is read by more than one codec of its data type. Amended 2026-12-03 by [ADR 322's amendment of 2026-12-03](ADR%20322%20-%20Each%20target%20declares%20the%20scalar%20convenience%20types%20over%20its%20own%20explicit%20types.md#amendment-december-3-2026--a-bare-decimal-reads-a-bignumber): `Decimal` has an `as` option, and a bare `Decimal` is `NumericBigNumber`, read as a `BigNumber`; `Decimal(as: string)` is `NumericString`.
 **Amends:** [ADR 257 — Scalar types are named after the target on every surface](ADR%20257%20-%20Scalar%20types%20are%20named%20after%20the%20target%20on%20every%20surface.md), [ADR 279 — Convenience types choose an explicit type from their arguments](ADR%20279%20-%20Convenience%20types%20choose%20an%20explicit%20type%20from%20their%20arguments.md)

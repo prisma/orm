@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Migration read commands share one graphical renderer with command-specific annotations"
+description: "`migration list`, `graph` and `status` draw the same tree with one renderer, and differ only in what they write beside a migration. The chain with the contract that the app emits now is always the trunk. `@contract` appears only in the application's space, `@db` wherever a database is connected. The tree is never part of machine output, so `list` and `graph` stay separate commands."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # ADR 227 — Migration read commands share one graphical renderer with command-specific annotations
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Drawing the migration graph](../../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 ## Status
 

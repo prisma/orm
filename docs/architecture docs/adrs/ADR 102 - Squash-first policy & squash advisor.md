@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Squash-first policy & squash advisor"
+description: "Prisma is meant to suggest regularly combining old migrations into one baseline, from the empty database to the newest contract, so that the graph stays small. It only suggests this, by age and number of migrations, and teams can switch it off. A baseline is for new databases only."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 102 — Squash-first policy & squash advisor
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -37,7 +46,6 @@ Adopt a squash-first default posture with a Squash Advisor implemented on the Ad
 - Suggest squashing when the newest edge since the last baseline is older than 14 days
 - Suggest squashing when >20 edges exist since the last baseline
 - Do not suggest until there are at least 5 edges since the last baseline
-- Require green preflight on a shadow DB and shadow proof that applying the current migration history yields the same destination contract as the proposed baseline before suggesting automation
 
 Teams can tune or disable these defaults
 
@@ -73,9 +81,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
     }
   },
   "squashPolicy": {
-    "exemptLabels": ["long-lived", "regulatory"],
-    "requireGreenPreflight": true,
-    "requireShadowProof": true
+    "exemptLabels": ["long-lived", "regulatory"]
   }
 }
 ```
@@ -105,7 +111,7 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ### Mitigations
 
 - Advisor defaults are gentle and configurable
-- Baseline creation is opt-in and requires green preflight and shadow proof by default
+- Baseline creation is opt-in
 - Archived edges remain available for audit and visualization
 
 ## Alternatives considered
@@ -124,7 +130,6 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 ## Testing
 
 - Fixtures with and without baselines, varying migration counts and ages
-- Preflight gating tests to ensure we only suggest when safe
 - PPg PR flow tests creating a baseline PR from advisories
 
 ## References
@@ -132,4 +137,3 @@ Technical enforcement of these rules is handled in ADR 028 (contract signature c
 - ADR 101 — Advisors framework
 - ADR 028 — Migration ledger & squash semantics
 - ADR 039 — Migration graph path resolution & integrity
-- ADR 051 — PPg preflight-as-a-service contract
