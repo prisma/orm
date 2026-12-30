@@ -1990,7 +1990,7 @@ The `query_timeout` of the `pg` client passed before a statement on PostgreSQL w
 
 The timeout doesn't stop a statement on the server, so a write may still be stored after this error. If the statement writes or commits, wait until the server has finished it, and check what was stored, before you run the work again. With `cursor`, the time also runs while your code works on the rows. Set a longer `query_timeout`, or limit the statement on the server with PostgreSQL's `statement_timeout`.
 
-When the connection was lost before the time passed, you get a `SqlConnectionError` instead. When the start or the end of an outermost transaction timed out, later calls on the same connection fail with [`DRIVER.NOT_CONNECTED`](#drivernot_connected). The exception is a `BEGIN` that went together with the first statement, as in an ORM write of several statements: when the server answers the `ROLLBACK` after it in time, the connection can still be used.
+When the connection was lost before the time passed, you get a `SqlConnectionError` instead. When the start or the end of an outermost transaction timed out, later calls on the same connection fail with [`DRIVER.NOT_CONNECTED`](#drivernot_connected). The exception is a `BEGIN` that went together with the first statement, as in an ORM write of several statements: when the server answers the `ROLLBACK` after it in time, and the late answers to the two are the expected ones, the connection can still be used.
 
 ### DRIVER.RESULT_ROWS_TAKEN
 

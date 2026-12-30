@@ -174,6 +174,44 @@ describeOnPostgres('a held BEGIN when query() of pg was replaced', (t) => {
   });
 
   it(
+    "goes separately when a subclass has a query() that begins like pg's own and then copies the statement",
+    async () => {
+      class CopyingClient extends pg.Client {
+        override query(config: unknown, ...rest: unknown[]): never {
+          if (config === null || config === undefined) {
+            throw new TypeError('Client was passed a null or undefined query');
+          }
+          const statement = typeof config === 'object' ? { ...config } : config;
+          return Reflect.apply(pg.Client.prototype.query, this, [statement, ...rest]) as never;
+        }
+      }
+      const client = new CopyingClient({
+        connectionString: t.proxy.url,
+        application_name: t.table,
+      });
+      await client.connect();
+      const driver = createBoundDriverFromBinding(
+        { kind: 'pgClient', client, ownedByDriver: true },
+        { disabled: true },
+        { allowBeginWithFirstStatement: true },
+      );
+      t.cleanups.push(() => driver.close());
+      t.proxy.reset();
+
+      await expect(
+        inTransaction(driver, async (tx) => {
+          await tx.execute(insert('a'));
+          await tx.execute(insert('refused'));
+        }),
+      ).rejects.toMatchObject({ sqlState: '23514' });
+
+      expect(await stored()).toEqual([]);
+      expect(t.proxy.sent()).toEqual(['BEGIN', 'INSERT', 'INSERT', 'ROLLBACK']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
     'goes separately on a client that sends its statements in a pipeline, where pg refuses query objects',
     async () => {
       const client = new pg.Client({

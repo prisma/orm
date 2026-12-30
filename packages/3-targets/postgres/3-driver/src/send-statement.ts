@@ -21,6 +21,7 @@ import {
   hasConnected,
   hasEndedOrBroken,
   hasLostConnection,
+  hasQueryOfPg,
   mayHavePatchedQuery,
   pipelinesStatements,
 } from './pg-client-state';
@@ -145,6 +146,7 @@ function canJoinBegin(client: ClientBase): boolean {
     client instanceof Client &&
     hasConnected(client) &&
     !pipelinesStatements(client) &&
+    hasQueryOfPg(client) &&
     !mayHavePatchedQuery(client) &&
     hasMethodsForBeginAndStatement(client) &&
     !unansweredStarts.has(client)

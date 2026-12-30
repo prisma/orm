@@ -7,6 +7,7 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - "RUNTIME\\.TRANSACTION_ROLLBACK_FAILED"
+        - "\\bSqlConnectionError\\b"
         - "\\bactivityEnded\\b"
         - "\\bactivityFinalized\\b"
 ---
@@ -15,7 +16,7 @@ changes:
 
 This concerns PostgreSQL and Supabase clients, and only a write for which the ORM opens a transaction itself, such as a create with nested rows outside `db.transaction()`. `db.transaction()` and `postgresServerless()` work as before. Most applications need no change. Look for these:
 
-- **Code that handles a lost connection by the code `RUNTIME.TRANSACTION_ROLLBACK_FAILED`.** When the connection is lost during the first statement of such a write, the call now usually rejects with the `SqlConnectionError` itself, which used to be the `cause`. Nothing was stored in either case. The old code still comes when the server had already confirmed the `BEGIN` before the connection was lost, for later statements, and where the `BEGIN` still goes by itself. So handle both:
+- **Code that handles a lost connection by the code `RUNTIME.TRANSACTION_ROLLBACK_FAILED`,** or that looks for a `SqlConnectionError` only in the `cause` of an error. When the connection is lost during the first statement of such a write, the call now usually rejects with the `SqlConnectionError` itself, which used to be the `cause`. Nothing was stored in either case. The old code still comes when the server had already confirmed the `BEGIN` before the connection was lost, for later statements, and where the `BEGIN` still goes by itself. So handle both:
 
 ```ts
 import { SqlConnectionError } from '@prisma/orm-family-sql/errors';
