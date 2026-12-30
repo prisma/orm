@@ -52,6 +52,14 @@ export interface Advice {
   readonly nextActions: readonly NextAction[];
 }
 
+/** The step that ends most ways out, once `when` holds. The command stands in words, because whoever makes the step doesn't know the `--db` and `--config` of the run. */
+export function runCommandAgain(when: string): NextAction {
+  return {
+    kind: 'user-choice',
+    label: `${when}, run the command again, with the same options, such as --db and --config`,
+  };
+}
+
 /** Steps as advice: the same steps as prose, one sentence each. */
 export function adviceOfSteps(steps: readonly NextAction[]): Advice {
   return {
@@ -66,30 +74,24 @@ function goAround(applied: string): string {
   return `${applied}, leave its files as they are, and write a new migration that goes around it`;
 }
 
-/** The way out when a database has applied the migration, which `applied` says: the steps stand in the error reference under `code`. */
-export function goAroundSteps(
-  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
-  applied = APPLIED,
-): readonly NextAction[] {
+/** The way out when a database has applied the migration, which `applied` says. */
+export function goAroundSteps(applied = APPLIED): readonly NextAction[] {
   return [
     { kind: 'user-choice', label: goAround(applied) },
     {
       kind: 'open-url',
       label: 'The steps for going around a migration',
-      url: docsUrlFor(code),
+      url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
     },
   ];
 }
 
 /** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
-export function correctOrGoAround(
-  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
-  change: string,
-): Advice {
+export function correctOrGoAround(change: string): Advice {
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${goAround(APPLIED)}.`,
-    nextActions: [{ kind: 'edit-file', label: correct }, runMigrationTs(), ...goAroundSteps(code)],
+    nextActions: [{ kind: 'edit-file', label: correct }, runMigrationTs(), ...goAroundSteps()],
   };
 }
 
@@ -112,9 +114,10 @@ export const ASK_EXTENSION_AUTHOR: Advice = {
     {
       kind: 'run-command',
       label:
-        'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+        'Once a release that goes around this migration is installed, write its new migration into your project',
       command: '{bin} contract emit',
     },
+    runCommandAgain('Once the new migration of the extension is in your project'),
   ],
 };
 

@@ -229,7 +229,7 @@ const AFTER_CORRECTION: readonly NextAction[] = [
   {
     kind: 'open-url',
     label: 'The steps for going around a migration',
-    url: docsUrlFor('MIGRATION.INVALID_OPERATION_ENTRY'),
+    url: docsUrlFor('going-around-a-mongodb-migration-that-a-database-has-applied'),
   },
 ];
 
@@ -240,11 +240,18 @@ function changeMigrationTs(change: string): Advice {
   };
 }
 
-const EMIT_CONTRACT: NextAction = {
-  kind: 'run-command',
-  label: 'Emit the contract, and then run the command again',
-  command: '{bin} contract emit',
-};
+const EMIT_AND_RUN_AGAIN: readonly NextAction[] = [
+  {
+    kind: 'run-command',
+    label: 'Once the contract source has changed, emit the contract',
+    command: '{bin} contract emit',
+  },
+  {
+    kind: 'user-choice',
+    label:
+      'Once the changed contract is emitted, run the command again, with the same options, such as --db and --config',
+  },
+];
 
 const CONTRACT_FILTER =
   'If this is the filter of an index in your contract, write it there without such a value, or take the index out: a contract cannot hold the value yet';
@@ -256,7 +263,7 @@ function changeIndexFilter(change: string): Advice {
     fix: `${CONTRACT_FILTER}. Then emit the contract, and run the command again. If you wrote the filter in migration.ts instead: ${inMigration.fix}`,
     nextActions: [
       { kind: 'edit-file', label: CONTRACT_FILTER },
-      EMIT_CONTRACT,
+      ...EMIT_AND_RUN_AGAIN,
       ...inMigration.nextActions,
     ],
   };
@@ -310,7 +317,7 @@ const RENAME_FIELD: Advice = {
       label:
         'In the contract, give the field another stored name (@map in a Prisma schema); Prisma does not move the values stored under the old name',
     },
-    EMIT_CONTRACT,
+    ...EMIT_AND_RUN_AGAIN,
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },
     ...AFTER_CORRECTION,
   ],

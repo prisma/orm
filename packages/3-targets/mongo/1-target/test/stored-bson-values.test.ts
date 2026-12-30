@@ -195,7 +195,7 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'open-url',
             label: 'The steps for going around a migration',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],
       }),
@@ -306,8 +306,13 @@ describe('the documents an operation factory is given', () => {
           },
           {
             kind: 'run-command',
-            label: 'Emit the contract, and then run the command again',
+            label: 'Once the contract source has changed, emit the contract',
             command: '{bin} contract emit',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Once the changed contract is emitted, run the command again, with the same options, such as --db and --config',
           },
           {
             kind: 'edit-file',
@@ -329,7 +334,7 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'open-url',
             label: 'The steps for going around a migration',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
         ],
       }),

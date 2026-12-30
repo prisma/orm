@@ -77,7 +77,7 @@ describe('a refused Mongo operation names where it is', () => {
           {
             kind: 'open-url',
             label: 'The steps for going around a migration',
-            url: 'https://www.prisma.io/docs/orm/reference/error-reference#MIGRATION.INVALID_OPERATION_ENTRY',
+            url: 'https://www.prisma.io/docs/orm/reference/error-reference#going-around-a-mongodb-migration-that-a-database-has-applied',
           },
           { kind: 'user-choice', label: expect.stringContaining('report it') },
         ],
@@ -110,9 +110,10 @@ describe('a refused Mongo operation names where it is', () => {
         },
         {
           label:
-            'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+            'Once a release that goes around this migration is installed, write its new migration into your project',
           command: '{bin} contract emit',
         },
+        { label: expect.stringMatching(/^Once the new migration .* run the command again/) },
       ],
     });
     expect(JSON.stringify(caught)).not.toContain('migration.ts');

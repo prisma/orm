@@ -15,6 +15,7 @@ import {
   MongoSchemaIR,
 } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -385,6 +386,34 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       message: 'Operation index.users.create(email_1) failed: WriteConflict',
       cause: refused,
     });
+  });
+});
+
+describe('MongoMigrationRunner, an error that MongoDB did not raise while it creates an index', () => {
+  const bug = (code?: number) => Object.assign(new TypeError('a bug'), ifDefined('code', code));
+
+  it.each([
+    { error: bug(), of: 'a TypeError' },
+    { error: new InvariantError('broken'), of: 'an InvariantError' },
+    { error: bug(13), of: 'an error with the number of a missing right' },
+    { error: bug(85), of: 'an error with the number of a conflict' },
+    { error: bug(11000), of: 'an error with the number of a duplicate key' },
+  ])('comes out as it is: $of', async ({ error }) => {
+    const deps = { ddlError: error };
+    const repeated = makeHarness(deps);
+    repeated.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+
+    await expect(execute(makeHarness(deps), [createEmailIndex])).rejects.toBe(error);
+    await expect(execute(repeated, [createEmailIndex])).rejects.toBe(error);
+  });
+
+  it('comes out as it is when the schema is read after MongoDB refused to wait', async () => {
+    const error = bug();
+    const harness = makeHarness({ ddlError: mongoError(85, 'IndexOptionsConflict') });
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    Object.assign(harness.deps, { introspectSchema: () => Promise.reject(error) });
+
+    await expect(execute(harness, [createEmailIndex])).rejects.toBe(error);
   });
 });
 
@@ -988,8 +1017,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'the index has another name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]]),
-      first:
-        'To have the index as email_1, drop users_email, and run the command again, which creates email_1',
+      first: 'To have the index as email_1, drop users_email: the next run creates email_1',
     },
     {
       when: 'the call has the wrong name',
@@ -1002,7 +1030,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       run: () =>
         execute(makeHarness({ ddlError: mongoError(13, 'Unauthorized') }), [createEmailIndex]),
       first:
-        'Give the database user a role that includes createIndex on the database, such as readWrite, or have somebody else build the index; then run the command again',
+        'Give the database user a role that includes createIndex on the database, such as readWrite, or have somebody else build the index',
     },
   ])('carries its steps out of the run when $when', async ({ run, first }) => {
     const { nextActions, fix } = (await run()).assertNotOk();

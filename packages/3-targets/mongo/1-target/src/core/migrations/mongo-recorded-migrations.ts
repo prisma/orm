@@ -137,7 +137,7 @@ export function unrecordedStop(
                 ? `${compare}. Change the database, or the migration if no database has applied it, so that they agree, and run the command again`
                 : `${compare}. Change the database so that it fits the migration, which belongs to an extension, and run the command again`,
           },
-          ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
+          ...(space === APP_SPACE_ID ? goAroundSteps() : []),
         ],
       ),
     };
@@ -218,7 +218,7 @@ export function stopAfterUnsignedStart(
                     kind: 'user-choice',
                     label: `${change}, or correct migration ${JSON.stringify(stopped)} if no database has applied it. Then run the command again`,
                   },
-                  ...goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY'),
+                  ...goAroundSteps(),
                 ]
               : [
                   {

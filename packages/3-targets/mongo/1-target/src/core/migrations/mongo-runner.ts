@@ -385,7 +385,7 @@ function isMongoError(error: unknown): error is Error {
 }
 
 /** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
-function refusedByServer(error: unknown): boolean {
+function refusedByServer(error: unknown): error is object {
   return (
     typeof error === 'object' && error !== null && Reflect.get(error, 'name') === 'MongoServerError'
   );
@@ -1851,9 +1851,7 @@ function createsIndex(operation: MongoMigrationPlanOperation): boolean {
 }
 
 function isUnauthorizedError(error: unknown): error is object {
-  return (
-    typeof error === 'object' && error !== null && Reflect.get(error, 'code') === MONGO_UNAUTHORIZED
-  );
+  return refusedByServer(error) && Reflect.get(error, 'code') === MONGO_UNAUTHORIZED;
 }
 
 /** The failure when the database user may not create an index the database does not have. */
@@ -1888,7 +1886,7 @@ function createIndexUnauthorizedFailure(
 
 /** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
 function isIndexConflictError(error: unknown): error is object {
-  if (typeof error !== 'object' || error === null) return false;
+  if (!refusedByServer(error)) return false;
   const code = Reflect.get(error, 'code');
   return code === INDEX_OPTIONS_CONFLICT || code === INDEX_KEY_SPECS_CONFLICT;
 }
@@ -2940,7 +2938,10 @@ export class MongoMigrationRunner {
         await executeDdl(command);
         return undefined;
       } catch (error) {
-        if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
+        if (!refusedByServer(error)) {
+          progress.inFlightMayHaveWritten = true;
+          throw error;
+        }
         if (!(command instanceof CreateIndexCommand)) throw error;
         if (isUnauthorizedError(error) && !repeated) {
           return createIndexUnauthorizedFailure(operation, command, error, before);

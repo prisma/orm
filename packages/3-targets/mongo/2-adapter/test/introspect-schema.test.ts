@@ -433,10 +433,12 @@ describe('introspectSchema', () => {
         });
       });
 
-      it('passes on any other error of the statistics', async () => {
-        const gone = new MongoServerError({ ok: 0, code: 26, errmsg: 'ns does not exist' });
-
-        await expect(introspected(gone)).rejects.toBe(gone);
+      it.each([
+        new MongoServerError({ ok: 0, code: 26, errmsg: 'ns does not exist' }),
+        new TypeError('a bug'),
+        Object.assign(new Error('of something else'), { code: 13 }),
+      ])('passes on any other error of the statistics: %s', async (error) => {
+        await expect(introspected(error)).rejects.toBe(error);
       });
     });
 

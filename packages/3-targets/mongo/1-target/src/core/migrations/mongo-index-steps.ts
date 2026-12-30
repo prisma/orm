@@ -5,6 +5,7 @@ import {
   adviceOfSteps,
   goAroundSteps,
   type OperationSource,
+  runCommandAgain,
   runMigrationTs,
 } from '../mongo-target-errors';
 
@@ -16,30 +17,36 @@ function edit(label: string): NextAction {
   return { kind: 'edit-file', label };
 }
 
-function emitContract(then = ''): NextAction {
+const EMIT_CONTRACT: NextAction = {
+  kind: 'run-command',
+  label: 'Once the contract source has changed, emit the contract',
+  command: '{bin} contract emit',
+};
+
+/** Whoever plans again without looking at what the stopped migration has changed can lose data. */
+const PLAN_AGAIN: NextAction = {
+  kind: 'open-url',
+  label:
+    'Once the contract has changed, and if no database has applied this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in the database, which can rule this out',
+  url: docsUrlFor('planning-a-stopped-mongodb-migration-again'),
+};
+
+/** The section of the error reference with every step, which are too many for a message. */
+function waysOut(heading: string, section: string): NextAction {
   return {
-    kind: 'run-command',
-    label: `Once the contract source has changed, emit the contract${then}`,
-    command: '{bin} contract emit',
+    kind: 'open-url',
+    label: `The ways out in full, under "${heading}"`,
+    url: docsUrlFor(section),
   };
 }
 
-const THEN_RUN_AGAIN = ', and then run the command again';
-
-/** Whoever plans again without looking at what the stopped migration has changed can lose data, so the step names the section that says how. */
-const PLAN_AGAIN = choice(
-  'Once the contract has changed, and if no database has applied this migration or a later one, plan it again by the steps under "Planning a stopped MongoDB migration again" in the error reference',
-);
-
-const GO_AROUND = goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY');
-
-/** The section of the error reference with every step, which are too many for a message. */
-function everyStep(heading: string): NextAction {
-  return {
-    kind: 'open-url',
-    label: `Every step is under "${heading}" in the error reference`,
-    url: docsUrlFor('MIGRATION.PRECHECK_FAILED'),
-  };
+/** What to do after a change in the `migration.ts` that stopped, and what to do instead when a database has applied it. */
+function correctedOrGoAround(run?: string): readonly NextAction[] {
+  return [
+    runMigrationTs(run),
+    runCommandAgain('Once the corrected migration.ts has run'),
+    ...goAroundSteps(),
+  ];
 }
 
 /** `change` of the contract source, and how it reaches the database. An application migration that stopped has to end at the new contract, so both ways need the change first, or the new migration stops at the same check. */
@@ -48,25 +55,30 @@ function changeContract(
   source: Exclude<OperationSource, 'extensionMigration'>,
 ): readonly NextAction[] {
   return source === 'contract'
-    ? [edit(change), emitContract(THEN_RUN_AGAIN)]
+    ? [edit(change), EMIT_CONTRACT, runCommandAgain('Once the changed contract is emitted')]
     : [
         edit(change),
-        emitContract(),
+        EMIT_CONTRACT,
         PLAN_AGAIN,
         ...goAroundSteps(
-          'MIGRATION.INVALID_OPERATION_ENTRY',
           'Once the contract has changed, and if a database has applied this migration or a later one',
         ),
       ];
 }
 
-function dropIndex(when: string, found: string, creates: string, unique: boolean): NextAction {
+function dropIndex(
+  when: string,
+  found: string,
+  creates: string,
+  unique: boolean,
+): readonly NextAction[] {
   const first = unique
     ? `stop writes to the collection first, because nothing refuses repeated values until ${creates} is built; then `
     : '';
-  return choice(
-    `${when}, ${first}drop ${found}, and run the command again, which creates ${creates}`,
-  );
+  return [
+    choice(`${when}, ${first}drop ${found}: the next run creates ${creates}`),
+    runCommandAgain(`Once ${found} is dropped`),
+  ];
 }
 
 const REMOVE_ID_INDEX = 'Remove the index on only _id from the contract source';
@@ -82,10 +94,12 @@ export function idIndexSteps(source: OperationSource, inContract: boolean): Advi
             edit(
               'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts',
             ),
-            runMigrationTs(`run the file again${THEN_RUN_AGAIN}`),
-            ...GO_AROUND,
+            ...correctedOrGoAround(),
           ];
-  return adviceOfSteps([...steps, everyStep('A MongoDB index to create is on only _id')]);
+  return adviceOfSteps([
+    ...steps,
+    waysOut('A MongoDB index to create is on only _id', 'a-mongodb-index-to-create-is-on-only-_id'),
+  ]);
 }
 
 /** For an index `creates` that the database has under the name `found`. */
@@ -109,13 +123,10 @@ export function otherNameSteps(index: {
                 ? `If no database has applied this migration or a later one, give its createIndex call the name ${found}, and remove the later dropIndex call of ${found}`
                 : `If no database has applied this migration, give its createIndex call the name ${found}`,
             ),
-            runMigrationTs(
-              `run ${droppedLater ? 'each file you changed' : 'the file'} again${THEN_RUN_AGAIN}`,
-            ),
-            ...GO_AROUND,
+            ...correctedOrGoAround(droppedLater ? 'run each file you changed again' : undefined),
           ]
         : [
-            dropIndex(`To have the index as ${creates}`, found, creates, unique),
+            ...dropIndex(`To have the index as ${creates}`, found, creates, unique),
             ...(source === 'extensionMigration' || inContract
               ? []
               : source === 'contract'
@@ -127,13 +138,16 @@ export function otherNameSteps(index: {
                     edit(
                       `To keep ${found}, and if no database has applied this migration or a later one, give the index that name in the contract source`,
                     ),
-                    emitContract(),
+                    EMIT_CONTRACT,
                     PLAN_AGAIN,
                   ]),
           ];
   return adviceOfSteps([
     ...steps,
-    everyStep('A MongoDB index to create exists under another name'),
+    waysOut(
+      'A MongoDB index to create exists under another name',
+      'a-mongodb-index-to-create-exists-under-another-name',
+    ),
   ]);
 }
 
@@ -158,32 +172,39 @@ export function collationSteps(index: {
   const steps = asInContract
     ? both
     : [
-        dropIndex(`If you need only ${creates}`, found, creates, unique),
+        ...dropIndex(`If you need only ${creates}`, found, creates, unique),
         ...(inContract || source === 'extensionMigration' ? [] : both),
       ];
   return adviceOfSteps([
     ...steps,
-    everyStep('A MongoDB index exists with a collation that may be another one'),
+    waysOut(
+      'A MongoDB index exists with a collation that may be another one',
+      'a-mongodb-index-exists-with-a-collation-that-may-be-another-one',
+    ),
   ]);
 }
 
-function giveCreateIndexRight(database: string): string {
-  return `give the database user a role that includes createIndex on ${database}, such as readWrite, or have somebody else build the index; then run the command again`;
+function giveCreateIndexRight(database: string): NextAction {
+  return choice(
+    `Give the database user a role that includes createIndex on ${database}, such as readWrite, or have somebody else build the index`,
+  );
+}
+
+function rightGiven(database: string): string {
+  return `Once the user may create indexes on ${database}, or somebody else has built the index`;
 }
 
 /** For a user who may not create an index in `database`. */
 export function createIndexRightSteps(database: string): Advice {
-  const label = giveCreateIndexRight(database);
-  return adviceOfSteps([choice(`${label.charAt(0).toUpperCase()}${label.slice(1)}`)]);
+  return adviceOfSteps([giveCreateIndexRight(database), runCommandAgain(rightGiven(database))]);
 }
 
-function onceRepaired(step: string): Advice {
-  return adviceOfSteps([
-    choice(
-      `First repair the documents that hold the same value, if the build of the index failed because of them; then ${step}`,
-    ),
-  ]);
-}
+const REPAIR_VALUES = choice(
+  'If the build of the index failed because documents hold the same value, repair these documents',
+);
+
+const VALUES_REPAIRED =
+  'If no documents hold repeated values that made the build of the index fail';
 
 /** For an index that is not finished, and that MongoDB refuses to finish for this run. */
 export function unfinishedIndexSteps(
@@ -192,16 +213,26 @@ export function unfinishedIndexSteps(
 ): Advice {
   switch (state) {
     case 'gone':
-      return onceRepaired(
+      return adviceOfSteps(
         lacksRightOn === undefined
-          ? 'run the command again, which creates the index'
-          : giveCreateIndexRight(lacksRightOn),
+          ? [REPAIR_VALUES, runCommandAgain(VALUES_REPAIRED)]
+          : [
+              REPAIR_VALUES,
+              giveCreateIndexRight(lacksRightOn),
+              runCommandAgain(
+                `${rightGiven(lacksRightOn)}, and no documents hold repeated values that made its build fail`,
+              ),
+            ],
       );
     case 'missingOnShards':
-      return onceRepaired(
-        'create the index in mongosh, connected to mongos, with the options it has on the other shards; then run the command again',
-      );
+      return adviceOfSteps([
+        REPAIR_VALUES,
+        choice(
+          `${VALUES_REPAIRED}, create the index in mongosh, connected to mongos, with the options it has on the other shards`,
+        ),
+        runCommandAgain('Once every shard has the index'),
+      ]);
     case 'building':
-      return adviceOfSteps([choice('Run the command again when the build has ended')]);
+      return adviceOfSteps([runCommandAgain('Once the build of the index has ended')]);
   }
 }

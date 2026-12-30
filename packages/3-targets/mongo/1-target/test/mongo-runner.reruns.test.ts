@@ -548,9 +548,10 @@ describe('a check that compares in a way the evaluator does not support', () => 
         },
         {
           label:
-            'Once a release that goes around this migration is installed, write its new migration into your project, and then run the command again',
+            'Once a release that goes around this migration is installed, write its new migration into your project',
           command: '{bin} contract emit',
         },
+        { label: expect.stringMatching(/^Once the new migration .* run the command again/) },
       ],
     });
   });
