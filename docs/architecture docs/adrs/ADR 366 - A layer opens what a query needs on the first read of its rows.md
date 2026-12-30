@@ -41,15 +41,15 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 
 **Why in the framework.** [The rule on the framework](../../../.agents/rules/never-change-the-framework-domain.mdc) allows no new concept there, and no code only to share it. `rowsOnFirstRead` is an exception, because of what loops cost:
 
-- **The aim** is that a loop gets a row that is already in memory through all layers in one call, without a promise for each layer. For this, the framework's row sources are to ask each other for the next row through a method whose name is a symbol that the framework doesn't export. A layer outside the framework can't have this method, so it costs a loop a promise for each row. The rows of an ORM call and of `tx.query()`, which are a `RowSource` of their own today, are to come from `rowsOnFirstRead` as well.
+- **The aim** is that one call brings a row that needn't be waited for through all layers to the loop, without a promise for each layer. For this, the framework's row sources are to ask each other for the next row through a method whose name is a symbol that the framework doesn't export. A layer outside the framework can't have this method, so it costs a loop a promise for each row. The rows of an ORM call and of `tx.query()` are a `RowSource` of their own today, so they have that cost, too.
 - **What it is worth:** we tried it with a version in which the framework has this method and an ORM call uses `rowsOnFirstRead`, and ran a loop over 500 rows of such a call in one process, without a database. With a `rowsOnFirstRead` outside the framework, the loop took about 44% more CPU than with the one inside. With a database, whose driver takes CPU of its own, the share is smaller.
 - **Why the symbol isn't exported instead:** the method is only safe when one reader uses it and waits for each row before it asks for the next. Code that breaks this loses rows without an error. And a layer outside would need more internals beside it, such as the queue for overlapping reads. One function with `open` and `close` is easier to keep and harder to misuse.
 
-**The exception depends on that method, which the framework doesn't have yet.** Until then, `rowsOnFirstRead` saves nothing in a loop that a `RowSource` in each layer wouldn't save. So the first release with the function has to contain the method, too. If the method is not added, the function is removed before that release, and each layer gets a version of its own.
+**The framework doesn't have that method yet.** Until it does, `rowsOnFirstRead` saves nothing in a loop that a `RowSource` in each layer wouldn't save. What loops gain with the method is what makes the function worth its place in the framework.
 
 ## Consequences
 
-- From the first release with it, the function has to stay for all of Prisma ORM 8.
+- The function is public. So once it is released, it stays for all of Prisma ORM 8, as [what stays compatible](../../oss/versioning.md#what-stays-compatible) requires.
 - An extension may go on using a generator around the rows. Awaiting its result then reads row by row.
 
 ## Alternatives considered
