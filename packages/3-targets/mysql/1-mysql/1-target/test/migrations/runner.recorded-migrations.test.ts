@@ -65,6 +65,8 @@ interface Setup {
   readonly policies?: DatabasePolicies;
   readonly space?: string;
   readonly failOnce?: (sql: string) => boolean;
+  /** The statement at which the connection is lost for good. */
+  readonly lostAt?: string;
   readonly error?: Error;
   /** The contract the first migration starts from, when it is not the one the database is signed with. */
   readonly plannedFrom?: string;
@@ -78,6 +80,7 @@ async function run({
   policies,
   space = 'app',
   failOnce,
+  lostAt,
   error = new Error('connection lost'),
   plannedFrom,
 }: Setup) {
@@ -87,6 +90,7 @@ async function run({
   let ledger: string[] = [];
   let before: { signature: string | null; ledger: string[] } | undefined;
   let failed = false;
+  let lost = false;
   const answer = (sql: string) => {
     const [verb, name = ''] = sql.split(' ');
     switch (verb) {
@@ -120,6 +124,8 @@ async function run({
     async query(sql: string) {
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
       if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
+      if (sql === lostAt) lost = true;
+      if (lost) throw new Error('connection lost');
       if (!failed && failOnce?.(sql) === true) {
         failed = true;
         throw error;
@@ -188,6 +194,7 @@ async function run({
     why,
     fix,
     steps: nextActions?.map(({ label }) => label),
+    databaseUnchanged: result.ok ? undefined : result.failure.meta.databaseUnchanged,
     signature,
     ledger,
     ran,
@@ -213,6 +220,7 @@ describe('the MySQL runner, stopped in a later migration', () => {
       why: 'The server refused it. Migrations "one" and "two" are recorded, so the next run starts at migration "three". The operations that ran before the failure stay applied.',
       fix: undefined,
       steps: undefined,
+      databaseUnchanged: false,
       signature: 'after-2',
       ledger: ['one', 'two'],
       ran: ['make a', 'drop a'],
@@ -264,7 +272,7 @@ describe('the MySQL runner, stopped in a later migration', () => {
     );
     expect(stopped.steps?.join(' ')).not.toContain('db sign');
     expect(stopped.steps).toHaveLength(2);
-    expect(stopped.fix).toBe(`${stopped.steps?.join('. ')}.`);
+    expect(stopped.fix).toContain(`${stopped.steps?.[0]}. ${stopped.steps?.[1]}: https://`);
   });
 
   it('does not offer db sign either when only the first migration has changed the database', async () => {
@@ -315,14 +323,69 @@ describe('the MySQL runner, stopped after an operation that the next run would r
       `The next run repeats operation "${repeated.id}" of migration "one", because no check shows that it has finished. That can delete or change rows that are there now.`,
     );
     expect(steps).toEqual([
-      expect.stringMatching(/^Before you run the command again, change the database so that/),
+      expect.stringMatching(/^Before you run the command again, look at what operation/),
     ]);
   });
 
-  it('says nothing of a drop whose name stays free, nor of an operation that only adds', async () => {
+  it('names what it could not check when the connection is lost, and what has no check at all', async () => {
     const { why, steps } = await run({
       tables: ['a'],
-      migrations: [['one', drop('a'), op('plain', 'make c'), duplicateRow]],
+      migrations: [
+        [
+          'one',
+          drop('a'),
+          op('plain', 'make c'),
+          make('a'),
+          op('index', 'make i', { leaves: 'has i' }),
+        ],
+      ],
+      lostAt: 'make i',
+    });
+    expect(why).toContain(
+      'The next run repeats operation "plain" of migration "one", because no check shows that it has finished. Whether it repeats operation "drop.a" too is not known, because the check could not be asked.',
+    );
+    expect(steps).toEqual([
+      expect.stringContaining('operations "plain" and "drop.a" of migration "one"'),
+    ]);
+  });
+
+  it('says the same in an error that keeps its own code', async () => {
+    const lost = structuredError('DRIVER.CONNECTION_LOST', 'Connection lost', {
+      fix: 'Reconnect.',
+    });
+    await expect(
+      run({
+        tables: ['a'],
+        migrations: [['one', drop('a'), make('a'), make('b')]],
+        failOnce: (sql) => sql === 'has b',
+        error: lost,
+      }),
+    ).rejects.toMatchObject({
+      why: expect.stringContaining('The next run repeats operation "drop.a"'),
+      fix: expect.stringMatching(/^Before you run the command again.*Reconnect\.$/),
+      nextActions: [{ kind: 'user-choice' }],
+    });
+  });
+
+  it('names the operation that stopped after one of its statements ran', async () => {
+    const half: Op = {
+      ...op('two-updates', 'make x', { leaves: 'has never' }),
+      execute: [
+        { description: 'first', sql: 'make x' },
+        { description: 'second', sql: 'fail 1062' },
+      ],
+    };
+    const { why, steps } = await run({ migrations: [['one', half]] });
+    expect(why).toContain(
+      'Operation "two-updates" of migration "one" stopped after a part of it had run, or may have run, and the next run begins it anew.',
+    );
+    expect(steps).toHaveLength(1);
+  });
+
+  it('says nothing of a drop whose name stays free, nor of an operation whose check holds', async () => {
+    const { why, steps } = await run({
+      tables: ['a'],
+      migrations: [['one', drop('a'), make('c'), duplicateRow]],
     });
     expect(why).toBe(
       `The server refused it. ${RECORDED_AT_START} "one" again. The operations that ran before the failure stay applied.`,
@@ -369,6 +432,25 @@ describe('the MySQL runner, stopped by the schema before anything changed', () =
     expect((await run(setup)).steps).toBeUndefined();
   });
 
+  it.each([
+    ['a check', failedCheck],
+    ['a statement', missingColumn],
+  ])(
+    'asks also when it found the first migration done and recorded it, and %s stops the second',
+    async (_name, stopping) => {
+      const { why, steps, ledger, ran } = await run({
+        tables: ['a'],
+        migrations: [
+          ['one', make('a')],
+          ['two', stopping],
+        ],
+      });
+      expect({ ledger, ran }).toEqual({ ledger: ['one'], ran: [] });
+      expect(why).toContain('If db migrate of Prisma 8.0.1 stopped on this database');
+      expect(steps?.[0]).toMatch(/^If db migrate of Prisma 8.0.1 ever stopped/);
+    },
+  );
+
   it('offers db sign on a database without a signature only after the question, and leaves it unsigned', async () => {
     const stopped = await run({
       signedAt: null,
@@ -406,5 +488,66 @@ describe('the MySQL runner, stopped by the schema before anything changed', () =
     expect(steps?.at(-1)).toContain(
       'Change the database so that it fits migration "one", which belongs to an extension',
     );
+  });
+});
+
+describe('the MySQL runner, about to change a database without a signature', () => {
+  const statements = async (lostAt: string) => {
+    const { signature, ledger, databaseUnchanged } = await run({
+      signedAt: null,
+      tables: ['a'],
+      migrations: [
+        ['one', make('a')],
+        ['two', make('b')],
+      ],
+      lostAt,
+    });
+    return { signature, ledger, databaseUnchanged };
+  };
+
+  it('has recorded what it found done before the first statement runs, so a run that dies there leaves it recorded', async () => {
+    expect(await statements('make b')).toEqual({
+      signature: 'after-1',
+      ledger: ['one'],
+      databaseUnchanged: false,
+    });
+  });
+
+  it('has recorded nothing while it only checks', async () => {
+    expect(await statements('lacks b')).toEqual({
+      signature: null,
+      ledger: [],
+      databaseUnchanged: true,
+    });
+  });
+});
+
+describe('the MySQL runner, when a statement gets no answer from the server', () => {
+  it.each([
+    ['a lost connection', new Error('socket closed'), false],
+    ['an error number of the driver', Object.assign(new Error('closed'), { errno: 45009 }), false],
+    ['an answer of the server', Object.assign(new Error('refused'), { errno: 1064 }), true],
+  ])('says after %s whether the database is unchanged', async (_name, error, unchanged) => {
+    const { databaseUnchanged } = await run({
+      migrations: [['one', make('a')]],
+      failOnce: (sql) => sql === 'make a',
+      error,
+    });
+    expect(databaseUnchanged).toBe(unchanged);
+  });
+});
+
+describe("the MySQL runner, applying the _prisma space's migrations", () => {
+  it('records each one, also one it found done, so the next run starts at the one that stopped', async () => {
+    const { signature, ledger } = await run({
+      space: '_prisma',
+      signedAt: null,
+      tables: ['a'],
+      migrations: [
+        ['one', make('a')],
+        ['two', duplicateRow],
+      ],
+    });
+    expect({ signature, ledger }).toEqual({ signature: 'after-1', ledger: ['one'] });
   });
 });

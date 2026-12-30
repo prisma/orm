@@ -55,15 +55,16 @@ const createA = operation('table.a', {
   execute: [{ description: 'create a', sql: 'CREATE TABLE a (id INT PRIMARY KEY)' }],
   postcheck: [table('a', '> 0')],
 });
-const createC = operation('table.c', {
-  execute: [{ description: 'create c', sql: 'CREATE TABLE c (id INT PRIMARY KEY)' }],
-  postcheck: [table('c', '> 0')],
-});
 const dropA = operation('dropTable.a', {
   operationClass: 'destructive',
   invariantId: 'a-dropped',
   execute: [{ description: 'drop a', sql: 'DROP TABLE a' }],
   postcheck: [table('a', '= 0')],
+});
+const dropB = operation('dropTable.b', {
+  operationClass: 'destructive',
+  precheck: [table('b', '> 0')],
+  execute: [{ description: 'drop b', sql: 'DROP TABLE b' }],
 });
 const renameB = operation('renameTable.b', {
   operationClass: 'widening',
@@ -92,6 +93,8 @@ interface Database {
   run(migrations: readonly Migration[]): Promise<MigrationRunnerResult>;
   state(): Promise<unknown>;
   rowsOfA(): Promise<number>;
+  /** Signs the application's space with the contract, as `db sign` does once the schema matches. */
+  sign(): Promise<readonly string[]>;
 }
 
 /** A database that `setup` fills, signed at `signedAt`, or without a signature for `null`. `run` applies migrations planned from there. */
@@ -167,6 +170,14 @@ async function withDatabase(
             ledger: ledger.rows.map((row) => row.migration_name),
             tables: tables.rows.map(({ name }) => name),
           };
+        },
+        sign: async () => {
+          const signature = await family.readSignature({ driver, space: 'app' });
+          const { outcomes } = await family.signSpaces({
+            driver,
+            spaces: [{ space: 'app', contract, expected: signature }],
+          });
+          return outcomes.map(({ status }) => status);
         },
         rowsOfA: async () => (await driver.query('SELECT id FROM a')).rows.length,
       });
@@ -252,29 +263,30 @@ describe('a run of several migrations on MySQL', { timeout: timeouts.databaseOpe
     });
   });
 
-  it('signs a database without a signature only once an operation has changed it, and then also records what it found done', async () => {
+  it('leaves a database without a signature unsigned while it only checks, and records what it found done before the first statement', async () => {
     const setup = [
       'CREATE TABLE a (id INT PRIMARY KEY, slug INT NOT NULL)',
       'INSERT INTO a VALUES (1, 1), (2, 1)',
     ];
-    await withDatabase(null, setup, async ({ run, state }) => {
-      const stoppedAtOnce = await run([
+    await withDatabase(null, setup, async ({ run, state, sign }) => {
+      const stoppedAtACheck = await run([
+        ['make_a', [createA]],
+        ['drop_b', [dropB]],
+      ]);
+      expect(stoppedAtACheck.ok).toBe(false);
+      expect(await state()).toEqual({ signature: null, ledger: [], tables: ['a'] });
+
+      const refusedByTheServer = await run([
         ['make_a', [createA]],
         ['unique_slug', [uniqueSlug]],
       ]);
-      expect(stoppedAtOnce.ok).toBe(false);
-      expect(await state()).toEqual({ signature: null, ledger: [], tables: ['a'] });
-
-      const stoppedAfterAChange = await run([
-        ['make_a', [createA]],
-        ['unique_slug', [createC, uniqueSlug]],
-      ]);
-      expect(stoppedAfterAChange.ok).toBe(false);
+      expect(refusedByTheServer.ok).toBe(false);
       expect(await state()).toEqual({
         signature: { contract: 'after-1', invariants: ['a-made'] },
         ledger: ['make_a'],
-        tables: ['a', 'c'],
+        tables: ['a'],
       });
+      expect(await sign()).toEqual(['updated']);
     });
   });
 });

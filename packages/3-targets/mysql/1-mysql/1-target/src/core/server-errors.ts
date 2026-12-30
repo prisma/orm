@@ -34,6 +34,12 @@ const SCHEMA_NOT_AS_EXPECTED: ReadonlySet<unknown> = new Set([
   1826, // ER_FK_DUP_NAME
 ]);
 
+/** Whether `error` holds the server's answer to a statement, which then changed nothing. Without one, such as after a lost connection, the statement may have run. The driver's own errors have numbers from 45000. */
+export function isServerAnswer(error: unknown): boolean {
+  const number = serverErrorNumber(error);
+  return typeof number === 'number' && (number < 45000 || number >= 46000);
+}
+
 /** Whether `error` is the server's answer that the schema is not the one a statement was written for, rather than, say, that the rows do not fit it. */
 export function isSchemaNotAsExpectedError(error: unknown): boolean {
   return SCHEMA_NOT_AS_EXPECTED.has(serverErrorNumber(error));

@@ -54,7 +54,9 @@ function recorder(options: RecorderOptions = {}) {
         postchecksSeen.set(sql, seen);
         return { rows: [{ result: seen === 1 ? '0' : '1' }] };
       }
-      if (sql === `EXEC ${options.failExecute}`) throw new Error('DDL failed');
+      if (sql === `EXEC ${options.failExecute}`) {
+        throw Object.assign(new Error('DDL failed'), { errno: 1064 });
+      }
       return { rows: [{ result: '1' }] };
     },
     async close() {},

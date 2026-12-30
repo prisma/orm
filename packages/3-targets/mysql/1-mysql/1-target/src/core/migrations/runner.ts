@@ -41,14 +41,18 @@ import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
-import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
+import {
+  isStructuredError,
+  type NextAction,
+  type StructuredError,
+} from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
 import {
   PRISMA_TABLE_NAMES,
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
 } from '../prisma-tables';
-import { isNoSuchTableError, isSchemaNotAsExpectedError } from '../server-errors';
+import { isNoSuchTableError, isSchemaNotAsExpectedError, isServerAnswer } from '../server-errors';
 import { withSignatureLock } from '../signature-lock';
 import { firstValueHolds, quoteIdentifier } from '../sql-utils';
 import {
@@ -79,7 +83,7 @@ import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import {
   newSpaceProgress,
-  recordedText,
+  type RepeatedOperations,
   type SpaceProgress,
   type StopText,
   stopText,
@@ -125,22 +129,32 @@ function failureFromThrown(error: unknown): MigrationRunnerFailure {
   );
 }
 
+function proseOf(steps: readonly NextAction[]): string {
+  return steps.map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`).join(' ');
+}
+
 /** `why` with `added` after it, each a sentence of its own. */
 function withSentence(why: string | undefined, added: string): string {
   if (why === undefined) return added;
   return `${why}${/[.!?]$/.test(why) ? '' : '.'} ${added}`;
 }
 
-/** The structured error thrown while a space applied, keeping its code, advice and docs link, with the space and whether the database changed added to its facts, and the migrations that are recorded to its why. */
+/** The structured error thrown while a space applied, keeping its code, advice and docs link, with the space and whether the database changed added to its facts, and what the stop left behind to its why, with the step that needs before its own. */
 function withSpaceFacts<T extends StructuredError>(
   error: T,
   failingSpace: string,
   databaseUnchanged: boolean,
-  recorded: string | undefined,
+  { why, nextActions }: StopText,
 ): T {
   return Object.assign(error, {
     meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged },
-    ...(recorded === undefined ? {} : { why: withSentence(error.why, recorded) }),
+    ...(why === undefined ? {} : { why: withSentence(error.why, why) }),
+    ...(nextActions === undefined
+      ? {}
+      : {
+          nextActions: [...nextActions, ...(error.nextActions ?? [])],
+          fix: [proseOf(nextActions), error.fix].filter((text) => text !== undefined).join(' '),
+        }),
   });
 }
 
@@ -151,7 +165,7 @@ function withStopText(failure: MigrationRunnerFailure, text: StopText): Migratio
     migrationRunnerFailure(failure.code, failure.message, {
       why: why === undefined ? failure.why : withSentence(failure.why, why),
       ...ifDefined('nextActions', nextActions),
-      ...ifDefined('fix', nextActions?.map(({ label }) => `${label}.`).join(' ')),
+      ...ifDefined('fix', nextActions === undefined ? undefined : proseOf(nextActions)),
       meta: failure.meta,
       ...ifDefined('cause', failure.cause),
     }),
@@ -256,7 +270,18 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
         if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
         if (isStructuredError(error)) {
-          throw withSpaceFacts(error, space, databaseUnchanged, recordedText(progress, space));
+          throw withSpaceFacts(
+            error,
+            space,
+            databaseUnchanged,
+            stopText(
+              undefined,
+              progress,
+              space,
+              await this.#repeatedOperations(driver, progress),
+              policies,
+            ),
+          );
         }
         result = notOk(failureFromThrown(error));
       }
@@ -267,10 +292,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
               withStopText(
                 result.failure,
                 stopText(
-                  result.failure,
+                  result.failure.code,
                   progress,
                   space,
-                  await this.#operationsRepeatedOnRows(driver, progress),
+                  await this.#repeatedOperations(driver, progress),
                   policies,
                 ),
               ),
@@ -357,7 +382,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
 
       run.unrecorded = [...run.unrecorded, { migration, executedOperations: applied.executed }];
-      // While every operation is found done, a database without a signature may be one that `db sign` is to adopt.
+      // While every operation is found done, a signature would claim a contract that nobody compared the database with.
       const mayBeAdopted =
         existingSignature === null && !migration.last && !isPrismaContractSpace(space);
       if (operationsExecuted === 0 && (signatureHoldsPlan || mayBeAdopted)) continue;
@@ -587,15 +612,24 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return found;
   }
 
-  /** Runs an operation's steps. Once one has reached the database, which a DDL statement changes for good, `progress` says so, and the migrations found done before are recorded, since their checks may not hold any more. */
+  /** Runs an operation's steps, and says in `progress` once one has changed the database, or may have. Before the first one, it records the migrations found done, since their checks may not hold any more afterwards, and since a record between two steps would end a transaction that the operation has opened. */
   async #runSteps(run: SpaceRun, operation: Op): Promise<Checked> {
     const { progress } = run;
     const { driver } = run.options;
+    if (operation.execute.length > 0 && run.unrecorded.length > 0) {
+      const recorded = await this.#recordFinished(run);
+      if (!recorded.ok) return recorded;
+    }
     for (const step of operation.execute) {
       try {
         await driver.query(step.sql, step.params ?? []);
       } catch (error) {
         progress.schemaNotAsExpected = isSchemaNotAsExpectedError(error);
+        if (!isServerAnswer(error)) {
+          progress.changedDatabase = true;
+          progress.operationsChangedDatabase = true;
+          if (operation.postcheck.length === 0) progress.partlyRun = operation;
+        }
         const message = error instanceof Error ? error.message : String(error);
         return runnerFailure(
           'MIGRATION.EXECUTION_FAILED',
@@ -608,11 +642,9 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       }
       progress.changedDatabase = true;
       progress.operationsChangedDatabase = true;
-      if (run.unrecorded.length > 0) {
-        const recorded = await this.#recordFinished(run);
-        if (!recorded.ok) return recorded;
-      }
+      progress.partlyRun = operation;
     }
+    progress.partlyRun = undefined;
     return okVoid();
   }
 
@@ -698,22 +730,26 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return okVoid();
   }
 
-  /** The finished operations of the stopped migration that the next run would run again and that delete or change rows: those without a check, and those whose check a later operation has since made false. None when the database can no longer be asked. */
-  async #operationsRepeatedOnRows(
+  /** What of the stopped migration the next run would run again, for the user to look at. An operation that only adds and has a check is left out: repeated, it loses nothing. */
+  async #repeatedOperations(
     driver: Driver,
-    { finished }: Readonly<SpaceProgress>,
-  ): Promise<readonly Op[]> {
-    const repeated: Op[] = [];
-    try {
-      for (const operation of finished) {
-        const { operationClass, postcheck } = operation;
-        if (operationClass !== 'destructive' && operationClass !== 'data') continue;
-        if (!(await this.#allHold(driver, postcheck))) repeated.push(operation);
+    { finished, partlyRun }: Readonly<SpaceProgress>,
+  ): Promise<RepeatedOperations> {
+    const certain: Op[] = [];
+    const unchecked: Op[] = [];
+    for (const operation of finished) {
+      const { operationClass, postcheck } = operation;
+      if (postcheck.length === 0) {
+        certain.push(operation);
+      } else if (operationClass === 'destructive' || operationClass === 'data') {
+        try {
+          if (!(await this.#allHold(driver, postcheck))) certain.push(operation);
+        } catch {
+          unchecked.push(operation);
+        }
       }
-    } catch {
-      return repeated;
     }
-    return repeated;
+    return { certain, unchecked, partlyRun };
   }
 
   #checkDestination(

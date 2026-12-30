@@ -13,7 +13,7 @@ import type { Op } from './operations';
 export interface SpaceProgress {
   /** Whether the apply changed the database, its signature and ledger included. */
   changedDatabase: boolean;
-  /** Whether a statement of an operation reached the database. */
+  /** Whether a statement of an operation changed the database, or may have, because no answer came. */
   operationsChangedDatabase: boolean;
   /** The contract the space's signature recorded when the apply began, `null` for no signature, and `undefined` until the apply has compared it with its plan. */
   startedAt: string | null | undefined;
@@ -25,8 +25,10 @@ export interface SpaceProgress {
   recorded: readonly PlanMigration[];
   /** The migrations whose record was being committed when the apply stopped: whether they are recorded is not known. */
   committing: readonly PlanMigration[];
-  /** The operations of the current migration that ran to their end or were found done. */
+  /** The operations of the current migration whose statements all ran, or that were found done. */
   finished: readonly Op[];
+  /** The operation that stopped after one of its statements ran, or, when it has no check, may have run. */
+  partlyRun: Op | undefined;
   /** Whether the server refused a statement because a table, column, index or constraint it names is missing, or is there already. */
   schemaNotAsExpected: boolean;
 }
@@ -41,8 +43,18 @@ export function newSpaceProgress(): SpaceProgress {
     recorded: [],
     committing: [],
     finished: [],
+    partlyRun: undefined,
     schemaNotAsExpected: false,
   };
+}
+
+/** The operations of the stopped migration that the next run runs again on what is there now, although they ran. */
+export interface RepeatedOperations {
+  /** Those without a check, and those that delete or change rows and whose check no longer holds. */
+  readonly certain: readonly Op[];
+  /** Those that delete or change rows and whose check could not be asked. */
+  readonly unchecked: readonly Op[];
+  readonly partlyRun: Op | undefined;
 }
 
 /** What a failure says beyond its own text: sentences for its `why`, and steps, when the command line's general advice would do harm. */
@@ -81,6 +93,7 @@ function areRecorded(migrations: readonly PlanMigration[]): string {
 function whereTheNextRunStarts(
   progress: Readonly<SpaceProgress>,
   stopped: string,
+  signingExplained: boolean,
 ): string | undefined {
   const { startedAt, recorded, committing } = progress;
   if (committing.length > 0) {
@@ -90,7 +103,7 @@ function whereTheNextRunStarts(
     const done = areRecorded(recorded);
     const next = `${done.charAt(0).toUpperCase()}${done.slice(1)}, so the next run starts at migration ${JSON.stringify(stopped)}.`;
     return startedAt === null
-      ? `${next} The database has a contract signature now. ${SIGN_SKIPS_DATA}`
+      ? `${next} The database has a contract signature now.${signingExplained ? '' : ` ${SIGN_SKIPS_DATA}`}`
       : next;
   }
   return typeof startedAt === 'string'
@@ -98,18 +111,36 @@ function whereTheNextRunStarts(
     : undefined;
 }
 
-/** `operations` of the stopped migration finished, but the next run repeats them on what is there now. */
-function repeatedOperations(operations: readonly Op[], stopped: string): StopText | undefined {
-  if (operations.length === 0) return undefined;
-  const one = operations.length === 1;
-  const named = `${one ? 'operation' : 'operations'} ${quoted(operations.map(({ id }) => id))} of migration ${JSON.stringify(stopped)}`;
-  const it = one ? 'it' : 'them';
+function operationsNamed(operations: readonly Op[]): string {
+  return `${operations.length === 1 ? 'operation' : 'operations'} ${quoted(operations.map(({ id }) => id))}`;
+}
+
+function repeatedOperations(
+  { certain, unchecked, partlyRun }: RepeatedOperations,
+  stopped: string,
+): StopText | undefined {
+  const all = [...certain, ...unchecked, ...(partlyRun === undefined ? [] : [partlyRun])];
+  if (all.length === 0) return undefined;
+  const of = `of migration ${JSON.stringify(stopped)}`;
+  const sentences = [
+    certain.length === 0
+      ? undefined
+      : `The next run repeats ${operationsNamed(certain)} ${of}, because no check shows that ${certain.length === 1 ? 'it has' : 'they have'} finished.`,
+    unchecked.length === 0
+      ? undefined
+      : `Whether ${certain.length === 0 ? 'the next run' : 'it'} repeats ${operationsNamed(unchecked)}${certain.length === 0 ? ` ${of}` : ' too'} is not known, because the check could not be asked.`,
+    partlyRun === undefined
+      ? undefined
+      : `Operation ${JSON.stringify(partlyRun.id)} ${of} stopped after a part of it had run, or may have run, and the next run begins it anew.`,
+    'That can delete or change rows that are there now.',
+  ];
+  const named = `${operationsNamed(all)} ${of}`;
   return {
-    why: `The next run repeats ${named}, because no check shows that ${one ? 'it has' : 'they have'} finished. That can delete or change rows that are there now.`,
+    why: sentences.filter((sentence) => sentence !== undefined).join(' '),
     nextActions: [
       {
         kind: 'user-choice',
-        label: `Before you run the command again, change the database so that repeating ${named} does no harm: for example, if a later operation renamed a table or a column to a name that ${one ? 'it drops' : 'they drop'}, rename it back. If you can't tell what ${it} would delete or change, don't run the command. Afterwards resolve the cause that the failure names, and run the command`,
+        label: `Before you run the command again, look at what ${named} did, and change the database so that repeating it does no harm: for example, if a later operation renamed a table or a column to a name that is dropped, rename it back. If you can't tell what would be deleted or changed, don't run the command. Afterwards resolve the cause that the failure names, and run the command`,
       },
     ],
   };
@@ -139,7 +170,7 @@ function adaptSteps(condition: string, space: string, stopped: string): readonly
 }
 
 /**
- * What is at stake when the first migration of a run finds the schema other than it expects, before anything changed. `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database that migration may have finished, and doing what the failure says would run it again. The database does not show who stopped on it, so this is said whenever several migrations are pending, and whenever there is no signature.
+ * What is at stake when a migration finds the schema other than it expects, before an operation of the run changed anything. Migrations found done may be recorded by then. `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database that migration may have finished, and doing what the failure says would run it again. The database does not show who stopped on it, so this is said whenever several migrations are pending, and whenever there is no signature.
  */
 function earlierStop(
   progress: Readonly<SpaceProgress>,
@@ -147,8 +178,8 @@ function earlierStop(
   stopped: string,
   policies: DatabasePolicies | undefined,
 ): StopText | undefined {
-  const { startedAt, operationsChangedDatabase, recorded, migrationCount } = progress;
-  if (operationsChangedDatabase || recorded.length > 0) return undefined;
+  const { startedAt, operationsChangedDatabase, migrationCount } = progress;
+  if (operationsChangedDatabase) return undefined;
   const upgradeStep = (stoppedBefore: string): NextAction => ({
     kind: 'open-url',
     label: `If ${stoppedBefore} on this database, first follow ${UPGRADE_SECTION}, and run no other Prisma command that changes the database`,
@@ -170,7 +201,7 @@ function earlierStop(
   }
   const signPermitted = policies === undefined || policies.change.includes('reconcile');
   return {
-    why: `${space === APP_SPACE_ID ? 'The database' : `Contract space ${JSON.stringify(space)}`} has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete rows: ${UPGRADE_SECTION} covers that case.${signPermitted ? ` ${SIGN_SKIPS_DATA}` : ''}`,
+    why: `${space === APP_SPACE_ID ? 'The database' : `Contract space ${JSON.stringify(space)}`} had no contract signature when this run began. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete rows: ${UPGRADE_SECTION} covers that case.${signPermitted ? ` ${SIGN_SKIPS_DATA}` : ''}`,
     nextActions: [
       upgradeStep('a db migrate ever stopped part way'),
       {
@@ -188,25 +219,16 @@ function earlierStop(
   };
 }
 
-/** Which migrations are recorded and where the next run starts, for an error thrown after a migration was recorded. */
-export function recordedText(progress: Readonly<SpaceProgress>, space: string): string | undefined {
-  const stopped = nameOf(progress.current);
-  const recordedAny = progress.recorded.length > 0 || progress.committing.length > 0;
-  return stopped === undefined || !recordedAny || isPrismaContractSpace(space)
-    ? undefined
-    : whereTheNextRunStarts(progress, stopped);
-}
-
 /**
- * What a failure of `db migrate` says of the migrations before the one that stopped, and the steps it needs of its own. The command line goes by the start of the run: on a database that had no signature then, it offers `db sign`, which would pass over the data changes that are left. `repeats` are the finished operations of the stopped migration that the next run would run again, although they delete or change rows.
+ * What a failure of `db migrate` says of the migrations before the one that stopped, and the steps it needs of its own. The command line goes by the start of the run: on a database that had no signature then, it offers `db sign`, which would pass over the data changes that are left. `code` is `undefined` for an error that is not a failure of the runner, such as one of the driver.
  *
  * The steps name no command to copy: the runner does not know the `--db` and `--config` of the run, and a command without them would act on another database.
  */
 export function stopText(
-  failure: MigrationRunnerFailure,
+  code: MigrationRunnerFailure['code'] | undefined,
   progress: Readonly<SpaceProgress>,
   space: string,
-  repeats: readonly Op[],
+  repeats: RepeatedOperations,
   policies: DatabasePolicies | undefined,
 ): StopText {
   const stopped = nameOf(progress.current);
@@ -214,22 +236,21 @@ export function stopText(
     stopped === undefined ||
     progress.startedAt === undefined ||
     isPrismaContractSpace(space) ||
-    failure.code === 'MIGRATION.CONCURRENT_CHANGE'
+    code === 'MIGRATION.CONCURRENT_CHANGE'
   ) {
     return {};
   }
-  const schemaDiffers =
-    failure.code === 'MIGRATION.PRECHECK_FAILED' || progress.schemaNotAsExpected;
+  const schemaDiffers = code === 'MIGRATION.PRECHECK_FAILED' || progress.schemaNotAsExpected;
   const earlier = schemaDiffers ? earlierStop(progress, space, stopped, policies) : undefined;
   const repeated = repeatedOperations(repeats, stopped);
-  const offeredSign = failure.code === 'MIGRATION.PRECHECK_FAILED' && progress.startedAt === null;
+  const offeredSign = code === 'MIGRATION.PRECHECK_FAILED' && progress.startedAt === null;
   const nextActions =
     repeated?.nextActions ??
     earlier?.nextActions ??
     (offeredSign ? adaptSteps('', space, stopped) : undefined);
   const sentences = [
     earlier?.why,
-    whereTheNextRunStarts(progress, stopped),
+    whereTheNextRunStarts(progress, stopped, earlier !== undefined),
     offeredSign && earlier === undefined && progress.recorded.length === 0
       ? `The database has no contract signature yet, and this run has changed it. ${SIGN_SKIPS_DATA}`
       : undefined,
