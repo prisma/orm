@@ -9,11 +9,40 @@ x-belongs-to: /design/overview.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [Overview](../overview.md). <!-- recall -->
 
-A query is written in a *lane*, such as the SQL query builder, the ORM client or raw SQL. A lane only builds a *plan*, which doesn't change once it is built, and the runtime sends it ([ADR 002](../../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md), [ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
+A query is written in a *lane*: a way of writing that turns intent into a *plan*. Lanes exist because one query API can't be good at every shape of work. A fluent builder is pleasant for composition, raw SQL is the clearest form for some advanced statements, and the ORM client is made for following relations.
 
-- **Each plan is exactly one statement** ([ADR 003](../../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md)). One call of the ORM client can run several plans ([ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
-- **The ORM client builds the same tree as the SQL query builder** and writes no SQL. An application can also use the query builder or raw SQL alone ([ADR 015](../../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md)).
-- **Query code never asks which database it runs on.** It asks which capabilities the contract requires ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+The tradeoff would be dangerous if every lane owned its own execution semantics. Prisma avoids that: a lane is where the ergonomics vary, and the runtime is where they converge. So developers choose the least awkward lane for each query, without changing the safety model. This section explains the design, which stands in full in [Query Lanes](../../architecture%20docs/subsystems/3.%20Query%20Lanes.md).
+
+## The design
+
+**What a lane is responsible for.** It offers a surface for writing queries, without moving decisions about dialects or capabilities into that surface. It compiles the input into a plan, with the type of its rows where it can infer it. It exposes the operators and functions of extensions, so that neither the runtime nor middleware has to parse SQL text.
+
+**What it is not for.** It executes nothing, compares no contract signature, and doesn't check whether a database or connection provides a capability: this belongs to the [runtime](runtime-and-middleware.md) and to signing. It has no heuristics for dialects, which belong to the [adapter](databases.md). And it doesn't orchestrate several statements, so that people and agents can reason about the cost and the failure of each one.
+
+### Principles
+
+- **Ergonomics can vary; semantics cannot.** A query from the builder, from the ORM client and in raw SQL is seen by the same middleware, and is subject to the same contract checks. Otherwise the same query could mean different things depending on how it was authored. If raw SQL skipped the check of the contract, it would become a loophole, and verification would be dishonest.
+- **Each plan is exactly one statement,** so that people and agents can reason about its cost and its failure ([ADR 003](../../architecture%20docs/adrs/ADR%20003%20-%20One%20Query%20One%20Statement.md)).
+- **Lanes produce plans, not effects.** A lane is easy to test, because it only goes from authoring to a plan. Effects begin when the runtime executes the plan. A plan never changes after it is built, because otherwise neither its hash nor what middleware saw could be trusted ([ADR 002](../../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md)).
+- **Adapters own dialect detail.** A lane says what is meant, for example a lateral join, and never decides how a database writes it. Which methods exist follows from the capabilities that the contract requires, and not from the lane's guess about the database ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
+- **Relations are nodes of the tree that all lanes share.** This doesn't make the tree "ORM-shaped". It preserves enough structure for adapters to render relations safely, without making every lane reinvent the same traversal.
+- **Raw mode is explicit, not magical.** Nothing parses the SQL that a user writes. So the system knows less about such a query, and must never pretend to know more than it does. A raw statement is an escape hatch from the builder, and not from the runtime ([ADR 247](../../architecture%20docs/adrs/ADR%20247%20-%20Whole-query%20raw%20SQL%20is%20the%20fragment%20mechanism%20at%20statement%20position.md)).
+- **A name is resolved once,** where the query is written. The plan carries the full coordinate of the table, and nothing derives it again when SQL is rendered. Two places that resolve a name could choose differently.
+- **The same result, whatever the lane.** Every lane returns rows as a stream that can also be collected, and the row type follows from what the query selects. Types come from the contract, and never from what is registered at run time.
+
+### The ORM client
+
+The ORM client is a layer above the lanes, and optional. It builds the same relational tree as the query builder, so a user for whom it becomes awkward drops to the builder or to raw SQL without changing the semantics. One call of it may run several plans, each of them one statement. That is an explicit boundary, not a hidden behavior: lane code never issues several statements, and the ORM client does so where an operation needs it ([ADR 015](../../architecture%20docs/adrs/ADR%20015%20-%20ORM%20as%20Optional%20Extension.md), [ADR 164](../../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
+
+A write that concerns a single row needs something that tells this row from all others: the primary key, or a unique constraint without nullable columns. On a table without either it is refused, because it could change another row than the one that was found. Reads, and writes whose condition the caller states, need no such key.
+
+Its interface is a pattern that all database families share: a collection on which calls are chained, where each call returns a new collection and nothing reaches the database before a last call such as `all()`. The families differ in what this compiles to. The interface is symmetrical, not identical ([Principles](../principles.md#familiar-with-one-database-fluent-in-another)).
+
+### A new lane
+
+An extension can add a lane by compiling to a plan. The hard requirement is not the shape of the API; it is honoring the plan contract. A new lane pins its plans to the hash of the contract, keeps them immutable, gives them row types when its surface has enough information, leaves SQL to the adapter, and doesn't execute. Then its queries pass the same checks as all others, without anything else having to know it ([ADR 017](../../architecture%20docs/adrs/ADR%20017%20-%20Extension%20Compatibility%20Policy.md)).
+
+A runtime of somebody else is allowed, too. It must verify the storage hash of the contract, respect that plans are immutable, and document what its hooks mean.
 
 <!-- recall:begin -->
 

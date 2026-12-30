@@ -16,6 +16,24 @@ See also: [MongoDB primitives reference](../../../reference/mongodb-primitives-r
 
 ---
 
+## The design
+
+This section explains how MongoDB fits into Prisma ORM. The whole design stands in [MongoDB Family](../../../architecture%20docs/subsystems/10.%20MongoDB%20Family.md).
+
+MongoDB's data model is fundamentally different from SQL: documents instead of rows, embedded documents instead of joins, no enforced schema, no foreign keys. That is why supporting it matters beyond MongoDB itself. If the architecture can accommodate it without breaking its core abstractions, it generalizes to other databases, too.
+
+- **MongoDB is its own family, and not a target of a "document" family.** SQL databases share a query language and the relational model. There is no equivalent shared interface among document databases, so another one would be a family of its own. The family and the target are separate all the same, so that a database compatible with MongoDB can become a second target without changes to the family.
+- **The contract has the same shape as for SQL.** The principles for it apply to every database and stand in [Data contract](../data-contract.md#principles-for-the-contracts-of-all-databases). Only the storage part differs.
+- **What embeds is decided by ownership.** A model that lives inside another's documents names its owner. It is still a model with an identity, and it is reached only through its owner. Data without identity, like an address, is a value object ([ADR 177](../../../architecture%20docs/adrs/ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md), [ADR 178](../../../architecture%20docs/adrs/ADR%20178%20-%20Value%20objects%20in%20the%20contract.md)).
+- **The contract describes what is intended, and the database can be made to enforce it.** MongoDB enforces no types by default. Migrations give each managed collection a validator that is derived from the contract.
+- **Prisma adds no guarantee that MongoDB doesn't have.** There is no emulated referential integrity: deleting a document leaves alone the documents that refer to it.
+- **Every read is an aggregation pipeline,** also a simple one. MongoDB's `find()` can do nothing that a pipeline can't, and a second way would double the work for each feature of queries ([ADR 183](../../../architecture%20docs/adrs/ADR%20183%20-%20Aggregation%20pipeline%20only%2C%20never%20find%20API.md)).
+- **Mutations keep MongoDB's operators,** such as `$inc` and `$push`, because they are atomic changes that an assignment can't express.
+- **Migrations work as on SQL.** MongoDB does have state on the server: indexes, validators and the options of collections. Its changes of the schema can't run in a transaction, so each contract space is signed by itself once it has been verified, and a failed run can be repeated.
+- **The aim is a symmetrical interface, not an identical one.** A developer chains the same calls as on PostgreSQL, except where the database itself prevents it, or where another way is more idiomatic on MongoDB.
+
+---
+
 ## Who is the user?
 
 A TypeScript developer building an application backed by MongoDB. They want to move fast, catch errors at compile time, and not think about low-level database plumbing. They may be:
