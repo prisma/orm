@@ -261,6 +261,9 @@ describe.each<[string, MongoClientOptions]>([
           message: expect.stringMatching(
             /field ownerId in collection 'posts'.*received string "ada"/,
           ),
+          nextActions: [
+            { kind: 'edit-file', label: expect.stringContaining('Pass the UUID as text') },
+          ],
         };
         await expect(
           orm.posts.create({ id: first, title: 'one', ownerId: 'ada' }),
@@ -279,6 +282,7 @@ describe.each<[string, MongoClientOptions]>([
         await expect(orm.posts.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
           details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
+          nextActions: [{ kind: 'user-choice' }, { kind: 'open-url' }],
         });
         await expect(
           mongoDb
@@ -354,6 +358,11 @@ describe.each<[string, MongoClientOptions]>([
               received: 'binData',
               subtype: 4,
             },
+            nextActions: [
+              { kind: 'user-choice', label: expect.stringContaining('Declare the field Uuid') },
+              { kind: 'edit-file' },
+              { kind: 'open-url' },
+            ],
           });
           expect(await refused.select('id').first()).toEqual({ id: _id.toHexString() });
         }

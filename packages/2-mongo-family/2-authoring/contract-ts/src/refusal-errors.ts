@@ -1,6 +1,7 @@
 import { enumMemberError } from '@internal/contract-authoring';
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
 import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
@@ -439,6 +440,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
             indexSignature: refusal.signature,
             reason: refusal.rule,
           },
+          ...ifDefined(
+            'nextActions',
+            refusal.rule === 'document-id'
+              ? [{ kind: 'edit-file' as const, label: 'Remove the index on the id' }]
+              : undefined,
+          ),
         },
       );
     case 'indexScopeConflict':

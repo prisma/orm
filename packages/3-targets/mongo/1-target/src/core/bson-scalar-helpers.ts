@@ -18,6 +18,8 @@ import {
   isDecimalText,
   printedDecimalText,
 } from '@internal/type-implementations/decimal';
+import { ifDefined } from '@internal/utils/defined';
+import type { NextAction } from '@internal/utils/structured-error';
 import { counted } from '@internal/utils/text';
 import { Binary, Decimal128, Double, Long, ObjectId, UUID } from 'bson';
 import { mongoTargetError } from './mongo-target-errors';
@@ -49,22 +51,40 @@ function isBinary(value: unknown): value is Binary {
 }
 
 /** `RUNTIME.DECODE_FAILED` for binary data of a subtype the codec does not read. */
-function binaryDecodeFailed(codecId: string, message: string, subtype: number): never {
+function binaryDecodeFailed(
+  codecId: string,
+  message: string,
+  subtype: number,
+  nextActions?: readonly NextAction[],
+): never {
   throw mongoTargetError('RUNTIME.DECODE_FAILED', `${codecId} ${message}`, {
+    ...ifDefined('nextActions', nextActions),
     meta: { codecId, received: 'binData', subtype },
   });
 }
 
-function decodeFailed(codecId: string, message: string, received: unknown): never {
+function decodeFailed(
+  codecId: string,
+  message: string,
+  received: unknown,
+  nextActions?: readonly NextAction[],
+): never {
   throw mongoTargetError('RUNTIME.DECODE_FAILED', `${codecId} ${message}`, {
+    ...ifDefined('nextActions', nextActions),
     meta: { codecId, received: typeof received },
   });
 }
 
 const RECEIVED_PREVIEW_LIMIT = 100;
 
-function encodeFailed(codecId: string, message: string, received: unknown): never {
+function encodeFailed(
+  codecId: string,
+  message: string,
+  received: unknown,
+  nextActions?: readonly NextAction[],
+): never {
   throw mongoTargetError('RUNTIME.ENCODE_FAILED', `${codecId} ${message}`, {
+    ...ifDefined('nextActions', nextActions),
     meta: { codecId, received: String(received).slice(0, RECEIVED_PREVIEW_LIMIT) },
   });
 }
@@ -88,8 +108,14 @@ function refuseType(
   expected: string,
   value: unknown,
   received = describeReceived(value),
+  nextActions?: readonly NextAction[],
 ): never {
-  return encodeFailed(codecId, `value must be ${expected}; received ${received}`, value);
+  return encodeFailed(
+    codecId,
+    `value must be ${expected}; received ${received}`,
+    value,
+    nextActions,
+  );
 }
 
 export function stringEncode(codecId: string, value: string): string {
@@ -438,8 +464,26 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
 const LEAVE_OUT_ON_PRISMA_6 =
   'In a Prisma 6 schema, leave the field out with select instead, and load related documents with a query of their own, until the project moves to a Prisma 8 schema; Unsupported("...") is read as Bson there, but hides the field from the Prisma 6 client.';
 
-const UUID_GUIDE =
-  'How to: https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
+const UUID_GUIDE_URL =
+  'https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
+const UUID_GUIDE = `How to: ${UUID_GUIDE_URL}`;
+
+const OPEN_UUID_GUIDE: NextAction = {
+  kind: 'open-url',
+  label: 'Read how UUIDs and binary subtypes are stored and rewritten',
+  url: UUID_GUIDE_URL,
+};
+const DECLARE_BSON: NextAction = {
+  kind: 'edit-file',
+  label: 'Declare the field Bson, which keeps the subtype',
+  reason: 'An _id cannot be Bson: read such an _id with db.raw.',
+};
+const LEAVE_OUT_WITH_SELECT: NextAction = {
+  kind: 'edit-file',
+  label: 'In a Prisma 6 schema, leave the field out with select instead',
+  reason: 'Unsupported("...") would hide the field from the Prisma 6 client.',
+};
+const BSON_READS_BOTH = 'Bson reads both, but an _id cannot be Bson.';
 
 function refuseBinarySubtype(codecId: string, wire: Binary): never {
   const subtype = wire.sub_type;
@@ -448,12 +492,23 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
       codecId,
       `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. If you cannot rewrite those, declare it Bson, which reads both; an _id cannot be Bson. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
       subtype,
+      [
+        {
+          kind: 'user-choice',
+          label:
+            'Declare the field Uuid after rewriting any plain bytes it also holds, or Bson if you cannot rewrite them',
+          reason: BSON_READS_BOTH,
+        },
+        LEAVE_OUT_WITH_SELECT,
+        OPEN_UUID_GUIDE,
+      ],
     );
   }
   return binaryDecodeFailed(
     codecId,
     `wire value is binary data of subtype ${subtype}, and a Uint8Array would lose the subtype. Declare the field Bson, which keeps it. An _id cannot be Bson: read such an _id with db.raw. ${LEAVE_OUT_ON_PRISMA_6}`,
     subtype,
+    [DECLARE_BSON, LEAVE_OUT_WITH_SELECT],
   );
 }
 
@@ -498,11 +553,16 @@ export function uuidEncode(codecId: string, value: string): UUID {
   if (isBinary(wire) && isUuidBinary(wire)) {
     return new UUID(new Uint8Array(wire.buffer.subarray(0, UUID_BYTES)));
   }
-  const received =
-    wire instanceof Uint8Array
-      ? 'a Uint8Array. Pass its text: new UUID(bytes).toString(), with UUID from @prisma/orm-mongo/bson'
-      : describeReceived(value);
-  return refuseType(codecId, `${UUID_FORMS}, or a UUID from the driver`, value, received);
+  const isBytes = wire instanceof Uint8Array;
+  const received = isBytes
+    ? 'a Uint8Array. Pass its text: new UUID(bytes).toString(), with UUID from @prisma/orm-mongo/bson'
+    : describeReceived(value);
+  const label = isBytes
+    ? 'Pass the text of the bytes: new UUID(bytes).toString(), with UUID from @prisma/orm-mongo/bson'
+    : 'Pass the UUID as text of 32 hexadecimal digits, as in "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"';
+  return refuseType(codecId, `${UUID_FORMS}, or a UUID from the driver`, value, received, [
+    { kind: 'edit-file', label },
+  ]);
 }
 
 export function uuidDecode(codecId: string, wire: Binary): string {
@@ -511,10 +571,53 @@ export function uuidDecode(codecId: string, wire: Binary): string {
       codecId,
       `wire value must be a UUID, binary data of subtype 4; received ${describeReceived(wire)}`,
       wire,
+      typeof wire === 'string'
+        ? [
+            {
+              kind: 'user-choice',
+              label: 'Rewrite the stored text as a UUID of subtype 4, or declare the field String',
+            },
+            OPEN_UUID_GUIDE,
+          ]
+        : undefined,
     );
   }
   if (isUuidBinary(wire)) return new UUID(new Uint8Array(wire.value())).toString();
-  return binaryDecodeFailed(codecId, `wire value ${notAUuid(wire)}`, wire.sub_type);
+  return binaryDecodeFailed(
+    codecId,
+    `wire value ${notAUuid(wire)}`,
+    wire.sub_type,
+    notAUuidActions(wire),
+  );
+}
+
+function notAUuidActions(wire: Binary): readonly NextAction[] | undefined {
+  switch (wire.sub_type) {
+    case Binary.SUBTYPE_DEFAULT:
+      return [
+        {
+          kind: 'user-choice',
+          label:
+            'Rewrite the stored value as a UUID of subtype 4, or declare the field Bson, or Bytes if the bytes are not a UUID',
+          reason: BSON_READS_BOTH,
+        },
+        OPEN_UUID_GUIDE,
+      ];
+    case Binary.SUBTYPE_UUID_OLD:
+      return [
+        {
+          kind: 'user-choice',
+          label:
+            'Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them',
+          reason: 'Which driver wrote the value cannot be read from it.',
+        },
+        OPEN_UUID_GUIDE,
+      ];
+    case Binary.SUBTYPE_UUID:
+      return undefined;
+    default:
+      return [DECLARE_BSON];
+  }
 }
 
 function notAUuid(wire: Binary): string {

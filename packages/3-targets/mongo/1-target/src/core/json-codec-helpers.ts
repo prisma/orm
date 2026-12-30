@@ -63,10 +63,14 @@ function encodeFix(received: string): string {
 }
 
 function encodeRefused(received: string, path: string): never {
+  const fix = encodeFix(received);
   throw mongoTargetError(
     'RUNTIME.ENCODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${encodeFix(received)}`,
-    { meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path } },
+    `${MONGO_JSON_CODEC_ID} value must be a JSON value; received ${received} at ${where(path)}. ${fix}`,
+    {
+      nextActions: [{ kind: 'edit-file', label: fix }],
+      meta: { codecId: MONGO_JSON_CODEC_ID, received, valuePath: path },
+    },
   );
 }
 

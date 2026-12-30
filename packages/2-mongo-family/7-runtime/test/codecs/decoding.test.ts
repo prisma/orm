@@ -2,8 +2,9 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { isRuntimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
+import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { structuredError } from '@internal/utils/structured-error';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
 import { decodeMongoRow } from '../../src/codecs/decoding';
@@ -701,6 +702,36 @@ describe('decodeMongoRow', () => {
       expect(e.cause).toEqual(expect.objectContaining({ code: 'RUNTIME.DECODE_FAILED' }));
     }
   });
+
+  it.each([[[{ kind: 'edit-file', label: 'Declare the field Bson' } as const]], [undefined]])(
+    'keeps the next actions %j of a RUNTIME.DECODE_FAILED from a codec',
+    async (nextActions) => {
+      const registry = newMongoCodecRegistry();
+      registry.register(
+        mongoCodec({
+          typeId: 'mongo/binary@1',
+          toWire: (v: string) => v,
+          fromWire: () => {
+            throw structuredError(
+              'RUNTIME.DECODE_FAILED',
+              'refused',
+              ifDefined('nextActions', nextActions),
+            );
+          },
+          dataType: textType,
+          fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+        }),
+      );
+      const shape: MongoResultShape = {
+        kind: 'document',
+        fields: { data: { kind: 'leaf', codecId: 'mongo/binary@1', nullable: false } },
+      };
+
+      const error = await decodeMongoRow({ data: 1 }, shape, registry, 'blobs').catch((e) => e);
+      expect(error).toMatchObject({ code: 'RUNTIME.DECODE_FAILED', details: { path: 'data' } });
+      expect(isStructuredError(error) && error.nextActions).toEqual(nextActions);
+    },
+  );
 
   it('passes any structured envelope from a codec through without wrapping', async () => {
     const envelope = structuredError('EXT.CODEC_BROKEN', 'extension codec envelope');
