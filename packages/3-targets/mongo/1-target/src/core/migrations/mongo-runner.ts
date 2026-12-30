@@ -113,7 +113,9 @@ import {
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   type OperationSource,
+  runCommandAgain,
   runMigrationTs,
+  under,
 } from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -320,21 +322,46 @@ function withSentence(why: string | undefined, sentence: string): string {
 /** The same thrown error, with another message, why or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'> & Advice>,
 ): StructuredError {
-  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions, meta } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
     ...ifDefined('fix', fix),
     ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', error.meta),
+    ...ifDefined('meta', meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
   if (error.stack !== undefined) advised.stack = error.stack;
   return advised;
+}
+
+/** An error of reading the schema while a migration runs. When the user may not read the state of the indexes of some collection, only this read shows it, and by then operations may have changed the database: then the error says so, and what the next run does. Any other error as it is. */
+function unreadableSchema(
+  error: unknown,
+  stopped: {
+    readonly migration: string | undefined;
+    readonly unchanged: boolean;
+    readonly ran: Ran;
+  },
+): unknown {
+  if (!isStructuredError(error) || error.code !== 'CONTRACT.INDEX_BUILDS_READ_FAILED') return error;
+  const { migration, unchanged, ran } = stopped;
+  const changed =
+    migration === undefined
+      ? 'The operations of this run have changed the database and stay in place, but the database is not signed.'
+      : `The operations of migration ${JSON.stringify(migration)} have changed the database and stay in place, but the migration is not recorded, so the next run starts it again.`;
+  return rewritten(error, {
+    ...(unchanged ? {} : { why: withSentence(error.why, changed) }),
+    ...adviceOfSteps([
+      ...(error.nextActions ?? []),
+      ...under(rerunCondition(ran), [runCommandAgain('Once the user has that right')]),
+    ]),
+    meta: { ...error.meta, databaseUnchanged: unchanged },
+  });
 }
 
 function isUnsupportedCheck(error: unknown): error is StructuredError {
@@ -2925,7 +2952,21 @@ export class MongoMigrationRunner {
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
     let operationsExecuted = 0;
     for (const migration of migrations) {
-      const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
+      const applied = await this.applyMigration(
+        run,
+        migration,
+        migration === migrations.at(-1),
+      ).catch((error: unknown) => {
+        throw unreadableSchema(error, {
+          migration: migrationNameOf(migration),
+          unchanged: options.databaseChangedBefore !== true && !progress.operationsChangedDatabase,
+          ran: {
+            operations: progress.operations.slice(migration.start, progress.finished),
+            skips: runSkips(options.executionChecks),
+            ownSteps: false,
+          },
+        });
+      });
       if (!applied.ok) return applied;
       operationsExecuted += applied.value.operationsExecuted;
     }

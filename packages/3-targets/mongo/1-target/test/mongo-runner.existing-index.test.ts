@@ -16,6 +16,7 @@ import {
 } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { structuredError } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { MongoNetworkError, MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -510,6 +511,51 @@ describe('MongoMigrationRunner, the rights of the database user', () => {
         collection: 'users',
         databaseUnchanged: true,
       },
+    });
+  });
+
+  describe('when the user may read the state of indexes only in some collections', () => {
+    const giveRight = {
+      kind: 'user-choice' as const,
+      label: 'Give the database user a role that includes collStats on database shop',
+    };
+    const refused = structuredError(
+      'CONTRACT.INDEX_BUILDS_READ_FAILED',
+      'Could not read which indexes MongoDB is still building',
+      {
+        why: 'The database user lacks the collStats right on database shop.',
+        nextActions: [giveRight],
+        meta: { right: 'collStats' },
+      },
+    );
+    const again =
+      'Once the user has that right, run the command again, with the same --db and --config as this command';
+    const failing = (...migrations: AnyMongoMigrationOperation[][]) => {
+      const harness = makeHarness();
+      Object.assign(harness.deps, { introspectSchema: () => Promise.reject(refused) });
+      return runDirectories(harness, migrations);
+    };
+
+    it('says that the last migration changed the database and is not recorded', async () => {
+      await expect(failing([{ ...createEmailIndex, postcheck: [] }])).rejects.toMatchObject({
+        code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
+        why: expect.stringContaining(
+          'The operations of migration "001" have changed the database and stay in place, but the migration is not recorded, so the next run starts it again.',
+        ),
+        meta: { right: 'collStats', databaseUnchanged: false },
+      });
+    });
+
+    it('says before it runs again that an operation without a check runs a second time', async () => {
+      await expect(failing([dropCollection('old')])).rejects.toMatchObject({
+        nextActions: [
+          giveRight,
+          {
+            kind: 'user-choice',
+            label: `${IF_UNCHECKED_MAY_REPEAT}: ${again.charAt(0).toLowerCase()}${again.slice(1)}`,
+          },
+        ],
+      });
     });
   });
 
