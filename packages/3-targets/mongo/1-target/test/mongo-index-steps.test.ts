@@ -24,7 +24,7 @@ const emit =
   'After you changed the contract source, emit the contract, with the --config of this command if it had one';
 const emitAndRun = [emit, runAgain('Once the changed contract is emitted')];
 const planAgain =
-  'Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out';
+  'Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, and not if that one has renamed documents into a collection that the new migration would drop';
 const plannedAnew = [
   emit,
   planAgain,
@@ -320,7 +320,7 @@ describe('the steps for a unique index that repeated values keep from being buil
       steps: [
         values,
         again,
-        'If no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out',
+        'If no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ and --backfill User.code, with the --config of this command if it had one, which writes a slot to give each document its own value, but only after a look at what the stopped one has already changed in every database where it stopped, and not if that one has renamed documents into a collection that the new migration would drop',
       ],
     },
     {
