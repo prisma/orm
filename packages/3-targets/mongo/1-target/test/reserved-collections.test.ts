@@ -158,7 +158,7 @@ describe("collections of Prisma's names in a contract", () => {
 
     it('is refused in a plan from the contracts, which says to stop the writes before the migration runs', () => {
       expect(whyOf(plan('prisma_locks', APP_SPACE_ID, null, false))).toEqual([
-        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has no \`db\` ref yet.`,
+        `${RESERVED} ${MAP} Then run the command again. For a database that holds documents in "prisma_locks": Stop every write to "prisma_locks" until the application that uses the new name is deployed, because a later write would create the old collection again. If the database is at a contract that declares "prisma_locks", a migration planned from that contract renames the collection with its documents. If Prisma's migrations have not changed the database yet, rename the collection by hand, with db.getCollection("prisma_locks").renameCollection(<new name>), and then sign the database with \`prisma db sign\`, and with \`--no-advance-ref\` unless it is your development database or the project has neither migrations nor a \`db\` ref yet.`,
       ]);
     });
 

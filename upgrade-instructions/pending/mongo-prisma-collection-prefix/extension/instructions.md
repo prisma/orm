@@ -29,4 +29,4 @@ This applies only to an extension with a MongoDB contract of its own that stores
 Tell your users two things:
 
 - **Stop every write to the extension's collection before the migration, until the application with the new version runs.** A deploy usually migrates first. If the application with the old version writes in between, MongoDB creates the old collection again, and those documents are left behind.
-- `prisma db init` refuses a new version that renames the collection, on an existing database and on a new one: it applies the extension's whole history and allows only operations that add, and a rename is not one. Use `prisma db update` or `prisma db migrate`.
+- `prisma db init` refuses a new version that renames the collection, on an existing database and on a new one: it runs the extension's whole history and allows only operations that add, and a rename is not one. Use `prisma db update` or `prisma db migrate`.

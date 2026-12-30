@@ -38,6 +38,7 @@ If the project uses extensions, each has a path and a signature of its own, and 
 - A migration doesn't match its `migration.ts`.[^POS-99938]
 - A migration still has a placeholder.[^POS-48458]
 - The server lacks a capability that the contract requires.[^POS-88275]
+- The contract declares a name that is reserved for Prisma, or, on MongoDB, an operation is on a collection of Prisma's own. [The dry run doesn't check this](changing-a-database.md#what-a-dry-run-that-passes-doesnt-promise).
 - The [change policy or the data protection policy](changing-a-database.md#which-changes-a-database-allows) of the database forbids the run.[^POS-86008][^POS-79931]
 
 [^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
