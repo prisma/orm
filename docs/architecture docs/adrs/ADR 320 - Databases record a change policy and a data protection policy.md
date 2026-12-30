@@ -62,18 +62,21 @@ $ prisma db update --db $PROD
 [^POS-51379]: **POS-51379.** Each database must itself record its change policy and its data protection policy, so that a command knows them without the repository. *Applies to:* Every target. A ref only declares which policies its database should have.
 [^POS-86008]: **POS-86008.** A command must refuse to change a database if the change policy doesn't permit the strategy that the command uses. *Applies to:* `db migrate` and a Composer deploy need `migrate`. `db init`, `db update`, their dry runs and `db sign` need `reconcile`. The policy of the database counts, or with `--permit-policy-change` the one that the ref declares. The only exception is `db sign --force`.
 
+
 - The **change policy** names the strategies by which it may be changed: `migrate`, which runs the migrations on a path through the migration graph, and `reconcile`, which makes the live schema satisfy a contract directly.[^POS-19603] `db migrate` and a deploy with Prisma Composer, our deployment tool, need `migrate`. `db init`, `db update` and `db sign` need `reconcile`.[^POS-86008]
 - The **data protection policy** has two settings, `dataLoss` and `accessWidening`, each with the level `forbidden`, `with-consent` or `permitted`.[^POS-30974]
 
 [^POS-19603]: **POS-19603.** Prisma 8 must change a database's schema by one of two strategies only: `migrate` runs the migrations on a path through the migration graph, and `reconcile` plans the operations that make the live schema satisfy a contract, and runs them. *Applies to:* The application's contract space, for every command, control API and deploy, on every target. The contract space of an extension is always changed by the extension's migrations. For the change policy, `db sign` counts as `reconcile`, although it changes no schema.
 [^POS-30974]: **POS-30974.** The data protection policy of a database has the two settings `dataLoss` and `accessWidening`, and each has the level `forbidden`, `with-consent` or `permitted`. *Applies to:* Every target. A database and a ref file store the level with a prefix, such as `data-loss-forbidden` and `access-widening-with-consent`. `migration ref policy set` takes the short form.
 
+
 **A ref declares the policies that its database should have.** A command that is given a ref refuses to run if the two differ,[^POS-63024] and writes the ref's policies into the database only with `--permit-policy-change`.[^POS-96283]
 
 [^POS-63024]: **POS-63024.** A command that gets a ref must refuse, before it runs anything, if a policy setting that the ref declares differs from the one that the database has. *Applies to:* `db migrate --to <ref>`, `db update --to <ref>`, their dry runs and a Composer deploy with a ref, unless `--permit-policy-change` is given. `migration status --to <ref>` only reports it. A setting that the ref doesn't declare isn't compared.
 [^POS-96283]: **POS-96283.** Only a run with `--permit-policy-change` may write the policies that a ref declares into the database, and only after its other changes have succeeded. *Applies to:* `db migrate`, `db update` and the control API, on every target. On MongoDB, a run that then finds a change by another command fails, and the policies that it wrote stay.
 
-[Changing a database](../../design/subjects/migrations/changing-a-database.md#which-changes-a-database-allows) says what each command does under each level. Here are the reasons.
+
+[Changing a database](../../design/subjects/migrations/changing-a-database.md#which-changes-a-database-allows) says what each command does under each level.
 
 ## The two policies
 
@@ -81,9 +84,11 @@ $ prisma db update --db $PROD
 
 [^POS-96780]: **POS-96780.** Only the policies that a database records may say which changes are permitted on it, and never whether it is production. *Applies to:* Every command that changes a database. Its URL, the name of its environment and its migration ledger play no part. With `--permit-policy-change`, the policies that the ref declares count.
 
+
 **Why `db init` and `db sign` need `reconcile`.** `db init` changes the schema without a migration. `db sign` signs the database with whatever contract the schema satisfies, and this can take the database off its migration graph. `db sign --force` is the one exception[^POS-74780] ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
 
 [^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target.
+
 
 **Why there are two policies.** Every combination occurs:
 
@@ -96,27 +101,33 @@ $ prisma db update --db $PROD
 
 [^POS-38796]: **POS-38796.** An operation loses data if its class is `destructive`, such as one that drops a table or column or changes a column's type in a way that loses values. *Applies to:* Every operation of a plan or a recorded migration, on every target.
 
-**What `accessWidening` covers: the removal of row-level security.** On PostgreSQL, these are two operations: disabling row-level security on a table, and dropping one of its policies.[^POS-54708] Dropping a policy may narrow access instead of widening it, but nothing can tell which from the operation alone. So it counts in both cases.
 
-[^POS-54708]: **POS-54708.** Each target must decide from the structure of an operation, and never from its label, whether the setting `accessWidening` covers it. *Applies to:* Every operation of a plan or a recorded migration, except raw SQL and data transforms, whose content isn't read. On PostgreSQL, the setting covers the operations that disable row-level security or drop a policy. On the other targets, it covers none.
+**What `accessWidening` covers: the removal of row-level security.** On PostgreSQL, these are two operations: disabling row-level security on a table, and dropping a row-level security policy.[^POS-54708] Dropping one may narrow access instead of widening it, but nothing can tell which from the operation alone. So it counts in both cases.
 
-**What `accessWidening` doesn't cover,** although its name suggests it:[^POS-13400] creating a policy, which can open rows to the roles that it names, and replacing a policy by another of the same name, which can be looser. So `access-widening-forbidden` keeps protection from being removed, and doesn't keep access from growing. On the other targets, no operation counts.
+[^POS-54708]: **POS-54708.** Each target must decide from the structure of an operation, and never from its label, whether the setting `accessWidening` covers it. *Applies to:* Every operation of a plan or a recorded migration, except raw SQL and data transforms, whose content isn't read. On PostgreSQL, the setting covers the operations that disable row-level security or drop a row-level security policy. On the other targets, it covers none.
 
-[^POS-13400]: **POS-13400.** The setting `accessWidening` covers the removal of row-level security, and not every operation that lets more people read or write rows. *Applies to:* PostgreSQL. Dropping a policy counts even if it narrows access, unless a policy that the same migration creates, under the same name or generated prefix, is still there when the migration ends. Creating a policy, and replacing one by a looser one of the same name, don't count.
+
+**What `accessWidening` doesn't cover:**[^POS-13400] creating a row-level security policy, which can open rows to the roles that it names, and replacing one by another of the same name, which can be looser. So under `access-widening-forbidden`, a migration can still let more people read or write rows. On the other targets, no operation counts.
+
+[^POS-13400]: **POS-13400.** The setting `accessWidening` covers the removal of row-level security, and not every operation that lets more people read or write rows. *Applies to:* PostgreSQL. Dropping a row-level security policy counts even if it narrows access, unless a policy that the same migration creates, under the same name or generated prefix, is still there when the migration ends. Creating a row-level security policy, and replacing one by a looser one of the same name, don't count.
+
 
 **Neither setting covers what raw SQL and data transforms do,** because their content is not read. They count as a loss only if their recorded class is `destructive`.[^POS-79931]
 
 [^POS-79931]: **POS-79931.** Under the level `forbidden`, `db update` must refuse an operation that the setting covers, even with `--delete` or `--allow`, and `db migrate` must refuse a run that contains a migration with one. *Applies to:* The settings `dataLoss` and `accessWidening`, in every contract space, on every target. The level of the database counts, or with `--permit-policy-change` the one that the ref declares. A migration that copies the data elsewhere before it drops the original is refused, too: only `--rename`, or `--convert` in `migration plan`, avoids the loss. Raw SQL and a data transform count as a loss only if their recorded class is `destructive`, and never for `accessWidening`.
+
 
 **The defaults are how Prisma behaved before policies existed:** both strategies,[^POS-86363] and `with-consent` for both settings.[^POS-74908] So a database without policies can still be adopted with `db sign`, and a new one created with `db init`.
 
 [^POS-86363]: **POS-86363.** A database that records no change policy permits both `migrate` and `reconcile`. *Applies to:* Every target.
 [^POS-74908]: **POS-74908.** A database that records no level for `dataLoss` or `accessWidening` has the level `with-consent` for it. *Applies to:* Every target.
 
-**What `with-consent` means for a migration.** `db migrate` runs a migration that loses data or removes row-level security without a question.[^POS-69727] For a loss that `migration plan` wrote, the consent was given then, because the command asks before it writes one.[^POS-70927] But it doesn't ask about access, and nobody was asked about a loss that somebody wrote by hand. For these, only the review of the migration stands between the author and the database. A team for which this isn't enough sets `forbidden`.
+
+**What `with-consent` means for a migration.** `db migrate` runs a migration that loses data or removes row-level security without a question.[^POS-69727] For a loss that `migration plan` wrote, the consent was given then, because `migration plan` asks before it writes one.[^POS-70927] Nobody was asked about a loss that somebody wrote by hand, or about the removal of row-level security, for which `migration plan` doesn't ask. For these two, only the review of the migration stands between the author and the database. A team for which this isn't enough sets `forbidden`.
 
 [^POS-69727]: **POS-69727.** Under the levels `with-consent` and `permitted`, `db migrate` runs a migration with operations that the setting covers, without a question. *Applies to:* The settings `dataLoss` and `accessWidening`, on every target, also for a loss that somebody wrote into the migration by hand, and for a change of access, about which `migration plan` doesn't ask.
 [^POS-70927]: **POS-70927.** `migration plan` must have the user's consent to each operation that loses data before it writes a migration. *Applies to:* The application's contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete`. The command doesn't ask about operations that `accessWidening` covers, because the migration can be reviewed before it runs.
+
 
 ## Where the policies live
 
@@ -125,15 +136,18 @@ $ prisma db update --db $PROD
 [^POS-92096]: **POS-92096.** A database must store its policies in a table or collection of its own, and never in a contract signature. *Applies to:* The `policies` column of the one row in `prisma.config` on PostgreSQL and in `prisma_config` on SQLite, MySQL and MariaDB, and the field of the one document in `prisma_config` on MongoDB.
 [^POS-27439]: **POS-27439.** The policies of a database hold for every contract space that a command changes. *Applies to:* Every target. The signature of an extension's contract space carries no policies.
 
-**A ref declares the policies its database should have.** Each setting is optional.[^POS-60968] [Refs](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) says who changes them, and how.
+
+**A ref declares the policies its database should have.** Each setting is optional, and one that is left out isn't compared.[^POS-60968] [Refs](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) says who changes them, and how.
 
 [^POS-60968]: **POS-60968.** Every setting in the `policies` of a ref is optional, and a ref declares nothing about a setting that it leaves out. *Applies to:* Every ref of the application.
 
+
 A command that is connected to a database has to know its rules without a checkout of the repository. A plan that is made offline has to know the rules of the database that the ref describes. So both are needed.
 
-**A policy change isn't written to the migration ledger,**[^POS-16083] which holds applied migrations ([ADR 228](ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)). The history of the ref file records what was declared and when.
+**A policy change isn't written to the migration ledger,**[^POS-16083] the log of executed migrations and of runs of `db init` and `db update` ([ADR 228](ADR%20228%20-%20Migration%20apply%20ledger%20is%20a%20per-migration%20journal.md)). The history of the ref file records what was declared and when.
 
 [^POS-16083]: **POS-16083.** A change of a database's policies must not be written to the migration ledger. *Applies to:* Every target.
+
 
 ## How a database's policies change
 
@@ -144,21 +158,25 @@ A command that is connected to a database has to know its rules without a checko
 [^POS-66362]: **POS-66362.** Prisma 8 must not have a command of its own, such as `db policy set`, that changes the policies of a database without a deploy or `db update` to a ref. *Applies to:* Every target. `migration ref policy` changes only the file of a ref.
 [^POS-43589]: **POS-43589.** `--permit-policy-change` without a ref must fail before the command connects. *Applies to:* `db migrate` and `db update`. The control API refuses it only after it has connected and, unless it only plans, brought Prisma's own tables up to date. A ref that declares no policies is accepted, and changes nothing.
 
+
 **The policies are written only when the run succeeds.** So a failed deploy never leaves a database with a loosened policy and none of the change that needed it. On SQL databases, they are written in the same transaction as the application's signature,[^POS-56630] and on MongoDB, which has no transaction around a run, after it.[^POS-33283] A change that another process made since the check is never overridden: the run fails with `MIGRATION.CONCURRENT_CHANGE`.[^POS-81969] On MongoDB, it may have written its own policies by then, and they stay.
 
 [^POS-56630]: **POS-56630.** New policies must be written in the same transaction as the contract signature of the application. *Applies to:* PostgreSQL, SQLite, MySQL and MariaDB. On PostgreSQL and SQLite this is the transaction of the whole run. On MySQL and MariaDB, the changes to the schema are committed by then.
 [^POS-33283]: **POS-33283.** MongoDB must write new policies only after the last migration and the contract signature of the application. *Applies to:* MongoDB, for a run that changes policies.
 [^POS-81969]: **POS-81969.** A run must fail with `MIGRATION.CONCURRENT_CHANGE`, and never override the change, if another process has changed the policies since they were checked. *Applies to:* Every target. A target with a lock compares them under the lock before it changes the first contract space. MongoDB has none, so it compares them before and again after its writes, and reports the change without being able to prevent it.
 
+
 **A Composer deploy never gives the consent, but leaves every policy change to a person.**[^POS-90889] If the ref's policies differ, it fails, and changes nothing. Whoever administers the database then runs `db migrate --to <ref> --permit-policy-change` from the commit being deployed, because this run also applies the pending migrations. If the ref doesn't permit `migrate`, they use `db update` instead, and Composer can't deploy that database any more.
 
 [^POS-90889]: **POS-90889.** A Composer deploy must never consent to a change of policies. *Applies to:* Every deploy with Composer to a ref whose policies differ from the database's. A person runs `db migrate --to <ref> --permit-policy-change`, or `db update --to <ref> --permit-policy-change` if the ref doesn't permit `migrate`.
+
 
 **No error or advice offers the flag, unless the user gave it in the command that is repeated.**[^POS-56954] [Nor does anything suggest changing a policy in another way.](../../design/subjects/migrations/changing-a-database.md#how-the-policies-change)[^POS-98072] An agent that has run out of ideas acts on whatever an error offers it, and would loosen production's policy to get its deploy through. The command's help and the `prisma-8` skill describe the flag as reference.[^POS-42899]
 
 [^POS-56954]: **POS-56954.** Advice may print a command with `--permit-policy-change` only if the user gave this flag. *Applies to:* Every error, warning and next action.
 [^POS-98072]: **POS-98072.** No error, next action, command output or skill may suggest changing a policy of a database or a ref, not even to tighten it, and not to its owner either. *Applies to:* Everything that Prisma 8 tells a user or agent. Naming `migration ref policy` or `--permit-policy-change`, or describing what they do, counts as suggesting it, with four exceptions. Help and reference documentation, such as the README of the command line and the reference in the skill `prisma-8`, may describe both as facts, but not as an answer to a refusal. The skill may say that they are no way past a refusal, and may use the flag on an empty scratch database that is created to rehearse a deploy. And advice repeats the flag in a command to which the user gave it.
 [^POS-42899]: **POS-42899.** The published skill must describe the `migration ref policy` commands and the flag `--permit-policy-change`. *Applies to:* The skill `prisma-8`, as reference beside the format of a ref file, and never as an answer to a refusal. That no error may suggest them is no reason to remove them from the skill.
+
 
 ## Consequences
 
@@ -179,6 +197,7 @@ A command that is connected to a database has to know its rules without a checko
 [^POS-49172]: **POS-49172.** A command that needs the policies must fail with an error that names where they are recorded if they are invalid or may not be read. *Applies to:* `CONTRACT.DATABASE_POLICIES_CORRUPT` for invalid ones and `CONTRACT.DATABASE_POLICIES_READ_FAILED` for unreadable ones. `migration status` warns instead: always if they are invalid, and if they are unreadable, only if a finding or its advice needs them.
 [^POS-69213]: **POS-69213.** The ids of the operations that disable row-level security, drop, create or rename a policy, and the classes of the last two, are part of the recorded format and must not change. *Applies to:* Operations in `ops.json` on PostgreSQL. `additive` is the class for creating a policy and `widening` for renaming one.
 [^POS-64511]: **POS-64511.** A command that writes a ref must keep the fields `hash`, `invariants` and `policies` that it doesn't mean to change. *Applies to:* Every command that writes a ref. A file with a field that the format doesn't define is refused.
+
 
 ## Alternatives considered
 
