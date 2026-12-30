@@ -19,7 +19,7 @@ This concerns a package that wraps a SQL connection or transaction, creates the 
 beginTransaction: (options) => connection.beginTransaction(options),
 ```
 
-- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/held-begin-state')`, if you pass on the options above. The driver says there what became of a `BEGIN` that it held back: `'start-not-failed'`, `'failed'` or `'start-failed-first-statement-may-be-stored'`, or `undefined` when it sent the `BEGIN` at once. Without it:
+- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/held-begin-state')`, if you pass on the options above. The driver says there what became of a `BEGIN` that it held back: `'start-not-failed'`, `'start-failed-nothing-stored'` or `'start-failed-first-statement-may-be-stored'`, or `undefined` when it sent the `BEGIN` at once. Without it:
   - The error of a transaction that couldn't start is reported as the `cause` of `RUNTIME.TRANSACTION_ROLLBACK_FAILED`.
   - After `DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN_AND_STATEMENT`, middleware is told `rolled-back`, although the first statement may be stored.
   - Two ORM writes that start shortly after each other on one connection can block each other.
