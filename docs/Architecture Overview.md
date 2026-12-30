@@ -1,7 +1,7 @@
 ---
 type: Undivided Page
 title: "Prisma 8 — Architecture Overview"
-description: "Decides the guiding principles, such as contract first, thin core and fat targets, explicit over implicit, and that no warning gives advice that the user can't follow. It also decides which way packages may depend on each other. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old."
+description: "Decides which way packages may depend on each other, and leads to the guiding principles, which stand in Principles. Explains the control plane and the execution plane, the subsystems, how a migration and a query run, and the folders. The raw SQL shown is old."
 x-belongs-to: "/design/overview.md"
 ---
 
@@ -23,38 +23,19 @@ Prisma 8 also addresses the largest weakness in Prisma 7: a monolithic, tightly 
 
 ## Guiding Principles
 
-### Contract-first
-The contract is the center of gravity. A single canonical `contract.json` defines what exists, what’s allowed, and what’s expected. Both planes ingest the same deterministic data. The control plane verifies `storageHash` and `profileHash` against the database's contract signature before acting; the SQL runtime compares the `storageHash`, and the `profileHash` when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution (ADR 006, ADR 010, ADR 021)
+The guiding principles stand in [Principles](design/principles.md), whole and with their reasons, together with the values from the [vision](design/00-purpose/vision.md#values):
 
-### Plans are the product
-We don’t execute intent directly; we compile it into immutable Plans. Every query plan lowers to one statement for predictability, and every migration is a contract→contract edge with verifiable pre and post conditions. Plans are hashable, auditable, and portable across environments (ADR 002, ADR 003, ADR 001, ADR 011)
-
-### Thin core, fat targets
-Keep the core small and stable—contracts, plan model, runtime lifecycle, and policy surfaces—while targets, adapters and extension packs carry dialect logic. A contract lists the capabilities it requires: signing checks that the database's version provides the contract's `db.` capabilities, and the client checks its connection against the contract's `conn.` capabilities. So behavior that differs by database is explicit and swappable without touching core (ADR 005, ADR 112, [ADR 335](architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md))
-
-### The framework provides affordances; targets implement specifics
-The framework's job is to encode behaviour as *affordances* — interfaces, abstract base classes, shape constraints, SPI contracts (`IRNode`, `Namespace`, `Storage`, `ContractSerializer`, `SchemaVerifier`, `AuthoringContributions.entities`). Targets fill in *specifics* — rendering, dialect quirks, native types, target-only kinds. A target author who reaches for an affordance falls into the framework's intended shape by construction; the framework never branches on target identity, never carries target-shape fields on framework types, and never implements behaviour the target should implement. The three-layer polymorphic IR (framework interface → family abstract base → target concrete classes) and the entities contribution mechanism are the structural reifications of this principle. See [the contract's class hierarchy](architecture%20docs/subsystems/1.%20Data%20Contract.md#in-memory-representation-polymorphic-ir-class-hierarchy) and [ADR 185](architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md).
-
-### Familiar with one target, fluent in another
-Because every target consumes the same framework affordances, a developer fluent in one target reads any other target the same way. Learning the second target is learning its *specifics*, not a new architecture: the verifier interface is the same shape across SQL and Mongo families; the hydrator dispatches the same way; the namespace mental model carries even though the underlying object differs (Postgres `schema`, MySQL `database`, Mongo `db`). The framework's affordances produce a common form; the targets fill in their content. This is what makes ecosystem extensibility scale — third-party targets (Cockroach extending Postgres, MongoDB Atlas extending Mongo) inherit the form without inventing a new architecture.
-
-### Domain-first surfaces
-User-facing APIs speak in application-domain terms — models, fields, relations, identity — not in storage terms. Database-specific details (table names, column types, index configurations, FK constraint names) are available but secondary: they appear in explicit overlay stages or target-specific packs rather than being interleaved with domain intent. This keeps contracts readable as domain documentation and portable across targets (ADR 178, ADR 172)
-
-### Explicit over implicit
-No hidden multi round-trips, fallbacks, or adapter heuristics in a lane: each Plan is one statement. Strategies are chosen explicitly via hints, annotations, and capability checks. The ORM client's own calls may run several statements, such as a write that touches several tables, or one query per relation when the contract lacks the capabilities for a one-query include (ADR 164). Outside the ORM client's own calls, multi-step behavior is expressed as explicit pipelines or transactions (ADR 003, ADR 012, ADR 018)
-
-### Compose, don’t configure
-Behavior comes from adapters, extension packs, and runtime plugins, not global flags or magic modes. The ORM is optional and builds the same relational AST the query builder does (ADR 015; ADR 164 for how it runs a call); packs contribute codecs, functions, and ops without changing core implementation (ADR 112), and middleware observes and intercepts what the runtime does (ADR 271)
-
-### Modular, composable packages
-All packages are modular and composable with strict tree‑shakability: only imported components end up in the bundle. Exports are curated and side‑effect free with named, per‑module entry points. We ship ESM‑compatible packages and TypeScript source to maximize modern bundler support and DX.
-
-### Feedback before execution
-Fast, targeted feedback at authoring, planning, and execution time. Offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 021, ADR 333)
-
-### Advice the user can follow
-Prisma gives no warning whose advice the user it reaches can't follow. Nothing they do would make it go away, and it teaches them to ignore the warnings that matter. An error is still reported. So is a fault the user can deal with in another way: the warning then names that way. Prisma also still says what it left out or could not check, because the user would otherwise take the result for complete. A warning that only states a fact and advises nothing, such as a difference in an `observed` object, is still given ([ADR 224](architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md))
+- <a id="contract-first"></a>[Contract-first](design/principles.md#contract-first-every-part-works-from-one-description-of-the-data)
+- <a id="plans-are-the-product"></a>[Plans are the product](design/principles.md#plans-are-the-product-each-query-and-each-migration-is-written-out-before-it-runs)
+- <a id="thin-core-fat-targets"></a>[Thin core, fat targets](design/principles.md#thin-core-fat-targets-the-core-stays-small-and-what-is-specific-to-a-database-is-in-its-target)
+- <a id="the-framework-provides-affordances-targets-implement-specifics"></a>[The framework provides affordances; targets implement specifics](design/principles.md#the-framework-provides-affordances-targets-implement-specifics-the-shared-code-asks-and-each-target-answers)
+- <a id="familiar-with-one-target-fluent-in-another"></a>[Familiar with one target, fluent in another](design/principles.md#familiar-with-one-target-fluent-in-another-whoever-builds-targets-finds-them-all-in-the-same-form)
+- <a id="modular-composable-packages"></a>[Modular, composable packages](design/principles.md#modular-composable-packages-only-what-an-application-imports-ends-up-in-it)
+- <a id="compose-dont-configure"></a>[Compose, don’t configure](design/principles.md#compose-dont-configure-users-add-behavior-by-adding-a-part-and-not-by-setting-a-switch)
+- <a id="domain-first-surfaces"></a>[Domain-first surfaces](design/principles.md#domain-first-surfaces-users-write-about-models-fields-and-relations-and-not-about-tables)
+- <a id="explicit-over-implicit"></a>[Explicit over implicit](design/principles.md#explicit-over-implicit-no-hidden-queries-no-fallbacks-no-guesses)
+- <a id="feedback-before-execution"></a>[Feedback before execution](design/principles.md#feedback-before-execution-a-mistake-is-found-as-early-as-possible)
+- <a id="advice-the-user-can-follow"></a>[Advice the user can follow](design/principles.md#advice-the-user-can-follow-a-warning-advises-only-what-its-reader-can-do)
 
 ## Architecture at a Glance
 
