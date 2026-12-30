@@ -84,7 +84,7 @@ function adviceOf(
  *
  * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
- * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps. Steps that it already has follow the ones about an earlier stop. The ones about an earlier stop are choices without a command: the runner doesn't know the `--db` and `--config` of the run, and a command without them would act on another database.
+ * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. Steps that it already has follow the ones about an earlier stop. The ones about an earlier stop are choices without a command: the runner doesn't know the `--db` and `--config` of the run, and a command without them would act on another database.
  */
 export function unrecordedStop(
   failure: MigrationRunnerFailure,

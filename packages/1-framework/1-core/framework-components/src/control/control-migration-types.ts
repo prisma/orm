@@ -13,7 +13,11 @@ import type { Contract } from '@internal/contract/types';
 import type { ImportRequirement } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
 import type { Result } from '@internal/utils/result';
-import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import {
+  type NextAction,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
 import type { TargetBoundComponentDescriptor } from '../shared/framework-components';
 import type {
@@ -448,6 +452,8 @@ export function migrationRunnerFailure<TCode extends MigrationRunnerFailure['cod
   message: string,
   options?: {
     readonly why?: string | undefined;
+    readonly fix?: string | undefined;
+    readonly nextActions?: readonly NextAction[] | undefined;
     readonly meta?: MigrationRunnerFailureMeta;
     readonly cause?: unknown;
   },
@@ -455,6 +461,8 @@ export function migrationRunnerFailure<TCode extends MigrationRunnerFailure['cod
   const meta = options?.meta ?? {};
   const error = structuredError(code, message, {
     ...ifDefined('why', options?.why),
+    ...ifDefined('fix', options?.fix),
+    ...ifDefined('nextActions', options?.nextActions),
     meta,
     ...ifDefined('cause', options?.cause),
   });
@@ -468,6 +476,8 @@ export function withFailingSpace<TCode extends MigrationRunnerFailure['code']>(
 ): MigrationRunnerFailure & { readonly code: TCode } {
   const attributed = migrationRunnerFailure(failure.code, failure.message, {
     why: failure.why,
+    fix: failure.fix,
+    nextActions: failure.nextActions,
     meta: { ...failure.meta, failingSpace },
     ...ifDefined('cause', failure.cause),
   });

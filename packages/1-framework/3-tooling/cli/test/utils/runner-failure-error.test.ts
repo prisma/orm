@@ -1,13 +1,78 @@
-import { migrationRunnerFailure } from '@internal/framework-components/control';
+import {
+  type MigrationRunnerFailure,
+  migrationRunnerFailure,
+} from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import { dbInitRunnerFailureError } from '../../src/utils/db-init-failure';
+import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
+import { migrateRunnerFailureError } from '../../src/utils/migrate-failure';
 import { runnerFailureError } from '../../src/utils/runner-failure-error';
+import { originOf, toEmitted } from './plan-origins';
 
 const failed = (failingSpace: string | undefined) =>
   migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Operation table.audit failed', {
     why: 'Table already exists. The operations that ran before the failure stay applied.',
     meta: failingSpace === undefined ? {} : { failingSpace },
   });
+
+describe('a failure with steps of its own', () => {
+  const nextActions = [
+    { kind: 'user-choice' as const, label: 'Look at the documents first' },
+    { kind: 'open-url' as const, label: 'The steps', url: 'https://example.com/steps' },
+  ];
+  const invocation = { cwd: '/work/app', configPath: undefined, dbGiven: false };
+  const failedCheck = { operationId: 'op', phase: 'precheck' as const, description: 'no table' };
+  const facts = {
+    failedPrecheck: { operationId: 'op', description: 'no table', planStartsFromSignature: false },
+  };
+  const mongo = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Stopped', {
+    fix: 'Look at the documents first.',
+    nextActions,
+    meta: { failingSpace: 'app', failedCheck },
+  });
+  const sql = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Stopped', {
+    fix: 'Look at the documents first.',
+    nextActions,
+    meta: { failingSpace: 'app', sqlState: '42P01' },
+  });
+  const commands = {
+    'db migrate': (failure: MigrationRunnerFailure) =>
+      migrateRunnerFailureError(failure, facts, undefined, invocation, true),
+    'db update': (failure: MigrationRunnerFailure) =>
+      dbUpdateRunnerFailureError(failure, facts, {
+        migrationPlan: toEmitted(originOf('a')),
+        invocation,
+      }),
+    'db init': (failure: MigrationRunnerFailure) =>
+      dbInitRunnerFailureError(failure, facts, invocation),
+  };
+
+  it.each(
+    Object.entries(commands).flatMap(([command, report]) => [
+      { command, report, database: 'MongoDB', failure: mongo },
+      { command, report, database: 'a SQL database', failure: sql },
+    ]),
+  )('keeps them under $command on $database, and gets no advice', ({ report, failure }) => {
+    const error = report(failure);
+
+    expect({ fix: error.fix, envelope: error.toEnvelope().nextActions }).toEqual({
+      fix: 'Look at the documents first.',
+      envelope: nextActions,
+    });
+  });
+
+  it.each(Object.entries(commands))(
+    'gets the advice of %s when it has none',
+    (_command, report) => {
+      const { fix: _fix, nextActions: _nextActions, ...rest } = mongo;
+      const error = report(migrationRunnerFailure(mongo.code, mongo.message, { meta: rest.meta }));
+
+      expect(error.nextActions).toHaveLength(1);
+      expect(error.nextActions).not.toEqual(nextActions);
+      expect(error.fix).toContain(error.nextActions?.[0]?.label);
+    },
+  );
+});
 
 describe('runnerFailureError', () => {
   it('names the contract space the apply stopped in when it is an extension space', () => {

@@ -748,7 +748,7 @@ Every `prisma` command here addresses the database `prisma.config.ts` names, so 
 
 If the failure was an out-of-band side-effect that left external systems half-changed, repair those by hand before re-applying.
 
-**On MongoDB**, if `db migrate` of Prisma 8.0.1 stopped on the database, follow the section `mongo-recorded-migrations` of the upgrade instructions before you run `db migrate` again: 8.0.1 didn't record the migrations that had finished, and `db migrate` of any release would run them again, which can delete documents without a message. Don't use `db sign` or `db update` there instead: both record the contract without running the data transforms that are left.
+**On MongoDB**, if `db migrate` of Prisma 8.0.1 stopped on the database, follow the section `mongo-recorded-migrations` of the upgrade instructions before you run `db migrate` again: 8.0.1 didn't record the migrations that had finished, and `db migrate` of any release would run them again, which can delete documents without a message. Don't use `db update` there, and `db sign` only as that section says: both record a contract without running the data transforms that lead to it.
 
 Otherwise, the error names the migrations this run recorded, or the contract the database is recorded at, and the migration the next run starts at. `migration status` shows the recorded ones as applied. Finish the migration that stopped:
 
@@ -764,7 +764,7 @@ On a database that had no contract signature before the run, the error can offer
 
 If the error says that the run stopped while it recorded a migration, look with `migration status` first whether it is applied.
 
-If the process was killed during the first run on a database without a signature, every later run can stop at the first migration, although it has finished. A killed run names no operation, so first find out with the user which migrations finished. If that stays unclear, don't write a signature: one that names too few runs a finished migration again, which can delete documents, and one that names too many skips a migration. Then write it by hand, as the upgrade instructions `mongo-recorded-migrations` describe for a database that 8.0.1 stopped.
+If the process was killed during the first run on a database without a signature, every later run can stop at the first migration, although it has finished. A killed run names no operation, so first find out with the user which migrations finished. If that stays unclear, don't write a signature: one that names too few runs a finished migration again, which can delete documents, and one that names too many skips a migration. Then record them as the upgrade instructions `mongo-recorded-migrations` describe for a database that 8.0.1 stopped.
 
 Deploying the old version of the application again undoes nothing, so go forward. While the migration is half done, the version that still runs keeps writing the old shape. MongoDB refuses such a write when a migration has given the collection a new validator, also the one that stopped; the error names those collections. Where a write gets through, a recorded data transform doesn't run again to convert it. So once the old version has stopped, look for documents in the old shape: run the query of each transform's `check` again, and for a transform without one, write a query that finds what it should have changed. Convert what you find with a new migration. It starts and ends at the same contract, so `db migrate` runs it only with an `invariantId` and a ref that requires it: follow *Workflow — Author a migration by hand*.
 

@@ -84,7 +84,7 @@ Prisma 8 does not convert a signature of the singleton shape: the project keeps 
 - On every target the tables, or MongoDB's collections, are created and changed only by the migrations of the target's Prisma contract space.
 
 ## Ownership and lifecycle
-- The migration runner and `prisma db sign` are the only components that update the contract signature
+- The migration runner and `prisma db sign` are the only components that update the contract signature. In one case a user writes it by hand, as the upgrade instructions describe: on a MongoDB database where a run finished migrations without recording them, and only if `db sign` can't
 - It writes `core_hash`, `profile_hash`, and the `invariants` union at the end of a successful edge apply, in the same transaction when transactional DDL is available
 - It also writes an entry to the migration ledger for audit. Where the family has a contract store and the run has the migration's destination contract to store, it first stores that contract, so a failed store leaves no ledger row. A run has none to store under `db.ledgerContracts: false`, for a migration whose snapshot is missing or malformed while the setting is unset, and for a migration of the Prisma contract space ([ADR 344](ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md))
 - When only the contract's required capabilities change, `prisma db sign` writes `profile_hash` after verification confirms the database provides the contract's `db.` capabilities (core_hash remains unchanged)

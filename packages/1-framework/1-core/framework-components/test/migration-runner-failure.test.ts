@@ -64,6 +64,24 @@ describe('withFailingSpace', () => {
     expect(failure.stack).toBe(original.stack);
   });
 
+  it('keeps the steps a failure has of its own', () => {
+    const nextActions = [{ kind: 'user-choice' as const, label: 'Look at the documents first' }];
+    const original = migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Stopped', {
+      fix: 'Look at the documents first.',
+      nextActions,
+    });
+
+    const failure = withFailingSpace(original, 'app');
+
+    expect({ fix: failure.fix, nextActions: failure.nextActions }).toEqual({
+      fix: 'Look at the documents first.',
+      nextActions,
+    });
+    expect(
+      withFailingSpace(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'Stopped'), 'app'),
+    ).not.toHaveProperty('nextActions');
+  });
+
   it('leaves the original failure unchanged', () => {
     const original = migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'Step failed');
 

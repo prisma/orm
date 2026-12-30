@@ -17,6 +17,8 @@ That order makes every postcheck do two jobs: it confirms an operation worked, a
 
 > Before an operation runs, its postchecks may all hold only when the operation's full effect is already in place.
 
+MongoDB breaks this rule in one place: it takes an index that is still being built as done.
+
 A postcheck that also holds for another state lets the runner skip work that was never done. Where the full effect cannot be checked reliably, the operation carries a weaker postcheck or none, and the final check against the end contract catches most differences. [Where a postcheck is weaker than the full effect](#where-a-postcheck-is-weaker-than-the-full-effect) lists each case and what catches it.
 
 ### Example: changing a default from `'open'` to `'closed'`
@@ -260,7 +262,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - Every postcheck must be reviewed against the rule; a weak postcheck silently skips work
 - Some operations carry no postcheck and rely on the final check against the end contract
-- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`.
+- Replaying migrations without a contract signature on a database that is already ahead of a migration fails with `MIGRATION.PRECHECK_FAILED` at that migration, where a looser postcheck would have skipped it. For example, a migration that adds `x int4` fails on a database that already has `x int8`. Such a database is adopted with `db sign`, not by replaying history. When the run has no signature, the precheck failure points to `db sign`. On MongoDB it does so only after asking whether an earlier run stopped part way on the database, and not at all once this run has changed the database, because `db sign` compares only the schema and would record data changes that never ran.
 
 ## Implementation notes
 

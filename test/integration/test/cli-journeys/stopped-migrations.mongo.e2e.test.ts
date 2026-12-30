@@ -328,4 +328,51 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     ]);
     expect(JSON.stringify(json?.nextActions)).not.toMatch(/db sign|"command"/);
   });
+
+  it.each([
+    {
+      stopped: 'only added something',
+      fields: '  a Int?\n\n  @@index([name])',
+      comma: ',',
+      signs: true,
+    },
+    {
+      stopped: 'changed a validator',
+      fields: '  a Int?\n  b Int?',
+      comma: '',
+      signs: false,
+    },
+  ])(
+    'records the finished migrations of a run of 8.0.1 with db sign: $signs, when the migration that stopped had $stopped',
+    async ({ fields, comma, signs }) => {
+      const dbName = `signed_by_command_${signs}`;
+      startProject(dbName);
+      const db = client.db(dbName);
+      const signatures = db.collection<{ _id: string; storageHash: string }>('prisma_signatures');
+      const from = () => ['--from', latestMigrationToHash(ctx)];
+      await planMigration('initial', '', '', []);
+      const atInitial = latestMigrationToHash(ctx);
+      expect((await runMigrate(ctx)).exitCode).toBe(0);
+      const first = await planMigration('first', '  a Int?', countRun('first'), from());
+      const atFirst = latestMigrationToHash(ctx);
+      const stop = `createIndex('counters', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: true }),`;
+      await planMigration('second', fields, comma + stop, from());
+      const counters = db.collection('counters');
+      await counters.insertMany([{ n: 1 }, { n: 1 }]);
+      expect((await runMigrate(ctx)).exitCode).not.toBe(0);
+      await signatures.updateOne({ _id: 'app' }, { $set: { storageHash: atInitial } });
+
+      const signed = await runDbSign(ctx, [first, '--no-advance-ref']);
+
+      expect({
+        exitCode: signed.exitCode,
+        signature: (await signatures.findOne({ _id: 'app' }))?.storageHash,
+      }).toEqual({ exitCode: signs ? 0 : 2, signature: signs ? atFirst : atInitial });
+      if (!signs) return;
+      await counters.updateOne({ n: 1 }, { $set: { n: 2 } });
+      const finished = await runMigrate(ctx);
+      expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
+      expect((await counters.findOne({}))?.['first']).toBe(1);
+    },
+  );
 });
