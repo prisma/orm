@@ -53,7 +53,6 @@ import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
-import { explainUnreadCollections } from './schema-verify/explain-unread-collections';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 
 export interface MongoControlFamilyInstance
@@ -454,21 +453,12 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>;
     }): VerifyDatabaseSchemaResult {
       const contract = asValidatedMongoContract(options.contract);
-      const result = verifyMongoSchema({
+      return verifyMongoSchema({
         contract,
         schema: options.schema,
         strict: options.strict,
         frameworkComponents: options.frameworkComponents,
       });
-      const { unreadCollections } = options.schema;
-      if (adapter === undefined || unreadCollections === undefined) return result;
-      const controlAdapter = getControlAdapter();
-      const extension = extensions.find(
-        ({ contractSpace }) => contractSpace?.headRef.hash === contract.storage.storageHash,
-      );
-      return explainUnreadCollections(result, unreadCollections, (collection) =>
-        controlAdapter.explainUnreadCollection?.(collection, extension?.id),
-      );
     },
 
     async signSpaces(options): Promise<SignSpacesResult> {

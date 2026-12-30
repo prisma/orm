@@ -1,8 +1,8 @@
 /**
- * Collection names that begin with `prisma_` are Prisma's (ADR 338): a MongoDB project leaves alone one it does not know, which a later release may have added, and may not declare one.
+ * Collection names that begin with `prisma_` are Prisma's (ADR 338), so a MongoDB project may not declare one. A release leaves alone a collection that a later one added for Prisma, which it knows by a mark in the validator (ADR 339). Any other collection of such a name is the project's own.
  */
 
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -17,6 +17,7 @@ import {
   parseJsonOutput,
   runContractEmit,
   runDbInit,
+  runDbSchema,
   runDbSign,
   runDbUpdate,
   runDbVerify,
@@ -83,119 +84,63 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
     return { ctx, db: client.db(dbName), storeIn };
   }
 
-  it('no command plans to drop an unknown one, or reports it', async () => {
+  describe('a collection that a later release added for Prisma', () => {
+    /** A project at its contract, in a database to which a later release has added `prisma_later`. */
+    async function setupLater(dataLoss: string) {
+      const { ctx, db } = await setup('locks');
+      expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+      await db.collection<{ _id: number; policies: object }>('prisma_config').insertOne({
+        _id: 1,
+        policies: {
+          change: ['migrate', 'reconcile'],
+          dataProtection: { dataLoss, accessWidening: 'access-widening-with-consent' },
+        },
+      });
+      await db.createCollection('prisma_later', {
+        validator: {
+          $jsonSchema: {
+            bsonType: 'object',
+            additionalProperties: false,
+            properties: { _id: { bsonType: 'int' }, _prisma: { bsonType: ['null', 'bool'] } },
+          },
+        },
+      });
+      await db.collection<{ _id: number }>('prisma_later').insertOne({ _id: 1 });
+      return { ctx, db };
+    }
+
+    it.each(['data-loss-with-consent', 'data-loss-permitted'])(
+      'is left alone by every command, under %s',
+      async (dataLoss) => {
+        const { ctx, db } = await setupLater(dataLoss);
+
+        const update = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+        const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+        const strict = await runDbVerify(ctx, ['--strict', '--json']);
+        const schema = await runDbSchema(ctx, ['--json']);
+
+        expect(parseJsonOutput(update)).toMatchObject({ operations: [] });
+        for (const [what, run] of Object.entries({ update, init, strict, schema })) {
+          expectSuccess(run, what);
+          expect(run.stdout, what).not.toContain('prisma_later');
+        }
+        expect(await db.collection('prisma_later').countDocuments()).toBe(1);
+      },
+    );
+  });
+
+  it("a project's own one that no contract declares is an ordinary collection", async () => {
     const { ctx, db } = await setup('locks');
-    await db.createCollection('prisma_later', {
-      validator: { $jsonSchema: { bsonType: 'object' } },
-    });
-    await db.collection('prisma_later').insertOne({ kept: true });
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+    await db.collection('prisma_locks').insertOne({ name: 'kept' });
 
     const update = await runDbUpdate(ctx, ['--no-interactive', '--json']);
     const strict = await runDbVerify(ctx, ['--strict', '--json']);
 
-    expectSuccess(update, 'db update');
-    expect(parseJsonOutput(update)).toMatchObject({
-      operations: [{ label: 'Create collection locks' }],
-    });
-    expectSuccess(strict, 'db verify --strict');
-    expect(strict.stdout).not.toContain('prisma_later');
-    expect(await db.collection('prisma_later').countDocuments()).toBe(1);
-  });
-
-  it('db sign and db verify say that a declared one is there but not read, and to rename it', async () => {
-    const { ctx, db } = await setup('prisma_locks');
-    await db.collection('prisma_locks').insertOne({ name: 'kept' });
-
-    const sign = await runDbSign(ctx, ['--json']);
-    const verify = await runDbVerify(ctx, ['--schema-only', '--json']);
-    const human = await runDbVerify(ctx, ['--schema-only']);
-
-    const command = 'db.getCollection("prisma_locks").renameCollection(<new name>)';
-    for (const run of [sign, verify]) {
-      expect(run.exitCode).not.toBe(0);
-      expect(run.stdout).toContain('Do not create it: its documents are there.');
-      expect(run.stdout).toContain(JSON.stringify(command).slice(1, -1));
-    }
-    expect(human.stderr).toContain('missing: prisma_locks. The database has this collection');
-
-    await db.collection('prisma_locks').rename('app_locks');
-    writeFileSync(join(ctx.testDir, 'contract.prisma'), LOCK_IN('app_locks'), 'utf-8');
-    expectSuccess(await runContractEmit(ctx), 'contract emit with the new name');
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
-    expectSuccess(await runDbSign(ctx, ['--json']), 'db sign after the rename');
-    expect(await db.collection('app_locks').countDocuments()).toBe(1);
-  });
-
-  it('a project that comes from Prisma 6 follows what db sign says, and signs with its documents', async () => {
-    const { ctx, db } = await setup('locks');
-    const config = readFileSync(
-      join(fixtureAppDir, 'fixtures/mongo-cli-journeys/prisma.config.prisma6.ts'),
-      'utf-8',
-    );
-    const url = new URL(replSet.getUri());
-    url.pathname = `/${db.databaseName}`;
-    writeFileSync(
-      ctx.configPath,
-      config.replace('{{DB_URL}}', () => url.toString()),
-      'utf-8',
-    );
-    const storeIn = async (collection: string) => {
-      writeFileSync(
-        join(ctx.testDir, 'schema.prisma'),
-        `datasource db {\n  provider = "mongodb"\n  url      = env("DATABASE_URL")\n}\n\nmodel Lock {\n  id   String @id @default(auto()) @map("_id") @db.ObjectId\n  name String @unique\n\n  @@map("${collection}")\n}\n`,
-        'utf-8',
-      );
-      expectSuccess(await runContractEmit(ctx), `contract emit with ${collection}`);
-    };
-    const indexIn = (collection: string) =>
-      db
-        .collection(collection)
-        .createIndex({ name: 1 }, { unique: true, name: 'prisma_locks_name_key' });
-    await db.collection('prisma_locks').insertOne({ name: 'kept' });
-    await indexIn('prisma_locks');
-    await storeIn('prisma_locks');
-
-    const refused = await runDbSign(ctx, []);
-
-    expect(refused.exitCode).not.toBe(0);
-    expect(refused.stderr).toContain('missing: prisma_locks. The database has this collection');
-    expect(refused.stderr).toContain('still runs with Prisma 6');
-
-    await storeIn('app_locks');
-    await db.collection('prisma_locks').rename('app_locks');
-    const oldIndexName = await runDbSign(ctx, []);
-    expect(oldIndexName.exitCode).not.toBe(0);
-    expect(oldIndexName.stderr).toContain('mismatch: app_locks/index:app_locks_name_key');
-    expect(oldIndexName.stderr).toContain('db update');
-
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
-    expect((await db.collection('app_locks').indexes()).map(({ name }) => name)).toEqual([
-      '_id_',
-      'app_locks_name_key',
-    ]);
-    expectSuccess(await runDbSign(ctx, []), 'db sign after db update');
-    expectSuccess(await runDbVerify(ctx, []), 'db verify after the rename');
-    expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
-  });
-
-  it('db verify sends the owner of a collection prisma_config to db sign, which says how to move it and changes nothing', async () => {
-    const { ctx, db } = await setup('prisma_config');
-    await db.collection('prisma_config').insertOne({ name: 'kept' });
-
-    const verify = await runDbVerify(ctx, ['--schema-only']);
-    const sign = await runDbSign(ctx, []);
-
-    expect(verify.exitCode).not.toBe(0);
-    expect(verify.stderr).toContain(
-      "If the documents in it are your application's, run `prisma db sign` first",
-    );
-    expect(sign.exitCode).not.toBe(0);
-    expect(sign.stderr).toContain('prisma_config');
-    expect(sign.stderr).toContain('renameCollection');
-    expect((await db.listCollections().toArray()).map(({ name }) => name)).toEqual([
-      'prisma_config',
-    ]);
-    expect(await db.collection('prisma_config').find().toArray()).toMatchObject([{ name: 'kept' }]);
+    expect(engineError(update)).toMatchObject({ code: 'CLI.CONSENT_REQUIRED' });
+    expect(strict.exitCode).not.toBe(0);
+    expect(strict.stdout).toContain('prisma_locks');
+    expect(await db.collection('prisma_locks').countDocuments()).toBe(1);
   });
 
   it('refuses a contract that declares one', async () => {
@@ -216,29 +161,6 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
       },
     });
   });
-
-  /** A database the published release signed for `Lock` in `prisma_locks`, with a document in it, and the contract that now stores `Lock` in `app_locks`. This release refuses such a contract, so its signature and snapshot are written by hand. */
-  async function setupOldName({ snapshot }: { readonly snapshot: boolean }) {
-    const { ctx, db, storeIn } = await setup('locks');
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
-    await db.collection('locks').rename('prisma_locks');
-    await db.collection('prisma_locks').insertOne({ name: 'kept' });
-
-    await storeIn('prisma_locks');
-    const contractPath = join(ctx.outputDir, 'contract.json');
-    const { storage } = JSON.parse(readFileSync(contractPath, 'utf-8'));
-    await db
-      .collection<{ _id: string }>('prisma_signatures')
-      .updateOne({ _id: 'app' }, { $set: { storageHash: storage.storageHash } });
-    if (snapshot) {
-      const entry = join(ctx.testDir, 'migrations/snapshots', storage.storageHash);
-      mkdirSync(entry, { recursive: true });
-      copyFileSync(contractPath, join(entry, 'contract.json'));
-      copyFileSync(join(ctx.outputDir, 'contract.d.ts'), join(entry, 'contract.d.ts'));
-    }
-    await storeIn('app_locks');
-    return { ctx, db };
-  }
 
   it.each([
     { command: 'db update', run: runDbUpdate },
@@ -263,39 +185,51 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
       await db.collection('prisma_locks').rename('app_locks');
       const again = await run(ctx, ['--no-interactive', '--json']);
       expectSuccess(again, 'the command after the rename');
-      expect(again.stdout).not.toContain('MIGRATION.COLLECTION_NOT_READ');
       expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
     },
   );
 
-  it('db update refuses to leave the documents behind, and its command moves them', async () => {
-    const { ctx, db } = await setupOldName({ snapshot: true });
+  it('a project that comes from Prisma 6 signs its database, maps the model to another name, and db update renames the collection', async () => {
+    const { ctx, db } = await setup('locks');
+    const config = readFileSync(
+      join(fixtureAppDir, 'fixtures/mongo-cli-journeys/prisma.config.prisma6.ts'),
+      'utf-8',
+    );
+    const url = new URL(replSet.getUri());
+    url.pathname = `/${db.databaseName}`;
+    writeFileSync(
+      ctx.configPath,
+      config.replace('{{DB_URL}}', () => url.toString()),
+      'utf-8',
+    );
+    const storeIn = async (collection: string) => {
+      writeFileSync(
+        join(ctx.testDir, 'schema.prisma'),
+        `datasource db {\n  provider = "mongodb"\n  url      = env("DATABASE_URL")\n}\n\nmodel Lock {\n  id   String @id @default(auto()) @map("_id") @db.ObjectId\n  name String @unique\n\n  @@map("${collection}")\n}\n`,
+        'utf-8',
+      );
+      expectSuccess(await runContractEmit(ctx), `contract emit with ${collection}`);
+    };
+    await db.collection('prisma_locks').insertOne({ name: 'kept' });
+    await db
+      .collection('prisma_locks')
+      .createIndex({ name: 1 }, { unique: true, name: 'prisma_locks_name_key' });
+    await storeIn('prisma_locks');
 
+    expectSuccess(await runDbSign(ctx, []), 'db sign');
+    expectSuccess(await runDbVerify(ctx, []), 'db verify');
     const refused = await runDbUpdate(ctx, ['--no-interactive', '--json']);
-
     expect(engineError(refused)).toMatchObject({ code: 'MIGRATION.PLANNING_FAILED' });
-    const command = 'db.getCollection("prisma_locks").renameCollection("app_locks")';
-    expect(refused.stdout).toContain(JSON.stringify(command).slice(1, -1));
-    await db.collection('prisma_locks').rename('app_locks');
 
-    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
+    await storeIn('app_locks');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update with the new name');
+
     expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
-    expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+    expect((await db.collection('app_locks').indexes()).map(({ name }) => name)).toEqual([
+      '_id_',
+      'app_locks_name_key',
+    ]);
+    expect(await db.listCollections({ name: 'prisma_locks' }).toArray()).toEqual([]);
+    expectSuccess(await runDbVerify(ctx, []), 'db verify after the rename');
   });
-
-  it.each([
-    { command: 'db update', run: runDbUpdate },
-    { command: 'db init', run: runDbInit },
-  ])(
-    '$command warns that it does not read the old collection when it cannot tell',
-    async ({ run }) => {
-      const { ctx, db } = await setupOldName({ snapshot: false });
-
-      const ran = await run(ctx, ['--no-interactive', '--json']);
-
-      expectSuccess(ran, 'the run');
-      expect(ran.stdout).toContain('MIGRATION.COLLECTION_NOT_READ');
-      expect(await db.collection('prisma_locks').countDocuments()).toBe(1);
-    },
-  );
 });

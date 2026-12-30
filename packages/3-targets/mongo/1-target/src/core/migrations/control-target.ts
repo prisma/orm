@@ -51,6 +51,7 @@ import {
   readPlanOperations,
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
+import { ensureNoOperationOnPrismaCollections } from './prisma-collection-operations';
 import {
   reservedCollectionRefusal,
   reservedCollectionSummary,
@@ -245,6 +246,10 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
           // A refused operation stops the run before any space changes the database.
           for (const spaceOptions of perSpaceOptions) readPlanOperations(spaceOptions);
+          await ensureNoOperationOnPrismaCollections(perSpaceOptions, () => {
+            cachedDeps ??= family.createRunnerDependencies({ driver });
+            return cachedDeps;
+          });
           const writesPolicies = perSpaceOptions.some(
             ({ databasePolicies }) => databasePolicies !== undefined,
           );

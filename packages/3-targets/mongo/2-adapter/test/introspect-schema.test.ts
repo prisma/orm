@@ -205,21 +205,27 @@ describe('introspectSchema', () => {
     const ir = await introspectSchema(db);
 
     expect(ir.collectionNames).toEqual(['users']);
-    expect(ir.unreadCollections).toEqual([
-      '_prisma_migrations',
-      'prisma_config',
-      'prisma_ledger',
-      'prisma_signatures',
-    ]);
   });
 
-  it("skips a collection a later release may have made, names it, and reads a project's prisma_swap_ collection", async () => {
-    for (const name of ['prisma_later', 'prisma_swap_users']) await db.createCollection(name);
+  it('skips a collection a later release added for Prisma, and reads one of the project with such a name', async () => {
+    await db.createCollection('prisma_later', {
+      validator: {
+        $jsonSchema: {
+          bsonType: 'object',
+          properties: { _id: {}, _prisma: { bsonType: ['null', 'bool'] } },
+        },
+      },
+    });
+    await db.createCollection('prisma_locks', {
+      validator: { $jsonSchema: { bsonType: 'object', properties: { _id: {} } } },
+    });
+    await db.createCollection('locks', {
+      validator: { $jsonSchema: { bsonType: 'object', properties: { _prisma: {} } } },
+    });
 
     const ir = await introspectSchema(db);
 
-    expect(ir.collectionNames).toEqual(['prisma_swap_users']);
-    expect(ir.unreadCollections).toEqual(['prisma_later']);
+    expect(ir.collectionNames).toEqual(['locks', 'prisma_locks']);
   });
 
   it('skips views', async () => {

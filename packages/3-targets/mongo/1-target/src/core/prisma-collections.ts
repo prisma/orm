@@ -29,13 +29,35 @@ export const PRISMA_COLLECTION_PREFIX = 'prisma_';
 /** What a collection name begins with that the planner gives a project to move two collections through whose names trade places. The project declares it, so it is the project's own. */
 export const SWAP_COLLECTION_PREFIX = 'prisma_swap_';
 
-/** Whether the name of `collection` is Prisma's: one that begins with `prisma_`, or the one the release candidates of Prisma 8 used. Introspection leaves such collections out, so a release leaves alone a collection a later release added, and a contract space other than `_prisma` may not declare them. */
-export function isReservedCollectionName(collection: string): boolean {
+function hasPrismaPrefix(collection: string): boolean {
   return (
-    holdsPrismaRecords(collection) ||
-    (collection.startsWith(PRISMA_COLLECTION_PREFIX) &&
-      !collection.startsWith(SWAP_COLLECTION_PREFIX))
+    collection.startsWith(PRISMA_COLLECTION_PREFIX) &&
+    !collection.startsWith(SWAP_COLLECTION_PREFIX)
   );
+}
+
+/** Whether the name of `collection` is Prisma's, also when no release uses it yet, so that a contract space other than `_prisma` may not declare it (ADR 338). A database can still have a collection of the project's own under such a name: {@link isPrismaCollection}. */
+export function isReservedCollectionName(collection: string): boolean {
+  return holdsPrismaRecords(collection) || hasPrismaPrefix(collection);
+}
+
+/** The property that the validator of each collection declares which a release after `8.0.1` adds for Prisma's own records. No document has it. It must never change, because earlier releases know a later release's collection only by it (ADR 339). */
+export const PRISMA_COLLECTION_MARK = '_prisma';
+
+function valueAt(value: unknown, path: readonly string[]): unknown {
+  return path.reduce<unknown>(
+    (at, key) => (typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined),
+    value,
+  );
+}
+
+/** Whether a collection, as `listCollections` reports it, is Prisma's own: one of this release's or the release candidates', or one a later release added, which carries {@link PRISMA_COLLECTION_MARK}. */
+export function isPrismaCollection(listed: Readonly<Record<string, unknown>>): boolean {
+  const name = listed['name'];
+  if (typeof name !== 'string') return false;
+  if (holdsPrismaRecords(name)) return true;
+  const mark = ['options', 'validator', '$jsonSchema', 'properties', PRISMA_COLLECTION_MARK];
+  return hasPrismaPrefix(name) && valueAt(listed, mark) !== undefined;
 }
 
 /** Where messages say the MongoDB target keeps Prisma's own collections, and where the release candidates of Prisma 8 kept them. */

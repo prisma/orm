@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import type { Contract, ControlPolicy } from '@internal/contract/types';
 import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
@@ -27,7 +27,6 @@ import {
   type CollectionControl,
   collectionControlOf,
   declaredCollection,
-  plansChangesTo,
 } from './mongo-control-policy';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { OpFactoryCall } from './op-factory-call';
@@ -371,6 +370,17 @@ function planCollectionDiff(
     }
   }
   return { collCreates, drops, creates, validatorOps, mutableOptionOps, collDrops, conflicts };
+}
+
+function plansChangesTo(policy: ControlPolicy, collectionExists: boolean): boolean {
+  switch (policy) {
+    case 'managed':
+      return true;
+    case 'tolerated':
+      return !collectionExists;
+    default:
+      return false;
+  }
 }
 
 function planValidatorDiffCall(

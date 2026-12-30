@@ -47,7 +47,10 @@ const GO_AROUND =
 
 /** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
 export function correctOrGoAround(
-  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
+  code:
+    | 'MIGRATION.CONTRACT_SPACE_VIOLATION'
+    | 'MIGRATION.INVALID_OPERATION_ENTRY'
+    | 'MIGRATION.OPERATION_UNSUPPORTED',
   change: string,
 ): Advice {
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;

@@ -1,11 +1,5 @@
-import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import {
-  APP_SPACE_ID,
-  isPrismaContractSpace,
-  type ResolvedMigrationStatement,
-} from '@internal/framework-components/control';
-import { type MongoContract, mongoModelsOf } from '@internal/mongo-contract';
-import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import type { Contract } from '@internal/contract/types';
+import { APP_SPACE_ID, isPrismaContractSpace } from '@internal/framework-components/control';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import type { Advice } from '../mongo-target-errors';
 import {
@@ -15,9 +9,6 @@ import {
   PRISMA_COLLECTION_PREFIX,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { collectionControlOf, plansChangesTo } from './mongo-control-policy';
-import { documentCollectionOf } from './mongo-model-coordinates';
-import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /**
  * The collections of a contract space other than `_prisma` that take a name reserved for Prisma's own collections. Only the `_prisma` space's contract may declare them, so Prisma's collections are never mixed with a project's own.
@@ -139,107 +130,5 @@ function prefixWhy(
   if (!fromDatabase) {
     return `${PREFIX_RESERVED} So ${map}. Then run the command again. If a database already holds documents in "${name}", a migration planned from the contract that database is at renames the collection with them. ${stopWrites(name, 'that uses the new name')}. Only then apply the migration.`;
   }
-  return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: it can create the new collection empty and leave them behind. ${stopWrites(name, 'that uses the new name')}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection(${JSON.stringify(name)}).renameCollection(<new name>). Then run this command again, and deploy the application.`;
-}
-
-interface LeftBehindCollection {
-  readonly from: string;
-  /** Every collection the destination stores a model of `from` in. */
-  readonly to: readonly string[];
-  /** Whether the destination also stores a model of another collection in one of `to`. */
-  readonly merged: boolean;
-}
-
-interface UnreadCollectionsInput {
-  readonly spaceId: string;
-  /** The contract the database was signed with, or `null` when the command has no copy of it. */
-  readonly from: Contract | null;
-  readonly to: MongoContract;
-  readonly schema: MongoSchemaIR;
-  readonly statements: readonly ResolvedMigrationStatement[];
-}
-
-/** The unread collections that are not Prisma's own of today, so a project or a later release made them. */
-function unknownCollections(schema: MongoSchemaIR): readonly string[] {
-  return (schema.unreadCollections ?? []).filter((name) => !holdsPrismaRecords(name));
-}
-
-/**
- * The unread collections of the database that certainly hold documents of the project which the plan would leave behind: the starting contract stores a model there, and the plan would create a collection the destination stores such a model in. It would create it empty instead of renaming the old one, which it does not see.
- */
-function collectionsLeftBehind({
-  from,
-  to: destination,
-  schema,
-  statements,
-}: UnreadCollectionsInput): readonly LeftBehindCollection[] {
-  const unknown = unknownCollections(schema);
-  if (from === null || unknown.length === 0) return [];
-  const renamed = new Map(
-    statements.flatMap((statement) =>
-      statement.kind === 'rename' && statement.entity === 'model'
-        ? [[statement.from.model, statement.to.model] as const]
-        : [],
-    ),
-  );
-  const models = Object.keys(mongoModelsOf(from.domain, UNBOUND_NAMESPACE_ID));
-  const collectionIn = (contract: Contract, model: string) =>
-    documentCollectionOf(contract, { namespaceId: asNamespaceId(UNBOUND_NAMESPACE_ID), model });
-  const moves = models.flatMap((model) => {
-    const source = collectionIn(from, model);
-    const target = collectionIn(destination, renamed.get(model) ?? model);
-    return source === undefined || target === undefined ? [] : [{ source, target }];
-  });
-  return unknown.flatMap((collection) => {
-    const to = [
-      ...new Set(moves.flatMap(({ source, target }) => (source === collection ? [target] : []))),
-    ];
-    const createsOne = to.some(
-      (target) =>
-        schema.collection(target) === undefined &&
-        plansChangesTo(collectionControlOf(destination, from, target).policy, false),
-    );
-    const merged = moves.some(({ source, target }) => source !== collection && to.includes(target));
-    return createsOne ? [{ from: collection, to, merged }] : [];
-  });
-}
-
-export function leftBehindRefusals(input: UnreadCollectionsInput): readonly MongoPlannerConflict[] {
-  return collectionsLeftBehind(input).map(({ from, to, merged }) => {
-    const names = to.map((name) => `"${name}"`).join(', ');
-    const [only, ...others] = to;
-    const unread = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so this command does not read collection "${from}"`;
-    return only !== undefined && others.length === 0 && !merged
-      ? {
-          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-          summary: `Cannot rename collection "${from}" to "${only}": the old name is reserved for Prisma's own collections`,
-          why: `${unread} and cannot rename it. It would create "${only}" empty and leave the documents behind. Stop the application's writes to "${from}", rename it yourself with db.getCollection(${JSON.stringify(from)}).renameCollection(${JSON.stringify(only)}), and run this command again.`,
-        }
-      : {
-          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-          summary: `Cannot move the documents of collection "${from}" to ${names}: the old name is reserved for Prisma's own collections`,
-          why: `${unread} and cannot move its documents. It would leave them behind. Do not rename the collection: ${others.length > 0 ? 'the contract now stores its models in different collections' : `the contract now stores models of other collections in ${names} too`}, so a rename would not put every document where its model reads it. Stop the application's writes to "${from}", copy each model's documents into its new collection yourself, drop "${from}" when you have checked them, and run this command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how.`,
-        };
-  });
-}
-
-/**
- * A warning for each unread collection of the database, when the plan creates a collection or the contract changed: only then can the project have stopped storing documents in it. The plan cannot tell a collection of the project from one a later release of Prisma made, so the text does not say to rename it.
- */
-export function unreadCollectionWarnings(
-  input: UnreadCollectionsInput,
-): readonly MongoPlannerConflict[] {
-  const { spaceId, from, to, schema } = input;
-  const unknown = unknownCollections(schema);
-  if (spaceId !== APP_SPACE_ID || unknown.length === 0) return [];
-  const createsCollection = Object.values(to.storage.namespaces)
-    .flatMap(({ entries }) => Object.keys(entries.collection ?? {}))
-    .some((collection) => schema.collection(collection) === undefined);
-  const contractChanged = from !== null && from.storage.storageHash !== to.storage.storageHash;
-  if (!createsCollection && !contractChanged) return [];
-  return unknown.map((collection) => ({
-    kind: 'MIGRATION.COLLECTION_NOT_READ',
-    summary: `Collection "${collection}" is not read, because names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's`,
-    why: `A later release of Prisma may have made it for its own records: then leave it alone. But if an earlier version of this project's contract stored a model in "${collection}", its documents are still there and no model reads them now. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to move them.`,
-  }));
+  return `${PREFIX_RESERVED} So ${map}. If "${name}" holds documents of the project, do not run this command again yet: without a copy of the contract the database was signed with, it does not see that the collection has a new name. It then creates the new one empty and plans to drop the old one with its documents. ${stopWrites(name, 'that uses the new name')}. Then rename the collection: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection(${JSON.stringify(name)}).renameCollection(<new name>). Then run this command again, and deploy the application. MongoDB before 9.0 cannot rename a time-series collection: for that, the upgrade instructions at ${APP_UPGRADE_GUIDES_URL} have the steps.`;
 }

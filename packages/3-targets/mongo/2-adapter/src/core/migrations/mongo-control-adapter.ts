@@ -67,7 +67,6 @@ import {
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, requireMongoControlDriver } from './mongo-control-driver';
-import { unreadCollectionWhy } from './unread-collection-why';
 
 function policiesDocument(policies: DatabasePolicies): MongoValue {
   const stored = storedDatabasePolicies(policies);
@@ -163,9 +162,6 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
-  readonly explainUnreadCollection?: (collection: string, extension?: string) => string =
-    unreadCollectionWhy;
-
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly signatureLocation: string = MONGO_SIGNATURE_COLLECTION;

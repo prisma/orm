@@ -1660,7 +1660,8 @@ function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget 
     : undefined;
 }
 
-function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
+/** Where a raw aggregate copies to, if it does. */
+export function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
   if (!(plan.command instanceof RawAggregateCommand)) return undefined;
   for (const stage of plan.command.pipeline) {
     const merge: unknown = Reflect.get(stage, '$merge');

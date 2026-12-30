@@ -963,7 +963,8 @@ export interface MongoOperationsLocation {
   >[];
 }
 
-function migrationPlaceOf(
+/** The migration an operation of a plan belongs to, and its position there. */
+export function migrationPlaceOf(
   index: number,
   location: MongoOperationsLocation | undefined,
 ): { readonly position: number; readonly migration: string | undefined } {
