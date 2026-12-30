@@ -72,17 +72,22 @@ export function keyInKind(
   place: { readonly field: string; readonly steps: readonly JsonPathStep[] },
   key: string,
 ) {
-  return ({ properties }: ValidatorDocumentShape): FieldInKind => {
+  return ({ properties, closed }: ValidatorDocumentShape): FieldInKind => {
+    if (!closed && !Object.hasOwn(properties, place.field)) return 'absent';
     let objects = withBranches(
       Object.hasOwn(properties, place.field) ? properties[place.field] : undefined,
     );
     for (const step of place.steps) {
       if (objects.some(saysNothingInside)) return 'absent';
-      objects = objects.flatMap((schema) =>
+      const inside = objects.flatMap((schema) =>
         step.kind === 'wildcard'
           ? partsOf(schema, 'items')
           : partsOf(partsOf(schema, 'properties')[0], step.name),
       );
+      const mayBeInside =
+        step.kind === 'member' && objects.some((schema) => canHold(schema, [step.name]));
+      if (inside.length === 0 && mayBeInside) return 'absent';
+      objects = inside;
     }
     if (objects.some(saysNothingInside)) return 'absent';
     const described = objects.filter((schema) => partsOf(schema, 'properties').length > 0);

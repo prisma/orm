@@ -180,6 +180,7 @@ import {
   typedValueFrom,
 } from './mongo-typed-document';
 import {
+  changeDocumentsSteps,
   changeMigrationSteps,
   fieldProblemsOf,
   giveValuesUnderDbUpdate,
@@ -1382,20 +1383,21 @@ function backfillStatements(
   });
 }
 
-function byHandWays(source: OperationSource): string {
-  return source === 'appMigration'
-    ? "with a dataTransform in the migration's migration.ts, or in mongosh"
-    : 'in mongosh';
-}
+/** The other way to run an update that was named for mongosh. */
+const IN_A_DATA_TRANSFORM =
+  'If no database has applied the migration, you can instead change its migration.ts: make such an update with a dataTransform before this operation.';
 
 /** How to change documents by hand while the old validator, which may reject their new shape, is in place. */
 function byHandAdvice(collection: string, source: OperationSource): string {
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${byHandWays(source)} with an update command that sets bypassDocumentValidation: true, such as ${bypassingUpdate(collection)}.`;
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as ${bypassingUpdate(collection)}.${source === 'appMigration' ? ` ${IN_A_DATA_TRANSFORM}` : ''}`;
 }
 
 function bypassingUpdate(collection: string): string {
   return `db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true })`;
 }
+
+const PASS_OVER =
+  'set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them';
 
 /**
  * The steps for documents that fail a validator change's check, for when the runner gives them itself. A step that changes the migration says that no database may have applied it. None deletes the migration to plan it again for a value: `changeMigrationSteps` says why.
@@ -1465,15 +1467,13 @@ function documentCheckRemedy({
       : []),
   ];
   if (source !== 'appMigration') return byHand;
-  const passOver =
-    'set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them';
   if (ownSteps !== undefined) {
     return [
       ...byHand,
       ...(mayPassOver
         ? [
             edit(
-              `If no database has applied the migration, you can instead change its migration.ts: ${passOver}`,
+              `If no database has applied the migration, you can instead change its migration.ts: ${PASS_OVER}`,
             ),
           ]
         : []),
@@ -1483,7 +1483,7 @@ function documentCheckRemedy({
   return [
     ...byHand,
     edit(
-      `If no database has applied the migration, you can instead change its migration.ts: change the documents with a dataTransform before this operation, or ${passOver}`,
+      `If no database has applied the migration, you can instead change its migration.ts: change the documents with a dataTransform before this operation, or ${PASS_OVER}`,
     ),
     runMigrationTs('After you added the dataTransform or set checkDocuments in migration.ts'),
     choice(
@@ -3359,9 +3359,8 @@ export class MongoMigrationRunner {
       }
       if (hadValidator) return [...backfills.sentences, byHandAdvice(collection, source)];
       return [
-        source === 'appMigration'
-          ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
-          : 'Change them with an update in mongosh.',
+        'Change them with an update in mongosh.',
+        ...(source === 'appMigration' ? [IN_A_DATA_TRANSFORM] : []),
       ];
     })();
     const ran = ranBefore(position);
@@ -3406,7 +3405,7 @@ export class MongoMigrationRunner {
         appMigration: hasUnknownFields
           ? []
           : [
-              "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
+              `If no database has applied the migration, you can instead change its migration.ts: ${PASS_OVER}. Then run that migration.ts with node, and run the command again.`,
             ],
         extensionMigration: [`${EXTENSION_MIGRATION_TEXT}.`],
         contract: [],
@@ -3427,9 +3426,10 @@ export class MongoMigrationRunner {
         cause,
         remedy,
         advice:
-          ownSteps !== undefined && source === 'appMigration'
+          ownSteps !== undefined && fieldProblems !== undefined && source === 'appMigration'
             ? adviceOfSteps([
                 ...ownSteps.nextActions,
+                ...changeDocumentsSteps(collection, fieldProblems, model),
                 ...goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY'),
               ])
             : ownSteps,

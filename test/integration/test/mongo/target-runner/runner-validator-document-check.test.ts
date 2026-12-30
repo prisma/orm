@@ -64,7 +64,7 @@ const schemaWithPlan = {
 };
 
 const CHECK_DOCUMENTS_FALSE =
-  "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.";
+  'If no database has applied the migration, you can instead change its migration.ts: set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them. Then run that migration.ts with node, and run the command again.';
 const NO_VALIDATOR_BY_HAND = 'Change them with an update in mongosh.';
 const usersWithPlan = {
   target: 'mongo',

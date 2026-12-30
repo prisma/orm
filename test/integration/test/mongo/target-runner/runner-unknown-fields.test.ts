@@ -37,6 +37,14 @@ const RUN_STEPS = [
       'When you have changed that migration.ts, run it with node, which writes its ops.json; until then, the same error comes back',
   },
   { kind: 'user-choice', label: 'When it has run, run the command again' },
+];
+const APPLIED =
+  'If a database has applied the migration, you can leave its files as they are and change the documents of this database.';
+const RENAME_TITLE_BY_HAND = {
+  kind: 'user-choice',
+  label: `${APPLIED} If "title" was renamed, run db.runCommand({ update: "items", updates: [{ q: { "title": { $exists: true }, "<new name>": { $exists: false } }, u: { $rename: { "title": "<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh. That leaves out a document that already has a value under the new name. Then run the command again`,
+};
+const GO_AROUND = [
   {
     kind: 'user-choice',
     label:
@@ -197,6 +205,8 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           ),
           unchecked('title'),
           ...RUN_STEPS,
+          RENAME_TITLE_BY_HAND,
+          ...GO_AROUND,
         ],
       });
 
@@ -238,6 +248,12 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           ),
           unchecked('title'),
           ...RUN_STEPS,
+          RENAME_TITLE_BY_HAND,
+          {
+            kind: 'user-choice',
+            label: `${APPLIED} If "headline" is not the new name of another field, give it a value in every document that lacks it, with an update in mongosh that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { "headline": null }, u: { $set: { "headline": <value> } }, multi: true }], bypassDocumentValidation: true }); then run the command again`,
+          },
+          ...GO_AROUND,
         ],
       });
 
@@ -596,7 +612,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
 
       expect(await fillStepOf(strings('title'), after, { title: 'a' })).toEqual({
         deletes: false,
-        steps: 5,
+        steps: 6,
         step: added(
           'To give "plan" a value',
           'fillField({ collection: "items", field: "plan", value: <value> }),',
@@ -696,7 +712,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
       ]).toEqual([
         {
           deletes: false,
-          steps: 5,
+          steps: 6,
           step: added(
             'To give "plan" a value',
             'fillField({ collection: "items", field: "plan", value: <value>, filter: <filter> }),',
@@ -706,7 +722,7 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
         },
         {
           deletes: false,
-          steps: 5,
+          steps: 6,
           step: added(
             'To give "type" a value',
             'fillField({ collection: "items", field: "type", value: <value>, filter: <filter> }),',
@@ -780,6 +796,8 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
         'edit-file',
         'edit-file',
         'edit-file',
+        'user-choice',
+        'user-choice',
         'user-choice',
         'user-choice',
         'user-choice',

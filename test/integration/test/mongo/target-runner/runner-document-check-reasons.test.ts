@@ -17,8 +17,7 @@ const live = useUsersDatabase('runner_document_check_reasons_test');
 const PLAN = { name: { bsonType: 'string' }, plan: { bsonType: 'string' } };
 const BY_HAND =
   'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
-const BY_HAND_IN_MIGRATION =
-  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them with a dataTransform in the migration\'s migration.ts, or in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "users", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+const BY_HAND_IN_MIGRATION = `${BY_HAND} If no database has applied the migration, you can instead change its migration.ts: make such an update with a dataTransform before this operation.`;
 
 function run(operations: readonly AnyMongoMigrationOperation[], destination = usersContract(PLAN)) {
   return live.run(operations, destination);
@@ -83,7 +82,7 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         await advice({ dirName: '20261201T0000_plan' }),
         await advice({ dirName: '20261201T0000_plan', spaceId: 'audit' }),
       ]).toEqual([
-        `${found} The next steps say how to give "plan" a value. ${BY_HAND_IN_MIGRATION} You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
+        `${found} The next steps say how to give "plan" a value. ${BY_HAND_IN_MIGRATION} If no database has applied the migration, you can instead change its migration.ts: set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them. Then run that migration.ts with node, and run the command again. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
         `${found} ${BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
       ]);
     },

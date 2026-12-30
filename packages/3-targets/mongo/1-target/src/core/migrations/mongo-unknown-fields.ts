@@ -457,3 +457,32 @@ export function giveValuesUnderDbUpdate(
     valueByHand(`Give ${namesOf(missing)} a value`, collection, missing, model),
   ]);
 }
+
+/** How to make the documents of this one database fit by hand, which leaves the files of a migration that another database has applied as they are. */
+export function changeDocumentsSteps(
+  collection: string,
+  { unknown, missing }: FieldProblems,
+  model: string | undefined,
+): readonly NextAction[] {
+  const applied = 'If a database has applied the migration, you can leave its files as they are';
+  return [
+    ...(unknown.length === 0
+      ? []
+      : [
+          {
+            kind: 'user-choice' as const,
+            label: `${applied} and change the documents of this database. ${ifRenamed(unknown)}, ${joinedList(unknown.map((field) => renameByHand(collection, field)))}${filterText(unknown, model)}. That leaves out a document that already has a value under the new name. Then run the command again`,
+          },
+        ]),
+    ...(missing.length === 0
+      ? []
+      : [
+          valueByHand(
+            `${applied} and change the documents of this database. ${unknown.length === 0 ? `Give ${namesOf(missing)} a value` : `If ${namesOf(missing)} is not the new name of another field, give it a value`}`,
+            collection,
+            missing,
+            model,
+          ),
+        ]),
+  ];
+}

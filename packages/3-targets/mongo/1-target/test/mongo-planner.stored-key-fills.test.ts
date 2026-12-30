@@ -683,6 +683,10 @@ describe('MongoMigrationPlanner, a required field inside a value object and no o
       optional: warningsOf(schema('street'), { street: STRING, code: OPTIONAL_STRING }),
       stored: warningsOf(schema('street', 'code'), { street: STRING, code: STRING }),
       fieldItselfNew: warningsOf(withoutAddresses, { code: STRING }).map(({ summary }) => summary),
+      anyOtherFieldAllowed: warningsOf(
+        { ...withoutAddresses, additionalProperties: true },
+        { code: STRING },
+      ).map(({ summary }) => summary),
     }).toEqual({
       new: [
         {
@@ -693,6 +697,9 @@ describe('MongoMigrationPlanner, a required field inside a value object and no o
       optional: [],
       stored: [],
       fieldItselfNew: [],
+      anyOtherFieldAllowed: [
+        'New required field "Address.code" gets no value in the existing documents',
+      ],
     });
   });
 
