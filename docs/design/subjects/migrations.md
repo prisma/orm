@@ -61,13 +61,13 @@ Two contracts don't always show what the author meant. If the field `name` is go
 For the country, the two contracts show that the column must no longer allow `NULL`. They don't show which country the existing users should have. The author knows where to find it: every user has a billing address. So the author asks for a *backfill*, an operation that fills the column first:
 
 ```bash
-prisma migration plan --advance production --name require-country --backfill User.country
+prisma migration plan --advance-ref production --name require-country --backfill User.country
 ```
 
-`production` is a *ref*, a small file in the repository that says which contract the production database should satisfy.[^POS-24573] So far it names A, so the migration is planned from A. With `--advance`, the command also changes the ref to B, the new contract.[^POS-51225]
+`production` is a *ref*, a small file in the repository that says which contract the production database should satisfy.[^POS-24573] So far it names A, so the migration is planned from A. With `--advance-ref`, the command also changes the ref to B, the new contract.[^POS-51225]
 
 [^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have. *Why:* [Refs: Refs](migrations/refs.md#refs), [Refs: What a ref says](migrations/refs.md#what-a-ref-says)
-[^POS-51225]: **POS-51225.** With `--advance <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act. *Applies to:* The refs of environments. Without the flag, `migration plan` moves no ref. *Why:* [Refs](migrations/refs.md#migration-plan---advance-ref)
+[^POS-51225]: **POS-51225.** With `--advance-ref <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act. *Applies to:* The refs of environments. Without the flag, `migration plan` moves no ref. *Why:* [Refs](migrations/refs.md#migration-plan---advance-ref-ref)
 
 The command writes the operations into a TypeScript file, `migration.ts`:
 

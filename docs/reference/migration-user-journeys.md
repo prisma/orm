@@ -66,18 +66,18 @@ A rewind during iteration is also `db update --to <contract>` — same verb, par
 
 ```bash
 # contract.json reflects the new desired state
-migration plan --advance <ref>  # diff the ref's contract against current,
-                                # scaffold the migration package,
-                                # advance the ref in one act
+migration plan --advance-ref <ref>  # diff the ref's contract against current,
+                                    # scaffold the migration package,
+                                    # advance the ref in one act
 # review the generated migration.ts, edit ops if needed
 node migrations/app/<dir>/migration.ts  # write ops.json again (if you edited)
 ```
 
-This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance <ref>`.
+This is the "freeze + promise" verb: producing the migration package and writing the ref pointer are one act, committed in one PR. `ref set` writes a ref directly: to create one, to correct a wrong pointer after the fact, or to promote one environment's ref to another's (see *Record a data change and promote it* below). The normal authoring path is `migration plan --advance-ref <ref>`.
 
 `migration new` is the sibling for hand-authored migrations: scaffolds an empty package with `from`/`to` set, ops blank, ready for the user to write by hand.
 
-> **Status:** `--advance <ref>` is the resolved authoring path in the domain model but is not yet implemented in `migration plan`. Tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560).
+> **Status:** `--advance-ref <ref>` is the resolved authoring path in the domain model but is not yet implemented in `migration plan`. Tracked under [TML-2560](https://linear.app/prisma-company/issue/TML-2560).
 
 **Exercised by:** `schema-evolution-migrations.e2e.test.ts`, `multi-step-migration.e2e.test.ts`, `migration-plan-details.e2e.test.ts`, `migration-round-trip.e2e.test.ts`.
 
@@ -225,7 +225,7 @@ contract infer            # capture current production state as a contract
 # commit the contract; review it
 db sign --contract <contract>   # contract signature now points at the captured state
 # subsequent PRs author migrations forward from this point
-migration plan --advance production
+migration plan --advance-ref production
 ```
 
 The trick is that the production DB and the inferred contract must already match — `db sign` performs no structural changes and refuses if the DB does not already satisfy the contract. That is the safety pivot the verb is named for.
@@ -245,8 +245,8 @@ The trick is that the production DB and the inferred contract must already match
 # in the schema
 # rewrite contract back to the earlier shape (e.g. via git revert of schema)
 contract emit
-migration plan --advance <ref>    # produces a new forward migration
-                                   # whose to-contract is the earlier shape
+migration plan --advance-ref <ref>    # produces a new forward migration
+                                      # whose to-contract is the earlier shape
 # review the generated ops carefully; they describe how to *undo*
 migrate --to <ref>                # apply forward
 ```
