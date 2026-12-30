@@ -279,7 +279,7 @@ export function unfinishedIndexSteps(
       return adviceOfSteps([
         REPAIR_VALUES,
         choice(
-          `${VALUES_REPAIRED}, create the index in mongosh, connected to mongos, with the options it has on the other shards`,
+          `${VALUES_REPAIRED}, ${lacksRightOn === undefined ? 'create' : `have a user who may create indexes on ${lacksRightOn} create`} the index in mongosh, connected to mongos, with the options it has on the other shards`,
         ),
         ...under(rerunOnlyIf, [runCommandAgain('Once every shard has the index')]),
       ]);

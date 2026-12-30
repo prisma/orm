@@ -64,7 +64,7 @@ export class IndexFilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   field(expr: MongoFieldFilter): boolean {
-    if (ORDER_FREE_OPTIONS.has(expr.field)) {
+    if (ORDER_FREE_OPTIONS.has(expr.field) && Object.hasOwn(this.index, expr.field)) {
       return this.evaluator.evaluate(
         MongoFieldFilter.of(
           expr.field,

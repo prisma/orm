@@ -141,5 +141,24 @@ describe('IndexFilterEvaluator', () => {
 
       expect(new IndexFilterEvaluator({}, true).evaluate(filter)).toBe(false);
     });
+
+    it.each(['partialFilterExpression', 'wildcardProjection'])(
+      'takes an index without %s for one that has null there, as MongoDB does',
+      (field) => {
+        const answers = (index: Record<string, unknown>) => {
+          const evaluator = new IndexFilterEvaluator(index, true);
+          return [
+            MongoFieldFilter.isNull(field),
+            MongoFieldFilter.neq(field, null),
+            MongoFieldFilter.in(field, [null]),
+          ].map((filter) => evaluator.evaluate(filter));
+        };
+
+        expect({ without: answers({}), with: answers({ [field]: { a: 1 } }) }).toEqual({
+          without: [true, false, true],
+          with: [false, true, false],
+        });
+      },
+    );
   });
 });

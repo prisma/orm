@@ -3420,7 +3420,7 @@ export class MongoMigrationRunner {
       ?.indexes.find(({ name }) => name === indexNameOf(command));
   }
 
-  /** {@link indexUnderOtherNameRefusal}, {@link unwrittenCollationRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found an index under another name. Of several it found, the one whose collation does not differ in a field the call leaves out is the same index. None for an operation that creates several indexes: nothing says which of them the check is about. */
+  /** {@link indexUnderOtherNameRefusal}, {@link unwrittenCollationRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found an index under another name. Of several it found, the one whose collation does not differ in a field the call leaves out is the same index. None for an operation that creates several indexes: nothing says which of them the check is about. Nor for a check that a user wrote about another index than the one to create. */
   private async sameIndexRefusal(
     { options, space, progress }: SpaceRun,
     migration: PlannedMigration,
@@ -3457,6 +3457,14 @@ export class MongoMigrationRunner {
       return undefined;
     }
     const onId = found === ID_INDEX_NAME;
+    const isSame = onId
+      ? create.keys.length === 1 && create.keys[0]?.field === '_id'
+      : await this.evaluateChecks(
+          createIndex(create.collection, create.keys, { ...create, name: found }).postcheck,
+          inspectionExecutor,
+          filterEvaluator,
+        );
+    if (!isSame) return undefined;
     const later = laterOnCollection(progress, create.collection, found);
     const contractIndex = contractToMongoSchemaIR(options.destinationContract)
       .collection(later.collection)

@@ -284,6 +284,15 @@ describe('the steps for an index that is not finished', () => {
       ],
     },
     {
+      state: 'missingOnShards',
+      lacks: 'database shop',
+      steps: [
+        repair,
+        `${repaired}, have a user who may create indexes on database shop create the index in mongosh, connected to mongos, with the options it has on the other shards`,
+        runAgain('Once every shard has the index'),
+      ],
+    },
+    {
       state: 'building',
       lacks: 'database shop',
       steps: [runAgain('Once the build of the index has ended')],

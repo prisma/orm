@@ -890,6 +890,32 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   });
 
   it.each([
+    { of: 'other keys', index: { key: { slug: 1 } } },
+    { of: 'another option', index: { key: { email: 1 }, unique: true } },
+    { of: 'only _id', index: { name: '_id_', key: { _id: 1 } } },
+  ])(
+    'leaves a check that a user wrote about an index of $of as it is, and advises no drop of that index',
+    async ({ index }) => {
+      const found = { name: 'slug_unique', ...index };
+      const harness = makeHarness();
+      harness.inspectionExecutor.indexes = [found];
+      const [check] = createEmailIndex.precheck;
+      if (check === undefined) throw new Error('createIndex has a precheck');
+      const operation = {
+        ...createEmailIndex,
+        precheck: [{ ...check, description: `no ${found.name}`, filter: nameIs(found.name) }],
+      };
+
+      const failure = (await runDirectories(harness, [[operation]])).assertNotOk();
+
+      expect(failure.message).toBe(
+        `Operation index.users.create(email_1) failed during precheck: no ${found.name}`,
+      );
+      expect(JSON.stringify(failure.nextActions ?? [])).not.toMatch(/drop/);
+    },
+  );
+
+  it.each([
     {
       when: 'that the contract has no index of that name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]]),
