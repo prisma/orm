@@ -87,14 +87,6 @@ export function callerFieldUnknown(names: ModelStoredNames, fieldName: string): 
   });
 }
 
-/** The name a caller gives the field, or the embed relation, stored under `storedName`; a name nothing in the model stores is returned as it is. */
-export function callerNameOfStoredName(names: ModelStoredNames, storedName: string): string {
-  const callerNames = { ...invert(names.embedStoredNames), ...names.fieldNames };
-  return Object.hasOwn(callerNames, storedName)
-    ? (callerNames[storedName] ?? storedName)
-    : storedName;
-}
-
 /** The stored name of a field a caller named. A name that is not a field is refused with `ORM.FIELD_UNKNOWN`. */
 export function storedNameOfCallerField(names: ModelStoredNames, fieldName: string): string {
   const storedName = Object.hasOwn(names.storedNames, fieldName)
