@@ -53,7 +53,7 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 
 ## Consequences
 
-- From the first release with it, the function has to stay for all of Prisma ORM 8.
+- The function is public. So once it is released, it stays for all of Prisma ORM 8, as [what stays compatible](../../oss/versioning.md#what-stays-compatible) requires.
 - An extension may go on using a generator around the rows. Awaiting its result then reads row by row.
 
 ## Alternatives considered
