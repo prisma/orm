@@ -1,15 +1,18 @@
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { withTransaction } from '../src/sql-runtime';
 import { createSetup, names, rawPlan } from './transaction-activity-fixtures';
 
 const lost = new Error('connection lost');
 
-const update = (heldBeginFailed: boolean | 'unconfirmed' | undefined) => {
+type HeldBeginState = 'not-failed' | 'failed' | 'first-statement-may-be-stored';
+
+const update = (heldBeginState: HeldBeginState | undefined) => {
   const { runtime, events } = createSetup({
     failures: {
       execute: lost,
       rollback: new Error('no longer usable'),
-      ...(heldBeginFailed === undefined ? {} : { heldBeginFailed }),
+      ...ifDefined('heldBeginState', heldBeginState),
     },
   });
   const run = withTransaction(runtime, (tx) => tx.execute(rawPlan('update t set x = 1')));
@@ -18,7 +21,7 @@ const update = (heldBeginFailed: boolean | 'unconfirmed' | undefined) => {
 
 describe('withTransaction when the first statement and the ROLLBACK after it fail', () => {
   it('passes the error on and destroys the connection when the driver says that the transaction never started', async () => {
-    const { run, events } = update(true);
+    const { run, events } = update('failed');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -26,7 +29,7 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
   });
 
   it('tells middleware that nobody knows the outcome when the driver says that the first statement may be stored', async () => {
-    const { run, events } = update('unconfirmed');
+    const { run, events } = update('first-statement-may-be-stored');
 
     await expect(run).rejects.toBe(lost);
     expect(names(events).at(-1)).toBe('destroy');
@@ -36,10 +39,10 @@ describe('withTransaction when the first statement and the ROLLBACK after it fai
     ]);
   });
 
-  it.each([false, undefined])(
+  it.each(['not-failed', undefined] as const)(
     'reports the failed ROLLBACK when the driver says %s',
-    async (heldBeginFailed) => {
-      const { run, events } = update(heldBeginFailed);
+    async (heldBeginState) => {
+      const { run, events } = update(heldBeginState);
 
       await expect(run).rejects.toMatchObject({
         code: 'RUNTIME.TRANSACTION_ROLLBACK_FAILED',

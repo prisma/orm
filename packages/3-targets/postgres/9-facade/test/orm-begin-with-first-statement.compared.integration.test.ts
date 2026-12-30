@@ -273,7 +273,7 @@ describe.runIf(server !== undefined)(
             },
           ],
         },
-        each.queryTimeout === undefined ? {} : { query_timeout: each.queryTimeout },
+        { ...ifDefined('query_timeout', each.queryTimeout) },
       );
       await createOrder(db, 1);
       expect(created).toHaveBeenCalledOnce();

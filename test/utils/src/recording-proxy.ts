@@ -1,7 +1,7 @@
 import { type AddressInfo, connect, createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const WORDS =
+const SQL_KEYWORDS =
   /BEGIN|COMMIT|ROLLBACK TO SAVEPOINT|ROLLBACK|RELEASE SAVEPOINT|SAVEPOINT|INSERT|UPDATE|SELECT|EXPLAIN/g;
 
 const BEGIN_COMPLETE = Buffer.from('C\0\0\0\nBEGIN\0', 'latin1');
@@ -22,7 +22,7 @@ export type Interference =
   | { readonly text: string; readonly does: 'hold back'; readonly millis: number }
   | {
       readonly text: string;
-      readonly does: 'garble';
+      readonly does: 'replace';
       readonly into: string;
       readonly millis?: number;
     };
@@ -46,7 +46,7 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
   const proxy = createServer((client) => {
     const upstream = connect(upstreamAddress);
     let written = Promise.resolve();
-    let mute = false;
+    let cutAtAnswer = false;
     let dropsBegin = false;
     const cut = () => {
       client.destroy();
@@ -54,20 +54,20 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
     };
     client.on('data', (data) => {
       const text = data.toString('latin1');
-      const words = text.match(WORDS);
+      const words = text.match(SQL_KEYWORDS);
       if (words !== null) sent.push(words.join('+'));
       const interference = next !== undefined && text.includes(next.text) ? next : undefined;
       let outgoing: string | Uint8Array = data;
       if (interference !== undefined) {
         next = undefined;
         if (interference.does === 'cut before the server gets it') return cut();
-        if (interference.does === 'cut before the client gets the answer') mute = true;
+        if (interference.does === 'cut before the client gets the answer') cutAtAnswer = true;
         if (interference.does === 'drop the answer to BEGIN') dropsBegin = true;
         if (interference.does === 'hold back') {
           const { millis } = interference;
           written = written.then(() => sleep(millis));
         }
-        if (interference.does === 'garble') {
+        if (interference.does === 'replace') {
           outgoing = Buffer.from(text.replace(interference.text, interference.into), 'latin1');
           const { millis } = interference;
           if (millis !== undefined) written = written.then(() => sleep(millis));
@@ -77,7 +77,7 @@ export async function startRecordingProxy(serverUrl: string): Promise<RecordingP
       return undefined;
     });
     upstream.on('data', (data) =>
-      mute ? cut() : void client.write(dropsBegin ? withoutBeginComplete(data) : data),
+      cutAtAnswer ? cut() : void client.write(dropsBegin ? withoutBeginComplete(data) : data),
     );
     client.on('error', () => undefined);
     upstream.on('error', () => undefined);

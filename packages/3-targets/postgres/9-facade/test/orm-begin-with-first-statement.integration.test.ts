@@ -267,7 +267,7 @@ describe.each([
       },
       {
         what: 'the server refuses BEGIN',
-        interference: { text: 'BEGIN', does: 'garble', into: 'BEGUN' },
+        interference: { text: 'BEGIN', does: 'replace', into: 'BEGUN' },
         error: { sqlState: '42601' },
       },
       {

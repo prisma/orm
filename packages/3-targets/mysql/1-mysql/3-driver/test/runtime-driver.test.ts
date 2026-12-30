@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
+import type { SqlTransactionOptions } from '@internal/sql-relational-core/ast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mysqlRuntimeDriver from '../src/core/runtime/runtime-driver';
 import { SESSION_SETUP } from '../src/core/session-setup';
@@ -197,6 +198,30 @@ describe('per-transaction isolation setup', () => {
       await driver.close();
     },
   );
+
+  it('sends the BEGIN at once and the COMMIT after the last answer, also when the caller asks for the BEGIN to go with the first statement', async () => {
+    const driver = await connected();
+    const held = await driver.acquireConnection();
+    const order: string[] = [];
+    connection.beginTransaction.mockImplementationOnce(async () => {
+      order.push('BEGIN');
+    });
+    connection.commit.mockImplementationOnce(async () => {
+      order.push('COMMIT');
+    });
+
+    const tx = await held.beginTransaction({
+      [Symbol.for('@prisma/begin-with-first-statement')]: true,
+    } as SqlTransactionOptions);
+    expect(order).toEqual(['BEGIN']);
+    await tx.execute({ sql: 'UPDATE t SET id = 1' });
+    order.push('the statement was answered');
+    await tx.commit();
+
+    expect(order).toEqual(['BEGIN', 'the statement was answered', 'COMMIT']);
+    await held.release();
+    await driver.close();
+  });
 
   it('keeps SET and BEGIN under the same query lock', async () => {
     const driver = await connected();

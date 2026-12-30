@@ -101,11 +101,11 @@ export interface TransactionRuntime {
   onConnectionReleased(connection: SqlConnection, teardown: () => Promise<void>): void;
 }
 
-/** The key under which a driver transaction says what became of a `BEGIN` it held back for the first statement: `false` as long as it has not failed, `true` when it has, or `'unconfirmed'` when that statement may be stored all the same. A transaction whose `BEGIN` was not held back has nothing under it. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
-const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+/** The key under which a driver transaction says what became of a `BEGIN` that the driver held back for the first statement. `SqlConnection.beginTransaction` describes the values. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
+const heldBeginState = Symbol.for('@prisma/held-begin-state');
 
-function startFailure(driverTx: SqlTransaction): unknown {
-  return Reflect.get(driverTx, transactionStartFailed);
+function heldBeginStateOf(driverTx: SqlTransaction): unknown {
+  return Reflect.get(driverTx, heldBeginState);
 }
 
 class TransactionSettlement implements TransactionSettlementState {
@@ -134,8 +134,8 @@ class TransactionSettlement implements TransactionSettlementState {
   }
 
   get startFailed(): boolean {
-    const failure = startFailure(this.#driverTx);
-    return failure === true || failure === 'unconfirmed';
+    const state = heldBeginStateOf(this.#driverTx);
+    return state === 'failed' || state === 'first-statement-may-be-stored';
   }
 
   get committed(): boolean {
@@ -185,7 +185,7 @@ abstract class TransactionBase
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
       connectionGivenUp: () => stack.end.reach(),
-      isStarting: () => !this.aStatementWasAnswered && startFailure(driverTx) === false,
+      isStarting: () => !this.aStatementWasAnswered && heldBeginStateOf(driverTx) === 'not-failed',
       beginStatement: () => {
         const answered = this.unanswered.begin();
         return () => {
@@ -425,7 +425,9 @@ export class OuterTransaction extends TransactionBase {
 
   /** Whether something of the transaction may be stored although it was not committed as it should be: its `COMMIT` was sent, or the driver couldn't confirm that its first statement ran inside it. */
   private get mayHaveLanded(): boolean {
-    return this.commitAttempted || startFailure(this.driverTx) === 'unconfirmed';
+    return (
+      this.commitAttempted || heldBeginStateOf(this.driverTx) === 'first-statement-may-be-stored'
+    );
   }
 
   private async refuseInvalidatedRollback(): Promise<void> {

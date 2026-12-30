@@ -17,7 +17,7 @@ it('is the only file of the runtime driver that sends to a pg client', () => {
   expect(senders.sort()).toEqual([
     'exports/control.ts',
     'exports/runtime.ts',
-    'query-after-begin.ts',
+    'begin-and-statement-query.ts',
     'send-statement.ts',
   ]);
 });

@@ -63,7 +63,7 @@ export interface DriverFailures {
   readonly commit?: Error;
   readonly rollback?: Error;
   /** What the driver transaction says about a `BEGIN` it held back. */
-  readonly heldBeginFailed?: boolean | 'unconfirmed';
+  readonly heldBeginState?: 'not-failed' | 'failed' | 'first-statement-may-be-stored';
   readonly commitHeldUntil?: Promise<void>;
   readonly rollbackHeldUntil?: Promise<void>;
   readonly release?: Error;
@@ -131,7 +131,7 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       .fn()
       .mockImplementation(settle('rollback', failures.rollback, failures.rollbackHeldUntil)),
     savepoint: vi.fn().mockImplementation(openSavepoint),
-    [Symbol.for('@prisma/transaction-start-failed')]: failures.heldBeginFailed,
+    [Symbol.for('@prisma/held-begin-state')]: failures.heldBeginState,
   };
   const connection = {
     ...queryable,

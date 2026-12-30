@@ -961,7 +961,7 @@
       "plane": "shared"
     },
     {
-      "glob": "packages/3-targets/postgres/3-driver/src/query-after-begin.ts",
+      "glob": "packages/3-targets/postgres/3-driver/src/begin-and-statement-query.ts",
       "domain": "targets",
       "layer": "drivers",
       "plane": "shared"

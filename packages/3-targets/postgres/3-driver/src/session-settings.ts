@@ -2,7 +2,7 @@ import type { SessionSettings } from '@internal/framework-components/components'
 import { ifDefined } from '@internal/utils/defined';
 import { Client, type ClientBase, type ClientConfig, Pool, type PoolConfig } from 'pg';
 import { parse } from 'pg-connection-string';
-import { sendAlone } from './send-statement';
+import { sendAfterHeldBegin } from './send-statement';
 import { timedStatement } from './timed-statement';
 
 /** The settings pg's `ConnectionParameters` reads from a parsed connection string, except `binary`, which a pg client also applies to every query when it is in the client's own settings. Any other query parameter is not a connection setting, and pg ignores it in a connection string. */
@@ -119,7 +119,7 @@ export class SessionSettingsGuard {
       (_, index) => `set_config($${index * 2 + 1}, $${index * 2 + 2}, false)`,
     );
     const statement = { text: `SELECT ${calls.join(', ')}`, values: this.#entries.flat() };
-    await sendAlone(
+    await sendAfterHeldBegin(
       client,
       timeLimitMillis === undefined ? statement : timedStatement(statement, timeLimitMillis),
     );

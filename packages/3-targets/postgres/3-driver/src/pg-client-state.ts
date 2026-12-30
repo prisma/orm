@@ -92,16 +92,16 @@ const functionsShowTheirSource = /^function toString\(\)\s*\{\s*\[native code\]\
 );
 
 /** How pg's `query()` begins, also when a bundler has minified it: it refuses a missing query before it does or calls anything else. */
-const START_OF_QUERY_OF_PG =
+const PG_QUERY_SOURCE_START =
   /^query\([^()]*\)\s*\{[^()]*\bif\s*\([^()]*\)\s*\{?\s*throw (?:new )?TypeError\(\s*["'`]Client was passed a null or undefined query/;
 
-/** Whether the `query` method may be a patch, as tracing libraries put in the place of pg's own on its class, or a function that somebody put on this client, on a subclass or in a Proxy. Told by the source of the method, because pg has no mark for it. In doubt it is a patch: a wrapper, a bound function and a Proxy show another source, and so does a build for ES5. */
-export function hasPatchedQuery(client: ClientBase): boolean {
+/** Whether `query()` may be something else than the method of pg's own class, such as the patch of a tracing library, a function set on this client, a subclass or a `Proxy`. Compares the source text of the method, because pg offers no other way to tell. Returns true when it isn't sure, as for a build for ES5. */
+export function mayHavePatchedQuery(client: ClientBase): boolean {
   const { query } = client;
   return !(
     functionsShowTheirSource &&
     typeof query === 'function' &&
-    START_OF_QUERY_OF_PG.test(functionToString.call(query))
+    PG_QUERY_SOURCE_START.test(functionToString.call(query))
   );
 }
 

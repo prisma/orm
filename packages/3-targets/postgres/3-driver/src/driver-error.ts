@@ -10,7 +10,7 @@ export interface DriverRuntimeError extends Error {
     | 'DRIVER.RESULT_ROWS_TAKEN'
     | 'DRIVER.CURSOR_NOT_RETURNED'
     | 'DRIVER.TRANSACTION_ROLLED_BACK'
-    | 'DRIVER.TRANSACTION_START_UNCONFIRMED';
+    | 'DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN';
   readonly category: 'DRIVER';
   readonly severity: 'error';
   readonly why?: string;

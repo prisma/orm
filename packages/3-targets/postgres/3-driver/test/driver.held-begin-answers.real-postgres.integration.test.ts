@@ -10,7 +10,7 @@ import { queryRows } from './sql-queryable-test-utils';
 const serverUrl =
   process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 const HOLD = { [Symbol.for('@prisma/begin-with-first-statement')]: true } as SqlTransactionOptions;
-const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+const heldBeginState = Symbol.for('@prisma/held-begin-state');
 
 const admin = new pg.Client({
   connectionString: serverUrl,
@@ -43,7 +43,7 @@ const statements = {
 };
 type When = keyof typeof statements;
 
-const answers = ['BEGIN', 'statement', 'end', 'ROLLBACK'] as const;
+const answers = ['BEGIN', 'statement', 'ready', 'ROLLBACK'] as const;
 const changes: readonly Change[] = [
   { does: 'nothing' },
   { does: 'lose the BEGIN on the way to the server' },
@@ -53,21 +53,21 @@ const changes: readonly Change[] = [
     { does: 'lose', answer },
     { does: 'double', answer },
   ]),
-  { does: 'add an end before', answer: 'BEGIN' },
-  { does: 'add an end before', answer: 'statement' },
-  { does: 'answer the BEGIN at once, and add an end before the statement' },
+  { does: 'add ReadyForQuery before', answer: 'BEGIN' },
+  { does: 'add ReadyForQuery before', answer: 'statement' },
+  { does: 'answer the BEGIN at once, and add ReadyForQuery before the statement' },
 ];
 
 /**
- * The rule. The answers to a `BEGIN` and one statement are known. When others came, the first statement may have run outside the transaction, so the driver must not say that nothing is stored, and must not use the connection again. As long as none came, it trusts that PostgreSQL ran both or neither.
+ * PostgreSQL answers a `BEGIN` and one statement in one of these three ways. When other answers came, the first statement may have run outside the transaction, so the driver must not say that nothing is stored, and must not use the connection again. As long as none came, it trusts that PostgreSQL ran both or neither.
  */
-function areThoseOfPostgres(got: readonly Answer[]): boolean {
-  const end = got.indexOf('end');
-  const message = got.slice(0, end === -1 ? got.length : end + 1);
+function areExpectedAnswers(got: readonly Answer[]): boolean {
+  const ready = got.indexOf('ready');
+  const message = got.slice(0, ready === -1 ? got.length : ready + 1);
   return [
-    ['BEGIN', 'statement', 'end'],
-    ['BEGIN', 'error', 'end'],
-    ['error', 'end'],
+    ['BEGIN', 'statement', 'ready'],
+    ['BEGIN', 'error', 'ready'],
+    ['error', 'ready'],
   ].some((right) => message.every((answer, place) => answer === right[place]));
 }
 
@@ -141,7 +141,7 @@ describe.runIf(hasServer)(
           );
           const rolledBack = rollback === 'confirmed';
           const got = [...proxy.answers()];
-          const mark = Reflect.get(tx, transactionStartFailed);
+          const state = Reflect.get(tx, heldBeginState);
           proxy.stop();
           await (rolledBack ? connection.release() : connection.destroy());
 
@@ -154,7 +154,7 @@ describe.runIf(hasServer)(
             );
           }
           // pg waits for the end of the message for good, so the ROLLBACK for this client can't go out until the application closes it.
-          if (kind === 'supplied client' && change.does === 'lose' && change.answer === 'end') {
+          if (kind === 'supplied client' && change.does === 'lose' && change.answer === 'ready') {
             await client.end();
           }
           await vi.waitFor(async () => {
@@ -163,13 +163,16 @@ describe.runIf(hasServer)(
           }, timeouts.databaseOperation);
           const stored = (await admin.query(`SELECT value FROM ${table}`)).rows;
 
-          const seen = JSON.stringify({ got, written, rollback, mark, others, stored });
-          const right = areThoseOfPostgres(got);
-          expect(mark === 'unconfirmed', `the start is unconfirmed: ${seen}`).toBe(!right);
+          const seen = JSON.stringify({ got, written, rollback, state, others, stored });
+          const right = areExpectedAnswers(got);
+          expect(
+            state === 'first-statement-may-be-stored',
+            `the first statement may be stored: ${seen}`,
+          ).toBe(!right);
           if (!right) {
             expect(rolledBack, `the rollback counts as confirmed: ${seen}`).toBe(false);
             if (!got.includes('error')) {
-              expect([written, rollback], seen).toContain('DRIVER.TRANSACTION_START_UNCONFIRMED');
+              expect([written, rollback], seen).toContain('DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN');
             }
           } else if (!isInvisible(change, got)) {
             expect(stored, `nothing is stored: ${seen}`).toEqual([]);
@@ -183,7 +186,7 @@ describe.runIf(hasServer)(
             change.does === 'nothing' &&
             when !== 'answered after the wait for the ROLLBACK, too'
           ) {
-            expect({ rolledBack, mark }, seen).toEqual({ rolledBack: true, mark: false });
+            expect({ rolledBack, state }, seen).toEqual({ rolledBack: true, state: 'not-failed' });
             expect(
               (await backends()).map(({ pid }) => pid),
               'the connection is kept',

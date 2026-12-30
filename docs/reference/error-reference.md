@@ -2004,9 +2004,15 @@ This error's own `cause` is the normalized error of the first statement that fai
 
 Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
 
-### DRIVER.TRANSACTION_START_UNCONFIRMED
+### DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN
 
-The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and the statement succeeded, but the answer to the `BEGIN` never came. Something between the client and the server, such as a connection pooler, dropped or changed it. The same error comes when `pg` reports the end of the two without an answer to the statement, or with one too many, as a later version of `pg` might if it sent them apart. After a `query_timeout`, the write fails with [`DRIVER.QUERY_TIMEOUT`](#driverquery_timeout), and this error is only that of the rollback. The statement may have run outside a transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. Wait until the server has finished the statement, and check the data, before you run the work again. The driver closes the connection. Report which pooler stands in between, because the driver does not work correctly behind it; when the message says that `pg` reported the end, report your version of `pg` as well. Until that is fixed, make the driver send the `BEGIN` by itself, by giving every `pg` client a `query()` of its own:
+The PostgreSQL driver sent the `BEGIN` of a transaction together with its first statement, and got other answers than PostgreSQL gives to those two. The statement may have run outside the transaction, so what it wrote **may have been stored**, while the later statements of the write were not sent. The driver closes the connection.
+
+- **What to do:** wait until the server has finished the statement, and check the data, before you run the work again.
+- **What causes it:** something between the client and the server, such as a connection pooler, that drops, repeats or changes an answer. A later version of `pg` could cause it, too, if it sent the two apart. The message then says that `pg` reported the end. Report which pooler stands in between, and your version of `pg`.
+- **After a `query_timeout`,** the write fails with [`DRIVER.QUERY_TIMEOUT`](#driverquery_timeout), and this error is only that of the rollback.
+
+Until the cause is fixed, make the driver send the `BEGIN` by itself, by giving every `pg` client a `query()` of its own. Such a client also gets its rows in another form, so reading many rows costs more CPU:
 
 ```ts
 const pool = new pg.Pool({ connectionString });

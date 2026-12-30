@@ -37,7 +37,7 @@ On PostgreSQL, with a client made by `postgres()` or `supabase()`, the applicati
 | 2 | the `INSERT` of the item |
 | 3 | `COMMIT` |
 
-Before that, it waited four times, because the `BEGIN` went by itself. It still does when the first statement is read through a cursor, and in an application with a tool that patches `pg`, such as OpenTelemetry's or Datadog's tracing.
+With a `BEGIN` that goes by itself, it waits four times. That is so when the first statement is read through a cursor, and in an application with a tool that patches `pg`, such as OpenTelemetry's or Datadog's tracing.
 
 ## Decision
 
@@ -62,13 +62,13 @@ Before that, it waited four times, because the `BEGIN` went by itself. It still 
 
 Without this, a write of several statements waits for the server once more than it has to. Creating the order above would take four round trips instead of three, and each one also costs CPU in the application. The user didn't ask for the transaction. Prisma opens it so that a failure halfway doesn't leave an order without its items, so its cost is Prisma's to keep low.
 
-**It is safe because of how PostgreSQL handles an error.** In its protocol, the client marks the end of a group of statements with a message called `Sync`. When a statement in the group fails, the server skips the rest up to the `Sync`. The driver puts one `Sync` after both statements. So if the `BEGIN` fails, the `INSERT` behind it doesn't run.
+**It is safe because of how PostgreSQL handles an error.** In its [protocol](https://www.postgresql.org/docs/current/protocol-flow.html#PROTOCOL-FLOW-EXT-QUERY), the client marks the end of a group of statements with a message called `Sync`. When a statement in the group fails, the server skips the rest up to the `Sync`. The driver puts one `Sync` after both statements. So if the `BEGIN` fails, the `INSERT` behind it doesn't run.
 
 **The caller has to ask, because it then learns later that the database is gone.** In `db.transaction()`, the application's callback runs between the `BEGIN` and the first statement. It may charge a card there, and it should not get that far when the database can't be reached. In the ORM's own transaction, no callback of the application runs in between, only what runs before every statement: middleware hooks and the codecs that encode the values. They never know whether the database will answer.
 
 **`COMMIT` is another matter, because it decides what an error means.** When a connection is lost during a statement, the caller knows that nothing was stored. When it is lost during the `COMMIT`, nobody knows. If the `COMMIT` travelled with the last statement, a connection lost during that statement would leave it open too. A last statement that waits a minute for a lock would then be a minute of uncertainty instead of a moment. Joining the `BEGIN` has no such price as long as both reach the server together and the server follows the protocol: a transaction that never committed stored nothing. For a pooler that breaks it, see the last case under "How the parts work together".
 
-**Tools that patch the database client could separate the two.** Tracing libraries replace the `query()` method of `pg`'s class, and some applications do. Such a patch may build a new query from the one it is given, and that one lacks the `BEGIN`. The first statement is then stored on its own: an order without its items. Trying a patch out first doesn't help. One that passed on a `BEGIN` unchanged rebuilt the next query because it had parameters, and an order was stored without its item. So applications with such a tool don't gain anything from this decision. That is the price for never storing a write in part.
+**Tools that patch the database client could separate the two.** Tracing libraries replace the `query()` method of `pg`'s class, and some applications do. Such a patch may build a new query from the one it is given, and that one lacks the `BEGIN`. The first statement is then stored on its own: an order without its items. Trying a patch out first doesn't help. One that passed on a `BEGIN` unchanged rebuilt the next query because it had parameters, and an order was stored without its item. The [tests of the driver](../../../packages/3-targets/postgres/3-driver/test/driver.held-begin.replaced-query.real-postgres.integration.test.ts) have such patches. So applications with such a tool don't gain anything from this decision. That is the price for never storing a write in part.
 
 ## How the parts work together
 
@@ -97,7 +97,7 @@ The [project intent](../../design/purpose.md) promises "no hidden extra round-tr
 ## Who does it
 
 - **The PostgreSQL driver** has the option `beginWithFirstStatement`, which is off by default. `postgres()` and the Supabase client switch it on.[^POS-36633] `postgresServerless()` does not, because it has not been tried behind Cloudflare Hyperdrive.[^POS-39968]
-- **The MySQL and MariaDB drivers** send the `BEGIN` at once and ignore the request. MySQL and MariaDB take several statements in one message only when the connection allows that for every statement. Our driver keeps it off, so that nothing can turn one statement into several. **The SQLite driver** has no round trip to save.
+- **The MySQL and MariaDB drivers** send the `BEGIN` at once and ignore the request. MySQL and MariaDB take several statements in one message only when the connection [allows that for every statement](https://dev.mysql.com/doc/c-api/8.4/en/c-api-multiple-queries.html). Our driver [keeps it off](../../../packages/3-targets/mysql/1-mysql/3-driver/src/core/connection-options.ts), so that nothing can turn one statement into several. **The SQLite driver** has no round trip to save.
 - **Some statements never take the `BEGIN` along,** such as one that is read through a cursor. The `BEGIN` then goes by itself just before them. The [driver's README](../../../packages/3-targets/postgres/3-driver/README.md#a-begin-together-with-the-first-statement) lists them, and says how the driver recognizes a patched `pg`.
 
 [^POS-36633]: **POS-36633.** The option `beginWithFirstStatement` is on. *Applies to:* clients created with `postgres()` or `supabase()`.
@@ -109,7 +109,7 @@ The [project intent](../../design/purpose.md) promises "no hidden extra round-tr
 - When the transaction can't start, middleware sees the first statement start and fail, and not only the transaction. The time of that statement includes the `BEGIN`.
 - Every place in the PostgreSQL driver that sends something has to send a held `BEGIN` first.[^POS-57074]
 - A connection pooler between the client and the server has to treat a group of statements as PostgreSQL does. Behind one that doesn't, such writes fail, and the first statement of each may have been stored. An application can make the driver send the `BEGIN` by itself;[^POS-83125] the driver's README says how.
-- The question of the `COMMIT` can be opened again if the ORM can ask the server, after a lost connection, whether its transaction was committed. PostgreSQL has a function for that, `pg_xact_status()`, but the caller needs the transaction's id beforehand.
+- The question of the `COMMIT` can be opened again if the ORM can ask the server, after a lost connection, whether its transaction was committed. PostgreSQL has a function for that, [`pg_xact_status()`](https://www.postgresql.org/docs/current/functions-info.html#FUNCTIONS-INFO-SNAPSHOT), but the caller needs the transaction's id beforehand.
 
 [^POS-83125]: **POS-83125.** An application can make the driver send every `BEGIN` by itself. *Applies to:* clients created with `postgres()` or `supabase()`.
 

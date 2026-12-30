@@ -12,8 +12,8 @@ afterEach(() => {
 /** Whether the driver takes `query` for pg's own, when it is loaded now. */
 async function isTakenForOwn(query: unknown): Promise<boolean> {
   vi.resetModules();
-  const { hasPatchedQuery } = await import('../src/pg-client-state');
-  return !hasPatchedQuery({ query } as pg.ClientBase);
+  const { mayHavePatchedQuery } = await import('../src/pg-client-state');
+  return !mayHavePatchedQuery({ query } as pg.ClientBase);
 }
 
 /** The start of pg's method as a bundler writes it. */

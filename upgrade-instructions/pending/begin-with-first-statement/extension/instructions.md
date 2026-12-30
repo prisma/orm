@@ -19,13 +19,16 @@ This concerns a package that wraps a SQL connection or transaction, creates the 
 beginTransaction: (options) => connection.beginTransaction(options),
 ```
 
-- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/transaction-start-failed')`. The runtime reads it when a rollback fails. If you pass on the options above, pass this on, too. Without it, the error of a transaction that couldn't start is reported as the `cause` of `RUNTIME.TRANSACTION_ROLLBACK_FAILED`. After `DRIVER.TRANSACTION_START_UNCONFIRMED`, middleware is then told `rolled-back`, although the first statement may be stored. And two ORM writes that start shortly after each other on one connection can block each other. The value is `false`, `true`, `'unconfirmed'`, or `undefined` when the `BEGIN` was sent at once.
+- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/held-begin-state')`, if you pass on the options above. The driver says there what became of a `BEGIN` that it held back: `'not-failed'`, `'failed'` or `'first-statement-may-be-stored'`, or `undefined` when it sent the `BEGIN` at once. Without it:
+  - The error of a transaction that couldn't start is reported as the `cause` of `RUNTIME.TRANSACTION_ROLLBACK_FAILED`.
+  - After `DRIVER.UNEXPECTED_ANSWERS_TO_BEGIN`, middleware is told `rolled-back`, although the first statement may be stored.
+  - Two ORM writes that start shortly after each other on one connection can block each other.
 
 ```ts
-const startFailed = Symbol.for('@prisma/transaction-start-failed');
+const heldBeginState = Symbol.for('@prisma/held-begin-state');
 
-get [startFailed]() {
-  return Reflect.get(transaction, startFailed);
+get [heldBeginState]() {
+  return Reflect.get(transaction, heldBeginState);
 }
 ```
 

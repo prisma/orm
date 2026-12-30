@@ -1,4 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type BindConfig,
   Client,
@@ -21,25 +22,28 @@ interface PgQuery {
   handleReadyForQuery(connection: Connection): void;
 }
 
-export interface QueryAfterBegin {
-  /** pg put the message on the wire, and the server is not done with it. The wait can end before that. pg gives this object the answers that come later, too. */
+export interface BeginAndStatementQuery {
+  /** The message was sent, and the server has not finished it. This stays true after a timeout, because pg still passes later answers to this object. */
   readonly answerPending: boolean;
   /**
-   * The answers are not the ones PostgreSQL gives to a `BEGIN` and one statement: one is missing at the end of the message, comes twice or comes in the wrong place. Something between the driver and the server changed them, or pg sent the two apart. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
+   * PostgreSQL gives other answers to a `BEGIN` and one statement: one is missing at the end of the message, comes twice, or comes in the wrong place. Something between the driver and the server changed them, or pg sent the two in two messages. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
    *
-   * As long as no answer came, this is false: PostgreSQL never runs the statement without the `BEGIN` before it in the same message.
+   * This is false as long as no answer has come. PostgreSQL runs the statement only after the `BEGIN` before it in the message, so nothing is stored then.
    */
-  readonly contradicted: boolean;
+  readonly hasUnexpectedAnswers: boolean;
   readonly beginAnswered: boolean;
   runOn(client: ClientBase): Promise<QueryResult>;
 }
 
-type QueryAfterBeginClass = new (begin: string, statement: QueryConfig) => QueryAfterBegin;
+type BeginAndStatementQueryClass = new (
+  begin: string,
+  statement: QueryConfig,
+) => BeginAndStatementQuery;
 
 const UNNAMED = '';
 const NO_VALUES: BindConfig = {};
 
-/** The methods of pg that a {@link QueryAfterBegin} calls or overrides. */
+/** The methods of pg that a {@link BeginAndStatementQuery} calls or overrides. */
 const QUERY_METHODS = [
   'submit',
   'handleEmptyQuery',
@@ -57,21 +61,24 @@ function hasMethods(target: unknown, names: readonly string[]): boolean {
   );
 }
 
-function hasQueryMethods(queryClass: unknown): boolean {
-  return typeof queryClass === 'function' && hasMethods(queryClass.prototype, QUERY_METHODS);
+type PgQueryClass = new (config: QueryConfig & { readonly queryMode: 'extended' }) => PgQuery;
+
+function isPgQueryClass(value: unknown): value is PgQueryClass {
+  return typeof value === 'function' && hasMethods(value.prototype, QUERY_METHODS);
 }
 
-/** The class of the query objects that pg's client makes, which `@types/pg` doesn't declare on `Client`. Taken from there and not from pg's exports, because a test may replace pg by an object that has the real `Client` and no `Query`. */
-function queryClassOfPg(): unknown {
-  return Reflect.get(Client, 'Query');
+/** The class of the query objects that pg's client makes. `@types/pg` doesn't declare it on `Client`. It is not taken from the exports of pg, because an application may mock `pg` in its tests with the real `Client` and without `Query`. */
+function pgQueryClass(): PgQueryClass | undefined {
+  const queryClass: unknown = Reflect.get(Client, 'Query');
+  return isPgQueryClass(queryClass) ? queryClass : undefined;
 }
 
-/** Whether the client's pg still has the methods by which a `BEGIN` is sent with a statement. The application chooses its version of pg. */
-export function takesQueryAfterBegin(client: ClientBase): boolean {
+/** Whether this version of pg has the methods that a {@link BeginAndStatementQuery} needs. The application chooses the version. */
+export function hasMethodsForBeginAndStatement(client: ClientBase): boolean {
   return (
     'connection' in client &&
     hasMethods(client.connection, CONNECTION_METHODS) &&
-    hasQueryMethods(queryClassOfPg())
+    pgQueryClass() !== undefined
   );
 }
 
@@ -80,25 +87,23 @@ export function takesQueryAfterBegin(client: ClientBase): boolean {
  *
  * It extends pg's own query object, so that whatever else pg's client asks of a query is there.
  */
-function createQueryAfterBeginClass(): QueryAfterBeginClass {
-  const OwnQueryOfPg = blindCast<
-    new (
-      config: QueryConfig & { readonly queryMode: 'extended' },
-    ) => PgQuery,
-    'pg exports the class of the query objects that its client makes'
-  >(queryClassOfPg());
+function createBeginAndStatementQueryClass(): BeginAndStatementQueryClass {
+  const OwnQueryOfPg = pgQueryClass();
+  if (OwnQueryOfPg === undefined) {
+    throw new InvariantError('pg has no query class that can send a BEGIN with a statement');
+  }
 
-  return class extends OwnQueryOfPg implements QueryAfterBegin {
+  return class extends OwnQueryOfPg implements BeginAndStatementQuery {
     readonly #begin: string;
     #submitted = false;
-    /** pg reports a value that it cannot send while it submits the message. The server then gets the `BEGIN` alone. */
     #submitting = false;
-    #statementSent = true;
+    /** pg found a value of the statement that it cannot send, when the `BEGIN` was already on its way. */
+    #onlyBeginSent = false;
     #beginAnswered = false;
     #statementAnswered = false;
     #refused = false;
-    #ended = false;
-    #contradicted = false;
+    #readyForQuery = false;
+    #hasUnexpectedAnswers = false;
 
     constructor(begin: string, statement: QueryConfig) {
       super({ ...statement, queryMode: 'extended' });
@@ -106,11 +111,11 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
     }
 
     get answerPending(): boolean {
-      return this.#submitted && !this.#ended && !this.#refused;
+      return this.#submitted && !this.#readyForQuery && !this.#refused;
     }
 
-    get contradicted(): boolean {
-      return this.#contradicted;
+    get hasUnexpectedAnswers(): boolean {
+      return this.#hasUnexpectedAnswers;
     }
 
     get beginAnswered(): boolean {
@@ -159,7 +164,7 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
         return;
       }
       if (answersBegin || !this.#beginAnswered || this.#statementAnswered) {
-        this.#contradicted = true;
+        this.#hasUnexpectedAnswers = true;
         return;
       }
       this.#statementAnswered = true;
@@ -167,30 +172,33 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
     }
 
     override handleEmptyQuery(connection: Connection): void {
-      if (!this.#beginAnswered || this.#statementAnswered) this.#contradicted = true;
+      if (!this.#beginAnswered || this.#statementAnswered) this.#hasUnexpectedAnswers = true;
       this.#statementAnswered = true;
       super.handleEmptyQuery(connection);
     }
 
     override handleError(error: Error, connection: Connection): void {
-      if (this.#submitting) this.#statementSent = false;
+      if (this.#submitting) this.#onlyBeginSent = true;
       else if (isPostgresError(error)) this.#refused = true;
       super.handleError(error, connection);
     }
 
     override handleReadyForQuery(connection: Connection): void {
-      this.#ended = true;
+      this.#readyForQuery = true;
       const complete = this.#beginAnswered && this.#statementAnswered;
-      if (!complete && this.#statementSent && !this.#refused) this.#contradicted = true;
+      if (!complete && !this.#onlyBeginSent && !this.#refused) this.#hasUnexpectedAnswers = true;
       super.handleReadyForQuery(connection);
     }
   };
 }
 
-let queryAfterBeginClass: QueryAfterBeginClass | undefined;
+let beginAndStatementQueryClass: BeginAndStatementQueryClass | undefined;
 
-export function createQueryAfterBegin(begin: string, statement: QueryConfig): QueryAfterBegin {
-  // Made on the first use, because a test may load this package with a stand-in for pg.
-  queryAfterBeginClass ??= createQueryAfterBeginClass();
-  return new queryAfterBeginClass(begin, statement);
+export function createBeginAndStatementQuery(
+  begin: string,
+  statement: QueryConfig,
+): BeginAndStatementQuery {
+  // Made on first use, because an application may mock `pg` in its tests with a `Client` that has no `Query`.
+  beginAndStatementQueryClass ??= createBeginAndStatementQueryClass();
+  return new beginAndStatementQueryClass(begin, statement);
 }

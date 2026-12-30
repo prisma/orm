@@ -65,7 +65,15 @@ export interface SqlTransactionOptions {
 
 export interface SqlConnection extends SqlQueryable {
   /**
-   * Begins a transaction on this connection's session. Until it commits or rolls back, a statement sent on this connection runs inside it. When `start` has `true` under `Symbol.for('@prisma/begin-with-first-statement')`, the driver may resolve before it has sent the `BEGIN`, and send it together with the first statement. If that `BEGIN` then fails, or nobody can say whether it did, the statement rejects, and the transaction has `true` under `Symbol.for('@prisma/transaction-start-failed')`, or `'unconfirmed'` when that statement may be stored all the same; the connection must then be destroyed. As long as nothing failed, a transaction whose `BEGIN` was held back has `false` there, and the runtime takes it for one that is still starting until its first statement is answered.
+   * Begins a transaction on this connection's session. Until it commits or rolls back, a statement sent on this connection runs inside it.
+   *
+   * **To save a round trip,** a caller can set `true` under `Symbol.for('@prisma/begin-with-first-statement')` in `start`. The driver may then hold the `BEGIN` back: it resolves before it has sent the `BEGIN`, and sends it together with the first statement. A driver that doesn't know the key sends the `BEGIN` at once.
+   *
+   * When the driver held the `BEGIN` back, the transaction says under `Symbol.for('@prisma/held-begin-state')` what became of it:
+   *
+   * - `'not-failed'`: nothing has gone wrong so far. The transaction counts as starting until its first statement is answered.
+   * - `'failed'`: the transaction did not start, and nothing of it is stored. The first statement rejects. The caller must destroy the connection.
+   * - `'first-statement-may-be-stored'`: the same, but the first statement may have run outside the transaction, so a rollback can't undo it.
    */
   beginTransaction(start?: SqlTransactionOptions): Promise<SqlTransaction>;
   /**

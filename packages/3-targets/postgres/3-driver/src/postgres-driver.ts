@@ -58,20 +58,20 @@ import {
 import { dropRows, takeRows } from './pg-result-rows';
 import {
   assertClientUsable,
+  canBeReleased,
   canHoldBegin,
   clientRefusedError,
   dropHeldBegin,
   type HeldBegin,
   holdBegin,
-  isStartUnconfirmed,
-  isUnsafe,
-  mustBeClosed,
+  isUnexpectedAnswersError,
   rollBackWithoutWaiting,
-  sendAlone,
+  sendAfterHeldBegin,
   sendBegin,
   sendCursor,
   sendStatement,
-  sendTransactionStatement,
+  sendTransactionEnd,
+  takesNoMoreStatements,
 } from './send-statement';
 import { serverTextTypes } from './server-text-types';
 import { createPgPool, SessionSettingsGuard } from './session-settings';
@@ -245,7 +245,7 @@ function clearFailureUnlessEmptyStatement(client: ClientBase, result: PgQueryRes
 /** Normalizes an error for a caller. The liveness check doesn't use it, because its time limit isn't the caller's `query_timeout`. */
 function normalizeErrorForCaller(client: ClientBase, error: unknown): Error {
   // The driver closes the connection for it, and the caller has to read that the statement may be stored, not only that the connection is gone.
-  if (isStartUnconfirmed(error)) return error;
+  if (isUnexpectedAnswersError(error)) return error;
   const normalized = normalizePgClientError(client, error);
   return SqlConnectionError.is(normalized) ? normalized : describeQueryTimeout(normalized);
 }
@@ -610,7 +610,9 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         this.assertUsable(client);
         const statement =
           request.params === undefined ? { text } : { text, values: [...request.params] };
-        const result = await sendAlone(client, statement).catch(rethrowStatementError(client));
+        const result = await sendAfterHeldBegin(client, statement).catch(
+          rethrowStatementError(client),
+        );
         firstFailureSinceLastSuccess.delete(client);
         return {
           rows: blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
@@ -681,7 +683,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   // `finally` block.
   private async commitStreamSpan(client: ClientBase, streamFailed: boolean): Promise<void> {
     try {
-      await sendTransactionStatement(client, 'COMMIT');
+      await sendTransactionEnd(client, 'COMMIT');
     } catch (commitError) {
       if (!streamFailed) {
         throw commitError;
@@ -824,8 +826,10 @@ interface SharedTransactionState {
 /** The key of the option by which the ORM asks `beginTransaction()` to hold the `BEGIN` back. It is a registered symbol, so that packages share it without exporting it, also when one is installed twice. */
 const beginWithFirstStatement = Symbol.for('@prisma/begin-with-first-statement');
 
-/** The key under which a driver transaction tells the runtime that its held `BEGIN` failed. */
-const transactionStartFailed = Symbol.for('@prisma/transaction-start-failed');
+/** The key under which a transaction tells the runtime what became of a `BEGIN` that was held back. */
+const heldBeginState = Symbol.for('@prisma/held-begin-state');
+
+type HeldBeginForRuntime = 'not-failed' | 'failed' | 'first-statement-may-be-stored';
 
 function endedBeforeStartError(): DriverRuntimeError {
   return notConnectedError(
@@ -919,7 +923,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
   async release(): Promise<void> {
     const conn = this.client;
     if (dropHeldBegin(conn)) this.#txState.open = false;
-    if (mustBeClosed(conn)) {
+    if (!canBeReleased(conn)) {
       return this.destroy(unansweredTransactionClosure());
     }
     if ('release' in conn) {
@@ -964,14 +968,14 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
 class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransaction {
   #onSettled: (() => void) | undefined;
   readonly #onEnded: () => void;
-  readonly #heldBegin: HeldBegin | undefined;
+  readonly #heldBegin: Pick<HeldBegin, 'state'> | undefined;
 
   constructor(
     connection: PoolClient | Client,
     options: ConnectionOptions,
     onSettled: () => void,
     onEnded: () => void,
-    heldBegin: HeldBegin | undefined,
+    heldBegin: Pick<HeldBegin, 'state'> | undefined,
   ) {
     super(connection, options);
     this.#onSettled = onSettled;
@@ -983,12 +987,12 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     return true;
   }
 
-  /** Whether the transaction did not start, or nobody can say whether it did, although `beginTransaction()` returned it, because its `BEGIN` was held back. It is `'unconfirmed'` when the first statement may be stored all the same. The connection must then be destroyed. Undefined when the `BEGIN` was not held back. */
-  get [transactionStartFailed](): boolean | 'unconfirmed' | undefined {
+  /** What became of the `BEGIN` that was held back for the first statement. `SqlConnection.beginTransaction` describes each value. */
+  get [heldBeginState](): HeldBeginForRuntime | undefined {
     if (this.#heldBegin === undefined) return undefined;
     const { state } = this.#heldBegin;
-    if (state === 'unconfirmed') return state;
-    return state === 'failed' || (state === 'held' && hasLostConnection(this.client));
+    if (state === 'failed' || state === 'first-statement-may-be-stored') return state;
+    return state === 'held' && hasLostConnection(this.client) ? 'failed' : 'not-failed';
   }
 
   protected override assertUsable(client: ClientBase): void {
@@ -996,8 +1000,8 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     super.assertUsable(client);
   }
 
-  /** A transaction whose `BEGIN` was never sent ends without a word to the server. */
-  #endUnsent(): boolean {
+  /** Ends a transaction whose `BEGIN` was never sent, without sending anything. Returns false when it was sent, and the caller has to send the end. */
+  #endWithoutSending(): boolean {
     const state = this.#heldBegin?.state;
     if (state === 'held') dropHeldBegin(this.client);
     return state === 'held' || state === 'dropped';
@@ -1018,8 +1022,8 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
-        if (this.#endUnsent()) return this.#onEnded();
-        const result = await sendTransactionStatement(this.client, 'COMMIT').catch(
+        if (this.#endWithoutSending()) return this.#onEnded();
+        const result = await sendTransactionEnd(this.client, 'COMMIT').catch(
           rethrowClientError(this.client),
         );
         this.#onEnded();
@@ -1035,10 +1039,8 @@ class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransa
     await endTransactionOn(
       this.client,
       async () => {
-        if (this.#endUnsent()) return this.#onEnded();
-        await sendTransactionStatement(this.client, 'ROLLBACK').catch(
-          rethrowClientError(this.client),
-        );
+        if (this.#endWithoutSending()) return this.#onEnded();
+        await sendTransactionEnd(this.client, 'ROLLBACK').catch(rethrowClientError(this.client));
         this.#onEnded();
       },
       () => this.#settle(),
@@ -1069,11 +1071,7 @@ class PostgresSavepointImpl extends PostgresHeldQueryable implements SqlTransact
 
   async rollback(): Promise<void> {
     // Without an answer, a later COMMIT could store what this should have undone.
-    await endSavepoint(
-      this.client,
-      `ROLLBACK TO SAVEPOINT ${this.#name}`,
-      sendTransactionStatement,
-    );
+    await endSavepoint(this.client, `ROLLBACK TO SAVEPOINT ${this.#name}`, sendTransactionEnd);
   }
 
   async savepoint(name: string): Promise<SqlTransaction> {
@@ -1084,7 +1082,7 @@ class PostgresSavepointImpl extends PostgresHeldQueryable implements SqlTransact
 async function sendSavepointStatement(
   connection: PoolClient | Client,
   sql: string,
-  send: typeof sendTransactionStatement = sendAlone,
+  send: typeof sendTransactionEnd = sendAfterHeldBegin,
 ): Promise<void> {
   await send(connection, sql).catch(rethrowStatementError(connection));
   firstFailureSinceLastSuccess.delete(connection);
@@ -1093,7 +1091,7 @@ async function sendSavepointStatement(
 function endSavepoint(
   connection: PoolClient | Client,
   sql: string,
-  send?: typeof sendTransactionStatement,
+  send?: typeof sendTransactionEnd,
 ): Promise<void> {
   return endTransactionOn(connection, () => sendSavepointStatement(connection, sql, send));
 }
@@ -1238,7 +1236,7 @@ class PostgresPoolDriverImpl
   }
 
   async releaseClient(client: PoolClient): Promise<void> {
-    if (isUnsafe(client)) evictClient(client, unansweredTransactionClosure());
+    if (takesNoMoreStatements(client)) evictClient(client, unansweredTransactionClosure());
     else client.release();
   }
 }
@@ -1358,7 +1356,7 @@ class PostgresDirectDriverImpl
   async #giveUpSuppliedClient(): Promise<void> {
     markClientAbandoned(this.directClient);
     await closeClientStreams(this.directClient).catch(() => undefined);
-    if (!this.#txState.unfinishedOnServer && !isUnsafe(this.directClient)) return;
+    if (!this.#txState.unfinishedOnServer && !takesNoMoreStatements(this.directClient)) return;
     // Not awaited, and without a time limit: pg sends it before anything the application sends on its client from now on, however long the server takes, and drops a statement that times out before it is sent.
     rollBackWithoutWaiting(this.directClient);
   }
@@ -1407,7 +1405,7 @@ class PostgresDirectDriverImpl
 
   // The one client cannot be replaced, so the driver closes with it, as after a failed rollback.
   async releaseClient(client: Client): Promise<void> {
-    if (isUnsafe(client)) {
+    if (takesNoMoreStatements(client)) {
       await this.#closeWhileHoldingLease({ waitForStatement: false }).catch(() => undefined);
     }
   }
@@ -1511,7 +1509,7 @@ async function sendLivenessCheck(
   const releaseLock = await acquireClientQueryLock(client);
   try {
     if (settingsDue) await guard.ensure(client, timeLimitMillis);
-    else await sendAlone(client, timedStatement({ text: '' }, timeLimitMillis));
+    else await sendAfterHeldBegin(client, timedStatement({ text: '' }, timeLimitMillis));
   } finally {
     releaseLock();
   }
