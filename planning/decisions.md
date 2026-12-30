@@ -110,3 +110,10 @@ Decided by the coordinator and the product manager on 2026-12-24. None of these 
 When two calls `upsert` the same new key at once, MongoDB can refuse one with a duplicate-key error. The ORM doesn't send the command again. MongoDB itself settles the race when the filter is exactly the unique key, and any other such error reaches the caller. Will: "If the database can offer this behavior, the ORM should not be doing it implicitly. Mongo themselves say the application should decide whether or not to retry." An application that must look at a document before it changes it uses `create`, and not `upsert`, because `upsert` updates whatever it finds. A retry could be added after GA, but not removed. ADR 359 in prisma/orm#31621 records it.
 
 That a new document gets `create` and nothing from `update` is what `upsert` means in Prisma, and no decision (Will, the same day: "that is the definition of upsert"). It differs from MongoDB's own upsert, which also applies the update operators to a new document. The old behaviour was a bug that our documents described. An architect and a product manager checked this reasoning independently and agree. How `upsert` builds its command doesn't belong in the MongoDB Family page. No policy says that writes use pipelines: ADR 183 covers reads only. `upsert` uses one because update operators can't express "`create` only".
+
+## Decisions of 30 December 2026 (Will)
+
+- **ADR 331 gets a section on what is below GA, and there is no new ADR.** A format may change without a new version number if no release misreads a file.
+- **No advice to edit a migration that a database has applied,** also not below GA. The user goes around it with a new migration.
+- **The eight helper functions for BSON values are public** (prisma/orm#31624). Project 1.7 looks at them again before GA.
+- **prisma/orm#31629 merges before `migration plan` can ask about a change from `Bytes` to `Uuid`.** The question follows as slice A5 (TML-4396), in the same release if possible.
