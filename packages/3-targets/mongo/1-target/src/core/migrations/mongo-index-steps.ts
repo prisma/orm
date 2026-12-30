@@ -19,7 +19,7 @@ const EMIT_CONTRACT = emitContract('After you changed the contract source');
 const PLANNING_AGAIN = docsUrlFor('planning-a-stopped-mongodb-migration-again');
 
 const AFTER_A_LOOK =
-  'but only after a look at what the stopped one has already changed in the database, which can rule this out';
+  'but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out';
 
 /** Whoever plans again without looking at what the stopped migration has changed can lose data. */
 const PLAN_AGAIN: NextAction = {

@@ -52,7 +52,7 @@ In a Prisma schema:
 
 Then run `contract emit`. Before you run `db update` or `db migrate`, follow [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index) below.
 
-**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
+**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`, with `--no-advance-ref` unless this is your development database. `db sign` records the new contract, and only when the database matches it.
 
 **With migrations,** first read [When `db migrate` has stopped](#when-db-migrate-has-stopped). Then run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them, or at least one has passed it. A database has passed a migration if it is at the contract where the migration ends, or at a later one. Go by that and not by the mark `applied`, which a database that `db sign` or `db update` brought there doesn't have.
 
@@ -202,7 +202,7 @@ If Prisma does not manage the collection (its control policy is not `managed`), 
 
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
 2. Run `contract emit`.
-3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
+3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`, with `--no-advance-ref` unless this is your development database.
 4. With migrations, first read [When `db migrate` has stopped](#when-db-migrate-has-stopped). Then run `migration status --db <url>` for every database. If the migration that creates the index is pending in a database where the index is `simple`, go on with [the next section](#the-migration-that-creates-the-index-is-still-pending). Otherwise run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
 5. Run `db migrate` on each database. Where it stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, first read [When `db migrate` has stopped](#when-db-migrate-has-stopped). Then drop the index by hand, for example `db.people.dropIndex('email_1')`, and run `db migrate` again at once: it creates the index. Do not drop the index where `db migrate` does not stop at it, because then nothing creates it again.
 
