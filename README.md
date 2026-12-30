@@ -1,8 +1,8 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 16:13 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
+Updated 2026-12-30 16:15 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
 
-**[Needs you](#what-needs-you):** 0 pull requests to approve, and 5 other things.
+**[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
 ## How far from GA
 
@@ -82,7 +82,6 @@ Nothing to approve.
 
 | What | When |
 | --- | --- |
-| **May approved pull requests merge by themselves again?** Your halt stops that, so [#31621](https://github.com/prisma/orm/pull/31621), which you approved, is still open. Yes: it merges now, and [#31629](https://github.com/prisma/orm/pull/31629), [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) merge once you have approved them. No: I ask you each time. Answer in the chat "ringo-64" | **Now:** [#31621](https://github.com/prisma/orm/pull/31621) waits only for this |
 | **Decide who fixes a loss of data on MySQL (TML-4479).** In 8.0.1-ea.0, a second `db migrate` after a stop drops a table or column again. Nobody works on MySQL. I suggest one session for it, once the same fix for MongoDB has merged | Soon: it is in the released version |
 | **Nested transactions on MongoDB.** [#31627](https://github.com/prisma/orm/pull/31627) said that there are none, and you rejected that. The session vader-75 discusses it with you in its own chat (workspace `mongo-transactions`) | Soon: [#31627](https://github.com/prisma/orm/pull/31627) and [#31643](https://github.com/prisma/orm/pull/31643) wait |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share 25 messages an hour. An admin of the CodeRabbit organization can assign it | Soon: it holds up each review |
@@ -92,7 +91,7 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | Merges as soon as you allow it, see the first point under "Other things" |
+| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | In the merge queue |
 | [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Approved. Merges after [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) |
 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Approved. Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
