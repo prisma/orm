@@ -214,7 +214,7 @@ export interface RuntimeConnection extends RuntimeQueryable {
    */
   transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction>;
   /**
-   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, without an error that says so. If the Prisma client was created with a single connection instead of a pool, no later call on that client works then. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
+   * Returns the connection to the pool for reuse. Commit or roll back its transaction first: while `transaction()` is pending or its transaction is open, `release()` closes the connection instead, without an error that says so. That also makes the Prisma client unusable if it was created with a single connection instead of a pool. If `transaction()`, `commit()` or `rollback()` failed, or the connection is otherwise suspect, call `destroy(reason)` instead.
    */
   release(): Promise<void>;
   /**

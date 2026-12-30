@@ -769,7 +769,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
   }
 
   /**
-   * Destroys a client only after an error the package marks fatal, or, once the rest of a cancelled statement's rows has been read, when the server has not answered the cancel (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`RowStream.stopForReader`).
+   * Destroys a client in two cases only: after an error the `mariadb` package marks fatal, and when the server did not answer a cancel (`cancelUnconfirmed`), after the rest of the cancelled statement's rows has been read. The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. When a caller stops a statement early and the server confirms the cancel, the client is kept (`RowStream.stopForReader`).
    */
   protected async releaseClient(client: PoolConnection, { destroy }: Outcome): Promise<void> {
     try {

@@ -217,7 +217,7 @@ describe('withTransaction when the callback returns', () => {
       nextActions: [
         { kind: 'edit-file', label: expect.stringContaining('commit() or rollback()') },
         { kind: 'user-choice', label: expect.stringContaining('run the whole transaction again') },
-        { kind: 'edit-file', label: expect.stringContaining('only once') },
+        { kind: 'edit-file', label: expect.stringContaining('Remove the second call') },
       ],
     });
     expect(sentSql(setup.driver)).not.toContain('insert held');

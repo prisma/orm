@@ -560,7 +560,7 @@ export function transactionClosedError(): Error {
         {
           kind: 'edit-file' as const,
           label:
-            'If commit() or rollback() failed with this error, call only one of them, and only once.',
+            'If it was commit() or rollback() that failed with this error, an earlier call may have ended the transaction already. Remove the second call.',
         },
       ],
     },
