@@ -11,7 +11,7 @@ The three-step user model:
 
 With `prisma6Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: Prisma 6 owns the database, so change it with that one.
 
-With `prisma7Schema` as the contract source, first find out who owns the database, Prisma 7 or Prisma 8: see *An existing Prisma schema, during adoption* in `references/contract.md`. While Prisma 7 owns it, use this page only when the user wants to hand it to Prisma 8.
+With `prisma7Schema` as the contract source, first find out who owns the database, Prisma 7 or Prisma 8: see *An existing Prisma schema, during adoption* in `references/contract.md`. While Prisma 7 owns it, use this page only to look up how to run Prisma 7's `migrate` commands (*Running Prisma 7 `migrate` commands against Prisma 8*, under the pitfalls), or when the user wants to hand the database to Prisma 8.
 
 Once the contract changes, you choose how the change reaches the database. This skill covers the two paths (`db update` and `migration plan` + `db migrate`), the migration-package contract, the `migration.ts` authoring API, and the failure modes you recover from without leaving the loop.
 
