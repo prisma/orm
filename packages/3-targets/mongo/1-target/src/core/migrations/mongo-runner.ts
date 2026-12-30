@@ -80,7 +80,7 @@ import {
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoCollation } from '@internal/mongo-value';
-import { mongoshText } from '@internal/mongo-value/extended-json';
+import { mongoshText } from '@internal/mongo-value/bson-text';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -90,12 +90,18 @@ import {
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
-import { type MongoMigrationRunnerErrorCode, mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  EXTENSION_MIGRATION_TEXT,
+  type MongoMigrationRunnerErrorCode,
+  mongoTargetError,
+} from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { COMPARE_LISTED, FilterEvaluator } from './filter-evaluator';
 import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
@@ -143,7 +149,7 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
+import { recordedMigrationsText, unrecordedStopText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -273,19 +279,19 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with another message, why or meta. */
+/** The same thrown error, with another message, why or advice. */
 function rewritten(
   error: StructuredError,
-  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'>>,
+  changes: Partial<Pick<StructuredError, 'message' | 'why'> & Advice>,
 ): StructuredError {
-  const { message, why, meta } = { ...error, message: error.message, ...changes };
+  const { message, why, fix, nextActions } = { ...error, message: error.message, ...changes };
   const advised = structuredError(error.code, message, {
     ...ifDefined('why', why),
-    ...ifDefined('fix', error.fix),
-    ...ifDefined('nextActions', error.nextActions),
+    ...ifDefined('fix', fix),
+    ...ifDefined('nextActions', nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', meta),
+    ...ifDefined('meta', error.meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
@@ -293,12 +299,20 @@ function rewritten(
   return advised;
 }
 
-/** An error the filter evaluator threw, naming the operation whose check it evaluated; any other error as it is. */
-function namingOperation(error: unknown, { id }: AnyMongoMigrationOperation): unknown {
-  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED'
+function isUnsupportedCheck(error: unknown): error is StructuredError {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED';
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated, with advice for an extension's migration if it is one; any other error as it is. */
+function namingOperation(
+  error: unknown,
+  { id }: AnyMongoMigrationOperation,
+  ofExtension: boolean,
+): unknown {
+  return isUnsupportedCheck(error)
     ? rewritten(error, {
         message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
-        meta: { ...error.meta, operationId: id },
+        ...(ofExtension ? ASK_EXTENSION_AUTHOR : {}),
       })
     : error;
 }
@@ -330,6 +344,11 @@ function thrownFailure(
 function asSentence(text: string): string {
   const trimmed = text.trimEnd();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/** An error the MongoDB driver threw, for itself or for the server. By name, since a project can hold a second copy of the driver. */
+function isMongoError(error: unknown): boolean {
+  return error instanceof Error && /^Mongo[A-Z]/.test(error.name);
 }
 
 /** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
@@ -667,9 +686,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -2224,13 +2240,13 @@ export class MongoMigrationRunner {
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw thrown;
-      const error = namingOperation(thrown, stopped);
-      // An error between two operations, such as one of a callback, is passed on as it is, unless the run leaves something the user has to know: a recorded migration, or a copy that would run twice.
+      const ofExtension = !prismaContractSpace && space !== APP_SPACE_ID;
+      const error = namingOperation(thrown, stopped, ofExtension);
+      // An error that neither MongoDB nor its driver raised, such as one of a callback, is not known to be a failed migration, so it is passed on as it is (ADR 245), unless a copy would run twice.
       const reported =
-        inFlight ||
-        progress.recording.length > 0 ||
-        progress.recorded.length > 0 ||
-        copyText !== undefined;
+        copyText !== undefined ||
+        ((isStructuredError(error) || isMongoError(error)) &&
+          (inFlight || progress.recording.length > 0 || progress.recorded.length > 0));
       const copy =
         copyText === undefined && inFlight && !isStructuredError(error)
           ? copyTargetOfTransform(stopped)
@@ -2261,7 +2277,7 @@ export class MongoMigrationRunner {
     return notOk(
       withDatabaseUnchanged(
         withAdvice(
-          withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
+          withLead(failure, unrecordedStopText(failure, progress, space, options.policiesInForce)),
           adviceAfterStop(progress, space, concurrentChangeOf(failure)),
         ),
         options.databaseChangedBefore !== true &&
@@ -3259,7 +3275,9 @@ export class MongoMigrationRunner {
             check.source,
             inspectionExecutor,
             filterEvaluator,
-          )
+          ).catch((error: unknown) => {
+            throw isUnsupportedCheck(error) ? rewritten(error, COMPARE_LISTED) : error;
+          })
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;

@@ -5940,6 +5940,9 @@ importers:
       pg:
         specifier: 'catalog:'
         version: 8.22.0
+      pg-mem:
+        specifier: ^3.0.5
+        version: 3.0.14(kysely@0.29.9)(postgres@3.4.8)
       temporal-polyfill:
         specifier: ^1.0.8
         version: 1.0.8

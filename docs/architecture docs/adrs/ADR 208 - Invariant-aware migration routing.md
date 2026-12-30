@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Invariant-aware migration routing"
+description: "A data change in a migration can carry an `invariantId`, and a ref lists the ids that it requires. `db migrate --to <ref>` takes the shortest route that provides those the database hasn't had. The contract signature records them, never the ledger, because users may shorten that log. The set only grows, and says that a change was applied once, not that it holds now. A missing id is an error."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 208 — Invariant-aware migration routing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -126,9 +135,7 @@ A database can be at the ref's structural target hash *and* missing invariants t
 
 ### `providedInvariants` flows through the plan envelope
 
-`MigrationApplyStep.providedInvariants` carries the manifest's aggregate from the control-api boundary into the runner; runners read `options.plan.providedInvariants ?? []` for contract signature writes and self-edge no-op detection. There is no separate runner option for invariants — the manifest aggregate is the single source of truth, and the load-time integrity check (re-derive from ops + recompute the migration hash, both performed when the migration is read from disk) is what ensures the manifest agrees with the ops it claims to summarise.
-
-MongoDB's runner records each migration of a run when it has finished ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)), and the plan carries only the sum over all of them. So for each write it derives the invariants from the operations of the migrations it records, with the function that the integrity check uses, and reads `options.plan.providedInvariants` only for a plan that holds no migration.
+`MigrationApplyStep.providedInvariants` carries the manifest's aggregate from the control-api boundary into the runner; runners read `options.plan.providedInvariants ?? []` for contract signature writes and self-edge no-op detection. There is no separate runner option for invariants — the manifest aggregate is the single source of truth, and the load-time integrity check (re-derive from ops + recompute the migration hash, both performed when the migration is read from disk) is what ensures the manifest agrees with the ops it claims to summarise. MongoDB's runner records each migration of a run by itself ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)), and the plan carries only the aggregate of them all, so it derives the invariants of each from its ops, as the integrity check does.
 
 Self-edges (data-only migrations against the same contract hash) are covered in [ADR 001 §Self-edges](./ADR%20001%20-%20Migrations%20as%20Edges.md); the routing-side rule is that a self-edge carrying a required invariant is a covering edge.
 

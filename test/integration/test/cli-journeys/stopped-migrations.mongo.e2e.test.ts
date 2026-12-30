@@ -218,7 +218,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     }).toEqual({ signed: 0, migrated: 0, counters: { done: false, runs: 1 } });
   });
 
-  it('advises db sign on every run for a database that is ahead and has no signature', async () => {
+  it('says what db sign can miss beside the advice to sign, on every run for a database that is ahead and has no signature', async () => {
     startProject('ahead_without_signature');
     const from = () => ['--from', latestMigrationToHash(ctx)];
     await planMigration('initial', '', '', []);
@@ -238,8 +238,14 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         signature: await signatures.findOne({ _id: 'app' }),
       }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
       expect(stopped?.why).toMatch(
-        /^The database has no contract signature\. If it was set up without db migrate and already matches the contract, adopt it with db sign/,
+        /^The database has no contract signature\. If an earlier db migrate stopped part way on it, .* db sign compares only the schema, so there it can also record data changes that never ran\./,
       );
+      expect(stopped?.nextActions).toEqual([
+        expect.objectContaining({
+          kind: 'run-command',
+          command: expect.stringContaining('db sign'),
+        }),
+      ]);
     }
 
     const signed = await runDbSign(ctx);

@@ -56,23 +56,16 @@ function migrationsText(names: readonly string[]): string {
   return `${names.length === 1 ? 'Migration' : 'Migrations'} ${quotedList(names)}`;
 }
 
-/**
- * How to repair the migration that stopped, planned from `from`, the last recorded migration or the recorded contract: only the application's own migrations are the user's to change. Without `--from`, a plan starts at the `db` ref, which a run that stopped did not move.
- */
-function repairText(stopped: string, from: string): string {
-  return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
-}
-
 const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
 
 /**
- * What to consider before the advice of a check that stops `db migrate` at the first migration of a run, before anything changed.
+ * What is at stake when a check stops `db migrate` at the first migration of a run, before anything changed.
  *
- * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and the check's own advice would run it again. The signature doesn't show who wrote it, so this is said whenever several migrations are pending: a run of 8.0.1 that stopped past its first migration left at least two.
+ * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says, or what the CLI says after it, would run it again or sign over data changes that never ran. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
- * A database without a signature may instead be ahead of the migrations, and `db sign` adopts it, where the change policy permits `reconcile` (ADR 320). `db sign` compares only the schema, so after a stop it would record a migration whose data changes never finished. The text names options and not a whole command, which only the CLI can print; it goes when the CLI says this (TML-4499).
+ * The CLI offers `db sign` for a database without a signature whose change policy permits `reconcile` (ADR 320), so only then does this name it.
  */
-export function adviceBeforeRepair(
+export function unrecordedStopText(
   failure: MigrationRunnerFailure,
   progress: Readonly<ApplyProgress>,
   space: string,
@@ -90,23 +83,23 @@ export function adviceBeforeRepair(
   }
   if (startedAt !== null) {
     return current === 0 && migrations.length > 1
-      ? `If db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}.`
+      ? `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`
       : undefined;
   }
   if (space !== APP_SPACE_ID) return undefined;
   const signPermitted = policies === undefined || policies.change.includes('reconcile');
-  const adopt = signPermitted
-    ? 'adopt it with db sign, with the same --db and --config as this command. If a db migrate stopped on it, do not sign it, or the data changes that are left never run; if that was Prisma 8.0.1,'
-    : 'change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it,';
-  return `The database has no contract signature. If it was set up without db migrate and already matches the contract, ${adopt} first follow ${UPGRADE_SECTION}. Otherwise go on as follows.`;
+  const signing = signPermitted
+    ? ' db sign compares only the schema, so there it can also record data changes that never ran.'
+    : '';
+  return `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`;
 }
 
 /**
  * What a failure that stopped a run says of the migrations before the one that stopped, which are
  * recorded, and of the operations found done. `concurrentChange` names what another command changed
- * when that is why the run stopped: no migration needs repair then, and after a moved signature the
- * next run starts wherever the other command left the database. When the write of a migration's
- * record got no answer, it says only how to find out whether the migration is recorded.
+ * when that is why the run stopped: after a moved signature the next run starts wherever the other
+ * command left the database. When the write of a migration's record got no answer, it says only
+ * where that shows.
  */
 export function recordedMigrationsText(
   progress: Readonly<ApplyProgress>,
@@ -119,7 +112,6 @@ export function recordedMigrationsText(
   const stopped = migrationNameOf(migration);
   const names = namesOf(recorded);
   const undecided = namesOf(recording);
-  const from = names.at(-1) ?? startedAt;
   const nextRun =
     stopped === undefined || undecided.length > 0 || concurrentChange === 'signature'
       ? undefined
@@ -131,7 +123,9 @@ export function recordedMigrationsText(
       `${migrationsText(names)} ${are} recorded${nextRun === undefined ? '' : `, so ${nextRun}`}.`,
     );
     if (startedAt === null) {
-      sentences.push('The database has a contract signature now, so do not run db sign.');
+      sentences.push(
+        'The database has a contract signature now. db sign compares only the schema, so it can record data changes that have not run.',
+      );
     }
   } else if (startedAt !== null && nextRun !== undefined) {
     sentences.push(`The database is recorded at contract ${startedAt}, so ${nextRun} again.`);
@@ -139,7 +133,7 @@ export function recordedMigrationsText(
   if (undecided.length > 0) {
     const one = undecided.length === 1;
     sentences.push(
-      `This run stopped while it recorded ${one ? 'migration' : 'migrations'} ${quotedList(undecided)}. Before you change a migration or run the command again, see with migration status whether ${one ? 'it is' : 'they are'} applied.`,
+      `This run stopped while it recorded ${one ? 'migration' : 'migrations'} ${quotedList(undecided)}. Whether ${one ? 'it is' : 'they are'} recorded is not known here; migration status shows it.`,
     );
   } else if (migration !== undefined && stopped !== undefined && concurrentChange === undefined) {
     if (skipped > 0) {
@@ -147,7 +141,6 @@ export function recordedMigrationsText(
         `This run skipped ${skipped} of the ${migration.end - migration.start} operations of migration ${JSON.stringify(stopped)}, whose result the database already held.`,
       );
     }
-    if (from !== null && space === APP_SPACE_ID) sentences.push(repairText(stopped, from));
   }
   const applied = [
     ...recorded.filter((done) => migrationNameOf(done) !== undefined),

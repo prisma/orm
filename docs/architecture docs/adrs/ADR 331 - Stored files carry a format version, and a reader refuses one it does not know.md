@@ -1,11 +1,23 @@
+---
+type: ADR
+title: "Stored files carry a format version, and a reader refuses one it does not know"
+description: "Contracts, snapshots, migrations and refs carry a `formatVersion`. Every Prisma 8 release from `8.0.0` on reads what earlier ones wrote. A release refuses a newer version and unknown fields, except in named open places, so even a new optional field needs a new version, except in what only a family or target below GA writes. It writes the oldest version that holds the data. Operations that pre-releases wrote stay readable in all of Prisma 8."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 331 — Stored files carry a format version, and a reader refuses one it does not know
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-24
 **Domain:** Contract & Schema, Migration System
 **Amends:** [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md) and [ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md): `migration.json` and ref files carry `formatVersion`
 
-Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. (There are two exceptions, both for MongoDB. A migration that `8.0.1` could not apply has to be written again. And one with a hand-written check that Prisma cannot evaluate as MongoDB would now stops: its `migration.ts` has to be changed and run again. See [What a family below GA writes](#what-a-family-below-ga-writes).) This record is the part of that promise that concerns the files in a user's repository.
+Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. This record is the part of that promise that concerns the files in a user's repository.
 
 ## At a glance
 
@@ -38,7 +50,7 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. What only a family or target below GA writes can change without a new version, and advice may change one of its migrations that a database has applied. "What a family below GA writes", after rule 4, describes both. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8. For what only a family or target below GA writes, [a section of its own](#what-only-a-family-or-target-below-ga-writes) limits all six, and wins over every other sentence of this record.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
@@ -110,7 +122,7 @@ A value with no format version field, whose `storage` is an object Prisma constr
 
 ### Rule 3: a reader refuses a field the format does not define
 
-Because a reader refuses an unknown field, a release cannot add a field to a format without raising its version, apart from what only a family or target below GA writes ("What a family below GA writes", below). A contract with a stray `"draft": true` on the model `Post` is refused with this reason (a command prints it inside its own error, with the file's path):
+Because a reader refuses an unknown field, a release cannot add a field to a format without raising its version. A contract with a stray `"draft": true` on the model `Post` is refused with this reason (a command prints it inside its own error, with the file's path):
 
 ```text
 Contract structural validation failed: domain.namespaces.public.models.Post.draft must be removed
@@ -136,8 +148,8 @@ In a SQL operation:
 
 In a MongoDB operation:
 
-- the documents handed to the database, such as a filter, an update and a pipeline: as they are, or, when the operation has the field `valueFormat`, read as Extended JSON ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). The field `valueFormat` itself is not an open place, so an earlier reader refuses it;
-- a query plan's `resultShape`, which `8.0.1` wrote and later releases leave out, and the entries of a plan's `meta` that no reader acts on.
+- the documents handed to the database, such as a filter, an update and a pipeline, except that in an operation with `valueFormat` they have to be valid in that format ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values));
+- a query plan's `resultShape`, and the entries of a plan's `meta` that no reader acts on.
 
 A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry.
 
@@ -187,78 +199,22 @@ A format version the reader does not read is never handled this way: rule 2 appl
 | The snapshot at the application's head, when no migration ends there | Once its folder is deleted: `prisma db sign`, which also signs the database |
 | The snapshot at an extension's head, or a migration in an extension's space of the project | Once its folder is deleted: `prisma contract emit`, from the installed extension. It also emits `contract.json` |
 | Any other snapshot | Nothing. It can only be restored |
-| `migration.json` that still parses and has its `createdAt` | `node <migration folder>/migration.ts`, which writes the same migration hash. A MongoDB migration in which `8.0.1` lost a BSON value is an exception; see "What a family below GA writes" |
+| `migration.json` that still parses and has its `createdAt` | `node <migration folder>/migration.ts`, which writes the same migration hash |
 | Any other `migration.json` (missing, not JSON, or without `createdAt`) | Only when no database has applied the migration: delete `migration.json` if there is one and run `node <migration folder>/migration.ts`. It writes the migration with a new creation time, so the migration gets a new hash. The later migrations and the refs do not change, because they name contracts, not migrations |
 | A ref file that cannot be read | The advice is to make the file valid |
 | A ref file no release wrote | Deleted and written again. The `db` ref by `prisma db migrate --advance-ref db`, or by `prisma db sign` when no migration ends at `contract.json`; an extension's head ref by `prisma contract emit`; any other ref by `prisma migration ref set <name> <contract>`. No advice tells the user to name a contract for the `db` ref by hand |
 | A ref other than `db` that names a snapshot which cannot be read | `prisma migration ref set <name> <hash>`, with the hash of a contract the ref should name. The advice says that the ref then names a different contract, so whatever uses it, such as a deploy that migrates to it, changes with it |
 | A file inside an extension's installed package | Upgrading the extension |
 
-A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
+A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. That is why the advice that gives a new hash applies only where no database has applied the migration. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
 
-So whether advice may lead to a new hash for a migration that a database has applied depends on the family and target the migration is for:
-
-- **Both are GA:** never.
-- **One of them is below GA:** when that is best for the user. "What a family below GA writes" gives the reasons and the conditions.
-
-One refusal gives such advice where another way is better. When the `migration.json` or `ops.json` of a MongoDB migration in which `8.0.1` lost a value has been damaged since, it offers to run the `migration.ts`, also when a database has applied the migration. The upgrade instructions say to restore the file from version control instead.
+No advice leads to a new hash for a migration a database has applied.
 
 ### Rule 4: a writer writes the oldest version that can hold the data
 
 A file that uses nothing a newer version added is written in the older version, so an earlier release can still read it. If `8.5` adds version 2 of `migration.json` for a new kind of migration, a migration planned on `8.5` that does not use it is still written as version 1, and a teammate on `8.3` reads it.
 
 While a release writes one version of a file, there is nothing to choose.
-
-### What a family below GA writes
-
-Generally available (GA) is the highest of the four [maturity levels](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) a published package can have, and the compatibility policy covers only what is GA. PostgreSQL is GA, for example, and MongoDB is at the level Early Access. So the format of a file has two parts:
-
-- **What the framework, or a GA family or target, writes is final since `8.0.0`.** Any change to it is a new format version.
-- **What only a family or target below GA writes becomes final when that family or target is GA.** Until then a release may change it within the same format version, on two conditions:
-  - An earlier release either refuses the changed file or reads it with the same meaning.
-  - A later release reads what an earlier one wrote with the same meaning.
-
-  Only the correction of a defect may differ from these. A defect is a reading that contradicts what our documentation, or the database, says the stored text means. A change of preference is not one. Each correction is named in this record, and the upgrade instructions say what it changes for a file that exists and for a team that uses both releases.
-
-So the version does not tell everything about such a file: one in format version 1 that holds such a change may not be readable by every release that reads version 1.
-
-**Advice may change a migration that a database has applied.** Below GA a release can still have stored something wrong in a migration, or have read it wrongly. The usual way to correct an applied migration is a new one after it. That does not help a database that has not applied the old one yet, when the old one does harm there that cannot be undone, or cannot run there at all, because it runs first. So for a family or target below GA, advice may lead to a new hash for an applied migration when that is best for the user. For one that is GA it never does.
-
-The cost is that `prisma migration status` no longer shows the corrected migration as applied on a database that applied the old one. Nothing runs again there, and `db migrate` and `db verify` still pass, because both go by the contract and the invariants that the database's contract signature records. So the correction has to keep the migration's `invariantId`, if it has one. The advice tells the user both.
-
-**The change that uses it.** The release after `8.0.1` changes what a MongoDB migration stores and how it is read, in three ways.
-
-The first is a value an earlier release cannot read, so it refuses the file. `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The later release stores them as Extended JSON and adds the field `valueFormat` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
-
-```text
-In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_transform.close-old-orders") is not in a format this release of Prisma reads: Invalid DML operation: valueFormat must be removed.
-```
-
-The second is a change that an earlier release reads with the same meaning. The later release no longer stores the `resultShape` of a query plan, which no migration reads. That field was optional, so `8.0.1` reads and applies a file without it as before.
-
-The third is the correction of a defect, and the only one so far. A check that someone wrote by hand is a MongoDB filter, so MongoDB says what it means, and `8.0.1` read some of these filters differently. The later release follows MongoDB there: a missing field equals `null`, values of different types have no order, and a comparison Prisma cannot make as MongoDB would stops the run ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values), "Comparing"). The correction shows in both directions:
-
-- A later release can run an operation that `8.0.1` skipped, skip one that it ran, or stop. For a check that stops, someone has to change the `migration.ts` and run it again, also when another database has applied the migration (see below).
-- `8.0.1` accepts a check of this kind that was written with a later release, because nothing in the file marks it, and still answers the old way. It can then skip an operation without saying so.
-
-The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
-
-Two pieces of advice about this change are the first to change a migration that a database has applied. Both are for a MongoDB migration that another database still has to apply:
-
-- **`8.0.1` lost a value in it.** The upgrade instructions recommend correcting its `migration.ts` and running it when the other database holds data, because the unchanged file can change the wrong documents there. On an empty database a new migration after the old one is enough, unless an earlier migration writes documents that the old one then changes wrongly, a migration between the two writes documents that its wrong validator or index refuses, or there is no new migration.
-- **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise. A few such checks stop only where a document holds a certain value, such as a date outside JavaScript's range, so a later release than `8.0.1` can also have applied the migration to one database and stop on another.
-
-**What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
-
-**What it means for a migration on disk.** The stored file keeps its content and its hash. Running its `migration.ts` again can give another result:
-
-| `8.0.1` wrote a migration with | `db migrate` of any release, on that file | Running the unchanged `migration.ts` with a later release |
-| --- | --- | --- |
-| For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
-| For example a regular expression or a `Long` | Applies it, with the wrong value | Writes another hash, so do it for a migration a database has applied only to correct it for another database, as above |
-| `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do it for a migration a database has applied only to correct it for another database, as above |
-| A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because the query's `resultShape` is no longer stored. Do not do it for a migration a database has applied |
-| `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`
 
@@ -283,7 +239,7 @@ Version 0 of a contract, a `migration.json` or a ref meant the file as the newes
 
 One difference from version 1: converting a version 0 ref dropped any key a ref does not have, such as a key added by hand, because the pre-releases ignored such a key. The upgrade script drops the same keys and lists each one.
 
-Until `8.0.0` the content of format 1 is not final. A pre-release may still change it, and the upgrade instructions of that release say what a user does. From `8.0.0`, a change to a format is a new format version, apart from what only a family or target below GA writes.
+Until `8.0.0` the content of format 1 is not final. A pre-release may still change it, and the upgrade instructions of that release say what a user does. From `8.0.0`, a change to a format is a new format version.
 
 ### Rule 6: an operation in a shape a pre-release wrote is read for the whole of Prisma 8
 
@@ -326,6 +282,18 @@ The MongoDB row changes behaviour. A migration that carries a `sort`, applied by
 
 The version describes how the JSON is written, not what the migration does. The migration hash leaves `formatVersion` out of its input, as it leaves out `migrationHash`. The same migration written in two format versions has the same hash.
 
+### What only a family or target below GA writes
+
+What only a family or target below [Generally Available (GA)](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md) writes into a stored file becomes final when that family or target is GA. What counts is the level when the file was written, so a release in which it is GA still reads the older files.
+
+For a file written before that, a release may change the format without a new format version, if an earlier release refuses the changed file or reads it with the same meaning, and a later release reads an earlier file with the same meaning. The only exception to both conditions is the correction of a defect, which is a reading that contradicts our documentation or the database. The refusal of an earlier release can be an ordinary validation error that doesn't say to upgrade, so the upgrade instructions say when users have to. They also say what a correction changes.
+
+For example, a MongoDB operation that holds a date has the field `"valueFormat": "extendedJson"`, and its `migration.json` stays at format version 1. `8.0.1` does not know that field, so it refuses the operation. No reader is given a format version for such a change.
+
+After such a change, running an unchanged `migration.ts` again can write another hash. So a damaged file of a migration that a database has applied is restored from version control, also where the table under rule 3 says that `migration.ts` writes the same hash.
+
+The [compatibility policy](../../oss/versioning.md#what-stays-compatible) covers only what is GA, and an application pins what is below GA to one minor release, so two releases seldom read its files at the same time. Raising the format version for every change was rejected: the framework's migration writer would have to ask the family which version an operation needs, and that is a new framework interface for a period that ends at GA.
+
 ## How the code is arranged
 
 The code for one version of one kind of file is a unit. It can hold three things:
@@ -341,7 +309,7 @@ Version 1 is the oldest version a release from `8.0.0` reads, so it has no conve
 - **Where a contract is converted today.** Three places hold a stored contract before any family sees it: the CLI's contract reader, the snapshot store, and the loader of an extension's bundled files. `convertContractDocument` converts for them, so they pass on only the newest version. No contract converter exists yet. The one there was, from version 0, changed only the version field, which every family's contract has, so it could run there.
 - **What the first family-specific contract change needs.** A contract version that changes content one family owns needs a converter from that family, and those three places have to ask the family for it.
 - **Writing.** While a release writes one version of a file, the writer prints that version. From the second version on, the writer tries the oldest version's printer first, and a printer either produces a complete document or reports that its version cannot hold the data. A printer that wrongly reports this only makes the writer choose a higher version, which an older release refuses outright, so no release is handed a file it misreads.
-- **Operations.** Each family owns the reader of its operations. The SQL family's reader takes from each target, through the target's `readOperations`, a schema for the target's own fields, the entries of a step's `meta` only that target reads, and a conversion for the target's earlier shapes. These readers are not given the file's format version, so the first change to an operation format that raises it has to pass it to them.
+- **Operations.** Each family owns the reader of its operations. The SQL family's reader takes from each target, through the target's `readOperations`, a schema for the target's own fields, the entries of a step's `meta` only that target reads, and a conversion for the target's earlier shapes. These readers are not given the file's format version, so the first change to an operation format has to pass it to them.
 - **Testing.** Tests read fixed example files of version 1, copied from real files and never regenerated from the current code: `migration.json` and ref files, read by their parsers; a PostgreSQL and two MongoDB migrations, whose operations each family's reader must accept and whose recorded migration hash must still be the hash computed from them; and SQL and MongoDB contracts, which each target's `contractFromJson` reads and prints back unchanged (apart from where `many: false`, a default the hash leaves out, is written, and the emitter's `_generated` banner), with their recorded hashes checked. Until `8.0.0` a deliberate change to version 1 updates these files in the same change; from `8.0.0` a failing test means the code no longer reads, prints back or hashes what an earlier release wrote the same way. For the newest version, a test also prints, parses the result and gets the same data back.
 - **Samples from real releases.** Each release that stores something new also saves [samples](../../../test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/README.md): small projects written by its real commands, with the database they leave. A test has every later release read them, apply their migrations, and emit their contracts in the same format version. **A change that stores something new** (a new format version, a new field in a stored file or record, a new kind of operation, or a new way to store a value) extends the projects in `test/integration/scripts/stored-samples/` in the same pull request, so that they use it. The person who cuts the release sees from that change that samples have to be saved, and has no other way to know.
 
@@ -359,9 +327,9 @@ A family that comes to have two written contract versions chooses between them b
 
 ## Consequences
 
-- An earlier release fails clearly on a file it cannot read, instead of reporting a validation error or reading the file wrongly. For what a family below GA adds within a version, it only avoids reading the file wrongly.
+- An earlier release fails clearly on a file it cannot read, instead of reporting a validation error or reading the file wrongly.
 - A project whose members are on different releases of the same major keeps working until someone uses a feature that needs a newer format. From then, everyone who reads that file upgrades.
-- Adding an optional field to any of these files is a format change. It needs a new version unit, unless only a family or target below GA writes the field, and then the two conditions in "What a family below GA writes" hold. A saved file of every earlier version must still read.
+- Adding an optional field to any of these files is a format change. It needs a new version unit, and a saved file of every earlier version must still read.
 - A file with a stray key is refused wherever its content is checked. Outside the open places, three cases are not refused: a key in a ref a pre-release wrote is dropped; a key in a snapshot that no command interprets goes unnoticed until one does; and a parameter of a type the configuration does not register is not checked by commands.
 - A pre-release user ran the upgrade script once, by `8.0.0-rc.29`. Until then nothing in their repository had to change for the format version.
 - A MongoDB migration that passes `sort` or `returnDocument` to a raw find-and-modify command behaves as written from this rule on, which can differ from what a pre-release did with the same file.

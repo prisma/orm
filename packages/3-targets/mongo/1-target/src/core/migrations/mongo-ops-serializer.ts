@@ -1,6 +1,10 @@
 import type { PlanMeta } from '@internal/contract/types';
 import { decodeBsonValues } from '@internal/family-mongo/migration';
-import type { MigrationRunnerPerSpaceOptions } from '@internal/framework-components/control';
+import {
+  APP_SPACE_ID,
+  isPrismaContractSpace,
+  type MigrationRunnerPerSpaceOptions,
+} from '@internal/framework-components/control';
 import {
   type AnyMongoDdlCommand,
   type AnyMongoInspectionCommand,
@@ -52,10 +56,19 @@ import {
 import { bsonClassTag } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
+import {
+  isStructuredError,
+  type NextAction,
+  type StructuredError,
+} from '@internal/utils/structured-error';
 import { type } from 'arktype';
 import * as bson from 'bson';
-import { mongoTargetError } from '../mongo-target-errors';
+import {
+  type Advice,
+  ASK_EXTENSION_AUTHOR,
+  correctOrGoAround,
+  mongoTargetError,
+} from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
 const IndexKeyJson = type({ '+': 'reject', field: 'string', direction: IndexKeyDirection });
@@ -970,6 +983,38 @@ function operationIdOf(operation: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+const RESTORE_OPS = 'If ops.json was edited by hand, restore it from version control';
+const UPGRADE_PRISMA =
+  'If a newer release of Prisma wrote this migration, upgrade Prisma to that release or a later one';
+const CHANGE_OPERATION =
+  'change the operation so that it holds only the fields the format defines, if the file builds it';
+
+function adviceOnRefusal(ofExtension: boolean): Advice {
+  const others: readonly NextAction[] = [
+    { kind: 'user-choice', label: RESTORE_OPS },
+    { kind: 'user-choice', label: UPGRADE_PRISMA },
+  ];
+  if (ofExtension) {
+    return {
+      fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${ASK_EXTENSION_AUTHOR.fix}`,
+      nextActions: [...others, ...ASK_EXTENSION_AUTHOR.nextActions],
+    };
+  }
+  const correct = correctOrGoAround('MIGRATION.INVALID_OPERATION_ENTRY', CHANGE_OPERATION);
+  return {
+    fix: `${RESTORE_OPS}. ${UPGRADE_PRISMA}. Otherwise: ${correct.fix} If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: please report it with the operation.`,
+    nextActions: [
+      ...others,
+      ...correct.nextActions,
+      {
+        kind: 'user-choice',
+        label:
+          'If no migration.ts builds the operation, Prisma wrote one it cannot read, which is a bug in Prisma: report it with the operation',
+      },
+    ],
+  };
+}
+
 function refusalOfOperation(
   error: StructuredError,
   operation: unknown,
@@ -985,9 +1030,11 @@ function refusalOfOperation(
       ? ''
       : `In migration "${migration}"${location?.space === undefined ? '' : ` of space "${location.space}"`}: `;
   const { at: _place, ...innerMeta } = error.meta ?? {};
+  const space = location?.space ?? APP_SPACE_ID;
+  const ofExtension = space !== APP_SPACE_ID && !isPrismaContractSpace(space);
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
-    fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+    ...adviceOnRefusal(ofExtension),
     meta: {
       ...innerMeta,
       index: position,

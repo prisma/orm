@@ -40,7 +40,7 @@ import type {
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
-import { typescriptScalarText } from '@internal/mongo-value/extended-json';
+import { typescriptScalarText } from '@internal/mongo-value/bson-text';
 import {
   type ImportRequirement,
   jsonToTsSource,

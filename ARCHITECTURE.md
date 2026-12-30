@@ -151,5 +151,5 @@ Agents can read the schema (IR), generate valid queries (DSL), and verify them (
 
 - [Architecture Overview](./docs/Architecture%20Overview.md) — High-level design principles
 - [Package Layering Guide](./docs/architecture%20docs/Package-Layering.md) — Layer details and dependencies
-- [ADR Index](./docs/architecture%20docs/ADR-INDEX.md) — Architecture Decision Records (140+)
+- [The documents](./docs/README.md) — What has been decided about Prisma ORM, by subject
 - [Subsystem Specifications](./docs/architecture%20docs/subsystems/) — Detailed design docs for major components

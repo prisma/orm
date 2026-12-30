@@ -6,6 +6,7 @@ import {
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { ifDefined } from '@internal/utils/defined';
+import { MongoNetworkError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   collMod,
@@ -106,7 +107,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(why).not.toContain('an operation with no check');
   });
 
-  it('reports an error it does not recognise as a failure that names the recorded migrations', async () => {
+  it('reports a lost connection as a failure that names the recorded migrations', async () => {
     const { harness } = harnessWithSignature();
     let runs = 0;
     const failing = dataTransform('second', {
@@ -115,7 +116,8 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     const { execute } = harness.driver;
     harness.driver.execute = (command) => {
       runs += 1;
-      if (runs === 2) harness.driver.failUpdateManyWith(new Error('connection dropped'));
+      if (runs === 2)
+        harness.driver.failUpdateManyWith(new MongoNetworkError('connection dropped'));
       return execute.call(harness.driver, command) as never;
     };
 
@@ -126,8 +128,25 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       message: 'Operation data_transform.second failed: connection dropped',
     });
     expect(failure.why).toContain(
-      'Migration "001" is recorded, so the next run starts at migration "002". The database has a contract signature now, so do not run db sign.',
+      'Migration "001" is recorded, so the next run starts at migration "002". The database has a contract signature now. db sign compares only the schema, so it can record data changes that have not run.',
     );
+  });
+
+  it('passes on an error that neither MongoDB nor its driver raised, and keeps what it recorded', async () => {
+    const { harness, written } = harnessWithSignature();
+    const bug = new TypeError('undefined is not a function');
+    const { execute } = harness.driver;
+    let runs = 0;
+    harness.driver.execute = (command) => {
+      runs += 1;
+      if (runs === 2) throw bug;
+      return execute.call(harness.driver, command) as never;
+    };
+
+    await expect(
+      runMigrations(harness, [[unchecked('first')], [unchecked('second')]]),
+    ).rejects.toBe(bug);
+    expect(written).toEqual(['c1']);
   });
 
   it.each([
@@ -160,7 +179,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     [
       'another run signed the database first',
       { policies: DEFAULT_DATABASE_POLICIES, signs: false },
-      /Another command moved the contract signature of space "app" from nothing to elsewhere.*such a transform may have run twice/,
+      /Another command moved the contract signature of space "app" from nothing to elsewhere.*A data transform without a check may have run twice/,
     ],
   ])(
     'keeps the stop as the failure, and adds that %s, when it finds that out while it records a migration found done',
@@ -187,7 +206,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
               }
             : readSignature(space),
       });
-      harness.driver.failUpdateManyWith(new Error('connection dropped'));
+      harness.driver.failUpdateManyWith(new MongoNetworkError('connection dropped'));
 
       const failure = (
         await runMigrations(
@@ -215,9 +234,9 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       return failure.why;
     };
 
-    it('before the advice of a check that stops the first of several pending migrations', async () => {
+    it('before what a check says that stops the first of several pending migrations', async () => {
       expect(await whyAfter([[missing], [unchecked('second')]])).toMatch(
-        /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions \(https:\S+\)\. /,
+        /^If db migrate of Prisma 8\.0\.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: "mongo-recorded-migrations" in the upgrade instructions \(https:\S+\) covers that case\. /,
       );
     });
 
@@ -234,7 +253,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
   });
 
   it('names the operation an error stopped, also when it has nothing to add', async () => {
-    const { harness } = harnessWithSignature(new Error('connection dropped'));
+    const { harness } = harnessWithSignature(new MongoNetworkError('connection dropped'));
 
     const failure = (
       await runMigrations(harness, [[createIndex('users', [{ field: 'n', direction: 1 }])]])
@@ -247,7 +266,7 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
   });
 
   it('names what it skipped when a command of the second run throws', async () => {
-    const { harness } = harnessWithSignature(new Error('connection dropped'));
+    const { harness } = harnessWithSignature(new MongoNetworkError('connection dropped'));
 
     const failure = (
       await runMigrations(harness, [
@@ -258,14 +277,14 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     expect(failure.why).toContain('This run skipped 1 of the 2 operations of migration "001"');
   });
 
-  it('does not say where the next run starts, or how to repair a migration, when the write of its record got no answer', async () => {
+  it('does not say where the next run starts when the write of its record got no answer', async () => {
     const { harness, written } = harnessWithSignature();
     const ops = harness.deps.prismaCollectionOps;
     const answered = ops.updateSignature;
     Object.assign(ops, {
       updateSignature: async (...args: Parameters<typeof answered>) => {
         await answered(...args);
-        throw new Error('connection dropped');
+        throw new MongoNetworkError('connection dropped');
       },
     });
 
@@ -275,9 +294,9 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
 
     expect(written).toEqual(['c1', 'dest']);
     expect(failure.why).toContain(
-      'This run stopped while it recorded migration "002". Before you change a migration or run the command again, see with migration status whether it is applied.',
+      'This run stopped while it recorded migration "002". Whether it is recorded is not known here; migration status shows it.',
     );
-    expect(failure.why).not.toMatch(/the next run starts|edit its migration\.ts/);
+    expect(failure.why).not.toContain('the next run starts');
   });
 });
 

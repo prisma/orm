@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Transactional DDL fallback & compensation"
+description: "Not every database can change its schema in a transaction, so a failed migration can leave part of its work behind. After such a failure, Prisma goes forward from the state the database is in, and doesn't promise a rollback. Only this still holds."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 037 — Transactional DDL fallback & compensation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -78,8 +87,8 @@ Algorithm applied by the runner per edge:
 
 ### Resume rules
 
-- On restart, the runner starts at the contract the signature records and re-evaluates post checks per op. It never reads the ledger to decide what to run: users may shorten it, so the signature alone says where the database is ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md), [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md))
-- If post holds, skip the op and continue
+- On restart, the runner reads the ledger and re-evaluates post checks per op
+- If post holds, mark as succeeded and continue
 - If post fails but pre holds, re-run the op
 - If neither holds, stop and require operator intervention or re-plan
 
@@ -131,11 +140,10 @@ These are properties of the target's migration runner, not capabilities a contra
 
 - Adapters map concrete DDL into op semantics for accurate `txSemantics` defaults when not specified by the planner
 
-## Preflight and shadow
+## Before the apply
 
-- For edges with high risk, preflight in a shadow database is required by default
-- Preflight validates pre/post checks and exercises `nonTx` paths without production impact
-- PPg can enforce this as a gate
+- No migration runs in a shadow database first, however high its risk ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)). `migration check` checks the files offline, and `db migrate --dry-run` previews the deploy where the target database can be reached
+- The runner enforces the pre and post checks during the real apply, which is also the first time a `nonTx` path runs
 
 ## Configuration
 
@@ -144,7 +152,6 @@ These are properties of the target's migration runner, not capabilities a contra
 - `--allow-non-tx`: allow non-transactional boundaries in non-interactive runs
 - `--allow-irreversible`: required when any op declares `compensation: none`
 - `--fail-on-risk=medium|high`: set risk threshold
-- `--shadow-url=...`: enable preflight on a shadow database
 
 ### Project policy
 

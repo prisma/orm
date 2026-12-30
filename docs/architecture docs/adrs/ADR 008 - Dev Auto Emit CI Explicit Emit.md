@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dev Auto-Emit, CI Explicit Emit"
+description: "In development, a plugin for the build tool emits `contract.json` and `contract.d.ts` whenever the contract's source changes, and never leaves two files from different sources. CI runs `prisma contract emit` over the committed files and fails if the working tree changed. Only the committed files that CI has checked can be relied on. The command has no mode to compare."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 008 — Dev Auto-Emit, CI Explicit Emit
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## At a glance
 

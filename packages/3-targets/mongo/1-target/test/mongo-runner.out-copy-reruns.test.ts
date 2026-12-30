@@ -2,7 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { MongoServerError, MongoWriteConcernError } from 'mongodb';
+import { MongoNetworkError, MongoServerError, MongoWriteConcernError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   dataTransform,
@@ -56,7 +56,7 @@ const badValue = new MongoServerError({
   errmsg: 'bad value',
 });
 const COPY_COUNTS: Row[][] = [[], []];
-const LOST = new Error('connection 3 to 127.0.0.1:27017 closed');
+const LOST = new MongoNetworkError('connection 3 to 127.0.0.1:27017 closed');
 const copyAndDelete = [...COPY_COUNTS, [], [{ _id: 1 }], [], []];
 const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
 
@@ -120,7 +120,9 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
   it('gives the same advice when the delete throws, as a lost connection does', async () => {
     const harness = makeHarness();
     for (const rows of [...COPY_COUNTS, [], [{ _id: 1 }]]) harness.driver.queueResponse(rows);
-    harness.driver.failUpdateManyWith(new Error('connection 3 to 127.0.0.1:27017 closed'));
+    harness.driver.failUpdateManyWith(
+      new MongoNetworkError('connection 3 to 127.0.0.1:27017 closed'),
+    );
 
     const result = await execute(harness, [unionCopy, deletion]);
 

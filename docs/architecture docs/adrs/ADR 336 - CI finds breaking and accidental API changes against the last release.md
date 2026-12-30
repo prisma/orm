@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "CI finds breaking and accidental API changes against the last release"
+description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/policies/governance.md"
+---
+
 # ADR 336 — CI finds breaking and accidental API changes against the last release
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-27

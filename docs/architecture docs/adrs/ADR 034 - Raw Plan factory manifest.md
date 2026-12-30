@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Raw Plan factory manifest"
+description: "A tool that generates functions for queries, such as TypedSQL (ADR 019), may write a JSON file beside them, which says for each function where its SQL stands, which contract it needs, and which parameters and results it has. Only tools read it, never the runtime."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 034 — Raw Plan factory manifest
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 
@@ -124,7 +133,7 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 
 ## How tools use the manifest
 
-### CI and preflight
+### CI
 - Diff `sqlFingerprint` and `resultSchema` across commits
 - Fail builds on unexpected SQL or shape changes for sensitive factories
 - Attribute diagnostics to factory origins and surface annotations in PRs
@@ -135,7 +144,6 @@ Define an optional sidecar JSON manifest that lanes may emit when they generate 
 
 ### PPg
 - Display provenance, contract binding, and annotations in PR dashboards
-- Power preflight-as-a-service without introspecting user bundles
 
 ## Privacy and safety
 

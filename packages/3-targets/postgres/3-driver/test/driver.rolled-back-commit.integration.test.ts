@@ -39,9 +39,11 @@ const sendingMethods: Record<
 };
 
 describe.each([
+  ['pgPool', 'whole result'],
   ['pgPool', 'buffered'],
   ['pgPool', 'cursor'],
   ['pgPool', 'named cursor'],
+  ['pgClient', 'whole result'],
   ['pgClient', 'buffered'],
   ['pgClient', 'cursor'],
   ['pgClient', 'named cursor'],

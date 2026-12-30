@@ -147,7 +147,7 @@ describe('a run killed while MongoDB builds an index', {
     }
   }, timeouts.spinUpMongoMemoryServer);
 
-  // TML-4483: the runner takes an index that MongoDB is still building as done. Its fix makes this pass.
+  // The runner takes an index that MongoDB is still building as done. Once it waits for the build, this passes.
   it.fails('is not recorded by the next run while the build goes on', () => {
     expect(signedWhileBuilding).not.toBe(true);
   });

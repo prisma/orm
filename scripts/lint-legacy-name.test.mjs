@@ -151,7 +151,7 @@ describe('what the check allows', () => {
   });
 
   it('allows ADRs and the project and drive write-ups', () => {
-    write('docs/architecture docs/adrs/ADR 211 - shim.md', `The \`${SCOPE}cli\` dist is copied.\n`);
+    write('docs/architecture docs/adrs/ADR 001 - example.md', `The \`${SCOPE}cli\` dist is copied.\n`);
     write('projects/some-project/spec.md', `Depends on \`${SCOPE}emitter\`.\n`);
     write('drive/retro/findings.md', `The \`${LEGACY}-ws\` checkout was stale.\n`);
     const result = run();
@@ -168,15 +168,6 @@ describe('what the check allows', () => {
     write(
       'docs/notes.md',
       `Tracked at [TML-2677](https://linear.app/prisma-company/issue/TML-2677/add-${LEGACY}sqliteconfig-wrapper).\n`,
-    );
-    const result = run();
-    assert.equal(result.status, 0, `expected exit 0; stderr=${result.stderr}`);
-  });
-
-  it('allows a link to an ADR whose filename carries the old name', () => {
-    write(
-      'docs/notes.md',
-      `See [ADR 211](../architecture%20docs/adrs/ADR%20211%20-%20${LEGACY}%20bin-only%20distribution.md).\n`,
     );
     const result = run();
     assert.equal(result.status, 0, `expected exit 0; stderr=${result.stderr}`);

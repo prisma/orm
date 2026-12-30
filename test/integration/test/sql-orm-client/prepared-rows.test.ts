@@ -81,7 +81,7 @@ async function postgresEnvironment(name: string): Promise<Environment> {
   if (!driver) throw new Error('driver missing');
   await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
   const lower = vi.fn(instance.adapter.lower.bind(instance.adapter));
-  const driverQuery = vi.spyOn(driver, 'query');
+  const driverQuery = vi.spyOn(driver, 'queryAll');
   const runtime = new Ea_PostgresRuntimeImpl({
     closeRefusal: undefined,
     context,
@@ -245,6 +245,8 @@ for (const [name, setup] of [
             prepared.query(target.runtime, {}, { signal: controller.signal }).toArray(),
           ).rejects.toThrow();
           expect(target.queryCount()).toBe(priorQueries);
+          await prepared.query(target.runtime, {}).toArray();
+          expect(target.queryCount()).toBe(priorQueries + 1);
 
           const firstDescription = authoring.first();
           const firstSql = await authoring.runtime.prepare({}, () => firstDescription.plan);

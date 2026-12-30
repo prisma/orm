@@ -40,7 +40,7 @@ export interface SpaceApply {
 }
 
 const PLANNED_ELSEWHERE_WHY =
-  'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. Run the command again: it plans from where the database is now.';
+  'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. The next run plans from where the database is now.';
 
 /** What the run that finds its signature moved tells the user, by whether its own operations changed the database. */
 function signatureMovedWhy(
@@ -58,8 +58,8 @@ function signatureMovedWhy(
       : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
   const moved = `Another command ${change} while this run was applying migrations.`;
   return operationsChangedDatabase
-    ? `${moved} When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.`
-    : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
+    ? `${moved} Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform without a check may have run twice, which only the data shows.`
+    : `${moved} None of this run's operations had changed anything. Once the other command has ended, the next run goes on from where it left the database.`;
 }
 
 function storageHashMovedFailure(

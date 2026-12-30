@@ -65,9 +65,14 @@ export class Graph {
     const replaced: NodeId[] = [];
     let standing = this.#applyRules(current);
     while (typeof standing !== 'number' && standing !== undefined) {
+      const { standsFor } = standing;
+      if (standsFor !== undefined && replaced.includes(standsFor)) {
+        standing = undefined;
+        break;
+      }
       current = standing;
-      if (standing.standsFor !== undefined) {
-        replaced.push(standing.standsFor);
+      if (standsFor !== undefined) {
+        replaced.push(standsFor);
       }
       standing = this.#applyRules(current);
     }
@@ -114,6 +119,10 @@ export class Graph {
     ).map((table) => new StateEdge(this.#stateOf(table), table));
   }
 
+  latestStateOf(table: TableStorageCoordinate): NodeId | undefined {
+    return this.#states.get(tableKey(table));
+  }
+
   nodeAt(id: NodeId): Node | undefined {
     return this.#nodes[this.#present(id)];
   }
@@ -144,9 +153,11 @@ export class Graph {
   }
 
   nodes(): readonly (readonly [NodeId, Node])[] {
-    return this.#nodes.flatMap((node, position) =>
-      node === undefined ? [] : [[idAt(position), node] as const],
-    );
+    const present: (readonly [NodeId, Node])[] = [];
+    this.#nodes.forEach((node, position) => {
+      if (node !== undefined) present.push([idAt(position), node]);
+    });
+    return present;
   }
 
   entries(): readonly Entry[] {
@@ -201,13 +212,11 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    this.#inputs.push(
-      Object.fromEntries(
-        Object.entries(node.slots)
-          .filter(([, kind]) => kind === 'list')
-          .map(([name]) => [name, []]),
-      ),
-    );
+    const inputs: Record<string, Slot> = {};
+    for (const [name, kind] of Object.entries(node.slots)) {
+      if (kind === 'list') inputs[name] = [];
+    }
+    this.#inputs.push(inputs);
     this.#readers.push([]);
     return id;
   }
@@ -272,6 +281,7 @@ function tablesReadBy(statements: readonly StatementAst[]): readonly TableStorag
 function uniqueTables(
   tables: readonly TableStorageCoordinate[],
 ): readonly TableStorageCoordinate[] {
+  if (tables.length < 2) return tables;
   return [...new Map(tables.map((table) => [tableKey(table), table])).values()];
 }
 

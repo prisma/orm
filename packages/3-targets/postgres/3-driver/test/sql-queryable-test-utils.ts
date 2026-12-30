@@ -3,6 +3,7 @@ import type {
   SqlDriver,
   SqlExecuteRequest,
   SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { createDevDatabase } from '@repo/test-utils';
@@ -33,9 +34,19 @@ export async function queryRows<Row>(
   return rows;
 }
 
+/** The rows of a `queryAll()` answer as `query()` gives them. */
+export function recordsOf({ columns, rows }: SqlQueryResult): Record<string, unknown>[] {
+  return rows.map((row) =>
+    Array.isArray(row)
+      ? Object.fromEntries(columns.map((column, index) => [column, row[index]]))
+      : { ...row },
+  );
+}
+
 export type DriverBindingKind = 'pgClient' | 'pgPool';
 
-export type DriverReadMode = 'buffered' | 'cursor' | 'named cursor';
+/** `'whole result'` reads through `queryAll()`, and the others through `query()`. */
+export type DriverReadMode = 'whole result' | 'buffered' | 'cursor' | 'named cursor';
 
 export async function openDevDriver(
   binding: DriverBindingKind,
@@ -54,7 +65,7 @@ export async function openDevDriver(
           pool: new pg.Pool({ connectionString: database.connectionString }),
           ownedByDriver: true,
         },
-    { disabled: mode === 'buffered' },
+    { disabled: mode === 'buffered' || mode === 'whole result' },
   );
   return {
     driver,
@@ -81,6 +92,11 @@ export async function queryRowsInMode<Row>(
   sql: string,
   params?: readonly unknown[],
 ): Promise<Row[]> {
+  if (mode === 'whole result') {
+    const answer = await queryable.queryAll?.(request(sql, params));
+    if (answer === undefined) throw new Error('queryAll() declined');
+    return recordsOf(answer) as Row[];
+  }
   const rows: Row[] = [];
   for await (const row of queryable.query<Row>({
     ...request(sql, params),

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Mutation-default generators are a framework runtime concern"
+description: "The code that fills omitted fields with generated values stands once in the framework, for all families. A generator says whether its value is shared per field, record or operation. If a generator of the contract is missing, creating the client fails. A field that is present counts as set, even if it is `undefined` or `null`. An update without fields generates nothing."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 256 — Mutation-default generators are a framework runtime concern
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 Status: **Accepted**
 

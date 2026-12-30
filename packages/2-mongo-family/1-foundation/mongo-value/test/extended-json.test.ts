@@ -167,14 +167,26 @@ describe('toExtendedJson', () => {
 
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
+  const ownScope = new Code('f');
+  ownScope.scope = ownScope;
+  const [first, second] = [new Code('f'), new Code('g')];
+  first.scope = second;
+  second.scope = first;
   class Money {}
 
   it.each<readonly [name: string, value: unknown, found: RegExp, path: string, fix: RegExp]>([
     ['a function', { a: () => 1 }, /^a function$/, 'a', /write a BSON value/],
     ['a symbol', { a: Symbol('s') }, /^a symbol$/, 'a', /write a BSON value/],
     ['a circular reference', circular, /circular reference/, 'self', /does not contain itself/],
-    // biome-ignore lint/suspicious/noSparseArray: a hole is what is refused
-    ['a sparse array', { a: [1, , 2] }, /hole in a sparse array/, 'a.1', /write null/],
+    ['a Code that is its own scope', { a: ownScope }, /circular/, 'a.$scope', /contain itself/],
+    ['two Codes in a circle', { a: first }, /circular/, 'a.$scope.$scope', /contain itself/],
+    [
+      'a sparse array',
+      { a: Object.assign(new Array(3), { 0: 1, 2: 2 }) },
+      /hole in a sparse array/,
+      'a.1',
+      /write null/,
+    ],
     ['an invalid date', { a: new Date(Number.NaN) }, /an invalid date/, 'a', /a valid date/],
     ['a bigint outside 64 bits', { a: 2n ** 63n }, /does not fit in 64 bits/, 'a', /Decimal128/],
     ['a class', { a: new Money() }, /the class Money/, 'a', /@prisma\/orm-mongo\/bson/],
@@ -199,7 +211,7 @@ describe('toExtendedJson', () => {
       { a: new DBRef('b', new ObjectId(id)) },
       /a DBRef/,
       'a',
-      /\{ \$ref: "…", \$id: … \}/,
+      /\{ \$ref: "…", \$id: … \} instead, with its \$db and other fields/,
     ],
     ['the flag g', { a: /a/g }, /the flag "g"/, 'a', /only the flags i, m and s/],
     ['the flag u', { a: /a/u }, /the flag "u"/, 'a', /only the flags i, m and s/],

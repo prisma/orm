@@ -19,7 +19,7 @@ import {
   setValidation,
 } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
-import { MongoClient } from 'mongodb';
+import { MongoClient, MongoNetworkError } from 'mongodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contract, useStatementsDatabase } from './runner-statements-fixtures';
 
@@ -371,22 +371,22 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     });
   });
 
-  it('says what is recorded, where the next run starts, how to repair it and which validators changed, and on the next run what it skipped', async () => {
+  it('says what is recorded, where the next run starts and which validators changed, and on the next run what it skipped', async () => {
     await sign(START);
 
     const stopped = await run([first, second]);
     const again = await run([second]);
 
     expect(whyOf(stopped)).toContain(
-      'Migration "001_first" is recorded, so the next run starts at migration "002_second". If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from 001_first. Do not change a recorded migration. MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
+      'Migration "001_first" is recorded, so the next run starts at migration "002_second". MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
     );
     expect(whyOf(again)).toContain(
-      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from first.',
+      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held.',
     );
   });
 
   describe('when the process dies', () => {
-    const dies = () => Promise.reject(new Error('the process died'));
+    const dies = () => Promise.reject(new MongoNetworkError('the connection dropped'));
 
     it.each([
       ['before the ledger entry', { writeLedgerEntries: dies }],
@@ -453,7 +453,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           ledger: [],
           counts: {},
         });
-        expect(whyOf(late)).toContain('Run the command again');
+        expect(whyOf(late)).toContain('The next run plans from where the database is now.');
       },
     );
 
@@ -549,7 +549,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         outcome: 'MIGRATION.CONCURRENT_CHANGE',
         completed: 1,
       });
-      expect(whyOf(loser)).toContain('such a transform may have run twice');
+      expect(whyOf(loser)).toContain('A data transform without a check may have run twice');
     });
 
     it('says that its operations changed nothing when it had only recorded a migration found done', async () => {
@@ -602,7 +602,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         counts: {},
       });
       expect(whyOf(loser)).toBe(
-        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice. The operations that ran before the failure stay applied.`,
+        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations. Both ran operations at the same time, so this run may have undone part of the other's work, which db verify shows once the other command has ended. A data transform without a check may have run twice, which only the data shows. The operations that ran before the failure stay applied.`,
       );
     });
 
@@ -687,7 +687,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     const again = await run([first, second]);
     expect(outcome(again)).toBe('MIGRATION.PRECHECK_FAILED');
     expect(whyOf(again)).toMatch(
-      /^If db migrate of Prisma 8\.0\.1 stopped on this database, first follow/,
+      /^If db migrate of Prisma 8\.0\.1 stopped on this database, migrations that finished are not recorded/,
     );
 
     const corrected = await signatures.updateOne({ _id: APP_SPACE_ID, storageHash: START }, {
@@ -780,7 +780,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
           ledger: ['001_users'],
         });
         expect(whyOf(stopped)).toContain(
-          'The database has a contract signature now, so do not run db sign.',
+          'The database has a contract signature now. db sign compares only the schema, so it can record data changes that have not run.',
         );
 
         if (!stopsInSchemaCheck) await fixNames();

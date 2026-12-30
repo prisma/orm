@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A person changes the invariants a ref requires with `migration ref invariant`, and a promotion keeps both refs' invariants"
+description: "`migration ref invariant add` and `delete` change which data changes (invariants) a ref requires. `add` refuses one that no migration provides. Pointing one ref at another keeps the invariants of both, and advancing a ref adds none. No error or advice suggests deleting an invariant because a deploy was refused, unless it is misspelt: add a migration that provides the data change."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/errors.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 350 — A person changes the invariants a ref requires with `migration ref invariant`, and a promotion keeps both refs' invariants
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-12-21
