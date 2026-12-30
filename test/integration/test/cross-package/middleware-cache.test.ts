@@ -271,6 +271,7 @@ describe('integration: middleware-cache against real Postgres', {
       expect(missAfter).toBeDefined();
       expect(missAfter!.source).toBe('driver');
       expect(missAfter!.rowCount).toBe(4);
+      expect(database.driverQuerySpy).toHaveBeenCalledOnce();
 
       events.length = 0;
       database.driverQuerySpy.mockClear();
@@ -383,6 +384,7 @@ describe('integration: middleware-cache against real Postgres', {
       // The next call to each lands on the cache (driver count
       // unchanged after these reads).
       const callsAfterParallel = database.driverQuerySpy.mock.calls.length;
+      expect(callsAfterParallel).toBe(2);
       await runtime
         .query(
           db.public.users

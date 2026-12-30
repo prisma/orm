@@ -137,6 +137,13 @@ describe('a write through a filtered collection', () => {
     ).rejects.toThrow(
       expect.objectContaining({
         code: 'ORM.ARGUMENT_INVALID',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Give conflict values of a row inside the filter, or call upsert() on the collection without the filter.',
+          },
+        ],
         meta: expect.objectContaining({ problem: 'existing-row-outside-filter' }),
       }),
     );

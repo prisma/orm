@@ -9,6 +9,7 @@ export interface DriverRuntimeError extends Error {
   readonly code:
     | 'DRIVER.NOT_CONNECTED'
     | 'DRIVER.ALREADY_CONNECTED'
+    | 'DRIVER.MULTIPLE_STATEMENTS'
     | 'DRIVER.PREPARE_FAILED'
     | 'DRIVER.TRANSACTION_ROLLED_BACK';
   readonly category: 'DRIVER';
@@ -22,7 +23,7 @@ export function driverError(
   code: DriverRuntimeError['code'],
   message: string,
   details?: Record<string, unknown>,
-  advice?: Pick<StructuredErrorOptions, 'fix' | 'nextActions'>,
+  advice?: Pick<StructuredErrorOptions, 'nextActions'>,
 ): DriverRuntimeError {
   const error = Object.assign(structuredError(code, message, advice), {
     code,

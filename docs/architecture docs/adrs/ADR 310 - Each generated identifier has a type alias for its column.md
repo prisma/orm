@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Each generated identifier has a type alias for its column"
+description: "`Ulid`, `UuidString`, `Nanoid`, `Cuid2` and `Ksuid` name the text column of an identifier, so nobody writes its length. SQLite and MySQL need `sql.Ulid` and so on. The alias never generates a value, because foreign keys use it, too: an ID is written `Ulid @id @onCreate(ulid())`. Prisma provides no mixin for this. On PostgreSQL, a UUID is best stored as `Uuid`. Other lengths are written out."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 310 — Each generated identifier has a type alias for its column
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2026-10-23

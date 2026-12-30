@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Transaction-scoped streams use invalidation, not buffering"
+description: "Queries inside `db.transaction(callback)` return the same lazy result as outside. When the transaction ends, its results become invalid: whoever reads one afterwards gets a clear error that says to read it inside the callback. Results aren't read in advance, the type of the callback doesn't forbid returning them, and one that nobody reads is no error."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 187 — Transaction-scoped streams use invalidation, not buffering
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 ## At a glance
 

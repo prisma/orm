@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Lane-agnostic Plan identity and hashing"
+description: "A plan's identity is meant to depend on the database, the contract, the SQL text and the number and order of parameters, and never on the lane, on annotations or on parameter values. The two hashes in the record, `planId` and `sqlFingerprint`, no longer hold: ADR 271 describes the hash of a statement."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 013 — Lane-agnostic Plan identity and hashing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Operations as TypeScript functions"
+description: "Who adds a query operation, such as `cosineDistance`, writes a TypeScript function: its signature is the type that users see, and its body builds the syntax tree. The hint `self` says on which fields the ORM client offers it. A database's own operations come from its target, not its adapter. Overloads say when the result can be null, and the one for nullable operands comes last."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 206 — Operations as TypeScript functions
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

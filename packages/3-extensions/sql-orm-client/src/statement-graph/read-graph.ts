@@ -8,6 +8,7 @@ import {
   type DescribeCollectionRowsOptions,
   describeCollectionQuery,
 } from '../collection-dispatch';
+import { rowsOnFirstRead } from '../collection-runtime';
 import { combineBranchEntries } from '../combine-branches';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -43,10 +44,9 @@ export function describeGraphRead<Row>(
       includes: includeTree(options.state.includes),
     }),
     rows: (scope) => {
-      const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-        yield* queryGraph<Row>(graphOf(), { runtime: scope, context: options.context }, options);
-      };
-      return new AsyncIterableResult(generator());
+      const read = () =>
+        queryGraph<Row>(graphOf(), { runtime: scope, context: options.context }, options);
+      return new AsyncIterableResult(rowsOnFirstRead(read));
     },
   };
 }

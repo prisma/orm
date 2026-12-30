@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Getting Started"
+description: "What a new contributor reads first, how to build and test one package, and how to run the example apps, including the one that runs Prisma 7 and Prisma 8 side by side."
+x-belongs-to: "/design/overview.md"
+---
+
 # Getting Started
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 - Start with the [Docs index](../README.md) and `[AGENTS.md](../../AGENTS.md)` for repo entry points.
 - Read the [Architecture Overview](../Architecture%20Overview.md) for the high-level model.

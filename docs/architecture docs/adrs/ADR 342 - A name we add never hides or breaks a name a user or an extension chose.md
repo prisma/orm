@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "A name we add never hides or breaks a name a user or an extension chose"
+description: "`db` holds only our names, and `db.orm`, `db.sql` and `db.enums` only those of the contract. Where names are shared, the one already written wins over one we add after 8.0. Two packages may use one operation name for different codecs, but not for the same one. Extensions can't take the names that 8.0 has. If a target later adds an extension's name on the same codec, the client refuses to start."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 342 — A name we add never hides or breaks a name a user or an extension chose
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 ## At a glance
 

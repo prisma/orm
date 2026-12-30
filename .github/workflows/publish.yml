@@ -399,7 +399,7 @@ jobs:
   #     publisher has "Allow npm dist-tag" ticked. Checks out nothing and has
   #     no repository permissions. npm grants that permission to this whole
   #     file, so the publish job above could move tags too; see
-  #     docs/oss/supply-chain.md.
+  #     docs/design/policies/releases/supply-chain.md.
   #   - mark-latest: marks the GitHub Release as Latest, for a stable release.
   check:
     name: Check the promotion # promote-together in prisma/prisma-cli finds this job by this name

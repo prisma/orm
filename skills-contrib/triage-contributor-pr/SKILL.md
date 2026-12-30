@@ -198,7 +198,7 @@ gh api repos/prisma/orm/collaborators/<login>/permission --jq '.permission'
 
 ### 8. Direction fit
 
-Only for features and refactors on `main`. Read the [vision](../../docs/design/00-purpose/vision.md), follow the [`product-direction` skill](../product-direction/SKILL.md) and open the [steering list](../../docs/architecture%20docs/ADR-INDEX.md#steering-list). The answer may already exist: the `prisma-8` skill says what Prisma 8 does and what it has declined, the ADRs record decisions, and the plans show work already under way. A verdict that ignores them can contradict a decision or ask for work that has started. Search them before answering, and cite what you find:
+Only for features and refactors on `main`. Read the [vision](../../docs/design/00-purpose/vision.md), and open [Declined features](../../docs/design/subjects/declined-features.md). The answer may already exist: the `prisma-8` skill says what Prisma 8 does and what it has declined, the ADRs record decisions, and the plans show work already under way. A verdict that ignores them can contradict a decision or ask for work that has started. Give one of the four verdicts of [direction fit](../../docs/oss/pr-triage.md#step-5--direction-fit). Search before answering, and cite what you find:
 
 ```bash
 grep -rn -i "<feature>" skills/prisma-8/ "docs/architecture docs/adrs/" projects/

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "`placeholder(slot)` for unfilled scaffolded migration slots"
+description: "Where only the author knows the query or value, `migration plan` writes `placeholder('User.age:convert')` into `migration.ts`. The file compiles, but running it fails with `MIGRATION.UNFILLED_PLACEHOLDER`, which names the slot. This holds for data transforms and for the conversion of a changed type. A marker value that later code has to look for was turned down, and so was a compile error."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 200 — `placeholder(slot)` for unfilled scaffolded migration slots
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Update — 2026-10:** a placeholder is no longer limited to data transforms. `--convert` puts one in the conversion slot of a type change. See § Where slots are placed and rendered.
 
