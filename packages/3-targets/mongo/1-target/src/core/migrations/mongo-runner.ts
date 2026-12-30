@@ -604,10 +604,10 @@ function storedKeyRenameRefusal(
   );
 }
 
-/** What has to happen before `from` gets another name when an operation without a check that ran before the rename may read it. */
 /** A data transform with a check runs again, too, when a later op has made the check find something to change. */
 const STILL_DONE = 'still finds nothing left to do after the later ops';
 
+/** What has to happen before `from` gets another name when a data transform that ran before the rename may read it. */
 function checkBeforeRenameSteps(
   from: string,
   kind: 'appMigration' | 'extensionMigration',
