@@ -95,7 +95,7 @@ function modelsOf(raw: RawContract): Record<string, MutableModel> {
 }
 
 // Index `public` explicitly rather than the first namespace: the storage
-// envelope now also carries an `__unbound__` namespace (TML-2808), which
+// envelope now also carries an `unbound` namespace (TML-2808), which
 // sorts ahead of `public` and would otherwise shadow it.
 function tablesOf(raw: RawContract): Record<string, RawTable> {
   return raw.storage.namespaces['public']!.entries.table;

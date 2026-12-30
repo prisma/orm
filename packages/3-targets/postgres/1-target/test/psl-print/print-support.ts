@@ -32,7 +32,7 @@ export function attributeText(attribute: PslAttribute): string {
   const prefix = attribute.target === 'model' ? '@@' : '@';
   if (attribute.args.length === 0) return `${prefix}${attribute.name}`;
   const args = attribute.args
-    .map((arg) => (arg.kind === 'positional' ? arg.value : `${arg.name}: ${arg.value}`))
+    .map((arg) => (arg.kind === 'named' ? `${arg.name}: ${arg.value}` : arg.value))
     .join(', ');
   return `${prefix}${attribute.name}(${args})`;
 }
@@ -42,7 +42,7 @@ export function fieldText(field: PslField): string {
     field.typeConstructor === undefined
       ? field.typeName
       : `${field.typeConstructor.path.join('.')}(${field.typeConstructor.args
-          .map((arg) => (arg.kind === 'positional' ? arg.value : `${arg.name}: ${arg.value}`))
+          .map((arg) => (arg.kind === 'named' ? `${arg.name}: ${arg.value}` : arg.value))
           .join(', ')})`;
   const suffix = field.list ? '[]' : field.optional ? '?' : '';
   return [`${field.name} ${type}${suffix}`, ...field.attributes.map(attributeText)].join(' ');

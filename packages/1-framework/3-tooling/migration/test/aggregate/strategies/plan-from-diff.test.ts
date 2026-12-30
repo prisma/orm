@@ -1,3 +1,4 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   ControlAdapterInstance,
   ControlFamilyInstance,
@@ -7,7 +8,6 @@ import type {
   SchemaOwnership,
   TargetMigrationsCapability,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { planFromDiff } from '../../../src/aggregate/strategies/plan-from-diff';
@@ -102,7 +102,7 @@ describe('planFromDiff', () => {
 
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: appSpace,
       ownership,
       schemaIntrospection: liveSchema,
@@ -171,7 +171,7 @@ describe('planFromDiff', () => {
     };
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: appSpace,
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },
@@ -197,7 +197,7 @@ describe('planFromDiff', () => {
     const stubPlanner: MigrationPlanner<'sql', 'postgres'> = {
       plan: () => ({
         kind: 'failure',
-        conflicts: [{ kind: 'typeMismatch', summary: 'incompatible' }],
+        conflicts: [{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible' }],
       }),
       emptyMigration: () => {
         throw new Error('not used');
@@ -217,7 +217,7 @@ describe('planFromDiff', () => {
 
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: makeSpace('app', {}),
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },
@@ -231,7 +231,9 @@ describe('planFromDiff', () => {
 
     expect(outcome.kind).toBe('failure');
     if (outcome.kind !== 'failure') return;
-    expect(outcome.conflicts).toEqual([{ kind: 'typeMismatch', summary: 'incompatible' }]);
+    expect(outcome.conflicts).toEqual([
+      { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', summary: 'incompatible' },
+    ]);
   });
 
   it('passes through what each operation loses and whose access it widens', async () => {
@@ -251,7 +253,7 @@ describe('planFromDiff', () => {
     };
     const outcome = await planFromDiff({
       aggregateTargetId: 'postgres',
-      currentMarker: null,
+      currentSignature: null,
       space: makeSpace('app', {}),
       ownership: STUB_OWNERSHIP,
       schemaIntrospection: { tables: {} },

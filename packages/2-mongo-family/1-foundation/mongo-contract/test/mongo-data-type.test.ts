@@ -49,6 +49,7 @@ describe('mongoDataType', () => {
       read: (json) => json,
       bsonTypes: ['array'],
       params,
+      paramKeys: { length: 'optional' },
       casts: { [text.id]: (value) => value },
     });
     expect(declared.params).toBe(params);
@@ -68,6 +69,20 @@ describe('mongoDataType', () => {
       ...dataType('demo/kept', { read: (json) => json, casts }),
       ...valueMethods,
     });
+  });
+
+  it('normalizes only parameters its schema accepts', () => {
+    const declared = mongoDataType('demo/vector', {
+      read: (json) => json,
+      bsonTypes: ['array'],
+      params: type({ 'length?': 'number.integer >= 1' }),
+      paramKeys: { length: 'optional' },
+      normalize: (params) => ({ length: Math.max(params.length ?? 1, 1) }),
+    });
+    expect({
+      accepted: declared.valueFrom([], {}).params,
+      refused: declared.valueFrom([], { length: 'x' }).params,
+    }).toEqual({ accepted: { length: 1 }, refused: { length: 'x' } });
   });
 
   it('validates its id like every data type', () => {

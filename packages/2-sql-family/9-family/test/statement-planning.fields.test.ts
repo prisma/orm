@@ -140,7 +140,7 @@ describe('planStatements, field renames', () => {
       }),
     );
     expect(conflict).toMatchObject({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       refusedStatement: statement,
       location: { namespaceId: 'app', entityKind: 'table', entityName: 'User', column: 'name' },
     });
@@ -231,7 +231,7 @@ describe('planStatements, field renames', () => {
         target: fakeTarget(['app.User']),
       }),
     );
-    expect(conflict.kind).toBe('statementRefused');
+    expect(conflict.kind).toBe('MIGRATION.STATEMENT_REFUSED');
     expect(conflict.summary).toContain('column on one side only');
   });
 
@@ -246,7 +246,7 @@ describe('planStatements, field renames', () => {
       }),
     );
     expect(conflict).toMatchObject({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.POLICY_VIOLATION',
       refusedOperationClass: 'widening',
     });
   });

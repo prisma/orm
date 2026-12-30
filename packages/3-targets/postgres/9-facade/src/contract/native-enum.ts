@@ -2,7 +2,7 @@ import type { ColumnTypeDescriptor } from '@internal/framework-components/codec'
 import { PG_ENUM_CODEC_ID } from '@internal/target-postgres/codec-ids';
 import { pgEnumDescriptor } from '@internal/target-postgres/codecs';
 import { PostgresNativeEnum } from '@internal/target-postgres/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { postgresError } from '../errors';
 
 /**
@@ -158,7 +158,7 @@ function pgEnumColumn<
 >(handle: NativeEnumHandle<Name, TypeName, Members>): PgEnumColumnDescriptor<Members> {
   const resolved = pgEnumDescriptor.columnFromEntity(handle.entity);
   if (resolved === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `pg.enum("${handle.name}"): handle.entity is not a PostgresNativeEnum. This is an authoring-surface bug — nativeEnum() must always produce one.`,
     );
   }

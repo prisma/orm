@@ -1,4 +1,4 @@
-import { asNamespaceId, type Contract } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
@@ -6,7 +6,6 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedModelRenameStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
@@ -135,7 +134,7 @@ describe('SQLite planner, model statements', () => {
     const additiveOnly = { allowedOperationClasses: ['additive'] as const };
     expect(conflictsOf(plan(from, to, [statement], undefined, additiveOnly))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         refusedOperationClass: 'widening',
         refusedStatement: statement,
       }),
@@ -150,7 +149,7 @@ describe('SQLite planner, model statements', () => {
     const statement = renameModel('Profile', 'User');
     expect(conflictsOf(plan(from, external, [statement]))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('control policy is "external"'),
         refusedStatement: statement,
         location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'User' },
@@ -162,7 +161,7 @@ describe('SQLite planner, model statements', () => {
     const otherSchema = sqliteContractToSchema(contractOf('Other', {}, 'other'), sqliteTestTypes);
     expect(conflictsOf(plan(from, to, [renameModel('Profile', 'User')], otherSchema))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('has no table "Profile"'),
       }),
     ]);
@@ -175,7 +174,7 @@ describe('SQLite planner, model statements', () => {
     );
     expect(conflictsOf(plan(withUser, to, [renameModel('Profile', 'User')]))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename table "Profile" to "User": the schema being planned from already has a table "User", as "user"',
       }),

@@ -150,7 +150,7 @@ async function expectSettled(ctx: JourneyContext, via: Via, label: string): Prom
   const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
   expect(dryRun.exitCode, `${label}: db update --dry-run: ${dryRun.stderr}`).toBe(0);
   expect(
-    parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+    parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
     `${label}: nothing left to plan`,
   ).toEqual([]);
 }

@@ -1,8 +1,6 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import {
-  carriesFormatVersion,
-  convertContractDocument,
-} from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/format-version';
+import { carriesFormatVersion } from '@internal/contract/stored-format';
 import {
   type Contract,
   ContractExecutionSectionSchema,
@@ -26,9 +24,14 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { canonicalizeJson } from '@internal/framework-components/utils';
-import { computeCheckContentHash, computeIndexContentHash } from '@internal/sql-schema-ir/naming';
+import {
+  computeCheckContentHash,
+  computeIndexContentHash,
+  indexColumnName,
+} from '@internal/sql-schema-ir/naming';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import { type Type, type } from 'arktype';
 import { contractError } from './contract-errors';
 import { composeSqlEntityKinds } from './entity-kinds';
@@ -36,6 +39,13 @@ import { sameColumns, startsWithColumns } from './index-equivalence';
 import { resolveSqlToOneRelationStorage } from './relation-storage';
 import { sameSqlColumnType } from './sql-data-type';
 
+export { missingBaseKeyLink } from './base-key-link';
+export {
+  describeSqlFieldType,
+  type SqlFieldType,
+  sameSqlFieldElementType,
+  sameSqlFieldType,
+} from './field-type';
 export {
   CheckConstraintSchema,
   ColumnDefaultFunctionSchema,
@@ -49,6 +59,7 @@ export {
   StorageTableSchema,
   StorageValueSetSchema,
 } from './ir/storage-entry-schemas';
+export { validateSqlFieldsAndVariantStorage } from './variant-validation';
 
 import type {
   CheckConstraint,
@@ -186,7 +197,7 @@ export function createSqlStorageSchema(
     '+': 'reject',
     storageHash: 'string',
     'types?': type({ '[string]': DocumentScopedStorageTypeSchema }),
-    // `__unbound__` is NOT required here: cross-namespace contracts can
+    // `unbound` is NOT required here: cross-namespace contracts can
     // declare only named namespaces (see cross-namespace FK fixtures). The
     // unbound slot is injected when absent by `ensureUnboundNamespaceSlot`
     // in `build-contract.ts`, not enforced here structurally.
@@ -407,7 +418,7 @@ function rejectRepeatedIndexColumns(
   errors: string[],
 ): void {
   for (const index of indexes) {
-    const duplicateColumn = findDuplicateValue(index.columns ?? []);
+    const duplicateColumn = findDuplicateValue((index.columns ?? []).map(indexColumnName));
     if (duplicateColumn !== undefined) {
       errors.push(`${coordinate}: index contains duplicate column "${duplicateColumn}"`);
     }
@@ -432,7 +443,7 @@ function rejectDuplicateWireNamedIndexContent(
     const content = computeIndexContentHash(index);
     if (seenContent.has(content)) {
       errors.push(
-        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).join(', ')}]`,
+        `${coordinate}: duplicate index definition on columns [${(index.columns ?? []).map(indexColumnName).join(', ')}]`,
       );
       continue;
     }
@@ -570,7 +581,7 @@ export function createSqlContractSchema(
     targetFamily: "'sql'",
     'coreHash?': 'string',
     profileHash: 'string',
-    'capabilities?': 'Record<string, Record<string, boolean>>',
+    'requiredCapabilities?': 'string[]',
     'extensions?': 'Record<string, unknown>',
     'meta?': ContractMetaSchema,
     'defaultControlPolicy?': ControlPolicySchema,
@@ -636,6 +647,15 @@ export function validateModel(value: unknown): unknown {
   return result;
 }
 
+const WRITTEN_BY_EARLIER_RELEASE = `This contract was written by an earlier release of Prisma, in a format this release no longer reads. Prisma includes a tool that brings your stored contracts up to date. How to run it: ${docsUrlFor('CONTRACT.VALIDATION_FAILED')}`;
+
+/** Whether `value` stores its required capabilities as an earlier release or a development build wrote them: under `capabilities`, or grouped by provider. */
+function storesCapabilitiesInAnEarlierForm(value: object): boolean {
+  return (
+    Object.hasOwn(value, 'capabilities') || isPlainRecord(fieldOf(value, 'requiredCapabilities'))
+  );
+}
+
 /**
  * Structural arktype validation of an SQL contract envelope. Internal
  * helper for {@link validateSqlContractFully} — exposed only inside
@@ -669,6 +689,10 @@ function validateSqlContractStructure<T extends Contract<SqlStorage>>(
     );
   }
 
+  if (storesCapabilitiesInAnEarlierForm(value)) {
+    throw new ContractValidationError(WRITTEN_BY_EARLIER_RELEASE, 'structural');
+  }
+
   const contractResult = contractSchema(value);
 
   if (contractResult instanceof type.errors) {
@@ -696,7 +720,8 @@ function foreignKeyBackingError(table: StorageTable, fk: ForeignKey): string | u
     if (named === undefined) {
       return `is indexed by "${index.name}", but the table has no index with that name`;
     }
-    return named.columns !== undefined && startsWithColumns(named.columns, columns)
+    return named.columns !== undefined &&
+      startsWithColumns(named.columns.map(indexColumnName), columns)
       ? undefined
       : `is indexed by "${index.name}", but that index does not start with those columns`;
   }
@@ -1061,7 +1086,7 @@ export function validateSqlStorageConsistency(contract: Contract<SqlStorage>): v
     }
 
     for (const index of table.indexes) {
-      for (const colName of index.columns ?? []) {
+      for (const colName of (index.columns ?? []).map(indexColumnName)) {
         if (!columnNames.has(colName)) {
           throw new ContractValidationError(
             `Namespace "${namespaceId}" table "${tableName}" index references non-existent column "${colName}"`,
@@ -1154,6 +1179,8 @@ export interface ValidateSqlContractFullyOptions {
  * base on top of this helper.
  *
  * A value that carries `formatVersion` or the old `schemaVersion` is a stored file: it is read through its format version, and converted to the newest one, before it is validated. A value with neither is an in-memory contract.
+ *
+ * This is everything a stored migration snapshot must pass, not everything a contract the runtime runs must: that also passes {@link validateSqlFieldsAndVariantStorage}.
  */
 export function validateSqlContractFully<T extends Contract<SqlStorage>>(
   value: unknown,

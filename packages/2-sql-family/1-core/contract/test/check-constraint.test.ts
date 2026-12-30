@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { computeCheckContentHash } from '@internal/sql-schema-ir/naming';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';

@@ -5,7 +5,7 @@ import type { TestContract } from './fixtures/test-contract';
 type NodeRef = {
   readonly kind: 'valueObject';
   readonly plane: 'storage';
-  readonly namespaceId: '__unbound__';
+  readonly namespaceId: 'unbound';
   readonly entityKind: 'valueObject';
   readonly entityName: 'Node';
 };
@@ -14,8 +14,8 @@ type RecursiveContract = Omit<TestContract, 'domain' | 'storage'> & {
   readonly storage: {
     readonly storageHash: TestContract['storage']['storageHash'];
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
+      readonly unbound: {
+        readonly id: 'unbound';
         readonly kind: 'mongo-namespace';
         readonly entries: {
           readonly collection: { readonly trees: { readonly kind: 'mongo-collection' } };
@@ -41,7 +41,7 @@ type RecursiveContract = Omit<TestContract, 'domain' | 'storage'> & {
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Tree: {
             readonly fields: {

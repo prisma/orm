@@ -15,13 +15,20 @@ import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { soleDomainNamespaceId } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -38,6 +45,7 @@ const Post = model('Post', {
   relations: { author: rel.belongsTo(User, { from: 'userId', to: 'id' }).sql({ fk: {} }) },
 }).sql({ table: 'posts' });
 const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
   models: {
     User: User.relations({ posts: rel.hasMany(() => Post, { by: 'userId' }) }).sql({
       table: 'users',
@@ -84,7 +92,7 @@ async function withUsers(
   const instance = instantiateExecutionStack(stack);
   const { adapter, driver } = instance;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   const runtime = new SqliteRuntimeImpl({ context, adapter, driver, closeRefusal: undefined });

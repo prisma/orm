@@ -94,7 +94,7 @@ function contractOf(tables: Tables, defaultControlPolicy?: ControlPolicy): Contr
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     ...(defaultControlPolicy === undefined ? {} : { defaultControlPolicy }),
@@ -302,19 +302,19 @@ describe('a primary key moved off a column the same plan drops', () => {
 });
 
 const dbUpdateAdvice =
-  'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
+  'With `prisma db update`, drop that foreign key yourself; then run `prisma db update`; then add the foreign key back if you still want it.';
 const declaredDbUpdateAdvice =
-  'With db update, drop that foreign key yourself and leave it out of the contract, run db update, then add the foreign key back to both if you still want it and run db update again.';
+  'With `prisma db update`, drop that foreign key yourself; then leave it out of the contract source; then run `prisma contract emit`; then run `prisma db update`. Then, if you still want the foreign key, add it back to the database yourself and to the contract source; then run `prisma contract emit`; then run `prisma db update` again.';
 const migrationNewAdvice =
-  'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
+  'write the change as its own migration with `prisma migration new`, dropping that foreign key before the key change and adding it back after it.';
 
 describe('a primary key change the plan cannot make', () => {
   const movedUser = user({ primaryKey: ['id', 'email'], uniques: [['id']] });
   const controlPolicyRefusal = {
-    kind: 'foreignKeyConflict',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary:
       'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the control policy does not let this plan change "audit"."entry".',
-    why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
+    why: `With \`prisma migration plan\`, in the contract source, give "audit"."entry" a control policy that lets this plan change it; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${declaredDbUpdateAdvice}`,
     location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
   };
 
@@ -356,6 +356,39 @@ describe('a primary key change the plan cannot make', () => {
     expect(await plannedOperations(before, after)).toEqual([]);
   });
 
+  it.each([
+    ['the end contract declares with no tables', { public: { user: movedUser }, audit: {} }],
+    ['the end contract removes', { public: { user: movedUser } }],
+  ])(
+    'refuses, with only additive changes allowed, a referencing table in a schema %s, as db update drops that table',
+    (_, end) => {
+      const before = contractOf({
+        public: { user: user({ primaryKey: ['id'] }) },
+        audit: { entry },
+      });
+      const result = plan(before, contractOf(end), undefined, ['additive']);
+
+      expect(
+        result.kind === 'failure'
+          ? result.conflicts
+              .filter(({ summary }) => summary.startsWith('Primary key'))
+              .map(({ kind, summary, refusedOperationClass }) => ({
+                kind,
+                summary,
+                refusedOperationClass,
+              }))
+          : result,
+      ).toEqual([
+        {
+          kind: 'MIGRATION.POLICY_VIOLATION',
+          summary:
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare "audit"."entry".',
+          refusedOperationClass: 'destructive',
+        },
+      ]);
+    },
+  );
+
   it('creates a missing tolerated table that references the moved key', async () => {
     const tolerated = { ...entry, control: 'tolerated' as const };
     const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
@@ -385,7 +418,7 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and another contract space owns "public"."post".',
           why: `Change that foreign key through the contract space that owns "public"."post", or ${migrationNewAdvice}`,
@@ -403,11 +436,12 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract does not declare "public"."post".',
-          why: 'This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops "public"."post" together with its foreign key; add "public"."post" to the contract first if you want to keep it.',
+          why: 'This plan allows only additive changes, as `prisma db init` does, so it cannot change a primary key. Run `prisma db update` instead, which drops "public"."post" together with its foreign key. To keep "public"."post", first add "public"."post" to the contract source; then run `prisma contract emit`; then run `prisma db update`.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
+          refusedOperationClass: 'destructive',
         },
       ],
     });
@@ -422,14 +456,25 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.POLICY_VIOLATION',
           summary:
             'Primary key "user_pkey" on "public"."user" cannot change while foreign key "post_authorId_fkey" on "public"."post" references it, and the contract leaves that foreign key out of "public"."post".',
-          why: 'This plan allows only additive changes, as db init does, so it can neither drop that foreign key nor change a primary key. Run db update instead, which drops that foreign key before the key change.',
+          why: 'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
           location: { entityKind: 'table', entityName: 'post', constraint: 'post_authorId_fkey' },
+          refusedOperationClass: 'widening',
         },
       ],
     });
+  });
+
+  it('drops a referencing foreign key the contract leaves out, under the db update policy', () => {
+    const before = contractOf({ public: { user: user({ primaryKey: ['id'] }), post: post() } });
+    const unlinkedPost = { ...post(), foreignKeys: [post().foreignKeys[1]!] };
+    const after = contractOf({ public: { user: movedUser, post: unlinkedPost } });
+
+    expect(plan(before, after, undefined, ['additive', 'widening', 'destructive']).kind).toBe(
+      'success',
+    );
   });
 
   it('refuses when the referencing table is in a live schema neither contract declares', () => {
@@ -456,14 +501,52 @@ describe('a primary key change the plan cannot make', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'foreignKeyConflict',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
-            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and the contract does not declare schema "audit", whose tables a plan never drops.',
-          why: `With migration plan, declare "audit"."entry" in the contract and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
+          why: `With \`prisma migration plan\`, declare "audit"."entry" in the contract source; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
           location: { entityKind: 'table', entityName: 'entry', constraint: 'entry_userId_fkey' },
         },
       ],
     });
+  });
+
+  it('refuses, with only additive changes allowed, when the referencing table is in a live schema neither contract declares, as a schema a plan never drops', () => {
+    const live = contractOf({
+      public: { user: user({ primaryKey: ['id'] }) },
+      audit: { entry },
+    });
+    const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
+    const after = contractOf({ public: { user: movedUser } });
+
+    const result = createPostgresMigrationPlanner(stubLowerer).plan({
+      contract: after,
+      schema: postgresContractToSchema(live, postgresTypeComponents),
+      policy: { allowedOperationClasses: ['additive'] },
+      fromContract: before,
+      origin: null,
+      statements: [],
+      frameworkComponents: postgresTypeComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+
+    expect(
+      result.kind === 'failure'
+        ? result.conflicts.map(({ kind, summary, refusedOperationClass }) => ({
+            kind,
+            summary,
+            refusedOperationClass,
+          }))
+        : result,
+    ).toEqual([
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary:
+          'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
+        refusedOperationClass: undefined,
+      },
+    ]);
   });
 
   it('drops the referencing foreign key before the key change when the end contract removes its schema', async () => {
@@ -484,6 +567,68 @@ describe('a primary key change the plan cannot make', () => {
       'Add foreign key "user_managerId_fkey" on "user"',
     ]);
   });
+
+  it('drops a referencing table in a schema the end contract declares with no tables', async () => {
+    const before = contractOf({
+      public: { user: user({ primaryKey: ['id'] }) },
+      audit: { entry },
+    });
+    const after = contractOf({ public: { user: movedUser }, audit: {} });
+
+    expect(await plannedOperations(before, after)).toEqual([
+      'Drop constraint "user_managerId_fkey" on "user"',
+      'Drop constraint "entry_userId_fkey" on "entry"',
+      'Drop constraint "user_pkey" on "user"',
+      'Drop table "entry"',
+      'Add primary key on "user"',
+      'Add unique constraint on "user" (id)',
+      'Add foreign key "user_managerId_fkey" on "user"',
+    ]);
+  });
+
+  it.each([
+    ['db update', ALL_CLASSES],
+    ['only additive changes', ['additive'] as const],
+  ])(
+    "refuses under %s when the end contract declares the referencing table's schema with no tables and no contract declares the table, as a plan never drops it",
+    (_, allowed) => {
+      const live = contractOf({
+        public: { user: user({ primaryKey: ['id'] }) },
+        audit: { entry },
+      });
+      const before = contractOf({ public: { user: user({ primaryKey: ['id'] }) } });
+      const after = contractOf({ public: { user: movedUser }, audit: {} });
+
+      const result = createPostgresMigrationPlanner(stubLowerer).plan({
+        contract: after,
+        schema: postgresContractToSchema(live, postgresTypeComponents),
+        policy: { allowedOperationClasses: [...allowed] },
+        fromContract: before,
+        origin: null,
+        statements: [],
+        frameworkComponents: postgresTypeComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+
+      expect(
+        result.kind === 'failure'
+          ? result.conflicts.map(({ kind, summary, refusedOperationClass }) => ({
+              kind,
+              summary,
+              refusedOperationClass,
+            }))
+          : result,
+      ).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary:
+            'Primary key "user_pkey" on "public"."user" cannot change while foreign key "entry_userId_fkey" on "audit"."entry" references it, and no plan drops tables in schema "audit", which the plan does not own.',
+          refusedOperationClass: undefined,
+        },
+      ]);
+    },
+  );
 
   it('gives the plain db update advice when the contract does not declare the foreign key', () => {
     const unlinked = { ...entry, foreignKeys: [], control: 'external' as const };
@@ -517,7 +662,7 @@ describe('a primary key change the plan cannot make', () => {
       conflicts: [
         {
           ...controlPolicyRefusal,
-          why: `With migration plan, give "audit"."entry" a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+          why: `With \`prisma migration plan\`, in the contract source, give "audit"."entry" a control policy that lets this plan change it; then run \`prisma contract emit\`; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
         },
       ],
     });

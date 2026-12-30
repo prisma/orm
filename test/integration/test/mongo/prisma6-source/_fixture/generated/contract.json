@@ -2,20 +2,20 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "Counter": {
       "model": "Counter",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "Tally": {
       "model": "Tally",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "Counter": {
             "fields": {
@@ -85,7 +85,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Address",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -98,7 +98,7 @@
                   "entityKind": "valueObject",
                   "entityName": "Address",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -155,7 +155,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "Counter": {
@@ -179,13 +179,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "fdc3b1f2bc778810d5e28d7ad81ae82e5f17bd3e7d8ce4ff4daea89efd5094f6"
+    "storageHash": "0e0209804c2ec11c8748b58b4ed9bede282a4d09f302913c56783a7e978cc426"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

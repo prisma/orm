@@ -49,7 +49,7 @@ describe('a runner that refuses a database that does not provide what the contra
   });
 
   it('on db migrate, prints the refusal and no advice', () => {
-    expect(reported(migrateRunnerFailureError(refused, {}, undefined, PROJECT))).toEqual(
+    expect(reported(migrateRunnerFailureError(refused, {}, undefined, PROJECT, true))).toEqual(
       refusalOnly,
     );
   });

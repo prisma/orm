@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { StorageTable } from '../src/ir/storage-table';
 
@@ -82,9 +82,9 @@ describe('StorageTable.assert', () => {
     expect(() => StorageTable.assert(makeValidTable(), 'test.coordinate')).not.toThrow();
   });
 
-  it('throws InternalError naming the coordinate when the value is not a StorageTable', () => {
+  it('throws InvariantError naming the coordinate when the value is not a StorageTable', () => {
     expect(() => StorageTable.assert(undefined, 'namespaces.public.table.users')).toThrow(
-      InternalError,
+      InvariantError,
     );
     expect(() => StorageTable.assert(undefined, 'namespaces.public.table.users')).toThrow(
       /Expected a StorageTable at namespaces\.public\.table\.users/,

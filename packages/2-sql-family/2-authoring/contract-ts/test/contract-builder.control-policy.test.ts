@@ -150,3 +150,22 @@ describe('defineContract mixed default and per-table control', () => {
     expect(roundTrippedTables['app_user']).not.toHaveProperty('control');
   });
 });
+
+describe('defineContract with a misspelled control policy', () => {
+  it('builds, and the contract is refused when it is validated', () => {
+    const built = defineContract({
+      family: bareFamilyPack,
+      target: postgresTargetPack,
+      createNamespace: createTestSqlNamespace,
+      ...testTypeLookups,
+      models: {
+        User: model('User', {
+          fields: { id: field.column(int4Column).id() },
+        }).sql({ table: 'app_user', control: 'extrenal' }),
+      },
+    });
+
+    const envelope = JSON.parse(JSON.stringify(built)) as unknown;
+    expect(() => validateSqlContractFully<Contract<SqlStorage>>(envelope)).toThrow(/extrenal/);
+  });
+});

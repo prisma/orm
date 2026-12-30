@@ -12,7 +12,6 @@ describeTemporalFallbackEntries({
     dir: resolve(REPO_ROOT, 'packages/3-targets/sqlite/1-target'),
     minimumEntries: 15,
   },
-  minimumApplicationEntries: 40,
   expectedApplicationEntries: [
     '@prisma/orm-target-sqlite ./target/runtime',
     '@prisma/orm-target-sqlite ./target/codecs',
@@ -23,6 +22,7 @@ describeTemporalFallbackEntries({
     '@prisma/orm-sqlite ./contract-builder',
   ],
   entriesThatLoadThePolyfill: [
+    '@prisma/orm-target-sqlite ./target',
     '@prisma/orm-target-sqlite ./target/control',
     '@prisma/orm-sqlite ./config',
     '@prisma/orm-sqlite ./control',

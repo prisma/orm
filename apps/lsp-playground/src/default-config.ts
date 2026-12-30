@@ -16,7 +16,8 @@ export const SCRATCH_DIR = join(PLAYGROUND_DIR, 'scratch');
 
 /**
  * The scratch project's seed files: two directive-carrying files forming a
- * cross-file relation (`Order.customer` -> `Customer`), a namespace
+ * cross-file relation (`Order.customer` -> `Customer`), the first listing the
+ * contract's capabilities in a `capabilities` block, a namespace
  * (`catalog`) reopened across both, a qualified cross-file reference
  * (`Order.product` -> `catalog.Product`), plus one directive-less file that
  * demonstrates membership exclusion — it matches the glob but carries no
@@ -25,6 +26,11 @@ export const SCRATCH_DIR = join(PLAYGROUND_DIR, 'scratch');
  */
 const SEED_FILES: Record<string, string> = {
   'customer.prisma': `// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
 
 model Customer {
   id     Int     @id
@@ -108,11 +114,11 @@ async function generateScratchProjectConfig(): Promise<string> {
   await mkdir(PLAYGROUND_DIR, { recursive: true });
   const configPath = join(PLAYGROUND_DIR, 'prisma.config.ts');
   const contents = `import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: { path: './scratch/**/*.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] },
+    contract: './scratch/**/*.prisma',
     output: 'output',
     extensions: [],
   }),

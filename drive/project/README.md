@@ -2,7 +2,7 @@
 
 Loaded by `drive-create-project`, `drive-close-project`, `drive-deliver-workflow`, and `drive-plan-project`. Holds prisma-next's operational conventions for project-scope work — tracker integration, status-update cadence, slice-composition patterns, and close-out destinations.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 
@@ -26,6 +26,14 @@ Project-scope calibration lives in [`drive/calibration/`](../calibration/):
 A stacked PR is justified only when its base PR is independently valuable to merge as-is. When a mid-flight scope addition rewrites an unmerged slice's internals, fold the two into one PR — the transient scaffolding then nets out of the diff entirely instead of costing two reviews. (Learned on lsp-interpreter-diagnostics: a stacked PR folded into its base after the operator flagged the review-time waste.)
 
 Order slices by what they wait on. A slice that needs another project's unmerged change, and every slice that depends on it, goes after the slices that wait on nothing, and when part of a slice waits on unmerged work, ship the rest and move that part to a later slice. Before building a slice, list the open pull requests and recent merges that touch the same code, so a redesign on `main` is seen before the slice is built on the old code.
+
+## Defects found while building belong to the project
+
+A defect a slice's review or QA finds and does not fix becomes a slice of the same project, or a ticket that stands alone, at the moment it is recorded. A list of "still deferred" notes in the plan is read by nobody until close-out. (Added 2026-12-16, Prisma's own tables: the plan carried such notes under slice 5 until the operator asked for them to be a slice; slice 11 fixed them. See also [F57](../calibration/failure-modes.md#f57-a-row-in-a-projects-register-of-open-findings-is-marked-decided-by-a-test-and-no-slice-owns-it).)
+
+## Slices built in other repositories
+
+A session that builds a slice in another repository follows that repository's review rules, so its brief says who must approve the pull request before it merges. A bot reviewer's approval is not that approval unless the repository says so. (Added 2026-12-16, Prisma's own tables: a Studio slice merged on a bot's approval, so no person had read it before it reached Studio's main branch.) When the slice merges, read it against this repository's docs ([F63](../calibration/failure-modes.md#f63-a-slice-built-in-another-repository-departs-from-the-design-and-our-decision-record-and-skill-keep-describing-the-design)).
 
 ## Status-update cadence
 

@@ -1,3 +1,4 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CallSubjects,
   type FieldEventCall,
@@ -14,7 +15,6 @@ import type {
   OpFactoryCall,
   ValueObjectFieldCoordinate,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { ifDefined } from '@internal/utils/defined';
 import {
   DeleteRowsCall,

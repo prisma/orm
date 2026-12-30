@@ -18,7 +18,7 @@ describe('ports/engines/writes/regressions/prisma_11731', () => {
         const updated = await db.public.Item.select('id', 'uniq')
           .include('myModel', (myModel) => myModel.select('id', 'name'))
           .where({ id: 1 })
-          .update({
+          .updateFirst({
             myModel: (myModel) =>
               myModel.create(
                 { id: 2, name: 'MyModel 2' },
@@ -49,7 +49,7 @@ describe('ports/engines/writes/regressions/prisma_11731', () => {
         const updated = await db.public.MyModel.select('id', 'name')
           .include('item', (item) => item.select('id', 'uniq'))
           .where({ id: 1 })
-          .update({
+          .updateFirst({
             item: (item) =>
               item.create(
                 { id: 2, uniq: 'item 1' },

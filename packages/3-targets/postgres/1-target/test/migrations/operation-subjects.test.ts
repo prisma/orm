@@ -63,7 +63,7 @@ const contract: Contract<SqlStorage> = {
       },
     },
   }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -93,6 +93,7 @@ function subjectsOf(calls: readonly OpFactoryCall[], fieldEvents: readonly Field
       storageRenames: new StorageRenames([], contract, contract, exactName),
       byHand: postgresTableRenameByHand(contract),
       removedVariants: [],
+      movedVariants: [],
       origins: NO_RENAMED_ORIGINS,
     },
   ).dataLoss;
@@ -114,7 +115,7 @@ describe('postgresCallSubjects', () => {
         operationIndex: 0,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'email',
         },
@@ -125,7 +126,7 @@ describe('postgresCallSubjects', () => {
         operationIndex: 1,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'bio',
         },
@@ -195,7 +196,7 @@ describe('stored value operations', () => {
         operationIndex: 1,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'email',
         },
@@ -221,7 +222,7 @@ describe('stored key operations', () => {
         operationIndex: 1,
         subject: {
           kind: 'field',
-          namespaceId: asNamespaceId('__unbound__'),
+          namespaceId: asNamespaceId('unbound'),
           model: 'User',
           field: 'email',
         },
@@ -237,7 +238,7 @@ describe('deleteRows', () => {
     expect(subjectsOf([new DeleteRowsCall('public', 'User', 'email', 'x')], [])).toEqual([
       {
         operationIndex: 0,
-        subject: { kind: 'model', namespaceId: asNamespaceId('__unbound__'), model: 'User' },
+        subject: { kind: 'model', namespaceId: asNamespaceId('unbound'), model: 'User' },
         loss: 'drop',
         label: 'Delete the rows of "User" that hold value "x" in column "email"',
       },

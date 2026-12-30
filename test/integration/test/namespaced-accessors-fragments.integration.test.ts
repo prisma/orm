@@ -29,7 +29,7 @@ describe('fragments on a contract with the same model name in two namespaces', (
           await client.query(`insert into "public"."users" values (1, 'pub@x.io')`);
           await client.query(`insert into "auth"."users" values (1, 'tok-1'), (2, 'tok-2')`);
           await db.connect({ pg: client });
-          const { orm } = db;
+          const { orm, fragment } = db;
 
           const tokens = orm.auth.User.fragment((users) =>
             users.where((u) => u.token.like('tok-%')).orderBy((u) => u.id.asc()),
@@ -48,7 +48,7 @@ describe('fragments on a contract with the same model name in two namespaces', (
           void _wrongNamespace;
 
           const withToken = (token: string) =>
-            orm.fragment({ token: field.column(type.String()) }, (rows) =>
+            fragment({ token: field.column(type.String()) }, (rows) =>
               rows.where((r) => r.token.eq(token)),
             );
           expect(await orm.auth.User.with(withToken('tok-2')).all()).toEqual([
@@ -84,7 +84,7 @@ describe('fragments on a contract with the same model name in two namespaces', (
               message: 'Cannot apply a fragment for auth.Note to a collection of public.Note',
             }),
           );
-          const withBody = orm.fragment({ body: field.column(type.String()) }, (rows) =>
+          const withBody = fragment({ body: field.column(type.String()) }, (rows) =>
             rows.where((r) => r.body.like('%note')),
           );
           expect(await orm.public.Note.with(withBody).all()).toEqual([

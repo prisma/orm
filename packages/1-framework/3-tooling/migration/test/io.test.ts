@@ -79,7 +79,7 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
     const dir = join(tmpDir, '20260225T1430_snapshots');
     const toHash = 'e'.repeat(64);
     const { metadata } = await writeTestPackage(dir, { to: toHash });
-    const endJson = await writeEndContractSnapshot(tmpDir, metadata.to, { marker: 'end' });
+    const endJson = await writeEndContractSnapshot(tmpDir, metadata.to, { signature: 'end' });
 
     const pkg = await readMigrationPackage(dir, { migrationsDir: tmpDir });
 
@@ -93,8 +93,8 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
     const fromHash = '5'.repeat(64);
     const toHash = '6'.repeat(64);
     const { metadata } = await writeTestPackage(dir, { from: fromHash, to: toHash });
-    await writeEndContractSnapshot(tmpDir, fromHash, { marker: 'start' });
-    const endJson = await writeEndContractSnapshot(tmpDir, metadata.to, { marker: 'end' });
+    await writeEndContractSnapshot(tmpDir, fromHash, { signature: 'start' });
+    const endJson = await writeEndContractSnapshot(tmpDir, metadata.to, { signature: 'end' });
 
     const pkg = await readMigrationPackage(dir, { migrationsDir: tmpDir });
 
@@ -718,9 +718,9 @@ describe('readMigrationsDir', () => {
     await writeTestPackage(tamperedDir, { to: tamperedHash });
     await writeFile(join(tamperedDir, 'ops.json'), JSON.stringify([], null, 2));
     const intactJson = await writeEndContractSnapshot(tmpDir, intactHash, {
-      marker: 'intact',
+      signature: 'intact',
     });
-    await writeEndContractSnapshot(tmpDir, tamperedHash, { marker: 'tampered' });
+    await writeEndContractSnapshot(tmpDir, tamperedHash, { signature: 'tampered' });
 
     const { packages, problems } = await readMigrationsDir(tmpDir, { migrationsDir: tmpDir });
     // Both packages are retained (hashMismatch is recoverable)

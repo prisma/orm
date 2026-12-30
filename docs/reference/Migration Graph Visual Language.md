@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Migration Graph Rendering — Visual Language"
+description: "Decides how the migration graph is drawn: oldest contract at the bottom, one row for each contract and each migration, the arrow in the migration's own lane, and an arc only for a rollback that skips a contract. Shows a picture for each shape of graph. The pictures and rule 8 still use `├`, `┬` and `┼`, which ADR 229 forbids."
+x-belongs-to: "/design/subjects/migrations/drawing-the-graph.md"
+---
+
 # Migration Graph Rendering — Visual Language
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Drawing the migration graph](../design/subjects/migrations/drawing-the-graph.md). <!-- recall -->
 
 The locked visual vocabulary for the Tier-3 `migration graph` / `list` / `status`
 renderer: the glyph alphabet, lane/column layout, and the worked picture for each
@@ -41,7 +50,7 @@ of a node; it is always the connector between two contracts.
 1. **Root(s) at the bottom, tip(s) at the top.** Forward edges point **up** (`↑`),
    rollbacks point **down** (`↓`).
 2. **A contract is one `○ <hash>` row**, appearing exactly once in the whole graph.
-   Refs, the DB marker, and the current contract **decorate that row** — they are not
+   Refs, the database's contract signature, and the current contract **decorate that row** — they are not
    glyph swaps on the `○`. See rule 10 + § node overlays.
 3. **A migration is one edge row** — every migration on its own row (vertical space
    is cheap, horizontal is not).
@@ -74,12 +83,12 @@ of a node; it is always the connector between two contracts.
    on the same (outgoing) side as the node's forward edges — so the loop reads as
    attached to its contract rather than floating between unrelated rows.
 10. **Node overlays reuse the `migration list --graph` `(refs)` decoration** — *not*
-    the old `migration graph` per-marker glyph tags (`◆ db`, `◇ contract`, rotating
+    the old `migration graph` per-label glyph tags (`◆ db`, `◇ contract`, rotating
     ref colours). Whatever points at a contract is appended to its node row as a single
     parenthetical, comma-separated name list — exactly the trailing `(…)` the flat list
     and `--graph` already draw on a migration's destination. Two names are reserved and
     ride the same parens alongside user ref names (styled to pop, never a separate
-    glyph): `db` (the live database marker — "the DB is at this contract") and
+    glyph): `db` (the live database label — "the DB is at this contract") and
     `contract` (the contract the working schema currently emits). A node nothing points
     at carries no decoration. See § node overlays.
 
@@ -118,7 +127,7 @@ arrow are the visual aid.
 ○   ∅
 ```
 
-## node overlays — refs, DB marker, current contract
+## node overlays — refs, contract signature, current contract
 
 The three "where am I" overlays use the **`migration list --graph` decoration
 verbatim**: a trailing `(…)` of the names pointing at the contract, appended to the

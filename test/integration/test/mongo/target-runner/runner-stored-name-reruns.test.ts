@@ -1,6 +1,7 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
@@ -19,7 +20,7 @@ function labels(planned: {
 describe('a db update that stopped part way, run again', {
   timeout: timeouts.spinUpMongoMemoryServer,
 }, () => {
-  const { db, planAndRun, documents, initMarker, runOperations } =
+  const { db, planAndRun, documents, initSignature, runOperations } =
     useStatementsDatabase('stored_name_reruns');
 
   it('finishes a collection and field rename that a document holding both keys stopped after renameCollection', async () => {
@@ -31,7 +32,7 @@ describe('a db update that stopped part way, run again', {
       ok: first.result.ok,
       collections: (await db().listCollections().toArray())
         .map(({ name }) => name)
-        .filter((name) => !name.startsWith('_prisma'))
+        .filter((name) => !isReservedCollectionName(name))
         .sort(),
     }).toEqual({
       labels: [
@@ -44,7 +45,7 @@ describe('a db update that stopped part way, run again', {
     await db()
       .collection('app_users')
       .updateMany({}, { $unset: { email_address: '' } });
-    const second = await planAndRun(ORIGIN, to, [], [], { initMarker: false });
+    const second = await planAndRun(ORIGIN, to, [], [], { initSignature: false });
     expect({
       labels: labels(second.planned),
       ok: second.result.ok,
@@ -146,8 +147,9 @@ describe('a db update that stopped part way, run again', {
     });
     await db().collection('users').insertOne({ email: 'a@example.com' });
     await db().collection('accounts').insertOne({ name: 'Acme', title: 'stale' });
-    await initMarker(from);
+    await initSignature(from);
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },

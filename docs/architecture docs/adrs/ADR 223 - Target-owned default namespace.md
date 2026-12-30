@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Target-owned default namespace"
+description: "Each target declares on its descriptor in which namespace a model lands if its author names none: `public` on PostgreSQL, and `unbound` on all others. No shared code names a database for this. Only authoring reads the value. At run time, a name without a namespace resolves only if the contract has a single one, and otherwise there is an error, never a guess."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/databases.md"
+---
+
 # ADR 223 — Target-owned default namespace
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-06-01
@@ -22,9 +33,9 @@ At runtime the ORM and SQL builder resolve the bare name `user` to its namespace
 FROM "public"."user"
 ```
 
-The same bare name on SQLite or Mongo resolves through that contract's sole namespace (`__unbound__`); SQLite's `qualifyTable` remains a no-op (`"user"`), and Mongo addresses the collection in the late-bound namespace's database without SQL-style qualification.
+The same bare name on SQLite or Mongo resolves through that contract's sole namespace (`unbound`); SQLite's `qualifyTable` remains a no-op (`"user"`), and Mongo addresses the collection in the late-bound namespace's database without SQL-style qualification.
 
-The fact that makes `public` (not `__unbound__`) the Postgres default is declared **once**, on the Postgres target descriptor.
+The fact that makes `public` (not `unbound`) the Postgres default is declared **once**, on the Postgres target descriptor.
 
 ---
 
@@ -39,10 +50,10 @@ readonly defaultNamespaceId: string;
 | Target | `defaultNamespaceId` |
 |---|---|
 | Postgres | `public` |
-| SQLite | `__unbound__` |
-| MySQL | `__unbound__` |
-| MariaDB | `__unbound__` (MySQL's target metadata) |
-| Mongo | `__unbound__` |
+| SQLite | `unbound` |
+| MySQL | `unbound` |
+| MariaDB | `unbound` (MySQL's target metadata) |
+| Mongo | `unbound` |
 
 **Authoring is the sole consumer.** When authoring lowers a contract (the TS builder's `build-contract.ts` and the PSL interpreter), it stamps a bare model/table's namespace coordinate from `definition.target.defaultNamespaceId`. No framework or family package names a target for this fact, and **no `targetId === 'postgres'` default-namespace branch exists anywhere** — the descriptor field is the single source.
 

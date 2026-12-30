@@ -10,6 +10,7 @@ import type {
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { PslSpan } from '@internal/psl-parser';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { prisma6Diagnostic } from './diagnostics';
 
 type RelationKey = Extract<RefusalKey, { readonly kind: 'relation' }>;
@@ -74,16 +75,27 @@ function unsupportedNameSubject(refusal: UnsupportedNameRefusal): string {
   }
 }
 
-const UNSUPPORTED_NAME_WORDS = {
-  model: 'a model',
-  valueObject: 'a composite type',
-  enum: 'an enum',
-  collection: 'a collection',
-  root: 'a root',
-  field: 'a field',
-  valueObjectField: 'a field',
-  relation: 'a relation',
-} as const satisfies Record<UnsupportedNameRefusal['subject'], string>;
+function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): string {
+  switch (subject) {
+    case 'model':
+      return 'a model';
+    case 'valueObject':
+      return 'a composite type';
+    case 'enum':
+      return 'an enum';
+    case 'collection':
+      return 'a collection';
+    case 'root':
+      return 'a root';
+    case 'field':
+    case 'valueObjectField':
+      return 'a field';
+    case 'relation':
+      return 'a relation';
+    default:
+      throw new InvariantError(`The contract builder refused the name of a subject "${subject}".`);
+  }
+}
 
 /**
  * The reader's diagnostic for one refusal of the builder, at the place in the schema it is about. A refusal the reader cannot place is reported as a bug in the reader, as a contract Prisma 8 rejects.
@@ -100,7 +112,7 @@ export function refusalDiagnostic(
         key.kind === 'field' || key.kind === 'relation' ? fieldSiteOf(sites, key) : undefined;
       return {
         code: 'PSL_STORED_NAME_UNSUPPORTED',
-        message: `${unsupportedNameSubject(refusal)}, which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${UNSUPPORTED_NAME_WORDS[refusal.subject]} of that name.`,
+        message: `${unsupportedNameSubject(refusal)}, which JavaScript reads as the prototype of an object rather than as a key. Prisma 8 cannot read or write ${unsupportedNameWords(refusal.subject)} of that name.`,
         sourceId: site?.sourceId ?? fallbackSourceId,
         ...ifDefined('span', site?.span),
       };

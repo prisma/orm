@@ -41,8 +41,8 @@ describe('computeExtensionSpaceApplyPath', () => {
     const outcome = await computeExtensionSpaceApplyPath({
       projectMigrationsDir: migrationsDir,
       spaceId: 'ext',
-      currentMarkerHash: null,
-      currentMarkerInvariants: [],
+      currentSignatureHash: null,
+      currentSignatureInvariants: [],
     });
 
     expect(outcome).toMatchObject({ kind: 'ok', walkedMigrationDirs: [DIR_NAME] });
@@ -57,8 +57,8 @@ describe('computeExtensionSpaceApplyPath', () => {
       computeExtensionSpaceApplyPath({
         projectMigrationsDir: migrationsDir,
         spaceId: 'ext',
-        currentMarkerHash: null,
-        currentMarkerInvariants: [],
+        currentSignatureHash: null,
+        currentSignatureInvariants: [],
       }),
     ).rejects.toMatchObject({ why: expect.stringContaining(manifestPath) });
   });

@@ -23,7 +23,7 @@ function recordMode(): { readonly middleware: SqlMiddleware; readonly modes: str
 
 describe('query and execute on a sqlite client', () => {
   it('run a plan outside a transaction', async () => {
-    await using db = sqlite({ contract, path: ':memory:', verifyMarker: false });
+    await using db = sqlite({ contract, path: ':memory:', verifyContractSignature: false });
 
     await db.execute(
       db.raw
@@ -49,13 +49,13 @@ describe('the mode option', () => {
     await using strict = sqlite({
       contract,
       path: ':memory:',
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
     });
     await using permissive = sqlite({
       contract,
       path: ':memory:',
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
       mode: 'permissive',
     });

@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { dataType } from '@internal/framework-components/codec';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { documentIdRefusalReason } from '@internal/mongo-contract';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, model, rel, valueObject } from '../src/contract-builder';
@@ -266,8 +266,13 @@ describe('mongo defineContract refuses what a collection validator cannot descri
       expect.objectContaining({
         code: 'CONTRACT.RELATION_INVALID',
         message:
-          'Relation "Owner.task" embeds model "Task", which has variants. The ORM reads and writes only the base fields of an embedded model, so an embedded model cannot have variants.',
-        meta: { modelName: 'Owner', relationName: 'task', reason: 'embedded-model-has-variants' },
+          'Relation "Owner.task" embeds model "Task", which has variants. The ORM reads and writes only the base fields of an embedded model, so an embedded model cannot have variants. Use a value object instead.',
+        meta: {
+          modelName: 'Owner',
+          relationName: 'task',
+          embeddedModel: 'Task',
+          reason: 'embedded-model-has-variants',
+        },
       }),
     );
   });

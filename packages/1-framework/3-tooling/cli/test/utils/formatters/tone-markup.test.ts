@@ -11,7 +11,7 @@ import {
 /**
  * Every tone the engine defines. The record is checked by the compiler, so a
  * tone added to the union has to be added here, and the test below then holds
- * the marker table against it.
+ * the markup table against it.
  */
 const EVERY_ENGINE_TONE: Record<Tone, true> = {
   ok: true,
@@ -35,7 +35,7 @@ const EVERY_ENGINE_TONE: Record<Tone, true> = {
   'color-6': true,
 };
 
-describe('the tone marker table', () => {
+describe('the tone markup table', () => {
   it('carries every tone the engine defines', () => {
     expect([...TONE_ORDER].sort()).toEqual(Object.keys(EVERY_ENGINE_TONE).sort());
   });

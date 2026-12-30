@@ -29,3 +29,10 @@ export function escapeLiteral(value: string): string {
 export function quoteLiteral(value: string): string {
   return `'${escapeLiteral(value)}'`;
 }
+
+/** Whether the one value of a one-row result is true, as MySQL and MariaDB return a boolean: a number or its text. */
+export function firstValueHolds(rows: readonly Record<string, unknown>[]): boolean {
+  const value = rows[0] === undefined ? undefined : Object.values(rows[0])[0];
+  if (typeof value === 'string') return value !== '0' && value.length > 0;
+  return Boolean(value);
+}

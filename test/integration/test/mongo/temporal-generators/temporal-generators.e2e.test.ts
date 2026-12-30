@@ -57,7 +57,7 @@ describe('Mongo date generators end to end', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const created = await db.posts.create({ title: 'a', touchedAt });
         await tick();
-        const updated = await db.posts.where({ title: 'a' }).update({ title: 'b' });
+        const updated = await db.posts.where({ title: 'a' }).updateFirst({ title: 'b' });
         expect(updated?.createdAt).toEqual(created.createdAt);
         expect(updated?.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
         expect(updated?.touchedAt.getTime()).toBeGreaterThan(touchedAt.getTime());
@@ -71,7 +71,7 @@ describe('Mongo date generators end to end', () => {
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
         const created = await db.posts.create({ title: 'a', touchedAt });
         await tick();
-        const updated = await db.posts.where({ title: 'a' }).update({});
+        const updated = await db.posts.where({ title: 'a' }).updateFirst({});
         expect(updated?.updatedAt).toEqual(created.updatedAt);
         expect(updated?.touchedAt).toEqual(touchedAt);
       }),

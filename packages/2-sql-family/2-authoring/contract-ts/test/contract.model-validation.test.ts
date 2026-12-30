@@ -1,5 +1,4 @@
-import type { Contract } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
 import { describe, expect, it } from 'vitest';
@@ -43,7 +42,7 @@ describe('SqlContractSerializer model validation', () => {
   it('throws when model has empty fields object', () => {
     const invalid = withContractModels(baseContract, {
       User: {
-        storage: { namespaceId: '__unbound__', table: 'User', fields: {} },
+        storage: { namespaceId: 'unbound', table: 'User', fields: {} },
         fields: {},
       },
       // biome-ignore lint/suspicious/noExplicitAny: testing invalid input
@@ -57,7 +56,7 @@ describe('SqlContractSerializer model validation', () => {
   it('rejects model field with empty column string', () => {
     const invalid = withContractModels(baseContract, {
       User: {
-        storage: { namespaceId: '__unbound__', table: 'User', fields: { id: { column: '' } } },
+        storage: { namespaceId: 'unbound', table: 'User', fields: { id: { column: '' } } },
         fields: { id: { type: { kind: 'scalar', codecId: 'pg/int4@1' }, nullable: false } },
       },
     });
@@ -72,7 +71,7 @@ describe('SqlContractSerializer model validation', () => {
       {
         User: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'User',
             fields: {
               id: { column: 'id' },
@@ -91,7 +90,7 @@ describe('SqlContractSerializer model validation', () => {
         },
         Post: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'Post',
             fields: { id: { column: 'id' }, userId: { column: 'userId' } },
           },

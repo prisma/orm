@@ -28,7 +28,6 @@ describe('ast/select', () => {
       where: undefined,
       orderBy: undefined,
       limit: undefined,
-      selectAllIntent: undefined,
     });
   });
 
@@ -46,8 +45,7 @@ describe('ast/select', () => {
       .withDistinctOn([col('user', 'email')])
       .withGroupBy([col('user', 'id')])
       .withHaving(BinaryExpr.gt(col('user', 'id'), param(1, 'minId')))
-      .withOffset(3)
-      .withSelectAllIntent({ table: 'user' });
+      .withOffset(3);
 
     expect(base).toMatchObject({ joins: undefined, where: undefined });
     expect(selectAst).toMatchObject({
@@ -59,7 +57,6 @@ describe('ast/select', () => {
       groupBy: [col('user', 'id')],
       having: BinaryExpr.gt(col('user', 'id'), param(1, 'minId')),
       offset: 3,
-      selectAllIntent: { table: 'user' },
     });
     expect(selectAst.joins).toHaveLength(1);
   });
@@ -278,7 +275,6 @@ describe('ast/select', () => {
         limit: undefined,
         offset: undefined,
         locking: undefined,
-        selectAllIntent: undefined,
       };
       expect(() => new SelectAst({ ...options, limit: -5 })).toThrow(invalidArgument('limit', -5));
       expect(() => new SelectAst({ ...options, offset: 2.5 })).toThrow(

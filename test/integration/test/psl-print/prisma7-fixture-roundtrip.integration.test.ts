@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import type { Contract } from '@internal/contract/types';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
@@ -84,6 +85,7 @@ async function loadPrisma7Fixture(
 ): Promise<Contract<SqlStorage>> {
   const result = await prisma7Contract(schemaPath, {
     binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
   }).source.load(
     sourceContext(composePostgresStack(fixtureExtensionPacks(caseName)), [schemaPath]),
   );

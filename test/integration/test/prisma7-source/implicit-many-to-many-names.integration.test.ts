@@ -49,7 +49,6 @@ async function interpret(schemaPath: string): Promise<Contract<SqlStorage>> {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
   return loaded.value as Contract<SqlStorage>;

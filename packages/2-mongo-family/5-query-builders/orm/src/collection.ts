@@ -5,24 +5,28 @@ import {
   type ContractReferenceRelation,
   type ContractValueObject,
   type PlanMeta,
+  UNBOUND_NAMESPACE_ID,
   type ValueObjectReference,
   valueObjectAt,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   AsyncIterableResult,
   type MutationDefaults,
   type MutationDefaultsOp,
+  mapRows,
   type RuntimeStatementStats,
   runtimeError,
 } from '@internal/framework-components/runtime';
 import {
   type AnyMongoTypeMaps,
+  DOCUMENT_ID,
   defaultMongoDomainNamespaceId,
+  type ExtractMongoCodecTypes,
   type MongoContract,
   type MongoContractWithTypeMaps,
   type MongoModelStorage,
   type MongoModelsMap,
+  mongoFillsDocumentId,
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
@@ -68,11 +72,13 @@ import {
 } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
+import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
+import { fixesDocumentId, matchesNullDocumentId } from './document-id';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -81,13 +87,16 @@ import {
   type UpdateOperator,
 } from './field-accessor';
 import {
+  callerNameOfStoredName,
   documentRowMapper,
+  includeAliasOf,
   type ModelStoredNames,
   mapEach,
   modelStoredNamesOf,
   storedDocumentOfRow,
   storedNameOfCallerField,
   storedPathOfCallerPath,
+  variantFilterOf,
 } from './model-stored-names';
 import { ormError } from './orm-errors';
 import { ormParam } from './orm-param';
@@ -103,19 +112,37 @@ import {
   type WherePlaceholderField,
   wherePlaceholder,
 } from './prepared-placeholders';
+import { keptStoredKeys, projectDocument } from './selection';
 import type {
+  CheckedWhereFilter,
   DiscriminatorValues,
-  IncludedRow,
   MongoIncludeSpec,
   MongoWhereFilter,
   NoIncludes,
   ReferenceRelationKeys,
   ResolvedCreateInput,
+  SelectedRow,
   UpdateInput,
   VariantSelectable,
 } from './types';
-import { upsertPipeline } from './upsert-pipeline';
+import {
+  assertWhereObject,
+  assertWithResult,
+  type UndefinedAt,
+  undefinedComparisonValue,
+  undefinedFilterValue,
+  undefinedInScalarOperand,
+  undefinedInside,
+  undefinedItem,
+} from './undefined-values';
+import { fieldNamesIn, upsertPipeline } from './upsert-pipeline';
 import { whereEquality } from './where-equality';
+
+type UpdateFieldAccessor<
+  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
+  ModelName extends string & keyof MongoModelsMap<TContract>,
+  TVariantValue extends string,
+> = FieldAccessor<TContract, ModelName, ExtractMongoCodecTypes<TContract>, TVariantValue>;
 
 type ModelFieldKeys<
   TContract extends MongoContract,
@@ -127,8 +154,9 @@ export interface MongoCollection<
   ModelName extends string & keyof MongoModelsMap<TContract>,
   TIncludes extends MongoIncludeSpec<TContract, ModelName> = NoIncludes,
   TVariantValue extends string = never,
+  TSelected extends string = never,
 > {
-  readonly _row?: SimplifyDeep<IncludedRow<TContract, ModelName, TIncludes>>;
+  readonly _row?: SimplifyDeep<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /**
    * Narrows to the variant declared with the given discriminator value,
    * injecting a discriminator filter. Call it once, on the base collection:
@@ -137,95 +165,173 @@ export interface MongoCollection<
   variant<V extends DiscriminatorValues<TContract, ModelName>>(
     this: VariantSelectable<TVariantValue>,
     value: V,
-  ): MongoCollection<TContract, ModelName, TIncludes, V>;
-  /** Appends equality filters from a plain object. Values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. */
-  where(
-    filter: MongoWhereFilter<TContract, ModelName>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
+  ): MongoCollection<TContract, ModelName, TIncludes, V, TSelected>;
   /**
-   * Appends a filter condition from a raw filter expression. The expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
+   * Appends a filter condition: equality filters from a plain object, or a raw filter expression.
+   *
+   * An object's values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. A value may not be `undefined`: leave the key out, or put an optional filter in `with()`.
+   *
+   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
    */
-  where(filter: MongoFilterExpr): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
-  /** Restricts returned fields to the given subset. Returns a new immutable collection. */
-  select(
-    ...fields: ModelFieldKeys<TContract, ModelName>[]
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
+  where<Given>(
+    filter: MongoFilterExpr | CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
+  /**
+   * Calls `fn` with this collection and returns what it returns. When it returns `undefined`, `null`, `false` or `''`, returns this collection unchanged, so an optional filter is written `.with((q) => status !== undefined && q.where({ status }))`. Any other result must be an object, such as a collection or a promise; a number or `true` throws `ORM.ARGUMENT_INVALID`.
+   */
+  with<Self>(this: Self, fn: (collection: Self) => { readonly any: never }): Self;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((collection: Self) => Out) & { readonly 'not a function'?: never },
+  ): Out;
+  with<Self>(
+    this: Self,
+    fn:
+      | (((collection: Self) => NoInfer<Self> | false | '') & { readonly 'not a function'?: never })
+      | (((collection: Self) => NoInfer<Self> | undefined | null | '') & {
+          readonly 'not a function'?: never;
+        }),
+  ): Self;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((collection: Self) => Out | false | '') & { readonly 'not a function'?: never },
+  ): Self | Out;
+  with<Self, Out extends object>(
+    this: Self,
+    fn: ((
+      collection: Self,
+    ) =>
+      | Out
+      | undefined
+      | null
+      | ''
+      | 'return the collection; for a number or an optional boolean, write value !== undefined && …, or value === true && …') & {
+      readonly 'not a function'?: never;
+    },
+  ): Self | Out;
+  /** Restricts the fields every read and every write returns to the given subset, adding to any earlier `select`. `_id` is returned only when selected. Returns a new immutable collection. */
+  select<K extends ModelFieldKeys<TContract, ModelName> = never>(
+    ...fields: K[]
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected | K>;
   /** Adds a `$lookup` for a reference relation. Returns a new immutable collection. */
   include<K extends ReferenceRelationKeys<TContract, ModelName> & string>(
     relationName: K,
-  ): MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue>;
+  ): MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue, TSelected>;
   /** Sets sort order. Returns a new immutable collection. */
   orderBy(
     spec: Partial<Record<ModelFieldKeys<TContract, ModelName>, 1 | -1>>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
   /** Limits the number of results. Returns a new immutable collection. */
-  limit(n: PagingCount<TContract>): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
+  limit(
+    n: PagingCount<TContract>,
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
   /** Offsets the results by `n`. Returns a new immutable collection. */
   offset(
     n: PagingCount<TContract>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue>;
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>;
   /** Executes the query and returns all matching rows as an async iterable. */
-  all(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
+  all(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /** Executes the query with limit 1. Returns the first matching row or `null`. */
-  first(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
-  firstOrThrow(): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
+  first(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
+  firstOrThrow(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /** The reads `prepare` can take. A placeholder goes in a scalar field of a `where`, in `limit` and in `offset`. */
-  readonly prepared: MongoPreparedCollection<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Inserts the document and returns it as stored, decoded like a read, without reading it back. */
+  readonly prepared: MongoPreparedCollection<
+    SelectedRow<TContract, ModelName, TIncludes, TSelected>
+  >;
+  /** Inserts the document and returns it as stored, decoded like a read and limited to the selected fields, without reading it back. */
   create(
     data: ResolvedCreateInput<TContract, ModelName, TVariantValue>,
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Inserts the documents and returns them as stored, in input order and decoded like a read, without reading them back. */
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+  /** Inserts the documents and returns them as stored, in input order, decoded like a read and limited to the selected fields, without reading them back. */
   createAll(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
-  ): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
+  ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
   /** Inserts multiple documents and returns the number inserted. */
   createAndCount(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): Promise<number>;
-  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document or `null`. Requires `.where()`. */
-  update(
-    data: UpdateInput<TContract, ModelName>,
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
-  /** Updates one matching document using field operations from a callback. Requires `.where()`. */
-  update(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
-  /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires `.where()`. */
+  /** Updates one matching document via `findOneAndUpdate`. Returns the updated document, limited to the selected fields, or `null`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
+  updateFirst(
+    data: UpdateInput<TContract, ModelName, TVariantValue>,
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
+  /** Updates one matching document using field operations from a callback. Returns it as `updateFirst(data)` does. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
+  updateFirst(
+    callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
+  /** Non-atomic: captures matching `_id`s, updates, then re-reads by `_id`. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAll(
-    data: UpdateInput<TContract, ModelName>,
-  ): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Updates all matching documents using field operations from a callback. Requires `.where()`. */
+    data: UpdateInput<TContract, ModelName, TVariantValue>,
+  ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+  /** Updates all matching documents using field operations from a callback. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAll(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
-  ): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Updates all matching documents and returns the number modified. Requires `.where()`. */
-  updateAndCount(data: UpdateInput<TContract, ModelName>): Promise<number>;
-  /** Updates all matching documents using field operations and returns the number modified. Requires `.where()`. */
+    callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
+  ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+  /** Updates all matching documents and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  updateAndCount(data: UpdateInput<TContract, ModelName, TVariantValue>): Promise<number>;
+  /** Updates all matching documents using field operations and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(
-    callback: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[],
+    callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
-  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document or `null`. Requires `.where()`. */
-  delete(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null>;
-  /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires `.where()`. */
-  deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Deletes all matching documents and returns the number deleted. Requires `.where()`. */
+  /** Deletes one matching document via `findOneAndDelete`. Returns the deleted document, limited to the selected fields, or `null`. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
+  deleteFirst(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>;
+  /** Non-atomic: reads matching docs then deletes them. Concurrent writes may cause stale results. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  deleteAll(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+  /** Deletes all matching documents and returns the number deleted. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   deleteAndCount(): Promise<number>;
   /**
    * On insert: `update` fields are applied via `$set`, remaining `create` fields via `$setOnInsert`.
    * This means `update` values take precedence over `create` for overlapping fields on insert.
    * A field that `create` sets and that has an update default (such as `temporal.UpdatedAt`) keeps the `create` value on insert and advances on update; that case is sent as one upsert with an update pipeline that tells an insert from an update.
-   * Requires `.where()`.
+   * When the filter is an equality on the document id, an inserted document gets that id, and no generated one. An id that MongoDB does not fill and the contract does not generate must still be in `create`.
+   * Returns the inserted or updated document, limited to the selected fields.
+   * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
-    update: UpdateInput<TContract, ModelName>;
-  }): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
-  /** Upsert using field operations callback for the update part. Requires `.where()`. */
+    update: UpdateInput<TContract, ModelName, TVariantValue>;
+  }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+  /** Upsert using field operations callback for the update part. Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise. */
   upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
-    update: (u: FieldAccessor<TContract, ModelName>) => FieldOperation[];
-  }): Promise<IncludedRow<TContract, ModelName, TIncludes>>;
+    update: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[];
+  }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
+}
+
+type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
+
+type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
+
+function repeatedFieldOpsFix(
+  method: UpdateMethod | 'upsert',
+  field: string,
+  operators: readonly UpdateOperator[],
+): string {
+  const guide =
+    '"One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the';
+  const combine = `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2)`;
+  const addsItems = (['$push', '$addToSet'] as const).some((adder) =>
+    operators.every((operator) => operator === adder),
+  );
+  if (method === 'upsert') {
+    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. ${guide} differences from the ORM.`;
+    return addsItems
+      ? updateThenCreate
+      : `${combine}. If the operations cannot be combined, replace the upsert. ${updateThenCreate}`;
+  }
+  return addsItems
+    ? `To add several items in one atomic command, use the query builder (db.query), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. ${guide} other differences. Otherwise send a second update, which is a separate write.`
+    : `${combine}, or set with the whole list. Otherwise send a second update, which is a separate write.`;
+}
+
+/** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
+function isValueObjectInput(value: unknown): value is Readonly<Record<string, unknown>> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    !(value instanceof MongoParamRef) &&
+    !isMongoPreparedParamRef(value)
+  );
 }
 
 const COMPARISON_OPERATORS: ReadonlySet<string> = new Set([
@@ -337,7 +443,8 @@ export class MongoCollectionImpl<
   ModelName extends string & keyof MongoModelsMap<TContract>,
   TIncludes extends MongoIncludeSpec<TContract, ModelName> = NoIncludes,
   TVariantValue extends string = never,
-> implements MongoCollection<TContract, ModelName, TIncludes, TVariantValue>
+  TSelected extends string = never,
+> implements MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected>
 {
   readonly #contract: TContract;
   readonly #modelName: ModelName;
@@ -366,7 +473,7 @@ export class MongoCollectionImpl<
 
   variant<V extends DiscriminatorValues<TContract, ModelName>>(
     value: V,
-  ): MongoCollection<TContract, ModelName, TIncludes, V> {
+  ): MongoCollection<TContract, ModelName, TIncludes, V, TSelected> {
     const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
       this.#modelName
     ];
@@ -381,7 +488,8 @@ export class MongoCollectionImpl<
           meta: {
             method: 'variant',
             model: this.#modelName,
-            variant: model?.variants?.[selectedValue]?.model,
+            variant: selectedValue,
+            variantModel: model?.variants?.[selectedValue]?.model,
             selectedValue,
             reason: 'variant-already-selected',
           },
@@ -415,17 +523,35 @@ export class MongoCollectionImpl<
       ),
       ormParam(value, discriminator.field),
     );
-    return this.#cloneWithVariant<V>({ filters: [...this.#state.filters, filter] }, value);
+    return this.#cloneAs<V, TSelected>(
+      { filters: [...this.#state.filters, filter], variantFilter: filter },
+      value,
+    );
+  }
+
+  with(fn: (collection: unknown) => unknown): unknown {
+    const result = fn(this);
+    if (result === undefined || result === null || result === false || result === '') {
+      return this;
+    }
+    assertWithResult(result, this.#modelName);
+    return result;
   }
 
   where(
-    filter: MongoWhereFilter<TContract, ModelName> | MongoFilterExpr,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue> {
+    filter: unknown,
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
     if (isMongoFilterExpr(filter)) {
+      if (isAll(filter)) return this.#clone({ whereAll: true });
+      if (isTriviallyTrue(filter))
+        return this.#clone({ filters: [...this.#state.filters, filter] });
+      this.#assertNoUndefinedOperand(filter);
       const encoded = filter.rewrite({
         field: (fieldFilter) => this.#encodeFieldFilter(fieldFilter),
         exists: (existsFilter) =>
-          new MongoExistsExpr(this.#storedPath(existsFilter.field), existsFilter.exists),
+          isAll(existsFilter)
+            ? existsFilter
+            : new MongoExistsExpr(this.#storedPath(existsFilter.field), existsFilter.exists),
         expr: (exprFilter) =>
           MongoExprFilter.of(
             exprFilter.aggExpr.rewrite({
@@ -437,30 +563,29 @@ export class MongoCollectionImpl<
       });
       return this.#clone({ filters: [...this.#state.filters, encoded] });
     }
-    const compiled = this.#compileWhereObject(
-      blindCast<
-        Record<string, unknown>,
-        'typed Mongo where input is a model-field value record after filter-expression narrowing'
-      >(filter),
-    );
+    assertWhereObject(filter, this.#modelName);
+    const compiled = this.#compileWhereObject(filter);
     return this.#clone({ filters: [...this.#state.filters, ...compiled] });
   }
 
-  select(
-    ...fields: ModelFieldKeys<TContract, ModelName>[]
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue> {
+  select<K extends ModelFieldKeys<TContract, ModelName> = never>(
+    ...fields: K[]
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected | K> {
     const storage = this.#storedNames();
-    return this.#clone({
-      selectedFields: [
-        ...(this.#state.selectedFields ?? []),
-        ...fields.map((field) => storedNameOfCallerField(storage, field)),
-      ],
-    });
+    return this.#cloneAs<TVariantValue, TSelected | K>(
+      {
+        selectedFields: [
+          ...(this.#state.selectedFields ?? []),
+          ...fields.map((field) => storedNameOfCallerField(storage, field)),
+        ],
+      },
+      this.#variantValue,
+    );
   }
 
   include<K extends ReferenceRelationKeys<TContract, ModelName> & string>(
     relationName: K,
-  ): MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue> {
+  ): MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue, TSelected> {
     const model = modelOf(this.#contract, this.#modelName);
     const relation = model.relations?.[relationName];
     if (!relation) {
@@ -500,15 +625,17 @@ export class MongoCollectionImpl<
       targetModelName
     ];
     if (!targetModel) {
-      throw new InternalError(
+      throw new InvariantError(
         `Target model "${targetModelName}" not found for relation "${relationName}"`,
       );
     }
 
     const includeExpr: MongoIncludeExpr = {
       relationName,
+      alias: includeAliasOf(this.#contract, this.#modelName, relationName, this.#state.includes),
       targetModelName,
       targetModel,
+      variantFilter: variantFilterOf(this.#contract, targetModelName),
       from: resolveCollectionName(targetModel, targetModelName),
       localField: storedNameOfCallerField(this.#storedNames(), localField),
       foreignField: storedNameOfCallerField(
@@ -519,7 +646,7 @@ export class MongoCollectionImpl<
     };
 
     return blindCast<
-      MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue>,
+      MongoCollection<TContract, ModelName, TIncludes & Record<K, true>, TVariantValue, TSelected>,
       'include clone state contains the appended relation but the generic include refinement is not inferred'
     >(
       this.#clone({
@@ -530,7 +657,7 @@ export class MongoCollectionImpl<
 
   orderBy(
     spec: Partial<Record<ModelFieldKeys<TContract, ModelName>, 1 | -1>>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue> {
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
     const storage = this.#storedNames();
     const merged: Readonly<Record<string, 1 | -1>> = {
       ...this.#state.orderBy,
@@ -545,25 +672,25 @@ export class MongoCollectionImpl<
 
   limit(
     n: PagingCount<TContract>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue> {
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
     return this.#clone({ limit: n });
   }
 
   offset(
     n: PagingCount<TContract>,
-  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue> {
+  ): MongoCollection<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
     return this.#clone({ offset: n });
   }
 
-  all(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {
+  all(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     return this.#query();
   }
 
-  async first(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
+  async first(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null> {
     return this.#run(this.#describeFirst());
   }
 
-  get prepared(): MongoPreparedCollection<IncludedRow<TContract, ModelName, TIncludes>> {
+  get prepared(): MongoPreparedCollection<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     return {
       all: () => this.#describeRows(),
       first: () => this.#describeFirst(),
@@ -571,13 +698,13 @@ export class MongoCollectionImpl<
     };
   }
 
-  async firstOrThrow(): Promise<IncludedRow<TContract, ModelName, TIncludes>> {
+  async firstOrThrow(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     return this.#run(this.#describeFirstOrThrow());
   }
 
   async create(
     data: ResolvedCreateInput<TContract, ModelName, TVariantValue>,
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes>> {
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#rejectIncludes('create');
     const normalized = this.#withCreateDefaults(
       this.#injectDiscriminator(
@@ -590,11 +717,11 @@ export class MongoCollectionImpl<
       ),
       new Map(),
     );
-    const document = this.#toDocument(normalized);
+    const document = this.#requireDocumentId('create', this.#toDocument(normalized));
     const command = new InsertOneCommand(this.#collectionName, document);
     const results = await this.#drainPlan(command, this.#insertOneResultShape());
     return blindCast<
-      IncludedRow<TContract, ModelName, TIncludes>,
+      SelectedRow<TContract, ModelName, TIncludes, TSelected>,
       'the insert result carries the written document, decoded through the model result shape like a read'
     >(
       this.#rowOf(
@@ -606,10 +733,10 @@ export class MongoCollectionImpl<
 
   createAll(
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
-  ): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {
+  ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#rejectIncludes('createAll');
     const self = this;
-    async function* gen(): AsyncGenerator<IncludedRow<TContract, ModelName, TIncludes>> {
+    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
       const defaultValueCache = new Map<string, unknown>();
       const normalizedRows = data.map((d) =>
         self.#withCreateDefaults(
@@ -626,7 +753,7 @@ export class MongoCollectionImpl<
       );
       const command = new InsertManyCommand(
         self.#collectionName,
-        normalizedRows.map((d) => self.#toDocument(d)),
+        normalizedRows.map((d) => self.#requireDocumentId('createAll', self.#toDocument(d))),
       );
       const results = await self.#drainPlan(command, self.#insertManyResultShape());
       const { documents } = blindCast<
@@ -635,7 +762,7 @@ export class MongoCollectionImpl<
       >(results[0]);
       for (const document of documents) {
         yield blindCast<
-          IncludedRow<TContract, ModelName, TIncludes>,
+          SelectedRow<TContract, ModelName, TIncludes, TSelected>,
           'the insert result carries the written documents, decoded through the model result shape like a read'
         >(self.#rowOf(document));
       }
@@ -649,17 +776,20 @@ export class MongoCollectionImpl<
     this.#rejectIncludes('createAndCount');
     const defaultValueCache = new Map<string, unknown>();
     const documents = data.map((d) =>
-      this.#toDocument(
-        this.#withCreateDefaults(
-          this.#injectDiscriminator(
-            this.#stripUndefined(
-              blindCast<
-                Record<string, unknown>,
-                'resolved Mongo create-and-count input is a model-field value record'
-              >(d),
+      this.#requireDocumentId(
+        'createAndCount',
+        this.#toDocument(
+          this.#withCreateDefaults(
+            this.#injectDiscriminator(
+              this.#stripUndefined(
+                blindCast<
+                  Record<string, unknown>,
+                  'resolved Mongo create-and-count input is a model-field value record'
+                >(d),
+              ),
             ),
+            defaultValueCache,
           ),
-          defaultValueCache,
         ),
       ),
     );
@@ -671,43 +801,49 @@ export class MongoCollectionImpl<
     >(results[0]).insertedCount;
   }
 
-  async update(
+  async updateFirst(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
-    this.#requireFilters('update');
-    this.#rejectFilterPlaceholders('update');
-    this.#rejectWindowing('update');
-    this.#rejectIncludes('update');
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null> {
+    this.#requireFilters('updateFirst');
+    this.#rejectFilterPlaceholders('updateFirst');
+    this.#rejectWindowing('updateFirst');
+    this.#rejectIncludes('updateFirst');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateFirst', dataOrCallback),
+      new Map(),
+    );
     const command = new FindOneAndUpdateCommand(this.#collectionName, filter, updateDoc, false);
     const results = await this.#drainPlan(command, this.#modelResultShape());
     const result = results[0];
     return result === undefined
       ? null
       : blindCast<
-          IncludedRow<TContract, ModelName, TIncludes>,
+          SelectedRow<TContract, ModelName, TIncludes, TSelected>,
           'FindOneAndUpdateCommand plan carries the model resultShape; the runtime decodes the returned document like a read'
         >(this.#rowOf(result));
   }
 
   updateAll(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
-  ): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
+  ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#requireFilters('updateAll');
     this.#rejectFilterPlaceholders('updateAll');
     this.#rejectWindowing('updateAll');
     const self = this;
-    async function* gen(): AsyncGenerator<IncludedRow<TContract, ModelName, TIncludes>> {
+    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const updateDoc = self.#withUpdateDefaults(
+        self.#resolveUpdateDoc('updateAll', dataOrCallback),
+        new Map(),
+      );
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
       const filter = self.#mergeFilters();
-      const updateDoc = self.#withUpdateDefaults(self.#resolveUpdateDoc(dataOrCallback), new Map());
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
       await self.#drainPlan(command);
 
@@ -722,25 +858,28 @@ export class MongoCollectionImpl<
 
   async updateAndCount(
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): Promise<number> {
     this.#requireFilters('updateAndCount');
     this.#rejectFilterPlaceholders('updateAndCount');
     this.#rejectWindowing('updateAndCount');
     this.#rejectIncludes('updateAndCount');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateAndCount', dataOrCallback),
+      new Map(),
+    );
     const command = new UpdateManyCommand(this.#collectionName, filter, updateDoc);
     const stats = await this.#executePlan(command);
     return stats.affectedRows;
   }
 
-  async delete(): Promise<IncludedRow<TContract, ModelName, TIncludes> | null> {
-    this.#requireFilters('delete');
-    this.#rejectFilterPlaceholders('delete');
-    this.#rejectWindowing('delete');
-    this.#rejectIncludes('delete');
+  async deleteFirst(): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null> {
+    this.#requireFilters('deleteFirst');
+    this.#rejectFilterPlaceholders('deleteFirst');
+    this.#rejectWindowing('deleteFirst');
+    this.#rejectIncludes('deleteFirst');
     const filter = this.#mergeFilters();
     const command = new FindOneAndDeleteCommand(this.#collectionName, filter);
     const results = await this.#drainPlan(command, this.#modelResultShape());
@@ -748,18 +887,18 @@ export class MongoCollectionImpl<
     return result === undefined
       ? null
       : blindCast<
-          IncludedRow<TContract, ModelName, TIncludes>,
+          SelectedRow<TContract, ModelName, TIncludes, TSelected>,
           'FindOneAndDeleteCommand plan carries the model resultShape; the runtime decodes the returned document like a read'
         >(this.#rowOf(result));
   }
 
-  deleteAll(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {
+  deleteAll(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#requireFilters('deleteAll');
     this.#rejectFilterPlaceholders('deleteAll');
     this.#rejectWindowing('deleteAll');
     const self = this;
-    async function* gen(): AsyncGenerator<IncludedRow<TContract, ModelName, TIncludes>> {
-      const docs: IncludedRow<TContract, ModelName, TIncludes>[] = [];
+    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const docs: SelectedRow<TContract, ModelName, TIncludes, TSelected>[] = [];
       for await (const row of self.#query()) {
         docs.push(row);
       }
@@ -785,14 +924,15 @@ export class MongoCollectionImpl<
   async upsert(input: {
     create: ResolvedCreateInput<TContract, ModelName, TVariantValue>;
     update:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]);
-  }): Promise<IncludedRow<TContract, ModelName, TIncludes>> {
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]);
+  }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#requireFilters('upsert');
     this.#rejectFilterPlaceholders('upsert');
     this.#rejectWindowing('upsert');
     this.#rejectIncludes('upsert');
     const filter = this.#mergeFilters();
+    if (matchesNullDocumentId(filter)) this.#refuseNullDocumentId();
     const defaultValueCache = new Map<string, unknown>();
 
     const explicitCreate = this.#injectDiscriminator(
@@ -803,15 +943,28 @@ export class MongoCollectionImpl<
         >(input.create),
       ),
     );
-    const allCreateFields = this.#toDocument(
-      this.#withCreateDefaults(explicitCreate, defaultValueCache),
+    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
+    const created = this.#requireDocumentId(
+      'upsert',
+      this.#toDocument(this.#withCreateDefaults(explicitCreate, defaultValueCache)),
     );
+    const { [DOCUMENT_ID]: _generatedId, ...createdWithoutId } = created;
+    const allCreateFields =
+      fixesDocumentId(filter) && !explicitCreateFields.has(DOCUMENT_ID)
+        ? createdWithoutId
+        : created;
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
-      const accessor = createFieldAccessor<TContract, ModelName>();
+      const accessor = createFieldAccessor<
+        TContract,
+        ModelName,
+        ExtractMongoCodecTypes<TContract>,
+        TVariantValue
+      >();
       const ops = input.update(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps('upsert', ops);
       const dotPathOp = ops.find((op) => op.field.includes('.'));
       if (dotPathOp) {
         throw ormError(
@@ -842,12 +995,14 @@ export class MongoCollectionImpl<
 
     const explicitUpdateFields = topLevelUpdateFields(updateDoc);
     const withUpdateDefaults = this.#withUpdateDefaults(updateDoc, defaultValueCache);
-    const explicitCreateFields = new Set(Object.keys(this.#storedKeys(explicitCreate)));
     const generatedSetByCreate = Object.keys(withUpdateDefaults['$set'] ?? {}).filter(
       (field) => !explicitUpdateFields.has(field) && explicitCreateFields.has(field),
     );
     if (generatedSetByCreate.length === 0) {
       return this.#upsertCommand(filter, withUpdateDefaults, allCreateFields);
+    }
+    if (created !== allCreateFields && Object.hasOwn(created, DOCUMENT_ID)) {
+      this.#refuseAmbiguousInsert(filter, generatedSetByCreate);
     }
 
     const results = await this.#drainPlan(
@@ -865,7 +1020,7 @@ export class MongoCollectionImpl<
       this.#modelResultShape(),
     );
     return blindCast<
-      IncludedRow<TContract, ModelName, TIncludes>,
+      SelectedRow<TContract, ModelName, TIncludes, TSelected>,
       'FindOneAndUpdateCommand upsert plan carries the model resultShape; the runtime decodes the returned document like a read'
     >(this.#rowOf(results[0]));
   }
@@ -874,7 +1029,7 @@ export class MongoCollectionImpl<
     filter: MongoFilterExpr,
     updateDoc: Record<string, Record<string, MongoValue>>,
     allCreateFields: Record<string, MongoValue>,
-  ): Promise<IncludedRow<TContract, ModelName, TIncludes>> {
+  ): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     const updatedFields = topLevelUpdateFields(updateDoc);
     const insertOnlyFields: Record<string, MongoValue> = {};
     for (const [key, value] of Object.entries(allCreateFields)) {
@@ -885,14 +1040,14 @@ export class MongoCollectionImpl<
     const command = new FindOneAndUpdateCommand(
       this.#collectionName,
       filter,
-      Object.keys(insertOnlyFields).length > 0
+      Object.keys(insertOnlyFields).length > 0 || updatedFields.size === 0
         ? { ...updateDoc, $setOnInsert: insertOnlyFields }
         : updateDoc,
       true,
     );
     const results = await this.#drainPlan(command, this.#modelResultShape());
     return blindCast<
-      IncludedRow<TContract, ModelName, TIncludes>,
+      SelectedRow<TContract, ModelName, TIncludes, TSelected>,
       'FindOneAndUpdateCommand upsert plan carries the model resultShape; the runtime decodes the returned document like a read'
     >(this.#rowOf(results[0]));
   }
@@ -919,7 +1074,7 @@ export class MongoCollectionImpl<
     return ids;
   }
 
-  #query(): AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>> {
+  #query(): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     return this.#run(this.#describeRows());
   }
 
@@ -929,29 +1084,25 @@ export class MongoCollectionImpl<
 
   #describeRows(): MongoPreparable<
     Record<string, unknown>,
-    AsyncIterableResult<IncludedRow<TContract, ModelName, TIncludes>>
+    AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>
   > {
     const plan = this.#compile();
     const rowOf = this.#rowMapper();
     return {
       plan,
-      consume: (documents) => {
-        async function* rows(): AsyncGenerator<IncludedRow<TContract, ModelName, TIncludes>> {
-          for await (const document of documents) {
-            yield blindCast<
-              IncludedRow<TContract, ModelName, TIncludes>,
-              'a document of the model read as its fields is a row of the model'
-            >(rowOf(document));
-          }
-        }
-        return new AsyncIterableResult(rows());
-      },
+      consume: (documents) =>
+        mapRows(documents, (document) =>
+          blindCast<
+            SelectedRow<TContract, ModelName, TIncludes, TSelected>,
+            'a document of the model read as its fields is a row of the model'
+          >(rowOf(document)),
+        ),
     };
   }
 
   #describeFirst(): MongoPreparable<
     Record<string, unknown>,
-    Promise<IncludedRow<TContract, ModelName, TIncludes> | null>
+    Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected> | null>
   > {
     const rows = this.#clone({ limit: 1 }).#describeRows();
     return {
@@ -967,7 +1118,7 @@ export class MongoCollectionImpl<
 
   #describeFirstOrThrow(): MongoPreparable<
     Record<string, unknown>,
-    Promise<IncludedRow<TContract, ModelName, TIncludes>>
+    Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>
   > {
     const rows = this.#clone({ limit: 1 }).#describeRows();
     return {
@@ -981,14 +1132,13 @@ export class MongoCollectionImpl<
       this.#contract,
       this.#modelName,
       this.#variantModelName(),
-      Object.fromEntries(
-        this.#state.includes.map((include) => [include.relationName, include.targetModelName]),
-      ),
+      this.#state.includes,
     );
   }
 
+  /** A document a write returns, as a row: only what a read's projection keeps. */
   #rowOf(document: unknown): unknown {
-    return this.#rowMapper()(document);
+    return this.#rowMapper()(projectDocument(document, keptStoredKeys(this.#state)));
   }
 
   #variantModelName(): string | undefined {
@@ -1020,6 +1170,32 @@ export class MongoCollectionImpl<
       throw ormError('ORM.FIELD_IMMUTABLE', `Mutation payloads cannot modify \`${idOp.field}\``, {
         meta: { field: idOp.field },
       });
+    }
+  }
+
+  /** An update document holds one value per operator and field, so a second operation with the same operator would replace the first, and the server refuses two operators on one field. */
+  #rejectRepeatedFieldOps(method: UpdateMethod | 'upsert', ops: readonly FieldOperation[]): void {
+    const opsByStoredPath = new Map<string, FieldOperation[]>();
+    for (const op of ops) {
+      const storedPath = this.#storedPath(op.field);
+      const sameField = opsByStoredPath.get(storedPath);
+      if (sameField === undefined) opsByStoredPath.set(storedPath, [op]);
+      else sameField.push(op);
+    }
+    for (const [first, ...others] of opsByStoredPath.values()) {
+      if (first === undefined || others.length === 0) continue;
+      const model = this.#modelName;
+      const { field } = first;
+      const operators = [first, ...others].map((op) => op.operator);
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
+        {
+          why: 'One MongoDB update takes one operation per field.',
+          fix: repeatedFieldOpsFix(method, field, operators),
+          meta: { problem: 'repeated-field-operation', model, method, field, operators },
+        },
+      );
     }
   }
 
@@ -1085,9 +1261,89 @@ export class MongoCollectionImpl<
         };
   }
 
+  #documentIdField(): { readonly name: string; readonly field: ContractField } | undefined {
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
+    return model === undefined ? undefined : ownDocumentIdFieldOf(model);
+  }
+
+  /** The pipeline takes a matched document that holds only fields the filter names for the one it inserts, and would write the `create` values over it. */
+  #refuseAmbiguousInsert(filter: MongoFilterExpr, setByCreate: readonly string[]): void {
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
+    const fixedByVariant =
+      this.#variantValue === undefined ? undefined : model?.discriminator?.field;
+    const allowed = new Set([
+      DOCUMENT_ID,
+      ...(fixedByVariant === undefined ? [] : [this.#storedPath(fixedByVariant)]),
+    ]);
+    const storage = this.#storedNames();
+    const callerNames = (stored: readonly string[]) =>
+      stored.map((name) => callerNameOfStoredName(storage, name));
+    const filterFields = callerNames(
+      [...new Set(fieldNamesIn(filter))].filter((name) => !allowed.has(name)),
+    );
+    if (filterFields.length === 0) return;
+    const createFields = callerNames(setByCreate);
+    const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
+    throw ormError(
+      'ORM.OPERATION_UNSUPPORTED',
+      `upsert() on model "${this.#modelName}" cannot filter on ${quoted(filterFields)} besides its generated document id when create sets ${quoted(createFields)}, which has an update default`,
+      {
+        why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
+        fix: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
+        meta: {
+          method: 'upsert',
+          reason: 'ambiguous-insert',
+          model: this.#modelName,
+          filterFields,
+          createFields,
+        },
+      },
+    );
+  }
+
+  #refuseNullDocumentId(): void {
+    const id = this.#documentIdField();
+    if (id !== undefined) this.#nullParam(id.field, id.name, 'write');
+  }
+
+  /** Refuses a document to insert without an `_id` when MongoDB would fill it with a value the contract does not describe. */
+  #requireDocumentId(
+    method: 'create' | 'createAll' | 'createAndCount' | 'upsert',
+    document: Record<string, MongoValue>,
+  ): Record<string, MongoValue> {
+    if (Object.hasOwn(document, DOCUMENT_ID)) return document;
+    const id = this.#documentIdField();
+    if (id === undefined || mongoFillsDocumentId(id.field)) return document;
+    const variantModel = this.#variantModelName();
+    const subject =
+      variantModel === undefined
+        ? `model "${this.#modelName}"`
+        : `variant "${variantModel}" of model "${this.#modelName}"`;
+    throw ormError(
+      'ORM.FIELD_REQUIRED',
+      `${method}() on ${subject} has no value for the document id "${id.name}"`,
+      {
+        why: `"${id.name}" is stored as _id. MongoDB fills a missing _id with an ObjectId, and "${id.name}" is not an ObjectId.`,
+        fix:
+          method === 'upsert'
+            ? `Give "${id.name}" a value in create, also when the filter names it.`
+            : `Give "${id.name}" a value.`,
+        meta: {
+          method,
+          model: this.#modelName,
+          field: id.name,
+          ...ifDefined('variant', this.#variantValue),
+        },
+      },
+    );
+  }
+
   #idFieldShape(): MongoFieldShape {
-    const model = this.#modelWithVariantFields();
-    const idField = model === undefined ? undefined : ownDocumentIdFieldOf(model)?.field;
+    const idField = this.#documentIdField()?.field;
     return idField
       ? contractFieldToMongoFieldShape(idField)
       : Object.freeze({ kind: 'unknown' as const });
@@ -1117,23 +1373,35 @@ export class MongoCollectionImpl<
       : { kind: 'unknown' };
   }
 
+  /** The shape a write's returned document is decoded against: only the fields the selection keeps, so a field it drops is never decoded. */
   #modelResultShape(): MongoResultShape {
     const model = this.#modelWithVariantFields();
     if (!model) {
       return Object.freeze({ kind: 'unknown' as const });
     }
-    return contractModelToMongoResultShape(model, { storage: this.#contract.storage });
+    const kept = keptStoredKeys(this.#state);
+    return contractModelToMongoResultShape(model, {
+      ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
+      storage: this.#contract.storage,
+    });
   }
 
   #valueObjectAt(reference: ValueObjectReference): ContractValueObject | undefined {
     return valueObjectAt(this.#contract.storage, reference);
   }
 
-  #compileWhereObject(data: Record<string, unknown>): MongoFilterExpr[] {
+  #compileWhereObject(data: Readonly<Record<string, unknown>>): MongoFilterExpr[] {
     const fields = this.#modelFields();
+    for (const key of Object.keys(data)) {
+      const found = this.#undefinedInFieldValue(
+        data[key],
+        Object.hasOwn(fields, key) ? fields[key] : undefined,
+        key,
+      );
+      if (found !== undefined) throw undefinedFilterValue(this.#modelName, found);
+    }
     const filters: MongoFilterExpr[] = [];
     for (const [key, value] of Object.entries(data)) {
-      if (value === undefined) continue;
       const storedName = storedNameOfCallerField(this.#storedNames(), key);
       const field = fields[key];
       if (Array.isArray(value)) rejectPlaceholderList(value, key);
@@ -1144,6 +1412,71 @@ export class MongoCollectionImpl<
       filters.push(whereEquality(storedName, field, compared));
     }
     return filters;
+  }
+
+  /**
+   * The first `undefined` in a value compared with a field, read as the contract types the field: a scalar's value, as a `Json` value, is not looked into, except for the items of a list; a value object's keys are followed through its fields; a path the contract has no field for is looked into through plain objects and arrays.
+   */
+  #undefinedInFieldValue(
+    value: unknown,
+    field: ContractField | undefined,
+    path: string,
+  ): UndefinedAt | undefined {
+    if (value === undefined) return { path };
+    if (field === undefined) return undefinedInside(value, path);
+    if (field.many && Array.isArray(value)) {
+      const { many: _list, ...one } = field;
+      return undefinedItem(value, path, (item, itemPath) =>
+        this.#undefinedInFieldValue(item, one, itemPath),
+      );
+    }
+    if (field.type.kind !== 'valueObject' || !isValueObjectInput(value)) return undefined;
+    const voFields = this.#valueObjectAt(field.type)?.fields;
+    if (voFields === undefined) return undefinedInside(value, path);
+    for (const key of Object.keys(value)) {
+      const found = this.#undefinedInFieldValue(
+        value[key],
+        Object.hasOwn(voFields, key) ? voFields[key] : undefined,
+        `${path}.${key}`,
+      );
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+
+  /**
+   * Refuses an `undefined` in the operand of a filter expression, before it is encoded: some operators and paths are sent without encoding, and the driver sends `undefined` as `null`. The operand of a comparison on a scalar field is a value, possibly `Json`, so only its top level and the items of a list are looked at; an operator document, such as the operand of `$elemMatch` or `$not`, and every operand on a path that is not a scalar field are looked into.
+   */
+  #assertNoUndefinedOperand(filter: MongoFilterExpr): void {
+    const model = this.#modelName;
+    filter.rewrite({
+      field: (fieldFilter) => {
+        const { field: path, op: operator } = fieldFilter;
+        const value =
+          fieldFilter.value instanceof MongoParamRef ? fieldFilter.value.value : fieldFilter.value;
+        const field = this.#fieldAtPath(path);
+        const found =
+          field?.type.kind === 'scalar'
+            ? undefinedInScalarOperand(operator, value, path)
+            : undefinedInside(value, path);
+        if (found !== undefined) {
+          throw undefinedComparisonValue({ model, field: path, operator }, found);
+        }
+        return fieldFilter;
+      },
+      expr: (exprFilter) => {
+        exprFilter.aggExpr.rewrite({
+          literal: (literal) => {
+            const found = undefinedInside(literal.value, '');
+            if (found !== undefined) {
+              throw undefinedComparisonValue({ model, operator: '$expr' }, found);
+            }
+            return literal;
+          },
+        });
+        return exprFilter;
+      },
+    });
   }
 
   /**
@@ -1494,14 +1827,21 @@ export class MongoCollectionImpl<
   }
 
   #resolveUpdateDoc(
+    method: UpdateMethod,
     dataOrCallback:
-      | UpdateInput<TContract, ModelName>
-      | ((u: FieldAccessor<TContract, ModelName>) => FieldOperation[]),
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
   ): Record<string, Record<string, MongoValue>> {
     if (typeof dataOrCallback === 'function') {
-      const accessor = createFieldAccessor<TContract, ModelName>();
+      const accessor = createFieldAccessor<
+        TContract,
+        ModelName,
+        ExtractMongoCodecTypes<TContract>,
+        TVariantValue
+      >();
       const ops = dataOrCallback(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps(method, ops);
       if (ops.length === 0) {
         return { $set: {} };
       }
@@ -1549,6 +1889,7 @@ export class MongoCollectionImpl<
   }
 
   #mergeFilters(): MongoFilterExpr {
+    if (this.#state.filters.length === 0) return all();
     const [single] = this.#state.filters;
     if (this.#state.filters.length === 1 && single) {
       return single;
@@ -1556,14 +1897,48 @@ export class MongoCollectionImpl<
     return MongoAndExpr.of([...this.#state.filters]);
   }
 
-  #requireFilters(methodName: string): void {
-    if (this.#state.filters.length === 0) {
+  /**
+   * Refuses a write whose filter has no condition: after `where({})`, a filter object that came out empty, or only `variant(...)`. `where(all())` lets a bulk write change every document; it does not choose a document for `updateFirst` or `deleteFirst`, before which the MongoDB ORM takes no `orderBy`, nor for `upsert`, which finds its document by the filter.
+   */
+  #requireFilters(method: FilteredWriteMethod): void {
+    const { filters, variantFilter, whereAll } = this.#state;
+    const hasCondition = filters.some(
+      (filter) => filter !== variantFilter && !isTriviallyTrue(filter),
+    );
+    const oneDocument = method === 'updateFirst' || method === 'deleteFirst' || method === 'upsert';
+    if (hasCondition || (whereAll && !oneDocument)) return;
+    const model = this.#modelName;
+    const variantNote =
+      variantFilter === undefined
+        ? ''
+        : ' A variant names a kind of document, and does not count as a condition.';
+    if (whereAll) {
+      const why =
+        method === 'upsert'
+          ? 'upsert finds the document it updates by the filter, and where(all()) matches every document, so it names none: upsert would update any one document.'
+          : `${method} changes the one document its filter names, and where(all()) matches every document, so it names none: the MongoDB ORM takes no orderBy before ${method}, so it would change any document.`;
       throw ormError(
         'ORM.WHERE_MISSING',
-        `${methodName}() requires a .where() filter. Call .where() before .${methodName}()`,
-        { meta: { method: methodName } },
+        `Cannot ${method} ${model}: where(all()) names no document`,
+        {
+          why: `${why}${variantNote}`,
+          fix: `Add a where with a condition that names the document before ${method}(). where(all()) is for the writes that change every document: updateAll, updateAndCount, deleteAll and deleteAndCount.`,
+          meta: { model, method },
+        },
       );
     }
+    const changes = oneDocument
+      ? method === 'upsert'
+        ? 'upsert finds the document it updates by the filter'
+        : `${method} chooses the document it changes by the filter`
+      : `${method} changes every document that matches the filter`;
+    throw ormError('ORM.WHERE_MISSING', `Cannot ${method} ${model}: its filter has no condition`, {
+      why: `${changes}, and this filter has no conditions.${variantNote}`,
+      fix: oneDocument
+        ? `Add a where with at least one condition that names the document before ${method}().`
+        : `Add a where with at least one condition. To change every document on purpose, write where(all()) before ${method}().`,
+      meta: { model, method },
+    });
   }
 
   /** A write runs at once, so a placeholder a `where` kept is refused before it is sent. */
@@ -1617,23 +1992,25 @@ export class MongoCollectionImpl<
 
   #clone(
     overrides: Partial<MongoCollectionState>,
-  ): MongoCollectionImpl<TContract, ModelName, TIncludes, TVariantValue> {
-    const instance = new MongoCollectionImpl<TContract, ModelName, TIncludes, TVariantValue>(
-      this.#ctx,
-      this.#modelName,
-      this.#enums,
-    );
+  ): MongoCollectionImpl<TContract, ModelName, TIncludes, TVariantValue, TSelected> {
+    const instance = new MongoCollectionImpl<
+      TContract,
+      ModelName,
+      TIncludes,
+      TVariantValue,
+      TSelected
+    >(this.#ctx, this.#modelName, this.#enums);
     instance.#state = { ...this.#state, ...overrides };
     instance.#collectionName = this.#collectionName;
     instance.#variantValue = this.#variantValue;
     return instance;
   }
 
-  #cloneWithVariant<VNew extends string>(
+  #cloneAs<VNew extends string, SNew extends string>(
     overrides: Partial<MongoCollectionState>,
-    variantValue: string,
-  ): MongoCollectionImpl<TContract, ModelName, TIncludes, VNew> {
-    const instance = new MongoCollectionImpl<TContract, ModelName, TIncludes, VNew>(
+    variantValue: string | undefined,
+  ): MongoCollectionImpl<TContract, ModelName, TIncludes, VNew, SNew> {
+    const instance = new MongoCollectionImpl<TContract, ModelName, TIncludes, VNew, SNew>(
       this.#ctx,
       this.#modelName,
       this.#enums,

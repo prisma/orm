@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { withDevDatabase } from '@repo/test-utils';
+import { PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
+import { withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { TEST_SPACE_ID } from './contract-space-fixture/constants';
@@ -7,19 +8,29 @@ import testContractSpaceExtension from './contract-space-fixture/control';
 import { runOnEngine, setupTestDirectoryFromFixtures, withTempDir } from './utils/cli-test-helpers';
 import {
   dbRefPath,
+  expectSpacesNotSigned,
   JOURNEY_TIMEOUT,
-  postgresMarkerTableExists,
+  postgresSignatures,
   prepareProject,
   signedSpaces,
 } from './utils/db-sign-spaces-helpers';
 
 /**
- * A `db sign` that signs no space writes nothing: the app space fails verification and the test extension's space lacks the invariant its head ref requires.
+ * A `db sign` that signs no space writes no signature of a space it was asked to sign: the app space fails verification and the test extension's space lacks the invariant its head ref requires. It has still brought Prisma's own tables up to date, which every command that changes the database does before anything else.
  */
+async function prismaContractSpaceRow(connectionString: string) {
+  return withClient(connectionString, async (client) => {
+    const result = await client.query('SELECT space FROM prisma.signatures WHERE space = $1', [
+      PRISMA_CONTRACT_SPACE_ID,
+    ]);
+    return result.rows;
+  });
+}
+
 withTempDir(({ createTempDir }) => {
   describe('db sign when no space can be signed', () => {
     it(
-      'writes no marker, no ref and no snapshot, and exits 4',
+      "writes no signature of its spaces, no ref and no snapshot, and fails, having still brought Prisma's own tables up to date",
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = setupTestDirectoryFromFixtures(
@@ -34,17 +45,20 @@ withTempDir(({ createTempDir }) => {
 
           const sign = await runOnEngine(project, ['db', 'sign', '--json']);
 
-          expect(sign.exitCode, `db sign: ${sign.stderr}`).toBe(4);
+          expectSpacesNotSigned(sign);
           expect(signedSpaces(sign)).toEqual([
-            { space: 'app', status: 'failed', storageHash: appHash, previous: undefined },
+            { spaceId: 'app', outcome: 'failed', storageHash: appHash, previous: undefined },
             {
-              space: TEST_SPACE_ID,
-              status: 'missing-invariants',
+              spaceId: TEST_SPACE_ID,
+              outcome: 'missing-invariants',
               storageHash: extHash,
               previous: undefined,
             },
           ]);
-          expect(await postgresMarkerTableExists(connectionString)).toBe(false);
+          expect(await postgresSignatures(connectionString)).toEqual({});
+          expect(await prismaContractSpaceRow(connectionString)).toEqual([
+            { space: PRISMA_CONTRACT_SPACE_ID },
+          ]);
           expect([
             existsSync(dbRefPath(project, 'app')),
             existsSync(dbRefPath(project, TEST_SPACE_ID)),

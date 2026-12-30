@@ -11,10 +11,14 @@
  * keeps a mixed-case name in the live matrix so the quoting stays covered.
  */
 
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,
@@ -77,7 +81,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -142,7 +146,7 @@ describe('mixed-case native-enum cast against a live database', { concurrent: fa
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'url', url: database.connectionString });
 
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
   }, timeouts.spinUpPpgDev);
 
   afterAll(async () => {

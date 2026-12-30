@@ -106,10 +106,7 @@ function spawnCli(
 }
 
 /**
- * Build the child env for a CLI spawn: strips every opt-out signal so
- * the production gating logic is exercised, pins `CI=false` so
- * `ci-info` reports a non-CI environment regardless of where the test
- * runs, and points the endpoint at the test backend.
+ * Build the child env for a CLI spawn: strips every opt-out signal so the production gating logic is exercised, pins `CI=false` so the CLI engine's CI detection reports a non-CI environment regardless of where the test runs, and points the endpoint at the test backend.
  */
 function buildEnv(xdg: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };

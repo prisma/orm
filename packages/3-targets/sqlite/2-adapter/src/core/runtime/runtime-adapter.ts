@@ -12,6 +12,7 @@ import {
 } from '@internal/target-sqlite/codecs';
 import { sqliteNowGenerators } from '@internal/target-sqlite/runtime';
 import { createSqliteAdapterWithCodecRegistry, sqliteRawCodecInferer } from '../adapter';
+import { sqliteAdapterCapabilities } from '../capabilities';
 import { sqliteAdapterDescriptorMeta } from '../descriptor-meta';
 
 export type SqliteRuntimeAdapterInstance = RuntimeAdapterInstance<'sql', 'sqlite'> &
@@ -40,22 +41,19 @@ function createSqliteMutationDefaultGenerators(): ReadonlyArray<RuntimeMutationD
   ];
 }
 
-const sqliteRuntimeAdapterDescriptor: SqlRuntimeAdapterDescriptor<
-  'sqlite',
-  SqliteRuntimeAdapterInstance
-> = {
+const sqliteRuntimeAdapterDescriptor: Omit<
+  SqlRuntimeAdapterDescriptor<'sqlite', SqliteRuntimeAdapterInstance>,
+  'capabilities'
+> & { readonly capabilities: typeof sqliteAdapterCapabilities } = {
   ...sqliteAdapterDescriptorMeta,
+  capabilities: sqliteAdapterCapabilities,
   codecs: () => Array.from(sqliteCodecDescriptorRegistry.values()),
   mutationDefaultGenerators: createSqliteMutationDefaultGenerators,
   rawCodecInferer: sqliteRawCodecInferer,
   create(stack): SqliteRuntimeAdapterInstance {
+    assembleDataTypes([stack.target, stack.adapter, ...stack.extensions]);
     const codecRegistry = assembleSqliteCodecRegistry(stack.target, stack.extensions);
-    return createSqliteAdapterWithCodecRegistry(
-      codecRegistry,
-      assembleDataTypes([stack.target, stack.adapter, ...stack.extensions]).declared.map(
-        ({ type }) => type,
-      ),
-    );
+    return createSqliteAdapterWithCodecRegistry(codecRegistry);
   },
 };
 

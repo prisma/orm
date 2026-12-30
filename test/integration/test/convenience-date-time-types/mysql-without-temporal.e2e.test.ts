@@ -57,7 +57,7 @@ const { contractFromJson } = await import('@internal/mysql/static');
 const { ParamRef } = await import('@internal/sql-relational-core/ast');
 const contractJson = JSON.parse(readFileSync('contract.json', 'utf8'));
 const db = mysql({ contract: contractFromJson(contractJson), url: process.env.JOURNEY_DB_URL });
-const columns = contractJson.storage.namespaces.__unbound__.entries.table.event.columns;
+const columns = contractJson.storage.namespaces.unbound.entries.table.event.columns;
 const value = (column, written) => {
   const { codecId, typeParams } = columns[column];
   return ParamRef.of(written, { codec: typeParams === undefined ? { codecId } : { codecId, typeParams } });
@@ -128,7 +128,7 @@ withTempDir(({ createTempDir }) => {
           const emit = await runBin(ctx, ['contract', 'emit']);
           expect(emit, childOutput(emit)).toMatchObject({ exitCode: 0, ...NO_GLOBAL_TEMPORAL });
           const columns = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))
-            .storage.namespaces.__unbound__.entries.table.schedule.columns;
+            .storage.namespaces.unbound.entries.table.schedule.columns;
           expect({
             exactAt: columns.exactAt.default,
             dayT: columns.dayT.default,

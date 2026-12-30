@@ -3,13 +3,13 @@
  *
  * The command graph renderer ({@link renderMigrationGraphCommand}) derives the
  * graph structure — rows, gutter, lane colours — from the grid pipeline. The
- * per-row LABEL (contract hash + markers + refs for node rows;
+ * per-row LABEL (contract hash + labels + refs for node rows;
  * migration name + `from → to` + ops/status/will-run for migration rows) is
  * formatted here. This module owns ONLY label text + styling; it knows nothing
  * about lanes, gutters, or grid geometry.
  *
  * The label format (hash abbreviation, `from → to` arrow column, `@contract`/
- * `@db` markers, `(refs)`, ops/status/will-run suffix, the legend) is the same
+ * `@db` labels, `(refs)`, ops/status/will-run suffix, the legend) is the same
  * as the previous renderer — that part was never the bug.
  */
 
@@ -29,25 +29,27 @@ import {
 import type { MigrationEdgeKind } from './migration-list-graph-topology';
 import type { MigrationListStyler } from './migration-list-render';
 import {
-  CONTRACT_MARKER_NAME,
+  CONTRACT_LABEL_NAME,
   createAnsiMigrationListStyler,
   formatContractNodeOverlays,
-  type MigrationListStylerWithMarkers,
+  type MigrationListStylerWithLabels,
 } from './migration-list-styler';
 
 /**
- * The live-database overlay marker. Just another ref as far as styling goes —
- * the only emphasized markers are the active ref and the `contract`
- * desired-state marker (see {@link CONTRACT_MARKER_NAME}).
+ * The live-database overlay label. Just another ref as far as styling goes —
+ * the only emphasized labels are the active ref and the `contract`
+ * desired-state label (see {@link CONTRACT_LABEL_NAME}).
  */
-const DB_MARKER_NAME = 'db';
+const DB_LABEL_NAME = 'db';
 
 export interface MigrationEdgeAnnotation {
   readonly status?: 'applied' | 'pending';
+  /** A pending migration the ledger records as applied, which `db migrate` runs again for a data change the database's signature does not record. */
+  readonly runsAgain?: boolean;
   readonly operationCount?: number;
   readonly invariants?: readonly string[];
   /**
-   * Path-highlight annotation for `migrate --show` preview.
+   * Path-highlight annotation for `migrate --dry-run` preview.
    * - `'on-path'`: migration is on the chosen path; rendered in bright green.
    * - `'off-path'`: migration is off the chosen path; fully drawn but dim grey.
    */
@@ -89,7 +91,7 @@ function rolePainter(
 }
 
 /**
- * The two label styles used in `migrate --show` path-highlight mode.
+ * The two label styles used in `migrate --dry-run` path-highlight mode.
  *
  * - `onPath`: emphasized name, neutral hashes (the on-path lane glyphs are
  *   coloured by the grid renderer, not here).
@@ -124,7 +126,7 @@ function abbreviateHash(hash: string, hashLength: number, emptySource: string): 
 }
 
 interface ContractOverlayNames {
-  readonly markers: readonly string[];
+  readonly labels: readonly string[];
   readonly refs: readonly string[];
 }
 
@@ -132,7 +134,7 @@ function overlayNamesForContract(
   contractHash: string,
   opts: MigrationGraphLabelOptions,
 ): ContractOverlayNames {
-  const markers: string[] = [];
+  const labels: string[] = [];
   const refs: string[] = [];
   const userRefs = opts.refsByHash?.get(contractHash);
   if (userRefs) {
@@ -143,17 +145,17 @@ function overlayNamesForContract(
     opts.contractHash === contractHash &&
     contractHash !== EMPTY_CONTRACT_HASH
   ) {
-    markers.push(CONTRACT_MARKER_NAME);
+    labels.push(CONTRACT_LABEL_NAME);
   }
   if (opts.dbHash === contractHash) {
-    markers.push(DB_MARKER_NAME);
+    labels.push(DB_LABEL_NAME);
   }
-  markers.sort((a, b) => {
-    if (a === CONTRACT_MARKER_NAME) return -1;
-    if (b === CONTRACT_MARKER_NAME) return 1;
+  labels.sort((a, b) => {
+    if (a === CONTRACT_LABEL_NAME) return -1;
+    if (b === CONTRACT_LABEL_NAME) return 1;
     return a.localeCompare(b);
   });
-  return { markers, refs };
+  return { labels, refs };
 }
 
 export function createLabelStyler(opts: MigrationGraphLabelOptions): MigrationListStyler {
@@ -202,7 +204,12 @@ function formatEdgeAnnotationSuffix(
   if (status !== undefined) {
     const glyphs = overlayStatusGlyphs(opts.glyphMode ?? 'unicode');
     const glyph = status === 'applied' ? glyphs.applied : glyphs.pending;
-    const label = status === 'applied' ? 'applied' : 'pending';
+    const label =
+      status === 'applied'
+        ? 'applied'
+        : annotation.runsAgain === true
+          ? 'pending, runs again'
+          : 'pending';
     if (!opts.colorize) {
       segments.push(`${glyph} ${label}`);
     } else {
@@ -258,7 +265,7 @@ function formatEdgeHashColumn(
 
 /**
  * The label text for a contract node row: the abbreviated hash (or the `∅`
- * empty-source token for the baseline) followed by its `@contract`/`@db` markers
+ * empty-source token for the baseline) followed by its `@contract`/`@db` labels
  * and `(refs)`, with two spaces between the hash and the overlay block.
  */
 export function formatNodeLabel(
@@ -270,7 +277,7 @@ export function formatNodeLabel(
   const hashLength = opts.hashLength ?? MIGRATION_LIST_HASH_WIDTH;
   const emptySource = migrationListEmptySource(opts.glyphMode ?? 'unicode');
   const overlays = overlayNamesForContract(contractHash, opts);
-  const hasOverlays = overlays.markers.length > 0 || overlays.refs.length > 0;
+  const hasOverlays = overlays.labels.length > 0 || overlays.refs.length > 0;
   const offPath = nodeHighlight === 'off-path' && opts.colorize;
   const dimmed = (text: string) => paletteFor(opts).role('off-path', text);
   // The baseline's label is the ∅ empty-source token (the gutter draws ○ for
@@ -282,7 +289,7 @@ export function formatNodeLabel(
           abbreviateHash(contractHash, hashLength, emptySource),
         );
   if (!hasOverlays) return hashText;
-  const overlay = formatContractNodeOverlays(style, overlays.markers, overlays.refs);
+  const overlay = formatContractNodeOverlays(style, overlays.labels, overlays.refs);
   return `${hashText}  ${overlay}`;
 }
 
@@ -335,7 +342,7 @@ export function formatMigrationLabel(
 }
 
 /**
- * Format a single on-path migration row for the `migrate --show` run-list.
+ * Format a single on-path migration row for the `migrate --dry-run` run-list.
  * Shares PATH_HIGHLIGHT_STYLES.onPath with the graph tree so the run-list and
  * the graph are byte-for-byte identical in their name/hash columns.
  */
@@ -347,7 +354,7 @@ export function formatOnPathMigrationRow(
   colorize: boolean,
   glyphMode: GlyphMode,
   paint?: {
-    readonly styler?: MigrationListStylerWithMarkers;
+    readonly styler?: MigrationListStylerWithLabels;
     readonly palette?: MigrationGraphPalette;
   },
 ): string {
@@ -376,7 +383,7 @@ export interface RenderMigrationGraphLegendOptions {
   readonly colorize: boolean;
   readonly glyphMode?: GlyphMode;
   /** Decorates the legend's own sample tokens. Defaults to the ANSI styler. */
-  readonly styler?: MigrationListStylerWithMarkers;
+  readonly styler?: MigrationListStylerWithLabels;
   /** Where the applied/pending glyphs get their colour. */
   readonly palette?: MigrationGraphPalette;
 }
@@ -394,7 +401,7 @@ function legendGlyphs(mode: GlyphMode): {
 
 /**
  * A compact key for the tree visual language: the contract node glyph, the
- * in-lane direction arrows, the empty baseline, the system-marker `@…` and
+ * in-lane direction arrows, the empty baseline, the system-label `@…` and
  * user-ref `(…)` conventions, and a worked sample of the data-column hash arrow.
  */
 export function renderMigrationGraphLegend(opts: RenderMigrationGraphLegendOptions): string {
@@ -413,7 +420,7 @@ export function renderMigrationGraphLegend(opts: RenderMigrationGraphLegendOptio
     ? palette.status('pending', statusGlyphs.pending)
     : statusGlyphs.pending;
   const appliedPending = `  ${appliedGlyph} ${style.summary('applied')}   ${pendingGlyph} ${style.summary('pending')}`;
-  const exampleMarkers = style.markers([CONTRACT_MARKER_NAME, DB_MARKER_NAME]);
+  const exampleLabels = style.labels([CONTRACT_LABEL_NAME, DB_LABEL_NAME]);
   const exampleRefs = style.refs(['prod', 'staging']);
   const lines = [
     'Legend:',
@@ -421,7 +428,7 @@ export function renderMigrationGraphLegend(opts: RenderMigrationGraphLegendOptio
     `  ${style.kind(glyphs.self)} ${style.summary('migration without schema change')}`,
     appliedPending,
     `  ${style.kind(emptySource)} ${style.summary('empty database (baseline)')}`,
-    `  ${exampleMarkers} ${style.summary('reserved markers — also typeable as --from/--to tokens')}`,
+    `  ${exampleLabels} ${style.summary('reserved labels — also typeable as --from/--to tokens')}`,
     `  ${exampleRefs} ${style.summary('user-defined refs')}`,
     `  ${sampleArrow}   ${style.summary('migration from contract aaaaaa to bbbbbb')}`,
   ];

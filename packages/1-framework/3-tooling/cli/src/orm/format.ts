@@ -4,9 +4,9 @@ import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { relative } from 'pathe';
 import type { FormatOperationResult } from '../control-api/operations/format';
 import { executeFormat } from '../control-api/operations/format';
-import { valueLines } from './data-lines';
 import { defineOrmCommand } from './define-command';
 import { normalizeError } from './normalize-error';
+import { outputSchemaSpecifier } from './output/schema-files';
 
 const NOTHING_TO_FORMAT = 'Nothing to format (contract source is not PSL).';
 
@@ -21,7 +21,9 @@ function formattedBlock(path: string, cwd: string): Block {
 function formatPresentations(document: FormatOperationResult, cwd: string): Presentations {
   return {
     stdout: () =>
-      document.formatted ? valueLines(document.paths.map((path) => relative(cwd, path))) : [],
+      document.formatted
+        ? document.paths.map((path) => relative(cwd, path)).map((value) => [value])
+        : [],
     next: () => [],
     human: (): readonly Block[] =>
       document.formatted
@@ -40,9 +42,10 @@ export function createFormatCommand(execute: typeof executeFormat = executeForma
         'config (contract.source.inputs) in place. Only runs when\n' +
         "contract.source.format is 'psl'; a TypeScript or unset source is left\n" +
         'untouched. Indent and newline are read from the optional formatter config\n' +
-        'section, defaulting to two spaces and the system newline.',
+        'section, defaulting to two spaces and LF newlines on every system.',
       examples: ['contract format', 'contract format --json'],
     },
+    outputSchema: outputSchemaSpecifier('contract format'),
     needs: { config: ormConfigSection },
     handler: async (_args, ctx) => {
       const result = await execute({ config: ctx.config, cwd: ctx.cwd });

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   contractSnapshotDir,
   writeContractSnapshot,
@@ -15,6 +15,7 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -40,7 +41,7 @@ afterEach(async () => {
   }
 });
 
-function strictConfig(): Record<string, unknown> {
+function strictConfig(overrides: Record<string, unknown>): Record<string, unknown> {
   const component = (kind: string, extra: Record<string, unknown>) => ({
     kind,
     familyId: 'sql',
@@ -70,8 +71,11 @@ function strictConfig(): Record<string, unknown> {
       typesModule: '@acme/orm-db/contract-types',
     },
     migrations: { module: '@acme/orm-db/migration' },
+    ...overrides,
   };
 }
+
+const CONFIGURED = { db: { connection: 'postgres://localhost/app' } };
 
 /** A project whose emitted contract's snapshot holds a key the family refuses, and whose `db` ref names it. */
 async function projectWithUnreadableHeadSnapshot(options: {
@@ -114,25 +118,19 @@ async function projectWithUnreadableHeadSnapshot(options: {
   return dir;
 }
 
-async function rewriteAction(dir: string, args: readonly string[]): Promise<unknown> {
+async function rewriteAction(
+  dir: string,
+  args: readonly string[],
+  overrides: Record<string, unknown> = CONFIGURED,
+): Promise<unknown> {
   const run = await createOrmTestCli({
     commands: BIN_COMMANDS,
     groups: BIN_GROUPS,
-    orm: strictConfig(),
+    orm: strictConfig(overrides),
   }).run([...args, '--json'], { cwd: dir });
-  const last = blindCast<
-    {
-      readonly envelope?: {
-        readonly error?: {
-          readonly code?: string;
-          readonly nextActions?: readonly { readonly kind: string }[];
-        };
-      };
-    },
-    'the last event of a refused run is its result envelope'
-  >(run.json.at(-1));
-  expect(last.envelope?.error).toMatchObject({ code: 'CONTRACT.VALIDATION_FAILED' });
-  return last.envelope?.error?.nextActions?.find((action) => action.kind === 'run-command');
+  const error = erroredEnvelope(run).error;
+  expect(error).toMatchObject({ code: 'CONTRACT.VALIDATION_FAILED' });
+  return error.nextActions.find((action) => action.kind === 'run-command');
 }
 
 const MIGRATE_REWRITE = {
@@ -186,5 +184,23 @@ describe('advice for the unreadable snapshot of the emitted contract', () => {
     expect(await rewriteAction(dir, ['migration', 'plan', '--name', 'next'])).toEqual(
       MIGRATE_REWRITE,
     );
+  });
+
+  it('migration plan, with a config whose db.connection has no value, names the database --db names in db migrate', async () => {
+    const dir = await projectWithUnreadableHeadSnapshot({ migrationEndsAtHead: true });
+    expect(await rewriteAction(dir, ['migration', 'plan', '--name', 'next'], {})).toEqual(
+      MIGRATE_REWRITE_ON_GIVEN_DB,
+    );
+  });
+
+  it('migration plan, with a config whose db.connection has no value, names the database --db names in db sign', async () => {
+    const dir = await projectWithUnreadableHeadSnapshot({ migrationEndsAtHead: false });
+    expect(await rewriteAction(dir, ['migration', 'plan', '--name', 'next'], {})).toEqual({
+      kind: 'run-command',
+      label: expect.stringMatching(
+        /and run this command, which checks that the database --db names matches contract\.json and records that in the database, then moves the db ref to contract\.json and writes the snapshot again from it$/,
+      ),
+      command: 'prisma-test db sign --db <url>',
+    });
   });
 });

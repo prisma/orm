@@ -1,6 +1,5 @@
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -8,7 +7,7 @@ import {
   type DataTypeValue,
   refuseJsonValue,
 } from '@internal/framework-components/codec';
-import { CastExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { hasDigitsBelowAMillisecond, isValidDate } from '@internal/type-implementations/date';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -27,7 +26,7 @@ import {
   pgTimestamptz,
   pgTimestamptzStoredText,
 } from './data-types';
-import { requireIsoDateStyle } from './date-time-wire-text';
+import { ordinaryDate, requireIsoDateStyle } from './date-time-wire-text';
 import {
   EARLIEST_POSTGRES_TIMESTAMP_MILLISECONDS,
   utcTimestampText,
@@ -42,6 +41,7 @@ interface DateCodecIdentity {
   /** The explicit types that hold digits below a millisecond, which a `Date` does not. */
   readonly finerTypes: string;
   readonly textCodecId: string;
+  readonly shape: 'instant' | 'dateTime';
   /** The instant, in the stored spelling of `pg/timestamptz`, that text of the codec's data type names. */
   readonly instantText: (text: string) => string;
 }
@@ -52,6 +52,7 @@ const TIMESTAMPTZ_DATE: DateCodecIdentity = {
   stringType: 'TimestamptzString',
   finerTypes: 'TimestamptzString and TimestamptzTemporal',
   textCodecId: PG_TIMESTAMPTZ_STRING_CODEC_ID,
+  shape: 'instant',
   instantText: pgTimestamptzStoredText,
 };
 
@@ -61,6 +62,7 @@ const TIMESTAMP_DATE: DateCodecIdentity = {
   stringType: 'TimestampString',
   finerTypes: 'TimestampString and TimestampInstant',
   textCodecId: PG_TIMESTAMP_STRING_CODEC_ID,
+  shape: 'dateTime',
   instantText: (text) => pgTimestamptzStoredText(`${pgTimestampStoredText(text)}Z`),
 };
 
@@ -91,6 +93,8 @@ function storedInstant(identity: DateCodecIdentity, text: string): string | unde
 }
 
 function decodeDate(identity: DateCodecIdentity, wire: unknown): Date {
+  const ordinary = ordinaryDate(identity.shape, wire);
+  if (ordinary !== undefined) return ordinary;
   const instant =
     typeof wire === 'string'
       ? storedInstant(identity, requireIsoDateStyle(identity.codecId, wire))
@@ -121,16 +125,16 @@ function dateOfStoredText(identity: DateCodecIdentity, text: string): Date {
   return date;
 }
 
-export class PgTimestamptzDateCodec extends CodecImpl<
+export class PgTimestamptzDateCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMPTZ_DATE_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Date
 > {
-  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestamptzText(validateDate(TIMESTAMPTZ_DATE, value), this.id);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Date> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Date {
     return decodeDate(TIMESTAMPTZ_DATE, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Date {
@@ -166,16 +170,16 @@ pgTimestamptzDateColumn satisfies ColumnHelperForStrict<PgTimestamptzDateDescrip
 /**
  * A `timestamp` column read and written as a JavaScript `Date`, treating the stored date and time as UTC. A read appends `Z` to the stored value; a write sends the `Date`'s UTC date and time with no offset, so a written value reads back unchanged whatever the server's, the session's or the process's time zone. PostgreSQL fills a database default `now()` in the session's time zone, so under a `TimeZone` other than UTC that value reads back shifted; `@onCreate(now())` writes UTC from the client.
  */
-export class PgTimestampDateCodec extends CodecImpl<
+export class PgTimestampDateCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMP_DATE_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Date
 > {
-  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Date, _ctx: CodecCallContext): string {
     return utcTimestampText(validateDate(TIMESTAMP_DATE, value), this.id);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Date> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Date {
     return decodeDate(TIMESTAMP_DATE, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Date {

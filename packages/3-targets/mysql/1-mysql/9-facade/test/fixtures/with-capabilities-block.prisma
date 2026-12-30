@@ -1,0 +1,9 @@
+// use prisma-8
+capabilities {
+  +mysql8_4
+  +mysqlDriver
+}
+
+model User {
+  id Int @id
+}

@@ -1,12 +1,10 @@
 import { col } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { createTable } from '@internal/target-postgres/contract-free';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { PostgresCreateType, PostgresDropType } from '@internal/target-postgres/ddl';
 import { AddColumnCall, DropDefaultCall } from '@internal/target-postgres/op-factory-call';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
 

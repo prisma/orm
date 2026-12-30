@@ -1,4 +1,4 @@
-import { InternalError } from './internal-error';
+import { InvariantError } from './invariant-error';
 
 /**
  * Asserts that a value is defined (not null or undefined).
@@ -15,7 +15,7 @@ import { InternalError } from './internal-error';
  */
 export function assertDefined<T>(value: T | null | undefined, message: string): asserts value is T {
   if (value === null || value === undefined) {
-    throw new InternalError(message);
+    throw new InvariantError(message);
   }
 }
 
@@ -32,6 +32,6 @@ export function assertDefined<T>(value: T | null | undefined, message: string): 
  */
 export function invariant(condition: boolean, message: string): asserts condition {
   if (!condition) {
-    throw new InternalError(message);
+    throw new InvariantError(message);
   }
 }

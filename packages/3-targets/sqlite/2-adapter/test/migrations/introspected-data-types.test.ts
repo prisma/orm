@@ -14,7 +14,7 @@ describe('introspected column data types', () => {
   });
 
   it('resolves each declared type through the stack data types', async () => {
-    database = createTestDatabase();
+    database = await createTestDatabase();
     database.driver.db.exec(`create table t (
       id integer primary key,
       name TEXT not null,

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "List cardinality has independent container and element nullability"
+description: "Whether a list can be `null` and whether its elements can be are separate: `Foo?[]` allows `null` elements, `Foo[]?` a `null` list. The contract stores this as `many: { elementNullable }`, and refuses the old `many: true`. If elements can't be `null`, PostgreSQL always gets a check, which nobody can waive. A list without this check, or from a Prisma 7 schema, is read as having nullable elements."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 258 — List cardinality has independent container and element nullability
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -93,7 +104,7 @@ The nested representation intentionally replaces legacy `many: true` in domain f
 
 This is the operator-authorized representation decision shipped in [PR #30051](https://github.com/prisma/orm/pull/30051): cardinality and element semantics must be one nested descriptor, with no legacy-`true` acceptance path. It is a specific exception for nullable scalar lists to the [artifact-compatibility floor](../../../drive/calibration/dod.md#documentation--migration), which ordinarily requires loading a real previous-release artifact and deriving or defaulting new fields. That floor is not weakened for other changes. A test rejecting a mutated fresh artifact is not proof of historical-snapshot compatibility, and this change does not claim that compatibility.
 
-The [application](../../../upgrade-instructions/releases/8.0.0-rc.14-to-8.0.0-rc.15/sources/nullable-scalar-lists/app/instructions.md) and [extension](../../../upgrade-instructions/releases/8.0.0-rc.14-to-8.0.0-rc.15/sources/nullable-scalar-lists/extension/instructions.md) upgrade instructions cover the resulting inventory and coordinated regeneration. Old list-bearing snapshots cannot be loaded unchanged by the new serializers. Re-emitting only the current contract is insufficient when tools also load historical states: each affected state needs its own source and configuration, a consistent JSON/declaration pair, and corresponding content-addressed entries, imports, start/end hashes, and dependent migration references. If historical sources or the reference mapping are unavailable, stop rather than substitute the current schema or guess hashes. Applied production history must be retained; changed identities and database markers require a separately reviewed upgrade procedure and disposable-database rehearsal, not automatic rewriting of applied snapshots or a database reset. These are upgrade obligations and limitations, not a claim that a universal historical migration has been tested.
+The [application](../../../upgrade-instructions/releases/8.0.0-rc.14-to-8.0.0-rc.15/sources/nullable-scalar-lists/app/instructions.md) and [extension](../../../upgrade-instructions/releases/8.0.0-rc.14-to-8.0.0-rc.15/sources/nullable-scalar-lists/extension/instructions.md) upgrade instructions cover the resulting inventory and coordinated regeneration. Old list-bearing snapshots cannot be loaded unchanged by the new serializers. Re-emitting only the current contract is insufficient when tools also load historical states: each affected state needs its own source and configuration, a consistent JSON/declaration pair, and corresponding content-addressed entries, imports, start/end hashes, and dependent migration references. If historical sources or the reference mapping are unavailable, stop rather than substitute the current schema or guess hashes. Applied production history must be retained; changed identities and database signatures require a separately reviewed upgrade procedure and disposable-database rehearsal, not automatic rewriting of applied snapshots or a database reset. These are upgrade obligations and limitations, not a claim that a universal historical migration has been tested.
 
 The later Mongo container-validator correction in [PR #30568](https://github.com/prisma/orm/pull/30568) is separate from this wire migration. For contracts already using nested descriptors, consumers retain their historical snapshots and applied migrations, re-emit the current contract, and apply a **new** validator migration before writing null containers. Runtime deployment alone does not alter stored validators. The [Mongo fix upgrade instructions](../../../upgrade-instructions/releases/8.0.0-rc.14-to-8.0.0-rc.15/sources/mongo-nullable-list-containers/app/instructions.md) distinguish this production procedure from regeneration of disposable repository fixtures.
 

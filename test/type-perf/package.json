@@ -1,0 +1,32 @@
+{
+  "name": "type-perf-tests",
+  "version": "8.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsx src/cli.ts check",
+    "update": "tsx src/cli.ts update",
+    "explain": "tsx src/cli.ts explain",
+    "test": "vitest run",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "lint": "biome check . --error-on-warnings",
+    "lint:fix": "biome check --write .",
+    "lint:fix:unsafe": "biome check --write --unsafe .",
+    "clean": "rm -rf .generated"
+  },
+  "dependencies": {
+    "@prisma/cli-engine": "0.12.5",
+    "@prisma/orm-postgres": "workspace:*",
+    "@repo/prisma-bin": "workspace:8.0.1",
+    "arktype": "catalog:",
+    "pathe": "^2.0.3",
+    "typescript": "catalog:",
+    "typescript-7": "npm:typescript@7.0.2"
+  },
+  "devDependencies": {
+    "@repo/tsconfig": "workspace:8.0.1",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "vitest": "catalog:"
+  }
+}

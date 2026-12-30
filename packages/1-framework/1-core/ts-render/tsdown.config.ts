@@ -1,5 +1,5 @@
 import { defineConfig } from '@repo/tsdown';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: ['src/exports/ts-template-text.ts', 'src/index.ts'],
 });

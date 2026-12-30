@@ -4,6 +4,7 @@
 
 import {
   ignoresLevels,
+  type ReleasePlan,
   releaseOfRootVersion,
 } from '../packages/0-shared/publish-surface/src/release-plan.ts';
 
@@ -105,6 +106,19 @@ export function rewriteManifestByPlan(
 }
 
 /**
+ * The CLI's record of the version each published package has in this release, which `init` installs
+ * our packages at, as the text of its JSON file.
+ */
+export function releaseVersionsFile(plan: ReleasePlan): string {
+  const versions = Object.fromEntries(
+    Object.entries(plan)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, { version }]) => [name, version]),
+  );
+  return `${JSON.stringify(versions, null, 2)}\n`;
+}
+
+/**
  * The manifest in `text` when it pins a package with `workspace:`, else `undefined`. A tracked
  * manifest without such a pin is left unread, so a fixture that is not valid JSON on purpose does
  * not stop a version bump.
@@ -188,4 +202,19 @@ export function restampExtensionVersion(artefact: string, from: string, to: stri
     'g',
   );
   return artefact.replace(json, `$1${to}$2`).replace(dts, `$1${to}$2`);
+}
+
+/**
+ * What `set-version` writes for the tracked artefact at `path`. A migration snapshot is
+ * content-addressed, and what an earlier release stored is evidence of what it wrote
+ * (`test/integration/scripts/save-stored-samples.ts`), so both stay as they are.
+ */
+export function restampTrackedArtefact(
+  path: string,
+  artefact: string,
+  from: string,
+  to: string,
+): string {
+  if (/(^|\/)(migrations\/snapshots|stored-by-release)\//.test(path)) return artefact;
+  return restampExtensionVersion(artefact, from, to);
 }

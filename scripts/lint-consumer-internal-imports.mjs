@@ -27,9 +27,11 @@
  *     naming an `@prisma/orm-*` entry that the package's `exports` lacks.
  *
  * The prose scopes are the skill's router and references, pending upgrade
- * fragments, and the upgrade guides of every release after
- * {@link UPGRADE_GUIDES_CHECKED_AFTER}; the guides up to it stay as they
- * shipped. Two things in an upgrade guide must match what extension code
+ * fragments, every extension upgrade guide, and the application upgrade guides
+ * of every release after {@link UPGRADE_GUIDES_CHECKED_AFTER}; the application
+ * guides up to it stay as they shipped. An extension author upgrading from an
+ * old release runs every extension guide in order, and cannot import an
+ * `@internal/*` package whichever guide names it. Two things in an upgrade guide must match what extension code
  * contains, workspace names included, so they are not prose and are not read:
  * the patterns of a change's `detection` block, and the codemod scripts beside
  * the guide (only `.md` files are read).
@@ -192,7 +194,8 @@ export function proseScopeFiles(scanDir) {
     .concat(trackedFiles(scanDir, PENDING));
   const guides = trackedFiles(scanDir, PUBLISHED_ROOT).filter((relPath) => {
     const transition = publishedTransitionOf(relPath);
-    return transition !== undefined && isTransitionChecked(transition);
+    if (transition === undefined) return false;
+    return relPath.startsWith(`${PUBLISHED_ROOT}extension/`) || isTransitionChecked(transition);
   });
   return [...always, ...guides].filter((relPath) => relPath.endsWith('.md'));
 }

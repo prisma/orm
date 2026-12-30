@@ -1,15 +1,20 @@
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { CliStructuredError } from '@internal/errors/control';
-import type { ErroredEnvelope, MountedTree, StreamEvent } from '@prisma/cli-engine';
+import type { MountedTree } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BIN_GROUPS } from '../../src/orm/cli';
 import { createContractInferCommand } from '../../src/orm/contract/infer';
+import { createIsInitStarter } from '../../src/orm/contract/init-starter';
+import { importFromProject } from '../../src/orm/project-modules';
+import { erroredEnvelope } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const PSL = 'model User {\n  id Int @id\n}\n';
+const EDITED = 'model Edited {\n  id Int @id\n}\n';
 
 /**
  * The command is mounted from the factory with a control-client double and a
@@ -33,6 +38,7 @@ const commands: MountedTree = {
       close: mocks.close,
     }),
     printPsl: mocks.printPsl,
+    isInitStarter: createIsInitStarter(importFromProject),
   }),
 };
 const groups = BIN_GROUPS;
@@ -94,14 +100,6 @@ function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function erroredEnvelope(run: { readonly json: readonly StreamEvent[] }): ErroredEnvelope {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
-    throw new Error('the run did not settle as an errored envelope');
-  }
-  return terminal.envelope;
-}
-
 describe('contract infer', () => {
   it('settles as a completed envelope carrying the infer document', async () => {
     const dir = await projectDir();
@@ -111,14 +109,10 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Contract inferred successfully',
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('contract infer', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       psl: { path: 'generated/contract.prisma' },
-      meta: { dbUrl: 'postgres://****:****@localhost:5432/appdb' },
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -134,6 +128,60 @@ describe('contract infer', () => {
           'Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.',
       }),
     );
+  });
+
+  it('passes the capability lists the configured Prisma schema source supplies to the inference', async () => {
+    const dir = await projectDir();
+    const schema = { tables: [], serverVersionNumber: 160004 };
+    mocks.introspect.mockResolvedValue(schema);
+    const capabilityMixins = [
+      { name: 'postgres16', keys: ['db.returning'], description: 'PostgreSQL 16' },
+      { name: 'postgresDriver', keys: ['conn.interactiveTransactions'], description: 'driver' },
+    ];
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
+
+    await harness({
+      ...config,
+      contract: { ...contract, source: { ...contract.source, capabilityMixins } },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith(schema, { capabilityMixins });
+  });
+
+  it('passes no capability lists when the config lists the capabilities beside the schema path', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+    const contract = config['contract'] as { readonly source: object; readonly output: string };
+
+    await harness({
+      ...config,
+      contract: {
+        ...contract,
+        source: {
+          ...contract.source,
+          capabilityMixins: [{ name: 'postgresDriver', keys: ['conn.x'], description: 'driver' }],
+          requiredCapabilitiesInConfig: true,
+        },
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
+  });
+
+  it('passes no capability lists for a TypeScript contract source', async () => {
+    const dir = await projectDir();
+    const config = ormConfig(dir);
+
+    await harness({
+      ...config,
+      contract: {
+        source: { format: 'typescript', load: () => ({}) },
+        output: join(dir, 'generated', 'contract.json'),
+      },
+    }).run(['contract', 'infer', '--json'], { cwd: dir });
+
+    expect(mocks.inferPslContract).toHaveBeenCalledWith({ tables: [] }, { capabilityMixins: [] });
   });
 
   it('writes the printed PSL beside the emitted contract', async () => {
@@ -175,27 +223,101 @@ describe('contract infer', () => {
     expect(await readFile(join(dir, 'src', 'prisma', 'contract.prisma'), 'utf-8')).toBe(PSL);
   });
 
-  it('overwrites an existing contract with a warning and no prompt', async () => {
-    const dir = await projectDir();
-    const run1 = await harness(ormConfig(dir)).run(
-      ['contract', 'infer', '--output', 'contract.prisma', '--json'],
-      { cwd: dir },
-    );
-    await writeFile(join(dir, 'contract.prisma'), 'model Stale {}\n', 'utf-8');
+  describe('over an existing contract', () => {
+    async function projectWithContract(): Promise<string> {
+      const dir = await projectDir();
+      await mkdir(join(dir, 'generated'), { recursive: true });
+      await writeFile(join(dir, 'generated', 'contract.prisma'), EDITED, 'utf-8');
+      return dir;
+    }
 
-    const run2 = await harness(ormConfig(dir)).run(
-      ['contract', 'infer', '--output', 'contract.prisma', '--json'],
-      { cwd: dir },
-    );
+    it('asks for consent before reading the database when the run cannot ask', async () => {
+      const dir = await projectWithContract();
 
-    expect(run1.events).not.toContainEqual(expect.objectContaining({ severity: 'warn' }));
-    expect(run2.exitCode).toBe(0);
-    expect(run2.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'Overwriting existing file: contract.prisma',
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+      });
+
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: {
+          code: 'CLI.CONSENT_REQUIRED',
+          meta: { consentToken: 'generated/contract.prisma' },
+        },
+      });
+      expect(mocks.introspect).not.toHaveBeenCalled();
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
     });
-    expect(await readFile(join(dir, 'contract.prisma'), 'utf-8')).toBe(PSL);
+
+    it('asks for consent when --output names an existing file', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(
+        ['contract', 'infer', '--output', 'generated/contract.prisma', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED' },
+      });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
+
+    it('refuses --yes as consent', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--yes', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+      });
+
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        error: { code: 'CLI.CONSENT_REQUIRED' },
+      });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
+
+    it('overwrites the file, with no warning, when --confirm names it', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(
+        ['contract', 'infer', '--confirm', 'generated/contract.prisma', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.exitCode).toBe(0);
+      expect(run.envelope?.diagnostics).toEqual([]);
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
+    });
+
+    it('overwrites the file when the user types its name back', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+        answers: ['generated/contract.prisma'],
+      });
+
+      expect(run.exitCode).toBe(0);
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(PSL);
+    });
+
+    it('leaves the file alone when the typed answer is not its name', async () => {
+      const dir = await projectWithContract();
+
+      const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
+        cwd: dir,
+        isTty: { stdin: true },
+        answers: ['no'],
+      });
+
+      expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.PROMPT_INVALID' } });
+      expect(await readFile(join(dir, 'generated', 'contract.prisma'), 'utf-8')).toBe(EDITED);
+    });
   });
 
   it('takes the connection from --db over the config', async () => {
@@ -247,9 +369,7 @@ describe('contract infer', () => {
       ['contract', 'infer', '--json'],
       { cwd: dir },
     );
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' } });
@@ -267,10 +387,7 @@ describe('contract infer', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
   });
 
   it('errors when the family cannot infer a PSL contract', async () => {
@@ -282,9 +399,9 @@ describe('contract infer', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.INFER_UNSUPPORTED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.INFER_UNSUPPORTED' },
     });
     expect(mocks.close).toHaveBeenCalled();
   });
@@ -296,9 +413,7 @@ describe('contract infer', () => {
     const run = await harness(ormConfig(dir)).run(['contract', 'infer', '--json'], {
       cwd: dir,
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();

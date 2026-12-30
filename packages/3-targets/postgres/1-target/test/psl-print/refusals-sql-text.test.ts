@@ -91,15 +91,15 @@ describe('SQL a sql literal cannot write back unchanged', () => {
         },
       },
       storageNamespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: {
             table: {},
             role: {
               app_user: {
                 kind: 'role',
                 name: 'app_user',
-                namespaceId: '__unbound__',
+                namespaceId: 'unbound',
                 control: 'external',
               },
             },

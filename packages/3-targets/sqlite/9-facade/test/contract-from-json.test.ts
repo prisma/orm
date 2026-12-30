@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { coreHash } from '@internal/contract/types';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import { SqlStorage } from '@internal/sql-contract/types';
@@ -21,6 +22,29 @@ afterEach(() => {
 });
 
 describe('contractFromJson', () => {
+  it('refuses a field whose codec is not its column codec, which a migration snapshot may have, through contractFromJson and a client', () => {
+    const json = structuredClone(fixtureContractJson);
+    json.domain.namespaces.unbound.models.Post.fields.views.type.codecId = 'sqlite/text@1';
+
+    expect(() => new SqliteContractSerializer().deserializeContract(json)).not.toThrow();
+    expect(() => contractFromJson(json)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "views" has type "sqlite/text@1"',
+        ),
+      }),
+    );
+    expect(() => sqliteStatic({ contract: json as unknown as Contract })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          'Model "unbound:Post" field "views" has type "sqlite/text@1"',
+        ),
+      }),
+    );
+  });
+
   it('returns the contract the SQLite serializer hydrates', () => {
     const json = freshContractJson();
 
@@ -96,7 +120,7 @@ describe('validating a contract once', () => {
       storage: new SqlStorage({
         storageHash: coreHash('sqlite-validate-once-test'),
         namespaces: {
-          __unbound__: sqliteCreateNamespace({ id: '__unbound__', entries: { table: {} } }),
+          unbound: sqliteCreateNamespace({ id: 'unbound', entries: { table: {} } }),
         },
       }),
     });
@@ -107,5 +131,31 @@ describe('validating a contract once', () => {
 
     expect(deserialize).toHaveBeenCalledTimes(1);
     expect(second.contract).toBe(first.contract);
+  });
+});
+
+function withoutWrittenDefaults(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutWrittenDefaults);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, entry]) => key !== '_generated' && !(key === 'many' && entry === false))
+      .map(([key, entry]) => [key, withoutWrittenDefaults(entry)]),
+  );
+}
+
+describe('the saved version 1 contract behind the SQL hash tests', () => {
+  it.each(['sqlite'])('reads %s.json, and prints it back with the same content', (name) => {
+    const saved: unknown = JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/${name}.json`,
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
+    const printed = new SqliteContractSerializer().serializeContract(contractFromJson(saved));
+    expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
   });
 });

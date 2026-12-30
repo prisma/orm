@@ -1,0 +1,42 @@
+// use prisma-8
+
+// The discriminator has a default, which must not stand in for `variant()` on a create, and the
+// variants' required own fields include ones a default or a generator fills.
+
+model Project {
+  id   Int    @id @default(autoincrement())
+  name String
+
+  tasks Task[]
+
+  @@map("projects")
+}
+
+model Task {
+  id        Int    @id @default(autoincrement())
+  title     String
+  type      String @default("bug")
+  projectId Int?   @map("project_id")
+
+  project Project? @relation(fields: [projectId], references: [id])
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  severity String
+  rank     Int     @default(3)
+  note     String?
+
+  @@base(Task, "bug")
+}
+
+model Feature {
+  priority Int
+  stage    String @default("idea")
+  token    Uuid   @onCreate(uuid())
+
+  @@base(Task, "feature")
+  @@map("features")
+}

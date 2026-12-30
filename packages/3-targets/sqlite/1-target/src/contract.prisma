@@ -1,0 +1,33 @@
+// use prisma-8
+
+model Signature {
+  space       String         @id
+  coreHash    String         @map("core_hash")
+  profileHash String         @map("profile_hash")
+  invariants  Json           @default(json`[]`)
+  signedAt    DatetimeString @default(now()) @map("signed_at")
+
+  @@map("prisma_signatures")
+}
+
+model Config {
+  id       Int  @id @default(1)
+  policies Json @default(json`{}`)
+
+  @@map("prisma_config")
+}
+
+model Ledger {
+  id                     Int            @id @default(autoincrement())
+  createdAt              DatetimeString @default(now()) @map("created_at")
+  space                  String
+  migrationName          String         @map("migration_name")
+  migrationHash          String         @map("migration_hash")
+  originCoreHash         String?        @map("origin_core_hash")
+  originProfileHash      String?        @map("origin_profile_hash")
+  destinationCoreHash    String         @map("destination_core_hash")
+  destinationProfileHash String?        @map("destination_profile_hash")
+  operations             Json
+
+  @@map("prisma_ledger")
+}

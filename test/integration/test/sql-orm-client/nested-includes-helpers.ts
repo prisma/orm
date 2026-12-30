@@ -25,10 +25,13 @@ export function collectionWithCapabilities<
 >(
   runtime: PgIntegrationRuntime,
   modelName: ModelName,
-  capabilities: Record<string, Record<string, boolean>>,
+  capabilities: readonly string[],
   strategy: IncludeStrategy = 'join',
 ): Collection<TestContract, ModelName & string> {
-  const context = contextFor({ ...getTestContract(), capabilities } as TestContract, strategy);
+  const context = contextFor(
+    { ...getTestContract(), requiredCapabilities: capabilities } as unknown as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, modelName as ModelName & string, {
     namespaceId: 'public',
   });
@@ -40,15 +43,10 @@ export function collectionWithCapabilities<
 // assert that both resolve includes in a single correlated SQL
 // execution, and that the lateral flag never produces a lateral join
 // for an include.
-export const ONE_QUERY_INCLUDE_CAPABILITIES = {
-  jsonAgg: true,
-  outerReferencesInDerivedTables: true,
-  jsonAggWithoutTruncation: true,
-} as const;
-export const LATERAL_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-  postgres: { lateral: true, jsonAgg: true },
-} as const;
-export const CORRELATED_CAPABILITIES = {
-  sql: ONE_QUERY_INCLUDE_CAPABILITIES,
-} as const;
+export const ONE_QUERY_INCLUDE_CAPABILITIES = [
+  'db.jsonAgg',
+  'db.jsonAggWithoutTruncation',
+  'db.outerReferencesInDerivedTables',
+] as const;
+export const LATERAL_CAPABILITIES = [...ONE_QUERY_INCLUDE_CAPABILITIES, 'db.lateral'] as const;
+export const CORRELATED_CAPABILITIES = ONE_QUERY_INCLUDE_CAPABILITIES;

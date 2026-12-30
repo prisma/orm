@@ -1,9 +1,13 @@
-import type { ContractSourceContext, PslParserOptions } from '@internal/config/config-types';
-import { loadConfig, type PrismaConfig, requireConfigSections } from '@internal/config-loader';
+import type {
+  ContractSourceContext,
+  PrismaConfig,
+  PslParserOptions,
+} from '@internal/config/config-types';
+import { loadConfig, requireConfigSections } from '@internal/config-loader';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import type { ControlStack } from '@internal/framework-components/control';
 import { createControlStack } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { FormatOptions } from '@internal/psl-parser/format';
 import { hasPslInterpreter, type PslInterpretCapable } from '@internal/psl-parser/interpret';
 import { ifDefined } from '@internal/utils/defined';
@@ -126,7 +130,6 @@ function resolveInterpretation(
       controlMutationDefaults: stack.controlMutationDefaults,
       generatorFunctions: stack.generatorFunctions,
       resolvedInputs: [...inputs.uris()],
-      capabilities: stack.capabilities,
       defaultNamespaceId: stack.target.defaultNamespaceId,
     },
   };

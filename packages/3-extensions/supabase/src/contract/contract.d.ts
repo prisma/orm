@@ -20,10 +20,10 @@ import type {
 import type { QueryOperationTypes as PgTargetQueryOps } from '@internal/target-postgres/operation-types';
 
 export type StorageHash =
-  StorageHashBase<'ba1278c831abc67bcdfe94cd7516ad01c6d53f88a7f02110ea2539c19be984b5'>;
+  StorageHashBase<'1c7b317492154622dc40e9e14f184af13540ca8374ce4b1f339dedd43a64091a'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
+  ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
 export type CodecTypes = PgTypes;
 export type LaneCodecTypes = CodecTypes;
@@ -44,6 +44,10 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/time-string@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/time-temporal@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
@@ -59,6 +63,10 @@ export type AggregateTypes = {
       readonly 'pg/int8@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int8number@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/unboundedint@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'sql/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -98,6 +106,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/oid@1': { readonly output: 'pg/oid@1'; readonly nullable: true };
       readonly 'pg/text-array@1': { readonly output: 'pg/text-array@1'; readonly nullable: true };
@@ -172,6 +184,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/oid@1': { readonly output: 'pg/oid@1'; readonly nullable: true };
       readonly 'pg/text-array@1': { readonly output: 'pg/text-array@1'; readonly nullable: true };
@@ -238,6 +254,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/time-string@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/time-temporal@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
@@ -1015,11 +1035,6 @@ export type TypeMaps = TypeMapsType<
 type ContractBase = Omit<
   ContractType<{
     readonly namespaces: {
-      readonly __unbound__: {
-        readonly id: '__unbound__';
-        readonly kind: 'postgres-unbound-schema';
-        readonly entries: { readonly table: {} };
-      };
       readonly auth: {
         readonly id: 'auth';
         readonly kind: 'postgres-schema';
@@ -1411,7 +1426,9 @@ type ContractBase = Omit<
               indexes: readonly [
                 {
                   readonly name: 'flow_state_created_at_idx';
-                  readonly columns: readonly ['created_at'];
+                  readonly columns: readonly [
+                    { readonly name: 'created_at'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
                 {
@@ -1671,7 +1688,9 @@ type ContractBase = Omit<
               indexes: readonly [
                 {
                   readonly name: 'mfa_challenge_created_at_idx';
-                  readonly columns: readonly ['created_at'];
+                  readonly columns: readonly [
+                    { readonly name: 'created_at'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
               ];
@@ -2201,7 +2220,10 @@ type ContractBase = Omit<
                 },
                 {
                   readonly name: 'oauth_consents_user_order_idx';
-                  readonly columns: readonly ['user_id', 'granted_at'];
+                  readonly columns: readonly [
+                    'user_id',
+                    { readonly name: 'granted_at'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
               ];
@@ -2419,7 +2441,9 @@ type ContractBase = Omit<
                 },
                 {
                   readonly name: 'refresh_tokens_updated_at_idx';
-                  readonly columns: readonly ['updated_at'];
+                  readonly columns: readonly [
+                    { readonly name: 'updated_at'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
               ];
@@ -2588,7 +2612,9 @@ type ContractBase = Omit<
               indexes: readonly [
                 {
                   readonly name: 'saml_relay_states_created_at_idx';
-                  readonly columns: readonly ['created_at'];
+                  readonly columns: readonly [
+                    { readonly name: 'created_at'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
                 {
@@ -2748,7 +2774,9 @@ type ContractBase = Omit<
               indexes: readonly [
                 {
                   readonly name: 'sessions_not_after_idx';
-                  readonly columns: readonly ['not_after'];
+                  readonly columns: readonly [
+                    { readonly name: 'not_after'; readonly direction: 'desc' },
+                  ];
                   readonly unique: false;
                 },
                 {
@@ -4384,6 +4412,11 @@ type ContractBase = Omit<
             };
           };
         };
+      };
+      readonly unbound: {
+        readonly id: 'unbound';
+        readonly kind: 'postgres-unbound-schema';
+        readonly entries: { readonly table: {} };
       };
     };
     readonly storageHash: StorageHash;
@@ -7510,32 +7543,31 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
-      readonly distinctOn: true;
-      readonly forKeyShare: true;
-      readonly forNoKeyUpdate: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly forShare: true;
-      readonly forUpdate: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly interactiveTransactions: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly lateral: true;
-      readonly lockNowait: true;
-      readonly lockOf: true;
-      readonly lockSkipLocked: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-      readonly scalarList: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.checkConstraint'
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.forKeyShare'
+    | 'db.forNoKeyUpdate'
+    | 'db.forShare'
+    | 'db.forUpdate'
+    | 'db.fullJoin'
+    | 'db.indexNullsOrder'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.lateral'
+    | 'db.lockNowait'
+    | 'db.lockOf'
+    | 'db.lockSkipLocked'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+    | 'db.rightJoin'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {};
   readonly meta: {};
   readonly profileHash: ProfileHash;

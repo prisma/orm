@@ -9,7 +9,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldRenameStatement,
   type ResolvedRenameStatement,
@@ -32,6 +31,8 @@ import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
+import { capitalized, changeInContractSource, thenEmit } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { fieldRenamesConflict } from './mongo-rename-conflicts';
 import {
   type ArrivalOf,
@@ -80,7 +81,7 @@ export interface StoredKeyRewrite<
 /** The key rewrites of a plan: renames, run first in the rewrite step, and removals, run last. */
 export interface StoredKeyRewrites {
   /** One for each key rename a collection's control policy left out of the plan. */
-  readonly warnings: readonly MigrationPlannerConflict[];
+  readonly warnings: readonly MongoPlannerConflict[];
   readonly renames: readonly StoredKeyRewrite<RenameStoredKeyCall>[];
   readonly removals: readonly StoredKeyRewrite<RemoveStoredKeyCall>[];
 }
@@ -210,6 +211,11 @@ function embeddedModelChanges(
   });
 }
 
+/** A change of the contract source that leaves the key as the origin has it, then the run again. */
+function keptInContract(keep: string): string {
+  return `${changeInContractSource(keep)}; then run the command again`;
+}
+
 /** The field a key change is about, as a refusal names it. */
 function fieldText(change: KeyChange, contracts: StoredKeyContracts): string {
   return change.subject.kind === 'valueObjectField'
@@ -227,25 +233,27 @@ function refused(
   contracts: StoredKeyContracts,
   reason: string,
   why: (advice: string) => string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   if (change.statement === undefined && change.to !== undefined) {
     return renameRefused(
       undefined,
       `Cannot rename key "${change.from}" to "${change.to}" of ${fieldText(change, contracts)}: ${reason}`,
-      `The stored name of ${fieldText(change, contracts)} changes from "${change.from}" to "${change.to}". ${why(`keep the stored name "${change.from}" in the contract`)}`,
+      `The stored name of ${fieldText(change, contracts)} changes from "${change.from}" to "${change.to}". ${why(keptInContract(`give the field its stored name "${change.from}" again`))}`,
     );
   }
   if (change.statement === undefined) {
     return {
-      kind: 'fieldRemovalRefused',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot remove ${fieldText(change, contracts)}: ${reason}`,
-      why: why('keep the field in the contract'),
+      why: why(keptInContract('put the field back')),
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot ${describeMigrationStatement(change.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
-    why: why('leave out this statement'),
+    why: why(
+      `${thenEmit(`in the contract source, give ${fieldText(change, contracts)} its stored name "${change.from}" again, or put the field back and leave out this statement`)}; then run the command again`,
+    ),
     refusedStatement: change.statement,
   };
 }
@@ -258,11 +266,11 @@ function unlistedRefusal(
   change: KeyChange,
   place: UnlistedPlace,
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const byHand = (advice: string) =>
     change.statement === undefined
       ? `So ${advice}.`
-      : `Rewrite ${placeText(place)} yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or ${advice}.`;
+      : `Rewrite ${placeText(place)} yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh. Or ${advice}.`;
   if (place.reach.kind === 'containsItself') {
     return refused(
       change,
@@ -285,7 +293,7 @@ function unrewritableKeyRefusal(
   change: KeyChange,
   keys: readonly string[],
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   for (const key of keys) {
     const reason = unrewritableKeyReason(key);
     if (reason === undefined) continue;
@@ -293,8 +301,7 @@ function unrewritableKeyRefusal(
       change,
       contracts,
       `the stored name "${key}" cannot be rewritten`,
-      (advice) =>
-        `${reason}, so the plan cannot rewrite the key. Rewrite it in the database yourself, or ${advice}.`,
+      (advice) => `${reason}, so the plan cannot rewrite the key. ${capitalized(advice)}.`,
     );
   }
   if (change.to === undefined) return undefined;
@@ -306,7 +313,7 @@ function unrewritableKeyRefusal(
         contracts,
         `the stored name "${change.to}" cannot be written`,
         (advice) =>
-          `${reason}. Give the field a stored name without "." that does not start with "$", or ${advice}.`,
+          `${reason}. ${thenEmit('In the contract source, give the field, with @map, a stored name without "." that does not start with "$"')}; then run the command again. Or ${advice}.`,
       );
 }
 
@@ -342,13 +349,13 @@ function plannedRewriteOf(
     variant: planned.place.variant,
     model: planned.place.model,
     storedKey: { key: fieldText(planned.change, contracts), together: planned.models },
-    renameStatement: planned.change.statement,
+    statement: planned.change.statement,
     keepAdvice:
       planned.change.statement !== undefined
         ? undefined
         : planned.change.to === undefined
-          ? 'keep the field in the contract'
-          : `keep the stored name ${JSON.stringify(planned.change.from)} in the contract`,
+          ? 'put the field back'
+          : `give the field its stored name ${JSON.stringify(planned.change.from)} again`,
   };
 }
 
@@ -357,7 +364,7 @@ function policyRefusal(
   place: StoredPlace,
   policy: string,
   contracts: StoredKeyContracts,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   return refused(
     change,
     contracts,
@@ -382,7 +389,7 @@ export function rewriteCollectionOf(schema: MongoSchemaIR, name: string): Rewrit
  */
 export function planStoredKeyRewrites(
   input: StoredKeyInput,
-): Result<StoredKeyRewrites, readonly MigrationPlannerConflict[]> {
+): Result<StoredKeyRewrites, readonly MongoPlannerConflict[]> {
   const { fromContract, contract } = input;
   if (fromContract === null) {
     const removals = validatorKeyRemovals(input);
@@ -395,8 +402,8 @@ export function planStoredKeyRewrites(
           variant: undefined,
           model: undefined,
           storedKey: { key: `key ${JSON.stringify(key)}`, together: [] },
-          keepAdvice: 'keep the field in the contract',
-          renameStatement: undefined,
+          keepAdvice: 'put the field back',
+          statement: undefined,
         },
         contract,
         rewriteCollectionOf(input.schema, call.options.collection),
@@ -457,8 +464,8 @@ export function planStoredKeyRewrites(
     () => false,
   );
   if (keyConflict !== undefined) return notOk([keyConflict]);
-  const conflicts: MigrationPlannerConflict[] = [];
-  const warnings: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
+  const warnings: MongoPlannerConflict[] = [];
   const planned = new Map<string, PlannedKeyRewrite>();
   for (const change of changes) {
     const places = placesOf(change.type);
@@ -542,9 +549,7 @@ export function planStoredKeyRewrites(
   });
 }
 
-function dedupe(
-  conflicts: readonly MigrationPlannerConflict[],
-): readonly MigrationPlannerConflict[] {
+function dedupe(conflicts: readonly MongoPlannerConflict[]): readonly MongoPlannerConflict[] {
   const seen = new Set<string>();
   return conflicts.filter((conflict) => {
     const key = JSON.stringify([conflict.kind, conflict.summary, conflict.why]);

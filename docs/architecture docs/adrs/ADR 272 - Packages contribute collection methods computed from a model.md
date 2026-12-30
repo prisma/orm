@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Packages contribute collection methods computed from a model"
+description: "A package can add methods to the ORM client's collections, worked out from each model, such as a search for each full-text index. They stand under `using`: `db.orm.public.Post.using.post_search(q)`. The package chooses the names, and the same name from two packages is an error. It may only use contract data that it introduces or that every contract of its target has. Only for SQL databases."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/queries.md"
+---
+
 # ADR 272 — Packages contribute collection methods computed from a model
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-10-13
@@ -182,7 +193,7 @@ The emitted `contract.d.ts` never loads a registration. The contract's types des
 
 | Registration | Entry points |
 | --- | --- |
-| Postgres full-text | `@prisma/orm-postgres/runtime`, `/serverless`, `/target/full-text`, `/target/runtime`; `@prisma/orm-target-postgres/target`, `/target/full-text`, `/target/runtime` |
+| Postgres full-text | `@prisma/orm-postgres/runtime`, `/serverless`, `/target/full-text`, `/target/runtime`; `@prisma/orm-target-postgres/target/full-text`, `/target/runtime` |
 | pgvector nearest neighbour | `@prisma/orm-extension-pgvector/runtime` |
 
 The registry is global to a program. If anything in a program imports pgvector, every client in it shows pgvector's methods, even one created without pgvector. ADR 210 rejected a global `declare module` registry for index types for this reason: every contract would see every loaded pack's entries. Here the objection is answered by a rule every contribution follows: **a contribution produces methods only from contract data its own pack introduces, such as its codecs and index types, or that every contract of its target has.** pgvector's methods come from fields of its own codec, and the Postgres full-text methods from indexes of the target's own index type, on the Postgres target only. So a method appears only on a model whose contract already needs the package, and a client created without a package the contract lists fails at creation: "Contract requires extension pack(s) …". A contribution that keyed on data any contract can hold, such as any `jsonb` column, would show methods in clients that do not have it.
@@ -196,7 +207,9 @@ If two contributions give one model a method with the same name, it is an error 
   This expression is not callable.
     Type 'CollectionMethodNameClash<"post_search", "Post", "postgres/fullText" | "acme/search">' has no call signatures.
   ```
-- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id.
+- **At run time,** the ORM client refuses to be created, with `ORM.ARGUMENT_INVALID`. It also refuses two contributions with the same id, so an id begins with the name of the package or target it comes from, as `pgvector/nearest` does.
+
+This also holds when a later release of a target adds a contribution whose method name an extension already gives the same model: the application stops at start-up until the extension renames its method. [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) records this as an accepted exception to its rule that a name we add never breaks a name an extension chose.
 
 A misspelled method is an ordinary compile error, `Property 'post_serach' does not exist on type 'ContributedCollectionMethods<Contract, "Post", …>'`. A model that no contribution serves has a `using` with no members.
 
@@ -208,6 +221,16 @@ A contributed method's order is an ordinary order, added where the method is cal
 db.orm.public.Post.orderBy((p) => p.pinned.desc()).using.post_search(q); // pinned posts first, then by relevance
 db.orm.public.Post.using.post_search(q).orderBy((p) => p.id.asc());       // by relevance, then by id among equal matches
 ```
+
+## An argument that is `undefined`
+
+A method must not drop a condition because an argument is `undefined`. The SQL ORM client refuses an `undefined` filter value and an `undefined` comparison value, because leaving the condition out makes a query read or change rows the caller did not name. A contributed method builds its own condition, so the client keeps the same promise for it: every call through `using` passes one function in the client, which throws `ORM.ARGUMENT_INVALID` with `problem: 'undefined-argument'`, `model`, `method` (the contributed method's name) and `argument` (the argument's position) when any argument was passed as `undefined`, before the method's body runs.
+
+- **An argument that may be left out** stays optional: an argument left out is not in the list the body receives, so `embedding_nearest(v)` orders by distance, and `embedding_nearest(v, undefined)` is refused. TypeScript lets an optional parameter be passed `undefined`, so only the run-time check catches it.
+- **A required argument** that is `undefined` is refused the same way, as `using.post_search(undefined)` is.
+- **A package writes no check of its own.** The exception is a method that reads a value out of an object argument, such as `{ limit }`: the client sees the object, not its fields, so that method must refuse an `undefined` field itself.
+
+The client also refuses a field operation (such as `cosineDistance`) or a `fns` operation whose expression binds a parameter to `undefined`, which covers a value a method passes on from inside an object argument when it builds the condition with one.
 
 ## Cost
 

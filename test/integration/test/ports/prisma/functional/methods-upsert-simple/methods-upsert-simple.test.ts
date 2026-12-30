@@ -7,7 +7,7 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 // (postgres matrix entry).
 //
 // Upstream uses `where: { name }` as the conflict key (a @unique field).
-// Prisma 8 upsert() uses `conflictOn: { name }` to specify the unique
+// Prisma 8 upsert() uses `conflictOn: ['name']` to specify the unique
 // constraint. Count checks use aggregate().
 
 describe('ports/prisma/functional/methods-upsert-simple', () => {
@@ -20,7 +20,7 @@ describe('ports/prisma/functional/methods-upsert-simple', () => {
         await db.public.User.upsert({
           create: { name },
           update: { name },
-          conflictOn: { name },
+          conflictOn: ['name'],
         });
 
         const { count } = await db.public.User.where({ name }).aggregate((agg) => ({
@@ -42,7 +42,7 @@ describe('ports/prisma/functional/methods-upsert-simple', () => {
         await db.public.User.upsert({
           create: { name },
           update: { name: `${name}new` },
-          conflictOn: { name },
+          conflictOn: ['name'],
         });
 
         const { countOld } = await db.public.User.where({ name }).aggregate((agg) => ({

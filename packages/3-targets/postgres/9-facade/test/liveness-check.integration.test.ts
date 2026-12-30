@@ -81,7 +81,7 @@ afterEach(async () => {
 it(
   'replaces a pooled connection that died while idle, on the pool it creates for a url',
   async () => {
-    const db = postgres({ contract, url, verifyMarker: false, poolOptions: { max: 1 } });
+    const db = postgres({ contract, url, verifyContractSignature: false, poolOptions: { max: 1 } });
     const readOne = () =>
       db.query(db.raw.sql`SELECT 1 AS one`.returnsRow({ one: 'pg/int4@1' }).build()).toArray();
     try {

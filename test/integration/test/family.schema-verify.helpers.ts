@@ -2,7 +2,7 @@
  * Shared helpers for family.schema-verify tests.
  */
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql, { type SqlControlFamilyInstance } from '@internal/family-sql/control';

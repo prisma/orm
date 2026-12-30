@@ -1,6 +1,6 @@
 import type { ColumnDefaultLiteralInputValue } from '@internal/contract/types';
+import { readSqlExpression } from '@internal/sql-contract/family-wiring';
 import type { SqlExpression } from '@internal/sql-contract/sql-expression';
-import { readSqlExpression } from '@internal/sql-contract/sql-expression';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import { structuredError } from '@internal/utils/structured-error';
 import type { CodecRef } from '../ast/codec-types';

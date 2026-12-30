@@ -138,7 +138,7 @@ type NativeEnumContractBase = Omit<Contract<NativeEnumStorage>, 'domain'> & {
 };
 
 type NativeEnumContract = ContractWithTypeMaps<NativeEnumContractBase, NativeEnumTypeMaps> & {
-  readonly capabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly never[];
   readonly roots: Record<string, never>;
 };
 

@@ -12,6 +12,7 @@ import type { CliStructuredError } from './cli-errors';
 import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { dbInitFailedPrecheckAdvice } from './failed-precheck-advice';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
+import { plannerConflictCode } from './planner-conflict-code';
 import {
   type CliInvocation,
   cliCommand,
@@ -26,8 +27,9 @@ import {
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-const DB_INIT_ADDITIVE_ONLY_FIX =
-  '`db init` applies only additive changes. Run `{bin} db update`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.';
+function dbInitAdditiveOnlyFix(dbUpdate: string): string {
+  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+}
 
 const DB_INIT_NEEDS_MIGRATION =
   '`db init` applies only additive changes, and `db update` does not apply data operations.';
@@ -36,6 +38,8 @@ const DB_INIT_NEEDS_MIGRATION =
 interface DbInitPlanContext {
   readonly migrationPlanOrigin: MigrationPlanArgument;
   readonly invocation: CliInvocation | undefined;
+  /** The target whose planner refused, as the config names it. */
+  readonly targetId: string;
 }
 
 /**
@@ -67,13 +71,14 @@ function adviceForRefusedClasses(
       ),
     };
   }
+  const dbUpdate = cliCommand(context.invocation, 'db update');
   return {
-    fix: DB_INIT_ADDITIVE_ONLY_FIX,
+    fix: dbInitAdditiveOnlyFix(dbUpdate),
     nextAction: runCommandAction(
       refused.has('destructive')
         ? 'Apply the change with db update, which asks what each operation that would lose data means'
         : 'Apply the change with db update',
-      '{bin} db update',
+      dbUpdate,
     ),
   };
 }
@@ -86,6 +91,7 @@ export function dbInitPlanningFailedError(
   conflicts: readonly MigrationPlannerConflict[],
   context: DbInitPlanContext,
 ): CliStructuredError {
+  for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const planningFailed = errorMigrationPlanningFailed({ conflicts });
   const refused = new Set(
     conflicts.flatMap((conflict) =>
@@ -111,23 +117,25 @@ export function dbInitRunnerFailureError(
   facts: RunnerFailureFacts,
   invocation: CliInvocation,
 ): CliStructuredError {
-  const init = cliCommand(invocation, 'db init');
+  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   const advice = refusedForDatabaseCapabilities(failure)
     ? []
-    : facts.rowsWithoutValue !== undefined
-      ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
-      : schemaCheckIssues(failure) !== undefined
-        ? [
-            editFileAction(
-              `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${init}\``,
-            ),
-          ]
-        : facts.failedPrecheck !== undefined
-          ? dbInitFailedPrecheckAdvice(invocation)
-          : [
-              chooseAction(
-                `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset and asks before losing data`,
+    : failure.code === 'MIGRATION.CONCURRENT_CHANGE'
+      ? [runCommandAction(`Run \`${rerun}\` again, which checks the database anew`, rerun)]
+      : facts.rowsWithoutValue !== undefined
+        ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
+        : schemaCheckIssues(failure) !== undefined
+          ? [
+              editFileAction(
+                `Change the contract source to resolve the issues listed, re-run \`${cliCommand(invocation, 'contract emit')}\`, then re-run \`${rerun}\``,
               ),
-            ];
-  return runnerFailureError(failure, advice);
+            ]
+          : facts.failedPrecheck !== undefined
+            ? dbInitFailedPrecheckAdvice(invocation)
+            : [
+                chooseAction(
+                  `Fix the schema mismatch (db init is additive-only), or bring the database to the contract with \`${cliCommand(invocation, 'db update')}\`, which moves the database without a reset, and asks before losing data unless the database permits it`,
+                ),
+              ];
+  return runnerFailureError(failure, advice, facts);
 }

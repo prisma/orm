@@ -8,6 +8,7 @@ import {
   resetDatabase,
   testTimeout,
 } from './fixtures/runner-fixtures';
+import { createVectorTypeInPdb } from './fixtures/vector-type-in-pdb';
 
 /**
  * Every text below is what `format_type` returned for the column's element type on the database
@@ -29,6 +30,8 @@ describe('introspection reports each column type as the database reports it', {
 
   beforeEach(async () => {
     driver = await createDriver(database.connectionString);
+    await driver.query('RESET search_path');
+    await driver.query('DROP SCHEMA IF EXISTS pdb CASCADE');
     await resetDatabase(driver);
     await driver.query('drop schema if exists extensions cascade');
   }, testTimeout);
@@ -97,15 +100,33 @@ describe('introspection reports each column type as the database reports it', {
     expect(await reportedTypesOf('t')).toEqual({
       mood: {
         many: false,
-        reportedType: { text: 'mood', kind: 'enum', schema: 'public', name: 'mood' },
+        reportedType: {
+          text: 'mood',
+          qualifiedText: 'public.mood',
+          kind: 'enum',
+          schema: 'public',
+          name: 'mood',
+        },
       },
       moods: {
         many: true,
-        reportedType: { text: 'mood', kind: 'enum', schema: 'public', name: 'mood' },
+        reportedType: {
+          text: 'mood',
+          qualifiedText: 'public.mood',
+          kind: 'enum',
+          schema: 'public',
+          name: 'mood',
+        },
       },
       amount: {
         many: false,
-        reportedType: { text: 'positive', kind: 'domain', schema: 'public', name: 'positive' },
+        reportedType: {
+          text: 'positive',
+          qualifiedText: 'public.positive',
+          kind: 'domain',
+          schema: 'public',
+          name: 'positive',
+        },
       },
     });
   });
@@ -122,6 +143,7 @@ describe('introspection reports each column type as the database reports it', {
 
     const extensionType = {
       text: 'vector(3)',
+      qualifiedText: 'extensions.vector(3)',
       kind: undefined,
       schema: 'extensions',
       name: 'vector',
@@ -133,11 +155,70 @@ describe('introspection reports each column type as the database reports it', {
         many: false,
         reportedType: {
           text: 'extensions.pair',
+          qualifiedText: 'extensions.pair',
           kind: 'composite',
           schema: 'extensions',
           name: 'pair',
         },
       },
+    });
+  });
+
+  it('keeps the schema of a type off the search path when another type has its name', {
+    timeout: testTimeout,
+  }, async () => {
+    await driver!.query('CREATE EXTENSION vector');
+    await createVectorTypeInPdb(driver!);
+    await driver!.query(
+      'CREATE TABLE t (ours vector(3), theirs pdb.vector(8), list pdb.vector(8)[])',
+    );
+    const textsOf = async () =>
+      Object.fromEntries(
+        Object.entries(await reportedTypesOf('t')).map(([name, { reportedType }]) => [
+          name,
+          [reportedType?.text, reportedType?.schema],
+        ]),
+      );
+
+    const offPath = await textsOf();
+    await driver!.query('SET search_path TO pdb, public');
+    const pdbFirst = await textsOf();
+    await driver!.query('SET search_path TO pg_catalog');
+    const bothOffPath = await textsOf();
+
+    expect({ offPath, pdbFirst, bothOffPath }).toEqual({
+      bothOffPath: {
+        ours: ['public.vector(3)', 'public'],
+        theirs: ['pdb.vector(8)', 'pdb'],
+        list: ['pdb.vector(8)', 'pdb'],
+      },
+      offPath: {
+        ours: ['vector(3)', 'public'],
+        theirs: ['pdb.vector(8)', 'pdb'],
+        list: ['pdb.vector(8)', 'pdb'],
+      },
+      pdbFirst: {
+        ours: ['public.vector(3)', 'public'],
+        theirs: ['vector(8)', 'pdb'],
+        list: ['vector(8)', 'pdb'],
+      },
+    });
+  });
+
+  it('counts a composite type of the same name as another type, and not the row type of a table', {
+    timeout: testTimeout,
+  }, async () => {
+    await createVectorTypeInPdb(driver!);
+    await driver!.query('CREATE TABLE t (embedding pdb.vector(8))');
+    await driver!.query('CREATE TABLE vector (id int)');
+    const besideTable = (await reportedTypesOf('t'))['embedding']?.reportedType?.text;
+    await driver!.query('DROP TABLE vector');
+    await driver!.query('CREATE TYPE vector AS (x int, y int)');
+    const besideComposite = (await reportedTypesOf('t'))['embedding']?.reportedType?.text;
+
+    expect({ besideTable, besideComposite }).toEqual({
+      besideTable: 'vector(8)',
+      besideComposite: 'pdb.vector(8)',
     });
   });
 });

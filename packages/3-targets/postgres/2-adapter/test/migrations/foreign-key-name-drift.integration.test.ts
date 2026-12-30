@@ -1,5 +1,5 @@
 import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
@@ -81,7 +81,7 @@ const contract: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };
@@ -408,7 +408,7 @@ describe('foreign key and unique constraint name drift', { concurrent: false }, 
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

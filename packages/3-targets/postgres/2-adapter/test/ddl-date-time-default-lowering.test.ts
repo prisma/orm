@@ -1,8 +1,8 @@
 import type { ColumnDefaultLiteralValue } from '@internal/contract/types';
 import { col, lit } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { PostgresCreateTable } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../src/core/types';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';

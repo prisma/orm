@@ -48,7 +48,7 @@ function num(value: string | string[] | undefined, fallback: number): number {
 }
 
 type CafeRow = { id: string; name: string };
-type NearRow = CafeRow & { meters: number };
+type NearRow = CafeRow & { meters: number | null };
 
 type ActiveResult =
   | { kind: 'near'; rows: NearRow[] }
@@ -290,7 +290,9 @@ function Results({ result }: { result: ActiveResult }) {
             <tr key={row.id}>
               <td className="num">{i + 1}</td>
               <td>{row.name}</td>
-              <td className="num">{Math.round(row.meters).toLocaleString()}</td>
+              <td className="num">
+                {row.meters === null ? '–' : Math.round(row.meters).toLocaleString()}
+              </td>
             </tr>
           ))}
         </tbody>

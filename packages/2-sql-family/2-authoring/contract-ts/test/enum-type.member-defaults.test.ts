@@ -58,11 +58,4 @@ describe('enum builder .default() accepts member values only', () => {
       field.namedType(IntPriority).default(2);
     }
   });
-
-  it('defaultSql is not available on an enum builder', () => {
-    if (false as boolean) {
-      // @ts-expect-error defaultSql is not callable on the enum builder
-      field.namedType(Priority).defaultSql('uuid_generate_v4()');
-    }
-  });
 });

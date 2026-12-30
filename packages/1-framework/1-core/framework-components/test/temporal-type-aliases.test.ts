@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  temporalTypeAliases,
-  timestampNowControlDescriptor,
-} from '../src/shared/temporal-type-aliases';
-
-describe('timestampNow generator', () => {
-  it('builds a control descriptor that registers the generator id', () => {
-    expect(timestampNowControlDescriptor()).toEqual({ id: 'timestampNow' });
-  });
-});
+import { temporalTypeAliases } from '../src/shared/temporal-type-aliases';
 
 describe('temporalTypeAliases', () => {
   it('calls now() on create for CreatedAt and on create and update for UpdatedAt', () => {

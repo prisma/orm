@@ -113,7 +113,7 @@ export const emptyCodecLookup: CodecLookup = {
  *
  * - `name` — the family-agnostic instance identity. For SQL, the runtime populates this as an inline-column sentinel (`<col:Document.embedding>`) for columns with `typeParams`, a shared codec-id sentinel (`<codec:pg/text@1>`) for non-parameterized codec ids, or the canonical cache key (`<codecId>:<canonicalizeJson(typeParams)>`) for ad-hoc refs the contract walk did not pre-populate. Other families pick the analogous identity for their materialization sites.
  *
- * Family-specific extensions (e.g. {@link import('@internal/sql-relational-core/ast').SqlCodecInstanceContext} in the SQL layer) augment this base with domain-shaped column-set metadata. Codec authors target the base when they don't read family-specific metadata; they target the family extension when they do.
+ * Family-specific extensions (e.g. `SqlCodecInstanceContext` in the SQL layer) augment this base with domain-shaped column-set metadata. Codec authors target the base when they don't read family-specific metadata; they target the family extension when they do.
  */
 export interface CodecInstanceContext {
   readonly name: string;

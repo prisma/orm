@@ -13,7 +13,7 @@ import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/contr
 import { SqlStorage } from '@internal/sql-contract/types';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import postgresTargetDescriptor from '@internal/target-postgres/control';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresRlsEnablement,
   PostgresRlsPolicy,
@@ -90,7 +90,7 @@ function buildContract(policyName: string, prefix?: string): Contract<SqlStorage
     }),
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -213,7 +213,7 @@ describe('out-of-band body drift on an exact-named policy', { concurrent: false 
     if (result.kind !== 'failure') return;
     expect(result.conflicts).toContainEqual(
       expect.objectContaining({
-        kind: 'rlsPolicyIncompatible',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         summary: expect.stringContaining(EXACT_NAME),
         location: expect.objectContaining({ rlsPolicy: EXACT_NAME }),
       }),

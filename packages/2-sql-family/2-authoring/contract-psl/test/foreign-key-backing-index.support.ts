@@ -4,7 +4,8 @@ import type { FamilyPackRef, TargetPackRef } from '@internal/framework-component
 import { defineIndexTypes } from '@internal/sql-contract/index-types';
 import { sql } from '@internal/sql-contract/sql-expression';
 import type { ForeignKeyIndex, SqlStorage } from '@internal/sql-contract/types';
-import { defineContract, type IndexConstraint } from '@internal/sql-contract-ts/contract-builder';
+import type { IndexConstraint } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { type } from 'arktype';
 import { expect } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -141,7 +142,7 @@ export function interpretSchema(source: string) {
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     authoringContributions,
     createNamespace: createTestSqlNamespace,
-    capabilities: {},
+    requiredCapabilities: [],
     ...fixtureInterpreterTypes,
   });
 }

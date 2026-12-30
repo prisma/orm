@@ -9,6 +9,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isReservedCollectionName } from '@prisma/orm-target-mongo/target/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -29,8 +30,12 @@ import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 
 interface AppliedStatementReport {
-  readonly description: string;
+  readonly statement: unknown;
 }
+
+const DELETE_EVENT = {
+  statement: { kind: 'delete', subject: { kind: 'model', model: 'Event' } },
+};
 
 function withDatabase(baseUri: string, dbName: string): string {
   const url = new URL(baseUri);
@@ -134,7 +139,7 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const listed = await client.db(dbName).listCollections().toArray();
     return listed
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('_prisma'))
+      .filter((name) => !isReservedCollectionName(name))
       .sort();
   }
 
@@ -170,11 +175,10 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     ]);
     expect(plan.exitCode, `S1.06: plan with --delete: ${plan.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-        plan,
-      ).appliedStatements.map((entry) => entry.description),
+      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(plan)
+        .appliedStatements,
       'S1.06: the delete is applied',
-    ).toEqual(['delete model "Event"']);
+    ).toMatchObject([DELETE_EVENT]);
 
     const apply = await runMigrate(ctx);
     expect(apply.exitCode, `S1.07: migrate: ${apply.stderr}`).toBe(0);
@@ -205,11 +209,10 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const deleted = await runDbUpdate(ctx, ['--no-interactive', '--delete', 'Event', '--json']);
     expect(deleted.exitCode, `S2.05: db update --delete Event: ${deleted.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(
-        deleted,
-      ).appliedStatements.map((entry) => entry.description),
+      parseJsonOutput<{ appliedStatements: readonly AppliedStatementReport[] }>(deleted)
+        .appliedStatements,
       'S2.05: the delete is applied',
-    ).toEqual(['delete model "Event"']);
+    ).toMatchObject([DELETE_EVENT]);
     expect(await collections(dbName), 'S2.05: the collection is gone').toEqual(['users']);
   });
 
@@ -345,7 +348,7 @@ describe('Journeys (MongoDB): statements that consent to data loss', {
     const updated = await runDbUpdate(ctx, ['--no-interactive', '--json']);
     expect(updated.exitCode, `S6.04: db update after the rename: ${updated.stderr}`).toBe(0);
     expect(
-      parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(updated).plan.operations,
+      parseJsonOutput<{ operations: readonly unknown[] }>(updated).operations,
       'S6.04: nothing is planned for the collection',
     ).toEqual([]);
     expect(await collections(dbName), 'S6.05: the collection keeps its new name').toEqual([

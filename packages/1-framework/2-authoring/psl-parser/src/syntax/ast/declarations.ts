@@ -25,6 +25,7 @@ export type DeclarationAst = NamespaceMemberAst | TypesBlockAst | NamespaceDecla
 export type AttributeAst = FieldAttributeAst | ModelAttributeAst;
 export type BlockMemberAst = FieldDeclarationAst | ModelAttributeAst | MixinInclusionAst;
 export type GenericBlockMemberAst = KeyValuePairAst | ModelAttributeAst | MixinInclusionAst;
+export type CapabilitiesMemberAst = CapabilityKeyAst | MixinInclusionAst;
 
 function castNamespaceMember(node: SyntaxNode): NamespaceMemberAst | undefined {
   return (
@@ -225,6 +226,97 @@ export class TypesBlockAst implements BracedBlock {
   }
 }
 
+/** The contract's `capabilities { … }` block. It has no name; `name()` is a name written in error, which the parser reports. */
+export class CapabilitiesBlockAst implements BracedBlock {
+  readonly syntax: SyntaxNode;
+
+  constructor(syntax: SyntaxNode) {
+    this.syntax = syntax;
+  }
+
+  keyword(): SyntaxToken | undefined {
+    return findChildToken(this.syntax, 'Ident');
+  }
+
+  name(): IdentifierAst | undefined {
+    return findFirstChild(this.syntax, IdentifierAst.cast);
+  }
+
+  lbrace(): SyntaxToken | undefined {
+    return findChildToken(this.syntax, 'LBrace');
+  }
+
+  rbrace(): SyntaxToken | undefined {
+    return findChildToken(this.syntax, 'RBrace');
+  }
+
+  *keys(): Iterable<CapabilityKeyAst> {
+    yield* filterChildren(this.syntax, CapabilityKeyAst.cast);
+  }
+
+  *inclusions(): Iterable<MixinInclusionAst> {
+    yield* filterChildren(this.syntax, MixinInclusionAst.cast);
+  }
+
+  *members(): Iterable<CapabilitiesMemberAst> {
+    yield* filterChildren(
+      this.syntax,
+      (node) => CapabilityKeyAst.cast(node) ?? MixinInclusionAst.cast(node),
+    );
+  }
+
+  static cast(node: SyntaxNode): CapabilitiesBlockAst | undefined {
+    return node.kind === 'CapabilitiesBlock' ? new CapabilitiesBlockAst(node) : undefined;
+  }
+}
+
+/** A capability key, `prefix.name`. It is never resolved as a reference. */
+export class CapabilityKeyAst implements AstNode {
+  readonly syntax: SyntaxNode;
+
+  constructor(syntax: SyntaxNode) {
+    this.syntax = syntax;
+  }
+
+  prefix(): IdentifierAst | undefined {
+    return findFirstChild(this.syntax, IdentifierAst.cast);
+  }
+
+  name(): IdentifierAst | undefined {
+    const [, name] = filterChildren(this.syntax, IdentifierAst.cast);
+    return name;
+  }
+
+  /** The key as `prefix.name`, or `undefined` when it is not exactly two names joined by one dot. */
+  key(): string | undefined {
+    const parts: string[] = [];
+    for (const child of this.syntax.children()) {
+      if (child instanceof SyntaxNode) {
+        const name = IdentifierAst.cast(child)?.name();
+        if (name === undefined) return undefined;
+        parts.push(name);
+      } else if (child.kind === 'Dot') {
+        parts.push('.');
+      }
+    }
+    return parts.length === 3 && parts[1] === '.' && parts[2] !== '.' ? parts.join('') : undefined;
+  }
+
+  static cast(node: SyntaxNode): CapabilityKeyAst | undefined {
+    return node.kind === 'CapabilityKey' ? new CapabilityKeyAst(node) : undefined;
+  }
+}
+
+/** The `capabilities` blocks written at the top level of `document`, kept out of `declarations()`. */
+export function* capabilitiesBlocksOf(document: DocumentAst): Iterable<CapabilitiesBlockAst> {
+  yield* filterChildren(document.syntax, CapabilitiesBlockAst.cast);
+}
+
+/** The capability keys written in a `capabilities` mixin, which `members()` leaves out. */
+export function* capabilityKeysOf(mixin: MixinDeclarationAst): Iterable<CapabilityKeyAst> {
+  yield* filterChildren(mixin.syntax, CapabilityKeyAst.cast);
+}
+
 export class GenericBlockDeclarationAst implements BracedBlock, HasDocComment {
   readonly syntax: SyntaxNode;
 
@@ -330,6 +422,7 @@ export class MixinDeclarationAst implements BracedBlock, HasDocComment {
     yield* filterChildren(this.syntax, MixinInclusionAst.cast);
   }
 
+  /** A `capabilities` mixin's keys are not members here; read them with `capabilityKeysOf`. */
   *members(): Iterable<BlockMemberAst | GenericBlockMemberAst> {
     yield* filterChildren(
       this.syntax,

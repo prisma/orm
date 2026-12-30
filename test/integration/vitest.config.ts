@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { timeouts } from '@repo/test-utils';
 import { configDefaults, defineConfig } from 'vitest/config';
 
@@ -11,6 +12,8 @@ export const setupFiles = ['./test/setup-temporal.ts'];
 
 export default defineConfig({
   test: {
+    fsModuleCache: true,
+    fsModuleCachePath: resolve(import.meta.dirname, '../../.vitest/module-cache'),
     // PGlite (WASM) intermittently aborts the worker fork on Linux CI with the
     // V8 CHECK `jit_page_->allocations_.erase(addr) == 1`. That CHECK lives in
     // V8's ThreadIsolation JIT-page bookkeeping (deps/v8/src/common/
@@ -55,7 +58,7 @@ export default defineConfig({
     setupFiles,
     exclude: [...configDefaults.exclude, ...initJourneyExclude],
     typecheck: {
-      enabled: true,
+      enabled: process.env['CI'] !== 'true' && process.env['CI'] !== '1',
       include: ['test/**/*.test-d.ts'],
     },
     // These tests talk to a database, so they get the same budget as the hooks

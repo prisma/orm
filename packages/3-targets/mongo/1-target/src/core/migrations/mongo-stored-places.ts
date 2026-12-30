@@ -22,7 +22,7 @@ import {
   valueObjectKey,
   valueObjectStoredNamesOf,
 } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { JsonPathStep } from './stored-key-path';
 
@@ -208,7 +208,7 @@ class PlaceWalk {
         : ok([]);
     }
     if (this.#modelsWithVariants.has(holds)) {
-      throw new InternalError(
+      throw new InvariantError(
         `Embedded model "${this.#nodes.get(holds)?.name ?? holds}" has variants, which contract validation refuses`,
       );
     }
@@ -276,5 +276,36 @@ export function storedPlacesOf(
       }
     }
     return ok(places);
+  };
+}
+
+/**
+ * The collections whose documents hold objects of a value object or an embedded model, including
+ * those where the places cannot be listed because the type is reached through a value object or
+ * embedded model that contains itself, a union or a dictionary.
+ */
+export function storedCollectionsOf(
+  contract: MongoContract,
+): (type: StoredType) => ReadonlySet<string> {
+  return (type) => {
+    const target = targetKey(type);
+    const collections = new Set<string>();
+    for (const namespaceId of Object.keys(contract.domain.namespaces)) {
+      const models = mongoModelsOf(contract.domain, namespaceId);
+      const walk = new PlaceWalk(contract, models, target);
+      for (const [name, model] of Object.entries(models)) {
+        const coordinate = { namespaceId: asNamespaceId(namespaceId), model: name };
+        if (embeddingModelOf(contract.domain, coordinate) !== undefined) continue;
+        const collection = collectionOfModel(contract.domain, coordinate);
+        if (collection === undefined) continue;
+        const found = walk.placesOf(model, {
+          collection,
+          model: coordinate,
+          variant: selectedVariantOf(contract.domain, coordinate),
+        });
+        if (!found.ok || found.value.length > 0) collections.add(collection);
+      }
+    }
+    return collections;
   };
 }

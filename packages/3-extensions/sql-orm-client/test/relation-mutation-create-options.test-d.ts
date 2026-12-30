@@ -6,13 +6,13 @@ import type { Contract as PolyContract } from './fixtures/polymorphism/generated
 type UserUpdate = MutationUpdateInput<Contract, 'User'>;
 type PolyUpdate<ModelName extends string> = MutationUpdateInput<PolyContract, ModelName>;
 
-test('create takes onConflict skip or connect on a one-to-many relation and connect on a to-one or many-to-many relation, with conflictOn fields of the related model', () => {
+test('create takes onConflict skip or connect on a one-to-many relation and connect on a to-one or many-to-many relation, with conflictOn naming a key of the related model', () => {
   const update: UserUpdate = {
     posts: (posts) => [
       posts.create({ id: 1, title: 'A', views: 0 }, { onConflict: 'skip' }),
       posts.create([{ id: 2, title: 'B', views: 0 }], {
         onConflict: 'connect',
-        conflictOn: ['title'],
+        conflictOn: ['id'],
       }),
     ],
     profile: (profile) => profile.create({ id: 1, bio: 'Hi' }, { onConflict: 'connect' }),

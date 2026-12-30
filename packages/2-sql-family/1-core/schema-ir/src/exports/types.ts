@@ -33,5 +33,4 @@ export {
   SqlTableIR,
   SqlUniqueIR,
   sqlColumnTypesEqual,
-  sqlDefaultValuesEqual,
 } from '../types';

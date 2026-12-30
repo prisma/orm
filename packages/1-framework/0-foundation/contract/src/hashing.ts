@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { canonicalizeSections, type NormalizeStorage } from './canonicalization';
+import { sortedCapabilityKeys } from './capability-keys';
 import { contractError } from './contract-errors';
 import { isPlainRecord } from './is-plain-record';
 import type { ExecutionHashBase, ProfileHashBase, StorageHashBase } from './types';
@@ -60,25 +61,14 @@ export function computeExecutionHash(args: {
   );
 }
 
-/** The capabilities that are on: a flag that is `false` means the same as an absent one. */
-function capabilitiesThatAreOn(
-  capabilities: Record<string, Record<string, boolean>>,
-): Record<string, Record<string, true>> {
-  return Object.fromEntries(
-    Object.entries(capabilities).flatMap(([namespace, flags]) => {
-      const on = Object.keys(flags).filter((flag) => flags[flag] === true);
-      return on.length === 0
-        ? []
-        : [[namespace, Object.fromEntries(on.map((flag) => [flag, true]))]];
-    }),
-  );
-}
-
 export function computeProfileHash(args: {
-  capabilities: Record<string, Record<string, boolean>>;
+  requiredCapabilities: readonly string[];
 }): ProfileHashBase<string> {
   return blindCast<ProfileHashBase<string>, 'sha256 digest of canonicalized profile'>(
-    hashSection({ capabilities: capabilitiesThatAreOn(args.capabilities) }, storageAsGiven),
+    hashSection(
+      { requiredCapabilities: sortedCapabilityKeys(args.requiredCapabilities) },
+      storageAsGiven,
+    ),
   );
 }
 
@@ -87,7 +77,7 @@ export function computeProfileHash(args: {
  */
 export interface HashedContractSections {
   readonly storage: Record<string, unknown>;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly requiredCapabilities: readonly string[];
   readonly execution?: Record<string, unknown>;
 }
 
@@ -151,7 +141,7 @@ function contractHashDifferences(
   );
   compare(
     'profile',
-    computeProfileHash({ capabilities: contract.capabilities }),
+    computeProfileHash({ requiredCapabilities: contract.requiredCapabilities }),
     expected.profileHash,
   );
   if (contract.execution === undefined) {

@@ -1,8 +1,8 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '../../src/exports/contract-builder';
 
 test('each scalar convenience call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
     expectTypeOf(type.Int()).toEqualTypeOf(type.IntegerNumber());
     expectTypeOf(type.Int({ storage: 'integer' })).toEqualTypeOf(type.IntegerNumber());
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.IntegerBigInt());
@@ -10,7 +10,6 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.Float()).toEqualTypeOf(type.Real());
     expectTypeOf(type.Decimal()).toEqualTypeOf(type.DecimalString());
     expectTypeOf(type.Decimal({ storage: 'text' })).toEqualTypeOf(type.DecimalString());
-    expectTypeOf(type.BigIntNumber()).toEqualTypeOf(type.IntegerNumber());
     expectTypeOf(type.String()).toEqualTypeOf(type.Text());
     expectTypeOf(type.Boolean()).toEqualTypeOf(type.IntegerBoolean());
     expectTypeOf(type.Boolean({ storage: 'integer' })).toEqualTypeOf(type.IntegerBoolean());
@@ -30,7 +29,7 @@ test('each scalar convenience call has the type of the explicit type helper it c
 });
 
 test('a scalar convenience call with no row does not compile', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
     // @ts-expect-error Int stores only integer
     type.Int({ storage: 'text' });
     // @ts-expect-error BigInt reads only bigint or number
@@ -45,6 +44,16 @@ test('a scalar convenience call with no row does not compile', () => {
     type.Boolean({ storage: 'text' });
     // @ts-expect-error Float has no as option
     type.Float({ as: 'number' });
+    return { models: {} };
+  });
+});
+
+test('a type name renamed during the release candidates does not compile', () => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
+    // @ts-expect-error BigIntNumber is IntegerNumber
+    type.BigIntNumber();
+    // @ts-expect-error sql.String is sql.Varchar
+    type.sql.String(12);
     return { models: {} };
   });
 });

@@ -1,10 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { type } from 'arktype';
 import { dirname, join } from 'pathe';
-import { resolverChildCommand } from './resolver-child-command';
 
 /** What the project resolves a module specifier to, and what importing it gave. */
 export type ProjectImport =
@@ -21,13 +19,22 @@ const ANSWER_END = '\u0000prisma-resolution-end\u0000';
 
 /**
  * Asks a child, started in the project folder, to resolve the specifier with
- * `import.meta.resolve`, so the project's own resolution, conditions and all, decides. The answer
- * sits between fixed markers, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
+ * `import.meta.resolve`, so the project's own resolution, conditions and all, decides. Given a
+ * `package.json` first, it resolves as `require` does from there. The child also sees packages
+ * installed since this process started, which Bun does not when it started with no `node_modules`.
+ * The answer sits between fixed sentinels, so output from a `NODE_OPTIONS` preload cannot be mistaken for it.
  */
 const RESOLVE_IN_PROJECT = `
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const [requireFrom, specifier] = process.argv.slice(-2);
 const answer = (value) => process.stdout.write(${JSON.stringify(ANSWER_START)} + JSON.stringify(value) + ${JSON.stringify(ANSWER_END)});
 try {
-  answer({ url: import.meta.resolve(process.argv.at(-1)) });
+  answer({
+    url: requireFrom === ''
+      ? import.meta.resolve(specifier)
+      : pathToFileURL(createRequire(requireFrom).resolve(specifier)).href,
+  });
 } catch (error) {
   answer({ code: error?.code, message: String(error?.message ?? error) });
 }`;
@@ -46,19 +53,21 @@ function answerIn(stdout: string): string | undefined {
 }
 
 /**
- * The child runs on the runtime running the CLI. Node, Bun and Deno each load an exported module
- * and report a missing package the same way, but report a subpath the package does not export
- * differently: Node sets `ERR_PACKAGE_PATH_NOT_EXPORTED`, Bun sets `ERR_MODULE_NOT_FOUND` and Deno
- * sets no code. Under Bun and Deno that case is therefore `unloadable`, not `not-exported`.
+ * The child runs on the runtime running the CLI. Node and Bun each load an exported module and
+ * report a missing package the same way, but report a subpath the package does not export
+ * differently: Node sets `ERR_PACKAGE_PATH_NOT_EXPORTED` and Bun sets `ERR_MODULE_NOT_FOUND`.
+ * Under Bun that case is therefore `unloadable`, not `not-exported`.
  */
-function resolveWithNode(cwd: string, specifier: string): NodeResolution {
-  const { command: runtime, args } = resolverChildCommand(
-    process.versions,
+function resolveWithNode(
+  cwd: string,
+  specifier: string,
+  requireFrom: string | undefined,
+): NodeResolution {
+  const child = spawnSync(
     process.execPath,
-    RESOLVE_IN_PROJECT,
-    specifier,
+    ['--input-type=module', '-e', RESOLVE_IN_PROJECT, '--', requireFrom ?? '', specifier],
+    { cwd, encoding: 'utf-8' },
   );
-  const child = spawnSync(runtime, args, { cwd, encoding: 'utf-8' });
   const command = `${process.execPath} resolving ${specifier} in ${cwd}`;
   if (child.error !== undefined) {
     return { failed: new Error(`${command} could not start`, { cause: child.error }) };
@@ -82,10 +91,6 @@ function resolveWithNode(cwd: string, specifier: string): NodeResolution {
   return resolution;
 }
 
-function errorCode(error: unknown): unknown {
-  return error instanceof Error ? Reflect.get(error, 'code') : undefined;
-}
-
 /** The package a bare specifier names: `@scope/name` or `name`. */
 function packageOf(specifier: string): string {
   const parts = specifier.split('/');
@@ -98,7 +103,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The `package.json` of `name` in the nearest `node_modules` from `cwd` upwards, where Node looks
- * for a bare specifier. `module.findPackageJSON` does this too, but Bun and Deno do not have it.
+ * for a bare specifier. `module.findPackageJSON` does this too, but Bun does not have it.
  */
 export function installedManifest(cwd: string, name: string): string | undefined {
   for (let dir = cwd; ; dir = dirname(dir)) {
@@ -133,24 +138,15 @@ function resolveFromProject(cwd: string, specifier: string): Resolution {
       cause: new Error(`${manifestPath} cannot be read as JSON`, { cause }),
     };
   }
-  if (!isRecord(manifest) || manifest['exports'] === undefined) {
-    try {
-      return { kind: 'resolved', path: createRequire(manifestPath).resolve(specifier) };
-    } catch (error) {
-      if (errorCode(error) === 'MODULE_NOT_FOUND') {
-        return { kind: 'not-exported' };
-      }
-      throw error;
-    }
-  }
-  const resolved = resolveWithNode(cwd, specifier);
+  const hasExports = isRecord(manifest) && manifest['exports'] !== undefined;
+  const resolved = resolveWithNode(cwd, specifier, hasExports ? undefined : manifestPath);
   if ('failed' in resolved) {
     return { kind: 'unreadable', cause: resolved.failed };
   }
   if ('url' in resolved) {
     return { kind: 'resolved', path: fileURLToPath(resolved.url) };
   }
-  if (resolved.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
+  if (resolved.code === (hasExports ? 'ERR_PACKAGE_PATH_NOT_EXPORTED' : 'MODULE_NOT_FOUND')) {
     return { kind: 'not-exported' };
   }
   return {

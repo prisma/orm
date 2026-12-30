@@ -1,10 +1,15 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { expectTypeOf, test } from 'vitest';
-import type { SqliteTransactionOptions } from '../src/exports/runtime';
+import type {
+  InteractiveTransactionsCapability,
+  SqliteTransactionOptions,
+} from '../src/exports/runtime';
 import type { SqliteClient, SqliteTransactionContext } from '../src/runtime/sqlite';
 
-type TestContract = Contract<SqlStorage>;
+type TestContract = Contract<SqlStorage> & {
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
+};
 
 test('SQLite accepts only Serializable and retains callback inference', () => {
   expectTypeOf<SqliteTransactionOptions>().not.toBeAny();

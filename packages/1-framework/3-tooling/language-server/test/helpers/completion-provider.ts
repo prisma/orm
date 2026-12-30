@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type {
   AuthoringEntityTypeNamespace,
   AuthoringPslBlockDescriptorNamespace,
@@ -13,9 +14,9 @@ import {
 } from '@internal/framework-components/components';
 import {
   assembleAuthoringContributions,
-  assembleControlMutationDefaults,
   type ControlMutationDefaultRegistry,
 } from '@internal/framework-components/control';
+import { assembleControlMutationDefaults } from '@internal/framework-components/test/control';
 import {
   type AttributeSpecNamespace,
   blockAttribute,
@@ -25,7 +26,6 @@ import {
   fieldAttribute,
   identifier,
   int,
-  jsonValue,
   mapBlock,
   modelAttribute,
   oneOf,
@@ -34,6 +34,7 @@ import {
   structBlock,
 } from '@internal/psl-parser';
 import { parse, type SourceFile } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import { expect } from 'vitest';
 import type { CompletionItem } from 'vscode-languageserver';
 import { classifyPslCompletionContext } from '../../src/completion-context';
@@ -279,6 +280,7 @@ export function completeWithSource(input: {
   readonly clientSupportsTriggerParameterHintsCommand?: boolean;
   readonly scalarTypes?: readonly string[];
   readonly generatorFunctions?: GeneratorFunctionRegistry;
+  readonly capabilityMixins?: readonly CapabilityMixin[];
 }) {
   const cursorOffset = input.markedSource.indexOf('|');
   expect(cursorOffset).toBeGreaterThanOrEqual(0);
@@ -392,7 +394,7 @@ export async function sqlExpressionDataTypes(): Promise<
   Readonly<Record<string, DataTypeAuthoringEntry>>
 > {
   const family = await importFromPackageRoot<ActualSqlExpressionModule>(
-    '../../../2-sql-family/1-core/contract/src/exports/sql-expression.ts',
+    '../../../2-sql-family/1-core/contract/src/exports/family-wiring.ts',
   );
   return family.sqlExpressionRegistration.authoring.dataTypes;
 }

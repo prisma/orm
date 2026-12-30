@@ -1,3 +1,4 @@
+import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type {
   AggregateTypesBase,
   QueryOperationTypesBase,
@@ -15,9 +16,9 @@ export type { ScopeField };
 export type TraitField = { traits: readonly string[]; nullable: boolean };
 export type FieldSpec = ScopeField | TraitField;
 
-export type GatedMethod<Capabilities, Required, Method> = Capabilities extends Required
-  ? Method
-  : never;
+/** `Method` when `Capabilities`, the contract's list of required capabilities, holds the key `Required`; `never` otherwise. */
+export type GatedMethod<Capabilities, Required extends string, Method> =
+  HasCapabilities<Capabilities, Required> extends true ? Method : never;
 
 export declare const JoinOuterScope: unique symbol;
 
@@ -74,10 +75,15 @@ export type RebindScope<S extends Scope, OldKey extends string, NewKey extends s
   namespaces: Expand<Omit<S['namespaces'], OldKey> & Record<NewKey, S['namespaces'][OldKey]>>;
 };
 
+/** A field read through an outer join: every key of `F`, with `nullable` true and `input` also allowing `null`. */
+type NullableScopeField<F extends ScopeField> = F extends unknown
+  ? Omit<F, 'nullable' | 'input'> & { nullable: true } & ('input' extends keyof F
+        ? { input?: Exclude<F['input'], undefined> | null }
+        : Record<never, never>)
+  : never;
+
 export type NullableScopeTable<S extends ScopeTable> = {
-  [K in keyof S]: { codecId: S[K]['codecId']; nullable: true } & ('input' extends keyof S[K]
-    ? { input?: Exclude<S[K]['input'], undefined> | null }
-    : Record<never, never>);
+  [K in keyof S]: NullableScopeField<S[K]>;
 };
 
 export type NullableScope<S extends Scope> = {
@@ -89,7 +95,7 @@ export type NullableScope<S extends Scope> = {
 
 export type QueryContext = {
   readonly codecTypes: CodecTypesBase;
-  readonly capabilities: Record<string, Record<string, boolean>>;
+  readonly capabilities: readonly string[];
   readonly queryOperationTypes: QueryOperationTypesBase;
   readonly resolvedColumnOutputTypes: Record<string, unknown>;
   /** The aggregate result map the contract emits, settled per operation and input codec. */

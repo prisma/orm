@@ -17,9 +17,9 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //   - set nested list       → update with full replacement incl. upvotes array
 //
 // Ported (optional variant only):
-//   - set null              → update({ content: null })
-//   - set null shorthand    → update({ content: null })
-//   - unset                 → update((u) => [u.content.unset()])
+//   - set null              → updateFirst({ content: null })
+//   - set null shorthand    → updateFirst({ content: null })
+//   - unset                 → updateFirst((u) => [u.content.unset()])
 //
 // Ported (required variant):
 //   - set null
@@ -51,7 +51,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).update({
+          const comment = await db.comments_required.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -83,7 +83,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
           });
 
           // @ts-expect-error required `content` cannot be null
-          const promise = db.comments_required.where({ id }).update({
+          const promise = db.comments_required.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -103,7 +103,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_required.where({ id }).update({
+          const comment = await db.comments_required.where({ id }).updateFirst({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -142,7 +142,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).update({
+          const comment = await db.comments_optional.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -170,7 +170,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).update({
+          const comment = await db.comments_optional.where({ id }).updateFirst({
             country: 'Mars',
             content: { text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] },
           });
@@ -197,7 +197,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).update({
+          const comment = await db.comments_optional.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -222,7 +222,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).update({
+          const comment = await db.comments_optional.where({ id }).updateFirst({
             country: 'France',
             content: null,
           });
@@ -246,7 +246,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
             content: { text: 'Hello World', upvotes: [{ vote: true, userId: '10' }] },
           });
 
-          const comment = await db.comments_optional.where({ id }).update({
+          const comment = await db.comments_optional.where({ id }).updateFirst({
             country: 'Mars',
             content: {
               text: 'Goodbye World',
@@ -287,7 +287,7 @@ describe('ports/prisma/functional/composites/object/update', () => {
 
           const comment = await db.comments_optional
             .where({ id })
-            .update((u) => [u.content.unset()]);
+            .updateFirst((u) => [u.content.unset()]);
 
           expect(comment).toMatchObject({
             content: null,

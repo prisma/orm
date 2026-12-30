@@ -42,7 +42,7 @@ describe('collection.fragment refuses a collection with query state', () => {
     expect(() => fragmentFrom(collection)).toThrow(refusal('Post', state));
   });
 
-  it('refuses a collection narrowed to a variant', () => {
+  it('accepts a collection narrowed to a variant, and refuses one with a filter after it', () => {
     const contract = new PostgresContractSerializer().deserializeContract<PolyContract>(
       polyContractJson,
     );
@@ -50,8 +50,9 @@ describe('collection.fragment refuses a collection with query state', () => {
       runtime: createMockRuntime(),
       context: buildTestContextFromContract(contract),
     });
-    expect(() => fragmentFrom(client.public.Task.variant('bug'))).toThrow(
-      refusal('Task', 'a variant'),
+    expect(fragmentFrom(client.public.Task.variant('bug'))).toBeTypeOf('function');
+    expect(() => fragmentFrom(client.public.Task.variant('bug').where({ id: 1 }))).toThrow(
+      refusal('Bug', 'a filter'),
     );
   });
 

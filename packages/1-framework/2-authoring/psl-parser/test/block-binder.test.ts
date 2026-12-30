@@ -46,6 +46,7 @@ function bind(
     symbolTable,
     sources,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({
@@ -439,6 +440,7 @@ it('resolves a field after an entity lookup fails', () => {
   });
   const rule = oneOf(entityRef({ kind: 'block', keyword: 'role' }), fieldRef());
   const result = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext({

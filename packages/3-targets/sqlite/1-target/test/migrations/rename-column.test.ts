@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   ExecuteRequestLowerer,
   SqlControlAdapter,
@@ -12,7 +12,6 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedModelRenameStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';

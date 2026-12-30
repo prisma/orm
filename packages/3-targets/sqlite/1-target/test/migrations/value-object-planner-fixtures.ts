@@ -5,6 +5,7 @@ import {
   type ContractValueObjectField,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
@@ -13,7 +14,6 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedValueObjectFieldRenameStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { sqliteContractToSchema } from '../../src/core/migrations/diff-database-schema';
@@ -149,7 +149,7 @@ export function placeContract(
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

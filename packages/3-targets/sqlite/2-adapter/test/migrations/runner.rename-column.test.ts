@@ -50,7 +50,7 @@ describe('SqliteMigrationRunner - renameColumn', { timeout: timeouts.databaseOpe
   }
 
   it('fails the precheck instead of skipping the rename when the old and the new column both exist', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "profile" (id INTEGER PRIMARY KEY, name TEXT, fullName TEXT)');
     await driver.query(`INSERT INTO "profile" (id, name, fullName) VALUES (1, 'a', 'b')`);
@@ -75,7 +75,7 @@ describe('SqliteMigrationRunner - renameColumn', { timeout: timeouts.databaseOpe
   });
 
   it('fails the precheck when a column of the new name exists in another case', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const { driver } = testDb;
     await driver.query('CREATE TABLE "profile" (id INTEGER PRIMARY KEY, other TEXT, Name TEXT)');
 

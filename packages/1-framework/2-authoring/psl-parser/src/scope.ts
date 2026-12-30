@@ -1,10 +1,10 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type {
   ContributedMember,
   ContributedNamespaceSymbol,
   ContributedTypeScope,
   ContributedTypeSymbol,
 } from './contributed-type-scope';
-import { namespaceIdOfPslName } from './namespace-names';
 import type {
   BlockSymbol,
   CompositeTypeSymbol,
@@ -15,7 +15,7 @@ import type {
   SymbolTable,
 } from './symbol-table';
 
-export type ScopeResolution =
+export type ScopeResolution = NonExhaustive<
   | { readonly kind: 'model'; readonly symbol: ModelSymbol; readonly namespace: NamespaceSymbol }
   | {
       readonly kind: 'compositeType';
@@ -31,17 +31,53 @@ export type ScopeResolution =
   | { readonly kind: 'mixin'; readonly symbol: MixinSymbol; readonly namespace?: NamespaceSymbol }
   | { readonly kind: 'namespace'; readonly symbol: NamespaceSymbol }
   | { readonly kind: 'contributedNamespace'; readonly symbol: ContributedNamespaceSymbol }
-  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol };
+  | { readonly kind: 'contributedType'; readonly symbol: ContributedTypeSymbol },
+  'kind',
+  never
+>;
 
 function* recordNames(...records: readonly Readonly<Record<string, unknown>>[]): Iterable<string> {
   for (const record of records) yield* Object.keys(record);
 }
 
+/**
+ * What a name is looked up for. The schema's own declarations answer both; contributed types answer only a type, so an inclusion never resolves to one. The binder looks for a mixin the contract source supplies only where the schema declares nothing of that name.
+ */
+export type LookupPlace = 'type' | 'inclusion';
+
+type NamespaceLikeResolution = Extract<
+  ScopeResolution,
+  { kind: 'namespace' | 'contributedNamespace' }
+>;
+
 export abstract class Scope {
   constructor(protected readonly parent: Scope | undefined) {}
 
-  abstract lookup(name: string): ScopeResolution | undefined;
+  abstract lookup(name: string, place?: LookupPlace): ScopeResolution | undefined;
   protected abstract ownNames(): Iterable<string>;
+  /** Everything this scope alone declares under `name`, in lookup order. */
+  protected abstract ownCandidates(name: string): Iterable<ScopeResolution>;
+
+  /**
+   * Resolves `qualifier.member` from the nearest scope that has a namespace named `qualifier` with that member; a same-named entry without the member, such as a block, does not stop the search. When no namespace has the member, it answers the nearest namespace named `qualifier` with no member, so the reference is reported as missing from that namespace; `undefined` when no namespace has that name.
+   */
+  lookupQualified(
+    qualifier: string,
+    member: string,
+  ):
+    | { readonly qualifier: NamespaceLikeResolution; readonly member: ScopeResolution | undefined }
+    | undefined {
+    let nearest: NamespaceLikeResolution | undefined;
+    for (let scope: Scope | undefined = this; scope !== undefined; scope = scope.parent) {
+      for (const candidate of scope.ownCandidates(qualifier)) {
+        if (!isNamespaceLike(candidate)) continue;
+        nearest ??= candidate;
+        const found = lookupMember(candidate, member);
+        if (found !== undefined) return { qualifier: candidate, member: found };
+      }
+    }
+    return nearest === undefined ? undefined : { qualifier: nearest, member: undefined };
+  }
 
   *entries(): Iterable<readonly [string, ScopeResolution]> {
     const seen = new Set<string>();
@@ -55,6 +91,11 @@ export abstract class Scope {
       if (!seen.has(entry[0])) yield entry;
     }
   }
+}
+
+function firstOf<T>(items: Iterable<T>): T | undefined {
+  for (const item of items) return item;
+  return undefined;
 }
 
 function contributedResolution(member: ContributedMember): ScopeResolution {
@@ -84,13 +125,19 @@ class ContributedScope extends Scope {
     this.#registry = registry;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
+  lookup(name: string, place: LookupPlace = 'type'): ScopeResolution | undefined {
+    if (place === 'inclusion') return undefined;
     const member = this.#registry.lookup(name);
     return member === undefined ? undefined : contributedResolution(member);
   }
 
   protected *ownNames(): Iterable<string> {
     for (const [name] of this.#registry.entries()) yield name;
+  }
+
+  protected *ownCandidates(name: string): Iterable<ScopeResolution> {
+    const member = this.#registry.lookup(name);
+    if (member !== undefined) yield contributedResolution(member);
   }
 }
 
@@ -102,15 +149,8 @@ class DocumentScope extends Scope {
     this.#symbols = symbols;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
-    const { defaultNamespace, namedTypes, namespaces } = this.#symbols;
-    const member = namespaceMember(defaultNamespace, name);
-    if (member !== undefined) return member;
-    const namedType = namedTypes[name];
-    if (namedType !== undefined) return { kind: 'namedType', symbol: namedType };
-    const namespace = namespaces[namespaceIdOfPslName(name)];
-    if (namespace !== undefined) return { kind: 'namespace', symbol: namespace };
-    return this.parent?.lookup(name);
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
+    return firstOf(this.ownCandidates(name)) ?? this.parent?.lookup(name, place);
   }
 
   protected *ownNames(): Iterable<string> {
@@ -124,6 +164,16 @@ class DocumentScope extends Scope {
     );
     for (const namespace of Object.values(namespaces)) yield namespace.name;
   }
+
+  protected *ownCandidates(name: string): Iterable<ScopeResolution> {
+    const { defaultNamespace, namedTypes, namespaces } = this.#symbols;
+    const member = namespaceMember(defaultNamespace, name);
+    if (member !== undefined) yield member;
+    const namedType = namedTypes[name];
+    if (namedType !== undefined) yield { kind: 'namedType', symbol: namedType };
+    const namespace = namespaces[name];
+    if (namespace !== undefined) yield { kind: 'namespace', symbol: namespace };
+  }
 }
 
 class NamespaceScope extends Scope {
@@ -134,8 +184,8 @@ class NamespaceScope extends Scope {
     this.#namespace = namespace;
   }
 
-  lookup(name: string): ScopeResolution | undefined {
-    return namespaceMember(this.#namespace, name) ?? this.parent?.lookup(name);
+  lookup(name: string, place?: LookupPlace): ScopeResolution | undefined {
+    return firstOf(this.ownCandidates(name)) ?? this.parent?.lookup(name, place);
   }
 
   protected ownNames(): Iterable<string> {
@@ -146,6 +196,11 @@ class NamespaceScope extends Scope {
       namespace.blocks,
       namespace.mixins,
     );
+  }
+
+  protected *ownCandidates(name: string): Iterable<ScopeResolution> {
+    const member = namespaceMember(this.#namespace, name);
+    if (member !== undefined) yield member;
   }
 }
 
@@ -167,7 +222,7 @@ export function namespaceScope(namespace: NamespaceSymbol, parent: Scope): Scope
 
 export function isNamespaceLike(
   resolution: ScopeResolution,
-): resolution is Extract<ScopeResolution, { kind: 'namespace' | 'contributedNamespace' }> {
+): resolution is NamespaceLikeResolution {
   return resolution.kind === 'namespace' || resolution.kind === 'contributedNamespace';
 }
 

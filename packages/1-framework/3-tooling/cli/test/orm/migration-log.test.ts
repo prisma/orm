@@ -5,6 +5,7 @@ import stripAnsi from 'strip-ansi';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BIN_GROUPS as BinGroups } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 
 const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
@@ -92,7 +93,7 @@ function harness(config: Record<string, unknown>) {
 }
 
 describe('migration log', () => {
-  it('settles as a completed envelope carrying the ledger document', async () => {
+  it('settles as a completed envelope carrying the ledger, in a result its published schema describes', async () => {
     mocks.readLedger.mockResolvedValue([ledgerEntry()]);
 
     const run = await harness(ormConfig()).run(['migration', 'log', '--json'], {
@@ -100,17 +101,14 @@ describe('migration log', () => {
     });
 
     expect(run.exitCode).toBe(0);
-    expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true, exitCode: 0 } });
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: '1 migration(s) applied',
+    expect(run.envelope).toMatchObject({ ok: true, exitCode: 0 });
+    expect(resultMatchingOutputSchema('migration log', run.envelope)).toEqual({
       records: [
         {
-          space: 'app',
-          name: '20260601T0800_initial',
-          hash: 'mig-hash',
-          fromContract: null,
-          toContract: 'dest-hash',
+          spaceId: 'app',
+          dirName: '20260601T0800_initial',
+          migrationHash: 'mig-hash',
+          to: 'dest-hash',
           appliedAt: '2026-06-01T08:00:00.000Z',
           operationCount: 3,
         },
@@ -200,13 +198,23 @@ describe('migration log', () => {
     expect(mocks.connect).toHaveBeenCalledWith('postgres://other/db');
   });
 
+  it('asks for a driver when a connection is set and the driver is not', async () => {
+    const run = await harness(ormConfig({ driver: undefined })).run(
+      ['migration', 'log', '--json'],
+      {
+        cwd: '/tmp',
+      },
+    );
+
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CONFIG.DRIVER_REQUIRED' } });
+  });
+
   it('errors when no connection is configured', async () => {
     const run = await harness(ormConfig({ db: undefined })).run(['migration', 'log', '--json'], {
       cwd: '/tmp',
     });
-    const terminal = run.json.at(-1);
-    const envelope =
-      terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+    const envelope = run.envelope;
 
     expect(run.exitCode).toBe(2);
     expect(envelope).toMatchObject({
@@ -226,9 +234,9 @@ describe('migration log', () => {
     }).run(['migration', 'log', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'MIGRATION.TARGET_UNSUPPORTED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.TARGET_UNSUPPORTED' },
     });
   });
 
@@ -241,10 +249,7 @@ describe('migration log', () => {
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CLI.UNEXPECTED' } },
-    });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.UNEXPECTED' } });
   });
 
   describe('a close that fails on the way out', () => {
@@ -255,7 +260,7 @@ describe('migration log', () => {
       const run = await harness(ormConfig()).run(['migration', 'log', '--json'], {
         cwd: '/tmp',
       });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -271,7 +276,7 @@ describe('migration log', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(run.json.at(-1)).toMatchObject({ kind: 'result', envelope: { ok: true } });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

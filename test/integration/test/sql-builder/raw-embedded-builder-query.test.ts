@@ -1,4 +1,4 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import { createRawLane } from '@internal/sql-builder/runtime';
 import { describe, expect, it } from 'vitest';
 import { setupIntegrationTest, timeouts } from './setup';

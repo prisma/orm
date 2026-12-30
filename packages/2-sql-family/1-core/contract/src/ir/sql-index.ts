@@ -1,6 +1,11 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { freezeNode } from '@internal/framework-components/ir';
-import { nameOf, type SqlObjectNaming } from '@internal/sql-schema-ir/naming';
+import {
+  type IndexColumn,
+  isIndexColumn,
+  nameOf,
+  type SqlObjectNaming,
+} from '@internal/sql-schema-ir/naming';
 import { SqlNode } from './sql-node';
 
 /**
@@ -13,7 +18,7 @@ import { SqlNode } from './sql-node';
 export type IndexElements =
   | {
       /** Column-tuple elements. */
-      readonly columns: readonly string[];
+      readonly columns: readonly IndexColumn[];
       readonly expression?: never;
     }
   | {
@@ -65,7 +70,7 @@ export class Index extends SqlNode {
   readonly unique: boolean;
   /** Derived from the wire naming arm — presence is the naming-mode discriminator in the flat JSON. */
   declare readonly prefix?: string;
-  declare readonly columns?: readonly string[];
+  declare readonly columns?: readonly IndexColumn[];
   declare readonly expression?: string;
   declare readonly where?: string;
   declare readonly type?: string;
@@ -83,6 +88,12 @@ export class Index extends SqlNode {
     if ((input.columns === undefined) === (input.expression === undefined)) {
       throw new ContractValidationError(
         `Index "${name}": exactly one of columns or expression must be set.`,
+        'storage',
+      );
+    }
+    if (input.columns !== undefined && !input.columns.every(isIndexColumn)) {
+      throw new ContractValidationError(
+        `Index "${name}": an object column must carry a direction or nulls and only name, direction and nulls keys.`,
         'storage',
       );
     }

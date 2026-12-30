@@ -5,11 +5,11 @@
  * An unmarked case must conform: `fromWire` reads the projected value to the
  * application value it reads the ordinary row to, which is the value the case
  * wrote. A marked case must still fail, and fail with the kind it records, so
- * neither the marker nor its recorded kind can rot as projections change. See
+ * neither the mark nor its recorded kind can rot as projections change. See
  * `codec-conformance/cases.ts`.
  */
 
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ConformanceConnection } from '../src/index';

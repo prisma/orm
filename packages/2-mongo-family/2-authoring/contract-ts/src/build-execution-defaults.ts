@@ -3,8 +3,14 @@ import type {
   ExecutionMutationDefaultPhases,
   ExecutionMutationDefaultValue,
 } from '@internal/contract/types';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
+import type {
+  GeneratorFunctionRegistry,
+  GeneratorFunctionResolution,
+} from '@internal/framework-components/components';
+import { DOCUMENT_ID } from '@internal/mongo-contract';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { storedNameOf } from './build-models';
 import {
   type BuildRefusal,
@@ -15,6 +21,33 @@ import {
 import type { FieldNode, ModelNode, ValueObjectNode } from './contract-definition';
 
 const PHASES = ['onCreate', 'onUpdate'] as const;
+
+/** Why a field's generator call did not resolve; `undefined` when the field's type is not a scalar, so no generator applies. */
+function generatorRefusal(
+  resolution: Extract<GeneratorFunctionResolution, { readonly ok: false }> | undefined,
+  call: {
+    readonly key: FieldKey;
+    readonly phase: (typeof PHASES)[number];
+    readonly functionName: string;
+    readonly codecId: string | undefined;
+  },
+): BuildRefusal {
+  if (resolution === undefined) {
+    return { kind: 'generatorNotApplicable', ...call, message: undefined };
+  }
+  switch (resolution.reason) {
+    case 'unknown-function':
+      return { kind: 'generatorUnknown', ...call };
+    case 'not-bound':
+      return { kind: 'generatorNotApplicable', ...call, message: undefined };
+    case 'refused':
+      return { kind: 'generatorNotApplicable', ...call, message: resolution.message };
+    default: {
+      const later: FutureCase = resolution.reason;
+      throw new InvariantError(`A generator function did not resolve for the reason "${later}".`);
+    }
+  }
+}
 
 function hasExecutionDefaults(field: FieldNode): boolean {
   const phases = field.executionDefaults;
@@ -77,18 +110,7 @@ function executionDefaultsOf(
       continue;
     }
     refused = true;
-    refusals.push(
-      resolution?.reason === 'unknown-function'
-        ? { kind: 'generatorUnknown', key, phase, functionName: call.name, codecId }
-        : {
-            kind: 'generatorNotApplicable',
-            key,
-            phase,
-            functionName: call.name,
-            codecId,
-            message: resolution?.reason === 'refused' ? resolution.message : undefined,
-          },
-    );
+    refusals.push(generatorRefusal(resolution, { key, phase, functionName: call.name, codecId }));
   }
   return refused ? undefined : phases;
 }
@@ -149,6 +171,10 @@ export function buildExecutionDefaults(input: {
         continue;
       }
       const storedName = storedNameOf(field);
+      if (storedName === DOCUMENT_ID && phases.onUpdate !== undefined) {
+        refusals.push({ kind: 'documentIdGeneratedOnUpdate', key });
+        continue;
+      }
       const refKey = JSON.stringify([entry, storedName]);
       const phasesKey = canonicalStringify(phases);
       const existing = byRef.get(refKey);

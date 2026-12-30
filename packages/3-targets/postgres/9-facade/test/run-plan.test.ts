@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe('query and execute on a postgres client', () => {
   it('run a plan outside a transaction', async () => {
-    const db = postgres({ contract, url, verifyMarker: false });
+    const db = postgres({ contract, url, verifyContractSignature: false });
 
     const rows = await db.query(db.sql.public.posts.select('id').build()).toArray();
     const stats = await db.execute(db.raw.sql`UPDATE posts SET views = 0`.affectedCount().build());
@@ -79,7 +79,7 @@ describe('query and execute on a postgres client', () => {
 
 describe('query and execute on a serverless connection', () => {
   it('run a plan outside a transaction', async () => {
-    const serverless = postgresServerless({ contract, verifyMarker: false });
+    const serverless = postgresServerless({ contract, verifyContractSignature: false });
     await using db = await serverless.connect({ url });
     recorded.statements.length = 0;
 
@@ -93,11 +93,16 @@ describe('query and execute on a serverless connection', () => {
 describe('the mode option', () => {
   it('reaches middleware on a postgres client', async () => {
     const { middleware, modes } = recordMode();
-    const db = postgres({ contract, url, verifyMarker: false, middleware: [middleware] });
+    const db = postgres({
+      contract,
+      url,
+      verifyContractSignature: false,
+      middleware: [middleware],
+    });
     const permissive = postgres({
       contract,
       url,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
       mode: 'permissive',
     });
@@ -114,7 +119,7 @@ describe('the mode option', () => {
     const { middleware, modes } = recordMode();
     const serverless = postgresServerless({
       contract,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [middleware],
       mode: 'permissive',
     });

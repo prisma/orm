@@ -1,3 +1,4 @@
+import type { MutationUpdateInput } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { type PortContext, timeouts, withPostgresPort } from '../../../../../_harness/postgres';
 import type { Contract as ManyToManyContract } from '../_fixture/many_to_many/generated/contract';
@@ -8,10 +9,10 @@ import optionalChildJson from '../_fixture/parent_to_many_child_to_one_optional/
 };
 
 type Db = PortContext<Contract>['db'];
-type ChildrenUpdate = NonNullable<Parameters<Db['public']['Parent']['update']>[0]['childrenOpt']>;
+type ChildrenUpdate = NonNullable<MutationUpdateInput<Contract, 'Parent'>['childrenOpt']>;
 type ManyToManyDb = PortContext<ManyToManyContract>['db'];
 type ManyToManyChildrenUpdate = NonNullable<
-  Parameters<ManyToManyDb['public']['Parent']['update']>[0]['childrenOpt']
+  MutationUpdateInput<ManyToManyContract, 'Parent'>['childrenOpt']
 >;
 
 function childrenOf(db: Db) {
@@ -23,7 +24,7 @@ function childrenOf(db: Db) {
 }
 
 async function updateChildren(db: Db, childrenOpt: ChildrenUpdate) {
-  await db.public.Parent.where({ p: 'p1' }).update({ childrenOpt });
+  await db.public.Parent.where({ p: 'p1' }).updateFirst({ childrenOpt });
   return childrenOf(db);
 }
 
@@ -36,7 +37,7 @@ function manyToManyChildrenOf(db: ManyToManyDb) {
 }
 
 async function updateManyToManyChildren(db: ManyToManyDb, childrenOpt: ManyToManyChildrenUpdate) {
-  await db.public.Parent.where({ p: 'p1' }).update({ childrenOpt });
+  await db.public.Parent.where({ p: 'p1' }).updateFirst({ childrenOpt });
   return manyToManyChildrenOf(db);
 }
 
@@ -63,8 +64,8 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
       withPostgresPort<Contract>({ contractJson: optionalChildJson }, async ({ db }) => {
         await seedLinkedParent(db, null);
 
-        await db.public.Child.where({ c: 'c1' }).update({
-          parentOpt: (parent) => parent.update({ non_unique: 'updated' }),
+        await db.public.Child.where({ c: 'c1' }).updateFirst({
+          parentOpt: (parent) => parent.updateFirst({ non_unique: 'updated' }),
         });
 
         expect(await parentOf(db)).toEqual([
@@ -80,9 +81,9 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
       withPostgresPort<Contract>({ contractJson: optionalChildJson }, async ({ db }) => {
         await seedLinkedParent(db, '0');
 
-        await db.public.Child.where({ c: 'c1' }).update({
+        await db.public.Child.where({ c: 'c1' }).updateFirst({
           parentOpt: (parent) =>
-            parent.where({ non_unique: '0' }).update({ non_unique: 'updated' }),
+            parent.where({ non_unique: '0' }).updateFirst({ non_unique: 'updated' }),
         });
 
         expect(await parentOf(db)).toEqual([
@@ -99,8 +100,8 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
         await db.public.Parent.create({ p: 'p1', p_1: 'p', p_2: '1' });
         await db.public.Child.create({ c: 'c1', c_1: 'c', c_2: '1' });
 
-        await db.public.Child.where({ c: 'c1' }).update({
-          parentOpt: (parent) => parent.update({ non_unique: 'updated' }),
+        await db.public.Child.where({ c: 'c1' }).updateFirst({
+          parentOpt: (parent) => parent.updateFirst({ non_unique: 'updated' }),
         });
 
         expect(await parentOf(db)).toEqual([{ c: 'c1', parentOpt: null }]);
@@ -117,9 +118,9 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
       withPostgresPort<Contract>({ contractJson: optionalChildJson }, async ({ db }) => {
         await seedLinkedParent(db, '0');
 
-        await db.public.Child.where({ c: 'c1' }).update({
+        await db.public.Child.where({ c: 'c1' }).updateFirst({
           parentOpt: (parent) =>
-            parent.where({ non_unique: '1' }).update({ non_unique: 'updated' }),
+            parent.where({ non_unique: '1' }).updateFirst({ non_unique: 'updated' }),
         });
 
         expect(await parentOf(db)).toEqual([{ c: 'c1', parentOpt: { p: 'p1', non_unique: '0' } }]);
@@ -144,7 +145,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateChildren(db, (children) =>
-            children.where({ c: 'c1' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([
           {
@@ -176,7 +177,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateManyToManyChildren(db, (children) =>
-            children.where({ c: 'c1' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([
           {
@@ -208,7 +209,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateChildren(db, (children) =>
-            children.where({ c: 'c1', non_unique: '0' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1', non_unique: '0' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([
           {
@@ -240,7 +241,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateManyToManyChildren(db, (children) =>
-            children.where({ c: 'c1', non_unique: '0' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1', non_unique: '0' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([
           {
@@ -264,7 +265,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateChildren(db, (children) =>
-            children.where({ c: 'c1' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([{ p: 'p1', childrenOpt: [] }]);
         expect(await db.public.Child.select('c', 'non_unique').all()).toEqual([
@@ -283,7 +284,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         expect(
           await updateManyToManyChildren(db, (children) =>
-            children.where({ c: 'c1' }).update({ non_unique: 'updated' }),
+            children.where({ c: 'c1' }).updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([{ p: 'p1', childrenOpt: [] }]);
         expect(await db.public.Child.select('c', 'non_unique').all()).toEqual([
@@ -309,7 +310,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
           await updateChildren(db, (children) =>
             children
               .where({ c: 'existingChild', non_unique: '1' })
-              .update({ non_unique: 'updated' }),
+              .updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([{ p: 'p1', childrenOpt: [{ c: 'existingChild', non_unique: '0' }] }]);
       }),
@@ -332,7 +333,7 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
           await updateManyToManyChildren(db, (children) =>
             children
               .where({ c: 'existingChild', non_unique: '1' })
-              .update({ non_unique: 'updated' }),
+              .updateFirst({ non_unique: 'updated' }),
           ),
         ).toEqual([{ p: 'p1', childrenOpt: [{ c: 'existingChild', non_unique: '0' }] }]);
       }),
@@ -353,10 +354,10 @@ describe('ports/engines/writes/nested_mutations/nested_update_inside_update', ()
 
         const updated = await db.public.Parent.where({ p: 'p1' })
           .select('p', 'non_unique')
-          .update({
+          .updateFirst({
             non_unique: 'Some Changed Text',
             childrenOpt: (children) =>
-              children.where({ id: 'DOES NOT EXIST' }).update({ non_unique: 'updated title' }),
+              children.where({ id: 'DOES NOT EXIST' }).updateFirst({ non_unique: 'updated title' }),
           });
 
         expect(updated).toEqual({ p: 'p1', non_unique: 'Some Changed Text' });

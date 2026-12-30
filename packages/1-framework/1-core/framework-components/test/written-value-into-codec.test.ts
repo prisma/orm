@@ -36,6 +36,7 @@ const int = dataType('t/int', { read: (json) => json });
 const dec = dataType('t/dec', { read: (json) => json });
 const sized = dataType('t/sized', {
   params: type({ 'length?': 'number' }),
+  paramKeys: { length: 'optional' },
   read: (json, params) => {
     const length = typeof params['length'] === 'number' ? params['length'] : 1;
     if (typeof json === 'string' && json.length <= length) return json;
@@ -65,6 +66,7 @@ const vector = dataType('t/vector', {
 
 const sizedVector = dataType('t/sized-vector', {
   params: type({ 'length?': 'number' }),
+  paramKeys: { length: 'optional' },
   read: (json, params) => {
     if (Array.isArray(json) && json.length === params['length']) return json;
     throw new Error(`${JSON.stringify(json)} does not have ${String(params['length'])} elements`);

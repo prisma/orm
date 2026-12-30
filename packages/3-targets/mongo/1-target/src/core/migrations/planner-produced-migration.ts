@@ -1,7 +1,9 @@
-import type { MigrationPlanWithAuthoringSurface } from '@internal/framework-components/control';
+import type {
+  MigrationPlanWithAuthoringSurface,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
 import { Migration, type MigrationMeta } from '@internal/migration-tools/migration';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import type { OpFactoryCall } from './op-factory-call';
 import { renderOps } from './render-ops';
 import { renderCallsToTypeScript } from './render-typescript';
 

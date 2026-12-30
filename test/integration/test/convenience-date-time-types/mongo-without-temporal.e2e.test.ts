@@ -149,7 +149,7 @@ describe('Journey: the MongoDB convenience date and time types in processes with
     const emit = await runBin(testDir, ['contract', 'emit']);
     expect(emit, childOutput(emit)).toMatchObject({ exitCode: 0, ...NO_GLOBAL_TEMPORAL });
     const fields = JSON.parse(readFileSync(join(testDir, 'output/contract.json'), 'utf-8')).domain
-      .namespaces.__unbound__.models.Event.fields;
+      .namespaces.unbound.models.Event.fields;
     expect(fields.settledAt.type.codecId).toBe('mongo/date-instant@1');
 
     const init = await runBin(testDir, ['db', 'init']);

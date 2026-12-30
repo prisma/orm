@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { all, and } from '../../src/filters';
 import { parseMutationInput } from '../../src/relation-mutations';
 import { createGraph, updateFirstGraph } from '../../src/statement-graph/collection-graphs';
 import { queryGraph } from '../../src/statement-graph/run-graph';
@@ -8,8 +9,10 @@ import { printGraph } from './print-graph';
 
 interface SingleRowMutator {
   where(filter: object): SingleRowMutator;
-  update(data: object): unknown;
-  delete(): unknown;
+  updateFirst(data: object): unknown;
+  deleteFirst(): unknown;
+  updateAll(data: object): unknown;
+  deleteAll(): unknown;
 }
 
 interface LinkMutator extends SingleRowMutator {
@@ -48,11 +51,12 @@ function printUpdate(
   );
 }
 
-describe('update() and delete() on a relation the child holds the key for', () => {
+describe('updateFirst() and deleteFirst() on a relation the child holds the key for', () => {
   it('updates the first child the filter matches, found among the children of the parent', () => {
     expect(
       printUpdate({
-        posts: (posts: SingleRowMutator) => posts.where({ title: 'Draft' }).update({ views: 5 }),
+        posts: (posts: SingleRowMutator) =>
+          posts.where({ title: 'Draft' }).updateFirst({ views: 5 }),
       }),
     ).toBe(
       [
@@ -67,7 +71,7 @@ describe('update() and delete() on a relation the child holds the key for', () =
   it('deletes the first child the filter matches, after the Update of the parent', () => {
     expect(
       printUpdate(
-        { posts: (posts: SingleRowMutator) => posts.where({ title: 'Draft' }).delete() },
+        { posts: (posts: SingleRowMutator) => posts.where({ title: 'Draft' }).deleteFirst() },
         'User',
         { name: 'Ada' },
       ),
@@ -85,7 +89,7 @@ describe('update() and delete() on a relation the child holds the key for', () =
   it('updates and deletes the linked row of a to-one relation, narrowed by where()', () => {
     expect(
       printUpdate({
-        profile: (profile: SingleRowMutator) => profile.update({ bio: 'New' }),
+        profile: (profile: SingleRowMutator) => profile.updateFirst({ bio: 'New' }),
       }),
     ).toBe(
       [
@@ -97,7 +101,7 @@ describe('update() and delete() on a relation the child holds the key for', () =
     );
     expect(
       printUpdate({
-        profile: (profile: SingleRowMutator) => profile.where({ bio: 'Old' }).delete(),
+        profile: (profile: SingleRowMutator) => profile.where({ bio: 'Old' }).deleteFirst(),
       }),
     ).toBe(
       [
@@ -113,8 +117,8 @@ describe('update() and delete() on a relation the child holds the key for', () =
     expect(
       printUpdate({
         posts: (posts: SingleRowMutator) => [
-          posts.where({ id: 10 }).delete(),
-          posts.where({ id: 11 }).update({ views: 1 }),
+          posts.where({ id: 10 }).deleteFirst(),
+          posts.where({ id: 11 }).updateFirst({ views: 1 }),
         ],
       }),
     ).toBe(
@@ -130,13 +134,13 @@ describe('update() and delete() on a relation the child holds the key for', () =
   });
 });
 
-describe('update() and delete() on a many-to-many relation', () => {
+describe('updateFirst() and deleteFirst() on a many-to-many relation', () => {
   it('finds the first related row the filter matches through the junction, then writes it by key', () => {
     expect(
       printUpdate({
         tags: (tags: SingleRowMutator) => [
-          tags.where({ name: 'SQL' }).update({ name: 'Postgres' }),
-          tags.where({ name: 'Go' }).delete(),
+          tags.where({ name: 'SQL' }).updateFirst({ name: 'Postgres' }),
+          tags.where({ name: 'Go' }).deleteFirst(),
         ],
       }),
     ).toBe(
@@ -152,12 +156,12 @@ describe('update() and delete() on a many-to-many relation', () => {
   });
 });
 
-describe('update() and delete() on a relation the parent holds the key for', () => {
+describe('updateFirst() and deleteFirst() on a relation the parent holds the key for', () => {
   it('updates the linked row, found through the key the parent holds', () => {
     expect(
       printUpdate({
         invitedBy: (inviter: SingleRowMutator) =>
-          inviter.where({ name: 'Grace' }).update({ name: 'Grace H.' }),
+          inviter.where({ name: 'Grace' }).updateFirst({ name: 'Grace H.' }),
       }),
     ).toBe(
       [
@@ -172,7 +176,7 @@ describe('update() and delete() on a relation the parent holds the key for', () 
   it("reads the key of the linked row from the rows the parent's Update matched", () => {
     expect(
       printUpdate(
-        { invitedBy: (inviter: SingleRowMutator) => inviter.update({ name: 'Grace H.' }) },
+        { invitedBy: (inviter: SingleRowMutator) => inviter.updateFirst({ name: 'Grace H.' }) },
         'User',
         { name: 'Ada' },
       ),
@@ -190,7 +194,7 @@ describe('update() and delete() on a relation the parent holds the key for', () 
 
   it('deletes the linked row after the parent writes its own values', () => {
     expect(
-      printUpdate({ invitedBy: (inviter: SingleRowMutator) => inviter.delete() }, 'User', {
+      printUpdate({ invitedBy: (inviter: SingleRowMutator) => inviter.deleteFirst() }, 'User', {
         name: 'Ada',
       }),
     ).toBe(
@@ -209,7 +213,7 @@ describe('update() and delete() on a relation the parent holds the key for', () 
   it('finds the linked row, sets the key of the parent to null only if it found one, then deletes it', () => {
     expect(
       printUpdate({
-        invitedBy: (inviter: SingleRowMutator) => inviter.where({ name: 'Grace' }).delete(),
+        invitedBy: (inviter: SingleRowMutator) => inviter.where({ name: 'Grace' }).deleteFirst(),
       }),
     ).toBe(
       [
@@ -224,8 +228,8 @@ describe('update() and delete() on a relation the parent holds the key for', () 
   });
 
   it.each([
-    ['update', (inviter: SingleRowMutator) => inviter.update({ name: 'Grace H.' })],
-    ['delete', (inviter: SingleRowMutator) => inviter.delete()],
+    ['updateFirst', (inviter: SingleRowMutator) => inviter.updateFirst({ name: 'Grace H.' })],
+    ['deleteFirst', (inviter: SingleRowMutator) => inviter.deleteFirst()],
   ])(
     "runs no %s of the linked row when the parent's Update matches no row",
     async (_, invitedBy) => {
@@ -250,56 +254,80 @@ describe('update() and delete() on a relation the parent holds the key for', () 
   );
 });
 
-describe('rejections of update() and delete() on a relation', () => {
+describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
   it.each([
     [
-      'update() without where() on a to-many relation',
+      'updateFirst() without where() on a to-many relation',
       'User',
-      { posts: (posts: SingleRowMutator) => posts.update({ views: 1 }) },
-      'ORM.ARGUMENT_INVALID',
-      'update() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'update', relation: 'posts', problem: 'missing-where' },
+      { posts: (posts: SingleRowMutator) => posts.updateFirst({ views: 1 }) },
+      'ORM.WHERE_MISSING',
+      'Cannot updateFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'updateFirst', relation: 'posts' },
     ],
     [
-      'delete() without where() on a to-many relation',
+      'deleteFirst() without where() on a to-many relation',
       'User',
-      { posts: (posts: SingleRowMutator) => posts.delete() },
-      'ORM.ARGUMENT_INVALID',
-      'delete() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'delete', relation: 'posts', problem: 'missing-where' },
+      { posts: (posts: SingleRowMutator) => posts.deleteFirst() },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'deleteFirst', relation: 'posts' },
     ],
     [
-      'delete() after where() with an empty filter on a to-many relation',
+      'deleteFirst() after where() with an empty filter on a to-many relation',
       'User',
-      { posts: (posts: SingleRowMutator) => posts.where({}).delete() },
-      'ORM.ARGUMENT_INVALID',
-      'delete() nested mutation for relation "posts" requires where() on a to-many relation',
-      { kind: 'delete', relation: 'posts', problem: 'missing-where' },
+      { posts: (posts: SingleRowMutator) => posts.where({}).deleteFirst() },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'deleteFirst', relation: 'posts' },
     ],
     [
-      'update() data that sets the link to the parent',
+      'updateFirst() after where() with an empty and() on a to-many relation',
       'User',
-      { posts: (posts: SingleRowMutator) => posts.where({ id: 10 }).update({ userId: 2 }) },
-      'ORM.ARGUMENT_INVALID',
-      'update() nested mutation for relation "posts" cannot set "userId", which links the related rows to their parent',
-      { kind: 'update', relation: 'posts', problem: 'parent-link-column', fields: ['userId'] },
+      { posts: (posts: SingleRowMutator) => posts.where(() => and()).updateFirst({ views: 1 }) },
+      'ORM.WHERE_MISSING',
+      'Cannot updateFirst Post through the relation posts: it has no filter',
+      { model: 'Post', method: 'updateFirst', relation: 'posts' },
     ],
     [
-      'delete() without where() on a many-to-many relation',
+      'deleteAll() after where() with an empty filter on a to-many relation',
       'User',
-      { tags: (tags: SingleRowMutator) => tags.delete() },
-      'ORM.ARGUMENT_INVALID',
-      'delete() nested mutation for relation "tags" requires where() on a to-many relation',
-      { kind: 'delete', relation: 'tags', problem: 'missing-where' },
+      { posts: (posts: SingleRowMutator) => posts.where({}).deleteAll() },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteAll Post through the relation posts: its where has no conditions',
+      { model: 'Post', method: 'deleteAll', relation: 'posts' },
     ],
     [
-      'delete() on a relation the parent holds a required key for',
+      'updateAll() after where() with an empty and() on a to-many relation',
+      'User',
+      { posts: (posts: SingleRowMutator) => posts.where(() => and()).updateAll({ views: 1 }) },
+      'ORM.WHERE_MISSING',
+      'Cannot updateAll Post through the relation posts: its where has no conditions',
+      { model: 'Post', method: 'updateAll', relation: 'posts' },
+    ],
+    [
+      'updateFirst() data that sets the link to the parent',
+      'User',
+      { posts: (posts: SingleRowMutator) => posts.where({ id: 10 }).updateFirst({ userId: 2 }) },
+      'ORM.ARGUMENT_INVALID',
+      'updateFirst() nested mutation for relation "posts" cannot set "userId", which links the related rows to their parent',
+      { kind: 'updateFirst', relation: 'posts', problem: 'parent-link-column', fields: ['userId'] },
+    ],
+    [
+      'deleteFirst() without where() on a many-to-many relation',
+      'User',
+      { tags: (tags: SingleRowMutator) => tags.deleteFirst() },
+      'ORM.WHERE_MISSING',
+      'Cannot deleteFirst Tag through the relation tags: it has no filter',
+      { model: 'Tag', method: 'deleteFirst', relation: 'tags' },
+    ],
+    [
+      'deleteFirst() on a relation the parent holds a required key for',
       'Post',
-      { author: (author: SingleRowMutator) => author.delete() },
+      { author: (author: SingleRowMutator) => author.deleteFirst() },
       'ORM.OPERATION_UNSUPPORTED',
-      'delete() nested mutation for relation "author" cannot set "userId" of model "Post" to null, because the foreign key is required',
+      'deleteFirst() nested mutation for relation "author" cannot set "userId" of model "Post" to null, because the foreign key is required',
       {
-        kind: 'delete',
+        kind: 'deleteFirst',
         relation: 'author',
         reason: 'required-foreign-key',
         model: 'Post',
@@ -312,20 +340,64 @@ describe('rejections of update() and delete() on a relation', () => {
     );
   });
 
+  it('changes every related row with updateAll() or deleteAll() without where(), and the same after where(all())', () => {
+    const without = printUpdate({
+      posts: (posts: SingleRowMutator) => [posts.updateAll({ views: 1 }), posts.deleteAll()],
+    });
+    expect(without).toContain('Delete posts <- FilterData n1 (id->user_id)');
+    expect(
+      printUpdate({
+        posts: (posts: SingleRowMutator) => [
+          posts.where(all()).updateAll({ views: 1 }),
+          posts.where(all()).deleteAll(),
+        ],
+      }),
+    ).toBe(without);
+  });
+
+  it.each([
+    [
+      'posts',
+      'Post',
+      'updateFirst',
+      (posts: SingleRowMutator) => posts.where(all()).updateFirst({ views: 1 }),
+    ],
+    ['posts', 'Post', 'deleteFirst', (posts: SingleRowMutator) => posts.where(all()).deleteFirst()],
+    [
+      'tags',
+      'Tag',
+      'updateFirst',
+      (tags: SingleRowMutator) => tags.where(all()).updateFirst({ name: 'x' }),
+    ],
+    ['tags', 'Tag', 'deleteFirst', (tags: SingleRowMutator) => tags.where(all()).deleteFirst()],
+  ] as const)(
+    'refuses %s %s %s after where(all()), which names no related row',
+    (relation, model, method, write) => {
+      expect(() => printUpdate({ [relation]: write })).toThrow(
+        expect.objectContaining({
+          code: 'ORM.WHERE_MISSING',
+          message: `Cannot ${method} ${model} through the relation ${relation}: it has no filter`,
+          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${method}. where(all()) names no row.`,
+          meta: { model, method, relation },
+        }),
+      );
+    },
+  );
+
   it.each([
     ['create', (inviter: LinkMutator) => inviter.create({ id: 9, name: 'Nia', email: 'nia@x.io' })],
     ['connect', (inviter: LinkMutator) => inviter.connect({ id: 2 })],
     ['disconnect', (inviter: LinkMutator) => inviter.disconnect()],
-    ['update', (inviter: LinkMutator) => inviter.update({ name: 'Grace H.' })],
-    ['delete', (inviter: LinkMutator) => inviter.delete()],
+    ['updateFirst', (inviter: LinkMutator) => inviter.updateFirst({ name: 'Grace H.' })],
+    ['deleteFirst', (inviter: LinkMutator) => inviter.deleteFirst()],
   ])(
-    'rejects update() data that sets the foreign key of a relation together with %s() on it',
+    'rejects updateFirst() data that sets the foreign key of a relation together with %s() on it',
     (_, invitedBy) => {
       expect(() => printUpdate({ invitedBy }, 'User', { name: 'Ada', invitedById: 3 })).toThrow(
         expect.objectContaining({
           code: 'ORM.ARGUMENT_INVALID',
           message:
-            'update() data sets "invitedById", the foreign key of relation "invitedBy", and also has a callback on "invitedBy"; set the foreign key or use the callback',
+            'updateFirst() data sets "invitedById", the foreign key of relation "invitedBy", and also has a callback on "invitedBy"; set the foreign key or use the callback',
           meta: {
             relation: 'invitedBy',
             problem: 'foreign-key-with-relation-mutation',
@@ -336,7 +408,7 @@ describe('rejections of update() and delete() on a relation', () => {
     },
   );
 
-  it('accepts update() data that leaves the foreign key of a relation with a callback undefined', () => {
+  it('accepts updateFirst() data that leaves the foreign key of a relation with a callback undefined', () => {
     expect(
       printUpdate({ invitedBy: (inviter: LinkMutator) => inviter.disconnect() }, 'User', {
         invitedById: undefined,
@@ -350,8 +422,8 @@ describe('rejections of update() and delete() on a relation', () => {
     );
   });
 
-  it('rejects an update or delete descriptor without a state or data as an invalid descriptor', () => {
-    for (const descriptor of [{ kind: 'delete' }, { kind: 'update', state: {} }]) {
+  it('rejects an updateFirst or deleteFirst descriptor without a state or data as an invalid descriptor', () => {
+    for (const descriptor of [{ kind: 'deleteFirst' }, { kind: 'updateFirst', state: {} }]) {
       expect(() => printUpdate({ profile: () => descriptor })).toThrow(
         expect.objectContaining({
           code: 'ORM.ARGUMENT_INVALID',
@@ -361,7 +433,7 @@ describe('rejections of update() and delete() on a relation', () => {
     }
   });
 
-  it('rejects update() inside create()', () => {
+  it('rejects updateFirst() inside create()', () => {
     const target = {
       context: getTestContext(),
       state: createCollectionFor('User').collection.state,
@@ -372,14 +444,14 @@ describe('rejections of update() and delete() on a relation', () => {
       id: 1,
       name: 'Ada',
       email: 'ada@example.com',
-      profile: (profile: SingleRowMutator) => profile.update({ bio: 'New' }),
+      profile: (profile: SingleRowMutator) => profile.updateFirst({ bio: 'New' }),
     };
 
     expect(() => createGraph(target, parsed('User', input))).toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        message: 'update() is only supported in update() nested mutations',
-        meta: { kind: 'update', relation: 'profile' },
+        message: 'updateFirst() is only supported in updateFirst() nested mutations',
+        meta: { kind: 'updateFirst', relation: 'profile' },
       }),
     );
   });

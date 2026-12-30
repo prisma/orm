@@ -22,7 +22,7 @@ import { structuredError } from '@internal/utils/structured-error';
 import { buildColumnCodecRef } from './contract-to-schema-ir';
 import { jsonPathText } from './json-path';
 import { isSqlModelStorage, tableControlPolicy } from './model-storage';
-import { joinedList } from './plan-text';
+import { joinedList, thenEmit, twoPlansText } from './plan-text';
 import type { SchemaTables } from './schema-tables';
 import type { SqlPlannerConflict } from './types';
 import { type UnlistedValueObjectPlace, valueObjectPlaces } from './value-object-field-planning';
@@ -207,17 +207,17 @@ function unlistedRefusal(
       : 'The plan rewrites an enum value inside JSON only in a column that holds a value object or a list of them.';
   const [first] = changes;
   invariant(first !== undefined, 'an enum with no changed value plans no rewrite to refuse');
-  const advice = `This change cannot be planned yet. Until it can, keep the members and stored values of enum "${enumText(enums, first.enumValue)}" as the origin contract has them, and plan again.`;
+  const advice = `This change cannot be planned yet. Until it can, ${thenEmit(`in the contract source, put back the members and stored values of enum "${enumText(enums, first.enumValue)}" as the origin contract has them`)}; then plan again.`;
   const statement = changes.find((change) => change.statement !== undefined)?.statement;
   if (statement === undefined) {
     return {
-      kind: 'unsupportedOperation',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `${changeText(enums, first)}: ${reason}`,
       why: `${why} ${advice}`,
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(contract, statement.to)}": ${reason}`,
     why: `${why} ${advice}`,
     refusedStatement: statement,
@@ -251,7 +251,7 @@ function unsupportedValue(
 ): SqlPlannerConflict {
   const text = enumValueStatementText(contract, value);
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot rewrite enum value "${text}": its stored value ${JSON.stringify(stored)} is not a string or a number`,
     why: `The plan rewrites the rows that hold a removed, renamed or changed enum value, and it compares only string and number values. Rewrite the rows that hold enum value "${text}" yourself, then plan again.`,
   };
@@ -284,7 +284,7 @@ function stillStoredRefusal(
   const holderText = enumValueStatementText(enums.contract, { ...statement.to, member: holder });
   const value = enums.text(stored);
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(enums.contract, statement.to)}": the destination enum still stores ${value}, as enum value "${holderText}"`,
     why: `A rename changes the stored value in every row that holds it, so the rows that hold ${value} for "${holderText}" would change too. Leave out this statement.`,
     refusedStatement: statement,
@@ -303,9 +303,9 @@ function mergingRefusal(
     member: holder,
   });
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(enums.contract, statement.to)}": the origin enum already stores ${enums.text(to)}, as enum value "${holderText}"`,
-    why: `A rename changes ${enums.text(from)} to ${enums.text(to)} in every row that holds it, which merges its data with the data of "${holderText}". Leave out this statement. To merge them on purpose, plan the change with migration plan and write this.replaceStoredValue(...) in the migration.ts it writes.`,
+    why: `A rename changes ${enums.text(from)} to ${enums.text(to)} in every row that holds it, which merges its data with the data of "${holderText}". Leave out this statement. To merge them on purpose, plan the change with \`prisma migration plan\`; then write this.replaceStoredValue(...) in the migration.ts that plan writes.`,
     refusedStatement: statement,
   };
 }
@@ -352,7 +352,11 @@ function cycleTwoPlans(
     ),
   );
   const member = `"${destinationMemberText(enums, first)}"`;
-  return `Make the change in two plans: first give ${member} a stored value no member stores, such as ${enums.text(swap)}, and give ${others}, and plan and apply that${withStatements ? ' with the same statements' : ''}; then give ${member} the stored value ${enums.text(first.to)}, and plan again${withStatements ? ' without them' : ''}.`;
+  return twoPlansText(
+    `give ${member} a stored value no member stores, such as ${enums.text(swap)}, and give ${others}`,
+    `give ${member} the stored value ${enums.text(first.to)}`,
+    withStatements,
+  );
 }
 
 function cycleRefusal(
@@ -367,7 +371,7 @@ function cycleRefusal(
     moves.map(({ from, to }) => `${enums.text(from)} to ${enums.text(to)}`),
   );
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot rename enum value "${enumValueStatementText(enums.fromContract, statement.from)}" to "${enumValueStatementText(enums.contract, statement.to)}": the renames move stored values in a cycle, ${listed}, and a rewrite of one would overwrite the other before it is read`,
     why: `${CYCLE_WHY} ${cycleTwoPlans(moves, enums, swap)}`,
     refusedStatement: statement,
@@ -389,9 +393,9 @@ function changeMergingRefusal(
   const fromText = enums.text(change.from);
   const toText = enums.text(to);
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `${changeText(enums, change)}: the origin enum stores ${toText} as enum value "${holderText}"`,
-    why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. Make the change in two plans: first remove enum value "${holderText}", and plan and apply that; then give "${member}" the stored value ${toText}, and plan again. The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
+    why: `A changed stored value is rewritten in every row that holds it, so the rows of "${member}" would hold ${toText} as the rows of "${holderText}" do, and their data would merge. ${twoPlansText(`remove enum value "${holderText}"`, `give "${member}" the stored value ${toText}`)} The first plan asks about the rows that hold ${toText}. If you answer it with --delete ${holderText}, a column that takes no NULL cannot keep those rows: before that plan applies, delete them in the database, or set them to ${fromText} there to merge their data with the data of "${member}" on purpose.`,
   };
 }
 
@@ -408,7 +412,7 @@ function changeCycleRefusal(
     ({ enumValue }) => `"${enumValueStatementText(enums.fromContract, enumValue)}"`,
   );
   return {
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot change the stored values of enum "${enumText(enums, first.enumValue)}": enum values ${joinedList(members)} move stored values in a cycle, ${joinedList(moves.map(({ from, to }) => `${enums.text(from)} to ${enums.text(to)}`))}, and a rewrite of one would overwrite the other before it is read`,
     why: `${CYCLE_WHY} ${cycleTwoPlans(moves, enums, swap)}`,
   };

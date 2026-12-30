@@ -1,14 +1,19 @@
+---
+type: ADR
+title: "Single-tier runtime: collapse `runtime-executor` into `framework-components`"
+description: "The runtime of each database family is one class that extends the abstract `RuntimeCore`, and wraps no second runtime. `RuntimeCore`, the code that runs middleware and the interfaces for both stand in the core layer of the framework, and know nothing of SQL or MongoDB. The names of hooks and functions in the examples are old."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 204 — Single-tier runtime: collapse `runtime-executor` into `framework-components`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 > **Update — the hooks are removed.** The middleware hooks `beforeExecute` and `afterExecute` this ADR describes no longer exist. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced them with lifecycle events and interceptors on a tree of activities.
 
 ## Status
 
 Accepted.
-
-## Supersedes
-
-- [ADR 140 — Package Layering & Target-Family Namespacing](ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md), specifically the "Runtime Separation" section that introduced the two-tier runtime model. The rest of ADR 140's package-layering, plane-boundary, and naming guidance is unchanged.
 
 ## Decision
 
@@ -77,7 +82,7 @@ Adding a new family runtime — Cassandra, Document, anything else — is one co
 
 ## Background — the world this replaces
 
-ADR 140 set up a **two-tier** runtime: a target-agnostic kernel (`@internal/runtime-executor`) owned the SPI and middleware lifecycle, and family runtimes implemented that SPI by **composing** an inner `runtime-executor` instance with their own lowering and driver code.
+An earlier design set up a **two-tier** runtime: a target-agnostic kernel (`@internal/runtime-executor`) owned the SPI and middleware lifecycle, and family runtimes implemented that SPI by **composing** an inner `runtime-executor` instance with their own lowering and driver code.
 
 In practice the two tiers carried very little independent value:
 
@@ -123,7 +128,7 @@ Family runtimes import the SPI from the core layer of the framework domain — t
 
 ## Trade-offs
 
-- **The runtime SPI is no longer in a layer named `runtime`.** Readers used to ADR 140's two-tier model may look for it there first. The durable architecture docs ([Package-Layering](../Package-Layering.md), [subsystem doc 4](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md)) now point at the core layer, but anyone with the old map will need to reorient.
+- **The runtime SPI is no longer in a layer named `runtime`.** Readers used to the earlier two-tier model may look for it there first. The durable architecture docs ([Package-Layering](../Package-Layering.md), [subsystem doc 4](../subsystems/4.%20Runtime%20%26%20Middleware%20Framework.md)) now point at the core layer, but anyone with the old map will need to reorient.
 - **Composition gives way to subclassing.** Wrapping pre-/post-execution behavior was easy with the old composed-kernel pattern (instantiate the kernel, hold it as a field, intercept at the boundary). Now a family must subclass `RuntimeCore` to do equivalent work. The lifecycle template is enforced in exchange — but the cost is real for families that wanted maximal flexibility at the wrapper boundary.
 
 ## Alternatives considered

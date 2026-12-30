@@ -181,7 +181,7 @@ withTempDir(({ createTempDir }) => {
           'The conversion of field \\"User.age\\" failed with an error in its expression.',
         );
         expect(expressionErrorAdvice).toContain(
-          `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`, run \`node ${relative(ctx.testDir, migrationTs)}`,
+          `Fix the conversion in \`${relative(ctx.testDir, migrationTs)}\`; then run \`node ${relative(ctx.testDir, migrationTs)}`,
         );
         expect(expressionErrorAdvice).toContain('db migrate');
 
@@ -325,7 +325,7 @@ withTempDir(({ createTempDir }) => {
           '1 row of "user" holds NULL in "nick", so it cannot become required.',
         );
         expect(JSON.stringify(engineError(failed)?.nextActions)).toContain(
-          'Set a value in that row and re-run',
+          'Set a value in that row; then run',
         );
 
         await sql(db.connectionString, `UPDATE "user" SET nick = 'anon' WHERE nick IS NULL`);
@@ -368,7 +368,7 @@ withTempDir(({ createTempDir }) => {
           .map((action) => action.label)
           .join('\n');
         const followed =
-          /keep the field optional: .*?delete `([^`]+)`.*?plan it again with `\S+ migration plan ([^`]+)`/i.exec(
+          /to keep the field optional, .*?then delete `([^`]+)`.*?plan the migration again with `\S+ migration plan ([^`]+)`/i.exec(
             advice,
           );
         expect(followed, advice).not.toBeNull();

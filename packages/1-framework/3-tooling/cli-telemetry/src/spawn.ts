@@ -1,5 +1,4 @@
 import { fork } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { ifDefined } from '@internal/utils/defined';
 import { resolveTelemetryEndpoint } from './endpoint';
 import { resolveGating } from './gating';
@@ -48,12 +47,6 @@ export interface RunTelemetryInputs {
    * `import.meta.url`.
    */
   readonly senderPath: string;
-  /**
-   * `isCI()` result from the consumer. Telemetry is suppressed when
-   * `true` regardless of the stored consent answer — CI environments
-   * never emit (matches the colour-output convention's CI suppression).
-   */
-  readonly isCI: boolean;
   /** Process env to read for opt-out signals. Defaults to `process.env`. */
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Cached user config when the caller already read it to resolve gates before other work. */
@@ -73,14 +66,10 @@ export interface RunTelemetryInputs {
  */
 export type TelemetryRunOutcome =
   | { readonly spawned: true }
-  | { readonly spawned: false; readonly reason: 'gated-off' | 'ci' | 'fork-failed' };
+  | { readonly spawned: false; readonly reason: 'gated-off' | 'fork-failed' };
 
 export function runTelemetry(inputs: RunTelemetryInputs): TelemetryRunOutcome {
   const env = inputs.env ?? process.env;
-
-  if (inputs.isCI) {
-    return { spawned: false, reason: 'ci' };
-  }
 
   const config = inputs.userConfig ?? readUserConfig();
   const gating = resolveGating({ env, config });
@@ -128,15 +117,4 @@ export function runTelemetry(inputs: RunTelemetryInputs): TelemetryRunOutcome {
     }
     return { spawned: false, reason: 'fork-failed' };
   }
-}
-
-/**
- * Resolve the path to the compiled sender entry relative to a consumer
- * that has captured its own `import.meta.url`. The CLI's
- * `tsdown`-emitted entry sits at `<package>/dist/sender.mjs`; the
- * consumer asks `senderModuleUrl()` and forwards the result to
- * `runTelemetry({ senderPath })`.
- */
-export function senderModuleUrl(importMetaUrl: string): string {
-  return fileURLToPath(new URL('./sender.mjs', importMetaUrl));
 }

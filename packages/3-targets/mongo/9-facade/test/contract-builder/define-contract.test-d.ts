@@ -36,7 +36,7 @@ const withFactory = defineContract({}, ({ model: m, field: f, type: t }) => ({
 expectTypeOf(withFactory.target).toEqualTypeOf<'mongo'>();
 expectTypeOf<SoleNamespaceModels<typeof withFactory>['Post']>().not.toBeNever();
 
-// A deprecated PSL scalar name is a PSL name only; the convenience types have helpers
+// Int64 was renamed Int64BigInt; the convenience types have helpers
 expectTypeOf(type).not.toHaveProperty('Int64');
 expectTypeOf(type).toHaveProperty('Int');
 expectTypeOf(type).toHaveProperty('Float');

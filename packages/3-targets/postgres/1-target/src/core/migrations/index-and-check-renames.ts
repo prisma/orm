@@ -1,7 +1,7 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlMigrationPlannerPlanOptions } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { parseWireName } from '@internal/sql-schema-ir/naming';
 import { SqlCheckConstraintIR, SqlIndexIR } from '@internal/sql-schema-ir/types';
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';

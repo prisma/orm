@@ -13,6 +13,7 @@ import type {
   ResolveDotPathType,
 } from '../src/field-accessor';
 import type { MongoOrmClient } from '../src/mongo-orm';
+import type { MongoPreparedCollection } from '../src/prepared-collection';
 import type {
   CreateInput,
   EmbedRelationKeys,
@@ -25,6 +26,7 @@ import type {
   NoIncludes,
   ReferenceRelationKeys,
   ResolvedCreateInput,
+  UpdateInput,
   VariantCreateInput,
   VariantModelRow,
 } from '../src/types';
@@ -258,17 +260,74 @@ test('orderBy() rejects unknown field names', () => {
 
 // --- Chained method result types ---
 
-test('where().select().all() returns AsyncIterableResult<InferRootRow>', () => {
+test('where().select().all() returns rows of the selected fields only', () => {
   const col = {} as MongoCollection<Contract, 'User'>;
   const result = col
     .where({} as never)
     .select('name')
     .all();
-  expectTypeOf(result).toExtend<AsyncIterableResult<InferRootRow<Contract, 'User'>>>();
+  expectTypeOf(result).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+});
+
+test('select() adds to the fields an earlier select() chose, and _id only when selected', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.select('name').select('email').first()).toEqualTypeOf<
+    Promise<{ name: string; email: string } | null>
+  >();
+  expectTypeOf(col.select('_id', 'name').firstOrThrow()).resolves.toHaveProperty('_id');
+  expectTypeOf(col.select('name').firstOrThrow()).resolves.not.toHaveProperty('_id');
+});
+
+test('select() keeps included relations in the row', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.include('tasks').select('name').firstOrThrow()).toEqualTypeOf<
+    Promise<{ name: string; tasks: InferFullRow<Contract, 'Task'>[] }>
+  >();
+});
+
+test('select() narrows each variant row of a polymorphic model', () => {
+  const col = {} as MongoCollection<Contract, 'Task'>;
+  expectTypeOf(col.select('title', 'type').firstOrThrow()).toEqualTypeOf<
+    Promise<{ title: string; type: 'bug' } | { title: string; type: 'feature' }>
+  >();
+});
+
+test('select() narrows the prepared reads and the reads behind updateAll and deleteAll', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  const selected = col.where({ name: 'x' }).select('name');
+  expectTypeOf(selected._row).toEqualTypeOf<{ name: string } | undefined>();
+  expectTypeOf(selected.prepared).toEqualTypeOf<MongoPreparedCollection<{ name: string }>>();
+  expectTypeOf(selected.updateAll({ email: 'x' })).toEqualTypeOf<
+    AsyncIterableResult<{ name: string }>
+  >();
+  expectTypeOf(selected.deleteAll()).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+});
+
+test('select() narrows the rows every write returns', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  const selected = col.where({ name: 'x' }).select('name');
+  const user = { name: 'Ann', email: 'a@x.io', loginCount: 1, tags: [], homeAddress: null };
+  expectTypeOf(selected.create(user)).toEqualTypeOf<Promise<{ name: string }>>();
+  expectTypeOf(selected.createAll([user])).toEqualTypeOf<AsyncIterableResult<{ name: string }>>();
+  expectTypeOf(selected.updateFirst({ email: 'b@x.io' })).toEqualTypeOf<
+    Promise<{ name: string } | null>
+  >();
+  expectTypeOf(selected.deleteFirst()).toEqualTypeOf<Promise<{ name: string } | null>>();
+  expectTypeOf(selected.upsert({ create: user, update: { email: 'b@x.io' } })).toEqualTypeOf<
+    Promise<{ name: string }>
+  >();
+});
+
+test('select() with no fields leaves the row type as it was', () => {
+  const col = {} as MongoCollection<Contract, 'User'>;
+  expectTypeOf(col.select().first()).toEqualTypeOf<ReturnType<typeof col.first>>();
+  expectTypeOf(col.select('name').select().first()).toEqualTypeOf<
+    Promise<{ name: string } | null>
+  >();
 });
 
 type AssigneeRelation<Nullable extends boolean> = {
-  readonly to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'User' };
+  readonly to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   readonly cardinality: 'N:1';
   readonly nullable: Nullable;
   readonly on: {
@@ -280,11 +339,11 @@ type AssigneeRelation<Nullable extends boolean> = {
 type ContractWithAssignee<Nullable extends boolean> = Omit<Contract, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
-          readonly User: Contract['domain']['namespaces']['__unbound__']['models']['User'];
+          readonly User: Contract['domain']['namespaces']['unbound']['models']['User'];
           readonly Task: Omit<
-            Contract['domain']['namespaces']['__unbound__']['models']['Task'],
+            Contract['domain']['namespaces']['unbound']['models']['Task'],
             'relations'
           > & { readonly relations: { readonly assignee: AssigneeRelation<Nullable> } };
         };
@@ -470,6 +529,43 @@ test('a variant helper result rejects a second variant selection', () => {
   expectTypeOf(bugs().where({ title: 'X' })).not.toBeNever();
   // @ts-expect-error bugs() already selected a variant
   bugs().variant('feature');
+});
+
+test('a variant collection updates its own fields by object', () => {
+  const bugs = ({} as MongoCollection<Contract, 'Task'>).variant('bug').where({ title: 'Crash' });
+  expectTypeOf<{ severity: string; title: string }>().toExtend<
+    UpdateInput<Contract, 'Task', 'bug'>
+  >();
+  expectTypeOf<{ priority: string }>().not.toExtend<UpdateInput<Contract, 'Task', 'bug'>>();
+  bugs.updateFirst({ severity: 'high' });
+  bugs.updateAll({ severity: 'high' });
+  bugs.upsert({
+    create: { title: 'Crash', assigneeId: 'a1', severity: 'high', comments: [] },
+    update: { severity: 'low' },
+  });
+  // @ts-expect-error priority is a Feature field
+  bugs.updateFirst({ priority: 'p1' });
+});
+
+test('a variant collection updates its own fields by callback', () => {
+  const bugs = ({} as MongoCollection<Contract, 'Task'>).variant('bug').where({ title: 'Crash' });
+  bugs.updateFirst((u) => [u.severity.set('high'), u.title.set('Crash')]);
+  bugs.updateAll((u) => [u.severity.set('high')]);
+  bugs.updateAndCount((u) => [u.severity.unset()]);
+  bugs.upsert({
+    create: { title: 'Crash', assigneeId: 'a1', severity: 'high', comments: [] },
+    update: (u) => [u.severity.set('low')],
+  });
+  // @ts-expect-error priority is a Feature field
+  bugs.updateFirst((u) => [u.priority.set('p1')]);
+});
+
+test('the base collection does not update variant fields', () => {
+  const tasks = ({} as MongoCollection<Contract, 'Task'>).where({ title: 'Crash' });
+  // @ts-expect-error severity is a Bug field; select the variant to update it
+  tasks.updateFirst({ severity: 'high' });
+  // @ts-expect-error severity is a Bug field; select the variant to update it
+  tasks.updateFirst((u) => [u.severity.set('high')]);
 });
 
 test('a zero-argument custom helper exposes the variant collection and create input', () => {

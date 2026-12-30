@@ -64,6 +64,7 @@ function parsePolicySelect(schema: string): ParsedPolicySelect {
     sources,
   });
   const { binder, diagnostics: binderDiagnostics } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {

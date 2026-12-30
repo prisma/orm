@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, test } from 'vitest';
-import type { PgvectorNearestMethods } from '../src/core/nearest-collection-method';
+import type { NearestOptions, PgvectorNearestMethods } from '../src/core/nearest-collection-method';
 import type { Vector } from '../src/types/codec-types';
 
 type VectorField<Length extends number> = {
@@ -34,7 +34,10 @@ describe('the pgvector nearest-neighbour collection methods', () => {
   test('are one per vector field that is not a list, taking a vector of the field length, ordering only', () => {
     expectTypeOf<MethodsFor<PostFields>>().toEqualTypeOf<{
       readonly embedding_nearest: {
-        readonly parameters: readonly [vector: Vector<1536>, maxDistance?: number];
+        readonly parameters: readonly [
+          vector: Vector<1536>,
+          maxDistanceOrOptions?: number | NearestOptions,
+        ];
         readonly filters: false;
         readonly orders: true;
       };
@@ -49,7 +52,7 @@ describe('the pgvector nearest-neighbour collection methods', () => {
       };
     }>;
     expectTypeOf<Methods['embedding_nearest']['parameters']>().toEqualTypeOf<
-      readonly [vector: Vector, maxDistance?: number]
+      readonly [vector: Vector, maxDistanceOrOptions?: number | NearestOptions]
     >();
   });
 
@@ -64,4 +67,14 @@ test('a vector typed with another length is refused', () => {
   // @ts-expect-error the field holds vectors of length 1536
   const parameters: Parameters = [wrongLength];
   expectTypeOf(parameters).not.toBeAny();
+});
+
+test('the options name a distance, a maximum distance and a precision', () => {
+  type Options = Exclude<MethodsFor<PostFields>['embedding_nearest']['parameters'][1], number>;
+  expectTypeOf<Exclude<Options, undefined>>().toEqualTypeOf<NearestOptions>();
+  expectTypeOf<NearestOptions>().toEqualTypeOf<{
+    readonly distance?: 'cosine' | 'l2' | 'innerProduct' | 'l1';
+    readonly maxDistance?: number;
+    readonly precision?: 'half';
+  }>();
 });

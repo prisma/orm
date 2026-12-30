@@ -10,7 +10,7 @@ const mariadbStaticEntry = createMysqlStatic({ target: mariadbTarget, adapter: m
  */
 export const contractFromJson = mariadbStaticEntry.contractFromJson;
 
-/** The query surfaces of a MariaDB client without a driver: `sql`, `raw`, `enums` and `toSql`. */
+/** The query surfaces of a MariaDB client without a driver: `sql`, `raw`, `enums`, `toSql` and `fragment`. */
 const mariadbStatic: MysqlStaticFactory<MariadbTargetId> = mariadbStaticEntry.staticContext;
 
 export default mariadbStatic;

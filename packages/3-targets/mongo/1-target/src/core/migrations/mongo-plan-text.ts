@@ -46,7 +46,7 @@ export function capitalized(text: string): string {
 
 /** The steps of a migration the user writes by hand, which rewrites `what` with the other operations of the change. */
 export function handWrittenMigrationSteps(what: string): string {
-  return `run prisma migration new, and in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.`;
+  return `run \`prisma migration new\`; then, in the operations of the migration.ts it writes, rewrite ${what} yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.`;
 }
 
 /** Why a MongoDB plan must be safe to run again: its operations run one at a time, and only the documents say which ran. */
@@ -55,7 +55,7 @@ export const ONE_AT_A_TIME =
 
 /** The route for keeping data a plan cannot keep: a hand-written migration, which only `migration plan` users write. */
 export function handWrittenRoute(what: string): string {
-  return `With migration plan, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(what)}`;
+  return `With \`prisma migration plan\`, write this change as a hand-written migration instead: ${handWrittenMigrationSteps(what)}`;
 }
 
 function movingText({ copies }: DocumentMove): string {
@@ -345,4 +345,54 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
     `${MOVE_LIMITS}${merges.length === 0 ? '' : MERGE_LIMITS}${outLimits(outs)}${sharedTargetText(merges)}`,
     stopText(moves),
   ].join('\n\n');
+}
+
+/**
+ * The step after every change of the contract source: commands read the emitted contract, not the
+ * source, so a change the user makes there reaches them only once it is emitted.
+ */
+const EMIT_STEP = 'run `prisma contract emit`';
+
+/** `change`, which does not say where it is made: "X in the contract source; then run `prisma contract emit`". */
+export function changeInContractSource(change: string): string {
+  return thenEmit(`${change} in the contract source`);
+}
+
+/** `change`, which itself says it is made in the contract source, then the emit step: "X; then run `prisma contract emit`". */
+export function thenEmit(change: string): string {
+  return `${change}; then ${EMIT_STEP}`;
+}
+
+/**
+ * A change made in two plans, each after its own change of the contract source: `first` frees what
+ * the change needs, and `then` makes it. Each plan reads the emitted contract, so each step runs
+ * `prisma contract emit` before it plans. `statements` names the statements the first plan repeats
+ * and the second leaves out; `firstDoes` says what applying the first plan achieves.
+ */
+export function twoPlansText(
+  first: string,
+  then: string,
+  options: {
+    readonly statements?: 'statement' | 'statements' | undefined;
+    readonly firstDoes?: string | undefined;
+  } = {},
+): string {
+  const { statements, firstDoes } = options;
+  const repeated = statements === undefined ? '' : ` with the same ${statements}`;
+  const leftOut =
+    statements === undefined ? '' : ` without ${statements === 'statement' ? 'it' : 'them'}`;
+  const achieves = firstDoes === undefined ? '' : `, ${firstDoes}`;
+  return `Make the change in two plans. First, ${thenEmit(`in the contract source, ${first}`)}; then plan and apply that${repeated}${achieves}. Second, ${thenEmit(then)}; then plan again${leftOut}.`;
+}
+
+/**
+ * A change made as two changes of the contract source, each emitted and applied before the next, by
+ * a migration or by `db update`: `first` frees what the change needs, and `then` makes it.
+ */
+export function twoContractChangesText(
+  first: string,
+  then: string,
+  firstApplied = 'by a migration or by db update',
+): string {
+  return `Make the change as two changes to the contract source. First, ${thenEmit(first)}; then apply that, ${firstApplied}. Second, ${thenEmit(then)}; then apply that.`;
 }

@@ -6,6 +6,7 @@ import type {
 import { isAuthoringPslBlockDescriptor } from '@internal/framework-components/authoring';
 import type { PslExtensionBlock } from '@internal/framework-components/psl-ast';
 import { UNSPECIFIED_PSL_NAMESPACE_ID } from '@internal/framework-components/psl-ast';
+import { isCapabilityKey, isPslIdentifier } from '@internal/psl-parser';
 import { contractError } from './contract-errors';
 import type { PrintDocument, PrintNamespaceSection } from './print-document';
 import type { PrinterField, PrinterNamedType } from './types';
@@ -68,6 +69,10 @@ export function serializePrintDocument(
   const sections: string[] = [];
 
   sections.push(doc.headerComment);
+
+  if (doc.capabilityIncludes.length > 0 || doc.requiredCapabilities.length > 0) {
+    sections.push(serializeCapabilitiesBlock(doc.capabilityIncludes, doc.requiredCapabilities));
+  }
 
   const namedTypeEntries = [...doc.namedTypes].sort((a, b) => compareCodeUnits(a.name, b.name));
   if (namedTypeEntries.length > 0) {
@@ -163,6 +168,32 @@ function wrapNamespaceBlock(name: string, innerSections: readonly string[]): str
     )
     .join('\n\n');
   return `namespace ${name} {\n${indented}\n}`;
+}
+
+function serializeCapabilitiesBlock(includes: readonly string[], keys: readonly string[]): string {
+  const lines = ['capabilities {'];
+  for (const name of includes) {
+    if (!isPslIdentifier(name)) {
+      throw contractError(
+        'CONTRACT.PRINT_UNSUPPORTED',
+        `The capabilities block includes the list "${name}", which a capabilities block cannot write: an included list is named by an identifier, as in "+version15"`,
+        { meta: { reason: 'capability-list-unwritable', name } },
+      );
+    }
+    lines.push(`${PSL_INDENT_UNIT}+${name}`);
+  }
+  for (const key of keys) {
+    if (!isCapabilityKey(key)) {
+      throw contractError(
+        'CONTRACT.PRINT_UNSUPPORTED',
+        `The contract requires the capability "${key}", which a capabilities block cannot write: a key there is a prefix and a name joined by a dot, as in "db.returning"`,
+        { meta: { reason: 'capability-key-unwritable', key } },
+      );
+    }
+    lines.push(`${PSL_INDENT_UNIT}${key}`);
+  }
+  lines.push('}');
+  return lines.join('\n');
 }
 
 function serializeTypesBlock(namedTypes: readonly PrinterNamedType[]): string {

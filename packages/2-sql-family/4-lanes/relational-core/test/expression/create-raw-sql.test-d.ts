@@ -2,12 +2,12 @@ import { assertType, test } from 'vitest';
 import { ColumnRef, type ParamRef, type RawSqlLiteral } from '../../src/exports/ast';
 import {
   buildOperation,
-  createRawSql,
   type Expression,
   param,
   type RawSqlTag,
   type ScopeField,
 } from '../../src/exports/expression';
+import { createRawSql } from '../../src/expression';
 
 // Minimal stub adapter — only the type matters here.
 const stubAdapter = {

@@ -22,8 +22,8 @@ type SqlEntries<TContract extends Contract<SqlStorage>> = DefaultNamespaceEntrie
 
 /**
  * The single-namespace SQL accessors: `table`/`valueSet` top-level, pack kinds
- * under `entries`. A target that never emits a built-in kind (SQLite has
- * `sql.enums: false`, so it emits no `valueSet`) resolves that slot to an empty
+ * under `entries`. A target that never emits a built-in kind (SQLite's list
+ * has no `db.enums`, so it emits no `valueSet`) resolves that slot to an empty
  * map.
  */
 export type SqlSingleNamespaceAccessors<TContract extends Contract<SqlStorage>> =
@@ -36,7 +36,7 @@ export type SqlSingleNamespaceAccessors<TContract extends Contract<SqlStorage>> 
  *  - `view.table.<name>` / `view.valueSet.<name>` — built-in kinds, sole
  *    namespace unwrapped to the root; pack kinds under `view.entries.<kind>`.
  *  - `view.namespace.<id>` — the namespace-keyed entity map (SQLite's sole
- *    namespace is `__unbound__`). Mirrors the runtime `db.enums` pattern.
+ *    namespace is `unbound`). Mirrors the runtime `db.enums` pattern.
  */
 export type SqlSingleNamespaceView<TContract extends Contract<SqlStorage>> = TContract &
   SqlSingleNamespaceAccessors<TContract> & {
@@ -71,7 +71,7 @@ export function buildSqlSingleNamespaceView<TContract extends Contract<SqlStorag
  * Schema-qualified SQL view: the deserialized contract intersected with a single
  * `view.namespace.<id>` member — every schema reached by raw id
  * (`view.namespace.public.table.users`), mirroring the runtime `db.enums.<ns>`
- * keying exactly (the default schema keeps its literal `__unbound__` id). There
+ * keying exactly (the default schema keeps its literal `unbound` id). There
  * is NO root schema-name promotion, so there is no collision with contract
  * envelope fields — `view.storage` is always the contract's `storage`. Postgres
  * uses this; SQLite (single default namespace) uses

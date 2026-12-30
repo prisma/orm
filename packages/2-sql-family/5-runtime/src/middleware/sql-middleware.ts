@@ -65,11 +65,13 @@ export interface SqlMiddleware<TCodecMap extends Record<string, unknown> = Recor
    * Runs after lowering, before parameter encoding: `beforeCompile → lowerSqlPlan → beforeEncode → encodeParams → intercept → driver`. Throw to block the statement.
    *
    * `plan.params[i]` is the user-domain value the mutator's `entries()` surfaces. Changes made through `params.replaceValue` / `replaceValues` are encoded through the column's codec. A body that ignores `ctx.signal` still fails promptly with `RUNTIME.ABORTED { phase: 'beforeEncode' }`.
+   *
+   * The SQL runtime always passes `params`, so it is required here though `RuntimeMiddleware` declares it optional. That narrowing compiles only because this is method syntax, which TypeScript checks bivariantly; keep it a method.
    */
   beforeEncode?(
     plan: SqlExecutionPlan,
     ctx: SqlMiddlewareContext,
-    params?: SqlParamRefMutator<TCodecMap>,
+    params: SqlParamRefMutator<TCodecMap>,
   ): void | Promise<void>;
   intercept?: {
     onQuery?(

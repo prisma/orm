@@ -1,15 +1,17 @@
 import postgresAdapterControl from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverControl from '@internal/driver-postgres/control';
-import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyControl from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { Collection } from '@internal/sql-orm-client';
 import type { SqlMiddleware, SqlRuntimeExtensionDescriptor } from '@internal/sql-runtime';
 import postgresTargetControl from '@internal/target-postgres/control';
 import { createDevDatabase, type DevDatabase, timeouts, withDevDatabase } from '@repo/test-utils';
 import { afterAll, expect } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import { withReturningCapability } from './collection-fixtures';
 import {
   contextFor,
@@ -80,15 +82,13 @@ export function createReturningUsersCollectionWithout(
   strategy: IncludeStrategy = 'join',
 ) {
   const base = withReturningCapability(getTestContract());
-  const capabilities: Record<string, Record<string, unknown>> = {};
-  for (const [group, entries] of Object.entries(base.capabilities)) {
-    capabilities[group] = Object.fromEntries(
-      Object.entries(entries as Record<string, unknown>).filter(
-        ([key]) => !capabilityKeys.includes(key),
-      ),
-    );
-  }
-  const context = contextFor({ ...base, capabilities } as TestContract, strategy);
+  const capabilities = base.requiredCapabilities.filter(
+    (key) => !capabilityKeys.includes(key.slice(key.indexOf('.') + 1)),
+  );
+  const context = contextFor(
+    { ...base, requiredCapabilities: capabilities } as unknown as TestContract,
+    strategy,
+  );
   return new Collection({ runtime, context }, 'User', { namespaceId: 'public' });
 }
 
@@ -152,6 +152,7 @@ export async function withPushedContractRuntime(
       }
 
       const plan = planResult.plan;
+      await createPrismaTables(driver);
       const runner = postgresTargetControl.createRunner(controlFamily);
       const executeResult = await runner.execute({
         driver,
@@ -161,7 +162,7 @@ export async function withPushedContractRuntime(
             plan,
             migrationEdges: [
               buildFabricatedMigrationEdge({
-                currentMarkerStorageHash: plan.origin?.storageHash,
+                currentSignatureStorageHash: plan.origin?.storageHash,
                 destinationStorageHash: plan.destination.storageHash,
                 operationCount: plan.operations.length,
               }),

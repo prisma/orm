@@ -1,17 +1,16 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
-import postgresDriver from '@internal/driver-postgres/runtime';
+import postgresDriver, { type PostgresPassword } from '@internal/driver-postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { CollectionClasses, NoCollectionClasses } from '@internal/sql-orm-client';
-import type { Runtime } from '@internal/sql-runtime';
+import type { ClientRuntime, Runtime } from '@internal/sql-runtime';
 import {
   createExecutionContext,
   createSqlExecutionStack,
   toRuntimeOptions,
-  warnOfCapabilitiesNotProvided,
 } from '@internal/sql-runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { Client, Pool } from 'pg';
 import { postgresError } from '../errors';
 import { validatePostgresContract } from '../static/contract-from-json';
@@ -44,27 +43,35 @@ import type { PostgresStackProvides } from './stack-capabilities';
 
 export interface PostgresClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > extends PostgresQueryMembers<TContract, TCollections>,
     PostgresStaticMembers<TContract>,
     PostgresRuntimeBoundMembers<TContract, TCollections>,
     PostgresLifecycleMembers {
-  connect(bindingInput?: PostgresBindingInput): Promise<Runtime>;
+  connect(bindingInput?: PostgresBindingInput): Promise<ClientRuntime>;
 }
 
 export interface PostgresOptionsBase extends PostgresExecutionOptions {
   readonly poolOptions?: PostgresPoolOptions;
 }
 
-export interface PostgresBindingOptions {
-  readonly binding?: PostgresBinding;
-  readonly url?: string;
-  readonly pg?: Pool | Client;
-}
+export type PostgresBindingOptions =
+  | {
+      readonly url: string;
+      readonly password?: PostgresPassword;
+      readonly binding?: never;
+      readonly pg?: never;
+    }
+  | {
+      readonly binding?: PostgresBinding;
+      readonly url?: string;
+      readonly pg?: Pool | Client;
+      readonly password?: never;
+    };
 
 export type PostgresOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 > = PostgresBindingOptions &
   PostgresOptionsBase & {
     readonly contract: TContract;
@@ -76,6 +83,11 @@ export type PostgresOptions<
  * `contractFromJson` for an emitted contract, or a TypeScript-authored contract. A contract is
  * validated once, however many clients are built from it. The static query surfaces are available
  * at once; the pool is created on the first query or `connect()`.
+ *
+ * With `url`, or `binding: { kind: 'url', url }`, a `password` can log in where the url has none:
+ * a string, or a function that returns the password or a promise of it, such as a short-lived IAM
+ * token, which pg calls each time the pool opens a new connection and the server asks for a
+ * password.
  *
  * @example
  * ```ts
@@ -90,7 +102,7 @@ export type PostgresOptions<
  */
 export default function postgres<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(
   options: PostgresOptions<TContract, TCollections> & PostgresStackProvides<TContract>,
 ): PostgresClient<TContract, TCollections> {
@@ -110,13 +122,13 @@ export default function postgres<
     contract,
     stack,
   });
-  warnOfCapabilitiesNotProvided(contract, stack, options);
   const {
     sql,
     raw: rawSqlTag,
     enums,
     nativeEnums,
     toSql,
+    fragment,
   } = buildPostgresStaticContext<TContract>(contract, context, stack);
 
   let runtimeInstance: Runtime | undefined;
@@ -135,7 +147,7 @@ export default function postgres<
 
   const connectDriver = async (resolvedBinding: PostgresBinding): Promise<void> => {
     if (driverConnected) return;
-    if (!runtimeDriver) throw new InternalError('Postgres runtime driver missing');
+    if (!runtimeDriver) throw new InvariantError('Postgres runtime driver missing');
     if (connectPromise) return connectPromise;
     connectPromise = connectWithBinding(runtimeDriver, resolvedBinding, options)
       .then(() => {
@@ -215,6 +227,7 @@ export default function postgres<
     nativeEnums,
     raw: rawSqlTag,
     toSql,
+    fragment,
     context,
     contract,
     stack,

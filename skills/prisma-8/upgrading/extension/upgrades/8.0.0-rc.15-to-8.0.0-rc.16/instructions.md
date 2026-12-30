@@ -38,7 +38,7 @@ changes:
         - '\bcontext\.authoringContributions\.dataTypes\b'
   - id: cast-rule-moves-to-the-framework
     summary: |
-      `entryForTag`, `WrittenValue` and `DataTypeSupport` are no longer exported from `@internal/sql-contract-psl/resolution`. Import them from `@internal/framework-components/authoring`, which also exports the cast rule for one written value. `DefaultRefusal` is the framework's refusals plus the default-only ones: its `no-cast` arm names `receivingType`, not `columnType`, and `readDataTypeDefault` takes `dataTypes`, not `support`.
+      `entryForTag`, `WrittenValue` and `DataTypeSupport` are no longer exported from `@prisma/orm-family-sql`. Import them from `@prisma/orm-framework/components/authoring`, which also exports the cast rule for one written value. `DefaultRefusal` is the framework's refusals plus the default-only ones: its `no-cast` arm names `receivingType`, not `columnType`, and `readDataTypeDefault` takes `dataTypes`, not `support`.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -93,7 +93,7 @@ Engine 0.6.2 required ArkType `2.2.3` exactly, while the Prisma ORM packages acc
 `ControlDefaultRegistries` held the function registry and the stack's data type authoring entries. It now holds only `defaultFunctionRegistry`. The data types move to the attribute spec context, with their lookup:
 
 ```ts
-import type { DataTypeSupport } from '@internal/framework-components/authoring';
+import type { DataTypeSupport } from '@prisma/orm-framework/components/authoring';
 
 interface AttributeSpecContext {
   readonly symbols: SymbolTable;
@@ -121,7 +121,7 @@ Where code builds a spec context, a binder or a Mongo interpreter input, move th
 - `createSqlBinder` and `createMongoBinder` require `dataTypes`.
 - `interpretPslDocumentToMongoContract` and the Prisma 6 MongoDB contract source's `interpretPrisma6Documents` require `dataTypes`.
 - A spec context literal (`{ symbols, model, controlMutationDefaults }`) adds `dataTypes`.
-- A stack that registers no data types, and a test that needs none, passes `EMPTY_DATA_TYPES` from `@internal/psl-parser`.
+- A stack that registers no data types, and a test that needs none, passes `EMPTY_DATA_TYPES` from `@prisma/orm-framework/psl-parser`.
 - A spec factory that read `ctx.controlMutationDefaults.dataTypeEntries` reads `ctx.dataTypes.entries`.
 
 ## `stack-and-source-context-carry-data-types`
@@ -170,11 +170,11 @@ An alternative of your own that accepts call expressions, placed beside a `funcC
 
 ## `cast-rule-moves-to-the-framework`
 
-`@internal/framework-components/authoring` exports the ADR 254 cast rule for one written value: `WrittenValue`, `WrittenScalar`, `DataTypeSupport`, `TypedValue`, `ReadRefusal`, `CastRefusal`, `entryForTag`, `entryForPlain`, `knownTags`, `readWrittenValue`, `castTypedValue`, `admittedTags`, `admittedForms`, `tagForm` and `describeAdmittedForms`, and the wording of a refusal: `WrittenForm`, `RefusalGuidance`, `describeRefusal`, which words a refusal as a PSL code and message, `describeExpected`, `describeRefusedValueType` and `exactRewrite`. `@internal/sql-contract-psl/resolution` no longer exports `entryForTag`, `WrittenValue` or `DataTypeSupport`; change those imports to `@internal/framework-components/authoring`.
+`@prisma/orm-framework/components/authoring` exports the ADR 254 cast rule for one written value: `WrittenValue`, `WrittenScalar`, `DataTypeSupport`, `TypedValue`, `ReadRefusal`, `CastRefusal`, `entryForTag`, `entryForPlain`, `knownTags`, `readWrittenValue`, `castTypedValue`, `admittedTags`, `admittedForms`, `tagForm` and `describeAdmittedForms`, and the wording of a refusal: `WrittenForm`, `RefusalGuidance`, `describeRefusal`, which words a refusal as a PSL code and message, `describeExpected`, `describeRefusedValueType` and `exactRewrite`. `@prisma/orm-family-sql` no longer exports `entryForTag`, `WrittenValue` or `DataTypeSupport`; change those imports to `@prisma/orm-framework/components/authoring`. Prisma 8.0 no longer publishes `entryForPlain` or `knownTags`: `readWrittenValue` reads a value with the entry each would find, and its `unknown-tag` refusal lists the known tags.
 
-`readDataTypeDefault`, `DefaultRefusal` and `DefaultColumn` stay in `@internal/sql-contract-psl/resolution`. `readDataTypeDefault` takes the stack's data types as `dataTypes`, not `support`, and a refused result carries `suggestedTypes`, the types whose written forms a message suggests. `DefaultRefusal` is the framework's `ReadRefusal` and `CastRefusal` with `elementIndex`, plus `not-a-list`, `no-list-cast`, `no-element-cast` and `undecodable`. Code that read `refusal.columnType` on a `no-cast` refusal reads `refusal.receivingType`. A list written on a column whose type has no list cast is now `no-list-cast`, where it was a `no-cast` whose `valueType` was `'a list'`. An element of a written list that the column type's list cast does not take is now `no-element-cast`, with `receivingType`, `valueType` and the cast's `elementTypes`, where it was a `no-cast` whose `casts` were the list cast's element types.
+Prisma does not publish `readDataTypeDefault`, `DefaultRefusal` or `DefaultColumn`: they belong to the SQL family's PSL interpreter, which reads column defaults itself, so an extension outside the Prisma repository has nothing to change for them. `readDataTypeDefault` takes the stack's data types as `dataTypes`, not `support`, and a refused result carries `suggestedTypes`, the types whose written forms a message suggests. `DefaultRefusal` is the framework's `ReadRefusal` and `CastRefusal` with `elementIndex`, plus `not-a-list`, `no-list-cast`, `no-element-cast` and `undecodable`. Code that read `refusal.columnType` on a `no-cast` refusal reads `refusal.receivingType`. A list written on a column whose type has no list cast is now `no-list-cast`, where it was a `no-cast` whose `valueType` was `'a list'`. An element of a written list that the column type's list cast does not take is now `no-element-cast`, with `receivingType`, `valueType` and the cast's `elementTypes`, where it was a `no-cast` whose `casts` were the list cast's element types.
 
-`@internal/psl-parser` adds the argument type `dataTypeValue(dataType, support)`, which admits any literal the cast rule admits for `dataType`, and `readWrittenScalar`. No built-in attribute uses `dataTypeValue` yet. Its label is the type's tag, as in ``sql`...` ``, or the forms the type admits, as in `a number`.
+`@prisma/orm-framework/psl-parser` adds the argument type `dataTypeValue(dataType, support)`, which admits any literal the cast rule admits for `dataType`, and `readWrittenScalar`. Prisma 8.0 no longer publishes `readWrittenScalar`: read a written value in an attribute with the `writtenScalar` argument type. No built-in attribute uses `dataTypeValue` yet. Its label is the type's tag, as in ``sql`...` ``, or the forms the type admits, as in `a number`.
 
 ## `tagged-literal-text-renames`
 
@@ -184,8 +184,8 @@ The body is what is written between the quotes; the text is the canonical value.
 | --- | --- |
 | `TaggedLiteralCanonicalization` `{ ok: true, body }`, from `canonicalizeTaggedLiteralBody` | `{ ok: true, text }` |
 | `TaggedLiteralExprAst.body()` | `TaggedLiteralExprAst.text()` |
-| `parseJsonBody`, `printJsonBody` from `@internal/sql-contract/data-type-support` | `parseJsonText`, `printJsonText` from `@internal/sql-contract/data-type-support` |
-| `checkSqlDefaultBody`, `reservedSqlDefaultBody` from `@internal/sql-contract/validators` (and `checkSqlDefaultBody` from `@internal/family-sql/control`) | `checkSqlDefaultText`, `reservedSqlDefaultText` |
+| `parseJsonBody`, `printJsonBody` from `@prisma/orm-family-sql/contract/data-type-support` | `parseJsonText`, `printJsonText` from `@prisma/orm-family-sql/contract/data-type-support` |
+| `checkSqlDefaultBody`, `reservedSqlDefaultBody` from the SQL contract package's validators (and `checkSqlDefaultBody` from `@prisma/orm-family-sql/family/control`) | `checkSqlDefaultText`, `reservedSqlDefaultText` |
 
 An entry that registers the `json` tag changes its imports:
 

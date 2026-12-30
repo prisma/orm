@@ -812,8 +812,11 @@ function collectLines(models, { checker, paths, isOwn, containers, memberKeysOf 
       );
       problems.push(...missing.map((problem) => `${model.subpath}: ${problem}`));
     }
-    for (const specifier of info.starForwards) {
-      lines.add(`${pathPrefix}everything from ${specifier}`, `${model.subpath} * ${specifier}`);
+    for (const { specifier, typeOnly } of info.starForwards) {
+      lines.add(
+        `${pathPrefix}everything from ${specifier}${typeOnly ? ', as types' : ''}`,
+        `${model.subpath} * ${specifier}`,
+      );
     }
     for (const name of info.starCovered) cover(model.subpath, name);
     for (const forward of info.namespaceForwards) {

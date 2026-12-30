@@ -7,8 +7,11 @@ export {
   tableExistsAst,
 } from '../contract-free/checks';
 export { datetime, integer, jsonText, sqliteTable, text } from '../contract-free/columns';
-export {
-  buildControlTableBootstrapQueries,
-  buildSignMarkerBootstrapQueries,
-} from '../contract-free/control-bootstrap';
 export { createTable } from '../contract-free/ddl';
+export {
+  PRISMA_TABLE_NAMES,
+  PRISMA_TABLES_LOCATIONS,
+  type PrismaTableName,
+  RELEASE_CANDIDATE_TABLE_NAMES,
+  RESERVED_TABLE_NAMES,
+} from '../core/prisma-tables';

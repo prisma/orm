@@ -18,14 +18,9 @@ import {
 import type { RuntimeMutationDefaultGenerator } from '@internal/framework-components/runtime';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  type CapabilityKey,
-  capabilitiesFromKeys,
-  capabilityKeysOf,
-} from '@internal/sql-contract-ts/contract-builder';
 import type { Codec, SelectAst, SqlStatementStats } from '@internal/sql-relational-core/ast';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import {
   type ActivityHandle,
@@ -33,9 +28,9 @@ import {
   activitySource,
   createExecutionContext,
   createSqlExecutionStack,
-  type RuntimeParameterizedCodecDescriptor,
   type SqlRuntimeExtensionDescriptor,
 } from '@internal/sql-runtime';
+import type { RuntimeParameterizedCodecDescriptor } from '@internal/sql-runtime/test';
 import postgresTarget, { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { postgresCapabilitiesByVersion } from '@internal/target-postgres/server-version';
 import { expect } from 'vitest';
@@ -89,15 +84,20 @@ export function tableState(
 
 export type IncludeSpec = (parent: CollectionTables) => IncludeExpr;
 
-export interface StateSpec extends Omit<StateFields, 'includes'> {
+/** A state for tests; `distinct` names columns of the state's root table, whose alias an include's child state gets only when it is built. */
+export interface StateSpec extends Omit<StateFields, 'includes' | 'distinct'> {
   readonly includes?: readonly IncludeSpec[];
+  readonly distinct?: readonly string[];
 }
 
 export function specState(tables: CollectionTables, spec: StateSpec = {}): CollectionState {
-  const { includes = [], ...fields } = spec;
+  const { includes = [], distinct, ...fields } = spec;
   return {
     ...emptyState(tables),
     ...fields,
+    ...(distinct === undefined
+      ? {}
+      : { distinct: distinct.map((column) => tables.root.column(column)) }),
     includes: includes.map((include) => include(tables)),
   };
 }
@@ -123,6 +123,7 @@ export function relationInclude(
     const child = createIncludeTables(contract, parent, relation);
     return {
       relationName,
+      alias: relationName,
       relatedModelName: relation.relatedModelName,
       relatedTableName: relation.relatedTableName,
       relatedNamespaceId: relation.relatedNamespaceId,
@@ -181,18 +182,17 @@ export function getTestContract(): TestContract {
  * etc. — and want the override's literal types preserved so capability-
  * dependent type checks remain meaningful.
  *
- * The result widens `TestContract`'s `capabilities` slot to the caller's
- * `TCaps`, which the framework `Contract` interface already permits
- * (`capabilities: Record<string, Record<string, boolean>>`).
+ * The result widens `TestContract`'s `requiredCapabilities` to the caller's
+ * `TCaps`, a list of capability keys, as the framework `Contract` permits.
  */
 export function withCapabilities<
   TContract extends FrameworkContract<SqlStorage>,
-  TCaps extends Record<string, Record<string, boolean>>,
+  const TCaps extends readonly string[],
 >(
   contract: TContract,
   capabilities: TCaps,
-): Omit<TContract, 'capabilities'> & { readonly capabilities: TCaps } {
-  return { ...contract, capabilities };
+): Omit<TContract, 'requiredCapabilities'> & { readonly requiredCapabilities: TCaps } {
+  return { ...contract, requiredCapabilities: capabilities };
 }
 
 export function withPatchedDomainModels<T extends FrameworkContract<SqlStorage>>(
@@ -322,11 +322,11 @@ export function buildTestContextFromContract<TContract extends FrameworkContract
 
 /** The capabilities without which the database cannot run the one-query include, so includes load with one query per relation. */
 export const oneQueryIncludeKeys = [
-  'sql.outerReferencesInDerivedTables',
-  'sql.jsonAggWithoutTruncation',
+  'db.outerReferencesInDerivedTables',
+  'db.jsonAggWithoutTruncation',
 ] as const;
 
-function without<Key extends CapabilityKey, Removed extends Key>(
+function without<Key extends string, Removed extends Key>(
   keys: readonly Key[],
   removed: readonly Removed[],
 ): readonly Exclude<Key, Removed>[] {
@@ -334,13 +334,12 @@ function without<Key extends CapabilityKey, Removed extends Key>(
 }
 
 // The capabilities a contract gets from `requiredCapabilities: [...postgres18]` with some left out. With `withCapabilities`, a test gives a contract one of these, with a type that matches it.
-const postgres18 = capabilityKeysOf(postgresCapabilitiesByVersion[18]);
+const postgres18 = postgresCapabilitiesByVersion[18];
 export const statedCapabilities = {
-  perRelation: capabilitiesFromKeys(without(postgres18, oneQueryIncludeKeys)),
-  withoutReturning: capabilitiesFromKeys(without(postgres18, ['sql.returning'])),
-  perRelationWithoutReturning: capabilitiesFromKeys(
-    without(postgres18, [...oneQueryIncludeKeys, 'sql.returning']),
-  ),
+  returning: postgres18,
+  perRelation: without(postgres18, oneQueryIncludeKeys),
+  withoutReturning: without(postgres18, ['db.returning']),
+  perRelationWithoutReturning: without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
 };
 
 /** `contract` with the capabilities of a database that cannot run the one-query include. */
@@ -692,8 +691,7 @@ type RawColumn = {
   readonly many: false;
   codecId: string;
   nullable: boolean;
-  // A string default is treated as a SQL expression (`defaultSql`); any other
-  // literal is a value default (`default`).
+  // A string default is a SQL expression; any other literal is a value default.
   default?: string | ColumnDefaultLiteralInputValue;
 };
 

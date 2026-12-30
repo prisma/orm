@@ -1,5 +1,5 @@
 /**
- * Native Enum Adoption round trip (slice DoD, projects/native-postgres-enums)
+ * Native Enum Adoption round trip
  *
  * A live database containing native Postgres enum types + enum-typed columns
  * round-trips: `contract infer` writes a contract.prisma that parses and

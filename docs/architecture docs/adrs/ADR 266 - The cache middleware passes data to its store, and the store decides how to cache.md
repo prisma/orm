@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The cache middleware passes data to its store, and the store decides how to cache"
+description: "The cache middleware caches only reads that are annotated, and never inside a transaction or on a held connection. How long entries live and how they are grouped is up to the store, so the middleware has no option for either. The store keeps a version for each key, so that a slow read can't store old rows after an invalidation. A write can carry its invalidation, which runs once it has committed."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 266 — The cache middleware passes data to its store, and the store decides how to cache
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -31,7 +40,7 @@ const alice = await db.orm.public.User.first({ id: 1 }, (m) =>
 );
 
 // The write carries its invalidation, which runs once the write has committed.
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (m) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (m) =>
   m.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 

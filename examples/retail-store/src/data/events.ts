@@ -3,11 +3,11 @@ import { acc } from '@prisma/orm-mongo/query-builder';
 import type { FieldInputTypes } from '../contract';
 import type { Db } from '../db';
 
-type EventBase = Omit<FieldInputTypes['__unbound__']['Event'], 'id' | 'type'>;
+type EventBase = Omit<FieldInputTypes['unbound']['Event'], 'id' | 'type'>;
 
 export function createViewProductEvent(
   db: Db,
-  event: EventBase & FieldInputTypes['__unbound__']['ViewProductEvent'],
+  event: EventBase & FieldInputTypes['unbound']['ViewProductEvent'],
 ) {
   return db.orm.events.variant('view-product').create({
     userId: event.userId,
@@ -22,7 +22,7 @@ export function createViewProductEvent(
 
 export function createSearchEvent(
   db: Db,
-  event: EventBase & FieldInputTypes['__unbound__']['SearchEvent'],
+  event: EventBase & FieldInputTypes['unbound']['SearchEvent'],
 ) {
   return db.orm.events.variant('search').create({
     userId: event.userId,
@@ -34,7 +34,7 @@ export function createSearchEvent(
 
 export function createAddToCartEvent(
   db: Db,
-  event: EventBase & FieldInputTypes['__unbound__']['AddToCartEvent'],
+  event: EventBase & FieldInputTypes['unbound']['AddToCartEvent'],
 ) {
   return db.orm.events.variant('add-to-cart').create({
     userId: event.userId,

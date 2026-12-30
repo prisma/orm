@@ -17,8 +17,8 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import type { Codec } from '@internal/framework-components/codec';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { AggregateExpr, CastExpr, ColumnRef } from '@internal/sql-relational-core/ast';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { sqliteAggregateDescriptors } from '@internal/target-sqlite/aggregates';
 import { sqliteCodecRegistry } from '@internal/target-sqlite/codecs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { CodecTypes, ParameterizedOutputTypesForTypeParams } from '../exports/codec-types';
 import { mongoCodecDescriptors } from './codecs';
 import { mongoDataTypes } from './data-types';
@@ -16,7 +16,6 @@ const mongoTargetDescriptorMetaRuntimeBase = {
   targetId: 'mongo',
   id: 'mongo',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: UNBOUND_NAMESPACE_ID,
   supportsNamespaces: true,
   dataTypes: mongoDataTypes,

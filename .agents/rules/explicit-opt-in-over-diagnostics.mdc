@@ -22,11 +22,15 @@ The principle:
 - The opt-in is itself self-documenting (e.g., `onDelete: 'cascade'`, `allowCrossSchemaCascade: true`, `dangerouslyAllowX`).
 - The diagnostic would fire on every build for a path the user already chose intentionally.
 
+**Neither** — when the feature already tells the user where they use it (a type error, or a refusal that names the fix).
+
 **Diagnostic, no opt-in** — the right answer when:
 
 - The behaviour is almost certainly a bug (e.g., shadowed variable, dead code).
 - The user has no realistic path to "yes, I meant that" — the diagnostic is the only signalling mechanism.
 - The cost of a false positive is low (one-time fix or suppression).
+
+A warning gives only [advice the user can follow](../../docs/Architecture%20Overview.md#advice-the-user-can-follow).
 
 **Both opt-in and diagnostic** — rare, and usually wrong:
 
@@ -37,10 +41,11 @@ The principle:
 
 - **`onDelete: 'cascade'` on a foreign key targeting an externally-managed table.** Permitted; no diagnostic. The user explicitly wrote `cascade` — that is the audit trail. Adding a planner warning would fire every build on a path the user committed to deliberately.
 - **`dangerouslyAllowAnyRole` on an RLS policy.** Permitted; no diagnostic. The word "dangerously" in the API name is the audit trail. A separate diagnostic would be noise.
+- **A contract that leaves out its driver's capabilities.** Neither. Warnings at emit and at client start were built, then removed: `transaction()` without `conn.interactiveTransactions` is already a type error, and its refusal names the key to add.
 - **Unresolved field reference in a relation.** Diagnostic, no opt-in — there is no legitimate path through "yes, I meant to reference a field that doesn't exist."
 
 ## Why this matters
 
-Tools that emit warnings on intentional user paths erode the signal-to-noise ratio of the diagnostics surface. Users start ignoring warnings wholesale because most of them are about deliberate choices. When a real bug appears, the diagnostic that fires gets lost in the noise.
+Tools that emit warnings on intentional user paths erode the signal-to-noise ratio of the diagnostics surface. Users start ignoring warnings wholesale because most are about deliberate choices, so the one about a real bug gets lost.
 
 Forcing the user to opt in moves the "this is deliberate" check **into the source code itself**, where it lives forever as documentation, instead of into a transient diagnostic that fires once per build and gets dismissed.

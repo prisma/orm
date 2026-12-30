@@ -1,9 +1,5 @@
-import { coreHash } from '@internal/contract/types';
-import {
-  elementCoordinates,
-  entityAt,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { elementCoordinates, entityAt } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { PostgresSchema, PostgresUnboundSchema } from '../src/core/postgres-schema';

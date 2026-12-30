@@ -54,7 +54,7 @@ const second = await db.orm.public.User.first({ id: 1 }, (meta) =>
 );
 
 // The write removes the entry once it has committed, so the next read sees it.
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
@@ -100,7 +100,7 @@ Three-tier resolution:
 
 1. **Per-query override.** `cacheAnnotation({ key })` — the supplied string is used verbatim, and `deriveKey` is not called. The cache middleware does **not** rehash user-supplied keys; the caller is responsible for keeping the string bounded in size and free of sensitive data they do not want flowing into debug logs, Redis `KEYS` output, persistence dumps, or any user-supplied `CacheStore`. User-supplied keys also bypass the storage-hash discrimination below — if you fix a key, prefix it with something tied to your schema version (e.g. `` `${storageHash}:my-key` ``) to avoid serving stale-schema entries after a migration. A key belongs to one query and one terminal method: if `first()` and `all()` share a key, the one that reads the other's stored result fails with `ORM.INTERCEPTED_RESULT_INVALID` or, for a method that accepts the same shape, returns the wrong value. A builder query and an ORM call that share a key evict each other's entries: each misses on the other's value and stores its own in its place. Give each its own key.
 2. **`deriveKey`, for statements.** `createCacheMiddleware({ deriveKey })` computes the key of every cached statement whose annotation has no `key` (see [Deriving keys](#deriving-keys)). It takes the statement's execution plan, so it does not apply to an ORM call. An app that relies on `deriveKey` to separate tenants must also separate them for annotated ORM calls, for example with a tenant-prefixed `key`; otherwise one tenant's cached ORM read can be served to another.
-3. **Default.** For an ORM call, `await activity.contentHash()`: a digest of `orm-call`, the terminal method and the content hash of the statement the call sends first (for a prepared collection, of the statement with that execution's parameters). It is computed only when the cache asks for it. For a statement, `deriveKeyFromContentHash(exec, ctx)`, which returns `ActivityContext.contentHash(exec)` — the family runtime owns this. The SQL and Mongo runtimes today compose `meta.storageHash + '|' + …` and pipe the result through `hashContent` (SHA-512), producing a bounded, opaque digest of the form `sha512:HEXDIGEST`. The cache middleware uses the returned string directly as the store key.
+3. **Default.** For an ORM call, `await activity.contentHash()`: a digest of `orm-call`, the terminal method and the content hash of the statement the call sends first (for a prepared collection, of the statement with that execution's parameters). It is computed only when the cache asks for it. For a statement, `deriveKeyFromContentHash(exec, ctx)`, which returns `ActivityContext.contentHash(exec)` — the family runtime owns this. The SQL and Mongo runtimes today compose `meta.storageHash + '|' + …` and pipe the result through `hashContent` (SHA-512), producing a bounded, opaque digest of the form `sha512:HEXDIGEST`. The cache middleware uses the returned string directly as the store key. The key is a digest, not the statement and its parameters, for two reasons: a key built from the parameters is as large as they are, so a 10 MB JSON parameter makes a 10 MB key in every entry; and the parameter values would appear wherever keys appear, such as debug logs, Redis `KEYS` output, persistence dumps and a user's `CacheStore`. The digest is computed with `crypto.subtle.digest`, and that is why `contentHash` returns a promise. Node provides it; a browser provides it only on a page served over HTTPS or from localhost, so on a plain HTTP page `contentHash` fails.
 
 Two consequences worth pinning (both properties of the **default** key path — user-supplied keys above opt out of both, and a `deriveKey` keeps them only if it builds on the content hash):
 
@@ -265,7 +265,7 @@ await db.orm.public.User.first({ id: 1 }, (meta) =>
   meta.annotate(cacheAnnotation({ meta: { tags: ['users'] } })),
 );
 
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' });
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' });
 await cache.invalidate({ meta: { tags: ['users'] } });
 ```
 
@@ -314,12 +314,12 @@ Rules:
 A write can carry its invalidation. `invalidateAnnotation({ keys?, meta? })` takes the same `InvalidationTarget<TMeta>` as `invalidate`, and the middleware makes the same `invalidate` call once the write's effects are final:
 
 ```typescript
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 
 await db.transaction(async (tx) => {
-  await tx.orm.public.User.where({ id: 2 }).delete((meta) =>
+  await tx.orm.public.User.where({ id: 2 }).deleteFirst((meta) =>
     meta.annotate(invalidateAnnotation({ meta: { tags: ['users'] } })), // needs a store that indexes meta
   );
 }); // invalidates here, once the transaction has committed

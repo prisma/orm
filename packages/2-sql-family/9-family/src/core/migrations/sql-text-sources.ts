@@ -1,6 +1,6 @@
 import { tsTaggedTemplateSource } from '@internal/framework-components/authoring';
 import type { ImportRequirement } from '@internal/framework-components/control';
-import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 
 /**
  * Writes the SQL texts of one generated migration-file call. Each text becomes a `sql` template where the tag reads it

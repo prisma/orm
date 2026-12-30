@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  USER @map("user")
+  ADMIN
+}
+type Settings {
+  dark  Boolean @default(true)
+  size  Int
+  theme String? @default("blue")
+}
+model User {
+  id     Int      @id @map("_id")
+  active Boolean  @default(false)
+  count  Int      @default(7)
+  name   String   @default("anon")
+  role   Role     @default(USER)
+  role2  Role     @default(ADMIN)
+  opt    String?  @default("x")
+  nul    String?  @default("x")
+  tags   String[] @default(["a"])
+  plain  String[]
+  at     DateTime @default(now())
+  set    Settings
+}
+model Uid {
+  id Int    @id @map("_id")
+  u  String @default(uuid())
+}
+model At {
+  id Int      @id @map("_id")
+  at DateTime @default(now())
+}
+model Req {
+  id Int     @id @map("_id")
+  b  Boolean
+}

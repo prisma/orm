@@ -1,4 +1,4 @@
-import { asNamespaceId, type Contract } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
@@ -6,7 +6,6 @@ import {
   type ResolvedMigrationStatement,
   type ResolvedModelRenameStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { type SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { describe, expect, it } from 'vitest';
 import { createPostgresMigrationPlanner } from '../../src/core/migrations/planner';
@@ -268,7 +267,7 @@ describe('Postgres planner, model statements', () => {
     const additiveOnly = { allowedOperationClasses: ['additive'] as const };
     expect(conflictsOf(plan(from, to, [statement], undefined, additiveOnly))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.POLICY_VIOLATION',
         refusedOperationClass: 'widening',
         refusedStatement: statement,
       }),
@@ -282,7 +281,7 @@ describe('Postgres planner, model statements', () => {
     const statement = renameModel('Profile', 'User');
     expect(conflictsOf(plan(from, external, [statement]))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('control policy is "external"'),
         refusedStatement: statement,
         location: { namespaceId: UNBOUND_NAMESPACE_ID, entityKind: 'table', entityName: 'User' },
@@ -297,7 +296,7 @@ describe('Postgres planner, model statements', () => {
     );
     expect(conflictsOf(plan(from, to, [renameModel('Profile', 'User')], otherSchema))).toEqual([
       expect.objectContaining({
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: expect.stringContaining('has no table "Profile"'),
       }),
     ]);

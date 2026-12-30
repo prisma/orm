@@ -101,7 +101,7 @@ export class SupabaseRuntimeImpl<
     readonly session: BoundSession & Ea_TransactionStartTarget;
   }> {
     const parent = options?.activityParent;
-    const conn = await this.acquireRawConnection(options);
+    const conn = await this.ea_acquireRawConnection(options);
 
     try {
       await conn.execute({
@@ -125,18 +125,18 @@ export class SupabaseRuntimeImpl<
       Ea_PreparedStatementQueryTarget &
       Ea_PreparedStatementExecuteTarget = {
       [ea_transactionStart]: ea_createTransactionStart(),
-      [activitySource]: self.connectionActivitySource(conn, () => session),
+      [activitySource]: self.ea_connectionActivitySource(conn, () => session),
       query<Row>(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: ActivityExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return self.queryAgainstQueryable<Row>(plan, conn, { ...options, scope: 'connection' });
+        return self.ea_queryAgainstQueryable<Row>(plan, conn, { ...options, scope: 'connection' });
       },
       execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
         options?: ActivityExecuteOptions,
       ): Promise<SqlStatementStats> {
-        return self.executeStatisticsAgainstQueryable(plan, conn, {
+        return self.ea_executeStatisticsAgainstQueryable(plan, conn, {
           ...options,
           scope: 'connection',
         });
@@ -157,7 +157,7 @@ export class SupabaseRuntimeImpl<
       },
 
       async transaction(options?: RuntimeTransactionOptions): Promise<RuntimeTransaction> {
-        return self.beginTransactionOn(conn, session, parent, options);
+        return self.ea_beginTransactionOn(conn, session, parent, options);
       },
 
       /**
@@ -220,9 +220,9 @@ export class SupabaseRuntimeImpl<
         connection: (options?: ActivityExecuteOptions) => open(options)(),
         [activitySource]: {
           startActivity: async (activity) =>
-            runtime().startActivityOnRoute(route, activity, undefined),
+            runtime().ea_startActivityOnRoute(route, activity, undefined),
           planContentHash: async (plan) =>
-            runtime().planContentHashFor(plan, 'connection', undefined),
+            runtime().ea_planContentHashFor(plan, 'connection', undefined),
         },
       };
       // Each statement of a role-bound activity runs on a role session of its own, as a role-bound query does; its transaction holds one session until it settles.
@@ -248,7 +248,7 @@ export class SupabaseRuntimeImpl<
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
   ): Promise<SqlStatementStats> {
-    return this.runPreparedExecuteAgainstQueryable<Params>(
+    return this.ea_runPreparedExecuteAgainstQueryable<Params>(
       blindCast<
         PreparedExecutionImpl<Params>,
         'SQL runtime prepare returns PreparedExecutionImpl instances for statistics plans'
@@ -267,7 +267,7 @@ export class SupabaseRuntimeImpl<
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
   ): AsyncIterableResult<Row> {
-    return this.runPreparedQueryAgainstQueryable<Params, Row>(
+    return this.ea_runPreparedQueryAgainstQueryable<Params, Row>(
       blindCast<
         PreparedStatementImpl<Params, Row>,
         'SQL runtime prepare returns PreparedStatementImpl instances'
@@ -286,24 +286,28 @@ function streamOnSession<Row>(
   open: () => Promise<BoundSession>,
   rows: (session: BoundSession) => AsyncIterable<Row>,
 ): AsyncIterableResult<Row> {
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const session = await open();
-    let errored = false;
-    try {
-      for await (const row of rows(session)) {
-        yield row;
-      }
-    } catch (err) {
-      errored = true;
-      await session.destroy(err).catch(() => undefined);
-      throw err;
-    } finally {
-      if (!errored) {
-        await session.release();
-      }
+  return new AsyncIterableResult(rowsOnSession(open, rows));
+}
+
+async function* rowsOnSession<Row>(
+  open: () => Promise<BoundSession>,
+  rows: (session: BoundSession) => AsyncIterable<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  const session = await open();
+  let errored = false;
+  try {
+    for await (const row of rows(session)) {
+      yield row;
     }
-  };
-  return new AsyncIterableResult(generator());
+  } catch (err) {
+    errored = true;
+    await session.destroy(err).catch(() => undefined);
+    throw err;
+  } finally {
+    if (!errored) {
+      await session.release();
+    }
+  }
 }
 
 async function executeOnSession(

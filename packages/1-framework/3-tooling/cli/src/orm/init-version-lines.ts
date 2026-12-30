@@ -60,6 +60,29 @@ export function versionLines(
   };
 }
 
+/**
+ * The line for `prisma` at `version`, with the kind of range of the lines the project lists the
+ * packages `prisma` pins at (`@prisma/orm-toolchain` and `@prisma/orm-framework`), so the update
+ * that moves those lines moves `prisma` with them. `undefined` when a line is missing, is not an
+ * exact version, a tilde or a caret (a `catalog:` or `workspace:` line), or the lines differ in kind.
+ */
+export function cliLineBeside(
+  pinnedLines: readonly (string | undefined)[],
+  version: string,
+): string | undefined {
+  const kinds = new Set(
+    pinnedLines.map((line) =>
+      line === undefined
+        ? undefined
+        : EXACT_VERSION.test(line.trim())
+          ? ''
+          : RANGE.exec(line.trim())?.[1],
+    ),
+  );
+  const [kind] = kinds;
+  return kinds.size !== 1 || kind === undefined ? undefined : `${kind}${version}`;
+}
+
 /** Whether `floor` is of `version`'s major and minor and a caret on it admits `version`. */
 function isFloorOf(floor: string, version: string): boolean {
   const [low, high] = [semverOf(floor), semverOf(version)];

@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
-import { disposeEmitQueue, executeContractEmit } from '@internal/cli/control-api';
-import type { PrismaConfig } from '@internal/config-loader';
+import { disposeEmitQueue, executeContractEmit } from '@internal/cli/contract-emit';
+import type { PrismaConfig } from '@internal/config/config-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prismaVitePlugin } from '../src/plugin';
 
-vi.mock('@internal/cli/control-api', () => ({
+vi.mock('@internal/cli/contract-emit', () => ({
   executeContractEmit: vi.fn(),
   disposeEmitQueue: vi.fn(),
 }));
@@ -51,6 +51,8 @@ const successfulEmitResult = {
   profileHash: 'def456',
   files: { json: '/out/contract.json', dts: '/out/contract.d.ts' },
   pinnedFiles: [],
+  removedSpaceFolders: [],
+  spaceFoldersNotRemoved: [],
 } satisfies Awaited<ReturnType<typeof executeContractEmit>>;
 
 type LoadedConfig = PrismaConfig;
@@ -246,6 +248,21 @@ describe('prismaVitePlugin', () => {
   });
 
   describe('configureServer', () => {
+    it('emits without updating the snapshot of the contract, which is outside its output folder', async () => {
+      const plugin = prismaVitePlugin('prisma.config.ts', { logLevel: 'silent' });
+      const configResolved = plugin.configResolved as unknown as (config: { root: string }) => void;
+      configResolved({ root: '/project' });
+      const configureServer = plugin.configureServer as unknown as (
+        server: ReturnType<typeof createMockServer>,
+      ) => Promise<void>;
+
+      await configureServer(createMockServer());
+
+      expect(mockedExecuteContractEmit).toHaveBeenCalledWith(
+        expect.objectContaining({ updateSnapshotProfile: false }),
+      );
+    });
+
     it('registers file watchers from the config module graph when provider omits inputs', async () => {
       mockedLoadConfig.mockResolvedValue(
         createLoadedConfig({

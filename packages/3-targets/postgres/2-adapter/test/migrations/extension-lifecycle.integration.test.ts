@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import {
@@ -17,7 +17,7 @@ import {
 } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   PostgresDatabaseSchemaNode,
@@ -28,6 +28,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
   createDriver,
+  createPrismaTables,
   createTestDatabase,
   emptySchema,
   familyInstance,
@@ -89,7 +90,6 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(
@@ -98,14 +98,13 @@ function contractFromPsl(psl: string): Contract<SqlStorage> {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: {
         kind: 'target' as const,
         familyId: 'sql' as const,
         targetId: 'postgres' as const,
         id: 'postgres',
         version: postgresTargetDescriptor.version,
-        capabilities: {},
         defaultNamespaceId: 'public',
         ...ifDefined('authoring', postgresTargetDescriptor.authoring),
       },
@@ -172,6 +171,7 @@ describe('Postgres extensions against a live database', { concurrent: false }, (
     contract: Contract<SqlStorage>,
     policy: MigrationOperationPolicy,
   ): Promise<readonly string[]> {
+    await createPrismaTables(driver);
     const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -317,6 +317,7 @@ describe('Postgres extensions in the unbound namespace against a live database',
     expect(operations.find((op) => op.id === 'extension.vector')?.execute).toEqual([
       expect.objectContaining({ sql: 'CREATE EXTENSION IF NOT EXISTS "vector"' }),
     ]);
+    await createPrismaTables(driver);
     const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -407,6 +408,7 @@ describe('Postgres extensions in the unbound namespace against a live database',
       schemaName: 'extensions',
     });
 
+    await createPrismaTables(driver);
     const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -463,6 +465,7 @@ describe('Postgres extensions in the unbound namespace against a live database',
     });
     if (planned.kind !== 'success') throw new Error(JSON.stringify(planned));
     const operations = await Promise.all(planned.plan.operations);
+    await createPrismaTables(driver);
     const result = await postgresTargetDescriptor.createRunner(familyInstance).execute({
       driver,
       perSpaceOptions: [
@@ -504,5 +507,108 @@ describe('Postgres extensions in the unbound namespace against a live database',
       operationsExecuted: 0,
     });
     expect((await vectorNode())?.location).toMatchObject({ schemaName: 'public' });
+  });
+});
+
+const IN_PUBLIC_WITH_SPATIAL_REF_SYS = `
+extension vector {}
+
+model Doc {
+  id Int @id
+}
+
+model SpatialRefSys {
+  srid Int @id
+
+  @@map("spatial_ref_sys")
+}
+`;
+
+describe('objects an extension owns, against a live database', { concurrent: false }, () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let driver: PostgresControlDriver;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+    driver = await createDriver(database.connectionString);
+    await driver.query('CREATE EXTENSION vector');
+    await driver.query('CREATE TABLE "Doc" (id int4 PRIMARY KEY)');
+    await driver.query('CREATE TABLE spatial_ref_sys (srid int4 PRIMARY KEY)');
+    await driver.query('ALTER EXTENSION vector ADD TABLE spatial_ref_sys');
+    await driver.query(`CREATE TYPE extension_kind AS ENUM ('a', 'b')`);
+    await driver.query('ALTER EXTENSION vector ADD TYPE extension_kind');
+  }, testTimeout);
+
+  afterAll(async () => {
+    await driver?.close();
+    await database?.close();
+  }, testTimeout);
+
+  async function introspect(contract?: unknown): Promise<PostgresDatabaseSchemaNode> {
+    const schema = await controlAdapter.introspect(driver, contract);
+    PostgresDatabaseSchemaNode.assert(schema);
+    return schema;
+  }
+
+  it('leaves them out when no contract is given', { timeout: testTimeout }, async () => {
+    const publicSchema = (await introspect()).namespaces['public'];
+    expect({
+      tables: Object.keys(publicSchema?.tables ?? {}),
+      enums: publicSchema?.nativeEnums.map((node) => node.typeName),
+    }).toEqual({ tables: ['Doc'], enums: [] });
+  });
+
+  it('verifies strictly, and plans nothing to drop them', { timeout: testTimeout }, async () => {
+    const contract = contractFromPsl(IN_PUBLIC);
+    const verified = familyInstance.verifySchema({
+      contract,
+      schema: await familyInstance.introspect({ driver, contract }),
+      strict: true,
+      frameworkComponents,
+    });
+    expect(verified.ok).toBe(true);
+
+    const planned = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+      contract,
+      schema: await introspect(contract),
+      policy: ALLOW_DESTRUCTIVE,
+      fromContract: null,
+      origin: null,
+      statements: [],
+      frameworkComponents,
+      spaceId: APP_SPACE_ID,
+      snapshotsImportPath: '../../snapshots',
+    });
+    if (planned.kind !== 'success') throw new Error(JSON.stringify(planned));
+    expect((await Promise.all(planned.plan.operations)).map((op) => op.id)).toEqual([]);
+  });
+
+  it('keeps the ones the contract declares', { timeout: testTimeout }, async () => {
+    const contract = contractFromPsl(IN_PUBLIC_WITH_SPATIAL_REF_SYS);
+    const declaringEnum = {
+      storage: {
+        namespaces: {
+          public: {
+            entries: {
+              table: contract.storage.namespaces['public']?.entries.table,
+              native_enum: { ExtensionKind: { typeName: 'extension_kind' } },
+            },
+          },
+        },
+      },
+    };
+    const publicSchema = (await introspect(declaringEnum)).namespaces['public'];
+    expect({
+      tables: Object.keys(publicSchema?.tables ?? {}),
+      enums: publicSchema?.nativeEnums.map((node) => node.typeName),
+    }).toEqual({ tables: ['Doc', 'spatial_ref_sys'], enums: ['extension_kind'] });
+
+    const verified = familyInstance.verifySchema({
+      contract,
+      schema: await familyInstance.introspect({ driver, contract }),
+      strict: true,
+      frameworkComponents,
+    });
+    expect(verified.ok).toBe(true);
   });
 });

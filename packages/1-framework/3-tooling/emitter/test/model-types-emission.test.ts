@@ -265,7 +265,7 @@ describe('Models namespace and models constant emission', () => {
     `);
   });
 
-  it('emits __unbound__ and public models in one contract under separate keys', () => {
+  it('emits unbound and public models in one contract under separate keys', () => {
     const contract = sqlContract({
       public: {
         User: {
@@ -274,7 +274,7 @@ describe('Models namespace and models constant emission', () => {
           storage: { table: 'users', namespaceId: 'public' },
         },
       },
-      __unbound__: {
+      unbound: {
         Audit: {
           fields: { id: int(), actorId: int() },
           relations: {
@@ -285,7 +285,7 @@ describe('Models namespace and models constant emission', () => {
               on: { localFields: ['actorId'], targetFields: ['id'] },
             },
           },
-          storage: { table: 'audit', namespaceId: '__unbound__' },
+          storage: { table: 'audit', namespaceId: 'unbound' },
         },
       },
     });
@@ -298,8 +298,8 @@ describe('Models namespace and models constant emission', () => {
           readonly [RelationKeys]?: never;
         };
         export type unbound_Audit = {
-          id: FieldOutputTypes["__unbound__"]["Audit"]["id"];
-          actorId: FieldOutputTypes["__unbound__"]["Audit"]["actorId"];
+          id: FieldOutputTypes["unbound"]["Audit"]["id"];
+          actorId: FieldOutputTypes["unbound"]["Audit"]["actorId"];
           actor: public_User | null;
           readonly [RelationKeys]?: "actor";
         };
@@ -309,7 +309,7 @@ describe('Models namespace and models constant emission', () => {
         public: {
           User: Models.public_User;
         };
-        __unbound__: {
+        unbound: {
           Audit: Models.unbound_Audit;
         };
       };"
@@ -318,37 +318,37 @@ describe('Models namespace and models constant emission', () => {
 
   it('drops the namespace segment when the target declares no namespace support', () => {
     const contract = sqlContract({
-      __unbound__: {
+      unbound: {
         User: {
           fields: { id: int() },
           relations: {
             tasks: {
-              to: ref('Task', '__unbound__'),
+              to: ref('Task', 'unbound'),
               cardinality: '1:N',
               on: { localFields: ['id'], targetFields: ['userId'] },
             },
           },
-          storage: { table: 'users', namespaceId: '__unbound__' },
+          storage: { table: 'users', namespaceId: 'unbound' },
         },
         Task: {
           discriminator: { field: 'kind' },
-          variants: { bug: ref('Bug', '__unbound__') },
+          variants: { bug: ref('Bug', 'unbound') },
           fields: { id: int(), kind: text(), userId: int() },
           relations: {
             user: {
-              to: ref('User', '__unbound__'),
+              to: ref('User', 'unbound'),
               cardinality: 'N:1',
               nullable: false,
               on: { localFields: ['userId'], targetFields: ['id'] },
             },
           },
-          storage: { table: 'tasks', namespaceId: '__unbound__' },
+          storage: { table: 'tasks', namespaceId: 'unbound' },
         },
         Bug: {
-          base: ref('Task', '__unbound__'),
+          base: ref('Task', 'unbound'),
           fields: { severity: int() },
           relations: {},
-          storage: { table: 'tasks', namespaceId: '__unbound__' },
+          storage: { table: 'tasks', namespaceId: 'unbound' },
         },
       },
     });
@@ -358,22 +358,22 @@ describe('Models namespace and models constant emission', () => {
     expect(modelsBlock(dts)).toMatchInlineSnapshot(`
       "export namespace Models {
         export type User = {
-          id: FieldOutputTypes["__unbound__"]["User"]["id"];
+          id: FieldOutputTypes["unbound"]["User"]["id"];
           tasks: AnyTask[];
           readonly [RelationKeys]?: "tasks";
         };
         export type Task = {
-          id: FieldOutputTypes["__unbound__"]["Task"]["id"];
+          id: FieldOutputTypes["unbound"]["Task"]["id"];
           kind: "bug";
-          userId: FieldOutputTypes["__unbound__"]["Task"]["userId"];
+          userId: FieldOutputTypes["unbound"]["Task"]["userId"];
           user: User;
           readonly [RelationKeys]?: "user";
         };
         export type Bug = {
-          id: FieldOutputTypes["__unbound__"]["Task"]["id"];
+          id: FieldOutputTypes["unbound"]["Task"]["id"];
           kind: "bug";
-          userId: FieldOutputTypes["__unbound__"]["Task"]["userId"];
-          severity: FieldOutputTypes["__unbound__"]["Bug"]["severity"];
+          userId: FieldOutputTypes["unbound"]["Task"]["userId"];
+          severity: FieldOutputTypes["unbound"]["Bug"]["severity"];
           user: User;
           readonly [RelationKeys]?: "user";
         };
@@ -392,14 +392,14 @@ describe('Models namespace and models constant emission', () => {
 
   it('keeps the namespace segment when the target declares nothing about namespaces', () => {
     const contract = sqlContract({
-      __unbound__: {
+      unbound: {
         User: { fields: { id: int() }, relations: {}, storage: { table: 'users' } },
       },
     });
     for (const options of [undefined, {}, { supportsNamespaces: true }]) {
       const dts = generateContractDts(contract, sqlSpi, [], HASHES, TEST_TYPES_MODULE, options);
       expect(dts).toContain('export type unbound_User = {');
-      expect(dts).toContain('  __unbound__: {\n    User: Models.unbound_User;\n  };');
+      expect(dts).toContain('  unbound: {\n    User: Models.unbound_User;\n  };');
     }
   });
 
@@ -952,13 +952,13 @@ describe('Models namespace and models constant emission', () => {
     const objectId = () => scalar('mongo/objectId@1');
     const str = (nullable = false) => scalar('mongo/string@1', nullable);
     const contract = sqlContract({
-      __unbound__: {
+      unbound: {
         User: {
           fields: { _id: objectId(), name: str() },
           relations: {
-            addresses: { to: ref('Address', '__unbound__'), cardinality: '1:N' },
+            addresses: { to: ref('Address', 'unbound'), cardinality: '1:N' },
             tasks: {
-              to: ref('Task', '__unbound__'),
+              to: ref('Task', 'unbound'),
               cardinality: '1:N',
               on: { localFields: ['_id'], targetFields: ['assigneeId'] },
             },
@@ -974,18 +974,18 @@ describe('Models namespace and models constant emission', () => {
           },
           relations: {
             assignee: {
-              to: ref('User', '__unbound__'),
+              to: ref('User', 'unbound'),
               cardinality: 'N:1',
               nullable: true,
               on: { localFields: ['assigneeId'], targetFields: ['_id'] },
             },
             author: {
-              to: ref('User', '__unbound__'),
+              to: ref('User', 'unbound'),
               cardinality: 'N:1',
               nullable: true,
               on: { localFields: ['authorId'], targetFields: ['_id'] },
             },
-            home: { to: ref('Address', '__unbound__'), cardinality: '1:1' },
+            home: { to: ref('Address', 'unbound'), cardinality: '1:1' },
           },
           storage: { collection: 'tasks' },
         },
@@ -1002,29 +1002,29 @@ describe('Models namespace and models constant emission', () => {
     ).toMatchInlineSnapshot(`
       "export namespace Models {
         export type unbound_User = {
-          _id: FieldOutputTypes["__unbound__"]["User"]["_id"];
-          name: FieldOutputTypes["__unbound__"]["User"]["name"];
+          _id: FieldOutputTypes["unbound"]["User"]["_id"];
+          name: FieldOutputTypes["unbound"]["User"]["name"];
           addresses: unbound_Address[];
           tasks: unbound_Task[];
           readonly [RelationKeys]?: "tasks";
         };
         export type unbound_Task = {
-          _id: FieldOutputTypes["__unbound__"]["Task"]["_id"];
-          title: FieldOutputTypes["__unbound__"]["Task"]["title"];
-          assigneeId: FieldOutputTypes["__unbound__"]["Task"]["assigneeId"];
-          authorId: FieldOutputTypes["__unbound__"]["Task"]["authorId"];
+          _id: FieldOutputTypes["unbound"]["Task"]["_id"];
+          title: FieldOutputTypes["unbound"]["Task"]["title"];
+          assigneeId: FieldOutputTypes["unbound"]["Task"]["assigneeId"];
+          authorId: FieldOutputTypes["unbound"]["Task"]["authorId"];
           home: unbound_Address;
           assignee: unbound_User | null;
           author: unbound_User | null;
           readonly [RelationKeys]?: "assignee" | "author";
         };
         export type unbound_Address = {
-          street: FieldOutputTypes["__unbound__"]["Address"]["street"];
+          street: FieldOutputTypes["unbound"]["Address"]["street"];
         };
       }
 
       export declare const models: {
-        __unbound__: {
+        unbound: {
           User: Models.unbound_User;
           Task: Models.unbound_Task;
           Address: Models.unbound_Address;

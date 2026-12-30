@@ -2,19 +2,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import mongoAdapter from '@internal/adapter-mongo/control';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { Contract, JsonValue } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import type { MongoContract } from '@internal/mongo-contract';
 import { mongoContract } from '@internal/mongo-contract-psl/provider';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { type MongoTargetContract, mongoTargetDescriptor } from '@internal/target-mongo/control';
@@ -46,7 +42,6 @@ const sqlSourceContext: ContractSourceContext = {
   controlMutationDefaults: sqlStack.controlMutationDefaults,
   generatorFunctions: sqlStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: sqlStack.capabilities,
 };
 
 const mongoSourceContext: ContractSourceContext = {
@@ -59,7 +54,6 @@ const mongoSourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 export const postgresFrameworkComponents = [postgres, postgresAdapter] as const;
@@ -82,7 +76,7 @@ export interface SqlAuthoringResult {
 export async function authorSqlContractFromPsl(schema: string): Promise<SqlAuthoringResult> {
   const schemaPath = writeSchemaToTempFile(schema);
   const provider = prismaContract(schemaPath, {
-    capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   });

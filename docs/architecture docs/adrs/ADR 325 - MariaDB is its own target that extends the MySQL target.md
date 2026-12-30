@@ -1,9 +1,18 @@
+---
+type: ADR
+title: "MariaDB is its own target that extends the MySQL target"
+description: "MariaDB is a target with the ID `mariadb` and its own packages, and not a mode of MySQL. So a contract for one is refused by the other. Its packages are built from MySQL's and copy no code: they pass what differs to MySQL's factories, or override single methods. It uses MySQL's data types and codecs. The same ORM tests run against both."
+x-belongs-to: "/design/subjects/databases/mysql-and-mariadb.md"
+---
+
 # ADR 325 — MariaDB is its own target that extends the MySQL target
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [MySQL and MariaDB](../../design/subjects/databases/mysql-and-mariadb.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-18
 **Domain:** Adapters / Targets
-**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 065 — Adapter capability schema & negotiation v1](ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+**Related:** [ADR 278 — Each database's packages live in one folder](ADR%20278%20-%20Each%20database's%20packages%20live%20in%20one%20folder.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [ADR 242 — Public npm surface: single @prisma scope with consolidated publish packages](ADR%20242%20-%20Public%20npm%20surface%20-%20single%20@prisma%20scope%20with%20consolidated%20publish%20packages.md), [ADR 335 — A contract lists the capabilities it requires](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 
 ---
 
@@ -103,9 +112,9 @@ MariaDB's metadata is MySQL's, spread, with its own `targetId`, `id` and `displa
 | Difference | MySQL 8.4 | MariaDB 10.11 | Where it lives |
 | --- | --- | --- | --- |
 | Upsert syntax | Declares the proposed row `AS new` and reads `` `new`.`column` `` | Has no row alias; reads `VALUES(column)` | `proposedRow()` in `MariadbSqlRenderer` |
-| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Both adapters report `returning: false`, because the capability covers every statement kind. `returningRefusal()` says why on each. |
-| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's adapter reports `outerReferencesInDerivedTables: false` |
-| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's adapter reports `jsonAggWithoutTruncation: false` |
+| `RETURNING` | None | On `INSERT` and `DELETE`, not `UPDATE` | Neither target's table of capabilities by version has `db.returning`, because the capability covers every statement kind. `returningRefusal()` says why on each. |
+| Outer reference inside a derived table | Resolved | Not resolved | MariaDB's table of capabilities by version leaves out `db.outerReferencesInDerivedTables` |
+| An oversized JSON array aggregate | Fails | Cut short, with only a warning | MariaDB's table of capabilities by version leaves out `db.jsonAggWithoutTruncation` |
 | Ordered JSON arrays for includes | Built with `GROUP_CONCAT` and an optimizer hint | Not built: MariaDB reads the hint as a comment and lacks the JSON cast | `orderedJsonArrayRefusal()` in `MariadbSqlRenderer` |
 | An update or delete whose filter or values read the table it writes | Refused by the server (error 1093); the only form it accepts copies and locks the whole table, so concurrent writes can deadlock | Runs | `writtenTableReadRefusal()`: MySQL's renderer refuses the statement with `RUNTIME.AST_UNSUPPORTED`; MariaDB's returns `undefined` and writes it |
 | CHECK violation error number | 3819 | 4025 | `checkViolationErrors` passed to the driver factories; both are reported as SQLSTATE 23514 |
@@ -170,6 +179,6 @@ Much more is shared: the wire protocol, the `mariadb` driver package, `ON DUPLIC
 
 ## Alternatives considered
 
-- **A flag on the MySQL target, or detecting the server when the client connects.** Rejected. The contract would record `mysql` for a MariaDB database, so its hashes and migrations could not say which server they were written for. The ORM chooses its strategies from the contract's capabilities, deterministically and before any connection ([ADR 164](ADR%20164%20-%20Repository%20Layer.md)), so a difference detected at connection time could not choose how includes load. And every MySQL component would branch on the flag, where the factories keep each difference in one place.
+- **A flag on the MySQL target, or detecting the server when the client connects.** Rejected. The contract would record `mysql` for a MariaDB database, so it and its migrations could not say which server they were written for, and the target checks that refuse a contract used with the wrong server would have nothing to compare. The ORM chooses its strategies from the contract's capabilities, deterministically and before any connection ([ADR 164](ADR%20164%20-%20Repository%20Layer.md)), so a difference detected at connection time could not choose how includes load. And every MySQL component would branch on the flag, where the factories keep each difference in one place.
 - **Copying MySQL's packages for MariaDB.** Rejected: the copies drift, and every fix must be made twice.
 - **A shared base that MySQL and MariaDB both extend.** Rejected. Almost everything MariaDB does is what MySQL does, so the base would be MySQL less a few methods, and MySQL's own package would become a thin layer over it. Every later change to MySQL would first need a decision about whether it belongs in the base. Extending MySQL needs no such decision: what MariaDB does not override, it shares.

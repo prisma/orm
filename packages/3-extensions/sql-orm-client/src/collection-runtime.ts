@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
+import { callerField } from './collection-column-mapping';
 import {
   columnOfCallerField,
   getModelColumnFields,
@@ -221,11 +222,10 @@ export function assertModelFieldNames(
   namespaceId: string,
   modelName: string,
   data: Readonly<Record<string, unknown>>,
+  variantValue?: string,
 ): void {
-  const fieldColumns = getModelFieldColumns(contract, namespaceId, modelName);
   for (const [fieldName, value] of Object.entries(data)) {
-    if (value !== undefined)
-      columnOfCallerField(contract, namespaceId, fieldColumns, modelName, fieldName);
+    if (value !== undefined) callerField(contract, namespaceId, modelName, variantValue, fieldName);
   }
 }
 
@@ -250,12 +250,23 @@ export function mapResultRows<TIn, TOut>(
   result: AsyncIterableResult<TIn>,
   mapper: (value: TIn) => TOut,
 ): AsyncIterableResult<TOut> {
-  const generator = async function* (): AsyncGenerator<TOut, void, unknown> {
-    for await (const value of result) {
-      yield mapper(value);
-    }
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(mappedRows(result, mapper));
+}
+
+async function* mappedRows<TIn, TOut>(
+  result: AsyncIterableResult<TIn>,
+  mapper: (value: TIn) => TOut,
+): AsyncGenerator<TOut, void, unknown> {
+  for await (const value of result) {
+    yield mapper(value);
+  }
+}
+
+/** The rows of what `open` returns, which is called on the first read. */
+export async function* rowsOnFirstRead<Row>(
+  open: () => AsyncIterable<Row> | Iterable<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  yield* open();
 }
 
 export async function acquireRuntimeScope(

@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { buildMongoStorage, MongoValidator } from '@internal/mongo-contract';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
 import { describe, expect, it } from 'vitest';

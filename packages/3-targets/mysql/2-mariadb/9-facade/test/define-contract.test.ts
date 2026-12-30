@@ -9,11 +9,11 @@ describe('defineContract for MariaDB', () => {
     const fromTypeScript = contract;
     expect({
       target: fromTypeScript.target,
-      capabilities: fromTypeScript.capabilities,
+      requiredCapabilities: fromTypeScript.requiredCapabilities,
       storage: JSON.parse(JSON.stringify(fromTypeScript.storage)),
     }).toEqual({
       target: 'mariadb',
-      capabilities: fromPsl.capabilities,
+      requiredCapabilities: fromPsl.requiredCapabilities,
       storage: JSON.parse(JSON.stringify(fromPsl.storage)),
     });
   });

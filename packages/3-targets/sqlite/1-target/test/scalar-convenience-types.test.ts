@@ -5,7 +5,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   sqliteConvenienceScalarTypes,
-  sqliteDeprecatedScalarTypes,
   sqliteExplicitScalarTypes,
 } from '../src/core/type-constructors';
 import sqliteTargetPack from '../src/exports/pack';
@@ -152,20 +151,4 @@ describe('the convenience call each SQLite explicit scalar type is written as', 
       ).toEqual({ path: [convenience], args: [], becomes: { path: [explicit], args: [] } });
     },
   );
-});
-
-describe('the deprecated SQLite scalar names', () => {
-  it('are BigIntNumber only: Boolean is new on SQLite, so no earlier name stands for it', () => {
-    expect(Object.keys(sqliteDeprecatedScalarTypes)).toEqual(['BigIntNumber']);
-  });
-
-  it('BigIntNumber is a deprecated alias of IntegerNumber, on its codec', () => {
-    expect(namespace.BigIntNumber).toEqual({
-      ...sqliteExplicitScalarTypes.IntegerNumber,
-      deprecated: { replacement: 'IntegerNumber' },
-    });
-    expect(instantiateAuthoringTypeCall(namespace, 'BigIntNumber', [])).toEqual({
-      codecId: 'sqlite/integer@1',
-    });
-  });
 });

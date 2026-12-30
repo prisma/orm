@@ -1,7 +1,7 @@
-// Fixture (b): `TypeError` / `RangeError` / `InternalError` throws — no-bare-throw must NOT fire.
+// Fixture (b): `TypeError` / `RangeError` / `InvariantError` throws — no-bare-throw must NOT fire.
 // The plugin only flags a `JsNewExpression` callee whose text is exactly `Error`.
 
-declare class InternalError extends Error {}
+declare class InvariantError extends Error {}
 
 export function requireString(value: unknown): string {
   if (typeof value !== 'string') {
@@ -18,5 +18,5 @@ export function requireInRange(value: number, max: number): number {
 }
 
 export function unreachable(): never {
-  throw new InternalError('unreachable branch reached');
+  throw new InvariantError('unreachable branch reached');
 }

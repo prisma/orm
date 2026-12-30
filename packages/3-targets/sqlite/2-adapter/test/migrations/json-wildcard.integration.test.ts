@@ -48,7 +48,7 @@ describe('SQLite JSON wildcard', { timeout: timeouts.databaseOperation }, () => 
   let testDb: TestDatabase;
 
   beforeEach(async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query(
       'CREATE TABLE "place" (id INTEGER PRIMARY KEY, "byCountry" TEXT, statuses TEXT)',
     );

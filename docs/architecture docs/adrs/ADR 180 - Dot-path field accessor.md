@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dot-path field accessor"
+description: "A field inside a value object is addressed by a typed path, as in `u(\"homeAddress.city\").eq(\"NYC\")`, and not by chained properties, so that field names and operators can't collide. The same accessor filters and updates, with the operators of the database. `f.rawPath(\"path\")` reaches fields outside the contract. It is built for MongoDB. No page confirms the SQL part."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 180 — Dot-path field accessor
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Implementation update (Mongo query builder unification).** The consolidated `FieldAccessor` shipped in `@internal/mongo-query-builder` replaced the earlier `FieldProxy` and `FilterProxy` types — filter and update operators now hang off a single accessor, used by both read callbacks (`match`, `addFields`, `project`, `group`) and write callbacks (`updateMany`, `findOneAndUpdate`, etc.). Type-safe dot-path validation for the callable form `f("address.city")` added a second generic `N extends NestedDocShape` that threads the contract's model + value-object structure through the pipeline, constrains paths by `ValidPaths<N>`, drives the returned `Expression` from the resolved leaf's codec, and surfaces a reduced `ObjectExpression` operator surface for non-leaf paths. Additive pipeline stages preserve `N`; replacement stages (`project`, `group`, `replaceRoot`, …) reset it, disabling the callable form downstream. For paths that are intentionally outside the typed model (canonically, migration authoring where a backfill writes a field that is not yet in the contract), `f.rawPath("path")` is the sanctioned escape hatch — it returns a `LeafExpression<DocField>` with the verbatim path and the full leaf operator surface. The method is named `rawPath` rather than `raw` so the escape hatch does not shadow a legitimate top-level `raw` field on a user model (the callable fallback `f("raw")` is disabled downstream of replacement stages, which would otherwise leave such a field inaccessible).
 
@@ -22,7 +31,7 @@ u("specs.featureVector").cosineDistance([1, 0, 0]).lt(0.5)
 u("workAddress").isNull()
 
 // Mutation — per-field operations via the same accessor
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("stats.loginCount").inc(1),
   u("tags").push("premium"),
@@ -124,7 +133,7 @@ The same dot-path accessor serves mutations. The key design principle is that **
 | Operation | Semantics |
 |---|---|
 | **`create()` / `insert()`** | All required fields must be provided. Omitted optional fields get defaults. |
-| **`update()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
+| **`updateFirst()` with plain object** | Partial — only specified fields change. Omitted fields are untouched. |
 | **Field accessor `.set()`** | Explicit replacement of a single field or value object. |
 | **Field accessor operations** | Targeted mutation operators — `inc()`, `push()`, `unset()`, etc. |
 
@@ -136,12 +145,12 @@ db.users.create({
 })
 
 // update — partial: only city changes, everything else untouched
-db.users.where({ id }).update({
+db.users.where({ id }).updateFirst({
   homeAddress: { city: "LA" }
 })
 
 // field accessor — explicit per-field operations
-db.users.where({ id }).update(u => [
+db.users.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("homeAddress.country").unset(),
   u("stats.loginCount").inc(1),
@@ -151,9 +160,9 @@ db.users.where({ id }).update(u => [
 
 This resolves the inherent ambiguity of omitted fields in mutations (don't change? set to null? apply default?) by making each form's semantics explicit and unambiguous.
 
-### Capability-gated mutation operators
+### Mutation operators differ by family
 
-The mutation operators available through the field accessor are **capability-gated by target**, using the same mechanism as query operators:
+The mutation operators available through the field accessor differ by family: each family's accessor offers the operators its database has.
 
 | Target | Available operators |
 |---|---|
@@ -188,7 +197,7 @@ The dot-path accessor translates to family-native syntax:
 The accessor serves three roles across the API:
 
 1. **Querying**: `u("homeAddress.city").eq("NYC")` — filter expressions with trait-gated operators
-2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with capability-gated operators
+2. **Mutation operations**: `u("stats.loginCount").inc(1)` — targeted field operations with the family's own operators
 3. **Type-safe path references**: for anything else that needs to name a nested field (e.g., sorting, projection, indexing hints)
 
 ## Consequences

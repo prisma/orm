@@ -74,6 +74,30 @@ describe('M3 find-and-modify and upsert terminals', () => {
     });
   });
 
+  describe('the result shape of findOneAndUpdate and findOneAndDelete', () => {
+    it('decodes the returned document as a read of the collection does, with or without a sort', () => {
+      const matched = () => orders().match((f) => f.status.eq('new'));
+      const read = matched().build().resultShape;
+      expect({
+        update: matched().findOneAndUpdate((f) => [f.status.set('seen')]).resultShape,
+        delete: matched().findOneAndDelete().resultShape,
+        sortedUpdate: (
+          matched().sort({ amount: 1 }) as unknown as FamReachableChain
+        ).findOneAndUpdate((f) => [f.status.set('seen')]).resultShape,
+        sortedDelete: (
+          matched().sort({ amount: 1 }) as unknown as FamReachableChain
+        ).findOneAndDelete().resultShape,
+        idField: read?.kind === 'document' ? read.fields['_id'] : undefined,
+      }).toEqual({
+        update: read,
+        delete: read,
+        sortedUpdate: read,
+        sortedDelete: read,
+        idField: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+      });
+    });
+  });
+
   describe('FilteredCollection.findOneAndDelete', () => {
     it('emits FindOneAndDeleteCommand with the folded filter', () => {
       const plan = orders()

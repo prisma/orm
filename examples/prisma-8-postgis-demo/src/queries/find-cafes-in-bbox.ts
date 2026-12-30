@@ -4,7 +4,7 @@ import { db } from '../prisma/db';
 /**
  * Cafes whose `location` falls inside a lat/lng bounding box.
  *
- * Uses the `&&` operator (`intersectsBbox`) which compares 2-D bounding
+ * Uses the `&&` operator (`stIntersectsBbox`) which compares 2-D bounding
  * boxes only — fast, index-friendly, and exactly what map UIs want for
  * their viewport queries.
  *
@@ -12,5 +12,5 @@ import { db } from '../prisma/db';
  */
 export function findCafesInBbox(bbox: readonly [number, number, number, number]) {
   const envelope = bboxPolygon(bbox, 4326);
-  return db.orm.public.Cafe.where((c) => c.location.intersectsBbox(envelope)).all();
+  return db.orm.public.Cafe.where((c) => c.location.stIntersectsBbox(envelope)).all();
 }

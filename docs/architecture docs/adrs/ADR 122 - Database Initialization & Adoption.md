@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Database initialization & adoption"
+description: "A database comes under Prisma's management in one of three ways: new and empty, existing and taken over at once, or existing and taken over table by table. Reading an existing schema never changes the database, and later tables come with normal migrations. `migration check` verifies a baseline without a database, and `db migrate --dry-run` previews the deploy where the database can be reached."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 122 — Database Initialization & Adoption
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -6,7 +15,7 @@ Prisma Next must support adoption in a wide range of scenarios, from greenfield 
 
 The initialization process defines how a database first comes under Prisma Next management:
 - Creating the initial data contract
-- Initializing the database contract marker
+- Initializing the database contract signature
 - Establishing the baseline migration
 - Managing multi-service deployments with independent contracts
 
@@ -23,7 +32,7 @@ Prisma Next supports three adoption paths:
 2. Emit contract → H0
 3. Create baseline migration: ∅ → H0 with all CREATE TABLE operations
 4. Deploy application + baseline migration
-5. Runner initializes marker with H0, applies baseline
+5. Runner initializes contract signature with H0, applies baseline
 
 **Characteristics:**
 - No introspection needed
@@ -41,7 +50,7 @@ Prisma Next supports three adoption paths:
 3. Create baseline migration: ∅ → H0
 4. Write application code using DSL for H0 tables
 5. Deploy application (no migration needed if DB already matches H0)
-6. Initialize marker with H0 if not already present
+6. Initialize contract signature with H0 if not already present
 
 **Characteristics:**
 - Requires validation post-introspection (triggers, constraints, application-level invariants may be missing)
@@ -52,8 +61,8 @@ Prisma Next supports three adoption paths:
 **Safety Considerations:**
 - Introspection is read-only and non-destructive
 - Baseline can be created without applying it
-- Marker initialization only happens when baseline would successfully apply
-- Preflight validates readiness before production deployment
+- Signature initialization only happens when baseline would successfully apply
+- `migration check` verifies the migration files before production deployment, and `db migrate --dry-run` previews the deploy where the target database can be reached
 
 ### 3. Brownfield-Incremental Adoption
 
@@ -93,7 +102,7 @@ Prisma Next supports three adoption paths:
 - May miss application-level invariants (e.g., "email must be unique within tenant")
 - Cannot automatically infer policies or data classifications
 - May not detect custom constraint logic implemented in triggers or stored procedures
-- Database-side prerequisites required by components (e.g., enabling a Postgres extension) are not inferred from `contract.extensions`. They are modeled as component-owned database dependencies declared by configured components and verified via pure schema-IR hooks.
+- Nothing is inferred from `contract.extensions`. A Postgres extension that the database needs is an entity of the contract, which introspection reads as it reads a table ([ADR 312](ADR%20312%20-%20A%20Postgres%20extension%20is%20a%20contract%20entity%2C%20and%20db%20sign%20refuses%20a%20space%20with%20unmet%20invariants.md))
 
 **Post-Introspection Validation:**
 - Manual review of generated contract
@@ -113,13 +122,13 @@ Prisma Next supports three adoption paths:
 
 **Output:** Baseline migration package ready for application
 
-### Marker Initialization
+### Contract signature Initialization
 
 **Purpose:** Record in database that it is now under Prisma Next management.
 
 **Process:**
-1. After baseline validation and preflight
-2. Write to `prisma_contract.marker` table:
+1. After baseline validation
+2. Write the contract signature (on PostgreSQL, a row of `prisma.signatures`):
    - `core_hash` ← H0's coreHash
    - `profile_hash` ← H0's profileHash
    - `version` ← 1
@@ -127,13 +136,13 @@ Prisma Next supports three adoption paths:
 3. Optionally initialize `prisma_contract.ledger` with first applied edge
 
 **Safety:**
-- Only happens after successful preflight validation
+- Only happens after successful baseline validation
 - Atomic write (single INSERT or UPDATE)
-- Rollback: remove marker row (reverts to unmanaged state)
+- Rollback: remove signature row (reverts to unmanaged state)
 
 **Error Handling:**
-- If marker already exists with different hash: indicates partial adoption (see ADR 123)
-- If marker exists with same hash: idempotent (no-op)
+- If signature already exists with different hash: indicates partial adoption (see ADR 123)
+- If signature exists with same hash: idempotent (no-op)
 
 ## Adoption Strategies
 
@@ -144,7 +153,7 @@ Prisma Next supports three adoption paths:
 **Process:**
 1. Create contract + baseline in one step
 2. Deploy application + migration together
-3. Runner applies baseline, initializes marker, starts application
+3. Runner applies baseline, initializes contract signature, starts application
 4. No downtime or phased rollout needed
 
 **Trade-offs:**
@@ -160,12 +169,12 @@ Prisma Next supports three adoption paths:
 1. Introspect existing database
 2. Generate and validate contract H0
 3. Deploy new application code (compatible with H0)
-4. In background: initialize marker with H0
+4. In background: initialize contract signature with H0
 5. Application continues running against H0
 
 **Trade-offs:**
-- Application code deployed before marker initialization
-- Risk if deployed code expects marker to exist (should handle gracefully)
+- Application code deployed before signature initialization
+- Risk if deployed code expects signature to exist (should handle gracefully)
 - Useful for zero-downtime adoption
 
 ### Phased Adoption (Wave-Based)
@@ -197,7 +206,7 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
 **Starting state:**
 - Contract H0 covers existing tables (users, orders)
 - Database at H0
-- Marker set to H0
+- Contract signature set to H0
 - Application deployed for H0
 
 **Goal:** Add new table (posts) to contract
@@ -210,9 +219,9 @@ The most common brownfield scenario: gradually adding new capabilities to an exi
    - Edge: H0 → H1
    - Operation: CREATE TABLE posts (...)
    - Embedded contracts: H0 source, H1 destination
-5. Preflight validates migration in shadow database
+5. `migration check` verifies the migration offline, and `db migrate --dry-run` previews the deploy where the target database can be reached; no shadow database is used ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md))
 6. Deploy: application code + migration
-7. Runner applies migration: updates marker to H1, continues application
+7. Runner applies migration: updates signature to H1, continues application
 
 **Query Semantics During Rollout:**
 
@@ -240,8 +249,8 @@ Follow ADR 038 (Operation Idempotency):
 1. Introspect database, detect posts table
 2. Update contract to include posts definition
 3. Create migration: H0 → H1 with CREATE TABLE IF NOT EXISTS posts
-4. Preflight validates (operation is idempotent, so preconditions flexible)
-5. Runner applies: marker updated to H1, application continues
+4. `migration check` verifies the migration (operation is idempotent, so preconditions flexible)
+5. Runner applies: contract signature updated to H1, application continues
 6. If posts already exists: CREATE TABLE IF NOT EXISTS is no-op (success)
 7. If posts doesn't exist: CREATE TABLE IF NOT EXISTS creates it (success)
 
@@ -272,7 +281,7 @@ Week 3: H2 → H3 (add likes)
 
 **Workflow:**
 1. Each week: update contract, create migration
-2. Run preflight for that week's migration
+2. Run `migration check` for that week's migration
 3. Deploy and apply
 4. Proceed to next week
 
@@ -302,7 +311,7 @@ Week 3: Create migration H2 → H3 (add likes)
 - Each stage is a stable, testable milestone
 - Bootstrap speed is a constraint
 
-For most teams, regular migrations suffice and intermediate baselines can be retroactively added via squashing (ADR 102).
+For most teams, regular migrations suffice and intermediate baselines could be added later by squashing (ADR 102), which is not built.
 
 ### Option C: Bulk Update (Not Recommended)
 
@@ -335,19 +344,19 @@ Configuration per service (ADR 021):
 
 ```typescript
 const db_a = connect({
-  markerLocator: { schema: 'service_a' },  // marker in service_a.prisma_contract.marker
+  signatureLocator: { schema: 'service_a' },  // contract signatures in service_a's signature table
   connectionString: process.env.DATABASE_URL_A
 });
 
 const db_b = connect({
-  markerLocator: { schema: 'service_b' },  // marker in service_b.prisma_contract.marker
+  signatureLocator: { schema: 'service_b' },  // signatures in service_b's signature table
   connectionString: process.env.DATABASE_URL_B
 });
 ```
 
 **Semantics:**
 - Each service maintains independent contract, migrations, migration graph
-- Marker location: service_a.prisma_contract.marker
+- Signature location: service_a's signature table
 - Ledger location: service_a.prisma_contract.ledger
 - Each service treats its schema as complete database
 
@@ -360,7 +369,7 @@ const db_b = connect({
 - Multiple overlapping contracts in single schema too complex
 - Version conflicts: service_a needs H1, service_b needs H2 (which wins?)
 - Query verification ambiguity: which contract applies to a table?
-- Marker conflicts: which contract hash should marker store?
+- Signature conflicts: which contract hash should signature store?
 
 Schema-level isolation is simpler, cleaner, and leverages database native features.
 
@@ -379,7 +388,7 @@ const db_b = connect({
 ```
 
 - Each database is independent
-- Same marker/ledger isolation as schema approach
+- Same signature and ledger isolation as schema approach
 - Requires database provisioning infrastructure
 
 ## Safety Guarantees
@@ -391,32 +400,31 @@ const db_b = connect({
 - Safe to run repeatedly
 - Can introspect production without risk
 
-### Preflight Validation
+### Checks before the apply
 
-- All initialization operations validated in shadow database before applied
-- Baseline migration tested end-to-end
-- Marker initialization only after successful preflight
-- Ability to cancel before any changes committed
+- `migration check` verifies the baseline and every later migration offline
+- `db migrate --dry-run` previews the apply where the target database can be reached, and changes nothing. Without that access there is no preview, and the apply is the check ([ADR 349](ADR%20349%20-%20A%20dry%20run%20takes%20exactly%20the%20inputs%20of%20the%20run%20it%20previews.md))
+- Nothing is applied to a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)); the runner enforces each operation's checks during the real apply
 
 ### Rollback Paths
 
-**If marker initialization fails:**
-- Remove marker row → database reverts to unmanaged state
+**If contract signature initialization fails:**
+- Remove signature row → database reverts to unmanaged state
 - Can re-run initialization
 
 **If baseline migration fails:**
-- Rollback transaction (atomic per ADR 037)
-- Database reverts to previous state
-- Marker not written (only written after successful apply)
+- Where the database runs DDL in a transaction, the migration transaction rolls back (ADR 037) and the database returns to its previous state
+- Where it does not, such as on MongoDB or MySQL, the operations that ran stay applied
+- Signature not written (only written after successful apply)
 
 **If adoption abandoned:**
-- No data loss (introspection and preflight are read-only)
+- No data loss (introspection and the checks before the apply are read-only)
 - Database remains in previous state
 - Can retry at any time
 
 ### Audit Trail
 
-- All marker changes logged with timestamp
+- All contract signature changes logged with timestamp
 - All migrations recorded in database ledger (audit trail)
 - Complete history available for compliance/debugging
 
@@ -424,16 +432,16 @@ const db_b = connect({
 
 ### Development
 
-- Permissive: auto-initialize marker if missing
+- Permissive: auto-initialize contract signature if missing
 - Allow manual DDL with reconciliation prompts
 - Introspect on first mismatch
 - Fast feedback for experimentation
 
 ### Staging
 
-- Strict: require marker, no auto-init
+- Strict: require contract signature, no auto-init
 - Detailed diagnostics on drift
-- Preflight required before any migration
+- `migration check` required before any migration; `db migrate --dry-run` where the target database can be reached
 - Production-like safety but easier debugging
 
 ### Production
@@ -447,7 +455,7 @@ const db_b = connect({
 ## Related Concepts
 
 - **ADR 001** — Migrations as Edges (foundation for initialization model)
-- **ADR 021** — Contract Marker Storage (marker initialization, multi-service locator)
-- **ADR 029** — Shadow DB Preflight Semantics (preflight validation of baselines)
+- **ADR 021** — Contract Signature Storage (signature initialization, multi-service locator)
+- **ADR 364** — Prisma ORM does not use a shadow database (what checks a baseline instead)
 - **ADR 038** — Operation Idempotency (idempotent edge case 1 adoption)
-- **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, marker inconsistencies)
+- **ADR 123** — Drift Detection, Recovery & Reconciliation (initialization errors, signature inconsistencies)

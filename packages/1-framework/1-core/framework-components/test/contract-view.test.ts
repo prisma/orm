@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { buildNamespacedEntities, buildSingleNamespaceView } from '../src/ir/contract-view';
-import { UNBOUND_NAMESPACE_ID } from '../src/ir/namespace';
 import type { Storage } from '../src/ir/storage';
 
 function storageWith(entries: Record<string, unknown>): Storage {

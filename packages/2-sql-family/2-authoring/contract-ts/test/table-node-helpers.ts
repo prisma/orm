@@ -1,6 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { CheckExpressionInput } from '@internal/sql-contract/check-expressions';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../1-core/contract/test/test-type-lookups';
@@ -145,7 +146,7 @@ export function withFieldAsColumnNode(
   };
 }
 
-export function columnIndex(columns: readonly string[]): IndexNode {
+export function columnIndex(columns: readonly IndexColumn[]): IndexNode {
   return {
     columns,
     where: undefined,

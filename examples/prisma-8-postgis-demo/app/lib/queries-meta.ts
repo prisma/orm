@@ -32,8 +32,8 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     postgis: 'ST_DistanceSphere · ORDER BY · LIMIT',
     snippet: `db.sql.public.cafe
   .select('id', 'name')
-  .select('meters', (f, fns) => fns.distanceSphere(f.location, point))
-  .orderBy((f, fns) => fns.distanceSphere(f.location, point), { direction: 'asc' })
+  .select('meters', (f, fns) => fns.stDistanceSphere(f.location, point))
+  .orderBy((f, fns) => fns.stDistanceSphere(f.location, point), { direction: 'asc' })
   .limit(limit)`,
     kind: 'cafe',
     group: 'point',
@@ -48,7 +48,7 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     postgis: 'ST_DistanceSphere(location, $point) ≤ $metres',
     snippet: `db.sql.public.cafe
   .select('id', 'name')
-  .where((f, fns) => fns.lte(fns.distanceSphere(f.location, point), metres))
+  .where((f, fns) => fns.lte(fns.stDistanceSphere(f.location, point), metres))
   .limit(limit)`,
     kind: 'cafe',
     group: 'point',
@@ -63,7 +63,7 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     postgis: 'ST_Contains(boundary, $point)',
     snippet: `db.sql.public.neighborhood
   .select('id', 'name')
-  .where((f, fns) => fns.contains(f.boundary, point))`,
+  .where((f, fns) => fns.stContains(f.boundary, point))`,
     kind: 'neighborhood',
     group: 'point',
   },
@@ -77,7 +77,7 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     postgis: 'ST_Within(location, $boundary)',
     snippet: `db.sql.public.cafe
   .select('id', 'name')
-  .where((f, fns) => fns.within(f.location, boundary))`,
+  .where((f, fns) => fns.stWithin(f.location, boundary))`,
     kind: 'cafe',
     group: 'fixed',
   },
@@ -91,7 +91,7 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     postgis: 'ST_Intersects(path, $closure)',
     snippet: `db.sql.public.route
   .select('id', 'name')
-  .where((f, fns) => fns.intersects(f.path, other))`,
+  .where((f, fns) => fns.stIntersects(f.path, other))`,
     kind: 'route',
     group: 'fixed',
   },
@@ -102,10 +102,10 @@ export const QUERY_META: Record<QueryId, QueryMeta> = {
     tagline: 'Cheap bounding-box filter — perfect for map panning',
     blurb:
       'Use the index-friendly && operator to filter by a rectangle. This is what you would call as the user pans/zooms a real map.',
-    postgis: '&& (intersectsBbox)',
+    postgis: '&& (stIntersectsBbox)',
     snippet: `db.sql.public.cafe
   .select('id', 'name')
-  .where((f, fns) => fns.intersectsBbox(f.location, envelope))`,
+  .where((f, fns) => fns.stIntersectsBbox(f.location, envelope))`,
     kind: 'cafe',
     group: 'fixed',
   },

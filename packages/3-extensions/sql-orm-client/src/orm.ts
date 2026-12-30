@@ -1,37 +1,33 @@
-import { type Contract, domainModelsAtDefaultNamespace } from '@internal/contract/types';
-import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
-import type {
-  ExecutionContext,
-  SqlAggregateDescriptorRegistry,
-} from '@internal/sql-relational-core/query-lane-context';
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import { objectMemberNames } from '@internal/sql-operations/family-wiring';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
+import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { aggregateOperationNames } from './aggregate-operations';
 import { type Collection, CollectionBase, reservedCollectionMemberNames } from './collection';
+import { collectionTargetOf } from './collection-contract';
+import type { WithVariantState } from './collection-internal-types';
 import { collectionMethodTables } from './collection-methods';
-import {
-  type DeclaredFields,
-  type DeclaredFieldsFragment,
-  type DeclaredFieldsFragmentCollection,
-  type DeclaredFieldsFragmentFieldDeclarations,
-  type DeclaredFieldsFragmentModelAccessor,
-  defineDeclaredFieldsFragment,
-  type FragmentFacts,
-} from './fragments';
 import { ormError } from './orm-errors';
 import { domainModelNamesInNamespace, domainModelTableInNamespace } from './storage-resolution';
 import type {
   CollectionContext,
   CollectionModelName,
+  CollectionTarget,
+  CollectionTargetOf,
   CollectionTypeState,
   DefaultCollectionTypeState,
   InferRootRow,
   RuntimeQueryable,
+  VariantModelRow,
   WithNsId,
 } from './types';
 
 export interface OrmOptions<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > {
   readonly runtime: RuntimeQueryable;
   readonly collections?: TCollections;
@@ -43,14 +39,46 @@ type ModelNames<TContract extends Contract<SqlStorage>> = CollectionModelName<TC
 
 type AnyCollectionClass = new (...args: never[]) => object;
 
-/** Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. */
-export type CollectionClasses = Partial<Record<string, AnyCollectionClass>>;
+type ContractModels<
+  TContract extends Contract<SqlStorage>,
+  Ns extends keyof TContract['domain']['namespaces'],
+> = TContract['domain']['namespaces'][Ns]['models'];
+
+type VariantBaseNames<TContract extends Contract<SqlStorage>> = {
+  [Ns in keyof TContract['domain']['namespaces']]: {
+    [M in keyof ContractModels<TContract, Ns> & string]: ContractModels<TContract, Ns>[M] extends {
+      readonly base: { readonly model: infer Base extends string };
+    }
+      ? { readonly variant: M; readonly base: Base }
+      : never;
+  }[keyof ContractModels<TContract, Ns> & string];
+}[keyof TContract['domain']['namespaces']];
+
+type VariantCollectionClassRefused<
+  Variant extends string,
+  Base extends string,
+> = `'${Variant}' is a variant of '${Base}': register the collection class for '${Base}'`;
+
+export type VariantCollectionClassesRefused<TContract extends Contract<SqlStorage>> = {
+  readonly [V in VariantBaseNames<TContract> as V['variant']]?: VariantCollectionClassRefused<
+    V['variant'],
+    V['base']
+  >;
+};
+
+/**
+ * Custom collection classes keyed by model name, as `orm({ collections })` and the clients take them. A variant model takes no class: register the class for its base model.
+ */
+export type CollectionClasses<TContract extends Contract<SqlStorage>> = Partial<
+  Record<string, AnyCollectionClass>
+> &
+  VariantCollectionClassesRefused<TContract>;
 
 /** No custom collection classes: the default of `orm()` and of every client type. */
 export type NoCollectionClasses = Record<never, never>;
 
 type CustomCollectionForKey<
-  TCollections extends CollectionClasses,
+  TCollections extends Partial<Record<string, AnyCollectionClass>>,
   Key extends string,
 > = Key extends keyof TCollections
   ? TCollections[Key] extends AnyCollectionClass
@@ -58,22 +86,47 @@ type CustomCollectionForKey<
     : never
   : never;
 
+type NarrowedValue<Target> =
+  Target extends CollectionTarget<string, string, infer Value extends string> ? Value : never;
+
+/** The collection of the variant model `Variant`: its base model's collection narrowed to the variant, as `variant()` gives it. */
+export type VariantCollection<
+  TContract extends Contract<SqlStorage>,
+  Variant extends string,
+  NsId extends string,
+> = Collection<
+  TContract,
+  CollectionTargetOf<TContract, Variant, NsId>['model'],
+  VariantModelRow<
+    TContract,
+    CollectionTargetOf<TContract, Variant, NsId>['model'],
+    NarrowedValue<CollectionTargetOf<TContract, Variant, NsId>>,
+    CollectionTargetOf<TContract, Variant, NsId>['namespace']
+  >,
+  WithVariantState<
+    WithNsId<DefaultCollectionTypeState, CollectionTargetOf<TContract, Variant, NsId>['namespace']>,
+    NarrowedValue<CollectionTargetOf<TContract, Variant, NsId>>
+  >
+>;
+
 // The `NsId` coordinate is threaded into the collection (and its `InferRootRow`)
 // so the read row AND the create/update/where input types resolve the model's
 // fields within its namespace (per-namespace domain block + nested
 // `FieldOutputTypes[NsId]`).
 type ModelCollection<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   NsId extends string,
   ModelName extends ModelNames<TContract>,
 > = [CustomCollectionForKey<TCollections, ModelName>] extends [never]
-  ? Collection<
-      TContract,
-      ModelName,
-      InferRootRow<TContract, ModelName, NsId>,
-      WithNsId<DefaultCollectionTypeState, NsId>
-    >
+  ? CollectionTargetOf<TContract, ModelName, NsId>['variantValue'] extends string
+    ? VariantCollection<TContract, ModelName, NsId>
+    : Collection<
+        TContract,
+        ModelName,
+        InferRootRow<TContract, ModelName, NsId>,
+        WithNsId<DefaultCollectionTypeState, NsId>
+      >
   : CustomCollectionForKey<TCollections, ModelName>;
 
 type NamespaceModelNames<
@@ -87,7 +140,7 @@ type NamespaceModelNames<
 // the `db.enums` facade member, lane-agnostic contract metadata.
 export type OrmNamespace<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
   NsId extends keyof TContract['domain']['namespaces'],
 > = {
   [K in NamespaceModelNames<TContract, NsId>]: ModelCollection<
@@ -100,69 +153,27 @@ export type OrmNamespace<
 
 type NamespacedClientMap<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 > = {
   [Ns in keyof TContract['domain']['namespaces']]: OrmNamespace<TContract, TCollections, Ns>;
 };
 
-/** The members of the ORM client that sit beside its namespaces, such as `fragment`. */
-export interface OrmClientRootMembers<TContract extends Contract<SqlStorage>> {
-  /**
-   * Define a query fragment for any model that has the declared fields. Declare each field with a field builder from the contract DSL or with `{ codecId, nullable }`, and a list field with `.many()` or `many: { elementNullable: false }`, or `.many({ elementsNullable: true })` or `many: { elementNullable: true }` when its elements may be null. The body sees only the declared fields and may call `where`, `orderBy`, `limit` and `offset`; `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` throw `ORM.ARGUMENT_INVALID` after a fragment that set a limit or an offset, as they do for any limit, offset, cursor, `distinct` or `distinctOn` they would ignore. The fragment accepts a collection of any model whose fields include the declared ones with the same codec and nullability, a list with the same element nullability exactly where the declaration declares one, and returns that collection with the filter and order the body applied.
-   *
-   * ```ts
-   * const notDeleted = db.orm.fragment(
-   *   { deletedAt: field.column(type.TimestamptzTemporal()).optional() },
-   *   (rows) => rows.where((r) => r.deletedAt.isNull()),
-   * );
-   * db.orm.public.Post.with(notDeleted).deleteAll();
-   * ```
-   */
-  fragment<
-    const Declarations extends DeclaredFieldsFragmentFieldDeclarations<
-      keyof ExtractCodecTypes<TContract> & string
-    >,
-    Facts extends FragmentFacts,
-  >(
-    fields: Declarations,
-    body: (
-      rows: DeclaredFieldsFragmentCollection<
-        DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>,
-        FragmentFacts,
-        TContract
-      >,
-    ) => DeclaredFieldsFragmentCollection<
-      DeclaredFieldsFragmentModelAccessor<TContract, DeclaredFields<Declarations>>,
-      Facts,
-      TContract
-    >,
-  ): DeclaredFieldsFragment<TContract, DeclaredFields<Declarations>, Facts>;
-}
-
 type OrmClient<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
-> = NamespacedClientMap<TContract, TCollections> &
-  ('fragment' extends keyof TContract['domain']['namespaces']
-    ? unknown
-    : OrmClientRootMembers<TContract>);
+  TCollections extends CollectionClasses<TContract>,
+> = NamespacedClientMap<TContract, TCollections>;
 
 /**
- * Reject a contributed aggregate operation whose name a collection member
- * already owns. Aggregate operations surface as reducer methods on the
- * collection, in one flat namespace with the builder members, so a same-named
- * operation would shadow the member it collides with — a client-surface
- * concern, enforced here where that surface is assembled.
+ * Reject a contributed aggregate operation named like a member every collection has in Prisma 8.0, or a name in `objectMemberNames`: a member every object inherits from `Object.prototype`, or `then`, which would make every collection thenable. Aggregate operations surface as reducer methods on the collection, beside its members, so a same-named operation would shadow the member.
  */
 function assertAggregateOperationsNotReserved(registry: SqlAggregateDescriptorRegistry): void {
-  const reserved = reservedCollectionMemberNames();
   for (const operation of aggregateOperationNames(registry)) {
-    if (!reserved.has(operation)) {
+    if (!reservedCollectionMemberNames.has(operation) && !objectMemberNames.has(operation)) {
       continue;
     }
     throw ormError(
       'ORM.AGGREGATE_OPERATION_RESERVED',
-      `Aggregate operation '${operation}' is reserved: the name is a collection builder member.`,
+      `Aggregate operation '${operation}' is reserved: the name is a member every collection has.`,
       {
         why: 'Aggregate operations surface as reducer methods on the collection, in one namespace with the query-builder members; a same-named operation would shadow the member it collides with.',
         fix: 'Rename the contributed aggregate operation.',
@@ -174,7 +185,7 @@ function assertAggregateOperationsNotReserved(registry: SqlAggregateDescriptorRe
 
 export function orm<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses = NoCollectionClasses,
+  TCollections extends CollectionClasses<TContract> = NoCollectionClasses,
 >(options: OrmOptions<TContract, TCollections>): OrmClient<TContract, TCollections> {
   const { runtime, collections, context } = options;
   assertAggregateOperationsNotReserved(context.aggregateDescriptors);
@@ -189,11 +200,16 @@ export function orm<
 
   type AnyCollection = Collection<TContract, string, unknown, CollectionTypeState>;
 
-  function buildCollection(
-    namespaceId: string,
-    modelName: string,
-    tableName?: string,
-  ): AnyCollection {
+  function buildCollection(namespaceId: string, modelName: string): AnyCollection {
+    const target = collectionTargetOf(contract, namespaceId, modelName);
+    if (target.variantValue !== undefined) {
+      const base = blindCast<
+        { variant(value: string): AnyCollection },
+        'the collection of a base model takes the value of each of its variants'
+      >(buildCollection(target.namespaceId, target.modelName));
+      return base.variant(target.variantValue);
+    }
+    const tableName = domainModelTableInNamespace(contract, namespaceId, modelName);
     const CollectionClass = collectionRegistry.get(modelName) ?? CollectionBase;
     const CollectionCtor = blindCast<
       new (
@@ -233,11 +249,7 @@ export function orm<
           if (hit) {
             return hit;
           }
-          const collection = buildCollection(
-            namespaceId,
-            modelProp,
-            domainModelTableInNamespace(contract, namespaceId, modelProp),
-          );
+          const collection = buildCollection(namespaceId, modelProp);
           facetCache.set(modelProp, collection);
           return collection;
         },
@@ -253,11 +265,7 @@ export function orm<
         return undefined;
       }
 
-      if (Object.hasOwn(contract.domain.namespaces, prop)) {
-        return namespaceFacet(prop);
-      }
-
-      return prop === 'fragment' ? defineDeclaredFieldsFragment : undefined;
+      return Object.hasOwn(contract.domain.namespaces, prop) ? namespaceFacet(prop) : undefined;
     },
   });
 }
@@ -267,7 +275,7 @@ export function orm<
  */
 export function checkCollectionClasses<
   TContract extends Contract<SqlStorage>,
-  TCollections extends CollectionClasses,
+  TCollections extends CollectionClasses<TContract>,
 >(
   contract: TContract,
   collections: TCollections | undefined,
@@ -277,7 +285,7 @@ export function checkCollectionClasses<
     return registry;
   }
 
-  const models = domainModelsAtDefaultNamespace(contract.domain);
+  const namespaces = Object.values(contract.domain.namespaces);
   for (const [key, collectionClass] of Object.entries(collections)) {
     if (!collectionClass) {
       continue;
@@ -289,11 +297,37 @@ export function checkCollectionClasses<
         { meta: { method: 'orm', argument: 'collections', key } },
       );
     }
-    if (!Object.hasOwn(models, key)) {
+    const models = namespaces.flatMap(({ models }) => {
+      const model = Object.hasOwn(models, key) ? models[key] : undefined;
+      return model === undefined ? [] : [model];
+    });
+    if (models.length === 0) {
+      const available = new Set(namespaces.flatMap(({ models }) => Object.keys(models)));
       throw ormError(
         'ORM.ARGUMENT_INVALID',
-        `No model found for custom collection '${key}'. Available models: ${Object.keys(models).join(', ')}`,
+        `No model found for custom collection '${key}'. Available models: ${[...available].join(', ')}`,
         { meta: { method: 'orm', argument: 'collections', key } },
+      );
+    }
+    const base = models.find((model) => model.base !== undefined)?.base;
+    if (base !== undefined) {
+      const baseModel = contract.domain.namespaces[base.namespace]?.models[base.model];
+      assertDefined(
+        baseModel,
+        `Variant '${key}' names base '${base.model}', which the contract lacks`,
+      );
+      const variantValue = Object.entries(baseModel.variants ?? {}).find(
+        ([, variant]) => variant.model === key,
+      )?.[0];
+      assertDefined(variantValue, `Base '${base.model}' does not list variant '${key}'`);
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `'${key}' is a variant of '${base.model}': register the collection class for '${base.model}'`,
+        {
+          why: `A collection class is registered for the base model; a variant is reached through it with variant('${variantValue}').`,
+          fix: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
+          meta: { method: 'orm', argument: 'collections', key, base: base.model },
+        },
       );
     }
     registry.set(key, collectionClass);

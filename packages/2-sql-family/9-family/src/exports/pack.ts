@@ -1,8 +1,6 @@
 import type { FamilyPackRef } from '@internal/framework-components/components';
-import {
-  type SqlExpression,
-  sqlExpressionRegistration,
-} from '@internal/sql-contract/sql-expression';
+import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
+import type { SqlExpression } from '@internal/sql-contract/sql-expression';
 import { sqlAttributeSpecs } from '@internal/sql-contract-psl/attribute-specs';
 import { sqlFamilyEntityTypes, sqlFamilyPslBlockDescriptors } from '../core/authoring-entity-types';
 import { sqlFamilyAuthoringTypes } from '../core/authoring-types';

@@ -40,8 +40,8 @@ export const timestamptzJsDate = (opts?: ColOpts): ColumnDescriptor =>
  * qualifies the table name with the optional schema prefix.
  *
  * ```ts
- * const marker = pgTable(
- *   { name: 'marker', schema: 'prisma_contract' },
+ * const signature = pgTable(
+ *   { name: 'signatures', schema: 'prisma' },
  *   { space: text(), core_hash: text(), updated_at: timestamptz() },
  * );
  * ```

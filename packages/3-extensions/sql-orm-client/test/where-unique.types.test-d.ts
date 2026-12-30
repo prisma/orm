@@ -90,10 +90,10 @@ describe('whereUnique', () => {
 describe('single-record calls after whereUnique', () => {
   const unique = Post.whereUnique({ id: 1 });
 
-  test('first, update and delete return the row or null', () => {
+  test('first, updateFirst and deleteFirst return the row or null', () => {
     expectTypeOf(unique.first()).resolves.toEqualTypeOf<Row | null>();
-    expectTypeOf(unique.update({ title: 'x' })).resolves.toEqualTypeOf<Row | null>();
-    expectTypeOf(unique.delete()).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(unique.updateFirst({ title: 'x' })).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(unique.deleteFirst()).resolves.toEqualTypeOf<Row | null>();
   });
 
   test('firstOrThrow returns the row', () => {
@@ -120,8 +120,8 @@ describe('single-record calls after whereUnique', () => {
     const narrowed = unique.where({ title: 'x' });
     expectTypeOf(narrowed).toEqualTypeOf<UniquelyFiltered<PostCollection>>();
     expectTypeOf(narrowed.first()).resolves.toEqualTypeOf<Row | null>();
-    expectTypeOf(narrowed.update({ title: 'y' })).resolves.toEqualTypeOf<Row | null>();
-    expectTypeOf(narrowed.delete()).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(narrowed.updateFirst({ title: 'y' })).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(narrowed.deleteFirst()).resolves.toEqualTypeOf<Row | null>();
   });
 
   test('a class method stays callable', () => {
@@ -139,8 +139,10 @@ describe('single-record calls after whereUnique', () => {
     const included = unique.include('author');
     const filtered = Post.where({ id: 1 }).include('author');
     expectTypeOf(included.first()).toEqualTypeOf(filtered.first());
-    expectTypeOf(included.update({ title: 'x' })).toEqualTypeOf(filtered.update({ title: 'x' }));
-    expectTypeOf(included.delete()).toEqualTypeOf(filtered.delete());
+    expectTypeOf(included.updateFirst({ title: 'x' })).toEqualTypeOf(
+      filtered.updateFirst({ title: 'x' }),
+    );
+    expectTypeOf(included.deleteFirst()).toEqualTypeOf(filtered.deleteFirst());
     const row = await included.first();
     expectTypeOf(row).not.toBeAny();
     expectTypeOf(row).toExtend<{ id: number; author: { name: string } } | null>();
@@ -151,7 +153,7 @@ describe('single-record calls after whereUnique', () => {
       id: number;
       title: string;
     } | null>();
-    expectTypeOf(unique.select('id').delete()).resolves.toEqualTypeOf<{ id: number } | null>();
+    expectTypeOf(unique.select('id').deleteFirst()).resolves.toEqualTypeOf<{ id: number } | null>();
   });
 
   test('with accepts the collection', () => {
@@ -173,8 +175,8 @@ describe('single-record calls after whereUnique', () => {
     const locked = unique.forUpdate();
     expectTypeOf(locked.first()).resolves.toEqualTypeOf<Row | null>();
     expectTypeOf(locked.firstOrThrow()).resolves.toEqualTypeOf<Row>();
-    expectTypeOf(locked.update({ title: 'x' })).resolves.toEqualTypeOf<Row | null>();
-    expectTypeOf(locked.delete()).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(locked.updateFirst({ title: 'x' })).resolves.toEqualTypeOf<Row | null>();
+    expectTypeOf(locked.deleteFirst()).resolves.toEqualTypeOf<Row | null>();
     expectTypeOf(locked.published().first()).resolves.toEqualTypeOf<Row | null>();
     expectTypeOf(unique.forShare().first()).resolves.toEqualTypeOf<Row | null>();
     expectTypeOf(unique.forKeyShare().first()).resolves.toEqualTypeOf<Row | null>();
@@ -742,11 +744,11 @@ class ClassBodyPostCollection extends Collection<TestContract, 'Post'> {
   }
 
   updateById(id: number) {
-    return this.whereUnique({ id }).update({ title: 'y' });
+    return this.whereUnique({ id }).updateFirst({ title: 'y' });
   }
 
   deleteById(id: number) {
-    return this.whereUnique({ id }).where({ title: 'x' }).delete();
+    return this.whereUnique({ id }).where({ title: 'x' }).deleteFirst();
   }
 
   byIdWithAuthor(id: number) {

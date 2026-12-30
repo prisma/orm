@@ -14,9 +14,7 @@ export {
   isAuthoringTypeChoiceOption,
   resolveAuthoringTypeChoice,
   typeChoiceArgumentsFromObject,
-  typeChoiceCombinationText,
   typeConstructorLookup,
-  unknownTypeChoiceArgumentMessage,
 } from '../shared/authoring-type-choice';
 export type {
   AuthoringTypeChoiceCall,
@@ -43,10 +41,7 @@ export type {
   AssembledDataTypeSupport,
   DataTypeComponent,
 } from '../shared/data-type-support';
-export {
-  assembleAuthoringDataTypes,
-  assembleDataTypeSupport,
-} from '../shared/data-type-support';
+export { assembleDataTypeSupport } from '../shared/data-type-support';
 export type {
   DiscriminatorDecision,
   DiscriminatorField,
@@ -71,17 +66,12 @@ export {
   type EnumMemberProblem,
   encodeEnumMembers,
 } from '../shared/enum-members';
-export {
-  type DuplicateStoredValue,
-  duplicateStoredMembers,
-  type StoredEnumMember,
-} from '../shared/enum-stored-members';
+export type { DuplicateStoredValue } from '../shared/enum-stored-members';
 export type {
   AuthoringArgRef,
   AuthoringArgumentDescriptor,
   AuthoringAttributeSpecContributions,
   AuthoringContributions,
-  AuthoringDescriptorKinds,
   AuthoringDiagnosticSink,
   AuthoringEntityContext,
   AuthoringEntityTypeDescriptor,
@@ -112,19 +102,14 @@ export type {
   ScalarTypeConstructorOutput,
 } from '../shared/framework-authoring';
 export {
-  AUTHORING_TYPE_DESCRIPTOR_KINDS,
-  assertNoAuthoringFieldNamespace,
   assertNoCrossRegistryCollisions,
-  assertResolvableTypeConstructorTemplates,
   assertTypeAliasesValid,
-  classifyEnumMemberType,
   flushAuthoringWarnings,
   getAuthoringTypeConstructor,
   instantiateAuthoringEntityType,
   instantiateAuthoringTypeAlias,
   instantiateAuthoringTypeConstructor,
   instantiateAuthoringTypeConstructorFromValues,
-  isAuthoringArgRef,
   isAuthoringEntityTypeDescriptor,
   isAuthoringModelAttributeDescriptor,
   isAuthoringPslBlockDescriptor,
@@ -132,8 +117,6 @@ export {
   isAuthoringTypeChoiceDescriptor,
   isAuthoringTypeConstructorDescriptor,
   isAuthoringTypeDescriptor,
-  mergeAuthoringNamespaces,
-  resolveAuthoringTemplateValue,
   resolveEnumCodecId,
   resolveTypeAliasGenerators,
   validateAuthoringHelperArguments,
@@ -142,9 +125,7 @@ export {
 } from '../shared/framework-authoring';
 export type {
   ParsedPslExtensionBlock,
-  PslExtensionBlock,
   PslExtensionBlockParsedAttribute,
-  PslExtensionBlockPrintEntry,
 } from '../shared/psl-extension-block';
 export type { TaggedLiteralCanonicalization } from '../shared/tagged-literal';
 export {
@@ -177,12 +158,9 @@ export {
   describeExpected,
   describeRefusal,
   describeRefusedValueType,
-  entryForPlain,
   entryForTag,
   exactRewrite,
-  knownTags,
   readWrittenValue,
   readWrittenValueAs,
-  readWrittenValueIntoCodec,
   tagForm,
 } from '../shared/written-value';

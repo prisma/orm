@@ -1,7 +1,10 @@
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it, vi } from 'vitest';
 import { mergeTables } from '../src/merge-tables';
 import type * as SharedTableConstraints from '../src/shared-table-constraints';
 import { baseTable, column, ownTable, table } from './merge-tables-support';
+
+const LATER = 'later' as unknown as FutureCase;
 
 vi.mock('../src/shared-table-constraints', async (importOriginal) => {
   const original = await importOriginal<typeof SharedTableConstraints>();
@@ -9,7 +12,7 @@ vi.mock('../src/shared-table-constraints', async (importOriginal) => {
     ...original,
     mergeSharedTable: (input: Parameters<typeof original.mergeSharedTable>[0]) => ({
       ...original.mergeSharedTable(input),
-      refusals: [{ kind: '%future added value', variant: 'Bug' }],
+      refusals: [{ kind: LATER, variant: 'Bug' }],
     }),
   };
 });

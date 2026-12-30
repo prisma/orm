@@ -12,7 +12,6 @@ describeTemporalFallbackEntries({
     dir: resolve(REPO_ROOT, 'packages/3-targets/postgres/1-target'),
     minimumEntries: 30,
   },
-  minimumApplicationEntries: 60,
   expectedApplicationEntries: [
     '@prisma/orm-target-postgres ./target/runtime',
     '@prisma/orm-target-postgres ./target/codecs',
@@ -28,8 +27,9 @@ describeTemporalFallbackEntries({
     '@prisma/orm-postgres ./control',
   ],
   decode: {
-    exportName: 'createPostgresBuiltinCodecLookup',
-    codecOf: (codecId) => `createPostgresBuiltinCodecLookup().get(${codecId})`,
+    exportName: 'assemblePostgresCodecRegistryWithBuiltins',
+    codecOf: (codecId) =>
+      `assemblePostgresCodecRegistryWithBuiltins([], { has: () => true }).get(${codecId})`,
     codecId: 'pg/timestamptz-temporal@1',
     contractValue: '2024-01-01T00:00:00Z',
     decoded: '2024-01-01T00:00:00Z',

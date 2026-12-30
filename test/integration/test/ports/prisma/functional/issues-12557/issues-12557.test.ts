@@ -46,7 +46,7 @@ describe('ports/prisma/functional/issues-12557', () => {
           { name: 'cat-2', brands: 2 },
         ]);
 
-        await db.public.Brand.where({ id: 'brand-1' }).delete();
+        await db.public.Brand.where({ id: 'brand-1' }).deleteFirst();
 
         const categoriesAfter = await db.public.Category.include('brands', (b) => b.count())
           .select('id', 'name')

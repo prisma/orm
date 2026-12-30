@@ -1,8 +1,8 @@
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, mysql8_4, mysqlDriver } from '../../src/exports/contract-builder';
 
 test('each scalar convenience call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
     expectTypeOf(type.Int()).toEqualTypeOf(type.Int4());
     expectTypeOf(type.Int({ storage: 'int' })).toEqualTypeOf(type.Int4());
     expectTypeOf(type.BigInt()).toEqualTypeOf(type.Int8BigInt());
@@ -15,10 +15,12 @@ test('each scalar convenience call has the type of the explicit type helper it c
     expectTypeOf(type.Int8Number().codecId).toEqualTypeOf<'mysql/bigintnumber@1'>();
     expectTypeOf(type.Float8().codecId).toEqualTypeOf<'mysql/double@1'>();
     expectTypeOf(type.NumericString().codecId).toEqualTypeOf<'mysql/decimal@1'>();
-    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mysql/decimal@1'>();
+    expectTypeOf(type.NumericBigNumber().codecId).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
+    expectTypeOf(type.Decimal().codecId).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
     expectTypeOf(
       type.Decimal({ precision: 10, scale: 2 }).codecId,
-    ).toEqualTypeOf<'mysql/decimal@1'>();
+    ).toEqualTypeOf<'mysql/decimal-bignumber@1'>();
+    expectTypeOf(type.Decimal({ as: 'string' }).codecId).toEqualTypeOf<'mysql/decimal@1'>();
     expectTypeOf(type.Varchar(40).codecId).toEqualTypeOf<'sql/varchar@1'>();
     expectTypeOf(type.String().codecId).toEqualTypeOf<'sql/varchar@1'>();
     expectTypeOf(type.String({ length: 40 }).codecId).toEqualTypeOf<'sql/varchar@1'>();
@@ -37,7 +39,7 @@ test('each scalar convenience call has the type of the explicit type helper it c
 });
 
 test('a scalar convenience call with no row does not compile', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
     // @ts-expect-error Int stores only int
     type.Int({ storage: 'bigint' });
     // @ts-expect-error BigInt reads only bigint or number
@@ -58,6 +60,14 @@ test('a scalar convenience call with no row does not compile', () => {
     type.Json({ storage: 'jsonb' });
     // @ts-expect-error Json has no as option
     type.Json({ as: 'string' });
+    return { models: {} };
+  });
+});
+
+test('sql.String, renamed sql.Varchar during the release candidates, does not compile', () => {
+  defineContract({ requiredCapabilities: [...mysql8_4, ...mysqlDriver] }, ({ type }) => {
+    // @ts-expect-error sql.String is sql.Varchar
+    type.sql.String(12);
     return { models: {} };
   });
 });

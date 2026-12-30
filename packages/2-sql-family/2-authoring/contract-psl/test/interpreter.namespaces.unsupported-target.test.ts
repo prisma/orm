@@ -15,8 +15,7 @@ const targetWithoutNamespaces: TargetPackRef<'sql', 'mysql'> = {
   targetId: 'mysql',
   id: 'mysql',
   version: '0.0.1',
-  capabilities: {},
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   supportsNamespaces: false,
   displayName: 'MySQL',
 };
@@ -29,7 +28,7 @@ function diagnosticsFor(schema: string, target: TargetPackRef<'sql', string>) {
     controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
   });
   return result.ok ? [] : result.failure.diagnostics.map(({ code, message }) => [code, message]);
 }

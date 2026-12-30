@@ -1,6 +1,7 @@
 import { introspectSchema } from '@internal/adapter-mongo/control';
 import type { MongoContract } from '@internal/mongo-contract';
 import { MongoMigrationPlanner } from '@internal/target-mongo/control';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
@@ -17,6 +18,7 @@ describe('db update against a database that does not match the origin contract',
     statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements'] = [],
   ) {
     const result = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -39,7 +41,7 @@ describe('db update against a database that does not match the origin contract',
   async function collections() {
     return (await db().listCollections().toArray())
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('_prisma'))
+      .filter((name) => !isReservedCollectionName(name))
       .sort();
   }
 
@@ -87,7 +89,7 @@ describe('db update against a database that does not match the origin contract',
       dataLoss: planned.kind === 'success' ? planned.dataLoss.map(({ subject }) => subject) : [],
       documents: await documents('app_users'),
     }).toEqual({
-      dataLoss: [{ kind: 'field', namespaceId: '__unbound__', model: 'User', field: 'name' }],
+      dataLoss: [{ kind: 'field', namespaceId: 'unbound', model: 'User', field: 'name' }],
       documents: [{ email: 'a@example.com' }],
     });
   });
@@ -116,7 +118,7 @@ describe('db update against a database that does not match the origin contract',
   });
 
   const BOTH = (from: string, to: string) => ({
-    kind: 'unsupportedOperation',
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Cannot rename collection "${from}" to "${to}": the database has both collections`,
     why: `The collection of model "User" changes from "${from}" to "${to}", and the database has both collection "${from}" and collection "${to}". One of two things happened, and each has its own fix. If the rename was half done by hand, or the application wrote to collection "${to}" before db update ran, collection "${from}" holds the documents of model "User": move into collection "${from}" the documents of collection "${to}" that it does not already hold, and where both collections hold a document with the same _id, keep the version you want in collection "${from}"; then drop collection "${to}", and run again. If collection "${from}" was renamed to "${to}" by hand and the name "${from}" then used for another collection, collection "${to}" holds the documents of model "User": drop collection "${from}", and run again; to keep the documents of that other collection, first move them into a collection the contract has, since db update drops every collection the contract does not have.`,
     refusedStatement: undefined,

@@ -65,10 +65,6 @@ describe('namespace names', () => {
       );
     },
   );
-
-  it('refuses a namespace named unbound, which PSL reads as the late-binding namespace', () => {
-    expect(printingWithNamespace('unbound')).toThrow(refusal({ namespaceId: 'unbound' }));
-  });
 });
 
 describe('the name __proto__ inside @map and @@map', () => {

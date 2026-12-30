@@ -1,6 +1,6 @@
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
-import { parseWireName } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, parseWireName } from '@internal/sql-schema-ir/naming';
 import { SqlIndexIR } from '@internal/sql-schema-ir/types';
 import { isArrayEqual } from '@internal/utils/array-equal';
 import { sqliteIdentifiersCollide } from './identifier-case';
@@ -62,9 +62,12 @@ export function renamedColumnIndex(table: string, column: string): IndexReplacem
     old.index.name !== replacement.index.name &&
     old.index.expression === undefined &&
     old.index.where === undefined &&
-    (old.index.columns ?? []).includes(column) &&
+    (old.index.columns ?? []).map(indexColumnName).includes(column) &&
     old.index.unique === replacement.index.unique &&
-    isArrayEqual(old.index.columns ?? [], replacement.index.columns ?? []);
+    isArrayEqual(
+      (old.index.columns ?? []).map(indexColumnName),
+      (replacement.index.columns ?? []).map(indexColumnName),
+    );
 }
 
 /**
@@ -99,6 +102,7 @@ export function pairIndexReplacements(
       replacement.tableName,
       replacement.index.name,
       replacement.index.columns ?? [],
+      replacement.index.unique,
     ),
   }));
   return {

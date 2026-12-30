@@ -1,10 +1,10 @@
 import { ifDefined } from '@internal/utils/defined';
-import type { Type } from 'arktype';
+import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { contractError } from './contract-errors';
 
 export interface IndexTypeEntry<TOptions = unknown> {
   readonly type: string;
-  readonly options: Type<TOptions>;
+  readonly options: StandardSchemaV1<TOptions, unknown>;
   /**
    * The access method an index of this type is created with. It is the type literal itself for an
    * access method such as `btree`. When it differs, the type is a kind of index the target turns
@@ -18,12 +18,14 @@ export interface IndexTypeEntry<TOptions = unknown> {
    * checks them through the contract's codec lookup.
    */
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 }
 
 type IndexTypeDeclaration<TOpts> = {
-  readonly options: Type<TOpts>;
+  readonly options: StandardSchemaV1<TOpts, unknown>;
   readonly accessMethod?: string;
   readonly columnTraits?: readonly string[];
+  readonly ordered?: boolean;
 };
 
 export type IndexTypeMap = { readonly [K in string]: { readonly options: unknown } };
@@ -65,9 +67,10 @@ class IndexTypeBuilderImpl<TMap extends IndexTypeMap> implements IndexTypeBuilde
       ...this.entries,
       {
         type: typeLiteral,
-        options: entry.options as Type<unknown>,
+        options: entry.options,
         ...ifDefined('accessMethod', entry.accessMethod),
         ...ifDefined('columnTraits', entry.columnTraits),
+        ...ifDefined('ordered', entry.ordered),
       },
     ]);
   }

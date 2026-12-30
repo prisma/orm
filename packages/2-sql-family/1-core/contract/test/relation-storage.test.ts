@@ -1,5 +1,9 @@
-import { type ContractToOneRelation, coreHash, crossRef } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type ContractToOneRelation,
+  coreHash,
+  crossRef,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { col, fk, table } from '../src/factories';

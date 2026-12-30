@@ -1,6 +1,6 @@
 import { sql } from '@internal/sql-contract/sql-expression';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { createContract } from '@repo/test-utils';
 import { type Client, Pool } from 'pg';
@@ -352,7 +352,7 @@ describe('binding input count', () => {
       resolvePostgresBinding({} as Parameters<typeof resolvePostgresBinding>[0]),
     );
     expect(isStructuredError(error)).toBe(true);
-    expect(isInternalError(error)).toBe(false);
+    expect(isInvariantError(error)).toBe(false);
     expect(error).toMatchObject({
       code: 'RUNTIME.BINDING_INVALID',
       message: 'Provide one binding input: binding, url, or pg',

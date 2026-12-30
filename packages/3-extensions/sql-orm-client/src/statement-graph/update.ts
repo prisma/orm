@@ -1,7 +1,7 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { ProjectionItem, UpdateAst } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import { rowIdentity, type WrittenRowOwner } from '../written-keys';
@@ -59,7 +59,7 @@ export class Update extends StatementNode<Inputs> {
   }
 
   override checkIfCanRun(graph: Graph, id: NodeId, context: ExecutionContext): void {
-    if (hasContractCapability(context.contract, 'returning')) {
+    if (hasContractCapability(context.contract, 'db.returning')) {
       return;
     }
     const action = `${this.owner.operation}()`;
@@ -78,8 +78,8 @@ export class Update extends StatementNode<Inputs> {
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${action}\` on model "${this.owner.modelName}"`,
-        ['sql.returning'],
-        `It cannot read back the rows it updates: it sets key column "${column}" by an expression, and without \`sql.returning\` the database does not report the value it wrote.`,
+        ['db.returning'],
+        `It cannot read back the rows it updates: it sets key column "${column}" by an expression, and without \`db.returning\` the database does not report the value it wrote.`,
       ),
       { meta: { capability: 'returning', action } },
     );
@@ -104,13 +104,18 @@ export class Update extends StatementNode<Inputs> {
     const statement = ast.withWhere(filteredWhere(ast, filter, link)).withReturning(undefined);
     const set = valuesOf(ast.set);
     const keys = filter.flat().map(({ key }) => key);
-    const { returns } = this;
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      await run.execute(statement);
-      for (const key of keys) {
-        yield columnsOf(returns, { ...key, ...set });
-      }
-    };
-    return new AsyncIterableResult(generator());
+    return new AsyncIterableResult(this.#ownValues(statement, keys, set, run));
+  }
+
+  async *#ownValues(
+    statement: UpdateAst,
+    keys: readonly StorageRow[],
+    set: StorageRow,
+    run: Run,
+  ): AsyncGenerator<StorageRow, void, unknown> {
+    await run.execute(statement);
+    for (const key of keys) {
+      yield columnsOf(this.returns, { ...key, ...set });
+    }
   }
 }

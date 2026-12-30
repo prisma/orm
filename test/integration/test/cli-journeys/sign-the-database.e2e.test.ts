@@ -119,8 +119,8 @@ describe('sign a database this toolchain has never seen, then transition to wire
       const emitBase = await runContractEmit(ctx);
       expect(emitBase.exitCode, `2.0: emit base\n${stripAnsi(emitBase.stderr)}`).toBe(0);
       const refused = await runDbSign(ctx, ['--json']);
-      expect(refused.exitCode, `2.0: db sign refused\n${stripAnsi(refused.stderr)}`).toBe(4);
-      expect(refused.presented?.diagnostics[0]?.nextActions, '2.0: next actions').toEqual([
+      expect(refused.exitCode, `2.0: db sign refused\n${stripAnsi(refused.stderr)}`).toBe(2);
+      expect(refused.envelope?.diagnostics[0]?.nextActions, '2.0: next actions').toEqual([
         {
           kind: 'run-command',
           label: 'Change the database to match the contract, then sign again',
@@ -166,10 +166,14 @@ describe('sign a database this toolchain has never seen, then transition to wire
       expect(emit.exitCode, `2.2: contract emit\n${stripAnsi(emit.stderr)}`).toBe(0);
       const schemaVerify = await runDbVerify(ctx, ['--schema-only', '--json']);
       expect(schemaVerify.exitCode, `2.2: verify\n${stripAnsi(schemaVerify.stderr)}`).toBe(0);
-      expect(engineDocument(schemaVerify), '2.2: zero issues').toMatchObject({
-        ok: true,
-        schema: { issues: [] },
-      });
+      const verified = engineDocument<{
+        readonly outcome: string;
+        readonly spaces?: readonly { readonly issues: readonly unknown[] }[];
+      }>(schemaVerify);
+      expect(
+        { outcome: verified.outcome, issues: verified.spaces?.flatMap((space) => space.issues) },
+        '2.2: zero issues',
+      ).toEqual({ outcome: 'match', issues: [] });
 
       // Sign; a dry-run update plans ZERO operations.
       const sign = await runDbSign(ctx);
@@ -179,8 +183,8 @@ describe('sign a database this toolchain has never seen, then transition to wire
       const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
       expect(dryRun.exitCode, `2.3: db update dry-run\n${stripAnsi(dryRun.stderr)}`).toBe(0);
       expect(parseJsonOutput(dryRun), '2.3: zero operations').toMatchObject({
-        ok: true,
-        plan: { operations: [] },
+        mode: 'plan',
+        operations: [],
       });
     },
     timeouts.spinUpPpgDev,
@@ -203,7 +207,7 @@ describe('sign a database this toolchain has never seen, then transition to wire
         `3.1: apply baseline\n${stripAnsi(applyBaseline.stderr)}`,
       ).toBe(0);
       expect(parseJsonOutput(applyBaseline), '3.1: baseline no-op').toMatchObject({
-        migrationsApplied: 0,
+        migrations: [],
       });
 
       // Transition ONE index to its wire spelling, body verbatim. (The

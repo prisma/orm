@@ -1,0 +1,9 @@
+// use prisma-8
+capabilities {
+  +mariadb10_11
+  +mariadbDriver
+}
+
+model User {
+  id Int @id
+}

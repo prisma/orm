@@ -127,7 +127,7 @@ withTempDir(({ createTempDir }) => {
         const emit = await runBin(ctx, ['contract', 'emit']);
         expect(emit, childOutput(emit)).toMatchObject({ exitCode: 0, ...NO_GLOBAL_TEMPORAL });
         const columns = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'))
-          .storage.namespaces.__unbound__.entries.table.schedule.columns;
+          .storage.namespaces.unbound.entries.table.schedule.columns;
         expect({
           exactAt: columns.exactAt.default,
           dayT: columns.dayT.default,

@@ -102,7 +102,7 @@ describe('integration: middleware-cache caches ORM calls against real Postgres',
     const db = postgres({
       contract: database.contract,
       pg: client,
-      verifyMarker: false,
+      verifyContractSignature: false,
       extensions: [pgvector],
       middleware: [createCacheMiddleware(), statementsFromDriver(sent)],
     });

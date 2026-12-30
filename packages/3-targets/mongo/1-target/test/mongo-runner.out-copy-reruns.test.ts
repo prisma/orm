@@ -1,6 +1,6 @@
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { MongoServerError, MongoWriteConcernError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
@@ -10,14 +10,23 @@ import {
   rawAggregate,
 } from '../src/core/migrations/migration-factories';
 import {
-  execute,
+  executeFromMigrationDirectory,
+  execute as executeInSpace,
   failureFields,
   type Harness,
   makeHarness,
   makeRunPlan,
-  NOOP_MARKER_OPS,
+  NOOP_SIGNATURE_OPS,
   type Row,
 } from './mongo-runner-harness';
+
+/** Runs `ops` as an application migration on disk, as every dataTransform comes from a migration.ts. */
+const execute = (
+  harness: Parameters<typeof executeInSpace>[0],
+  ops: Parameters<typeof executeInSpace>[1],
+  executionChecks?: Parameters<typeof executeInSpace>[2],
+  callbacks?: Parameters<typeof executeInSpace>[3],
+) => executeInSpace(harness, ops, executionChecks, callbacks, { dirName: '20261201T0000_change' });
 
 const FILTER = { at: { $exists: true } };
 const unionCopy = dataTransform('move Measurement to measurements', {
@@ -69,12 +78,12 @@ const STOPPED_EVENTS = `${WRITES_STOPPED_EVENTS} ${UNSURE('events')}`;
 const STOPPED_READINGS = `${WRITES_STOPPED_READINGS} ${UNSURE('readings')}`;
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
 const COPY_ENDED =
-  'first check that it is no longer running: MongoDB keeps running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
+  'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
 
 const CHECKED_RERUN =
   "unless the operation's check shows it already ran, the run copies the documents again";
 const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string) =>
-  `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, first check that it is no longer running: MongoDB keeps running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment. Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time. The operations that ran before the failure stay applied.`;
+  `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment. Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time. The operations that ran before the failure stay applied.`;
 
 const MAJORITY_COUNT =
   'Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh.';
@@ -148,19 +157,15 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
   it('says nothing about the copy when the apply fails after its last operation', async () => {
     const harness = makeHarness({
-      markerOps: {
-        ...NOOP_MARKER_OPS,
-        readMarker: async () => ({
+      prismaCollectionOps: {
+        ...NOOP_SIGNATURE_OPS,
+        readSignature: async () => ({
           storageHash: 'origin',
           profileHash: 'origin',
-          contractJson: null,
-          canonicalVersion: null,
           updatedAt: new Date(0),
-          appTag: null,
-          meta: {},
           invariants: [],
         }),
-        updateMarker: async () => false,
+        updateSignature: async () => false,
       },
     });
     for (const rows of copyAndDelete) harness.driver.queueResponse(rows);
@@ -168,8 +173,8 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const result = await execute(harness, [unionCopy, deletion]);
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
-      code: 'MIGRATION.MARKER_CAS_FAILURE',
-      why: 'Another process changed the marker and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
+      code: 'MIGRATION.CONCURRENT_CHANGE',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
     });
   });
 
@@ -266,10 +271,10 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     expect(why).toContain(STOPPED_EVENTS);
   });
 
-  it('throws an InternalError again as it is, with no advice', async () => {
+  it('throws an InvariantError again as it is, with no advice', async () => {
     const harness = makeHarness();
     harness.driver.queueResponse([]);
-    const bug = new InternalError('an invariant broke');
+    const bug = new InvariantError('an invariant broke');
     harness.driver.failUpdateManyWith(bug);
 
     await expect(execute(harness, [unionCopy, failingUpdate, deletion])).rejects.toBe(bug);
@@ -858,12 +863,14 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     const harness = makeHarness();
     harness.driver.failAggregateWith(badValue, COPY_COUNTS.length);
 
-    const result = await execute(harness, [unionCopy, deletion]);
+    const result = await executeFromMigrationDirectory(harness, [unionCopy, deletion], {
+      dirName: '20261201T0000_measurements',
+    });
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       message:
         'Operation data_transform.move Measurement to measurements failed: MongoDB error 2 (BadValue): bad value',
-      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts and run the file with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      why: "Collection measurements is as it was: an $out stage replaces it only when the whole pipeline succeeds. Fix what MongoDB names; when it comes from the copy, change its pipeline in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
     });
   });
 });

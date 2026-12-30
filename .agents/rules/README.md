@@ -46,7 +46,6 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 - `optimize-for-human-time-on-prs.mdc` — Optimize for reviewer time; default to fewer, larger PRs
 - `prefer-psl-in-design-docs.mdc` — Prefer PSL snippets when illustrating schema in design docs
 - `explicit-opt-in-over-diagnostics.mdc` — Prefer explicit opt-in over emitting diagnostics for unsupported usage
-- `namespace-diagnostic-wording.mdc` — User-facing wording for unrecognized/unavailable PSL namespaces
 - `avoid-cleavage-in-prose.mdc` — Don't use "cleavage" as a metaphor in prose; prefer split/boundary/distinction
 - `git-staging.mdc` — Git commit best practices: stage files explicitly, avoid `git add -A`, sign off
 - `running-tests.mdc` — How to run tests (and other slow verification commands): save output to a file once, read the file; don't re-run to grep different lines
@@ -93,7 +92,7 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 
 ## MongoDB
 - `mongo-no-obsolete-commands.mdc` — Use `aggregate` instead of obsolete `find`/`findOne`
-- `mongodb-memory-server-setup.mdc` — MMS version pinning, vitest timeouts, and new-package checklist
+- `mongodb-memory-server-setup.mdc` — MMS version pinning, the MongoDB versions tests run on and where to select a new test, vitest timeouts, and new-package checklist
 
 ## SQL & Query Patterns
 - `query-patterns.mdc` — Query DSL patterns
@@ -120,7 +119,7 @@ Rules below are listed by bare filename; the canonical file is `.agents/rules/<n
 - `modular-refactoring-patterns.mdc` — Split monoliths into modules
 - `moving-packages.mdc` — Guidelines for moving packages and updating relative paths
 - `no-barrel-files.mdc` — Avoid barrels
-- `no-backward-compatibility.mdc` — No backward-compat shims; update call sites instead
+- `no-backward-compatibility.mdc` — Keep a replaced GA API, deprecated; change internal code and anything below GA outright
 
 ## Architecture
 - `adr-writing.mdc` — ADR writing guidelines (clarity, flow, examples)

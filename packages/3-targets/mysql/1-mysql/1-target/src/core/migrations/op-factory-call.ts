@@ -1,22 +1,23 @@
-import {
-  createSqlTextSources,
-  type MigrationOperationClass,
-  type SqlTextSources,
-} from '@internal/family-sql/control';
+import { createSqlTextSources, type SqlTextSources } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import type { OpFactoryCall } from '@internal/framework-components/control';
+import type {
+  MigrationOperationClass,
+  OpFactoryCall,
+} from '@internal/framework-components/control';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import type {
   AnyDdlColumnDefault,
   DdlColumn,
   DdlTableConstraint,
 } from '@internal/sql-relational-core/ast';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { type ImportRequirement, jsonToTsSource, TsExpression } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { createTable } from '../../contract-free/ddl';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
+import { indexColumnList, refuseIndexNulls } from './index-column-ordering';
 import {
   columnChecks,
   columnDefinitionSql,
@@ -66,7 +67,7 @@ abstract class MysqlOpFactoryCallNode extends TsExpression implements OpFactoryC
 
   protected targetIdFor(targetId: string | undefined): string {
     if (targetId === undefined) {
-      throw new InternalError(
+      throw new InvariantError(
         `${this.factoryName}: an operation cannot be built without a target id; pass the id of the target the migration is for.`,
       );
     }
@@ -336,6 +337,11 @@ export class DropColumnCall extends MysqlOpFactoryCallNode {
   }
 }
 
+function writtenIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string' || column.direction === undefined) return indexColumnName(column);
+  return { name: column.name, direction: column.direction };
+}
+
 export class CreateIndexCall extends MysqlOpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;
   readonly operationClass = 'additive' as const;
@@ -344,10 +350,11 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
   constructor(
     readonly tableName: string,
     readonly indexName: string,
-    readonly columns: readonly string[],
+    readonly columns: readonly IndexColumn[],
     readonly unique: boolean,
   ) {
     super();
+    refuseIndexNulls(indexName, columns);
     this.label = `Create ${unique ? 'unique ' : ''}index ${indexName} on ${tableName}`;
     this.freeze();
   }
@@ -367,7 +374,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
       execute: [
         step(
           `create index "${this.indexName}"`,
-          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${columnList(this.columns)})`,
+          `CREATE ${this.unique ? 'UNIQUE ' : ''}INDEX ${quoteIdentifier(this.indexName)} ON ${quoteIdentifier(this.tableName)} (${indexColumnList(this.indexName, this.columns)})`,
         ),
       ],
       postcheck: [index.present(`verify index "${this.indexName}" exists`)],
@@ -375,7 +382,7 @@ export class CreateIndexCall extends MysqlOpFactoryCallNode {
   }
 
   renderTypeScript(): string {
-    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns)}${this.unique ? ', unique: true' : ''} })`;
+    return `this.createIndex({ table: ${jsonToTsSource(this.tableName)}, index: ${jsonToTsSource(this.indexName)}, columns: ${jsonToTsSource(this.columns.map(writtenIndexColumn))}${this.unique ? ', unique: true' : ''} })`;
   }
 }
 

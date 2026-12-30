@@ -1,0 +1,17 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension hstore {}
+
+model Setting {
+  id      Int             @id
+  empty   hstore.Hstore   @default(json`{}`)
+  values  hstore.Hstore   @default(json`{"colour": "red", "note": null, "q\"": "it's", "__proto__": "p"}`)
+  history hstore.Hstore[] @default([])
+
+  @@map("setting")
+}

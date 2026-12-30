@@ -39,9 +39,9 @@ test('multiple tables are reachable top-level', () => {
   >().toEqualTypeOf<'sqlite/text@1'>();
 });
 
-test('view.namespace.__unbound__ reaches the default namespace by id', () => {
+test('view.namespace.unbound reaches the default namespace by id', () => {
   expectTypeOf<
-    CV['namespace']['__unbound__']['table']['users']['columns']['id']['codecId']
+    CV['namespace']['unbound']['table']['users']['columns']['id']['codecId']
   >().toEqualTypeOf<'sqlite/integer@1'>();
 });
 

@@ -40,7 +40,7 @@ class AuthorCollection extends Collection<TestContract, 'User'> {
   }
 
   updateWithPosts(name: string) {
-    return this.named(name).include('posts').update({ email: 'ada@example.org' });
+    return this.named(name).include('posts').updateFirst({ email: 'ada@example.org' });
   }
 
   updateAllWithPosts(name: string) {
@@ -48,7 +48,7 @@ class AuthorCollection extends Collection<TestContract, 'User'> {
   }
 
   deleteWithPosts(name: string) {
-    return this.named(name).include('posts').delete();
+    return this.named(name).include('posts').deleteFirst();
   }
 
   deleteAllWithPosts(name: string) {
@@ -96,7 +96,7 @@ describe('a class method that includes a relation and then reads rows', () => {
     expectTypeOf(await Authors.upsertWithPosts()).toEqualTypeOf<AuthorWithPosts>();
   });
 
-  test('update', async () => {
+  test('updateFirst', async () => {
     expectTypeOf(await Authors.updateWithPosts('Ada')).toEqualTypeOf<AuthorWithPosts | null>();
   });
 
@@ -106,7 +106,7 @@ describe('a class method that includes a relation and then reads rows', () => {
     >();
   });
 
-  test('delete', async () => {
+  test('deleteFirst', async () => {
     expectTypeOf(await Authors.deleteWithPosts('Ada')).toEqualTypeOf<AuthorWithPosts | null>();
   });
 

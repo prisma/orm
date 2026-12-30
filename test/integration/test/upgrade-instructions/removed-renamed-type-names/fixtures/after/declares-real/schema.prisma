@@ -1,0 +1,12 @@
+// use prisma-8
+
+model Real {
+  id Int @id
+}
+
+model Holder {
+  id     Int      @id
+  realId Int
+  real   Real     @relation(fields: [realId], references: [id])
+  visits Int2
+}

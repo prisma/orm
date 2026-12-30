@@ -7,6 +7,7 @@ import type {
 import type { DataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { GeneratorPhase } from '@internal/framework-components/components';
 import type { FieldOwner, MongoContractRefusal } from '@internal/mongo-contract';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 
 /** The part of a definition a refusal is about, by names and positions the definition carries. */
 export type RefusalKey =
@@ -36,10 +37,10 @@ export type BaseKey = Extract<RefusalKey, { readonly kind: 'base' }>;
 export type CollectionSettingsKey = Extract<RefusalKey, { readonly kind: 'collectionSettings' }>;
 
 /** What a variant's restatement of a base field changes, which the collection's validator, written from the base, would refuse. */
-export type RestatedFieldDifference = 'storedName' | 'type' | 'nullable' | 'many' | (string & {});
+export type RestatedFieldDifference = NonExhaustive<'storedName' | 'type' | 'nullable' | 'many'>;
 
 /** What a definition names with a name that cannot be an object's own key. */
-export type UnsupportedNameSubject =
+export type UnsupportedNameSubject = NonExhaustive<
   | 'model'
   | 'valueObject'
   | 'enum'
@@ -47,22 +48,24 @@ export type UnsupportedNameSubject =
   | 'root'
   | 'field'
   | 'valueObjectField'
-  | 'relation';
+  | 'relation'
+>;
 
-export type CollectionSetting = 'indexes' | 'collectionOptions' | 'controlPolicy';
+export type CollectionSetting = NonExhaustive<'indexes' | 'collectionOptions' | 'controlPolicy'>;
 
-export type IndexShapeRule =
+export type IndexShapeRule = NonExhaustive<
   | 'unique-wildcard'
   | 'wildcard-with-type'
   | 'hashed-several-fields'
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
+  | 'text-or-2d-with-collation'
   | 'second-text-index'
-  | (string & {});
+>;
 
 /** Why the builder refuses part of a definition, keyed by the part. Each source words the refusal itself. */
-export type BuildRefusal =
+export type BuildRefusal = NonExhaustive<
   | { readonly kind: 'duplicateModel'; readonly key: ModelKey }
   | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey }
   | {
@@ -101,6 +104,8 @@ export type BuildRefusal =
       readonly baseModel: string;
       readonly differences: readonly RestatedFieldDifference[];
     }
+  /** A variant's own field stored as `_id`, which its base does not declare. */
+  | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';
@@ -112,6 +117,66 @@ export type BuildRefusal =
       readonly key: RelationKey;
       readonly ownsForeignKey: boolean;
       readonly contradiction: 'declared-optional' | 'declared-required';
+    }
+  | {
+      readonly kind: 'ownedModelHasCollection';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly collection: string;
+    }
+  | {
+      readonly kind: 'ownerOnVariant';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly baseModel: string;
+    }
+  /** A root that names a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'rootWithoutCollection';
+      readonly key: ModelKey;
+      readonly root: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** A relation with join fields to a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'referenceToModelWithoutCollection';
+      readonly key: RelationKey;
+      readonly targetModel: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** An embed relation to a model whose owner is another model, or that names none. */
+  | {
+      readonly kind: 'embeddedModelNotOwned';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly owner: string | undefined;
+    }
+  | {
+      readonly kind: 'embeddedModelHasCollection';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly collection: string;
+    }
+  /** An embed relation to the model that declares it, or to one whose documents already hold that model, when no collection holds the target. */
+  | {
+      readonly kind: 'embeddedModelContainsItself';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'embeddedModelIsVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
+    }
+  /** An embed relation of a variant: the ORM reads and writes only the embedded models of the base. */
+  | {
+      readonly kind: 'embedRelationOnVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';
@@ -155,7 +220,10 @@ export type BuildRefusal =
       readonly collection: string;
       readonly firstModel: string;
       readonly firstPosition: number;
+      readonly firstSignature: string;
       readonly signature: string;
+      /** Whether exactly one of the two names no collation. They are equal because it gets the one the other names: the collection's default, or `simple` when the collection has none. */
+      readonly equalByDefaultCollation: boolean;
     }
   /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
   | {
@@ -196,6 +264,8 @@ export type BuildRefusal =
       readonly collection: string | undefined;
     }
   | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey }
+  /** A field stored as `_id` that generates a value on update. */
+  | { readonly kind: 'documentIdGeneratedOnUpdate'; readonly key: FieldKey }
   | {
       readonly kind: 'generatedConflict';
       readonly key: FieldKey;
@@ -257,8 +327,9 @@ export type BuildRefusal =
       readonly kind: 'validator';
       readonly key: RefusalKey | undefined;
       readonly refusal: MongoContractRefusal;
-    }
-  | { readonly kind: '%future added value'; readonly key: RefusalKey | undefined };
+    },
+  'kind'
+>;
 
 /** Something the builder accepts but the author probably did not mean, or a warning the source collected. */
 export type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning };
@@ -286,7 +357,7 @@ export function validatorRefusalKey(refusal: MongoContractRefusal): RefusalKey |
     case 'documentId':
       return modelFieldKey(refusal.modelName, refusal.fieldName);
     default:
-      refusal.kind satisfies '%future added value';
+      refusal.kind satisfies FutureCase;
       return undefined;
   }
 }

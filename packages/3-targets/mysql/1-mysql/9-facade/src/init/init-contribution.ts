@@ -19,7 +19,6 @@ function quickReference(input: QuickReferenceInput): string {
     dbImportPath: `./${schemaDir}/db`,
     pkgRun: input.cliCommand,
     pkg: moduleBase,
-    configEntrypoint: configModule,
     schemaSample: contractSample(input.mode),
     idType: starterIdType(input.mode),
     requirements: input.requirements,

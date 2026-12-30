@@ -122,7 +122,7 @@ describe('structured error codes', () => {
     expect(isStructuredError(error)).toBe(true);
     expect(error).toMatchObject({
       code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { space: 'app', planSpaceId: 'other' },
+      meta: { spaceId: 'app', planSpaceId: 'other' },
     });
   });
 });

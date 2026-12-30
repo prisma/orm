@@ -8,7 +8,6 @@ export const sqliteAdapterDescriptorMeta = {
   targetId: 'sqlite',
   id: 'sqlite',
   version: '0.0.1',
-  capabilities: sqliteAdapterContractContributions.capabilities,
   types: {
     aggregateDescriptors: sqliteAdapterContractContributions.types.aggregateDescriptors,
     codecTypes: {

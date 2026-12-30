@@ -8,7 +8,18 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import mysqlControlTarget from '../../src/core/migrations/control-target';
-import { contractOf, createMysqlPlanner, frameworkComponents, int, text } from './fixtures';
+import { conflictForDisallowedCall } from '../../src/core/migrations/issue-planner';
+import { DropTableCall } from '../../src/core/migrations/op-factory-call';
+import {
+  contractOf,
+  createMysqlPlanner,
+  frameworkComponents,
+  int,
+  RESERVED_TABLES,
+  reservedTableWhyUnknown,
+  THROUGH_MIGRATION,
+  text,
+} from './fixtures';
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -19,8 +30,8 @@ const EVERY_CLASS: MigrationOperationPolicy = {
 
 function fk(name: string) {
   return {
-    source: { namespaceId: '__unbound__', tableName: 'Post', columns: ['authorId'] },
-    target: { namespaceId: '__unbound__', tableName: 'User', columns: ['id'] },
+    source: { namespaceId: 'unbound', tableName: 'Post', columns: ['authorId'] },
+    target: { namespaceId: 'unbound', tableName: 'User', columns: ['id'] },
     name,
     index: false,
   };
@@ -38,6 +49,7 @@ function plan(
     readonly policy?: MigrationOperationPolicy;
     readonly ownership?: SchemaOwnership;
     readonly schema?: unknown;
+    readonly spaceId?: string;
   } = {},
 ) {
   return createMysqlPlanner().plan({
@@ -49,7 +61,7 @@ function plan(
     origin: from === null ? null : { storageHash: from.storage.storageHash },
     statements: [],
     frameworkComponents,
-    spaceId: 'app',
+    spaceId: options.spaceId ?? 'app',
     snapshotsImportPath: '../../snapshots',
     ...(options.ownership === undefined ? {} : { ownership: options.ownership }),
   });
@@ -68,6 +80,41 @@ function summaries(result: ReturnType<typeof plan>) {
 }
 
 describe('MysqlMigrationPlanner', () => {
+  it('plans nothing between a raw column and the data type of the same database type, and refuses another type', () => {
+    type Column = Readonly<Record<string, unknown>>;
+    const raw = (sql: string) => ({
+      ...int,
+      dataType: 'sql/raw',
+      codecId: 'sql/raw@1',
+      typeParams: { sql },
+    });
+    const decimal = { ...int, dataType: 'mysql/decimal', codecId: 'mysql/decimal@1' };
+    const decimalWithParams = { ...decimal, typeParams: { precision: 10, scale: 0 } };
+    const change = (from: Column, to: Column) => {
+      const table = (value: Column) => ({
+        Item: { columns: { id: int, value }, primaryKey: { columns: ['id'] } },
+      });
+      const result = plan(contractOf('from', table(from)), contractOf('to', table(to)));
+      return result.kind === 'success' ? result.plan.operations.length : summaries(result);
+    };
+
+    expect({
+      toInt: change(raw('int'), int),
+      toRaw: change(int, raw('int')),
+      toDecimal: change(raw('decimal(10,0)'), decimal),
+      toDecimalWithParams: change(raw('decimal(10,0)'), decimalWithParams),
+      anotherType: change(raw('bigint'), int),
+    }).toEqual({
+      toInt: 0,
+      toRaw: 0,
+      toDecimal: 0,
+      toDecimalWithParams: 0,
+      anotherType: [
+        "Changing a column's type is not yet supported by the migration planner (Item.value)",
+      ],
+    });
+  });
+
   it('adds and drops unique constraints, indexes and foreign keys, dropping foreign keys first, and refuses changing one', async () => {
     const from = contractOf('from', {
       User: { ...user, uniques: [{ columns: ['email'], name: 'User_email_key' }] },
@@ -162,7 +209,7 @@ describe('MysqlMigrationPlanner', () => {
       foreignKeys: [
         {
           ...fk('Post_authorId_fkey'),
-          target: { namespaceId: '__unbound__', tableName: target, columns: ['id'] },
+          target: { namespaceId: 'unbound', tableName: target, columns: ['id'] },
         },
       ],
     });
@@ -212,7 +259,7 @@ describe('MysqlMigrationPlanner', () => {
     }).toEqual({
       refused: [
         {
-          kind: 'indexIncompatible',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Dropping index Post_authorId_idx, which foreign key Post_authorId_fkey uses, is not yet supported by the migration planner (Post)',
           location: { entityKind: 'table', entityName: 'Post', index: 'Post_authorId_idx' },
@@ -249,20 +296,125 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('never drops the marker and ledger tables', async () => {
+  it('sends a table the starting contract already maps, in any letter case, through a migration with the earlier release', () => {
+    const result = plan(
+      contractOf('from', { Prisma_Config: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from already maps a model to table "prisma_config", so a database may hold the project's rows there: ${THROUGH_MIGRATION}.`,
+    );
+  });
+
+  it('lets a table the starting contract does not map be renamed by hand', () => {
+    const result = plan(
+      contractOf('from', { orders: user }),
+      contractOf('to', { prisma_config: user }),
+    );
+
+    const why = result.kind === 'failure' ? result.conflicts[0]?.why : undefined;
+    expect(why).toBe(
+      `${RESERVED_TABLES} The contract the plan starts from maps no model to table "prisma_config", so map the model to another table name in the contract, emit the contract, and run the command again. If a database has a table "prisma_config" that the application created itself, rename it by hand first, with RENAME TABLE \`prisma_config\` TO <new name>.`,
+    );
+  });
+
+  it.each(['prisma_signatures', 'PRISMA_LEDGER', '_prisma_ledger'])(
+    'refuses a contract whose model takes the name %s, reserved for Prisma',
+    (table) => {
+      const result = plan(null, contractOf('to', { [table]: user }));
+      expect(result.kind === 'failure' ? result.conflicts : result.kind).toEqual([
+        expect.objectContaining({
+          kind: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+          summary: `Table "${table}" of this contract takes a name reserved for Prisma's own tables.`,
+          why: reservedTableWhyUnknown(table),
+          location: { entityKind: 'table', entityName: table },
+        }),
+      ]);
+    },
+  );
+
+  it("plans Prisma's own tables for the _prisma space", () => {
+    expect(plan(null, contractOf('to', { prisma_config: user }), { spaceId: '_prisma' }).kind).toBe(
+      'success',
+    );
+  });
+
+  it("never drops Prisma's own tables, or the release candidates', in any letter case", async () => {
+    const table = (name: string) => ({
+      name,
+      columns: {},
+      foreignKeys: [],
+      uniques: [],
+      indexes: [],
+    });
     const withControlTables = new SqlSchemaIR({
       tables: {
-        _prisma_marker: {
-          name: '_prisma_marker',
-          columns: {},
-          foreignKeys: [],
-          uniques: [],
-          indexes: [],
-        },
+        prisma_signatures: table('prisma_signatures'),
+        Prisma_Config: table('Prisma_Config'),
+        _prisma_marker: table('_prisma_marker'),
       },
     });
     expect(await sqlOf(plan(null, contractOf('to', {}), { schema: withControlTables }))).toEqual(
       [],
+    );
+  });
+
+  it('creates an ordered index with a new table and on an existing table, and writes its columns into the migration', async () => {
+    const ordered = {
+      ...user,
+      columns: { ...user.columns, createdAt: int, score: int },
+      indexes: [
+        {
+          columns: [
+            'email',
+            { name: 'createdAt', direction: 'desc' },
+            { name: 'score', direction: 'asc' },
+          ],
+          name: 'User_ordered_idx',
+        },
+      ],
+    };
+    const from = contractOf(A, {
+      User: { ...user, columns: { ...user.columns, createdAt: int, score: int } },
+    });
+    const to = contractOf(B, { User: ordered });
+    const added = plan(from, to);
+    const createIndexSql =
+      'CREATE INDEX `User_ordered_idx` ON `User` (`email`, `createdAt` DESC, `score` ASC)';
+    expect({
+      created: (await sqlOf(plan(null, to))).filter(({ id }) => id.startsWith('index.')),
+      added: await sqlOf(added),
+      source:
+        added.kind === 'success' &&
+        added.plan
+          .renderTypeScript(workspaceMigrationModule.mysql)
+          .includes(
+            [
+              'this.createIndex({ table: "User", index: "User_ordered_idx", columns: [',
+              '        "email",',
+              '        { name: "createdAt", direction: "desc" },',
+              '        { name: "score", direction: "asc" },',
+              '      ] })',
+            ].join('\n'),
+          ),
+    }).toEqual({
+      created: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      added: [{ id: 'index.User.User_ordered_idx', sql: [createIndexSql] }],
+      source: true,
+    });
+  });
+
+  it('refuses an index column that orders nulls', () => {
+    const to = contractOf('to', {
+      User: {
+        ...user,
+        indexes: [{ columns: [{ name: 'email', nulls: 'first' }], name: 'User_email_idx' }],
+      },
+    });
+    expect(() => plan(contractOf('from', { User: user }), to)).toThrow(
+      'Index "User_email_idx" orders nulls in column "email", but MySQL and MariaDB cannot order nulls in an index.',
     );
   });
 
@@ -353,12 +505,25 @@ describe('MysqlMigrationPlanner', () => {
     });
   });
 
-  it('refuses to plan without the additive class', () => {
-    expect(
-      summaries(
-        plan(null, contractOf('to', { User: user }), { policy: { allowedOperationClasses: [] } }),
-      ),
-    ).toEqual(['Migration planner requires additive operations be allowed']);
+  it('refuses an operation the policy leaves out as a policy violation that names the refused class', () => {
+    expect(conflictForDisallowedCall(new DropTableCall('User'), ['additive'])).toMatchObject({
+      kind: 'MIGRATION.POLICY_VIOLATION',
+      refusedOperationClass: 'destructive',
+    });
+  });
+
+  it('refuses to plan without the additive class, as a policy violation that names no class', () => {
+    const result = plan(null, contractOf('to', { User: user }), {
+      policy: { allowedOperationClasses: [] },
+    });
+    if (result.kind !== 'failure') throw new Error('expected the plan to fail');
+    expect(result.conflicts).toEqual([
+      {
+        kind: 'MIGRATION.POLICY_VIOLATION',
+        summary: 'Migration planner requires additive operations be allowed',
+        why: 'The planner requires the "additive" operation class to be allowed in the policy.',
+      },
+    ]);
   });
 
   it('refuses a schema tree MySQL did not build', () => {

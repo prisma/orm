@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "hash": "5a49991727457efb357845754c782addd41c841c8be9b51cae3d7b0ed52feec9",
+  "invariants": [
+    "user-plan-filled"
+  ],
+  "policies": {
+    "change": [
+      "migrate"
+    ]
+  }
+}

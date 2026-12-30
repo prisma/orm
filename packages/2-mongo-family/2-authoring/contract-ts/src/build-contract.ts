@@ -19,6 +19,7 @@ import {
   checkValueObjectExecutionDefaults,
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
+import { checkModelOwnership } from './build-model-ownership';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
@@ -74,6 +75,7 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
+  checkModelOwnership({ ...definition, models }, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
@@ -144,7 +146,7 @@ export function buildMongoContractFromDefinition(
     valueObjects: builtValueObjects,
   });
   // Contracts carry no capabilities when built; emit adds the stack's and writes the profile hash of the list it writes.
-  const capabilities: Record<string, Record<string, boolean>> = {};
+  const requiredCapabilities: readonly string[] = [];
   const execution = buildExecutionSection({
     defaults: executionDefaults,
   });
@@ -164,10 +166,10 @@ export function buildMongoContractFromDefinition(
         },
       },
       storage,
-      capabilities,
+      requiredCapabilities,
       extensions: definition.extensions ?? {},
       profileHash: computeProfileHash({
-        capabilities,
+        requiredCapabilities,
       }),
       meta: {},
       ...ifDefined('execution', execution),

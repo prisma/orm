@@ -1,5 +1,5 @@
 import type { PslSpan } from '@internal/framework-components/psl-ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { SyntaxNode } from './syntax/red';
 
 const CARRIAGE_RETURN = 13;
@@ -159,14 +159,16 @@ export class PslSources {
     for (const sourceFile of this.#sourcesByRoot.values()) {
       if (sourceFile.filename !== filename) continue;
       if (match !== undefined && match.text !== sourceFile.text) {
-        throw new InternalError(
+        throw new InvariantError(
           `Ambiguous PSL diagnostic filename "${filename}": registered sources have different text`,
         );
       }
       match = sourceFile;
     }
     if (match === undefined) {
-      throw new InternalError(`No SourceFile registered for PSL diagnostic filename "${filename}"`);
+      throw new InvariantError(
+        `No SourceFile registered for PSL diagnostic filename "${filename}"`,
+      );
     }
     return match;
   }
@@ -175,7 +177,7 @@ export class PslSources {
     const root = node.root();
     const sourceFile = this.#sourcesByRoot.get(root);
     if (sourceFile === undefined) {
-      throw new InternalError('No SourceFile registered for PSL syntax root');
+      throw new InvariantError('No SourceFile registered for PSL syntax root');
     }
     return sourceFile;
   }

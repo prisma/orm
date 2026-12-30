@@ -144,6 +144,7 @@ export function mongoContract(schemaPath: string, options: MongoContractOptions)
         defaultNamespaceId: context.defaultNamespaceId,
       });
       const { binder, diagnostics: binderDiagnostics } = createBinder({
+        capabilityMixins: [],
         symbolTable,
         sources,
         context,

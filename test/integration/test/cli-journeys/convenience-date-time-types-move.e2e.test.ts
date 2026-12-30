@@ -1,5 +1,5 @@
 /**
- * Journey: a schema that wrote the Temporal types under their explicit names moves its fields to the convenience types' defaults, as the upgrade instruction describes. `Date` and `Time` keep the `date` and `time(0)` columns and change only the codec: `migration plan` writes a migration with no operations, and `db update` applies no operations and moves the marker. `DateTime` makes the `timestamptz` column `timestamptz(3)`, which can round stored values, so both `migration plan` and `db update` ask for `--delete Event.at` before they alter it.
+ * Journey: a schema that wrote the Temporal types under their explicit names moves its fields to the convenience types' defaults, as the upgrade instruction describes. `Date` and `Time` keep the `date` and `time(0)` columns and change only the codec: `migration plan` writes a migration with no operations, and `db update` applies no operations and moves the signature. `DateTime` makes the `timestamptz` column `timestamptz(3)`, which can round stored values, so both `migration plan` and `db update` ask for `--delete Event.at` before they alter it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'pathe';

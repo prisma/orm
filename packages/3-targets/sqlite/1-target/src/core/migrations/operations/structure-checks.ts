@@ -1,4 +1,5 @@
 import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control';
+import { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 import { escapeLiteral, quoteIdentifier } from '../../sql-utils';
 
 /**
@@ -60,20 +61,30 @@ export function columnTakesNullOrValueAbsentCheck(
   };
 }
 
-/** Checks that the index is on the table, covers exactly these columns in this order, and is unique or not. */
+function describedIndexColumn(column: IndexColumn): string {
+  if (typeof column === 'string' || column.direction === undefined) return indexColumnName(column);
+  return `${column.name} ${column.direction.toUpperCase()}`;
+}
+
+/** Checks that the index is on the table, covers exactly these columns in this order, each sorted in the direction it states, and is unique or not. */
 export function indexDefinitionCheck(
   tableName: string,
   indexName: string,
-  columns: readonly string[],
+  columns: readonly IndexColumn[],
   unique: boolean,
 ): SqlMigrationPlanOperationStep {
-  const positions = columns.map((column, seqno) => `(${seqno}, ${text(column)})`).join(', ');
-  const info = `pragma_index_info(${text(indexName)})`;
+  const positions = columns
+    .map((column, seqno) => {
+      const descending = typeof column !== 'string' && column.direction === 'desc';
+      return `(${seqno}, ${text(indexColumnName(column))}, ${descending ? 1 : 0})`;
+    })
+    .join(', ');
+  const keys = `(SELECT seqno, name, "desc" FROM pragma_index_xinfo(${text(indexName)}) WHERE "key" = 1)`;
   return {
-    description: `verify index "${indexName}" on "${tableName}" covers (${columns.join(', ')})`,
+    description: `verify index "${indexName}" on "${tableName}" covers (${columns.map(describedIndexColumn).join(', ')})`,
     sql:
       `SELECT EXISTS (SELECT 1 FROM pragma_index_list(${text(tableName)}) WHERE name = ${text(indexName)} AND "unique" = ${unique ? 1 : 0})` +
-      ` AND (SELECT COUNT(*) FROM ${info}) = ${columns.length}` +
-      ` AND (SELECT COUNT(*) FROM ${info} WHERE (seqno, name) IN (VALUES ${positions})) = ${columns.length}`,
+      ` AND (SELECT COUNT(*) FROM ${keys}) = ${columns.length}` +
+      ` AND (SELECT COUNT(*) FROM ${keys} WHERE (seqno, name, "desc") IN (VALUES ${positions})) = ${columns.length}`,
   };
 }

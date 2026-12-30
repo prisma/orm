@@ -123,12 +123,9 @@ async function runInit(): Promise<InitRun> {
   }
 }
 
-/** The terminal frame of the bin's json stream — one NDJSON object per line. */
-function settledFrame(stdout: string): unknown {
-  const lines = stdout.split('\n').filter((line) => line.trim() !== '');
-  const last = lines.at(-1);
-  expect(last, `no json frames on stdout:\n${stdout}`).toBeDefined();
-  return JSON.parse(last ?? '');
+/** The one envelope the bin prints on stdout under --json. */
+function stdoutEnvelope(stdout: string): unknown {
+  return JSON.parse(stdout);
 }
 
 describe('init emit through the project-local prisma bin (process e2e)', () => {
@@ -154,7 +151,7 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
       expect(realpathSync(invocation.script)).toBe(
         realpathSync(join(projectDir, 'node_modules', 'prisma', 'bin', 'prisma.mjs')),
       );
-      expect(JSON.stringify(settledFrame(run.stdout))).toContain('"contractEmitted":true');
+      expect(JSON.stringify(stdoutEnvelope(run.stdout))).toContain('"contractEmitted":true');
     },
     timeouts.spinUpDbServer,
   );
@@ -164,7 +161,7 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
     async () => {
       installFakePrismaCli(
         [
-          "process.stderr.write('emit-e2e-marker: scaffolded emit exploded\\n');",
+          "process.stderr.write('emit-e2e-sentinel: scaffolded emit exploded\\n');",
           'process.exit(3);',
           '',
         ].join('\n'),
@@ -172,11 +169,12 @@ describe('init emit through the project-local prisma bin (process e2e)', () => {
 
       const run = await runInit();
 
-      expect(run.exitCode, `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`).toBe(5);
-      const frame = JSON.stringify(settledFrame(run.stdout));
-      expect(frame).toContain('CLI.INIT_EMIT_FAILED');
-      expect(frame).toContain('emit-e2e-marker: scaffolded emit exploded');
-      expect(frame).toContain('exited with code 3');
+      expect(run.exitCode, `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`).toBe(2);
+      const settled = stdoutEnvelope(run.stdout);
+      expect(settled).toMatchObject({ ok: false, error: { code: 'CLI.INIT_EMIT_FAILED' } });
+      const printed = JSON.stringify(settled);
+      expect(printed).toContain('emit-e2e-sentinel: scaffolded emit exploded');
+      expect(printed).toContain('exited with code 3');
     },
     timeouts.spinUpDbServer,
   );

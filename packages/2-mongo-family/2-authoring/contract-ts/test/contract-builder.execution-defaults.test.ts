@@ -1,8 +1,7 @@
-import { computeExecutionHash } from '@internal/contract/hashing';
-import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { computeExecutionHash } from '@internal/contract/test';
+import { domainModelsAtDefaultNamespace, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { singleGeneratorBinding } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { describe, expect, it } from 'vitest';
 import { defineContract } from '../src/contract-builder';
 import type { FieldBuilder } from '../src/contract-dsl';
@@ -162,7 +161,7 @@ describe('Mongo TS generated field misuse', () => {
     }));
 
     expect({
-      field: contract.domain.namespaces.__unbound__.models.Post.fields.createdAt,
+      field: contract.domain.namespaces.unbound.models.Post.fields.createdAt,
       defaults: contract.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },
@@ -246,6 +245,36 @@ describe('Mongo TS generated field misuse', () => {
           fieldName: 'createdAt',
           reason: 'executionDefaults-on-value-object',
         }),
+      }),
+    );
+  });
+});
+
+describe('Mongo TS generated document ids', () => {
+  it('build with onCreate, and are refused with onUpdate', () => {
+    const readings = (generates: 'onCreate' | 'both') =>
+      defineContract(scaffold, ({ field, model, gen, type }) => {
+        const id = field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now());
+        return {
+          models: {
+            Reading: model('Reading', {
+              collection: 'readings',
+              fields: { id: generates === 'both' ? id.onUpdate(gen.now()) : id },
+            }),
+          },
+        };
+      });
+
+    expect(readings('onCreate').execution?.mutations.defaults).toEqual([
+      {
+        ref: { namespace: UNBOUND_NAMESPACE_ID, entry: 'readings', field: '_id' },
+        onCreate: timestampNow,
+      },
+    ]);
+    expect(() => readings('both')).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.DEFAULT_INVALID',
+        meta: { modelName: 'Reading', fieldName: 'id', reason: 'document-id-on-update' },
       }),
     );
   });

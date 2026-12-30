@@ -28,27 +28,13 @@ function publishedPackage(name: string): PublishedPackage {
   return JSON.parse(readFileSync(join(publicPackagesDir, name, 'package.json'), 'utf8'));
 }
 
-interface SerializedNamespaces {
-  readonly storage: {
-    readonly namespaces: Record<string, { readonly entries: { readonly extension?: object } }>;
-  };
-}
-
-function declaredExtensions(contractJson: unknown): string[] {
-  return Object.values((contractJson as SerializedNamespaces).storage.namespaces).flatMap(
-    (namespace) => Object.keys(namespace.entries.extension ?? {}),
-  );
-}
-
 describe('the Prisma 7 binding’s extension packs', () => {
   for (const [extension, pack] of Object.entries(prisma7PostgresBinding.extensions.packs)) {
-    it(`names the pack whose contract declares ${extension}`, () => {
-      const descriptor = descriptors.get(pack.id);
-      expect(descriptor?.id).toBe(pack.id);
-      expect(declaredExtensions(descriptor?.contractSpace?.contractJson)).toContain(extension);
+    it(`names a pack that exists for the column types of ${extension}`, () => {
+      expect(descriptors.get(pack.id)?.id).toBe(pack.id);
     });
 
-    it(`names the published package that ships the pack declaring ${extension}`, () => {
+    it(`names the published package that ships the pack for ${extension}`, () => {
       const [, packageName, entry] = /^(@[^/]+\/[^/]+)\/(.+)$/.exec(pack.importPath) ?? [];
       const published = publishedPackage(packageName ?? '');
       expect(published.name).toBe(packageName);

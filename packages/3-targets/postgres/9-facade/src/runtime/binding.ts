@@ -1,25 +1,27 @@
+import { checkedPassword, whatwgUrlOf } from '@internal/driver-postgres/connection-password';
 import {
   createPgPool,
   type PostgresBinding as DriverPostgresBinding,
-  suppressIdleConnectionErrors,
+  type PostgresPassword,
 } from '@internal/driver-postgres/runtime';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
 import type { Client, Pool } from 'pg';
 import { parse } from 'pg-connection-string';
 import { postgresError } from '../errors';
 import { DEFAULT_CONNECT_TIMEOUT_MILLIS, type PostgresPoolOptions } from './postgres-options';
 
-export const isPgPool = (pg: Pool | Client): pg is Pool =>
+export const isPgPool = (pg: object): pg is Pool =>
   'totalCount' in pg && 'idleCount' in pg && 'waitingCount' in pg;
 
-export const isPgClient = (pg: Pool | Client): pg is Client =>
+export const isPgClient = (pg: object): pg is Client =>
   'escapeIdentifier' in pg && 'escapeLiteral' in pg;
 
 export type PostgresBinding =
-  | { readonly kind: 'url'; readonly url: string }
+  | { readonly kind: 'url'; readonly url: string; readonly password?: PostgresPassword }
   | { readonly kind: 'pgPool'; readonly pool: Pool }
   | { readonly kind: 'pgClient'; readonly client: Client };
 
@@ -28,9 +30,11 @@ export type PostgresBindingInput =
       readonly binding: PostgresBinding;
       readonly url?: never;
       readonly pg?: never;
+      readonly password?: never;
     }
   | {
       readonly url: string;
+      readonly password?: PostgresPassword;
       readonly binding?: never;
       readonly pg?: never;
     }
@@ -38,12 +42,14 @@ export type PostgresBindingInput =
       readonly pg: Pool | Client;
       readonly binding?: never;
       readonly url?: never;
+      readonly password?: never;
     };
 
 type PostgresBindingFields = {
   readonly binding?: PostgresBinding;
   readonly url?: string;
   readonly pg?: Pool | Client;
+  readonly password?: PostgresPassword;
 };
 
 function isUrlSyntaxError(error: unknown): boolean {
@@ -61,18 +67,11 @@ export function validatePostgresUrl(url: string, extension = 'postgres'): string
     });
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    const withHost = trimmed.replace(/^([^:/?#]+:\/\/[^/?#]*@)(\/|$|\?|#)/, '$1localhost$2');
-    try {
-      parsed = new URL(withHost);
-    } catch {
-      throw postgresError('RUNTIME.BINDING_INVALID', 'Postgres URL must be a valid URL', {
-        meta: { extension, reason: 'unparseable url' },
-      });
-    }
+  const parsed = whatwgUrlOf(trimmed);
+  if (parsed === undefined) {
+    throw postgresError('RUNTIME.BINDING_INVALID', 'Postgres URL must be a valid URL', {
+      meta: { extension, reason: 'unparseable url' },
+    });
   }
 
   if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
@@ -235,6 +234,45 @@ function unknownKindError(wording: BindingWording, kind: unknown): Error {
   );
 }
 
+type UrlBinding = Extract<PostgresBinding, { readonly kind: 'url' }>;
+
+export function resolvePostgresUrlInput(
+  input: { readonly url: string; readonly password?: PostgresPassword },
+  extension = 'postgres',
+): UrlBinding {
+  return urlBinding({
+    url: validatePostgresUrl(input.url, extension),
+    password: input.password,
+    extension,
+    name: 'password option',
+    reason: 'invalid password input',
+  });
+}
+
+function urlBinding(input: Parameters<typeof checkedPassword>[0]): UrlBinding {
+  return { kind: 'url', url: input.url, ...ifDefined('password', checkedPassword(input)) };
+}
+
+function passwordWithoutUrlError(
+  wording: BindingWording,
+  binding: PostgresBinding | undefined,
+): Error {
+  const fix =
+    binding === undefined
+      ? 'Pass the password with url, or pass both to connect().'
+      : binding.kind === 'url'
+        ? "Pass the password inside the binding: binding: { kind: 'url', url, password }."
+        : `Leave out the password: ${inputDescriptions[binding.kind]} logs in with the password it was created with.`;
+  return postgresError('RUNTIME.BINDING_INVALID', 'The password option is taken only with a url', {
+    why:
+      binding === undefined
+        ? 'The password option was given without a url to log in to.'
+        : `The password option was given with ${inputDescriptions[binding.kind]} instead of the url option.`,
+    fix,
+    meta: { extension: wording.extension, reason: 'password without url' },
+  });
+}
+
 function checkInputTypes(
   options: PostgresBindingFields,
   rules: PostgresBindingRules,
@@ -304,11 +342,19 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
         "Pass binding: { kind: 'url', url } with a postgres:// or postgresql:// connection string, and check that the variable it comes from is set.",
       );
     }
-    return { kind: 'url', url: validatePostgresUrl(url, wording.extension) };
+    return urlBinding({
+      url: validatePostgresUrl(url, wording.extension),
+      password: binding.password,
+      extension: wording.extension,
+      name: 'password in the binding option',
+      reason: 'invalid binding password',
+    });
   }
-  const [name, value]: readonly [string, unknown] =
-    binding.kind === 'pgPool' ? ['pool', binding.pool] : ['client', binding.client];
-  if (!isObject(value)) {
+  const [name, value, isExpectedObject]: readonly [string, unknown, (pg: object) => boolean] =
+    binding.kind === 'pgPool'
+      ? ['pool', binding.pool, isPgPool]
+      : ['client', binding.client, isPgClient];
+  if (!isObject(value) || !isExpectedObject(value)) {
     const objectName = binding.kind === 'pgPool' ? 'pg.Pool' : 'pg.Client';
     throw invalidInput(
       wording,
@@ -320,6 +366,21 @@ function checkBindingContents(binding: PostgresBinding, wording: BindingWording)
       },
       `The ${name} in the binding option must be a ${objectName}`,
       `Pass binding: ${bindingForms[binding.kind]} with a ${objectName}.`,
+    );
+  }
+  if ('password' in binding && binding.password !== undefined) {
+    throw postgresError(
+      'RUNTIME.BINDING_INVALID',
+      "The binding option takes a password only with kind 'url'",
+      {
+        why: `The binding option has kind '${binding.kind}' and a password, and ${inputDescriptions[binding.kind]} logs in with the password it was created with.`,
+        fix: "Leave out the password, or pass binding: { kind: 'url', url, password }.",
+        meta: {
+          extension: wording.extension,
+          reason: 'password without url',
+          receivedKind: binding.kind,
+        },
+      },
     );
   }
   return binding;
@@ -334,6 +395,9 @@ function resolveBinding(
   const binding = resolveInput(options, rules, wording);
   if (rules.kinds[binding.kind] !== true) {
     throw refusedInputError(wording, options.url !== undefined ? 'url' : 'pg', binding.kind);
+  }
+  if (options.password !== undefined && options.url === undefined) {
+    throw passwordWithoutUrlError(wording, binding);
   }
   return binding;
 }
@@ -386,12 +450,18 @@ function resolveInput(
   }
 
   if (options.url !== undefined) {
-    return { kind: 'url', url: validatePostgresUrl(options.url, rules.extension) };
+    return urlBinding({
+      url: validatePostgresUrl(options.url, rules.extension),
+      password: options.password,
+      extension: rules.extension,
+      name: 'password option',
+      reason: 'invalid password input',
+    });
   }
 
   const pgBinding = options.pg;
   if (pgBinding === undefined) {
-    throw new InternalError('Invariant violation: expected pg binding after validation');
+    throw new InvariantError('Invariant violation: expected pg binding after validation');
   }
 
   if (isPgPool(pgBinding)) {
@@ -426,6 +496,9 @@ export function resolveOptionalPostgresBinding(
     Number(options.pg !== undefined);
 
   if (providedCount === 0) {
+    if (options.password !== undefined) {
+      throw passwordWithoutUrlError(wordingOf(rules), undefined);
+    }
     return undefined;
   }
 
@@ -455,6 +528,7 @@ function toRuntimeBinding(
       createPgPool(
         {
           connectionString: binding.url,
+          ...ifDefined('password', binding.password),
           connectionTimeoutMillis:
             options.poolOptions?.connectionTimeoutMillis ?? DEFAULT_CONNECT_TIMEOUT_MILLIS,
           idleTimeoutMillis: options.poolOptions?.idleTimeoutMillis ?? 30_000,

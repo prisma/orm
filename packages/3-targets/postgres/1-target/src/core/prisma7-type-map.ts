@@ -2,7 +2,7 @@ import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
 import { authoringTypeConstructorArguments } from '@internal/framework-components/authoring';
 import { createDataTypeLookup, type DataTypeId } from '@internal/framework-components/codec';
 import type { SqlTypeParams } from '@internal/sql-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   pgBit,
   pgBool,
@@ -114,7 +114,7 @@ function mappingOf({ dataType, params }: Prisma7ColumnType): ConstructorCall {
           typeParams: params,
         });
   if (markedConstructor === undefined || args === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `No constructor marked inferred writes ${dataType} with these parameters.`,
     );
   }

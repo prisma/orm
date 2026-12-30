@@ -12,6 +12,7 @@ import {
   errorMigrationPlanningFailed,
 } from './cli-errors';
 import { chooseAction } from './next-actions';
+import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
 
 /**
@@ -29,8 +30,11 @@ export function planningRefusedError(
     readonly statements: readonly StatementText[];
     /** The rename, convert and backfill statements of `statements`, resolved, in the same order. */
     readonly resolved: readonly ResolvedMigrationStatement[];
+    /** The target whose planner refused, as the config names it. */
+    readonly targetId: string;
   },
 ): CliStructuredError {
+  for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
   const refused = errorMigrationPlanningFailed({ conflicts });
   const leaveOut = new Set(
     conflicts.flatMap(({ leaveOut: statements }) =>
@@ -54,7 +58,7 @@ export function planningRefusedError(
       ? `${plan.reason}. To write the rewrites by hand, add the rewrites the message describes to the migration.ts of the one that makes the change, run that migration.ts with \`node\`, and apply them with \`${plan.apply}\``
       : plan.kind === 'none' || plan.kind === 'at-target'
         ? `The rewrites cannot be written by hand in a migration. ${plan.reason}`
-        : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}, add the rewrites the message describes to the migration.ts it writes, ${plan.afterPlan}`,
+        : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}; then add the rewrites the message describes to the migration.ts that plan writes; then ${plan.afterPlan}`,
   );
   const reasons = conflicts.flatMap(({ why }) => (why === undefined ? [] : [why]));
   return new ActionableCliError(refused.code, refused.message, {

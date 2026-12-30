@@ -1,11 +1,10 @@
-import type { JsonValue } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import type { CodecRef } from '@internal/sql-relational-core/ast';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import { col, lit } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { PostgresCreateTable } from '@internal/target-postgres/ddl';
 import { SetDefaultCall } from '@internal/target-postgres/op-factory-call';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../src/core/types';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';

@@ -23,9 +23,7 @@ withTempDir(({ createTempDir }) => {
     // <physical name>)`, carrying Postgres's own reprint of the predicate.
     // Once declared, the constraint is no longer an undeclared extra, so a
     // plan run under a policy that allows destructive operations no longer
-    // drops it — this is the defect the check-constraint-unification project
-    // exists to close (projects/sql-check-constraint-unification/slices/
-    // authored-check-constraints/spec.md, "The defect").
+    // drops it (ADR 244).
     const db = useDevDatabase({
       onReady: (cs) =>
         withClient(cs, (client) =>
@@ -77,9 +75,9 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `db update --dry-run\n${stripAnsi(dryRun.stderr)}`).toBe(0);
         const plan = parseJsonOutput<{
-          readonly plan: { readonly operations: readonly { readonly id: string }[] };
+          readonly operations: readonly { readonly id: string }[];
         }>(dryRun);
-        const opIds = plan.plan.operations.map((op) => op.id);
+        const opIds = plan.operations.map((op) => op.id);
         expect(
           opIds.filter((id) => id.includes('CheckConstraint')),
           'no check-constraint operations for the hand-written check',

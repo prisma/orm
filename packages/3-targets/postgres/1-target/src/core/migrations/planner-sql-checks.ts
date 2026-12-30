@@ -1,5 +1,6 @@
 import { assembleDataTypes, type DataType } from '@internal/framework-components/codec';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import {
   checkRawTypeText,
   isSqlDataType,
@@ -14,12 +15,13 @@ import {
 import type { SqlColumnType } from '@internal/sql-schema-ir/types';
 import { postgresError } from '../errors';
 import { postgresCreateNamespace } from '../postgres-schema';
+import { escapeLiteral, quoteIdentifier } from '../sql-utils';
 import { autoincrementWidthOfPseudoType } from './autoincrement-widths';
 
 /**
  * String-keyed entry points the migration ops use to render
  * schema-qualified DDL and catalog checks. The `schema` argument is
- * interpreted as a namespace coordinate: the framework `__unbound__`
+ * interpreted as a namespace coordinate: the framework `unbound`
  * sentinel resolves to the late-bound `PostgresUnboundSchema` singleton
  * (which elides the qualifier so `search_path` decides at runtime); any
  * other id materialises a `PostgresSchema(id)` whose qualifier is the
@@ -29,6 +31,11 @@ import { autoincrementWidthOfPseudoType } from './autoincrement-widths';
  */
 export function qualifyTableName(schema: string, table: string): string {
   return postgresCreateNamespace({ id: schema, entries: { table: {} } }).qualifyTable(table);
+}
+
+/** The SQL condition that holds for the rows of `variants`: `"type" IN ('bug')`. */
+export function variantRowsCondition(variants: RequiredInVariants): string {
+  return `${quoteIdentifier(variants.discriminatorColumn)} IN (${variants.values.map((value) => `'${escapeLiteral(value)}'`).join(', ')})`;
 }
 
 /** The data types the components of a stack register. */

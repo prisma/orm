@@ -1,6 +1,6 @@
 import type { ControlPolicy } from '@internal/contract/types';
 import { freezeNode } from '@internal/framework-components/ir';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { CheckConstraint, type CheckConstraintInput } from './check-constraint';
 import { ForeignKey, type ForeignKeyInput } from './foreign-key';
 import { PrimaryKey, type PrimaryKeyInput } from './primary-key';
@@ -77,7 +77,7 @@ export class StorageTable extends SqlNode {
     coordinate: string,
   ): asserts value is StorageTable {
     if (!StorageTable.is(value)) {
-      throw new InternalError(`Expected a StorageTable at ${coordinate}`);
+      throw new InvariantError(`Expected a StorageTable at ${coordinate}`);
     }
   }
 }

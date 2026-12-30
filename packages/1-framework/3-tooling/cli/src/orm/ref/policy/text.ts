@@ -1,11 +1,6 @@
 import type { RefPolicyChange } from '../../../control-api/operations/ref-policies';
 import { isForbiddenLevel } from '../../../utils/policy-settings';
 
-export const refPositional = {
-  brief: 'Ref name (e.g. staging, production)',
-  placeholder: 'ref',
-} as const;
-
 export const NOT_A_REASON_TO_CHANGE =
   "A refused deploy or plan is not a reason to change a ref's policies. They\n" +
   'record how the team decided that database may change.';

@@ -1,4 +1,5 @@
 import { postgresAdapterContractContributions } from '@internal/adapter-postgres/adapter';
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import type {
@@ -6,6 +7,11 @@ import type {
   DataTypeLookup,
 } from '@internal/framework-components/codec';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import {
+  requiredCapabilitiesFix,
+  requiredCapabilitiesFor,
+} from '@internal/sql-contract/required-capabilities';
 import type {
   AuthoredStorageTypeInstance,
   SqlNamespaceBase,
@@ -14,7 +20,6 @@ import type {
 import type {
   ComposedAuthoringHelpers,
   ContractInput,
-  EnumTypeHandle,
   MergeEnums,
   ModelLike,
 } from '@internal/sql-contract-ts/contract-builder';
@@ -22,15 +27,9 @@ import { buildBoundContract } from '@internal/sql-contract-ts/contract-builder';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
-import {
-  type DefaultRequiredCapabilities,
-  defaultRequiredCapabilities,
-  type PostgresContractCapabilities,
-  type RequiredCapabilities,
-  recordDefaultRequiredCapabilities,
-  requiredCapabilitiesFor,
-} from './contract-capabilities';
+import { moduleBase } from '../config/module-base';
 import type { ExtensionHandle } from './extension';
+import { requiredCapabilityLists } from './required-capability-lists';
 import type { RlsEntityHandle } from './rls';
 
 type SqlFamily = typeof sqlFamilyPack;
@@ -41,11 +40,6 @@ type ModelsConstraint = Record<string, ModelLike>;
 type EnumsConstraint = Record<string, EnumTypeHandle>;
 type ForeignKeyDefaultsConstraint = ContractInput['foreignKeyDefaults'];
 type NamespacesConstraint = readonly string[] | undefined;
-
-/** What the contract build is given beside the target: the aggregate overloads of the adapter, and the capabilities the contract requires. */
-type PostgresContributions<Capabilities> = typeof postgresAdapterContractContributions & {
-  readonly capabilities: Capabilities;
-};
 
 type PostgresResult<
   Required extends RequiredCapabilities,
@@ -65,7 +59,8 @@ type PostgresResult<
       readonly extensions?: Extensions;
       readonly enums?: Enums;
       readonly namespaces?: Namespaces;
-      readonly adapter: PostgresContributions<PostgresContractCapabilities<Required>>;
+      readonly adapter: typeof postgresAdapterContractContributions;
+      readonly requiredCapabilities: Required;
       readonly foreignKeyDefaults?: ForeignKeyDefaults;
       readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
       readonly codecLookup: CodecLookupWithDescriptors;
@@ -83,6 +78,7 @@ type PostgresBaseScaffold<
   | 'family'
   | 'target'
   | 'adapter'
+  | 'requiredCapabilities'
   | 'foreignKeyDefaults'
   | 'databaseTypes'
   | 'models'
@@ -93,12 +89,8 @@ type PostgresBaseScaffold<
   | 'codecLookup'
   | 'dataTypeLookup'
 > & {
-  /**
-   * Everything the contract requires of its database and its connection, each capability as its key: `[...postgres18, ...postgresDriver]`, with what the application does not use filtered or left out. The list must not be empty.
-   *
-   * A contract that leaves it out requires the newest PostgreSQL version's list and the driver's, and `prisma contract emit` warns. That default is a stopgap for contracts written before the list existed: Prisma 8.0 removes it and requires the list.
-   */
-  readonly requiredCapabilities?: Required;
+  /** Everything the contract requires of its database and its connection, each capability as its key: `[...postgres18, ...postgresDriver]`, with what the application does not use filtered or left out. The list must not be empty. */
+  readonly requiredCapabilities: Required;
   /** Contract-wide defaults for foreign keys' `constraint` and `index`. */
   readonly foreignKeyDefaults?: ForeignKeyDefaults;
   /** Overrides the codecs of the target and the extensions. */
@@ -145,9 +137,11 @@ type PostgresScaffold<
   readonly namespaces?: Namespaces;
 };
 
-/** Defines a PostgreSQL contract. `requiredCapabilities` lists everything it requires of the database and the connection; a contract that leaves it out requires the newest version's list and the driver's, until Prisma 8.0 removes that default and the type parameter's default. */
+const fix = requiredCapabilitiesFix(`${moduleBase}/contract-builder`, requiredCapabilityLists);
+
+/** Defines a PostgreSQL contract. `requiredCapabilities` lists everything it requires of the database and the connection. */
 export function defineContract<
-  const Required extends RequiredCapabilities = DefaultRequiredCapabilities,
+  const Required extends RequiredCapabilities,
   const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>,
   const Models extends ModelsConstraint = Record<never, never>,
   const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined,
@@ -175,7 +169,7 @@ export function defineContract<
 >;
 
 export function defineContract<
-  const Required extends RequiredCapabilities = DefaultRequiredCapabilities,
+  const Required extends RequiredCapabilities,
   const DatabaseTypes extends DatabaseTypesConstraint = Record<never, never>,
   const Models extends ModelsConstraint = Record<never, never>,
   const Extensions extends Record<string, ExtensionPackRef<'sql', string>> | undefined = undefined,
@@ -225,10 +219,7 @@ export function defineContract(
   ForeignKeyDefaultsConstraint
 > {
   const { requiredCapabilities, ...rest } = definition;
-  const required = requiredCapabilitiesFor(
-    requiredCapabilities === undefined ? defaultRequiredCapabilities : requiredCapabilities,
-    'in defineContract',
-  );
+  const required = requiredCapabilitiesFor(requiredCapabilities, 'in defineContract', fix);
   const extensions: readonly ExtensionPackRef<'sql', string>[] = Object.values(
     definition.extensions ?? {},
   );
@@ -238,17 +229,15 @@ export function defineContract(
       .lookup;
   const bound = {
     ...rest,
-    adapter: { ...postgresAdapterContractContributions, capabilities: required },
+    adapter: postgresAdapterContractContributions,
+    requiredCapabilities: required,
     createNamespace: postgresCreateNamespace,
     codecLookup:
       definition.codecLookup ??
       assemblePostgresCodecRegistryWithBuiltins(extensions, dataTypeLookup),
     dataTypeLookup,
   };
-  const contract =
-    factory === undefined
-      ? buildBoundContract(sqlFamilyPack, postgresPack, bound)
-      : buildBoundContract(sqlFamilyPack, postgresPack, bound, factory);
-  if (requiredCapabilities === undefined) recordDefaultRequiredCapabilities(contract);
-  return contract;
+  return factory === undefined
+    ? buildBoundContract(sqlFamilyPack, postgresPack, bound)
+    : buildBoundContract(sqlFamilyPack, postgresPack, bound, factory);
 }

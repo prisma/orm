@@ -1,9 +1,15 @@
-export type SyntaxKind =
+import type { NonExhaustive } from '@internal/utils/types';
+
+export type SyntaxKind = NonExhaustive<
   | 'Document'
   | 'ModelDeclaration'
   | 'CompositeTypeDeclaration'
   | 'Namespace'
   | 'TypesBlock'
+  // The no-name `capabilities { … }` block, whose members are capability keys and inclusions.
+  | 'CapabilitiesBlock'
+  // A capability key `prefix.name`, e.g. `db.returning`; never a reference.
+  | 'CapabilityKey'
   // The generic/extension block node: the `kw [name] { key = value }` form,
   // distinct from the reserved `model`/`namespace`/`type`/`types` declarations.
   | 'GenericBlockDeclaration'
@@ -30,4 +36,5 @@ export type SyntaxKind =
   | 'NumberLiteralExpr'
   | 'BooleanLiteralExpr'
   | 'ObjectLiteralExpr'
-  | 'ObjectField';
+  | 'ObjectField'
+>;

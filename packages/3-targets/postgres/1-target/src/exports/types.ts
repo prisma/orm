@@ -13,7 +13,6 @@ export {
 } from '../core/postgres-rls-policy';
 export { PostgresRole, type PostgresRoleInput } from '../core/postgres-role';
 export {
-  isPostgresSchema,
   type PostgresContract,
   PostgresSchema,
   PostgresUnboundSchema,
@@ -47,9 +46,3 @@ export {
   PostgresTableSchemaNode,
   type PostgresTableSchemaNodeInput,
 } from '../core/schema-ir/postgres-table-schema-node';
-export { PostgresSchemaNodeKind } from '../core/schema-ir/schema-node-kinds';
-export {
-  policyInputFromSerialized,
-  type SerializedRlsPolicy,
-} from '../core/serialized-rls-policy';
-export type { PostgresColumnDefault } from '../core/types';

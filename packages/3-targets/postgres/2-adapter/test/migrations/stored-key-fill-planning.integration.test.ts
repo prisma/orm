@@ -6,11 +6,8 @@
  */
 import type { Contract } from '@internal/contract/types';
 import { asNamespaceId } from '@internal/contract/types';
-import {
-  createMigrationPlan,
-  INIT_ADDITIVE_POLICY,
-  type SqlMigrationPlan,
-} from '@internal/family-sql/control';
+import type { SqlMigrationPlan } from '@internal/family-sql/control';
+import { createMigrationPlan, INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import {
   APP_SPACE_ID,
@@ -23,7 +20,7 @@ import {
   buildSqlContractFromDefinition,
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { FillStoredKeyCall } from '@internal/target-postgres/op-factory-call';
 import postgresPack from '@internal/target-postgres/pack';

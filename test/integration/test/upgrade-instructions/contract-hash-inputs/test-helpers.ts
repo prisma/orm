@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'pathe';
 
 export const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/contract-hash-inputs/app/scripts/contract-hash-inputs/contract-hash-inputs.ts',
+  app: 'skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts',
   extension:
-    'upgrade-instructions/pending/contract-hash-inputs/extension/scripts/contract-hash-inputs/contract-hash-inputs.ts',
+    'skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/scripts/contract-hash-inputs/contract-hash-inputs.ts',
 } as const;
 
 export type Audience = keyof typeof SCRIPT_PATHS;
@@ -38,6 +38,13 @@ export function fixtureTree(side: Side, project = ''): Tree {
   return readTree(join(fixturesDir, side, project));
 }
 
+/** A new empty temporary directory, removed by `removeWorkDirs`. */
+export function emptyWorkDir(): string {
+  const root = mkdtempSync(join(tmpdir(), 'contract-hash-inputs-'));
+  workDirs.push(root);
+  return root;
+}
+
 /** A copy of the `before` or `after` fixture, or of one of its projects, in a new temporary directory. */
 export function copyFixture(side: Side, project = ''): string {
   return copyDirectory(join(fixturesDir, side, project));
@@ -45,8 +52,7 @@ export function copyFixture(side: Side, project = ''): string {
 
 /** A copy of `dir` in a new temporary directory. */
 export function copyDirectory(dir: string): string {
-  const root = mkdtempSync(join(tmpdir(), 'contract-hash-inputs-'));
-  workDirs.push(root);
+  const root = emptyWorkDir();
   cpSync(dir, root, { recursive: true });
   return root;
 }

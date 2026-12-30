@@ -1,12 +1,12 @@
 import type { ContractWithDomain } from '@internal/contract/types';
 import {
   describeMigrationStatement,
-  type MigrationPlannerConflict,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
 import type { SelectedVariant } from '@internal/mongo-contract';
-import { InternalError } from '@internal/utils/internal-error';
-import { ONE_AT_A_TIME } from './mongo-plan-text';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { ONE_AT_A_TIME, twoContractChangesText } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { type FieldRename, renameRefused } from './mongo-storage-renames';
 import { type UnansweredChange, unansweredChangesAdvice } from './mongo-unanswered-changes';
 import type {
@@ -24,26 +24,21 @@ import type {
 } from './op-factory-call';
 import { jsonPathText, storedKeyPath } from './stored-key-path';
 
-/** Advice to make a change as two changes to the contract, the first applied before the second is made. */
-export function inTwoSteps(first: string, second: string): string {
-  return `Make the change as two changes to the contract, and apply the first, by a migration or by db update, before you make the second: first ${first}; then ${second}.`;
-}
-
-const RENAME_ADVICE = inTwoSteps(
+const RENAME_ADVICE = twoContractChangesText(
   'rename the keys or fields to names nothing else uses',
   'rename them to their final names',
 );
 
-const FILL_ADVICE = inTwoSteps(
+const FILL_ADVICE = twoContractChangesText(
   'make the rename, without the new required field',
   'add the new field',
 );
 
 const fillAfterRemovalAdvice = (noun: string) =>
-  inTwoSteps(`remove the old ${noun}`, 'add the new one');
+  twoContractChangesText(`remove the old ${noun}`, 'add the new one');
 
 const removeBeforeRenameAdvice = (noun: string) =>
-  inTwoSteps(`remove the ${noun} whose name the rename takes`, 'make the rename');
+  twoContractChangesText(`remove the ${noun} whose name the rename takes`, 'make the rename');
 
 /** A call of the rewrite step of a plan. */
 export type RewriteCall =
@@ -170,7 +165,7 @@ function key(collection: string, field: string, path: string | undefined = undef
 function parsedPath(field: string, path: string) {
   const parsed = storedKeyPath(field, path);
   if (!parsed.ok) {
-    throw new InternalError(
+    throw new InvariantError(
       `The planner wrote path "${path}" for field ${field}, which does not parse`,
     );
   }
@@ -275,7 +270,7 @@ function accessOf(rewrite: OrderedRewrite): Access {
     }
     default: {
       const unmodelled: never = rewrite;
-      throw new InternalError(`No reads and writes are known for ${String(unmodelled)}`);
+      throw new InvariantError(`No reads and writes are known for ${String(unmodelled)}`);
     }
   }
 }
@@ -407,7 +402,7 @@ function refusal(
   reason: string,
   why: string,
   contracts: { readonly fromContract: ContractWithDomain; readonly contract: ContractWithDomain },
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const [refused] = involved.flatMap((rewrite) => rewrite.statements);
   return renameRefused(
     refused,
@@ -444,7 +439,7 @@ export function overlapRefusal(
     /** The field renames the plan makes, those of its statements and those no statement asks for. */
     readonly fieldRenames: readonly FieldRename[];
   },
-): MigrationPlannerConflict | undefined {
+): MongoPlannerConflict | undefined {
   const accessed = rewrites.map((rewrite) => ({ rewrite, access: accessOf(rewrite) }));
   const why = (involved: readonly OrderedRewrite[], reason: string, advice: string) => {
     const unanswered = involved.some(({ unanswered }) => unanswered !== undefined)
@@ -487,9 +482,9 @@ export function overlapRefusal(
     why(
       involved,
       'One of these operations finds its documents by what another changes, and the order the plan needs runs it on the wrong side of that change.',
-      inTwoSteps(
+      twoContractChangesText(
         `make only the part of the change that "${conflict.later.rewrite.call.label}" carries out`,
-        'the rest',
+        'make the rest of the change',
       ),
     ),
     contracts,

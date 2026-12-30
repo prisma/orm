@@ -1,16 +1,24 @@
+---
+type: Reference
+title: "Naming model and result types"
+description: "How does a user name the type of a model, of a row, or of a query's result in TypeScript? It explains `Models`, `Scalars`, `Shape` and `ResultType`, the types of what is passed in, such as `CreateInput`, and what replaces the types of Prisma 7, such as `UserGetPayload`."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # Naming model and result types
+
+> **This page isn't binding.** It belongs to [Queries](../design/subjects/queries.md), where you find what has been decided. <!-- recall -->
 
 The model is what you wrote in PSL: every field and every relation. Each related model includes its own relations in turn, so no query returns a value of the model type. A query returns the fields it fetched. The default fetch, `db.orm.public.User.first()` or `db.orm.public.User.all()`, returns `Scalars<Model>`: the model without its relations. A fetch with `.include()` returns `Scalars<Model>` plus the relations you asked for. A fetch with `.select()` returns what you selected.
 
-Every type on this page is emitted into `contract.d.ts` or exported by the family package. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
+The model and result types on this page are emitted into `contract.d.ts` or exported by your database package's `components/runtime`; the input types come from its ORM client, as [Input types](#input-types) says. You can name a model, a default row, a data structure derived from a model, or the result of a query without a client in scope.
 
 ```ts
 import type { models, Models } from './prisma/contract';
-import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
-import type { ResultType } from '@prisma/orm-postgres/components/runtime';
+import type { ResultType, Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 ```
 
-On Mongo the imports are `./prisma/contract`, `@prisma/orm-mongo/family-contract`, and `@prisma/orm-mongo/components/runtime`.
+On Mongo the imports are `./prisma/contract` and `@prisma/orm-mongo/components/runtime`.
 
 ## The model
 
@@ -74,7 +82,7 @@ export declare const models: {
 };
 ```
 
-On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.__unbound__.User`. This is the same convention as `db.enums.__unbound__.X`. Mongo names its models the same way.
+On a database with schemas, such as Postgres, the schema is part of the name: `Models.public_User` and `typeof models.public.User`. A model declared without a schema is in the unbound namespace, written `Models.unbound_User` and `typeof models.unbound.User`. This is the same convention as `db.enums.unbound.X`. Mongo names its models the same way.
 
 Adding a schema later never renames an existing type.
 
@@ -82,13 +90,14 @@ Adding a schema later never renames an existing type.
 
 A polymorphic base emits three shapes: the base member, one member per variant, and an `Any<Base>` union of the variant members. The base's discriminator field is the union of the variant literals; each variant narrows it to its own literal and adds its own fields. A relation whose target is a polymorphic base is typed as the `Any<Base>` union, because the ORM returns the variant union for such an include.
 
-`.variant(value)` narrows a polymorphic collection to the variant whose discriminator value is `value`. It takes the value the variant declares (`'bug'` from `@@base(Task, "bug")`), not the variant's model name. Call it once, on the base collection: a collection that already has a variant selected refuses a second `.variant()`.
+`.variant(value)` narrows a polymorphic collection to the variant whose discriminator value is `value`. It takes the value the variant declares (`'bug'` from `@@base(Task, "bug")`), not the variant's model name. Call it once, on the base collection: a collection that already has a variant selected refuses a second `.variant()`. On SQL targets each variant is also a collection of its own, `db.orm.public.Bug`, which is the same collection as `db.orm.public.Task.variant('bug')`.
 
 ```ts
 type TaskType = Models.public_Task['type']; // 'bug' | 'feature' | 'epic'
 
 const bugs = db.orm.public.Task.variant('bug');
 type Bug = ResultType<typeof bugs>; // Scalars<Models.public_Bug>
+type SameBug = ResultType<typeof db.orm.public.Bug>; // Scalars<Models.public_Bug>
 
 type AnyTask = ResultType<typeof db.orm.public.Task>; // Scalars<Models.public_AnyTask>
 
@@ -200,7 +209,7 @@ type UserWithTasks = ResultType<ReturnType<typeof usersWithTasks>>; // Shape<Mod
 
 The ORM clients export the types that describe what you pass in. They take the contract type and the model name, so they need the `Contract` from `./prisma/contract` in scope.
 
-- SQL, from `@prisma/orm-postgres/orm-client`: `CreateInput<Contract, 'User'>` for `create`, `MutationUpdateInput<Contract, 'User'>` for `update`, `ShorthandWhereFilter<Contract, 'public', 'User'>` for `where`, and `UniqueConstraintCriterion<Contract, 'User'>` for the unique lookup in `findUnique`-style calls.
+- SQL, from `@prisma/orm-postgres/orm-client`: `CreateInput<Contract, 'User'>` for `create`, `MutationUpdateInput<Contract, 'User'>` for `updateFirst`, `ShorthandWhereFilter<Contract, 'public', 'User'>` for `where`, and `UniqueConstraintCriterion<Contract, 'User'>` for the unique lookup in `findUnique`-style calls.
 - Mongo, from `@prisma/orm-mongo/orm`: `CreateInput<Contract, 'User'>` and `VariantCreateInput` for `create`, and `MongoWhereFilter<Contract, 'User'>` for `where`.
 
 ## Coming from Prisma 7

@@ -1,8 +1,19 @@
+---
+type: ADR
+title: "CLI telemetry runs in a detached subprocess spawned at command start"
+description: "Telemetry can't slow down a command, or change its output or exit code: a separate process, started when the command begins, collects the rest and sends the event. If sending fails, the event is lost, without a retry, a queue or a message. So events don't say whether the command succeeded. Tests never start this process. Crash reports would need another design."
+x-belongs-to: "/design/subjects/command-line/telemetry.md"
+---
+
 # ADR 217 — CLI telemetry runs in a detached subprocess spawned at command start
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Telemetry](../../design/subjects/command-line/telemetry.md). <!-- recall -->
 
 ## Status
 
 Accepted. CLI telemetry subprocess pattern is implemented as described in [`docs/Telemetry.md`](../../Telemetry.md), which is the user-facing reference for the telemetry surface this ADR scopes. This ADR is the engineering-architecture companion to [ADR 216 — CLI telemetry installation ID is a stored random UUID](./ADR%20216%20-%20CLI%20telemetry%20installation%20ID%20is%20a%20stored%20random%20UUID%20not%20a%20system%20fingerprint.md). It does not cover crash/error reporting, which is Phase 2 of the project and is expected to require a different isolation contract (synchronous-flush-before-exit rather than fire-and-forget).
+
+Amended 2026-12-15: Prisma 8 no longer supports Deno ([ADR 222](./ADR%20222%20-%20Version%20support%20policy.md)). Where this ADR names Deno as a runtime the CLI ships to, read Node and Bun. Telemetry still reports `deno` as the runtime when it runs there.
 
 ## At a glance
 

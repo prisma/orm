@@ -8,7 +8,7 @@
  *     drops a column, test that --no-interactive and --yes refuse it and name
  *     the question, that --confirm answers nothing, and that --delete applies.
  *
- * Marker-aware violations (orphan markers, declared-but-unmigrated
+ * Signature-aware violations (orphan signatures, declared-but-unmigrated
  * extension spaces) are caught by the contract-space verifier — see
  * `cli.db-init.contract-space-verifier.test.ts` and
  * `cli.db-update.contract-space-verifier.test.ts`.
@@ -137,8 +137,15 @@ withTempDir(({ createTempDir }) => {
         const deleted = await runDbUpdate(ctx, ['--json', '--delete', 'User.email']);
         expect(deleted.exitCode, 'E.06: --delete applies').toBe(0);
         expect(parseJsonOutput(deleted), 'E.06: the delete is applied').toMatchObject({
-          ok: true,
-          appliedStatements: [{ verb: 'delete', description: 'delete field "User.email"' }],
+          mode: 'apply',
+          appliedStatements: [
+            {
+              statement: {
+                kind: 'delete',
+                subject: { kind: 'field', model: 'User', field: 'email' },
+              },
+            },
+          ],
         });
       },
       timeouts.spinUpPpgDev,

@@ -1,6 +1,6 @@
 import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import { buildNamespacedEnums, type NamespacedEnums } from '@internal/contract/enum-accessor';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
   MongoContract,

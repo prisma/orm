@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Control Plane Descriptors and Instances"
+description: "For commands and migrations, each family, target, adapter, driver and extension is an immutable descriptor with a `create()` function that makes an instance. Each `./control` entry point exports its descriptor as default. The IDs of family and target are literal types, so a wrong combination doesn't compile. No descriptor here declares capabilities. ADR 152 does the same for the runtime."
+x-belongs-to: "/design/subjects/databases.md"
+---
+
 # ADR 151 - Control Plane Descriptors and Instances
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Databases](../../design/subjects/databases.md). <!-- recall -->
 
 **Status:** Implemented
 **Date:** 2025-11-18
@@ -135,9 +144,10 @@ Note: All control-plane descriptors extend `ComponentDescriptor<Kind>` which pro
 - `id`: Unique identifier
 - `version`: Component version (semver)
 - `targets?`: Target compatibility metadata
-- `capabilities?`: Capability declarations
 - `types?`: Type import specifications for contract.d.ts
 - `operations?`: Operation manifests for building registries
+
+No control-plane descriptor declares capabilities ([ADR 335](./ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 Notes:
 
@@ -306,7 +316,7 @@ Non-goals for this ADR:
 
 - [ADR 005 - Thin Core Fat Targets](./ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)
 - [ADR 011 - Unified Plan Model](./ADR%20011%20-%20Unified%20Plan%20Model.md)
-- [ADR 065 - Adapter capability schema & negotiation v1](./ADR%20065%20-%20Adapter%20capability%20schema%20&%20negotiation%20v1.md)
+- [ADR 335 - A contract lists the capabilities it requires](./ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)
 - [ADR 112 - Target Extension Packs](./ADR%20112%20-%20Target%20Extension%20Packs.md)
 - [ADR 150 - Family-Agnostic CLI and Pack Entry Points](./ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)
 

@@ -26,6 +26,7 @@ import {
 import {
   autoincrement,
   defineContract,
+  extension,
   now,
   postgres18,
   postgresDriver,
@@ -97,6 +98,7 @@ export const contract = defineContract(
     }).sql({ table: 'user' });
 
     return {
+      entities: [extension('vector')],
       models: {
         User,
         Post,

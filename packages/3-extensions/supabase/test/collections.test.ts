@@ -64,7 +64,7 @@ describe('a supabase client with custom collection classes', () => {
     const db = await supabase({
       contract,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       jwtSecret,
       collections: { Profile: ProfileCollection },
     });

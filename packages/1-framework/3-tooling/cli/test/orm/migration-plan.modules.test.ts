@@ -38,14 +38,11 @@ describe('migration plan and the module migration files import from', () => {
     }).run(['migration', 'plan', '--name', 'add-users', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING',
-          why: expect.stringContaining('contract.typesModule'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING',
+        why: expect.stringContaining('contract.typesModule'),
       },
     });
     expect(await plannedDirs(project)).toEqual(before);
@@ -62,14 +59,11 @@ describe('migration plan and the module migration files import from', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.MIGRATION_MODULE_MISSING',
-          why: expect.stringContaining('migrations.module'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.MIGRATION_MODULE_MISSING',
+        why: expect.stringContaining('migrations.module'),
       },
     });
     expect(await plannedDirs(project)).toEqual(before);

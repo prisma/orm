@@ -11,11 +11,11 @@ describe('the Prisma 6 reader on the contract builder', () => {
       serialized as {
         storage: {
           namespaces: {
-            __unbound__: { entries: { collection: Record<string, { indexes?: unknown }> } };
+            unbound: { entries: { collection: Record<string, { indexes?: unknown }> } };
           };
         };
       }
-    ).storage.namespaces.__unbound__.entries.collection[collection]?.indexes;
+    ).storage.namespaces.unbound.entries.collection[collection]?.indexes;
   }
 
   async function diagnosticsOf(caseName: string) {

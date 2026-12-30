@@ -1,17 +1,16 @@
-import { postgresRawCodecInferer } from '@internal/adapter-postgres/adapter';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
+import { postgresRawCodecInferer } from '@internal/adapter-postgres/test';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { param } from '@internal/sql-relational-core/expression';
-import type { SqlParamRefMutator } from '@internal/sql-relational-core/middleware';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,
@@ -153,7 +152,7 @@ describe('integration: rawSql expression in typed builder', {
       context,
       adapter: stackInstance.adapter,
       driver,
-      verifyMarker: false,
+      verifyContractSignature: false,
       ...(middleware ? { middleware } : {}),
     });
   }
@@ -177,6 +176,41 @@ describe('integration: rawSql expression in typed builder', {
 
       expect(rows).toHaveLength(4);
       expect(rows.map((r) => r.doubled)).toEqual([200, 100, 400, 20]);
+    });
+
+    it('runs a regular expression with the backslashes the template shows', async () => {
+      const db = sql({ context, rawCodecInferer: postgresRawCodecInferer });
+
+      const rows = await buildRuntime().query(
+        db.public.posts
+          .select('stripped', (f, fns) =>
+            fns.raw`regexp_replace(${f.title}, '(\w+)\s+(\w+)', '\2\1')`.returns('pg/text@1'),
+          )
+          .orderBy('id')
+          .build(),
+      );
+
+      expect(rows).toEqual([
+        { stripped: 'WorldHello' },
+        { stripped: 'PostSecond' },
+        { stripped: 'PostBobs' },
+        { stripped: 'OneAnother' },
+      ]);
+    });
+
+    it('finds the rows a LIKE pattern with ESCAPE names', async () => {
+      const db = sql({ context, rawCodecInferer: postgresRawCodecInferer });
+
+      const rows = await buildRuntime().query(
+        db.public.posts
+          .select('id')
+          .select('found', (_f, fns) => fns.raw`'a_b' LIKE 'a\_b' ESCAPE '\'`.returns('pg/bool@1'))
+          .select('other', (_f, fns) => fns.raw`'axb' LIKE 'a\_b' ESCAPE '\'`.returns('pg/bool@1'))
+          .where((f, fns) => fns.eq(f.id, 1))
+          .build(),
+      );
+
+      expect(rows).toEqual([{ id: 1, found: true, other: false }]);
     });
 
     it('rawSql with a literal scalar expression returns the same value for every row', async () => {
@@ -204,8 +238,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
@@ -247,8 +280,7 @@ describe('integration: rawSql expression in typed builder', {
       const middleware: SqlMiddleware = {
         name: 'param-count-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "The client logs to the console when given no log"
+description: "A client without a `log` option writes errors, warnings and infos to the matching console method, unchanged, and drops debug events, because they come with every statement. For silence, pass a logger whose methods do nothing. A logger that throws never makes a call or the creation of a client fail. Which levels print, and where, stays the same throughout 8.x."
+x-belongs-to: "/design/subjects/runtime-and-middleware.md"
+---
+
 # ADR 340 — The client logs to the console when given no log
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Runtime and middleware](../../design/subjects/runtime-and-middleware.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-28
@@ -17,11 +26,11 @@ The runtime's first use of the database checks the signature, finds a mismatch, 
 
 ```ts
 {
-  code: 'CONTRACT.MARKER_MISMATCH',
-  scope: 'marker-verification',
+  code: 'CONTRACT.SIGNATURE_MISMATCH',
+  scope: 'contract-signature-verification',
   expected: { storageHash: '…', profileHash: '…' },
   actual: { storageHash: '…', profileHash: '…' },
-  message: 'Contract marker hash does not match runtime contract',
+  message: 'The database is signed with a different contract than the one this client was built with',
 }
 ```
 
@@ -44,13 +53,13 @@ An application that passes `log` receives every event, debug events included whe
 const db = postgres({ contract, url, log: { info() {}, warn() {}, error() {} } });
 ```
 
-A logger that throws, the default or one the application passed, never fails a call or the creation of a client. Each family's runtime wraps the log once, when it builds its context, and discards what a method throws. The capability warning given when a client is created is guarded the same way.
+A logger that throws, the default or one the application passed, never fails a call or the creation of a client. Each family's runtime wraps the log once, when it builds its context, and discards what a method throws. The capability warning given when a client's runtime is created is guarded the same way.
 
 Each family keeps its own copy of the default, in its runtime package. The framework domain does not hold it.
 
 ## Why
 
-The runtime reports several problems only through its log, and does not stop the application for them: a database never signed, or signed for another contract, or whose signature cannot be read ([ADR 333](ADR%20333%20-%20The%20runtime's%20marker%20check%20only%20warns.md)); a connection that does not provide a capability the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)); a lint rule set to warn; a budget exceeded in permissive mode; `close()` waiting for activities never ended; and an error a middleware hook throws, which the runtime swallows. When the default drops them, nothing reports these problems at all. For the signature warnings, that silence is the only sign an application gives that it is pointed at the wrong database.
+The runtime reports several problems only through its log, and does not stop the application for them: a database never signed, or signed for another contract, or whose signature cannot be read ([ADR 333](ADR%20333%20-%20The%20runtime's%20contract%20signature%20check%20only%20warns.md)); a connection that does not provide a capability the contract requires ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)); `close()` waiting for activities never ended; and an error a middleware hook throws, which the runtime swallows. When the default drops them, nothing reports these problems at all. For the signature warnings, that silence is the only sign an application gives that it is pointed at the wrong database.
 
 Debug events are dropped because they come once per statement or more: the framework logs each middleware interception and rewrite at debug level, and the cache middleware logs each hit and miss. Printing them by default would fill an application's console.
 

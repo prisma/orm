@@ -86,7 +86,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
       ],
     },
     failed: FAILED,
-    reruns: [true, true, false],
+    reruns: [true, true, false, false, false],
   },
   {
     kind: 'rows that hold a removed enum value',
@@ -121,7 +121,7 @@ const MIGRATE_CASES: readonly AdviceCase[] = [
   {
     kind: 'a failed precheck',
     facts: {
-      failedPrecheck: { operationId: 'op', description: 'check', planStartsFromMarker: true },
+      failedPrecheck: { operationId: 'op', description: 'check', planStartsFromSignature: true },
     },
     reruns: [true],
   },
@@ -134,6 +134,7 @@ function migrateCommands(entry: AdviceCase, invocation: CliInvocation): readonly
     entry.facts,
     entry.failed === undefined ? undefined : onDisk(entry.failed),
     invocation,
+    true,
   );
   return commandsIn(error.fix, 'db migrate');
 }
@@ -190,6 +191,24 @@ const UPDATE_CASES: readonly (AdviceCase & { readonly planFrom?: string })[] = [
       rowsHoldingValue: [{ enumValue: 'Status.OLD', enumName: 'Status', value: 'old', rows: 1 }],
     },
     reruns: [false, true],
+  },
+  {
+    kind: 'rows that hold NULL, kept optional after a contract source change',
+    facts: {
+      rowsWithoutValue: [
+        { field: 'User.age', reason: 'nullValues', rows: 2, discriminator: false },
+      ],
+    },
+    planFrom: FROM,
+    reruns: [false],
+  },
+  {
+    kind: 'a new required field, made optional after a contract source change',
+    facts: {
+      rowsWithoutValue: [{ field: 'User.age', reason: 'newField', rows: 2, discriminator: false }],
+    },
+    planFrom: FROM,
+    reruns: [false],
   },
   { kind: 'any other failure', facts: {}, reruns: [true] },
 ];
@@ -290,7 +309,7 @@ describe('advice after a failed db update --to a ref whose invariant no migratio
       const advice = adviceOf(GIVEN);
       expect(advice).not.toContain('{bin} migration plan');
       expect(advice).toContain(
-        `Write a migration from that contract to itself with \`{bin} migration new --from ${FROM}\`, add to its migration.ts a \`dataTransform\` with \`invariantId\` "seeded"`,
+        `Write a migration from \`production\` to itself that provides "seeded". Run \`{bin} migration new --from ${FROM} --name seeded\`. In the new migration.ts, add a \`dataTransform\` with \`invariantId\` "seeded".`,
       );
       expect(new Set(commandsIn(advice, 'db migrate'))).toEqual(
         new Set(['{bin} db migrate --to production --permit-policy-change']),
@@ -318,7 +337,7 @@ describe('advice after a failed db update when the database is already at the ta
     );
 
     expect(error.nextActions?.at(-1)?.label).toBe(
-      `No migration can be planned to keep that data. ${AT_TARGET}. To keep that data under another stored value, change the stored value "old" to one the enum keeps in the database yourself, then re-run \`{bin} db update --to production --permit-policy-change --delete Status.OLD\``,
+      `No migration can be planned to keep that data. ${AT_TARGET}. To keep that data under another stored value, change the stored value "old" to one the enum keeps in the database yourself, then run \`{bin} db update --to production --permit-policy-change --delete Status.OLD\``,
     );
   });
 
@@ -426,7 +445,14 @@ function adviceAfterDbUpdate(
         } as never;
         return (
           planningRefusedError(
-            [{ kind: 'statementRefused', summary: 's', why: 'w', leaveOut: [rewrite] } as never],
+            [
+              {
+                kind: 'MIGRATION.STATEMENT_REFUSED',
+                summary: 's',
+                why: 'w',
+                leaveOut: [rewrite],
+              } as never,
+            ],
             {
               invocation,
               migrationPlan: plan,
@@ -435,6 +461,7 @@ function adviceAfterDbUpdate(
                 { verb: 'backfill', text: 'User.age' },
               ],
               resolved: [rewrite, { kind: 'backfill' } as never],
+              targetId: 'postgres',
             },
           ).toEnvelope().nextActions ?? []
         )

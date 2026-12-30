@@ -4,7 +4,7 @@ import { postgresTableRenameCall } from '../../src/core/migrations/table-rename-
 import { postgresTypeComponents } from '../postgres-type-lookups';
 import { contractOf, type ProfileSpec, reference } from './rename-table-fixtures';
 
-const RENAME = { namespaceId: '__unbound__', from: 'userProfile', to: 'UserProfile' } as const;
+const RENAME = { namespaceId: 'unbound', from: 'userProfile', to: 'UserProfile' } as const;
 
 function companionLabels(previousSpec: ProfileSpec, nextSpec: ProfileSpec): readonly string[] {
   const next = contractOf('UserProfile', nextSpec, 'to');

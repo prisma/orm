@@ -610,6 +610,55 @@ describe('findPathWithDecision', () => {
     expect(result.missing).toEqual(['Y']);
   });
 
+  it('unsatisfiable lists as missing only the ids no route provides, and the providers of each id the structural path lacks', () => {
+    // A only off-route; B only on H1 → L → T; C on the structural path H1 → T.
+    const packages = [
+      pkgWithInvariants(E, 'H1', 'm1'),
+      pkgWithInvariants('H1', 'T', 'm_direct', { invariants: ['C'] }),
+      pkgWithInvariants('H1', 'L', 'm_left', { invariants: ['B'] }),
+      pkgWithInvariants('L', 'T', 'm_left_close'),
+      pkgWithInvariants('H1', 'H_off', 'm_offpath', { invariants: ['A'] }),
+    ];
+    const graph = reconstructGraph(packages);
+    const result = findPathWithDecision(graph, 'H1', 'T', { required: new Set(['A', 'B', 'C']) });
+    expect(result.kind).toBe('unsatisfiable');
+    if (result.kind !== 'unsatisfiable') return;
+    expect({
+      structuralPath: result.structuralPath.map((e) => e.dirName),
+      missing: result.missing,
+      providedBy: result.providedBy.map(({ invariantId, edges }) => ({
+        invariantId,
+        edges: edges.map((e) => e.dirName),
+      })),
+    }).toEqual({
+      structuralPath: ['m_direct'],
+      missing: ['A'],
+      providedBy: [
+        { invariantId: 'A', edges: ['m_offpath'] },
+        { invariantId: 'B', edges: ['m_left'] },
+      ],
+    });
+  });
+
+  it('unsatisfiable names only the missing ids for a migration on every route when one route provides the rest', () => {
+    const packages = [
+      pkgWithInvariants(E, 'H1', 'm1'),
+      pkgWithInvariants('H1', 'T', 'm_direct'),
+      pkgWithInvariants('T', 'T', 'm_data', { invariants: ['B'] }),
+      pkgWithInvariants('H1', 'H_off', 'm_offpath', { invariants: ['A'] }),
+    ];
+    const graph = reconstructGraph(packages);
+    const result = findPathWithDecision(graph, 'H1', 'T', { required: new Set(['A', 'B']) });
+    expect(result.kind).toBe('unsatisfiable');
+    if (result.kind !== 'unsatisfiable') return;
+    expect({ missing: result.missing, named: result.providedBy.map((p) => p.invariantId) }).toEqual(
+      {
+        missing: ['A'],
+        named: ['A'],
+      },
+    );
+  });
+
   it('returns unreachable when from → to is structurally unreachable, regardless of required', () => {
     const packages = chain([E, 'H1', 'm1']);
     const graph = reconstructGraph(packages);

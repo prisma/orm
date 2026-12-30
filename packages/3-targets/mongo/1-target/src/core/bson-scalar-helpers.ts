@@ -374,6 +374,13 @@ export function decimal128Encode(codecId: string, value: string): Decimal128 {
   }
 }
 
+export function decimal128Wire(codecId: string, wire: unknown): Decimal128 {
+  if (!isDecimal128(wire)) {
+    return decodeFailed(codecId, 'wire value must be a Decimal128', wire);
+  }
+  return wire;
+}
+
 export function decimal128Decode(codecId: string, wire: Decimal128): string {
   if (!isDecimal128(wire)) {
     return decodeFailed(codecId, 'wire value must be a Decimal128', wire);

@@ -7,7 +7,7 @@ const ADDRESS: StoredType = {
   kind: 'valueObject',
   valueObject: {
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName: 'Address',
   },

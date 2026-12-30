@@ -6,7 +6,7 @@ import {
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
 import type { DescribeUnresolvedType } from '@internal/psl-parser';
 import { describeRemovedFieldPreset } from '@internal/psl-parser/interpret';
-import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/sql-expression';
+import { SQL_EXPRESSION_TAG } from '@internal/sql-contract/family-wiring';
 import { compareStrings } from './compare-strings';
 import { parseQuotedStringLiteral } from './psl-attribute-parsing';
 import { removedSqlFieldPresets } from './removed-field-presets';

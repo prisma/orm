@@ -2,21 +2,18 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import type { ContractConfig, ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { Contract, ControlPolicy } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
-import {
-  type CapabilityMatrix,
-  mergeCapabilityMatrices,
-} from '@internal/framework-components/components';
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
+import { requiredCapabilitiesFor } from '@internal/sql-contract/required-capabilities';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   validateModelStorageReferences,
   validateSqlStorageConsistency,
 } from '@internal/sql-contract/validators';
-import { recordSourceGivenNoCapabilities } from '@internal/sql-contract-psl/sources-given-no-capabilities';
-import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/contract-builder';
+import { applySqlSpecifierControlPolicy } from '@internal/sql-contract-ts/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
@@ -28,8 +25,8 @@ export interface Prisma7ContractOptions {
   readonly binding: Prisma7TargetBinding;
   readonly output?: string;
   readonly defaultControlPolicy?: ControlPolicy;
-  /** Capabilities the contract requires beyond those of the configured components, such as the connection's. */
-  readonly capabilities?: CapabilityMatrix;
+  /** The capabilities the contract requires, as its author lists them, since a Prisma 7 schema has no `capabilities` block. No component adds to them. */
+  readonly requiredCapabilities: RequiredCapabilities;
 }
 
 function defaultOutputFromSchemaPath(schemaPath: string): string {
@@ -101,6 +98,9 @@ export function prisma7Contract(
   schemaPath: string,
   options: Prisma7ContractOptions,
 ): ContractConfig {
+  const requiredCapabilities =
+    options.requiredCapabilities ??
+    requiredCapabilitiesFor(undefined, `in the options of prisma7Contract('${schemaPath}')`);
   const parserOptions = { grammar: 'prisma-7' } as const;
   const config: ContractConfig = {
     source: {
@@ -110,7 +110,7 @@ export function prisma7Contract(
       async load(context) {
         const [absolutePath] = context.resolvedInputs;
         if (absolutePath === undefined) {
-          throw new InternalError(
+          throw new InvariantError(
             'prisma7Contract: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }
@@ -189,12 +189,7 @@ export function prisma7Contract(
             composedExtensions: context.composedExtensions,
             composedExtensionContracts: context.composedExtensionContracts,
             defaultNamespaceId: context.defaultNamespaceId,
-            capabilities:
-              options.capabilities === undefined
-                ? context.capabilities
-                : mergeCapabilityMatrices(context.capabilities, [
-                    { capabilities: options.capabilities },
-                  ]),
+            requiredCapabilities,
           });
           if (!interpreted.ok) return interpreted;
           contract = applySqlSpecifierControlPolicy(
@@ -223,6 +218,5 @@ export function prisma7Contract(
     },
     output: options.output ?? defaultOutputFromSchemaPath(schemaPath),
   };
-  if (options.capabilities === undefined) recordSourceGivenNoCapabilities(config.source);
   return config;
 }

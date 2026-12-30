@@ -12,10 +12,11 @@ import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
-  appMarker,
+  appSignature,
   errorOf,
   latestMigrationTo,
   type PolicyProject,
+  recordedPolicies,
   setupPolicyProject,
   writePolicyRef,
 } from './utils/database-policies-journey';
@@ -214,7 +215,7 @@ withTempDir(({ createTempDir }) => {
           const hash = await migratedTo(project, RLS_ONLY, 'access-widening-forbidden');
           await planTo(project, NO_RLS, 'disable-rls');
           const migration = getLatestMigrationDir(project.ctx);
-          const metaBefore = (await appMarker(project))?.meta;
+          const policiesBefore = await recordedPolicies(project);
 
           const refused = await runMigrate(project.ctx, ['--json']);
 
@@ -226,18 +227,17 @@ withTempDir(({ createTempDir }) => {
                 {
                   setting: 'accessWidening',
                   spaceId: 'app',
-                  migration,
+                  dirName: migration,
                   operationId: 'rowLevelSecurity.public.user.disable',
                   subject: 'public.user',
                 },
               ],
             },
           });
-          const marker = await appMarker(project);
-          expect({ storageHash: marker?.storageHash, meta: marker?.meta }).toEqual({
-            storageHash: hash,
-            meta: metaBefore,
-          });
+          expect({
+            storageHash: (await appSignature(project))?.storageHash,
+            policies: await recordedPolicies(project),
+          }).toEqual({ storageHash: hash, policies: policiesBefore });
         });
       },
       timeouts.spinUpPpgDev,
@@ -259,7 +259,7 @@ withTempDir(({ createTempDir }) => {
               operations: [
                 {
                   setting: 'accessWidening',
-                  migration,
+                  dirName: migration,
                   operationId: expect.stringMatching(/^rlsPolicy\.public\.user\..*\.drop$/),
                   subject: 'public.user',
                 },
@@ -290,7 +290,7 @@ withTempDir(({ createTempDir }) => {
           );
           expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
           expect({
-            storageHash: (await appMarker(project))?.storageHash,
+            storageHash: (await appSignature(project))?.storageHash,
             policies: await policiesOnUser(project),
           }).toEqual({ storageHash: changed, policies: 1 });
         });

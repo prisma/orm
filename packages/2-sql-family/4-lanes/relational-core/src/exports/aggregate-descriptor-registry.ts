@@ -1,2 +1,5 @@
-export * from '../aggregate-descriptor';
-export * from '../aggregate-descriptor-registry';
+export type {
+  SqlAggregateDescriptor,
+  SqlAggregateLowering,
+  SqlAggregateLoweringContext,
+} from '../aggregate-descriptor';

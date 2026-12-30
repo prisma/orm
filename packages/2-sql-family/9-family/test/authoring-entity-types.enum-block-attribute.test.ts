@@ -14,6 +14,7 @@ function build(source: string) {
   const { document, sources } = parse(source, 'schema.prisma');
   const result = buildSymbolTable({ documents: [document], sources, defaultNamespaceId: 'public' });
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable: result.symbolTable,
     context: {

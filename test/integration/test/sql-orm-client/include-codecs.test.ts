@@ -28,7 +28,7 @@ import {
   type SqlRuntimeExtensionDescriptor,
 } from '@internal/sql-runtime';
 import { postgresCodec } from '@internal/target-postgres/codec-descriptor';
-import { createPostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
+import { createPostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codec-registry';
 import { pgText } from '@internal/target-postgres/data-types';
 import postgresTarget from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';

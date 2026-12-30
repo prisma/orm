@@ -10,7 +10,11 @@ import sqlite from '@internal/target-sqlite/control';
 import sqlitePackRef from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import {
+  defineContract,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '../src/exports/contract-builder';
 
 const stack = createControlStack({
   family: sql,
@@ -30,7 +34,7 @@ function interpret(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriverCapabilities]),
       target: sqlitePackRef,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -45,7 +49,7 @@ const tokenSchema = 'model Token {\n  id   Int @id\n  code sql.Char(36)\n}\n';
 describe('sql.Char on SQLite', () => {
   it('stores a sql/char@1 column of the sqlite/character data type, in PSL', () => {
     const { storage } = JSON.parse(JSON.stringify(interpret(tokenSchema)));
-    expect(storage.namespaces.__unbound__.entries.table.Token.columns).toEqual({
+    expect(storage.namespaces.unbound.entries.table.Token.columns).toEqual({
       id: { codecId: 'sqlite/integer@1', dataType: 'sqlite/integer', many: false, nullable: false },
       code: {
         codecId: 'sql/char@1',
@@ -58,17 +62,20 @@ describe('sql.Char on SQLite', () => {
   });
 
   it('stores the same column from the TypeScript builder', () => {
-    const contract = defineContract({}, ({ field, model, type }) => {
-      const code = type.sql.Char(36);
-      expectTypeOf(code.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
-      return {
-        models: {
-          Token: model('Token', {
-            fields: { id: field.column(type.Int()).id(), code: field.column(code) },
-          }).sql({ table: 'Token' }),
-        },
-      };
-    });
+    const contract = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities] },
+      ({ field, model, type }) => {
+        const code = type.sql.Char(36);
+        expectTypeOf(code.typeParams).toEqualTypeOf<{ readonly length: 36 }>();
+        return {
+          models: {
+            Token: model('Token', {
+              fields: { id: field.column(type.Int()).id(), code: field.column(code) },
+            }).sql({ table: 'Token' }),
+          },
+        };
+      },
+    );
     expect(contract.storage).toEqual(interpret(tokenSchema).storage);
   });
 
@@ -76,7 +83,7 @@ describe('sql.Char on SQLite', () => {
     const contract = interpret('model Token {\n  id sql.Char(36) @id @onCreate(uuid())\n}\n');
     expect(contract.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'Token', field: 'id' },
+        ref: { namespace: 'unbound', entry: 'Token', field: 'id' },
         onCreate: { kind: 'generator', id: 'uuidv4' },
       },
     ]);

@@ -102,7 +102,10 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, `E1.04: plan: ${plan.stderr}`).toBe(0);
         const planned = parseJsonOutput<{
           operations: readonly PlannedOperation[];
-          appliedStatements: readonly { description: string; operationIndexes: number[] }[];
+          appliedStatements: readonly {
+            statement: unknown;
+            operationIndexes: number[];
+          }[];
         }>(plan);
         expect(planned.operations.map(({ label }) => label)).toEqual([
           expect.stringMatching(/^Drop check constraint "task_status_check_/),
@@ -114,7 +117,12 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(planned.appliedStatements).toMatchObject([
           {
-            description: 'rename enum value "Status.ARCHIVED" to "Status.RETIRED"',
+            statement: {
+              kind: 'rename',
+              entity: 'enumValue',
+              fromCoordinate: { enum: 'Status', member: 'ARCHIVED' },
+              toCoordinate: { enum: 'Status', member: 'RETIRED' },
+            },
             operationIndexes: [2, 3],
           },
         ]);
@@ -190,8 +198,7 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(dryRun.exitCode, `E3.04: dry run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly PlannedOperation[] } }>(dryRun).plan
-            .operations,
+          parseJsonOutput<{ operations: readonly PlannedOperation[] }>(dryRun).operations,
         ).toEqual([]);
 
         expect(await tasks(db.connectionString)).toEqual([

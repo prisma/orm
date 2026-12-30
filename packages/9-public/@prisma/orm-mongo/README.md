@@ -2,16 +2,13 @@
 
 The package a MongoDB application imports Prisma from. It wires the framework, the Mongo family, and the Mongo target into a single lazy client.
 
-> **Maturity level: Early Access.** This package is published so that you can try it. It may have known failures, and any new version may change it. At each new release you edit the Prisma lines in your `package.json` by hand, and [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#a-new-minor-below-ga) shows how. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes.
+> **Maturity level: Early Access.** This package is published so that you can try it. It may have known failures, and any new version may change it. At each new release you edit the Prisma lines in your `package.json` by hand, and [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#a-new-minor-below-ga) shows how.
 
-This package is built from other Prisma packages, the platform packages, and your application lists them beside it in `package.json`. `prisma orm init` writes those lines for you. To add them by hand:
-
-- Until release 8.0, give every `@prisma/orm-*` package the same exact version, such as `8.0.0-rc.25`.
-- From release 8.0, use the command below. It is written for release 8.0. For a later release, such as 8.3, write `8.3.0` in place of `8.0.1`.
+This package is built from other Prisma packages, the platform packages, and your application lists them beside it in `package.json`. `prisma orm init` writes those lines for you. To add them by hand, use the command below. It is written for release 8.0. For a later release, such as 8.3, write `8.3.0` in place of `8.0.1`.
 
 ```sh
 pnpm add "@prisma/orm-mongo@~8.0.1-ea.0" "@prisma/orm-framework@~8.0.1" "@prisma/orm-family-mongo@~8.0.1-ea.0" "@prisma/orm-target-mongo@~8.0.1-ea.0" "@prisma/orm-toolchain@~8.0.1"
-pnpm add mongodb
+pnpm add "mongodb@^7.0.0"
 ```
 
 ```
@@ -39,7 +36,7 @@ In a repository with several applications on different Prisma versions, npm work
 | `/config` | `defineConfig` for `prisma.config.ts`, and `prisma6Schema` to read a Prisma 6 MongoDB schema as the contract source |
 | `/contract-types` | the types a generated `contract.d.ts` imports |
 | `/contract-builder` | `defineContract` and Mongo contract authoring |
-| `/bson` | BSON value helpers (`ObjectId`, `Decimal128`, …) |
+| `/bson` | BSON value helpers (`ObjectId`, `Decimal128`, …) and `BigNumber`, the value a bare `Decimal` field reads |
 | `/target`, `/family` | the Mongo target pack and the Mongo family pack |
 | `/migration`, `/control` | migration planning and the control client |
 | `/init` | the init contribution `prisma orm init` writes a project from |
@@ -48,11 +45,12 @@ A generated `contract.d.ts` imports every framework, family and target type it n
 
 | Namespace | Forwards |
 | --- | --- |
-| `/contract`, `/contract/*` | `@prisma/orm-framework/contract` |
-| `/components`, `/components/*` | `@prisma/orm-framework/components` |
-| `/family-contract`, `/family-contract/*` | `@prisma/orm-family-mongo/contract` |
-| `/target/*` | `@prisma/orm-target-mongo/target` |
-| `/adapter`, `/adapter/*` | `@prisma/orm-target-mongo/adapter` |
+| `/components/runtime`, `/contract/types` | the same paths of `@prisma/orm-framework` |
+| `/family-contract` | `@prisma/orm-family-mongo/contract` |
+| `/family-runtime` | `@prisma/orm-family-mongo/runtime` |
+| `/family/control`, `/orm`, `/query-ast/execution`, `/query-builder`, `/value` | the same paths of `@prisma/orm-family-mongo` |
+| `/migration-tools/aggregate`, `/migration-tools/hash`, `/migration-tools/io`, `/migration-tools/spaces`, `/vite-plugin-contract-emit` | the same paths of `@prisma/orm-toolchain` |
+| `/target/codec-ids`, `/target/codec-types`, `/target/migration`, `/target/runtime` | the same paths of `@prisma/orm-target-mongo` |
 
 These forward; they do not copy. `@prisma/orm-mongo/contract/types` and `@prisma/orm-framework/contract/types` are the same module, so a value made through either is recognised by both, and `instanceof` checks hold across the boundary.
 

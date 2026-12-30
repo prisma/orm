@@ -1,0 +1,18 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension pg_trgm {}
+
+model Post {
+  id    Int     @id
+  title String
+  body  String?
+
+  @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+  @@index(expression: sql`"body" gist_trgm_ops`, type: "gist", name: "post_body_trgm")
+  @@map("post")
+}

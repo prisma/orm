@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { DiffableNode, SchemaDiffIssue } from './schema-diff';
 
 const PATH_DELIMITER = ' ';
@@ -147,7 +147,7 @@ export function orderIssuesByDependencies<TNode extends DiffableNode = DiffableN
     const unresolved = nodes
       .filter((node) => !placed.has(node))
       .map((node) => node.issue.path.join('/'));
-    throw new InternalError(
+    throw new InvariantError(
       `orderIssuesByDependencies: dependency cycle among schema-diff issues (unresolved: ${unresolved.join(', ')})`,
     );
   }

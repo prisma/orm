@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "A column of a type no data type claims is a raw column"
+description: "A column of a database type that Prisma doesn't model, such as `ltree`, is declared ``Raw(sql`ltree`)``. Its values pass through unchanged, typed `unknown`, and the ORM offers no filters or ordering on it. Migrations write the text as given, and `db verify` compares it with the type that the catalog prints. Prisma 7's `Unsupported(\"...\")` is read as a raw column without a field."
+x-belongs-to: "/design/subjects/types-and-values.md"
+x-concerns:
+  - "/design/subjects/migrations.md"
+---
+
 # ADR 273 — A column of a type no data type claims is a raw column
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Decision
 
@@ -49,11 +60,23 @@ None of this is keyed on `sql/raw`. A data type declares `nameIsCatalogText`, an
 
 The `sql` text must be one type name, and the data type's parameters accept only texts of that form, so every source refuses any other: PSL, the TypeScript builder, a hand-written `contract.json` and an `alterColumnType` call marked `raw: true`. That call is more lenient in one way: it trims spaces around the text and accepts spaces inside a trailing `[ ]` (TML-3677). The text is words of letters, digits and underscores, or double-quoted names with each double quote inside doubled, as Postgres prints them (`"a""b"`), separated by single spaces; the first may follow one schema name and a dot; each may be followed by parentheses holding only letters, digits, underscores, commas, spaces and a minus sign before a digit; and one `[]` may end it. `double precision`, `timestamp(3) with time zone`, `geometry(Point,4326)`, `numeric(10,-2)`, `app.email` and `"my,type"[]` are accepted. Outside a double-quoted name, single quotes, dollar quoting, operators and every other character are refused. The check is an allowlist of type-name forms, not a SQL parser: words such as `integer UNIQUE` pass it and add a clause to the DDL. Verify after the migration then finds the column's type is not the text, and the migration's transaction rolls back.
 
-The text must also be the type as the catalog prints it: `integer`, not `int4`; `character varying(10)`, not `varchar(10)`. Other columns compare by data type: the database side gets the data type that claims the type it reports, so `int4` and `integer` are both `pg/int4`. A raw column cannot compare that way, because `sql/raw` claims no reported type, and a raw text may name a type another data type claims, such as ``Raw(sql`integer`)``. So the contract-derived column of a type that declares `nameIsCatalogText` carries the text it expects as its `catalogText`, and `sqlColumnTypesEqual` compares it, exactly and with `[]` for a list, with the other column's catalog text or the text the database reports. A text in any other form reports a mismatch, and the finding names both texts. On SQLite the reported type is the declared type, which migrations write as given, so the comparison is exact there too, case included: a column declared `CIRCLE` does not match ``Raw(sql`circle`)``.
+The text must also be the type as the catalog prints it: `integer`, not `int4`; `character varying(10)`, not `varchar(10)`. Other columns compare by data type: the database side gets the data type that claims the type it reports, so `int4` and `integer` are both `pg/int4`. A raw column cannot compare that way, because `sql/raw` claims no reported type, and a raw text may name a type another data type claims, such as ``Raw(sql`integer`)``. So the contract-derived column of a type that declares `nameIsCatalogText` carries the text it expects as its `catalogText`, and `sqlColumnTypesEqual` compares it, exactly and with `[]` for a list, with the other column's catalog text or the text the database reports. A text in any other form reports a mismatch, and the finding names both texts. On SQLite the reported type is the declared type, which migrations write as given for a raw column, so the comparison is exact there too, case included: a column declared `CIRCLE` does not match ``Raw(sql`circle`)``.
+
+`migration plan` can also compare a raw column with a contract column of an ordinary data type, as when ``Raw(sql`vector(3)`)`` becomes `Vector(3)`. No database reports a text then, so the raw text is compared with the text the database would report for that type: its catalog text on Postgres and MySQL, and on SQLite the text a migration declares, such as `INTEGER`. Equal texts plan nothing. A type with no known text, such as a Postgres enum, differs from every raw text. A contract does not say which schema a type is in, so a raw text that names a schema equals only a data type whose own catalog text names that schema: ``Raw(sql`extensions.vector(3)`)`` and `Vector(3)` still plan a type change, although `db verify` accepts either for a column of that type.
 
 A `sql` literal holds double quotes as written, so a type whose name needs quoting, such as one with capital letters, is written ``Raw(sql`"MyType"`)``, and `contract print` writes it the same way.
 
-For a base type the text names no schema. Introspection reports a base type from outside `pg_catalog` without its schema, as it does for the types extensions provide, so `ltree` matches whether the type lives in `public` or in `extensions`. Migrations write the text as given, so the type is found through the database's `search_path`, as it is for every extension type and as it was under Prisma 7. A type that is not a base type, such as a domain, an enum or a composite type, is printed with its schema when that schema is not on the `search_path`, so its text names the schema: `app.email`.
+The text may name the type's schema. Two extensions can each have a type of one name: pgvector's `vector(8)` and ParadeDB's `pdb.vector(8)` are different types, and one table can have a column of each. A text that names a schema matches only the type in that schema, whether or not the schema is on the connection's `search_path`. Postgres prints the schema only when the type's name alone would not find it, so introspection also reports the type's text with its schema always in front, quoted as `quote_ident` quotes it, and verify compares that with a text that names a schema.
+
+A built-in type is written without `pg_catalog`, as Postgres prints it: `tsvector`.
+
+A text that names no schema matches a base type in any schema, so `ltree` matches whether the type lives in `public` or in `extensions`, even on a connection whose `search_path` leaves `extensions` out.
+
+The exception is a type off the `search_path` whose name another type has: a second base type in any schema, or a domain, an enum or a composite type on the `search_path`. The name alone is then ambiguous, so the type is reported with its schema, and only a text with the schema matches it: beside pgvector, `vector(8)` does not match a `pdb.vector(8)` column. The row type that Postgres makes for each table does not count, so a table named `vector` changes nothing.
+
+A type that is not a base type, such as a domain, an enum or a composite type, is reported as Postgres prints it, so a text matches it without the schema only when the schema is on the `search_path`, and with the schema always: `app.email`.
+
+Migrations write the text as given, so to create a column, a type written without its schema must be on the `search_path`, as it must for an extension type and as it was under Prisma 7.
 
 `sql/raw@1` writes and reads wire values unchanged (`toWire`, `fromWire`), except a SQLite BLOB in an include, described below, and its values are typed `unknown`. A raw value has one shape per target, the same flat and through an include, so a value read can be written back. On Postgres it is the text the type's output function prints. The runtime driver returns every column as that text on a flat read, and the codec projects a raw value in an include through the same output function (`format('%s', …)`), where Postgres' own JSON form would give `integer` as a number and `boolean` as `true`. On SQLite a value keeps the shape the driver returns for its storage class: a number for INTEGER and REAL, a string for TEXT, a `Uint8Array` for BLOB, and null for NULL. SQLite's JSON functions reject a BLOB, so an include projects a BLOB as a one-element array of its uppercase hex text, as a `blob` column's include does, and the codec's `fromWire` turns it back into a `Uint8Array`. A column value never reaches the JSON constructor as an array, so the array cannot be mistaken for another value. A raw parameter is sent without a cast in every position, a list included, so Postgres parses it with the column's own input function; a cast such as `$1::character varying(3)[]` would truncate. The codec declares no traits, so the ORM offers no filters or ordering on a raw column; a query that needs them uses SQL.
 
@@ -83,7 +106,7 @@ Prisma 7 never compares an `Unsupported` type with the database: its migrations 
 - A required raw column with no default and no field makes every ORM insert into its table fail. The lowering warns about it (`PN_COLUMN_REQUIRED_UNMAPPED`), as it does for any such column (ADR 267). Prisma 7 left `create` out of the client instead.
 - After Prisma 8 owns a project's migrations, changing a raw column's text changes the column's type, and the planner must plan it. Under Prisma 7 the same edit did nothing.
 - A raw text that is not the catalog's form, such as ``Raw(sql`int4`)``, is accepted by emit and plan, because neither has a database to ask. The check after the migration finds `integer`, so the migration fails when it runs, and `db verify` names the text to write. TML-3675 tracks reporting it earlier for types the stack's data types read.
-- A raw column's type must be on the `search_path` that migrations run with. A project that installs a type in a schema outside that path must add the schema to it, as it must for an extension type.
+- A raw column whose text names no schema needs its type on the `search_path` that migrations run with. A project that installs a type in a schema outside that path names the schema in the text, or adds the schema to the path, as it must for an extension type.
 - Choosing `Raw(...)` over a data type the stack has is the author's call. Nothing refuses ``Raw(sql`vector(1536)`)`` when pgvector is installed.
 
 ## Alternatives considered
@@ -97,6 +120,10 @@ Prisma 7 never compares an `Unsupported` type with the database: its migrations 
 **Substitute a data type the stack provides.** `Unsupported("vector(1536)")` could become pgvector's vector type when pgvector is installed. The author wrote that Prisma should not interpret the column; the real type is theirs to choose when they convert.
 
 **Refuse `Raw(...)` for a type a data type claims.** It would keep raw columns to types Prisma 8 cannot model, but it takes the choice away from the author for no gain in safety: the column is verified either way.
+
+**Always report a base type without its schema.** ParadeDB's `pdb.vector(8)` would read as `vector(8)`: a contract that names `pdb.vector(8)` would create the right column and then fail verify, and a contract that means pgvector's type would match ParadeDB's.
+
+**Report every type as Postgres prints it.** A raw `ltree` column whose type is in a schema off the `search_path` works at run time, because a raw parameter is sent without a cast. It would fail verify although nothing about its type is ambiguous.
 
 **Normalize the `sql` text through the database before comparing.** `'int4'::regtype` would let authors write any alias. It needs a database round trip wherever the text is compared, and requiring the catalog's form is simpler and explicit.
 

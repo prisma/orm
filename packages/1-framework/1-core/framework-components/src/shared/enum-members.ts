@@ -1,7 +1,8 @@
 import type { JsonValue } from '@internal/contract/types';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
 import { type Codec, readContractValue } from './codec';
 import { enumRefusalOf } from './codec-descriptor';
 import type { CodecLookupWithDescriptors } from './codec-types';
@@ -34,12 +35,14 @@ export interface MemberNotStoredAsWritten {
   readonly writeAs: string;
 }
 
-export type EnumMemberProblem =
+export type EnumMemberProblem = NonExhaustive<
   | { readonly kind: 'codec-not-for-enums'; readonly refusal: string }
   | { readonly kind: 'codec-missing' }
   | CodecRefusedMember
   | MemberNotStoredAsWritten
-  | ({ readonly kind: 'duplicate-member-value' } & DuplicateStoredValue);
+  | ({ readonly kind: 'duplicate-member-value' } & DuplicateStoredValue),
+  'kind'
+>;
 
 /** Whether TypeScript gives the value a literal type: a primitive, or an array or plain object of them. */
 function hasLiteralType(value: unknown): boolean {
@@ -64,7 +67,7 @@ function encodeEnumMember(
     const stored = codec.dataType.toContract(codec.toDataTypeValue(member.value));
     return ok({ stored, readBack: readContractValue(codec, stored, undefined) });
   } catch (cause) {
-    if (isInternalError(cause)) throw cause;
+    if (isInvariantError(cause)) throw cause;
     return notOk({
       kind: 'codec-refused-member',
       member: member.name,

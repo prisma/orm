@@ -1,2 +1,2 @@
 export { type PrismaContractOptions, prismaContract } from '../provider';
-export { isSourceGivenNoCapabilities } from '../sources-given-no-capabilities';
+export type { MissingRequiredCapabilities } from '../required-capabilities-of-schema';

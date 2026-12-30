@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Content-addressed wire names for Postgres-normalized objects"
+description: "PostgreSQL rewrites the SQL text of policies and similar objects, so it can't be compared. Their name in the database is therefore the user's prefix and a hash of the content, and two objects are equal if their names are. The same hash with another prefix is a rename. An object with an exact name (`map:`, `@@map`) is compared by content. A change to how text is normalized changes names."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 234 — Content-addressed wire names for Postgres-normalized objects
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**.
 
@@ -113,7 +124,7 @@ Excluded inputs:
 Declared and introspected policies meet in the schema differ ([ADR 235](ADR%20235%20-%20The%20schema%20differ%20walks%20two%20derived%20schema%20IRs.md)), where a policy node's identity is its full wire name. Because the wire name is the equivalence relation, every situation reduces to name presence:
 
 - **Declared, not live** — the differ emits a `not-found` issue for the policy. The planner answers `CREATE POLICY`. Severity in verify is governed by the table's control policy ([ADR 224](ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
-- **Live, not declared** — a `not-expected` issue. Verify severity per the control policy (managed → error, tolerated → warn, external → ignored, observed → silent); on a managed table the planner drops it. An out-of-band `ALTER POLICY` body change lands here: the old wire name is still live but no longer matches anything declared, so it is an ordinary extra → dropped on the next migrate, not a tamper signal.
+- **Live, not declared** — a `not-expected` issue. Verify severity per the control policy (managed and tolerated → fail, external → ignored, observed → warning with `--strict` only; see [ADR 224](ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md#family-owned-dispatch-target-supplied-hooks)); on a managed table the planner drops it. An out-of-band `ALTER POLICY` body change lands here: the old wire name is still live but no longer matches anything declared, so it is an ordinary extra → dropped on the next migrate, not a tamper signal.
 - **Rename** — a `not-found` and a `not-expected` whose wire names share the hash suffix but differ in prefix. The planner pairs the two and emits `ALTER POLICY ... RENAME TO` instead of a drop + create. No body inspection.
 - **RLS-enabled drift** — a policy is declared for a table but `pg_class.relrowsecurity = false`. The planner auto-enables RLS on tables with declared policies, so this only fires on out-of-band drift.
 
@@ -163,7 +174,7 @@ Whether to apply content-addressing to a given object kind is a separate decisio
 
 The normalizer is a **stability commitment** with the same status as the contract storage hash (ADR 004). Changing it changes the suffix of every existing wire name whose normalized body changes, so a normalizer change must say which bodies it affects.
 
-This works without an explicit version marker because the contract-hash machinery already signals the change. A normalizer update re-emits different `contract.json`; the storage hash changes; `VERIFY_CODE_HASH_MISMATCH` fires; the user re-emits and re-applies migrations. A `_v1_` marker in the name would carry the same information twice.
+This works without an explicit version marker because the contract-hash machinery already signals the change. A normalizer update re-emits different `contract.json`; the storage hash changes; `VERIFY_CODE_SIGNATURE_MISMATCH` fires; the user re-emits and re-applies migrations. A `_v1_` marker in the name would carry the same information twice.
 
 The normalizer is also **deliberately minimal** (trim + internal-whitespace collapse of the authored input, keeping every line break in a body that contains a line comment). The wire name is only ever compared against other wire names — the hash is never recomputed from an introspected policy body — so there is no need to match Postgres's reprinted form. Minimal normalization also protects the no-collision property: aggressive rewriting (lowercasing, paren-stripping, cast-alias folding) risks collapsing two distinct predicates onto one hash.
 

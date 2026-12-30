@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Aggregate roots and relation strategies"
+description: "The contract lists in `roots` which models can be queried directly, and under which name, such as `users` for the model `User`. Tools never infer this from the storage of a model. A model outside `roots` is reached through a relation or its base model. The second half of this record, a `strategy` on each relation, no longer holds: ADR 177 replaced it with an owner on the model."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 174 — Aggregate roots and relation strategies
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 > **Partial supersession:** The **relation strategy** design (`"strategy": "reference" | "embed"`) in this ADR has been superseded by [ADR 177 — Ownership replaces relation strategy](ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md). Embedding is now expressed via `"owner": "ParentModel"` on the owned model, with `storage.relations` on the parent mapping the relation to its physical location. The **aggregate roots** design (`roots` section) remains unchanged.
 
@@ -138,7 +147,7 @@ The contract has a top-level `roots` section that maps ORM accessor names to mod
 
 - **Presence in `roots` means the model is an aggregate root.** No inference required.
 - **The root name controls the ORM accessor name.** If you want `db.tasks` (plural) but the model is `Task` (singular), the roots mapping handles it. Pluralization, casing, and naming are the emitter's concern.
-- **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants).
+- **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants). The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 - **Orphaned models** (not in `roots` and not referenced by any relation) are structurally valid but should produce an emitter warning.
 
 ### Relation strategies: `reference` vs `embed`

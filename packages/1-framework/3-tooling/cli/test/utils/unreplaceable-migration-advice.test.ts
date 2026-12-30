@@ -20,7 +20,7 @@ function adviceOf(facts: RunnerFailureFacts, schemaIssues?: readonly SchemaDiffI
     meta: { databaseUnchanged: true, ...(schemaIssues === undefined ? {} : { schemaIssues }) },
   });
   return (
-    migrateRunnerFailureError(failure, facts, failedMigration, PROJECT).nextActions ?? []
+    migrateRunnerFailureError(failure, facts, failedMigration, PROJECT, true).nextActions ?? []
   ).map(({ label }) => label);
 }
 
@@ -87,7 +87,7 @@ describe('the advice for a failed migration no plan can replace once it is delet
     expect(labels.join('\n')).not.toMatch(/plan (it|the migration) again/);
     expect(labels).toContainEqual(
       expect.stringMatching(
-        /`migrations\/app\/20261012T1041_lossy\/migration\.ts`.*, run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`, and re-run `\{bin\} db migrate`$/,
+        /`migrations\/app\/20261012T1041_lossy\/migration\.ts`.*; then run `node migrations\/app\/20261012T1041_lossy\/migration\.ts`; then run `\{bin\} db migrate`$/,
       ),
     );
   });
@@ -101,5 +101,18 @@ describe('the advice for a failed migration no plan can replace once it is delet
     expect(labels).toContainEqual(
       expect.stringContaining('change its operations to resolve the issues listed'),
     );
+  });
+
+  it('for rows holding an enum value, gives the whole in-place edit in order', () => {
+    expect(
+      adviceOf({
+        rowsHoldingValue: [
+          { enumValue: 'Status.ARCHIVED', enumName: 'Status', value: 'archived', rows: 2 },
+        ],
+      }),
+    ).toEqual([
+      `Keep \`migrations/app/20261012T1041_lossy\`: no migration plan can replace it once it is deleted. ${REASON}`,
+      'To keep that data, add an operation to `migrations/app/20261012T1041_lossy/migration.ts` that updates the rows holding "archived" to a stored value the enum keeps, before the operation that removes it; then run `node migrations/app/20261012T1041_lossy/migration.ts`; then run `{bin} db migrate`',
+    ]);
   });
 });

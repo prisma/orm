@@ -2,8 +2,8 @@ import { expectTypeOf, test } from 'vitest';
 import type {
   MutationCreateInput,
   MutationUpdateInput,
-  RelationMutationDelete,
-  RelationMutationUpdate,
+  RelationMutationDeleteFirst,
+  RelationMutationUpdateFirst,
 } from '../src/types';
 import type { Contract } from './fixtures/generated/contract';
 
@@ -14,16 +14,18 @@ type PostUpdate = MutationUpdateInput<Contract, 'Post'>;
 test('a to-many relation updates or deletes one row after where()', () => {
   const update: UserUpdate = {
     posts: (posts) => {
-      expectTypeOf(posts.where({ id: 1 }).update({ title: 'New' })).toEqualTypeOf<
-        RelationMutationUpdate<Contract, 'Post', 'public'>
+      expectTypeOf(posts.where({ id: 1 }).updateFirst({ title: 'New' })).toEqualTypeOf<
+        RelationMutationUpdateFirst<Contract, 'Post', 'public'>
       >();
-      expectTypeOf(posts.where({ id: 1 }).delete()).toEqualTypeOf<RelationMutationDelete>();
+      expectTypeOf(
+        posts.where({ id: 1 }).deleteFirst(),
+      ).toEqualTypeOf<RelationMutationDeleteFirst>();
       return [
-        posts.where({ id: 1 }).update({ title: 'New' }),
+        posts.where({ id: 1 }).updateFirst({ title: 'New' }),
         posts
           .where({ id: 2 })
           .where((post) => post.views.gt(1))
-          .delete(),
+          .deleteFirst(),
       ];
     },
   };
@@ -31,18 +33,18 @@ test('a to-many relation updates or deletes one row after where()', () => {
   expectTypeOf(update).toExtend<UserUpdate>();
 });
 
-test('a to-many relation refuses update() and delete() without where() and data that sets the parent link', () => {
+test('a to-many relation refuses updateFirst() and deleteFirst() without where() and data that sets the parent link', () => {
   const bareUpdate: UserUpdate = {
     // @ts-expect-error
-    posts: (posts) => posts.update({ title: 'New' }),
+    posts: (posts) => posts.updateFirst({ title: 'New' }),
   };
   const bareDelete: UserUpdate = {
     // @ts-expect-error
-    posts: (posts) => posts.delete(),
+    posts: (posts) => posts.deleteFirst(),
   };
   const parentLink: UserUpdate = {
     // @ts-expect-error
-    posts: (posts) => posts.where({ id: 1 }).update({ userId: 2 }),
+    posts: (posts) => posts.where({ id: 1 }).updateFirst({ userId: 2 }),
   };
 
   expectTypeOf([bareUpdate, bareDelete, parentLink]).toExtend<readonly unknown[]>();
@@ -50,10 +52,10 @@ test('a to-many relation refuses update() and delete() without where() and data 
 
 test('a to-one relation updates or deletes the linked row, bare or after where()', () => {
   const update: UserUpdate = {
-    profile: (profile) => profile.update({ bio: 'New' }),
+    profile: (profile) => profile.updateFirst({ bio: 'New' }),
   };
   const narrowed: UserUpdate = {
-    profile: (profile) => profile.where({ bio: 'Old' }).where({ id: 1 }).delete(),
+    profile: (profile) => profile.where({ bio: 'Old' }).where({ id: 1 }).deleteFirst(),
   };
 
   expectTypeOf([update, narrowed]).toExtend<readonly unknown[]>();
@@ -61,26 +63,26 @@ test('a to-one relation updates or deletes the linked row, bare or after where()
 
 test('a relation the parent holds the key for updates and deletes the linked row, bare or after where()', () => {
   const update: PostUpdate = {
-    author: (author) => author.where({ name: 'Ada' }).update({ name: 'Ada L.' }),
+    author: (author) => author.where({ name: 'Ada' }).updateFirst({ name: 'Ada L.' }),
   };
   const deleted: UserUpdate = {
-    invitedBy: (inviter) => inviter.delete(),
+    invitedBy: (inviter) => inviter.deleteFirst(),
   };
   const narrowed: UserUpdate = {
-    invitedBy: (inviter) => inviter.where({ name: 'Ada' }).delete(),
+    invitedBy: (inviter) => inviter.where({ name: 'Ada' }).deleteFirst(),
   };
 
   expectTypeOf([update, deleted, narrowed]).toExtend<readonly unknown[]>();
 });
 
-test('delete() is a type error on a relation the parent holds a required key for', () => {
+test('deleteFirst() is a type error on a relation the parent holds a required key for', () => {
   const bare: PostUpdate = {
     // @ts-expect-error
-    author: (author) => author.delete(),
+    author: (author) => author.deleteFirst(),
   };
   const narrowed: PostUpdate = {
     // @ts-expect-error
-    author: (author) => author.where({ name: 'Ada' }).delete(),
+    author: (author) => author.where({ name: 'Ada' }).deleteFirst(),
   };
 
   expectTypeOf([bare, narrowed]).toExtend<readonly unknown[]>();
@@ -89,13 +91,13 @@ test('delete() is a type error on a relation the parent holds a required key for
 test('a relation through a junction updates or deletes one row after where()', () => {
   const update: UserUpdate = {
     tags: (tags) => [
-      tags.where({ name: 'SQL' }).update({ name: 'Postgres' }),
-      tags.where({ name: 'Go' }).delete(),
+      tags.where({ name: 'SQL' }).updateFirst({ name: 'Postgres' }),
+      tags.where({ name: 'Go' }).deleteFirst(),
     ],
   };
   const bare: UserUpdate = {
     // @ts-expect-error
-    tags: (tags) => tags.delete(),
+    tags: (tags) => tags.deleteFirst(),
   };
 
   expectTypeOf([update, bare]).toExtend<readonly unknown[]>();
@@ -114,18 +116,18 @@ test('a to-one relation has no updateAll() or deleteAll(), bare or after where()
   expectTypeOf([bare, narrowed]).toExtend<readonly unknown[]>();
 });
 
-test('update() and delete() are type errors in create()', () => {
+test('updateFirst() and deleteFirst() are type errors in create()', () => {
   const toOne: UserCreate = {
     name: 'Alice',
     email: 'alice@example.com',
     // @ts-expect-error
-    profile: (profile) => profile.update({ bio: 'New' }),
+    profile: (profile) => profile.updateFirst({ bio: 'New' }),
   };
   const toMany: UserCreate = {
     name: 'Alice',
     email: 'alice@example.com',
     // @ts-expect-error
-    posts: (posts) => posts.where({ id: 1 }).delete(),
+    posts: (posts) => posts.where({ id: 1 }).deleteFirst(),
   };
 
   expectTypeOf([toOne, toMany]).toExtend<readonly unknown[]>();

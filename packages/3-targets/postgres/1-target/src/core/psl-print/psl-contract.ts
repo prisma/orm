@@ -20,6 +20,7 @@ import {
 } from '@internal/framework-components/psl-ast';
 import {
   type ResolvedColumnValueObject,
+  requiredInVariantsByColumn,
   resolveColumnValueObject,
 } from '@internal/sql-contract/check-expressions';
 import type { ForeignKey, SqlModelStorage, SqlStorage } from '@internal/sql-contract/types';
@@ -34,7 +35,6 @@ import {
   type ModelWithTable,
   modelCoordinate,
   modelsByCoordinate,
-  pslNamespaceName,
   type VariantInfo,
   variantInfo,
 } from './contract-model-index';
@@ -52,7 +52,6 @@ import {
   refuseEnumAndNativeEnumSharingName,
   refuseEnumsOutsideDefaultNamespace,
   refuseModelOwner,
-  refuseNamespaceNamedUnbound,
   refuseRegisteredDatabaseTypes,
   refuseRlsWithoutModel,
   refuseUnderivedChecks,
@@ -162,6 +161,14 @@ function derivedValueSetsOf(
   return derived;
 }
 
+/** The columns that store the required fields of a model. */
+function requiredColumnsOf(entry: ModelWithTable): readonly string[] {
+  return Object.entries(entry.model.fields).flatMap(([name, field]) => {
+    const column = entry.storage.fields[name]?.column;
+    return field.nullable || column === undefined ? [] : [column];
+  });
+}
+
 /** One model of a namespace, with its fields and attributes. */
 function buildModel(
   all: ContractModels,
@@ -214,6 +221,10 @@ function buildModel(
   }
   refuseUntravelledForeignKeys(entry, variant, travelledForeignKeys);
   const discriminatorValueSet = discriminatorValueSetOf(entry);
+  const discriminatorColumn =
+    entry.model.discriminator === undefined
+      ? undefined
+      : entry.storage.fields[entry.model.discriminator.field]?.column;
   const checks = derivedChecks({
     table: entry.table,
     tableName: entry.tableName,
@@ -231,6 +242,18 @@ function buildModel(
       [entry, ...singleTableVariants],
       all.context.codecLookup,
     ),
+    requiredInVariants:
+      discriminatorColumn === undefined
+        ? new Map()
+        : requiredInVariantsByColumn(
+            discriminatorColumn,
+            singleTableVariants.flatMap((other) => {
+              const info = variants.get(other);
+              return info === undefined
+                ? []
+                : [{ value: info.value, requiredColumns: requiredColumnsOf(other) }];
+            }),
+          ),
   });
   if (variant?.singleTable !== true) refuseUnderivedChecks(entry, checks);
   return {
@@ -320,12 +343,10 @@ function buildNamespace(
   if (namespaceModels.length === 0 && blocks.length === 0 && compositeTypes.length === 0) {
     return undefined;
   }
-  refuseNamespaceNamedUnbound(namespaceId);
-  const name = pslNamespaceName(namespaceId);
-  refuseUnwritableName('namespace', name);
+  refuseUnwritableName('namespace', namespaceId);
   return makePslNamespace({
     kind: 'namespace',
-    name,
+    name: namespaceId,
     entries: makePslNamespaceEntries(namespaceModels, compositeTypes, blocks),
     span: SYNTHETIC_SPAN,
   });

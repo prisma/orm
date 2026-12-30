@@ -44,7 +44,7 @@ const partialIndex: IndexCandidate = {
     type: undefined,
     options: undefined,
   }),
-  namedByUser: true,
+  origin: 'named',
 };
 
 function unnamedIndexOn(columns: readonly string[], map?: string): IndexCandidate {
@@ -58,7 +58,7 @@ function unnamedIndexOn(columns: readonly string[], map?: string): IndexCandidat
       type: undefined,
       options: undefined,
     }),
-    namedByUser: map !== undefined,
+    origin: map !== undefined ? 'named' : 'unnamed',
   };
 }
 
@@ -233,7 +233,7 @@ describe('materializeForeignKeysAndIndexes', () => {
         type: undefined,
         options: undefined,
       }),
-      namedByUser: true,
+      origin: 'named',
     };
     expect(() =>
       materialize({
@@ -262,7 +262,7 @@ describe('materializeForeignKeysAndIndexes', () => {
         type: indexType,
         options: undefined,
       }),
-      namedByUser: true,
+      origin: 'named',
     });
 
     it('refuses a type the target converts, whose columns are not its key', () => {
@@ -362,7 +362,7 @@ describe('materializeForeignKeysAndIndexes', () => {
         type: undefined,
         options: undefined,
       }),
-      namedByUser: false,
+      origin: 'unnamed',
     };
 
     expect(
@@ -396,7 +396,7 @@ describe('materializeForeignKeysAndIndexes', () => {
         type: 'hash',
         options: undefined,
       }),
-      namedByUser: true,
+      origin: 'named',
     };
 
     expect(() =>

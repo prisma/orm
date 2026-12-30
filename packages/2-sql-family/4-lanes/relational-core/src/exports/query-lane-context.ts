@@ -1,1 +1,5 @@
-export * from '../query-lane-context';
+export type {
+  CodecDescriptorRegistry,
+  ResolvedSqlAggregate,
+  SqlAggregateDescriptorRegistry,
+} from '../query-lane-context';

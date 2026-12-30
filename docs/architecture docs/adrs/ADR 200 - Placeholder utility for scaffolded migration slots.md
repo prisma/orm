@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "`placeholder(slot)` for unfilled scaffolded migration slots"
+description: "Where only the author knows the query or value, `migration plan` writes `placeholder('User.age:convert')` into `migration.ts`. The file compiles, but running it fails with `MIGRATION.UNFILLED_PLACEHOLDER`, which names the slot. This holds for data transforms and for the conversion of a changed type. A marker value that later code has to look for was turned down, and so was a compile error."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 200 — `placeholder(slot)` for unfilled scaffolded migration slots
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Update — 2026-10:** a placeholder is no longer limited to data transforms. `--convert` puts one in the conversion slot of a type change. See § Where slots are placed and rendered.
 
@@ -18,10 +27,10 @@ dataTransform('backfill-product-status', {
 })
 ```
 
-If the author runs `migration emit` without replacing those calls, each `placeholder` throws a structured `PN-MIG-2001` error naming the exact slot:
+If the author runs `migration emit` without replacing those calls, each `placeholder` throws a structured `MIGRATION.UNFILLED_PLACEHOLDER` error naming the exact slot:
 
 ```text
-PN-MIG-2001  Unfilled migration placeholder
+MIGRATION.UNFILLED_PLACEHOLDER  Unfilled migration placeholder
   The migration contains a placeholder that has not been filled in: backfill-product-status:check.source
   Fix: Open migration.ts and replace the `placeholder(...)` call with your actual query.
 ```
@@ -30,7 +39,7 @@ No silent nonsense, no generic stack trace — a precise diagnostic that flows t
 
 ## Decision
 
-We use a `placeholder(slot: string): never` function that always throws a `CliStructuredError` with code `2001`, domain `MIG`, and `meta: { slot }`. It lives in `@internal/errors/migration` and is re-exported from each target's migration entrypoint (e.g. `@internal/target-mongo/migration`).
+We use a `placeholder(slot: string): never` function that always throws a `CliStructuredError` with code `MIGRATION.UNFILLED_PLACEHOLDER` and `meta: { slot }`. It lives in `@internal/errors/migration` and is re-exported from each target's migration entrypoint (e.g. `@internal/target-mongo/migration`).
 
 ```ts
 export function placeholder(slot: string): never {
@@ -50,7 +59,7 @@ The planner decides where a slot goes; the scaffolder (each target's `renderType
 
 ### Error integration
 
-`PN-MIG-2001` is the first code in the `MIG-2xxx` range (see [ADR 027 — Error Envelope Stable Codes](ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md)). The error is a `CliStructuredError` with `domain: 'MIG'`, so it flows through the CLI's structured error formatting identically to any other migration error. Because emit runs in-process, the CLI catches it directly by code.
+The error is a `CliStructuredError` with a dotted `MIGRATION.` code ([ADR 239](./ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md)), so it flows through the CLI's structured error formatting identically to any other migration error. Because emit runs in-process, the CLI catches it directly by code.
 
 This is what makes the scaffold-then-emit handoff safe: without a structured throw on unfilled slots, the CLI would need a separate "is this migration ready?" check. With `placeholder`, evaluating the scaffolded file with unfilled slots fails cleanly through the normal error path.
 

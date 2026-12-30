@@ -13,10 +13,12 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { validateSqliteIsolationLevel } from '@internal/target-sqlite/runtime';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { sqliteDriverCapabilities } from './core/capabilities';
 import { closeDatabase, wasClosedByDriver } from './database-state';
 import { prepareExact, safeIntegersAsNumbers } from './exact-integers';
 import { normalizeSqliteError } from './normalize-error';
+import { returnsRowsOfWrite } from './returning';
 import { sqliteParams } from './sqlite-params';
 
 export type SqliteBinding = { readonly kind: 'path'; readonly path: string };
@@ -75,7 +77,11 @@ abstract class SqliteQueryable implements SqlQueryable {
   async *query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
     let rows: Iterator<Record<string, SQLOutputValue>> | undefined;
     try {
-      rows = prepareExact(this.db, request.sql).iterate(...sqliteParams(request.params));
+      const statement = prepareExact(this.db, request.sql);
+      const params = sqliteParams(request.params);
+      rows = returnsRowsOfWrite(request.sql)
+        ? statement.all(...params).values()
+        : statement.iterate(...params);
       for (let next = rows.next(); next.done !== true; next = rows.next()) {
         yield blindCast<Row, 'SQLite rows follow the caller query shape'>(
           safeIntegersAsNumbers(next.value),
@@ -92,7 +98,7 @@ abstract class SqliteQueryable implements SqlQueryable {
     try {
       const stmt = prepareExact(this.db, request.sql);
       if (stmt.columns().length !== 0) {
-        throw new InternalError('SQLite cannot execute statements that return rows.');
+        throw new InvariantError('SQLite cannot execute statements that return rows.');
       }
       const { changes, lastInsertRowid } = stmt.run(...sqliteParams(request.params));
       const affectedRows = Number(changes);
@@ -220,6 +226,7 @@ function unboundQuery<Row>(): AsyncIterable<Row> {
 export class SqliteDriver implements SqliteRuntimeDriver {
   readonly familyId = 'sql' as const;
   readonly targetId = 'sqlite' as const;
+  readonly capabilities = sqliteDriverCapabilities;
 
   #state: DriverState;
 

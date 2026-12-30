@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Central attribute-spec registry"
+description: "Each attribute for models and fields in the Prisma schema language is registered in one place, by level and name, as a function that builds its spec. The interpreters and the language server use the same one, so they can't disagree. An unknown attribute is an error. Attributes of a block are declared on its descriptor. Only a family can add attributes for fields; a target can add them for models."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 249 — Central attribute-spec registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted. Amended by [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md): the construction context gains `generatorFunctions`, the stack's generator function registry. `@default` pins one `funcCall` arm per database default function (`autoincrement()`, `now()`). The new `onCreate` and `onUpdate` field specs pin one arm per generator function bound to the field's codec, which they read from `typeConstructor`, and refuse a function that does not apply before trying the arms.
 **Date:** 2026-09-09
@@ -214,7 +223,7 @@ A uniform factory over a framework-owned context costs something on both ends. A
 
 The type system does not catch registration at the wrong level. Because the construction-time contexts nest, `FieldAttributeSpecContext` is accepted where `AttributeSpecContext` is expected, and by parameter contravariance a `ModelAttributeSpecFactory` is assignable to `FieldAttributeSpecFactory` — a model-level factory registered under `field` type-checks. The reverse is correctly rejected. Both directions are pinned as type tests in `packages/1-framework/2-authoring/psl-parser/test/attribute-spec-assembly.test-d.ts`. The guard against the assignable direction is behavioural: per-family tests invoke every registered factory and assert that the returned spec's `name` matches its key and its `level` matches the subkey it was registered under.
 
-Duplicate claims fail loudly rather than silently overriding. Two descriptors claiming the same `level.attribute` fail control-stack assembly; a family built-in and a model-attribute descriptor claiming the same model attribute name fail `assembleAttributeSpecs` with an `InternalError`.
+Duplicate claims fail loudly rather than silently overriding. Two descriptors claiming the same `level.attribute` fail control-stack assembly; a family built-in and a model-attribute descriptor claiming the same model attribute name fail `assembleAttributeSpecs` with an `InvariantError`.
 
 Two boundaries stay open by design. Field-level entries are the family's own built-ins. No interpreter has a generic field-attribute lowering path, so there is nothing for a target-contributed field attribute to lower to; the family interpreters accordingly read their own namespaces at field level, and a field entry contributed from anywhere else would be enumerable without being interpreted. Model level has no such gap, because a target's model attributes arrive as descriptors carrying `lower`. And the registry describes attributes without owning their interpretation; lifting lowering into descriptors would be a rewrite of both interpreters, whose field-level work is interleaved with type, column, and relation resolution and whose model-level work writes heterogeneous accumulators with cross-attribute preconditions.
 

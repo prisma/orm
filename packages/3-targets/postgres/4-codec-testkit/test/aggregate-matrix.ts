@@ -19,13 +19,11 @@ import {
   dataTypeParams,
 } from '@internal/framework-components/codec';
 import { renderSqlTypeName, sqlDataTypeOfCodec } from '@internal/sql-contract/data-type';
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import { postgresAggregateDescriptors } from '@internal/target-postgres/aggregates';
-import {
-  postgresCodecDescriptorRegistry,
-  postgresCodecRegistry,
-} from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 
 export const registry = buildSqlAggregateDescriptorRegistry(
@@ -85,6 +83,7 @@ export const LOSSLESS_VARIANT_INPUTS: Readonly<Record<string, readonly string[]>
     'pg/int8@1',
     'pg/int8number@1',
     'pg/int@1',
+    'pg/numeric-bignumber@1',
     'pg/numeric@1',
     'pg/unboundedint@1',
     'sql/int@1',
@@ -133,6 +132,7 @@ export const FIXTURES: readonly AggregateFixture[] = [
   { codecId: 'pg/float4@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/float8@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/numeric@1', samples: ['1.5', '2.5'] },
+  { codecId: 'pg/numeric-bignumber@1', samples: ['1.5', '2.5'] },
   { codecId: 'pg/unboundedint@1', samples: ['1', '2'] },
   // The `*-string` samples carry microseconds so an aggregate that rounded to
   // milliseconds would change the value it returns rather than pass unnoticed.

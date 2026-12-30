@@ -1,6 +1,13 @@
+---
+type: ADR
+title: "Extension and Alternate Runtime Compatibility Policy"
+description: "A query lane or runtime written by somebody else has to keep to the contract, the plan model and the middleware interface: plans stay immutable, and a runtime checks the contract's hash before it executes one. Package versions, listed as peer dependencies, say what works together. A hosted runtime reads only JSON contracts. The levels L0 to L2 are meant to say how much an implementation supports."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 017 — Extension and Alternate Runtime Compatibility Policy
 
-**Amended by [ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md):** the clients no longer accept `contractJson`. They take a contract value, and emitted JSON becomes that value through `contractFromJson<Contract>(json)`.
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
@@ -12,7 +19,7 @@
 
 - Define a compatibility policy for third-party lanes and alternate runtimes
 - Conformance is measured against a small set of normative contracts:
-  - Data contract JSON, Unified Plan model, Plan identity and hashing, Hook API v1
+  - Data contract JSON, Unified Plan model, Plan identity and hashing, the middleware interface
 - Say which combinations are supported through package versions. The plan model, the hook API and the adapter interface are each published in a package, and that package's version tells a contributor what it works with ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md))
 
 ## Requirements for third-party lanes
@@ -28,11 +35,11 @@ A lane is any tool or library that produces executable Plans.
 - For raw SQL lanes, include the required annotations per ADR 012
 - Avoid embedding ephemeral data in SQL or meta that would break hashing stability per ADR 013
 - Document the adapter capability expectations and minimum versions they rely on
-- Accept either `contractJson` or a TS contract object, but must canonicalize the latter to compute coreHash
+- Take a contract as a value, `{ contract }`; emitted JSON becomes that value through `contractFromJson<Contract>(json)` ([ADR 274](ADR%20274%20-%20A%20client%20takes%20a%20typed%20contract%20value%2C%20so%20every%20other%20option%20is%20inferred.md))
 
 ### Should
 
-- Populate `meta.refs` and `meta.projection` when available to strengthen guardrails
+- Populate `meta.refs` and `meta.projection` when available
 - Provide a stable Plan factory API for agents and CI use
 - Ship golden tests demonstrating byte-stable SQL for representative inputs
 
@@ -55,10 +62,8 @@ A runtime is any executor that accepts Plans and talks to a database.
 
 ### Must
 
-- Verify `meta.coreHash` against the active data contract marker before execution
-- Implement the Hook API v1 contract per ADR 014 and call registered plugins in order
-- Enforce lint levels and budget decisions consistently with core semantics:
-  - `error` blocks, `warn` logs and continues, `off` ignores
+- Verify `meta.coreHash` against the active data contract signature before execution
+- Run the lifecycle events and interceptors of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md), calling registered middleware in order
 - Treat Plans as immutable inputs and only return derived results
 - Compute and attach `planId` and `sqlFingerprint` per ADR 013 for telemetry
 - Respect canonicalization rules from ADR 010 when reading the data contract
@@ -86,7 +91,7 @@ To make adoption incremental, we define levels:
 
 ### Runtime levels
 - **L0 Runtime**: executes Plans and verifies coreHash
-- **L1 Runtime**: implements Hook API v1, lint levels, and budgets
+- **L1 Runtime**: implements the middleware interface of [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md)
 - **L2 Runtime**: surfaces telemetry with `planId`, `sqlFingerprint`, and structured diagnostics
 
 We will certify third-party components at L0, L1, or L2.
@@ -125,7 +130,6 @@ We will certify third-party components at L0, L1, or L2.
 
 - Clear path for community lanes and runtimes to integrate without weakening safety
 - Easier to reason about support boundaries and debug cross-component issues
-- Enables PPg to run the same guardrails server-side on third-party Plans
 
 ### Trade-offs
 

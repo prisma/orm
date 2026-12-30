@@ -10,7 +10,7 @@ import { MongoContractSchema } from '../src/contract-schema';
 import { composeMongoEntityKinds } from '../src/entity-kinds';
 import { MongoValueObject } from '../src/ir/mongo-value-object';
 
-const NAMESPACE = '__unbound__';
+const NAMESPACE = 'unbound';
 const text = {
   type: { kind: 'scalar', codecId: 'mongo/string@1' },
   nullable: false,
@@ -188,7 +188,7 @@ describe('the Mongo contract schema with value objects in storage', () => {
         blindCast<DomainContractShape, 'MongoContractSchema validated the contract'>(parsed),
       ),
     ).toThrow(
-      'Model "__unbound__:User" field "address" refers to value object "Missing" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueObject does not have',
+      'Model "unbound:User" field "address" refers to value object "Missing" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueObject does not have',
     );
   });
 });

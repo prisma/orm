@@ -1,3 +1,4 @@
+import type { NonExhaustive } from '@internal/utils/types';
 import type { AnnotationValue, OperationKind } from '../annotations';
 import type { AsyncIterableResult } from './async-iterable-result';
 import type { ExecutionPlan, QueryPlan } from './query-plan';
@@ -22,7 +23,7 @@ export interface ActivityBase {
 /** One statement sent to the database: `query()` sends it for its rows, `execute()` for its statistics. */
 export interface StatementActivity<TPlan extends QueryPlan = QueryPlan> extends ActivityBase {
   readonly kind: 'statement';
-  readonly returns: 'rows' | 'stats';
+  readonly returns: NonExhaustive<'rows' | 'stats'>;
   /** The plan the caller sent. */
   readonly plan: TPlan;
 }
@@ -62,7 +63,11 @@ export interface ClientActivity<K extends ClientActivityKind = ClientActivityKin
   contentHash(): Promise<string>;
 }
 
-export type Activity = StatementActivity | TransactionActivity | ClientActivity;
+export type Activity = NonExhaustive<
+  StatementActivity | TransactionActivity | ClientActivity,
+  'kind',
+  keyof ActivityBase
+>;
 
 /** What a client gives to start an activity. */
 export interface StartActivity<K extends ClientActivityKind = ClientActivityKind> {
@@ -80,7 +85,7 @@ export type RuntimeMode = 'strict' | 'permissive';
  */
 export interface ActivityContext {
   readonly contract: unknown;
-  readonly mode: RuntimeMode;
+  readonly mode: NonExhaustive<RuntimeMode>;
   readonly now: () => number;
   readonly log: RuntimeLog;
   /**
@@ -90,7 +95,7 @@ export interface ActivityContext {
   /** The caller's cancellation signal, when it passed one. */
   readonly signal?: AbortSignal;
   /** The scope of the queryable the activity was started on. */
-  readonly scope: 'runtime' | 'connection' | 'transaction';
+  readonly scope: NonExhaustive<'runtime' | 'connection' | 'transaction'>;
   /** The parent activity's context, or `undefined` at the root. */
   readonly parent: ActivityContext | undefined;
   /** The state object stored under `key` for this activity, created empty on first use and dropped when the activity is finalized. Middleware that use the same key share the object. */
@@ -107,35 +112,39 @@ export type ActivityContextFields<TContext extends ActivityContext = ActivityCon
 
 export interface TransactionEnded {
   readonly kind: 'transaction';
-  readonly outcome: 'succeeded' | 'failed';
+  readonly outcome: NonExhaustive<'succeeded' | 'failed'>;
 }
 
 export type StatementEnded = {
   readonly kind: 'statement';
   /** `stopped` when the caller stopped reading the rows. */
-  readonly outcome: 'succeeded' | 'failed' | 'stopped';
+  readonly outcome: NonExhaustive<'succeeded' | 'failed' | 'stopped'>;
   readonly latencyMs: number;
   /** `middleware` when an `intercept` handler supplied the result, or threw. */
-  readonly source: 'driver' | 'middleware';
-} & (
+  readonly source: NonExhaustive<'driver' | 'middleware'>;
+} & NonExhaustive<
   | { readonly returns: 'rows'; readonly rowCount: number }
-  | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats }
-);
+  | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats },
+  'returns'
+>;
 
 export interface ClientActivityEnded<K extends ClientActivityKind = ClientActivityKind> {
   readonly kind: K;
-  readonly outcome: 'succeeded' | 'failed' | 'stopped';
+  readonly outcome: NonExhaustive<'succeeded' | 'failed' | 'stopped'>;
   /** `middleware` when an `intercept.onActivity` handler supplied the result and the client passed none, or when the handler threw. */
-  readonly source: 'client' | 'middleware';
+  readonly source: NonExhaustive<'client' | 'middleware'>;
   /** The value the client returns to its caller. The runtime does not read it. */
   readonly result?: ClientActivityResult<K>;
 }
 
-export type ActivityEndedResult = TransactionEnded | StatementEnded | ClientActivityEnded;
+export type ActivityEndedResult = NonExhaustive<
+  TransactionEnded | StatementEnded | ClientActivityEnded,
+  'kind'
+>;
 
 export interface ActivityFinalizedResult {
   /** `unknown` when the runtime cannot tell whether the writes landed; treat it like `committed` when a committed write must not be missed. */
-  readonly outcome: 'committed' | 'rolled-back' | 'unknown';
+  readonly outcome: NonExhaustive<'committed' | 'rolled-back' | 'unknown'>;
 }
 
 export interface QueryInterceptResult {

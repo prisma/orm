@@ -30,7 +30,7 @@ describe('ports/engines/writes/nested_mutations/combining_different_nested_mutat
           .include('childrenOpt', (children) =>
             children.select('c').orderBy((child) => child.c.asc()),
           )
-          .update({
+          .updateFirst({
             childrenOpt: (children) => [
               children.create([
                 { c: 'c3', c_1: 'yksi', c_2: 'kaksi' },

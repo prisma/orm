@@ -6,4 +6,8 @@ export type {
   ParameterizedOutputTypesForTypeParams,
   Vector,
 } from '../types/codec-types';
-export type { QueryOperationTypesForCodecs } from '../types/operation-types';
+export type {
+  QueryOperationTypes,
+  QueryOperationTypesForCodecs,
+  VectorDistanceOptions,
+} from '../types/operation-types';

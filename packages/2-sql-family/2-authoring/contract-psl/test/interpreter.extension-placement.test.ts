@@ -104,7 +104,7 @@ function interpretWith(schema: string, contributions: AuthoringContributions) {
     composedExtensionContracts: new Map(),
     createNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     authoringContributions: contributions,
   });
   return { result, capturedEntries };

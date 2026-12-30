@@ -7,8 +7,7 @@ import postgres from '@internal/target-postgres/control';
 import { definePrismaConfig } from '@prisma/cli-engine';
 import { contract } from './contract';
 
-// An app contract beside one extension pack's contract space, on PGlite. A test
-// swaps the pgvector import for the pack it covers.
+// An app contract that declares the vector extension, with the pgvector package composed, on PGlite.
 export default definePrismaConfig({
   orm: ormConfig({
     family: sql,

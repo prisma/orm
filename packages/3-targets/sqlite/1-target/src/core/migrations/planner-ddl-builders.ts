@@ -7,7 +7,9 @@ import { dataTypeParams, type TypeLookups } from '@internal/framework-components
 
 import { renderSqlTypeName, sqlStorageTypeOfCodec } from '@internal/sql-contract/data-type';
 import type { StorageColumn, StorageTable } from '@internal/sql-contract/types';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { quoteIdentifier } from '../sql-utils';
+import { indexColumnList } from './index-column-ordering';
 
 /**
  * Renders the column's DDL type token (e.g. `"INTEGER"`, `"TEXT"`): the name the type its codec's
@@ -24,11 +26,11 @@ export function buildColumnTypeSql(
 export function buildCreateIndexSql(
   tableName: string,
   indexName: string,
-  columns: readonly string[],
+  columns: readonly IndexColumn[],
   unique = false,
 ): string {
   const uniqueKeyword = unique ? 'UNIQUE ' : '';
-  return `CREATE ${uniqueKeyword}INDEX ${quoteIdentifier(indexName)} ON ${quoteIdentifier(tableName)} (${columns.map(quoteIdentifier).join(', ')})`;
+  return `CREATE ${uniqueKeyword}INDEX ${quoteIdentifier(indexName)} ON ${quoteIdentifier(tableName)} (${indexColumnList(indexName, columns)})`;
 }
 
 export function buildDropIndexSql(indexName: string): string {

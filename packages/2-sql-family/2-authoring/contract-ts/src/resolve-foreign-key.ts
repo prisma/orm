@@ -1,6 +1,6 @@
 import { asNamespaceId } from '@internal/contract/types';
 import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { applyFkDefaults } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import type { ForeignKeyNode } from './contract-definition';

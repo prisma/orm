@@ -1,19 +1,22 @@
 import type { DefaultModelRow } from '@internal/sql-orm-client';
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../src/exports/contract-builder';
+import { defineContract, mariadb10_11, mariadbDriver } from '../src/exports/contract-builder';
 
-const contract = defineContract({}, ({ type, field, model, gen }) => ({
-  models: {
-    Event: model('Event', {
-      fields: {
-        id: field.column(type.Int()).id(),
-        token: field.column(type.sql.Char(26)).onCreate(gen.ulid()),
-        at: field.column(type.DateTime()),
-        day: field.column(type.Date()),
-      },
-    }),
-  },
-}));
+const contract = defineContract(
+  { requiredCapabilities: [...mariadb10_11, ...mariadbDriver] },
+  ({ type, field, model, gen }) => ({
+    models: {
+      Event: model('Event', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          token: field.column(type.sql.Char(26)).onCreate(gen.ulid()),
+          at: field.column(type.DateTime()),
+          day: field.column(type.Date()),
+        },
+      }),
+    },
+  }),
+);
 
 type EventRow = DefaultModelRow<typeof contract, 'Event'>;
 

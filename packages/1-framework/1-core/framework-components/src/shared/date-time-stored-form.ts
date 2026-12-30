@@ -3,7 +3,7 @@
  * states the forms and the text it reads.
  */
 
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 
 /** What a date or time type holds, which decides the text it reads and writes. */
@@ -289,9 +289,26 @@ function printed(value: Normalized, shape: DateTimeShape): string {
 function boundPosition(text: string, shape: DateTimeShape): Position {
   const written = readWritten(text);
   if (written === undefined) {
-    throw new InternalError(`The range bound "${text}" is not in its stored form.`);
+    throw new InvariantError(`The range bound "${text}" is not in its stored form.`);
   }
   return position(normalized(written, shape));
+}
+
+type DateTimeRange = NonNullable<DateTimeStoredTextOptions['range']>;
+
+const rangePositions = new WeakMap<
+  DateTimeRange,
+  readonly [earliest: Position, latest: Position]
+>();
+
+/** The positions of a range's bounds, worked out once for each range object. */
+function positionsOf(range: DateTimeRange, shape: DateTimeShape) {
+  let positions = rangePositions.get(range);
+  if (positions === undefined) {
+    positions = [boundPosition(range.earliest, shape), boundPosition(range.latest, shape)];
+    rangePositions.set(range, positions);
+  }
+  return positions;
 }
 
 /**
@@ -381,10 +398,8 @@ export function dateTimeStoredText(
   const { range } = options;
   if (range !== undefined) {
     const at = position(value);
-    if (
-      isBefore(at, boundPosition(range.earliest, options.shape)) ||
-      isBefore(boundPosition(range.latest, options.shape), at)
-    ) {
+    const [earliest, latest] = positionsOf(range, options.shape);
+    if (isBefore(at, earliest) || isBefore(latest, at)) {
       refused(
         `${id} holds ${shape.plural} from ${range.earliest} to ${range.latest}, and "${written}" is outside them.`,
       );
@@ -392,6 +407,9 @@ export function dateTimeStoredText(
   }
   return printed(value, options.shape);
 }
+
+/** The instants a JavaScript `Date` holds. */
+const DATE_RANGE = { earliest: '-271821-04-20T00:00:00Z', latest: '+275760-09-13T00:00:00Z' };
 
 const ISO_DATE_STRING_FRACTION = /^(.*:\d{2})(?:\.(\d{1,3}))?Z$/;
 
@@ -403,7 +421,7 @@ export function isoDateStringText(text: string, ownerId: string): string {
     shape: 'instant',
     ownerId,
     maxFractionDigits: 3,
-    range: { earliest: '-271821-04-20T00:00:00Z', latest: '+275760-09-13T00:00:00Z' },
+    range: DATE_RANGE,
   });
   const match = ISO_DATE_STRING_FRACTION.exec(stored);
   return match === null ? stored : `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}Z`;

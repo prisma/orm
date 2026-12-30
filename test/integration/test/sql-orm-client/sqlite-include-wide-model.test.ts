@@ -5,13 +5,20 @@ import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { soleDomainNamespaceId } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -30,7 +37,10 @@ const Post = model('Post', {
   relations: { comments: rel.hasMany(() => Comment, { by: 'postId' }) },
 }).sql({ table: 'wide_posts' });
 
-const contract = defineContract({ models: { Post, Comment } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Post, Comment },
+});
 const stack = createSqlExecutionStack({
   target: sqliteTarget,
   adapter: sqliteAdapter,
@@ -60,7 +70,7 @@ describe('a SQLite to-many include of a model with more columns than one json_ob
     `);
     const instance = instantiateExecutionStack(stack);
     if (instance.adapter === undefined || instance.driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await instance.driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({

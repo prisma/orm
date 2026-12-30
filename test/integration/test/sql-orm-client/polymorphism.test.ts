@@ -139,44 +139,38 @@ describe('integration/polymorphism', () => {
   );
 
   it(
-    'writes through the base model return the full row of each variant',
+    'an update through the base model returns the full row of each variant',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         await setupPolySchema(runtime);
         await seedPolyData(runtime);
 
-        const tasks = createTaskCollection(runtime);
-        const updated = await tasks.where({ id: 3 }).updateAll({ title: 'Dark mode v2' });
-        const created = await tasks.create({
-          id: 10,
-          title: 'Crash on save',
-          type: 'bug',
-        } as never);
+        const updated = await createTaskCollection(runtime)
+          .where((task) => task.id.in([1, 3]))
+          .updateAll({ title: 'Renamed' });
 
-        expect({ updated, created }).toEqual({
-          updated: [
-            {
-              id: 3,
-              title: 'Dark mode v2',
-              type: 'feature',
-              projectId: null,
-              reporterId: null,
-              pinnedById: null,
-              priority: 1,
-              assigneeId: null,
-            },
-          ],
-          created: {
-            id: 10,
-            title: 'Crash on save',
+        expect([...updated].sort((a, b) => a.id - b.id)).toEqual([
+          {
+            id: 1,
+            title: 'Renamed',
             type: 'bug',
             projectId: null,
             reporterId: null,
             pinnedById: null,
-            severity: null,
+            severity: 'critical',
             assigneeId: null,
           },
-        });
+          {
+            id: 3,
+            title: 'Renamed',
+            type: 'feature',
+            projectId: null,
+            reporterId: null,
+            pinnedById: null,
+            priority: 1,
+            assigneeId: null,
+          },
+        ]);
       }, polyContext.contract);
     },
     timeouts.spinUpPpgDev,

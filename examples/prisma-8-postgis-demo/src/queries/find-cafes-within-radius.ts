@@ -17,8 +17,8 @@ import { db } from '../prisma/db';
  *      LIMIT $limit
  */
 export function findCafesWithinRadius(point: Geometry, metres: number, limit: number) {
-  return db.orm.public.Cafe.where((c) => c.location.distanceSphere(point).lte(metres))
-    .orderBy((c) => c.location.distanceSphere(point).asc())
+  return db.orm.public.Cafe.where((c) => c.location.stDistanceSphere(point).lte(metres))
+    .orderBy((c) => c.location.stDistanceSphere(point).asc())
     .orderBy((c) => c.id.asc())
     .limit(limit)
     .all();

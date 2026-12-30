@@ -1,4 +1,13 @@
+---
+type: Undivided Page
+title: "Triaging external contributor PRs"
+description: "It decides what a pull request from outside has to meet: which version line takes what, when it is stale and closed, whose comments count as a maintainer's decision, and that only an accepted decision record or a maintainer's own words justify a refusal. It explains how to check that CI is safe to run, that a bug is real, and that a feature fits the direction."
+x-belongs-to: "/design/policies/governance.md"
+---
+
 # Triaging external contributor PRs
+
+> This page mixes decisions with explanations. Only its decisions are binding. Check a statement before you rely on it. It belongs to [Governance](../design/policies/governance.md). <!-- recall -->
 
 This page is the criteria a maintainer — or an agent working for one — applies to an unsolicited pull request from [outside the maintainer team](#who-counts-as-external). It covers the decision, not the mechanics of reviewing code: once a PR passes triage it goes into ordinary review.
 
@@ -18,7 +27,7 @@ Approving a workflow run executes the contributor's code on our runners. Decide 
 
 ### What the platform already protects
 
-[Supply chain](./supply-chain.md#fork-pr-runtime-posture) has the full posture; the short version is that a fork PR runs with a read-only `GITHUB_TOKEN`, no access to repository secrets, on GitHub-hosted runners, with cold caches, and we use `pull_request` rather than `pull_request_target` anywhere in [`.github/workflows/`](../../.github/workflows/). A malicious fork PR therefore cannot steal a secret or publish a package. What it can still do is abuse runner time, poison a PR-scoped cache, or exfiltrate anything the build itself downloads.
+[Supply chain](../design/policies/releases/supply-chain.md#fork-pr-runtime-posture) has the full posture; the short version is that a fork PR runs with a read-only `GITHUB_TOKEN`, no access to repository secrets, on GitHub-hosted runners, with cold caches, and we use `pull_request` rather than `pull_request_target` anywhere in [`.github/workflows/`](../../.github/workflows/). A malicious fork PR therefore cannot steal a secret or publish a package. What it can still do is abuse runner time, poison a PR-scoped cache, or exfiltrate anything the build itself downloads.
 
 That posture is what makes approving fork CI a routine decision rather than a fraught one. It is not a reason to skip the read below.
 
@@ -48,7 +57,7 @@ Read the **base branch**, not the title and not the paths. [Supported versions](
 | Base branch | Line | What we accept |
 | --- | --- | --- |
 | `main` | Prisma 8 (8.x) | Bug fixes and directionally aligned features |
-| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after `8.0.0` final |
+| `v7`, `7.9.x` | Prisma 7 | Bug fixes and security updates, corrections to, improvements to and maintenance of its build, test, CI and release tooling, and community features in line with Prisma 7's design that meet the quality bar, for eighteen months after release 8.0 was published |
 
 A PR whose title says Prisma 8 but which targets `v7` is targeting Prisma 7. If the base branch looks wrong for the change, that is the first thing to ask about — a rebase onto the right base is cheaper than a review against the wrong one.
 
@@ -70,7 +79,7 @@ Never take the title's word for whether something is a fix. `fix:` in a commit p
 4. **Check the fix reaches the layer that has the bug.** A change that plumbs an option through one layer is only a fix if the layer underneath already honours it. Verify that, do not assume it.
 5. **Check for a test that fails without the change.** [`CONTRIBUTING.md`](../../CONTRIBUTING.md) asks for one and the codebase expects tests written before implementation.
 6. **Check the fix covers every place the bug occurs.** An issue reports one occurrence. Search the PR's base branch, which for a Prisma 7 PR is not `main`, and the code the PR adds, for the same mistake in the other database targets, in the other family (SQL and MongoDB), and along the other code paths the same value passes through. [`CONTRIBUTING.md`](../../CONTRIBUTING.md#fix-the-cause-everywhere-it-occurs) asks the contributor to fix them all in one PR. When some are missing, name each with its file and line, and either ask the contributor for them or add them yourself. Do not merge the partial fix and leave the rest for a later issue.
-7. **Check the fix keeps values exact.** `Decimal`, `bigint` and 64-bit integer types exist to hold values a JavaScript number would round, so a change that routes them through a number for convenience is wrong whatever it fixes: two decimals that differ beyond about 15 significant digits then compare as equal. Watch for `Number()` on such a value without a check that the value fits exactly (for a `bigint` or 64-bit integer, a check that it is within `Number.MAX_SAFE_INTEGER` makes the conversion exact, and that is fine; no range check makes a `Decimal` exact, since `1.0000000000000001` is within any range around 1 and still becomes `1`), and for an override of `valueOf` or `Symbol.toPrimitive` on a value class meant to make `<`, `>` or arithmetic work. A string-returning override is wrong too: `<` then compares `"10"` and `"2"` as text. Native `bigint` comparison, addition, subtraction and multiplication are already exact (division drops the fraction: `5n / 2n` is `2n`). `Decimal` has no exact operators, because JavaScript has no operator overloading, so the answer there is its own methods, such as `a.lt(b)` and `a.cmp(b)`. Close such a pull request and say so.
+7. **Check the fix keeps values exact.** `Decimal`, `bigint` and 64-bit integer types exist to hold values a JavaScript number would round, so a change that routes them through a number for convenience is wrong whatever it fixes: two decimals that differ beyond about 15 significant digits then compare as equal. Watch for `Number()` on such a value without a check that the value fits exactly (for a `bigint` or 64-bit integer, a check that it is within `Number.MAX_SAFE_INTEGER` makes the conversion exact, and that is fine; no range check makes a `Decimal` exact, since `1.0000000000000001` is within any range around 1 and still becomes `1`), and for an override of `valueOf` or `Symbol.toPrimitive` on a value class meant to make `<`, `>` or arithmetic work. A string-returning override is wrong too: `<` then compares `"10"` and `"2"` as text. Native `bigint` comparison, addition, subtraction and multiplication are already exact (division drops the fraction: `5n / 2n` is `2n`). `Decimal` has no exact operators, because JavaScript has no operator overloading, so the answer there is the `BigNumber` class's own methods, such as `a.lt(b)` and `a.eq(b)`. Close such a pull request and say so.
 
 A change that adds a new option, method, or behaviour is a feature even when the title says `fix`. A change that makes an already-public, already-documented option do what it says is a fix even when it adds a field to an internal node.
 
@@ -79,7 +88,7 @@ A change that adds a new option, method, or behaviour is a feature even when the
 These are objective. Check them early, because they can be fixed by the contributor while direction is being decided, and none of them require you to have read the code.
 
 - **DCO sign-off on every commit.** Each commit needs a `Signed-off-by:` trailer matching its author. See [`CONTRIBUTING.md`](../../CONTRIBUTING.md#developer-certificate-of-origin-dco). The [DCO app](https://github.com/apps/dco) checks this on every PR and reports a required check named `DCO`. It is an app rather than a workflow, so it runs on a fork PR before anyone approves CI. It skips merge commits, so a merge commit made in GitHub's web UI does not fail it.
-- **No CLA.** This repository uses the DCO instead of a Contributor License Agreement ([governance](./governance.md#contributor-provenance)). A CLA-assistant comment on an older `v7` PR is left over from the `prisma/prisma` repository and does not apply.
+- **No CLA.** This repository uses the DCO instead of a Contributor License Agreement ([governance](../design/policies/governance.md#contributor-provenance)). A CLA-assistant comment on an older `v7` PR is left over from the `prisma/prisma` repository and does not apply.
 - **CI green.** On a fork PR this is unanswerable until step 0 has been decided and the run approved, so do not record "CI failing" for a PR that has never been allowed to run. Distinguish *failing* from *not yet run*.
 - **Conventional commit title**, one logical change, tests updated in the same PR.
 
@@ -87,11 +96,24 @@ CodeRabbit reviews PRs based on `main` and `v7`, but not `7.9.x`. On a `7.9.x` P
 
 ## Step 5 — Direction fit
 
-This applies to features and refactors on `main`. Fixes rarely need it.
+This applies to features and refactors on `main`, to feature requests, and to what you are about to propose yourself. Fixes rarely need it.
 
-Before answering, check the [project intent](../design/00-purpose/project-intent.md), the [vision](../design/00-purpose/vision.md) and the [steering list](../architecture%20docs/ADR-INDEX.md#steering-list), and cite what you found. The [feature scoreboard](../../scorecard.md) says what Prisma 8 does today; a feature missing from it has not been declined. The specs and plans under [`projects/`](../../projects/) describe work in progress, not a roadmap.
+Before answering, check these, and cite what you found:
 
-Give the PR one of the four verdicts in the [`product-direction` skill](../../skills-contrib/product-direction/SKILL.md): `aligned`, `rejected`, `unclear` or `not_applicable`, with one sentence and the record it rests on. The verdict informs the decision; it does not make it. Only an `Accepted` ADR that covers the change, or a [maintainer](./governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline.
+- The [project intent](../design/purpose.md), the [vision](../design/00-purpose/vision.md) and the page [Declined features](../design/subjects/declined-features.md).
+- The [`prisma-8` skill](../../skills/prisma-8/), which says what Prisma 8 does today. Most of its references (queries, migrations, contract and others) include a "What Prisma 8 doesn't do yet" section. Read each entry for what it actually says: it may name a whole feature, only part of one, or a way Prisma 8 already covers the need, and some entries also say whether the feature can be requested. For example, the contract reference says model validations stay out of the core (ADR 293), while scopes can be requested. Where an entry says nothing about requests, check the decision records before treating the feature as an open request.
+- The specs and plans under [`projects/`](../../projects/). They describe work in progress, not a roadmap.
+
+Give the PR, or the feature request, one of these four verdicts, with one sentence and the record it rests on:
+
+| Direction | When |
+| --- | --- |
+| `aligned` | It advances a value or a durable theme of the vision |
+| `rejected` | It conflicts with a value or an accepted ADR, or it belongs elsewhere: in an extension, in user code or in another repository |
+| `unclear` | The documents do not clearly speak to it, or they point in different directions |
+| `not_applicable` | A bug, or anything else where direction means nothing |
+
+The verdict informs the decision; it does not make it. Only an entry on [Declined features](../design/subjects/declined-features.md) or an `Accepted` ADR that covers the change, or a [maintainer](../design/policies/governance.md#maintainer-team)'s own earlier words on an issue or a pull request, grounds a decline. Never decline what a maintainer has proposed or accepted, an item with a milestone, or a security item.
 
 Questions that resolve most cases:
 

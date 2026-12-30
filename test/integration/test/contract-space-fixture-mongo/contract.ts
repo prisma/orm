@@ -9,8 +9,8 @@ const TARGET_FAMILY = 'mongo' as const;
 
 const storageBody = {
   namespaces: {
-    __unbound__: {
-      id: '__unbound__' as const,
+    unbound: {
+      id: 'unbound' as const,
       kind: 'mongo-namespace' as const,
       entries: {
         collection: {
@@ -48,7 +48,7 @@ const storageBody = {
  * Content-addressed hash of the synthetic Mongo test extension's
  * storage IR. Computed via the same `computeStorageHash` the
  * production emit pipeline uses, so the descriptor self-consistency
- * check and the runner's marker writes see the same value the
+ * check and the runner's signature writes see the same value the
  * framework would compute for any real Mongo extension.
  */
 export const MONGO_TEST_HEAD_HASH = computeStorageHash({
@@ -76,12 +76,12 @@ export const mongoTestContractSpaceContract: MongoContract = {
   roots: {},
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {},
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-mongo-test-contract-space-profile-v1'),

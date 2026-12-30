@@ -2,13 +2,11 @@ import type {
   AuthoringPslBlockDescriptor,
   AuthoringPslBlockDescriptorNamespace,
   DataTypeSupport,
-  WrittenValue,
-} from '@internal/framework-components/authoring';
-import type {
   ParsedPslExtensionBlock,
   PslExtensionBlockParsedAttribute,
-  PslSpan,
-} from '@internal/framework-components/psl-ast';
+  WrittenValue,
+} from '@internal/framework-components/authoring';
+import type { PslSpan } from '@internal/framework-components/psl-ast';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { interpretAttribute, isOptionalArgType } from '../attribute-spec/interpret';

@@ -31,7 +31,7 @@ Prisma 8 rethinks Prisma's data layer around a **contract-first model**, where t
 ### Extensible Middleware Framework
 
 - Middleware observes a tree of activities (statements, transactions, ORM calls) through the lifecycle events `activityStarted`, `activityEnded` and `activityFinalized`, and changes or stops statements, or supplies an activity's result, through the interceptors `beforeCompile` (SQL), `beforeEncode`, `intercept` and `onRow`; `intercept.onActivity` answers client activities such as ORM calls ([ADR 271](docs/architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md))
-- Composable linting, telemetry, query budgets, and policy enforcement
+- Applications and extensions write their own middleware, such as telemetry or policy enforcement; the cache middleware is the one Prisma ships
 - Extension packs for domain-specific capabilities (vector search, geospatial, etc.)
 
 ## Architecture Model: Domains, Layers, Planes
@@ -151,5 +151,5 @@ Agents can read the schema (IR), generate valid queries (DSL), and verify them (
 
 - [Architecture Overview](./docs/Architecture%20Overview.md) — High-level design principles
 - [Package Layering Guide](./docs/architecture%20docs/Package-Layering.md) — Layer details and dependencies
-- [ADR Index](./docs/architecture%20docs/ADR-INDEX.md) — Architecture Decision Records (140+)
+- [The documents](./docs/README.md) — What has been decided about Prisma ORM, by subject
 - [Subsystem Specifications](./docs/architecture%20docs/subsystems/) — Detailed design docs for major components

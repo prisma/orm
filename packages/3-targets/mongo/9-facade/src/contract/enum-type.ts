@@ -1,8 +1,6 @@
 import type { BoundEnumType } from '@internal/contract-authoring';
-import {
-  bindEnumType,
-  type ExtractCodecTypesFromPack,
-} from '@internal/mongo-contract-ts/contract-builder';
+import { bindEnumType } from '@internal/contract-authoring';
+import type { ExtractCodecTypesFromPack } from '@internal/mongo-contract-ts/contract-builder';
 import type mongoTargetPack from '@internal/target-mongo/pack';
 
 type MongoCodecTypes = ExtractCodecTypesFromPack<typeof mongoTargetPack>;

@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "CLI E2E Test Fixture Patterns"
+description: "How to test a command of the CLI: when to run it in the same process and when as a separate one, and how a test gets its own folder with a config and a contract. Most examples use helpers that were deleted. Only the section \"In-Process Command Tests\" says how it is done today, with `createTestCli`."
+x-belongs-to: "/design/subjects/command-line.md"
+---
+
 # CLI E2E Test Fixture Patterns
+
+> **This page isn't binding.** It belongs to [Command line](../design/subjects/command-line.md), where you find what has been decided. <!-- recall -->
 
 ## Overview
 
@@ -134,7 +143,7 @@ fixtures/db-verify/
   prisma.config.ts                    # Basic config
   prisma.config.with-db.ts           # Config with database
   prisma.config.no-driver.ts         # Config missing driver
-  prisma.config.no-verify.ts         # Config missing verify.readMarkerSql
+  prisma.config.no-verify.ts         # Config missing verify.readSignatureSql
 ```
 
 **Using placeholders:**

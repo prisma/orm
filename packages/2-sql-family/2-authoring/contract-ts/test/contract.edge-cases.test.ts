@@ -30,11 +30,11 @@ describe('SqlContractSerializer edge cases', () => {
     const contractInput = validSqlContractJson({
       domain: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             models: {
               User: {
                 storage: {
-                  namespaceId: '__unbound__',
+                  namespaceId: 'unbound',
                   table: 'user',
                   fields: { id: { column: 'id' } },
                 },
@@ -72,7 +72,7 @@ describe('SqlContractSerializer edge cases', () => {
     const contractInput = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: {
             id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false },
           },
@@ -101,7 +101,7 @@ describe('SqlContractSerializer edge cases', () => {
       // biome-ignore lint/suspicious/noExplicitAny: testing invalid input
     }) as any;
     expect(() => validateSqlContractFully<Contract<SqlStorage>>(contractInput)).toThrow(
-      /targets "__unbound__:Post" which does not exist/,
+      /targets "unbound:Post" which does not exist/,
     );
   });
 
@@ -109,7 +109,7 @@ describe('SqlContractSerializer edge cases', () => {
     const contractInput = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: {
             id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false },
           },
@@ -146,7 +146,7 @@ describe('SqlContractSerializer edge cases', () => {
     const contractInput = validSqlContractJson({
       models: {
         User: {
-          storage: { namespaceId: '__unbound__', table: 'user', fields: { id: { column: 'id' } } },
+          storage: { namespaceId: 'unbound', table: 'user', fields: { id: { column: 'id' } } },
           fields: {
             id: { type: { kind: 'scalar', codecId: 'pg/text@1' }, nullable: false },
           },
@@ -160,7 +160,7 @@ describe('SqlContractSerializer edge cases', () => {
         },
         Post: {
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'post',
             fields: { id: { column: 'id' }, userId: { column: 'userId' } },
           },

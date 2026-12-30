@@ -26,7 +26,7 @@ export const ALL_CLASSES_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
-export const NS = asNamespaceId('__unbound__');
+export const NS = asNamespaceId('unbound');
 
 /** A field's type: its codec, and whether it takes null or is a list. A field without one is a required string. */
 export interface FieldTypeSpec {
@@ -108,7 +108,7 @@ function valueObjectType(name: string) {
   return {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName: name,
   };
@@ -134,7 +134,7 @@ function contractField(spec: FieldTypeSpec | undefined) {
       : {
           valueSet: {
             plane: 'domain',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'enum',
             entityName: spec.valueSet,
           },
@@ -153,13 +153,13 @@ export function contract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           ...(Object.keys(enums).length === 0
             ? {}
             : {
@@ -187,7 +187,7 @@ export function contract(
                   ...(spec.relations ?? []).map((relation) => [
                     relation,
                     {
-                      to: { model: 'Other', namespace: '__unbound__' },
+                      to: { model: 'Other', namespace: 'unbound' },
                       cardinality: 'N:1',
                       on: { localFields: ['otherId'], targetFields: ['_id'] },
                     },
@@ -195,7 +195,7 @@ export function contract(
                   ...Object.entries(spec.embeds ?? {}).map(([relation, embed]) => [
                     relation,
                     {
-                      to: { model: embedSpecOf(embed).model, namespace: '__unbound__' },
+                      to: { model: embedSpecOf(embed).model, namespace: 'unbound' },
                       cardinality: embedSpecOf(embed).cardinality ?? '1:N',
                     },
                   ]),
@@ -218,7 +218,7 @@ export function contract(
                 },
                 ...(spec.base === undefined
                   ? {}
-                  : { base: { namespace: '__unbound__', model: spec.base } }),
+                  : { base: { namespace: 'unbound', model: spec.base } }),
                 ...(spec.owner === undefined ? {} : { owner: spec.owner }),
                 ...(spec.discriminator === undefined
                   ? {}
@@ -227,7 +227,7 @@ export function contract(
                       variants: Object.fromEntries(
                         Object.entries(spec.variants ?? {}).map(([variant, value]) => [
                           value,
-                          { namespace: '__unbound__', model: variant },
+                          { namespace: 'unbound', model: variant },
                         ]),
                       ),
                     }),
@@ -240,8 +240,8 @@ export function contract(
     storage: {
       storageHash: createHash('sha256').update(seed).digest('hex'),
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: {
             ...(Object.keys(valueObjects).length === 0
@@ -334,6 +334,8 @@ export function plan(input: {
   readonly from: MongoContract | null;
   readonly to: MongoContract;
   readonly schema: readonly MongoSchemaCollection[];
+  /** Whether `schema` was read from a database, as `db update` reads it. */
+  readonly fromDatabase?: boolean;
   readonly statements?: readonly ResolvedMigrationStatement[];
   readonly policy?: MigrationOperationPolicy;
   /** The origin a migration package asserts; `db update` plans without one. */
@@ -344,8 +346,9 @@ export function plan(input: {
   >[0]['frameworkComponents'];
 }) {
   return new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract: input.to,
-    schema: new MongoSchemaIR(input.schema, { fromDatabase: false }),
+    schema: new MongoSchemaIR(input.schema, { fromDatabase: input.fromDatabase ?? false }),
     policy: input.policy ?? ALL_CLASSES_POLICY,
     fromContract: input.from,
     origin: input.origin ?? null,

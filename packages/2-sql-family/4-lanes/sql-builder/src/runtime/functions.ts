@@ -1,7 +1,8 @@
-import type { SqlOperationEntry } from '@internal/sql-operations';
-import { AggregateExpr, type CodecRef, isAggregateFn } from '@internal/sql-relational-core/ast';
+import type { CodecRef } from '@internal/framework-components/codec';
+import type { SqlQueryOperations } from '@internal/sql-operations';
+import { AggregateExpr } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
-import { ExpressionImpl } from '@internal/sql-relational-core/expression';
+import { ExpressionImpl, isAggregateFn } from '@internal/sql-relational-core/family-wiring';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined } from '@internal/utils/assertions';
@@ -107,12 +108,18 @@ function createAggregateOnlyFunctions(
   return Object.fromEntries(methods);
 }
 
+/**
+ * The functions of an aggregate position: the query operations and built-in functions, and an aggregate method for each operation the registry contributes.
+ *
+ * A query operation wins over an aggregate of its name. Start-up refuses, from every package, an operation named like an aggregate a target has in 8.0 (`reservedQueryOperationNames`), and an operation beside an extension's aggregate of its name, so this decides only for an aggregate a target adds after 8.0, which gives way to an extension's operation that already has the name (ADR 342).
+ */
 export function createAggregateFunctions<QC extends QueryContext>(
-  operations: Readonly<Record<string, SqlOperationEntry>>,
+  operations: SqlQueryOperations,
   rawCodecInferer: RawCodecInferer,
   aggregateRegistry: SqlAggregateDescriptorRegistry,
+  booleanCodecId: string,
 ): AggregateFunctions<QC> {
-  const baseFns = createFunctions<QC>(operations, rawCodecInferer);
+  const baseFns = createFunctions<QC>(operations, rawCodecInferer, booleanCodecId);
   const aggregates = createAggregateOnlyFunctions(aggregateRegistry);
 
   return new Proxy(
@@ -122,7 +129,7 @@ export function createAggregateFunctions<QC extends QueryContext>(
     >({}),
     {
       get(_target, prop: string) {
-        if (Object.hasOwn(aggregates, prop)) {
+        if (Object.hasOwn(aggregates, prop) && !operations.byName.has(prop)) {
           return aggregates[prop];
         }
 

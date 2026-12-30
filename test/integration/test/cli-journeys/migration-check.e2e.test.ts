@@ -25,9 +25,7 @@ import {
 import { attestMigration, contractSnapshotFile } from '../utils/journey-workspace-helpers';
 
 interface CheckDocument {
-  readonly ok: boolean;
-  readonly failures: ReadonlyArray<{ readonly code: string }>;
-  readonly summary: string;
+  readonly outcome: 'passed' | 'failed';
 }
 
 function findLatestMigrationDir(ctx: JourneyContext): string {
@@ -59,7 +57,7 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(0);
         expect(engineDiagnosticCodes(check)).toEqual([]);
-        expect(engineDocument<CheckDocument>(check).ok).toBe(true);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('passed');
       },
       timeouts.typeScriptCompilation,
     );
@@ -83,11 +81,12 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(4);
         expect(engineDiagnosticCodes(check)).toContain('MIGRATION.CHECK_HASH_MISMATCH');
-        const document = engineDocument<CheckDocument>(check);
-        expect(document.ok).toBe(false);
-        expect(document.failures.some((f) => f.code === 'MIGRATION.CHECK_HASH_MISMATCH')).toBe(
-          true,
-        );
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
+        expect(
+          check.presented?.diagnostics.find(
+            (diagnostic) => diagnostic.code === 'MIGRATION.CHECK_HASH_MISMATCH',
+          )?.severity,
+        ).toBe('error');
       },
       timeouts.typeScriptCompilation,
     );
@@ -109,7 +108,7 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(4);
         expect(engineDiagnosticCodes(check)).toContain('MIGRATION.CHECK_FILE_MISSING');
-        expect(engineDocument<CheckDocument>(check).ok).toBe(false);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
       },
       timeouts.typeScriptCompilation,
     );
@@ -147,7 +146,7 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(4);
         expect(engineDiagnosticCodes(check)).toContain('MIGRATION.CHECK_UNREACHABLE_MIGRATION');
-        expect(engineDocument<CheckDocument>(check).ok).toBe(false);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
       },
       timeouts.typeScriptCompilation,
     );
@@ -173,7 +172,7 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(4);
         expect(engineDiagnosticCodes(check)).toContain('MIGRATION.CHECK_DANGLING_REF');
-        expect(engineDocument<CheckDocument>(check).ok).toBe(false);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
       },
       timeouts.typeScriptCompilation,
     );
@@ -198,7 +197,7 @@ withTempDir(({ createTempDir }) => {
         const check = await runMigrationCheck(ctx, ['--json']);
         expect(check.exitCode, 'check exit code').toBe(4);
         expect(engineDiagnosticCodes(check)).toContain('MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH');
-        expect(engineDocument<CheckDocument>(check).ok).toBe(false);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
       },
       timeouts.typeScriptCompilation,
     );
@@ -233,7 +232,7 @@ withTempDir(({ createTempDir }) => {
           engineDiagnosticCodes(check),
           'per-migration check carries MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH',
         ).toContain('MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH');
-        expect(engineDocument<CheckDocument>(check).ok).toBe(false);
+        expect(engineDocument<CheckDocument>(check).outcome).toBe('failed');
       },
       timeouts.typeScriptCompilation,
     );

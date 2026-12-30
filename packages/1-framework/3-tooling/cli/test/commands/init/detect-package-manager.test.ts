@@ -48,10 +48,15 @@ describe('detectPackageManager', () => {
     expect(await detectPackageManager(tmpDir)).toBe('npm');
   });
 
-  it('detects deno from deno.lock', async () => {
+  it('falls back to npm for a deno.lock, since Prisma does not support Deno', async () => {
     writeFileSync(join(tmpDir, 'deno.lock'), '{}');
-
-    expect(await detectPackageManager(tmpDir)).toBe('deno');
+    const previous = process.env['npm_config_user_agent'];
+    delete process.env['npm_config_user_agent'];
+    try {
+      expect(await detectPackageManager(tmpDir)).toBe('npm');
+    } finally {
+      if (previous !== undefined) process.env['npm_config_user_agent'] = previous;
+    }
   });
 
   it('falls back to packageManager field in package.json', async () => {
@@ -122,16 +127,10 @@ describe('hasProjectManifest', () => {
     expect(hasProjectManifest(tmpDir)).toBe(true);
   });
 
-  it('returns true for deno.json', () => {
+  it('returns false for a deno.json alone', () => {
     writeFileSync(join(tmpDir, 'deno.json'), '{}');
 
-    expect(hasProjectManifest(tmpDir)).toBe(true);
-  });
-
-  it('returns true for deno.jsonc', () => {
-    writeFileSync(join(tmpDir, 'deno.jsonc'), '{}');
-
-    expect(hasProjectManifest(tmpDir)).toBe(true);
+    expect(hasProjectManifest(tmpDir)).toBe(false);
   });
 
   it('returns false for empty directory', () => {
@@ -144,12 +143,6 @@ describe('formatRunCommand', () => {
     expect(formatRunCommand('npm', 'prisma', 'contract emit')).toBe('npx prisma contract emit');
   });
 
-  it('uses deno run npm: for deno', () => {
-    expect(formatRunCommand('deno', 'prisma', 'contract emit')).toBe(
-      'deno run npm:prisma contract emit',
-    );
-  });
-
   it('uses pm directly for pnpm/yarn/bun', () => {
     expect(formatRunCommand('pnpm', 'prisma', 'contract emit')).toBe('pnpm prisma contract emit');
     expect(formatRunCommand('bun', 'prisma', 'contract emit')).toBe('bun prisma contract emit');
@@ -157,16 +150,8 @@ describe('formatRunCommand', () => {
 });
 
 describe('formatAddArgs', () => {
-  it('prefixes packages with npm: for deno', () => {
-    expect(formatAddArgs('deno', ['@internal/postgres', 'dotenv'])).toEqual([
-      'add',
-      'npm:@internal/postgres',
-      'npm:dotenv',
-    ]);
-  });
-
-  it('passes packages directly for other managers', () => {
-    expect(formatAddArgs('pnpm', ['@internal/postgres', 'dotenv'])).toEqual([
+  it('passes packages directly', () => {
+    expect(formatAddArgs(['@internal/postgres', 'dotenv'])).toEqual([
       'add',
       '@internal/postgres',
       'dotenv',
@@ -190,7 +175,7 @@ describe('quoteSpec', () => {
   });
 
   it('quotes the specs in a printed add command', () => {
-    expect(formatAddArgs('pnpm', ['temporal-polyfill@^1.0.8', 'pg'])).toEqual([
+    expect(formatAddArgs(['temporal-polyfill@^1.0.8', 'pg'])).toEqual([
       'add',
       '"temporal-polyfill@^1.0.8"',
       'pg',
@@ -199,12 +184,8 @@ describe('quoteSpec', () => {
 });
 
 describe('formatAddDevArgs', () => {
-  it('uses --dev for deno with npm: prefix', () => {
-    expect(formatAddDevArgs('deno', ['prisma'])).toEqual(['add', '--dev', 'npm:prisma']);
-  });
-
-  it('uses -D for other managers', () => {
-    expect(formatAddDevArgs('npm', ['prisma'])).toEqual(['add', '-D', 'prisma']);
+  it('uses -D', () => {
+    expect(formatAddDevArgs(['prisma'])).toEqual(['add', '-D', 'prisma']);
   });
 });
 
@@ -214,7 +195,6 @@ describe('formatRemoveCommand', () => {
     ['npm', 'npm uninstall @prisma/orm-postgres dotenv'],
     ['yarn', 'yarn remove @prisma/orm-postgres dotenv'],
     ['bun', 'bun remove @prisma/orm-postgres dotenv'],
-    ['deno', 'deno remove @prisma/orm-postgres dotenv'],
   ] as const)('formats the %s command', (pm, command) => {
     expect(formatRemoveCommand(pm, ['@prisma/orm-postgres', 'dotenv'])).toBe(command);
   });
@@ -235,9 +215,5 @@ describe('formatRunScriptCommand', () => {
 
   it('formats bun run for bun', () => {
     expect(formatRunScriptCommand('bun', 'dev')).toBe('bun run dev');
-  });
-
-  it('formats deno task for deno', () => {
-    expect(formatRunScriptCommand('deno', 'db:init')).toBe('deno task db:init');
   });
 });

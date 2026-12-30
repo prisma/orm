@@ -1,58 +1,61 @@
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { CliStructuredError } from '../src/control';
 import {
-  errorHashMismatch,
-  errorMarkerMissing,
-  errorMarkerPoliciesCorrupt,
-  errorMarkerReadFailed,
-  errorMarkerRequired,
-  errorMarkerRowCorrupt,
+  errorDatabasePoliciesCorrupt,
+  errorDatabasePoliciesReadFailed,
+  errorLedgerReadFailed,
   errorRuntime,
+  errorSignatureMismatch,
+  errorSignatureMissing,
+  errorSignatureReadFailed,
+  errorSignatureRowCorrupt,
   errorTargetMismatch,
-  parseMarkerRowSafely,
-  rethrowMarkerReadError,
-  withMarkerReadErrorHandling,
+  parseSignatureRowSafely,
+  rethrowSignatureReadError,
+  withLedgerReadErrorHandling,
+  withSignatureReadErrorHandling,
 } from '../src/execution';
 
 describe('Runtime Errors', () => {
-  it('errorMarkerMissing creates correct error', () => {
-    const error = errorMarkerMissing();
-    expect(error.code).toBe('CONTRACT.MARKER_MISSING');
+  it('errorSignatureMissing creates correct error', () => {
+    const error = errorSignatureMissing();
+    expect(error.code).toBe('CONTRACT.SIGNATURE_MISSING');
     expect(error.message).toBe('Database not signed');
   });
 
-  it('errorMarkerMissing with custom why', () => {
-    const error = errorMarkerMissing({ why: 'Custom reason' });
+  it('errorSignatureMissing with custom why', () => {
+    const error = errorSignatureMissing({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
   });
 
-  it('errorHashMismatch creates correct error', () => {
-    const error = errorHashMismatch();
-    expect(error.code).toBe('CONTRACT.MARKER_MISMATCH');
-    expect(error.message).toBe('Hash mismatch');
+  it('errorSignatureMismatch creates correct error', () => {
+    const error = errorSignatureMismatch();
+    expect(error.code).toBe('CONTRACT.SIGNATURE_MISMATCH');
+    expect(error.message).toBe('The database is signed with a different contract');
   });
 
-  it('errorHashMismatch with expected and actual', () => {
-    const error = errorHashMismatch({ expected: 'hash1', actual: 'hash2' });
+  it('errorSignatureMismatch with expected and actual', () => {
+    const error = errorSignatureMismatch({ expected: 'hash1', actual: 'hash2' });
     expect(error.meta?.['expected']).toBe('hash1');
     expect(error.meta?.['actual']).toBe('hash2');
   });
 
-  it('errorHashMismatch with expected only', () => {
-    const error = errorHashMismatch({ expected: 'hash1' });
+  it('errorSignatureMismatch with expected only', () => {
+    const error = errorSignatureMismatch({ expected: 'hash1' });
     expect(error.meta?.['expected']).toBe('hash1');
     expect(error.meta?.['actual']).toBeUndefined();
   });
 
-  it('errorHashMismatch with actual only', () => {
-    const error = errorHashMismatch({ actual: 'hash2' });
+  it('errorSignatureMismatch with actual only', () => {
+    const error = errorSignatureMismatch({ actual: 'hash2' });
     expect(error.meta?.['expected']).toBeUndefined();
     expect(error.meta?.['actual']).toBe('hash2');
   });
 
-  it('errorHashMismatch with custom why', () => {
-    const error = errorHashMismatch({ why: 'Custom reason' });
+  it('errorSignatureMismatch with custom why', () => {
+    const error = errorSignatureMismatch({ why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
   });
 
@@ -69,18 +72,6 @@ describe('Runtime Errors', () => {
   it('errorTargetMismatch with custom why', () => {
     const error = errorTargetMismatch('postgres', 'mysql', { why: 'Custom reason' });
     expect(error.why).toBe('Custom reason');
-  });
-
-  it('errorMarkerRequired creates correct error', () => {
-    const error = errorMarkerRequired();
-    expect(error.code).toBe('CONTRACT.MARKER_REQUIRED');
-    expect(error.message).toBe('Database must be signed first');
-  });
-
-  it('errorMarkerRequired with custom why and fix', () => {
-    const error = errorMarkerRequired({ why: 'Custom reason', fix: 'Custom fix' });
-    expect(error.why).toBe('Custom reason');
-    expect(error.fix).toBe('Custom fix');
   });
 
   it('errorRuntime carries the caller-provided code', () => {
@@ -114,85 +105,218 @@ describe('Runtime Errors', () => {
     expect(Object.hasOwn(error, 'cause')).toBe(false);
   });
 
-  it('errorMarkerPoliciesCorrupt keeps the marker, whatever the database stores it in', () => {
-    const error = errorMarkerPoliciesCorrupt({
-      why: 'meta.policies is not a valid policy declaration',
-      space: 'app',
-      markerLocation: '_prisma_migrations',
+  it('errorDatabasePoliciesCorrupt names where the policies are recorded and keeps them', () => {
+    const error = errorDatabasePoliciesCorrupt({
+      why: 'The policies the database records are not a valid policy declaration',
+      databaseConfigLocation: 'the table prisma.config',
     });
     expect({
       code: error.code,
       message: error.message,
+      why: error.why,
       fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
-      code: 'CONTRACT.MARKER_ROW_CORRUPT',
-      message: "The marker's policies cannot be read",
-      fix: 'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker. The marker for space "app" in _prisma_migrations also records the database\'s contract and invariants.',
+      code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
+      message: "The database's policies are not valid",
+      why: 'The policies the database records are not a valid policy declaration',
+      fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct meta.policies in the marker; do not delete the marker.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
         },
       ],
-      meta: { space: 'app' },
+      meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });
 
-  it('errorMarkerRowCorrupt creates CONTRACT.MARKER_ROW_CORRUPT envelope', () => {
-    const error = errorMarkerRowCorrupt({
-      why: 'Invalid contract marker row: invariants must be string[]',
+  it('errorDatabasePoliciesReadFailed names where the policies are recorded and keeps the cause', () => {
+    const cause = new Error('permission denied for table config');
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role may not read the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
+      cause,
+    });
+    expect({
+      code: error.code,
+      message: error.message,
+      why: error.why,
+      fix: error.fix,
+      meta: error.meta,
+      cause: error.cause,
+    }).toEqual({
+      code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
+      message: "Could not read the database's policies",
+      why: 'The role may not read the table prisma.config.',
+      fix: "Could not read the database's policies from the table prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+      meta: { databaseConfigLocation: 'the table prisma.config' },
+      cause,
+    });
+  });
+
+  it('errorDatabasePoliciesReadFailed gives the fix its caller knows in place of the generic one', () => {
+    const error = errorDatabasePoliciesReadFailed({
+      why: 'The role that runs this command may not read the table prisma.config.',
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      databaseConfigLocation: 'the table prisma.config',
+    });
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: 'Grant the role SELECT on the table prisma.config.',
+      nextActions: undefined,
+    });
+  });
+
+  it('errorSignatureRowCorrupt creates CONTRACT.SIGNATURE_ROW_CORRUPT envelope', () => {
+    const error = errorSignatureRowCorrupt({
+      why: 'Invalid contract signature row: invariants must be string[]',
       space: 'app',
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
-    expect(error.toEnvelope().code).toBe('CONTRACT.MARKER_ROW_CORRUPT');
-    expect(error.message).toBe('Marker row is corrupt or incompatible');
-    expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('{bin} db sign');
+    expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
+    expect(error.message).toBe('Contract signature row is corrupt or incompatible');
+    expect(error.fix).toBe(
+      'The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.',
+    );
   });
 
-  it('errorMarkerReadFailed creates CONTRACT.MARKER_READ_FAILED envelope', () => {
-    const error = errorMarkerReadFailed({
-      why: 'permission denied for table marker',
+  it('errorSignatureRowCorrupt offers neither --force nor --permit-policy-change', () => {
+    const error = errorSignatureRowCorrupt({
+      why: 'Invalid contract signature row: invariants must be string[]',
       space: 'app',
-      markerLocation: 'prisma_contract.marker',
+      signatureLocation: 'prisma.signatures',
     });
-    expect(error.toEnvelope().code).toBe('CONTRACT.MARKER_READ_FAILED');
-    expect(error.message).toBe('Database error while reading contract marker');
-    expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('prisma_contract.marker');
-    expect(error.meta).toEqual({ space: 'app' });
+    expect(JSON.stringify(error.toEnvelope())).not.toMatch(/--force|--permit-policy-change/);
   });
 
-  it('rethrowMarkerReadError maps a CONTRACT.MARKER_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
-    const corrupt = structuredError('CONTRACT.MARKER_ROW_CORRUPT', 'the marker is broken');
+  it('errorSignatureReadFailed creates CONTRACT.SIGNATURE_READ_FAILED envelope', () => {
+    const error = errorSignatureReadFailed({
+      why: 'permission denied for table signature',
+      space: 'app',
+      signatureLocation: 'prisma.signatures',
+    });
+    expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
+    expect(error.message).toBe('Could not read the contract signature');
+    expect(error.fix).toContain('space "app"');
+    expect(error.fix).toContain('prisma.signatures');
+    expect(error.meta).toEqual({ spaceId: 'app' });
+  });
+
+  it('errorLedgerReadFailed names the ledger, not the contract signature, in its summary and advice', () => {
+    const error = errorLedgerReadFailed({
+      why: 'permission denied for table ledger',
+      space: 'app',
+      ledgerLocation: 'prisma.ledger',
+    });
+    expect({
+      code: error.code,
+      summary: error.message,
+      fix: error.fix,
+      meta: error.meta,
+    }).toEqual({
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+      summary: 'Could not read the ledger of applied migrations',
+      fix: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      meta: { spaceId: 'app' },
+    });
+  });
+
+  it('errorLedgerReadFailed for every space names no space', () => {
+    const error = errorLedgerReadFailed({
+      why: 'connection reset',
+      space: undefined,
+      ledgerLocation: 'prisma_ledger',
+    });
+    expect({ fix: error.fix, meta: error.meta }).toEqual({
+      fix: 'Could not read the ledger at prisma_ledger. Verify read permissions, connectivity, and locks, then retry.',
+      meta: {},
+    });
+  });
+
+  it('withLedgerReadErrorHandling lets a fault in Prisma itself through as it is', async () => {
+    const fault = new InvariantError('the ledger reader broke');
+
+    await expect(
+      withLedgerReadErrorHandling(
+        async () => {
+          throw fault;
+        },
+        { space: 'app', ledgerLocation: 'prisma.ledger' },
+      ),
+    ).rejects.toBe(fault);
+  });
+
+  it('withLedgerReadErrorHandling wraps a failed read as a failed ledger read and passes structured errors through', async () => {
+    const behind = new CliStructuredError('CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND', 'behind');
+    const context = { space: 'app', ledgerLocation: 'prisma.ledger' };
+
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw new Error('connection reset');
+      }, context),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.LEDGER_READ_FAILED',
+      message: 'Could not read the ledger of applied migrations',
+      why: 'connection reset',
+    });
+    await expect(
+      withLedgerReadErrorHandling(async () => {
+        throw behind;
+      }, context),
+    ).rejects.toBe(behind);
+  });
+
+  it('rethrowSignatureReadError maps a CONTRACT.SIGNATURE_ROW_CORRUPT error to the corrupt-row error, whatever its message', () => {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken');
 
     expect(() =>
-      rethrowMarkerReadError(corrupt, { space: 'app', markerLocation: 'prisma_contract.marker' }),
+      rethrowSignatureReadError(corrupt, {
+        space: 'app',
+        signatureLocation: 'prisma.signatures',
+      }),
     ).toThrow(
       expect.objectContaining({
-        code: 'CONTRACT.MARKER_ROW_CORRUPT',
-        why: 'the marker is broken',
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        why: 'the signature is broken',
         cause: corrupt,
       }),
     );
   });
 
-  it('rethrowMarkerReadError reads a plain Error as a read failure, even when its message names a corrupt row', () => {
-    const plain = new Error('Invalid contract marker row: core_hash must be string');
+  it("rethrowSignatureReadError names only the space, and keeps the reader's error as the cause", () => {
+    const corrupt = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'the signature is broken', {
+      meta: { detail: 'invariants is not valid JSON' },
+    });
 
     expect(() =>
-      rethrowMarkerReadError(plain, { space: 'app', markerLocation: 'prisma_contract.marker' }),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.MARKER_READ_FAILED', cause: plain }));
+      rethrowSignatureReadError(corrupt, { space: 'app', signatureLocation: 'prisma.signatures' }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
+        meta: { spaceId: 'app' },
+        cause: corrupt,
+      }),
+    );
   });
 
-  it('rethrowMarkerReadError maps driver failures to CONTRACT.MARKER_READ_FAILED', () => {
-    const invoke = () =>
-      rethrowMarkerReadError(new Error('permission denied for table marker'), {
+  it('rethrowSignatureReadError reads a plain Error as a read failure, even when its message names a corrupt row', () => {
+    const plain = new Error('Invalid contract signature row: core_hash must be string');
+
+    expect(() =>
+      rethrowSignatureReadError(plain, {
         space: 'app',
-        markerLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: plain }));
+  });
+
+  it('rethrowSignatureReadError maps driver failures to CONTRACT.SIGNATURE_READ_FAILED', () => {
+    const invoke = () =>
+      rethrowSignatureReadError(new Error('permission denied for table signature'), {
+        space: 'app',
+        signatureLocation: 'prisma.signatures',
       });
 
     expect(invoke).toThrow(CliStructuredError);
@@ -202,52 +326,52 @@ describe('Runtime Errors', () => {
     } catch (err) {
       expect(CliStructuredError.is(err)).toBe(true);
       if (CliStructuredError.is(err)) {
-        expect(err.toEnvelope().code).toBe('CONTRACT.MARKER_READ_FAILED');
-        expect(err.meta).toEqual({ space: 'app' });
+        expect(err.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
+        expect(err.meta).toEqual({ spaceId: 'app' });
       }
     }
   });
 
-  it('rethrowMarkerReadError preserves cause on the corrupt-row path', () => {
-    const original = structuredError('CONTRACT.MARKER_ROW_CORRUPT', 'core_hash must be string');
+  it('rethrowSignatureReadError preserves cause on the corrupt-row path', () => {
+    const original = structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'core_hash must be string');
     expect(() =>
-      rethrowMarkerReadError(original, {
+      rethrowSignatureReadError(original, {
         space: 'app',
-        markerLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ cause: original }));
   });
 
-  it('rethrowMarkerReadError preserves cause on the read-failed path', () => {
-    const original = new Error('permission denied for table marker');
+  it('rethrowSignatureReadError preserves cause on the read-failed path', () => {
+    const original = new Error('permission denied for table signature');
     expect(() =>
-      rethrowMarkerReadError(original, {
+      rethrowSignatureReadError(original, {
         space: 'app',
-        markerLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(expect.objectContaining({ cause: original }));
   });
 
-  it('rethrowMarkerReadError rethrows existing CliStructuredError', () => {
-    const existing = errorMarkerMissing();
+  it('rethrowSignatureReadError rethrows existing CliStructuredError', () => {
+    const existing = errorSignatureMissing();
     expect(() =>
-      rethrowMarkerReadError(existing, {
+      rethrowSignatureReadError(existing, {
         space: 'app',
-        markerLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       }),
     ).toThrow(existing);
   });
 
-  it('rethrowMarkerReadError passes a DRIVER error through unchanged', () => {
+  it('rethrowSignatureReadError passes a DRIVER error through unchanged', () => {
     const driverError = Object.assign(new Error('Postgres driver is closed'), {
       code: 'DRIVER.NOT_CONNECTED',
       category: 'DRIVER',
       severity: 'error',
     });
     const invoke = () =>
-      rethrowMarkerReadError(driverError, {
+      rethrowSignatureReadError(driverError, {
         space: 'app',
-        markerLocation: 'prisma_contract.marker',
+        signatureLocation: 'prisma.signatures',
       });
 
     expect(invoke).toThrow(
@@ -260,66 +384,75 @@ describe('Runtime Errors', () => {
     expect(invoke).not.toThrow(CliStructuredError);
   });
 
-  it('withMarkerReadErrorHandling passes a DRIVER error through unchanged', async () => {
+  it('withSignatureReadErrorHandling passes a DRIVER error through unchanged', async () => {
     const driverError = Object.assign(new Error('connection lost'), {
       code: 'DRIVER.NOT_CONNECTED',
       category: 'DRIVER',
     });
 
     await expect(
-      withMarkerReadErrorHandling(
+      withSignatureReadErrorHandling(
         async () => {
           throw driverError;
         },
-        { space: 'app', markerLocation: 'prisma_contract.marker' },
+        { space: 'app', signatureLocation: 'prisma.signatures' },
       ),
     ).rejects.toBe(driverError);
   });
 
-  it('rethrowMarkerReadError passes a DRIVER-namespace structured error without a category through unchanged', () => {
+  it('rethrowSignatureReadError passes a DRIVER-namespace structured error without a category through unchanged', () => {
     const closed = structuredError('DRIVER.NOT_CONNECTED', 'Runtime is closed');
 
     expect(() =>
-      rethrowMarkerReadError(closed, { space: 'app', markerLocation: 'prisma_contract.marker' }),
+      rethrowSignatureReadError(closed, {
+        space: 'app',
+        signatureLocation: 'prisma.signatures',
+      }),
     ).toThrow(closed);
   });
 
-  it('rethrowMarkerReadError wraps a structured error outside the DRIVER namespace', () => {
+  it('rethrowSignatureReadError wraps a structured error outside the DRIVER namespace', () => {
     const other = structuredError('RUNTIME.ENCODE_FAILED', 'encode failed');
 
     expect(() =>
-      rethrowMarkerReadError(other, { space: 'app', markerLocation: 'prisma_contract.marker' }),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.MARKER_READ_FAILED', cause: other }));
+      rethrowSignatureReadError(other, {
+        space: 'app',
+        signatureLocation: 'prisma.signatures',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: other }));
   });
 
-  it('rethrowMarkerReadError wraps a plain Error', () => {
+  it('rethrowSignatureReadError wraps a plain Error', () => {
     const plain = new Error('socket reset');
 
     expect(() =>
-      rethrowMarkerReadError(plain, { space: 'app', markerLocation: 'prisma_contract.marker' }),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.MARKER_READ_FAILED', cause: plain }));
+      rethrowSignatureReadError(plain, {
+        space: 'app',
+        signatureLocation: 'prisma.signatures',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED', cause: plain }));
   });
 
-  it('withMarkerReadErrorHandling wraps async query failures', async () => {
+  it('withSignatureReadErrorHandling wraps async query failures', async () => {
     await expect(
-      withMarkerReadErrorHandling(
+      withSignatureReadErrorHandling(
         async () => {
           throw new Error('connection reset');
         },
-        { space: 'app', markerLocation: 'prisma_contract.marker' },
+        { space: 'app', signatureLocation: 'prisma.signatures' },
       ),
-    ).rejects.toMatchObject({ code: 'CONTRACT.MARKER_READ_FAILED' });
+    ).rejects.toMatchObject({ code: 'CONTRACT.SIGNATURE_READ_FAILED' });
   });
 
-  it('parseMarkerRowSafely wraps parse failures', () => {
+  it('parseSignatureRowSafely wraps parse failures', () => {
     expect(() =>
-      parseMarkerRowSafely(
+      parseSignatureRowSafely(
         {},
         () => {
-          throw structuredError('CONTRACT.MARKER_ROW_CORRUPT', 'invariants must be string[]');
+          throw structuredError('CONTRACT.SIGNATURE_ROW_CORRUPT', 'invariants must be string[]');
         },
-        { space: 'ext', markerLocation: '_prisma_marker' },
+        { space: 'ext', signatureLocation: '_prisma_marker' },
       ),
-    ).toThrow(expect.objectContaining({ code: 'CONTRACT.MARKER_ROW_CORRUPT' }));
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.SIGNATURE_ROW_CORRUPT' }));
   });
 });

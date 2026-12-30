@@ -7,7 +7,7 @@
  */
 
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type Cell,
   type CellLine,
@@ -736,7 +736,7 @@ export function buildGrid(
     for (const adj of activeAdjacent) {
       const railCol = adj.lane * colsPerLane;
       const cell = row[railCol];
-      if (cell?.node) continue; // never overlay a node marker
+      if (cell?.node) continue; // never overlay a node glyph
       const line = lineRefFor(adj.edge, adj.lane);
       composeLine(
         row,
@@ -1125,7 +1125,7 @@ function assertSingleOwner(row: CellsRow, isFocus: boolean): void {
       if (isFocus) {
         const roles = new Set(top.map((cl) => cl.line.role));
         if (roles.size > 1) {
-          throw new InternalError(
+          throw new InvariantError(
             'migration-graph layout: single-owner invariant violated — two differently-roled lines share the top plane in one cell',
           );
         }

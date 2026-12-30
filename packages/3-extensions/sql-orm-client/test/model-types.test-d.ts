@@ -1,5 +1,9 @@
-import type { AsyncIterableResult, ResultType } from '@internal/framework-components/runtime';
-import type { Scalars, Shape } from '@internal/sql-contract/types';
+import type {
+  AsyncIterableResult,
+  ResultType,
+  Scalars,
+  Shape,
+} from '@internal/framework-components/runtime';
 import { expectTypeOf, test } from 'vitest';
 import type { Collection } from '../src/collection';
 import type { DefaultModelRow, VariantModelRow } from '../src/types';

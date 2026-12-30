@@ -1,11 +1,11 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
-import type { StreamEvent } from '@prisma/cli-engine';
 import stripAnsi from 'strip-ansi';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import {
   refusedConnection,
   refusedWithDiagnostics,
@@ -128,23 +128,14 @@ function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
 }
 
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
-}
-
 describe('db schema', () => {
-  it('settles as a completed envelope carrying the introspection document', async () => {
+  it('settles as a completed envelope carrying the target and the schema, in a result its published schema describes', async () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toEqual({
-      ok: true,
-      summary: 'Schema read successfully',
+    expect(resultMatchingOutputSchema('db schema', run.envelope)).toEqual({
       target: { familyId: 'sql', id: 'postgres' },
       schema: SCHEMA_IR,
-      meta: { dbUrl: 'postgres://****:****@localhost:5432/appdb' },
-      timings: { total: expect.any(Number) },
     });
   });
 
@@ -378,7 +369,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -390,7 +381,7 @@ describe('db schema', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DRIVER_REQUIRED' },
     });
@@ -402,7 +393,7 @@ describe('db schema', () => {
     );
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
-    const settled = JSON.stringify(run.json.at(-1));
+    const settled = JSON.stringify(run.envelope);
 
     expect(run.exitCode).toBe(2);
     expect(mocks.close).toHaveBeenCalled();
@@ -421,7 +412,7 @@ describe('db schema', () => {
     );
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
-    const settled = JSON.stringify(run.json.at(-1));
+    const settled = JSON.stringify(run.envelope);
 
     expect(run.exitCode).toBe(2);
     expect(settled).toContain('DRIVER.CONNECTION_FAILED');
@@ -434,7 +425,7 @@ describe('db schema', () => {
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: reportedRefusedConnection('db schema'),
     });
@@ -445,21 +436,21 @@ describe('db schema', () => {
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'DRIVER.CONNECTION_FAILED' },
       diagnostics: reportedDiagnostics,
     });
-    expect(JSON.stringify(run.json.at(-1))).not.toContain('secret');
+    expect(JSON.stringify(run.envelope)).not.toContain('secret');
   });
 
   it('lets an internal error reach the engine as a bug at exit 1', async () => {
-    mocks.introspect.mockRejectedValue(new InternalError('an invariant broke'));
+    mocks.introspect.mockRejectedValue(new InvariantError('an invariant broke'));
 
     const run = await harness(ormConfig()).run(['db', 'schema', '--json'], { cwd: '/tmp' });
 
     expect(run.exitCode).toBe(1);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.INTERNAL_ERROR' },
     });
@@ -473,7 +464,7 @@ describe('db schema', () => {
       const run = await harness(ormConfig()).run(['db', 'schema', '--json'], {
         cwd: '/tmp',
       });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -488,7 +479,7 @@ describe('db schema', () => {
       });
 
       expect(run.exitCode).toBe(0);
-      expect(envelopeOf(run.json)).toMatchObject({ ok: true });
+      expect(run.envelope).toMatchObject({ ok: true });
     });
   });
 });

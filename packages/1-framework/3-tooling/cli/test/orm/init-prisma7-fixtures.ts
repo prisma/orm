@@ -132,9 +132,10 @@ export function preparedTarget(
       unread: [],
       warnings: [],
     },
+    facadeAdded: false,
+    existingProject: false,
     installed: [],
     added: undefined,
-    warnings: [],
     ...overrides,
   };
 }
@@ -174,7 +175,12 @@ type ResolveContext = Parameters<typeof resolveInitInputs>[0];
 export function resolveInputs(
   ctx: Omit<
     ResolveContext,
-    'prepareTargetPackage' | 'checkPrisma7Source' | 'warn' | 'packageManager' | 'requiredPeersFor'
+    | 'prepareTargetPackage'
+    | 'checkPrisma7Source'
+    | 'warn'
+    | 'packageManager'
+    | 'runningCli'
+    | 'requiredPeersFor'
   > & {
     readonly requiredPeersFor?: ResolveContext['requiredPeersFor'];
     readonly prepareTargetPackage?: PrepareTargetPackage;
@@ -188,6 +194,7 @@ export function resolveInputs(
     checkPrisma7Source: stubCheck(),
     warn: () => {},
     packageManager: 'pnpm',
+    runningCli: 'prisma@8.0.0-rc.45',
     requiredPeersFor: async (packageName) => ({
       facade: packageName,
       packages: [],

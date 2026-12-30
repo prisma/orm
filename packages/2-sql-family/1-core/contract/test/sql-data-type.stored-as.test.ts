@@ -1,6 +1,6 @@
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   renderSqlTypeName,
@@ -39,7 +39,7 @@ describe('a data type stored as another', () => {
         texts: [{ text: 'datetime', written: true }],
       }),
     ).toThrow(
-      new InternalError(
+      new InvariantError(
         'Data type t/both: a type stored as another declares no texts; its name is the name of the type it is stored as.',
       ),
     );
@@ -53,7 +53,7 @@ describe('a data type stored as another', () => {
         claimsKind: 'enum',
         render: () => 'x',
       }),
-    ).toThrow(InternalError);
+    ).toThrow(InvariantError);
   });
 
   it('is named by the type it is stored as', () => {

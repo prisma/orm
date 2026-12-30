@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-
 import {
   followsRootVersion,
   type MutablePackageJson,
   manifestFollowingRootVersion,
+  releaseVersionsFile,
   restampExtensionVersion,
+  restampTrackedArtefact,
   rewriteManifestByPlan,
   rewriteWorkspaceDepsByPlan,
   stampSkillMetadata,
@@ -315,5 +316,54 @@ describe('rewriteManifestByPlan', () => {
       version: '8.1.0',
       dependencies: { '@prisma/orm-postgres': 'workspace:*', '@internal/utils': 'workspace:8.1.0' },
     });
+  });
+});
+
+describe('releaseVersionsFile', () => {
+  it('records each published package at the version the plan gives it, an Early Access one at its -ea.N version', () => {
+    const plan = {
+      '@prisma/orm-mongo': { version: '8.1.0-ea.0', tag: 'latest', ranges: {} },
+      '@prisma/orm-postgres': { version: '8.1.0', tag: 'latest', ranges: {} },
+    };
+    assert.deepEqual(JSON.parse(releaseVersionsFile(plan)), {
+      '@prisma/orm-mongo': '8.1.0-ea.0',
+      '@prisma/orm-postgres': '8.1.0',
+    });
+  });
+
+  it('writes the packages in name order, one per line, ending in a newline', () => {
+    const plan = {
+      '@prisma/orm-toolchain': { version: '8.1.0', tag: 'latest', ranges: {} },
+      '@prisma/orm-framework': { version: '8.1.0', tag: 'latest', ranges: {} },
+    };
+    assert.equal(
+      releaseVersionsFile(plan),
+      '{\n  "@prisma/orm-framework": "8.1.0",\n  "@prisma/orm-toolchain": "8.1.0"\n}\n',
+    );
+  });
+});
+
+describe('restampTrackedArtefact', () => {
+  const stamped = (version: string) =>
+    `{ "extensions": { "supabase": { "targetId": "postgres", "version": "${version}" } } }`;
+  const restamp = (path: string) =>
+    restampTrackedArtefact(path, stamped('8.0.1'), '8.0.1', '8.1.0');
+
+  it('gives a tracked contract the new stamp', () => {
+    assert.equal(restamp('examples/supabase/src/contract.json'), stamped('8.1.0'));
+  });
+
+  it('leaves what an earlier release stored as it is', () => {
+    const release =
+      'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/8.0.1';
+    assert.equal(restamp(`${release}/postgres/contract.json`), stamped('8.0.1'));
+    assert.equal(restamp(`${release}/postgres/extension/contract.json`), stamped('8.0.1'));
+  });
+
+  it('leaves a migration snapshot as it is', () => {
+    assert.equal(
+      restamp('examples/supabase/migrations/snapshots/0a1b/contract.json'),
+      stamped('8.0.1'),
+    );
   });
 });

@@ -1,4 +1,4 @@
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import { db } from '../prisma/db';
 
 /**
@@ -38,7 +38,7 @@ import { db } from '../prisma/db';
  *      SELECT projection and in the ORDER BY.
  *   4. Typed result row inferred from the SELECT projection, mixing columns from both aliases.
  */
-export async function crossAuthorSimilarity(limit = 10, runtime?: Runtime) {
+export async function crossAuthorSimilarity(limit = 10, runtime?: ClientRuntime) {
   const plan = db.sql.public.post
     .as('p1')
     .innerJoin(db.sql.public.post.as('p2'), (f, fns) => fns.ne(f.p1.userId, f.p2.userId))

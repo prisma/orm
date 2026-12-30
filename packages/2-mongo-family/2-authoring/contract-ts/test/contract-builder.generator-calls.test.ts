@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import { singleGeneratorBinding } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { mongoTestCodecDescriptors } from '@internal/mongo-contract/test';
 import { type as arktype } from 'arktype';
 import { describe, expect, expectTypeOf, it } from 'vitest';

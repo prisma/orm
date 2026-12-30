@@ -1,9 +1,9 @@
 /**
  * Type tests for the arktype-json codec (TML-2357).
  *
- * Spec § Case 3: method-level generic over `S extends Type<unknown>`. Coverage focuses on the literal-preservation property — `S['infer']` flows from the column-author site through `arktypeJsonColumn` into the resolved codec's `TInput` slot. Exercises that:
+ * Spec § Case 3: method-level generic over `S extends ArktypeJsonSchema` (a Standard Schema with arktype's `expression` and `json`). Coverage focuses on the literal-preservation property — `StandardSchemaV1.InferOutput<S>` flows from the column-author site through `arktypeJsonColumn` into the resolved codec's `TInput` slot. Exercises that:
  *
- * - the helper's return-type `codecFactory` slot carries `ArktypeJsonCodecClass<S['infer']>`, with the schema's TS-level inferred shape preserved.
+ * - the helper's return-type `codecFactory` slot carries `ArktypeJsonCodecClass<StandardSchemaV1.InferOutput<S>>`, with the schema's TS-level inferred shape preserved.
  * - the column spec's `codecId` is `'arktype/json@1'`.
  * - `ColumnInputType` extraction recovers the schema's inferred shape.
  * - the descriptor's factory returns the erased `ArktypeJsonCodecClass<unknown>` form (since `S` is unavailable at descriptor-factory time; only the IR is).

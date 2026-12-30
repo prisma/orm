@@ -11,7 +11,7 @@ const entryList: ContractField = {
   type: {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName: 'Entry',
   },

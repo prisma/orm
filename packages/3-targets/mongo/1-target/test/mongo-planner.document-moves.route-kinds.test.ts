@@ -354,9 +354,9 @@ describe('MongoMigrationPlanner, a route when the plan without the statements dr
       emptied: why.includes('the drop removes only the emptied collection'),
     }).toEqual({
       followedDrops: [
-        { kind: 'model', namespaceId: '__unbound__', model: 'A' },
-        { kind: 'model', namespaceId: '__unbound__', model: 'B' },
-        { kind: 'model', namespaceId: '__unbound__', model: 'Legacy' },
+        { kind: 'model', namespaceId: 'unbound', model: 'A' },
+        { kind: 'model', namespaceId: 'unbound', model: 'B' },
+        { kind: 'model', namespaceId: 'unbound', model: 'Legacy' },
       ],
       asked: true,
       answer: true,

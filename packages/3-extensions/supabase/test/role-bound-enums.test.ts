@@ -40,7 +40,7 @@ const storage = {
 } as const;
 const enumContract = {
   ...base,
-  capabilities: { sql: { interactiveTransactions: true } },
+  requiredCapabilities: ['conn.interactiveTransactions'],
   domain: {
     namespaces: {
       public: {
@@ -61,7 +61,7 @@ const enumContract = {
 } as const;
 
 type EnumContract = Contract<SqlStorage> & {
-  readonly capabilities: (typeof enumContract)['capabilities'];
+  readonly requiredCapabilities: (typeof enumContract)['requiredCapabilities'];
   readonly domain: (typeof enumContract)['domain'];
   readonly storage: (typeof enumContract)['storage'];
 };
@@ -98,7 +98,7 @@ describe('enums and nativeEnums on a role-bound client', () => {
       contract: enumContract,
       jwtSecret,
       url: 'postgres://localhost/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const anon = db.asAnon();
     const user = await db.asUser(await userJwt());

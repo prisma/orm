@@ -37,7 +37,7 @@ function ModelCard({ modelName, model }: { modelName: string; model: ContractMod
                   {relation.cardinality === '1:N' ? '\u21C9' : '\u2192'} {relationName}
                 </span>
                 <span className="col-type">
-                  {relation.cardinality} {'\u2192'} {relation.to}
+                  {relation.cardinality} {'\u2192'} {relation.to.namespace}.{relation.to.model}
                 </span>
               </div>
             ))}
@@ -98,7 +98,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function BadgeList({ items }: { items: string[] }) {
+function BadgeList({ items }: { items: readonly string[] }) {
   if (items.length === 0) {
     return (
       <div className="capabilities">
@@ -118,11 +118,6 @@ function BadgeList({ items }: { items: string[] }) {
 }
 
 export function ContractView({ contract }: { contract: Contract }) {
-  const capabilityFlags = Object.entries(contract.capabilities).flatMap(([namespace, flags]) =>
-    Object.entries(flags)
-      .filter(([, enabled]) => enabled)
-      .map(([key]) => `${namespace}/${key}`),
-  );
   const extensionNames = Object.keys(contract.extensions);
 
   return (
@@ -151,7 +146,7 @@ export function ContractView({ contract }: { contract: Contract }) {
       </Section>
 
       <Section title="Capabilities">
-        <BadgeList items={capabilityFlags} />
+        <BadgeList items={contract.requiredCapabilities} />
       </Section>
 
       <Section title="Extensions">

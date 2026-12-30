@@ -57,9 +57,9 @@ describe('PostgresContractView', () => {
     expect(view.storage.storageHash).toBe(contract.storage.storageHash);
   });
 
-  it('the default __unbound__ schema is keyed by its raw id under view.namespace', () => {
+  it('the default unbound schema is keyed by its raw id under view.namespace', () => {
     // Mirror the facade's keying: the default schema is reachable under its raw
-    // `__unbound__` id. Hand-built since the committed namespaced fixture uses
+    // `unbound` id. Hand-built since the committed namespaced fixture uses
     // only named schemas.
     const withDefault = {
       ...contract,
@@ -67,8 +67,8 @@ describe('PostgresContractView', () => {
         ...contract.storage,
         namespaces: {
           ...contract.storage.namespaces,
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             kind: 'postgres-schema',
             entries: { table: { widgets: { columns: {} } } },
           },
@@ -78,7 +78,7 @@ describe('PostgresContractView', () => {
 
     const view = PostgresContractView.from(withDefault);
     expect(
-      (view.namespace as Record<string, { table: Record<string, unknown> }>)['__unbound__']?.table[
+      (view.namespace as Record<string, { table: Record<string, unknown> }>)['unbound']?.table[
         'widgets'
       ],
     ).toBeDefined();

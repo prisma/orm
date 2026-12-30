@@ -8,7 +8,7 @@
 // `license-checker`); enterprise consumers will be blocked from
 // depending on packages that ship without one.
 //
-// Wired into `.github/workflows/ci.yml` via the `lint` job (as
+// Wired into `.github/workflows/ci.yml` via the `lint-repository` job (as
 // `pnpm lint:manifests`). Also runnable locally:
 //   pnpm lint:manifests
 //

@@ -6,6 +6,801 @@ Changelog tracking starts at **v0.12.0**, the first release cut after this conve
 
 <!-- New release entries go here, newest first, each mirroring docs/releases/v<version>.md under a `## v<version>` header. -->
 
+## v8.0.1
+
+This is release 8.0, the first stable release of Prisma 8. It is published as `8.0.1`; there is no `8.0.0`. It is the code of `8.0.0-rc.30`, so between those two only package versions change. Every project on a release candidate writes new Prisma entries in `package.json` by hand, as [below](#what-to-write-in-packagejson).
+
+- **A new project:** run `prisma orm init` with `prisma` 8.0.1 or later, which writes the entries for you. See the [docs](https://www.prisma.io/docs/orm).
+- **A Prisma 7 application:** follow the [migration guides](https://www.prisma.io/docs/guides/upgrade-prisma-orm), not the steps here.
+
+**Coming from `8.0.0-rc.29` or earlier?** Most projects are, because `8.0.0-rc.30` came out just before this release. Upgrade in this order:
+
+1. Before you change anything, have `8.0.0-rc.29` deployed to every database, with no pending migration left. If you are on an earlier release, follow each guide up to `8.0.0-rc.29` first, in order ([app](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/app/upgrades), [extension](https://github.com/prisma/orm/tree/v8.0.1/skills/prisma-8/upgrading/extension/upgrades)). A database that skips this can refuse later migrations.
+2. Follow the guide to `8.0.0-rc.30`: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Install every `@prisma/orm-*` package released with the ORM at exactly `8.0.0-rc.30`, and the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`. If you use Prisma Composer, move it to the version that `prisma` depends on, as [below](#with-prisma-composer). This is the step that changes code. Do not deploy yet.
+3. Follow the guide to 8.0: the [app guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.30-to-8.0/) or the [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/).
+4. Deploy, and do for each database what "[Deploy and sign every database](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/instructions.md#deploy-and-sign-every-database)" in the guide to `8.0.0-rc.30` says. The commands depend on whether your project keeps migrations.
+
+**Coming from `8.0.0-rc.30`:** do step 3 and deploy. Nothing needs signing, if you did what its guide says at that deploy.
+
+**If you use ParadeDB,** stay on `8.0.0-rc.29` until a ParadeDB extension is published for this release. ParadeDB maintains one, [`@paradedb/prisma-paradedb`](https://github.com/paradedb/prisma-paradedb); it is not one of the packages below.
+
+The breaking changes since `8.0.0-rc.29` are listed in the [v8.0.0-rc.30 release notes](https://github.com/prisma/orm/releases/tag/v8.0.0-rc.30). The `prisma-8` agent skill, which ships inside the Prisma packages, applies the guides for you: ask your agent to upgrade Prisma to 8.0.
+
+The ORM commands of this release need a `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.1`. The first is published shortly after this release. `pnpm view prisma versions --json` lists the versions, and `pnpm view prisma@<version> dependencies` shows what one depends on. Leave out the versions with `-dev.` in them, which are development builds. If none depends on `8.0.1` yet, wait before you upgrade.
+
+## Maturity levels
+
+Each package now has a [maturity level](https://www.prisma.io/docs/versioning-and-support#maturity-levels), and its version shows it.
+
+- **Generally Available (GA), `8.0.1`:** PostgreSQL, what every database shares, and most extensions: `@prisma/orm-postgres`, `@prisma/orm-target-postgres`, `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-sql`, `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis`, `@prisma/orm-extension-arktype-json`, `@prisma/orm-extension-middleware-cache`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth`. An application built on what is GA upgrades to any later 8.x release with no changes, apart from the [exceptions in the policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change).
+- **Early Access, `8.0.1-ea.0`:** any new version may change the package. These are:
+  - MongoDB: `@prisma/orm-mongo`, `@prisma/orm-family-mongo`, `@prisma/orm-target-mongo`
+  - MySQL: `@prisma/orm-mysql`, `@prisma/orm-target-mysql`
+  - MariaDB: `@prisma/orm-mariadb`, `@prisma/orm-target-mariadb`
+  - SQLite: `@prisma/orm-sqlite`, `@prisma/orm-target-sqlite`
+  - Supabase: `@prisma/orm-extension-supabase`
+
+A GA package can hold a function that is not finished. Its name starts with `ea_`, `preview_` or `rc_`, and any release may change it. Prisma Composer is not GA: it is at `0.x`, and any release of it may contain breaking changes.
+
+Only the newest release of Prisma 8 receives fixes. The release candidates are no longer maintained. Prisma 7 receives fixes for 18 months after this release.
+
+## What to write in `package.json`
+
+The release candidates were listed at one exact version, which never moves. So write the new entries by hand, then install. In a repository with several packages, change every `package.json` that lists a Prisma package: if one keeps the old versions, both sets are installed side by side, and ORM commands can stop with `CLI.SECOND_PACKAGE_COPY`.
+
+If your entries have a caret, such as `^8.0.0-rc.29`, do not run an update first. It moves the GA packages to `8.0.1` without the steps of the guides, and leaves the Early Access ones on a release candidate, a mix that does not work.
+
+In the examples, `prisma` is a development dependency, and its `8.0.1` stands for the version whose `@prisma/orm-toolchain` dependency is `8.0.1`.
+
+### With PostgreSQL
+
+A caret on every GA package. An ordinary update then moves them all to each later release together.
+
+```jsonc
+"@prisma/orm-postgres":        "^8.0.1",
+"@prisma/orm-framework":       "^8.0.1",
+"@prisma/orm-family-sql":      "^8.0.1",
+"@prisma/orm-target-postgres": "^8.0.1",
+"@prisma/orm-toolchain":       "^8.0.1",
+"prisma":                      "^8.0.1"
+```
+
+GA extensions get the same: `@prisma/orm-extension-pgvector`, `@prisma/orm-extension-postgis`, `@prisma/orm-extension-arktype-json`, `@prisma/orm-extension-middleware-cache`, `@prisma/orm-postgres-contrib` and `@prisma/orm-better-auth` are each `"^8.0.1"`.
+
+An Early Access extension gets a tilde, and the other entries keep their carets:
+
+```jsonc
+"@prisma/orm-extension-supabase": "~8.0.1-ea.0"
+```
+
+### With MongoDB, MySQL, MariaDB or SQLite
+
+A tilde on every entry, the GA packages too: `~8.0.1-ea.0` for an Early Access package and `~8.0.1` for a GA one. No update then moves part of the project to a release its database package cannot follow. At each later release you edit these lines by hand.
+
+```jsonc
+// SQLite
+"@prisma/orm-sqlite":        "~8.0.1-ea.0",
+"@prisma/orm-target-sqlite": "~8.0.1-ea.0",
+"@prisma/orm-framework":     "~8.0.1",
+"@prisma/orm-family-sql":    "~8.0.1",
+"@prisma/orm-toolchain":     "~8.0.1",
+"prisma":                    "~8.0.1"
+```
+
+| Database | Entries at `~8.0.1-ea.0` | Entries at `~8.0.1` |
+| --- | --- | --- |
+| MongoDB | `@prisma/orm-mongo`, `@prisma/orm-family-mongo`, `@prisma/orm-target-mongo` | `@prisma/orm-framework`, `@prisma/orm-toolchain`, `prisma` |
+| MySQL | `@prisma/orm-mysql`, `@prisma/orm-target-mysql` | `@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-toolchain`, `prisma` |
+| MariaDB | `@prisma/orm-mariadb`, `@prisma/orm-target-mariadb`, `@prisma/orm-mysql`, `@prisma/orm-target-mysql` | `@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-toolchain`, `prisma` |
+| SQLite | `@prisma/orm-sqlite`, `@prisma/orm-target-sqlite` | `@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-toolchain`, `prisma` |
+
+A GA extension or `@prisma/orm-better-auth` in such a project is `~8.0.1` too.
+
+pnpm writes an exact version for an Early Access package when it adds or updates it. Put the tilde back.
+
+### With Prisma Composer
+
+An application that lists `@prisma/composer`, or a package whose name starts with `@prisma/composer-`, writes every Prisma entry at an exact version, whatever its database, because each `prisma` carries one Composer version and one ORM release:
+
+```jsonc
+"@prisma/orm-postgres":          "8.0.1",
+"@prisma/orm-framework":         "8.0.1",
+"@prisma/orm-family-sql":        "8.0.1",
+"@prisma/orm-target-postgres":   "8.0.1",
+"@prisma/orm-toolchain":         "8.0.1",
+"@prisma/composer":              "0.47.0",  // example: see below
+"@prisma/composer-prisma-cloud": "0.47.0",  // example: see below
+"prisma":                        "8.0.1"
+```
+
+An Early Access package is `"8.0.1-ea.0"`. For the Composer packages, write the Composer version that `prisma` 8.0.1 lists in its dependencies, which `pnpm view prisma@8.0.1 dependencies` shows. `0.47.0` is only an example.
+
+Composer moves in both steps, to `8.0.0-rc.30` and to 8.0: each time, to the version that step's `prisma` depends on. Composer has breaking changes of its own, so before you deploy read its [release notes](https://github.com/prisma/composer/releases) for every version you cross.
+
+### In an extension you maintain
+
+Under `peerDependencies`, a caret on each GA package, `"^8.0.1"`, and a tilde on each Early Access one, `"~8.0.1-ea.0"`. If you use anything of a GA package whose name starts with `ea_`, `preview_` or `rc_`, write a tilde on that package too, `"~8.0.1"`, because the next release may change it. Never write `8.0.0`: no Prisma package has that version, and `~8.0.0-ea.0` accepts old release candidates. In an application on release 8.0, a version of your extension that lists an exact release candidate does not fit: npm refuses the install, and pnpm, Yarn and Bun install it with a peer dependency warning. So publish one built on 8.0. The [extension guide](https://github.com/prisma/orm/blob/v8.0.1/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.30-to-8.0/) has the rest.
+
+## Known problems
+
+None of these is new in this release: `8.0.0-rc.30` has them too. The last two concern packages in Early Access.
+
+- **In a callback, a required field of a variant that shares its base's table is typed as nullable.** So is the result of an operation on it, and `updateAll((b) => ({ flagged: b.severity.ilike('%x%') }))` does not compile when `flagged` is required. An update of such a field accepts an operation's result that can be null, which PostgreSQL then refuses. A later 8.x release will correct this, and that second kind of update then stops compiling.
+- **`create()` can compile without a required foreign key.** A callback on any relation of the model is enough for TypeScript, so a row that leaves out another required foreign key compiles, and the database refuses it. Give every required foreign key its value, or a callback on its own relation that creates or connects the row it points to. An `id` without a default can be left out in the same way, so always give it.
+- **On a new hosted Supabase project, `prisma db sign` and `prisma db verify` exit with an error** (`MIGRATION.SIGN_SPACES_NOT_SIGNED`, `CONTRACT.SCHEMA_VERIFICATION_FAILED`), because `@prisma/orm-extension-supabase` describes an older version of Supabase's own tables. `db sign` still signs your application when its message says `signed "app"`, which is all this upgrade needs. Let a deploy script that stops on errors allow for this one. Migrations and queries work.
+- **On MongoDB, `include()` loses the value of a field that is stored under the relation's name,** such as `authorId String @map("author")` beside a relation named `author`. Give the relation another name in your schema.
+
+## v8.0.0-rc.30
+
+This is the release candidate that release 8.0 is made from. Both ORM clients refuse a filter value that is `undefined`, and refuse a write whose filter has no condition, so a missing value can no longer widen a query. An application declares its own PostgreSQL extensions, in the schema it chooses. Names that were deprecated during the release candidates are gone. The collection of a polymorphic model's variant, such as `db.orm.public.Bug`, now covers only that variant's rows, and no error reports the change. New in this release: text search with pg_trgm, unaccent and fuzzystrmatch, trees with ltree, pgvector's other distances and its indexes, many more PostGIS functions, and index sort order on every SQL database.
+
+The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Each opens with the order to do the steps in. Each breaking change below names the main change ids to look for in the guides, which list the rest.
+
+Every PostgreSQL, MySQL and MariaDB contract that uses a ready-made capability list, such as `postgres18` or `+mysql8_4`, gets a new profile hash. So does an extension's own contract, such as Supabase's. So each existing database is signed once more: `prisma db update` does that by itself for the application (an extension's own signature can stay as it is, and nothing fails because of it), and a project that keeps migrations runs `prisma db sign` in the deploy, as the guides say. Storage hashes change only for the contracts the guides name, so most projects have no migration to write. A PostgreSQL contract must now list the capabilities it requires; one that lists none no longer emits.
+
+The ORM commands of this release need the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.30`, which is published shortly after this release. The toolchain now requires `@prisma/cli-engine` `0.12.5` exactly.
+
+## Breaking changes
+
+- **Now rejected: a filter value that is `undefined`,** by the compiler where the type shows it and at run time everywhere else, with `ORM.ARGUMENT_INVALID`. It used to be left out, so `where({ id }).deleteAll()` with `id` undefined deleted every row. This holds for filter objects, comparisons such as `eq()` and `in()`, arguments to a contributed method such as pgvector's, and a callback that returns no condition, in the SQL and MongoDB clients. A prepared statement's parameter that is `undefined`, which used to be sent as `NULL`, is refused with `RUNTIME.PREPARE_MISSING_PARAM`. `with()` refuses a function that returns a number, `true` or a non-empty string. Check a required value before the query, put an optional filter in `with()` or `optionalFilters()`, and pass `null` to match rows that have no value. See `undefined-in-filter-objects`, `undefined-in-comparisons`, `callback-returns-a-condition`, `undefined-in-contributed-methods`, `undefined-prepared-parameter`, `with-result-must-be-an-object`, `mongo-undefined-filter-value-is-refused` and `mongo-prepared-parameter-undefined` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31494](https://github.com/prisma/orm/pull/31494), [#31518](https://github.com/prisma/orm/pull/31518), [#31524](https://github.com/prisma/orm/pull/31524), [#31527](https://github.com/prisma/orm/pull/31527))
+
+  Before:
+
+  ```ts
+  db.orm.public.Article.where({ tenantId, status }).all(); // status may be undefined
+  ```
+
+  After:
+
+  ```ts
+  import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+
+  db.orm.public.Article.where({ tenantId }).with(optionalFilters({ status })).all();
+  ```
+
+- **Now rejected: a write whose filter has no condition,** with `ORM.WHERE_MISSING`: `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount`, and `upsert` on MongoDB. `where({})` and `variant(...)` alone are not conditions. To change every row on purpose, write `where(all())`. On MongoDB that does not satisfy `updateFirst`, `deleteFirst` or `upsert`, which need a condition that names the document. A nested `updateFirst` or `deleteFirst` without a `where` now throws the same code. See `write-with-an-empty-filter-is-refused`, `variant-is-not-a-filter`, `nested-missing-where-code` and `mongo-write-with-an-empty-filter-is-refused` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31517](https://github.com/prisma/orm/pull/31517), [#31524](https://github.com/prisma/orm/pull/31524))
+
+  Before:
+
+  ```ts
+  await db.orm.public.Session.where({}).deleteAll();
+  ```
+
+  After:
+
+  ```ts
+  import { all } from '@prisma/orm-postgres/orm-client';
+
+  await db.orm.public.Session.where(all()).deleteAll();
+  ```
+
+- **Now rejected: a PostgreSQL contract that does not list the capabilities it requires.** It used to get the newest version's list and the driver's by default, with a warning. A Prisma schema lists them in a `capabilities` block, or its config does, beside the contract path; `defineContract` and `prisma7Schema` take `requiredCapabilities`. The list to add is the one the contract already had, so on its own it changes no hash. Only the source is checked: a stored `contract.json` needs nothing. MySQL, MariaDB and SQLite already refused such a contract. A source that a config builds itself, with `prismaContract(...)` or `prisma7Contract(...)`, is refused too when it has no list, on every SQL database, and `prisma7Contract` without `requiredCapabilities` no longer compiles. An explicit empty list is still accepted there. See `built-source-lists-capabilities` in the app guide. The warning `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED` and the empty export `postgresAdapterCapabilities` are gone. See `postgres-schema-lists-capabilities`, `postgres-define-contract-lists-capabilities`, `prisma7-schema-lists-capabilities`, `postgres-built-source-lists-capabilities` and `postgres-adapter-capabilities-removed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `postgres-define-contract-lists-capabilities`, `missing-capability-list-default-removed` and `create-execution-context-takes-no-driver` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31550](https://github.com/prisma/orm/pull/31550), [#31564](https://github.com/prisma/orm/pull/31564))
+
+  Before:
+
+  ```prisma
+  // use prisma-8
+
+  model User {
+    id Int @id
+  }
+  ```
+
+  After:
+
+  ```prisma
+  // use prisma-8
+
+  capabilities {
+    +postgres18
+    +postgresDriver
+  }
+
+  model User {
+    id Int @id
+  }
+  ```
+
+- **A variant's own collection covers only that variant.** `db.orm.public.Bug` is now the same collection as `db.orm.public.Task.variant('bug')`, with `Task`'s fields and its own. It used to read, update and delete every row of the table that the variants share. For a variant with its own table it covered that table alone; now a create writes both tables and a delete removes both rows. Relations to a variant change in the same way. **Neither the compiler nor an error reports the changed reads and bulk writes,** so check each use before you deploy. A create on `db.orm.public.Bug` now needs the base model's required fields. The type of the collection is `VariantCollection<Contract, 'Bug', 'public'>`, no longer `Collection<Contract, 'Bug'>`. After `variant('bug')`, most errors now have `Bug` in the message and in `meta.model`. In earlier releases a delete, a create, or adding `@@map` to a variant could leave a base row without its variant row, which the variant's collection does not show; the guide has a query that finds them. On MySQL and MariaDB, a variant with its own table cannot be created through the ORM client, because that create needs the capability `db.returning`, which Prisma does not list for these databases: the call is refused with `ORM.CAPABILITY_MISSING`. Do not add the capability to the contract, although the error suggests it. To create a row, insert both rows with the SQL query builder in one transaction; in place of an `upsert()`, look for the row first. See `variant-model-collection-is-its-base-narrowed` and `own-table-variant-missing-row` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `variant-model-collection-is-its-base-narrowed` and `include-of-a-variant-names-its-base` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31565](https://github.com/prisma/orm/pull/31565))
+
+  Before:
+
+  ```ts
+  await db.orm.public.Bug.all(); // every row of tasks, features included
+  ```
+
+  After, where every row was meant:
+
+  ```ts
+  await db.orm.public.Task.all();
+  ```
+
+- **Now rejected: a create of a polymorphic row without its variant, or without a field the variant requires.** `create()`, `createAll()`, `createAndCount()` and `upsert()` on the base model, and a nested create, need `variant('bug')`, also when the discriminator has a default (`ORM.VARIANT_REQUIRED`). Through the variant, a missing or `null` required field is refused (`ORM.FIELD_REQUIRED`). Both could store a damaged row. On every model, `create()` no longer compiles without a required key field such as `authorId`, unless the row has a relation callback; the database refused such a row before. An error's `meta.variant` is always the discriminator value, and the model's name is in `meta.variantModel`. On MySQL and MariaDB, a variant with its own table is created with SQL, as the entry above says. See `create-needs-variant`, `variant-create-needs-required-fields`, `create-needs-foreign-key-or-callback` and `error-meta-variant-is-the-discriminator-value` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). To find rows that earlier releases stored with null in a required field, see `shared-table-variant-null-in-required-field` in the app guide. ([#31555](https://github.com/prisma/orm/pull/31555))
+
+  Before:
+
+  ```ts
+  await db.orm.public.Task.create({ title: 'Crash', type: 'bug' } as never);
+  ```
+
+  After:
+
+  ```ts
+  await db.orm.public.Task.variant('bug').create({ title: 'Crash', severity: 'high' });
+  ```
+
+- **Now rejected: an extension package that declares its own PostgreSQL extension. The application declares it.** The pgvector, PostGIS and citext packages no longer declare or create the extension they need, so your contract declares it, in the schema you choose. Without the declaration, the first migration that creates a column of its type fails. If the project already has migrations, also add `this.createExtension({ schema: 'public', extension: 'vector' })` to the first one that uses the type, as the guide says; otherwise a new database stops with `type "vector" does not exist`. An extension in Prisma's own schema `prisma` is refused, and a Prisma 7 schema's `extensions` list is now declared where the list says, or in `namespace unbound` when it names no schema, and includes `vector`, `postgis` and `citext`, which changes the storage hash. Extension packages may no longer declare a PostgreSQL extension. ParadeDB users stay on `8.0.0-rc.29` until a ParadeDB extension is published for this release: `@prisma/orm-extension-paradedb` `8.0.0-rc.29` is refused at `contract emit`. ParadeDB maintains its own extension as [`@paradedb/prisma-paradedb`](https://github.com/paradedb/prisma-paradedb). See `declare-extension-for-pack`, `extension-in-prisma-schema` and `prisma7-listed-extension-unbound` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `pack-declares-no-extension` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31495](https://github.com/prisma/orm/pull/31495), [#31502](https://github.com/prisma/orm/pull/31502))
+
+  Before:
+
+  ```prisma
+  model Document {
+    id        Int                @id
+    embedding pgvector.Vector(3)
+  }
+  ```
+
+  After, for an extension in the schema `public`:
+
+  ```prisma
+  extension vector {}
+
+  model Document {
+    id        Int                @id
+    embedding pgvector.Vector(3)
+  }
+  ```
+
+- **Now rejected: type names that were renamed during the release candidates.** On PostgreSQL `SmallInt`, `BigIntNumber`, `Numeric`, `UnboundedInt`, `Real`, `VarChar` and `VarBit`, on SQLite `BigIntNumber`, on MongoDB `Int64`, and `sql.String(n)` everywhere no longer resolve, nor do their `type.*` helpers. The guides' script rewrites them; the emitted contract does not change. See `removed-renamed-type-names` and `removed-renamed-type-helpers` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31474](https://github.com/prisma/orm/pull/31474))
+
+  Before:
+
+  ```prisma
+  visits SmallInt
+  code   VarChar(12)
+  ```
+
+  After:
+
+  ```prisma
+  visits Int2
+  code   Varchar(12)
+  ```
+
+- **Now rejected: a `conflictOn` that is not a list of one unique key's field names.** `upsert()` took an object and ignored its values. `createAll()`, `createAndCount()` and nested `create()` already took a list, and now accept only the fields of exactly one unique key. On MySQL and MariaDB, an upsert that could collide on another declared unique index is refused. See `upsert-conflict-on-is-a-list`, `conflict-on-names-one-conflict-target` and `upsert-refuses-another-unique-index` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31498](https://github.com/prisma/orm/pull/31498), [#31500](https://github.com/prisma/orm/pull/31500))
+
+  Before:
+
+  ```ts
+  conflictOn: { email: 'ada@example.com' }
+  ```
+
+  After:
+
+  ```ts
+  conflictOn: ['email']
+  ```
+
+- **Now rejected: a create through a filtered collection whose row is outside its `where()`.** `create()`, `createAll()` and `createAndCount()` ignored the filter; a row outside it is now refused with `ORM.ARGUMENT_INVALID` and nothing is written. `upsert()` honors `where()` too. A limit, offset, cursor or `distinct` before these writes is refused. See `creates-honor-where` and `creates-refuse-paging` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31501](https://github.com/prisma/orm/pull/31501))
+- **Now rejected: inputs the SQL ORM client and query builder used to ignore.** An unknown column in a callback throws `ORM.COLUMN_UNKNOWN`; `cursor()` without `orderBy()` throws; `.returns()` with an unregistered codec throws; shorthand `where()` on a field that has no equality, such as `Json`, does not compile; an explicit PostgreSQL pool or client must be a `pg.Pool` or `pg.Client`. See `builder-field-reads-refuse-unknown-columns`, `cursor-needs-order-by`, `raw-returns-refuses-unregistered-codec`, `shorthand-where-needs-equality` and `explicit-pool-binding-is-checked` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31470](https://github.com/prisma/orm/pull/31470))
+- **Now rejected: `outerFullJoin()` and `outerRightJoin()` without the capability** `db.fullJoin` or `db.rightJoin`. The call is a type error. The ready-made lists contain them where the database has them, and `sqlite3_39` is a new list for SQLite 3.39 and later, which both joins need. The PostgreSQL, MySQL and MariaDB lists change, and with them the profile hash of every contract that uses one. See `capability-lists-gain-outer-joins` and `outer-joins-need-capabilities` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31496](https://github.com/prisma/orm/pull/31496))
+- **Now rejected: a `nulls` placement in an index without `db.indexNullsOrder`,** which only the PostgreSQL lists contain. MySQL, MariaDB and SQLite cannot store one, and refuse it at `contract emit`. So does PostgreSQL for `sort(...)` on an index type with no order, such as `gin`. See `postgres-lists-gain-index-nulls-order`, `index-nulls-needs-capability` and `index-type-without-column-order` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31506](https://github.com/prisma/orm/pull/31506))
+- **Now rejected: `transaction()` on MySQL, MariaDB and SQLite without `conn.interactiveTransactions`,** as it already did on PostgreSQL. Without it the call is a type error, and is refused at run time with `ORM.CAPABILITY_MISSING`. `prisma orm init` writes the driver's list that contains it; add it if your contract has only the database's. See `transaction-needs-driver-capabilities` and `transaction-needs-a-contract-type-that-requires-it` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31483](https://github.com/prisma/orm/pull/31483))
+
+  Before:
+
+  ```prisma
+  capabilities {
+    +sqlite3_38
+  }
+  ```
+
+  After:
+
+  ```prisma
+  capabilities {
+    +sqlite3_38
+    +sqliteDriver
+  }
+  ```
+
+- **Only `db.close()` closes a client.** `db.runtime()` and `db.connect()` return a `ClientRuntime`, which has no `close()`, `prepare()` or `telemetry()`. Use `db.close()` and `db.prepare()`. See `client-runtime-is-queryable` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31499](https://github.com/prisma/orm/pull/31499))
+- **The `lints()` and `budgets()` middleware are removed,** with their `LINT.*` and `BUDGET.*` error codes and the `selectAllIntent` of a select. Nothing replaces them; delete them from `middleware`. See `lints-and-budgets-middleware-removed`, `lint-and-budget-error-codes-removed` and `select-all-intent-removed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31473](https://github.com/prisma/orm/pull/31473))
+- **Now rejected: `.defaultSql()` in a TypeScript contract.** Use `.default(now())`, `.default(autoincrement())` or `` .default(sql`...`) ``. See `remove-default-sql` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31544](https://github.com/prisma/orm/pull/31544))
+
+  Before:
+
+  ```ts
+  field.column(textColumn).defaultSql('gen_random_uuid()')
+  ```
+
+  After:
+
+  ```ts
+  import { sql } from '@prisma/orm-postgres/contract-builder';
+
+  field.column(textColumn).default(sql`gen_random_uuid()`)
+  ```
+
+- **On PostgreSQL, the database enforces a variant's required fields.** When a variant shares its base model's table, its required field gets a check constraint, so its contract's storage hash changes and the next migration adds the check. The migration stops before changing anything if a row of the variant has no value. **Now rejected:** a check of your own whose name has the form Prisma gives these. See `required-variant-field-check` and `required-check-name-reserved` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `check-expression-input-required-in-variants` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31520](https://github.com/prisma/orm/pull/31520))
+- **After `variant()`, the result has only what you selected, and an update applies both tables' defaults.** `select` and `include` before `variant()` stay in the result's type, so reading a field you did not select no longer compiles; it was `undefined`. An update of a variant with its own table applies the update defaults of both tables, such as a `temporal.UpdatedAt` in each. See `variant-keeps-select-and-include` and `variant-update-applies-both-tables-defaults` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31552](https://github.com/prisma/orm/pull/31552))
+- **Now rejected: a `db.fragment` that declares a variant's required field `.optional()`, on that variant.** The column is nullable, but the field is required on the variant, so declare it without `.optional()`. See `fragment-declares-required-variant-field-required` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31565](https://github.com/prisma/orm/pull/31565))
+- **Now rejected: a collection class for a variant model.** Register the class for the base model, and reach the variant with `db.orm.public.Bug` or `variant('bug')`. See `variant-collection-class-refused` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31516](https://github.com/prisma/orm/pull/31516))
+- **Duplicate names are removed from the citext package.** Use `citext()` in place of `citextColumn()`, and the default export of its `control` entrypoint in place of the named one. See `citext-column-removed` and `citext-extension-descriptor-removed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31554](https://github.com/prisma/orm/pull/31554))
+- **Now rejected: stored files without a `formatVersion`.** A `migration.json`, ref, contract or snapshot that `8.0.0-rc.25` or an earlier release wrote, and that no upgrade script has rewritten, stops commands with `MIGRATION.FORMAT_VERSION_MISSING` or `CONTRACT.FORMAT_VERSION_MISSING`. A project that followed the guide to `8.0.0-rc.26` has nothing to do. See `format-version-0-refused` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31545](https://github.com/prisma/orm/pull/31545))
+- **Now rejected: `--from` on `db migrate --dry-run` and `migration status`.** Both always read the database. With `--from` they previewed a database that did not exist, and could refuse a correct deploy. Point `--db` at the database you want to preview; read access to Prisma's own tables is enough. A config without a driver now gives these commands and `migration log` `CONFIG.DRIVER_REQUIRED`. See `dry-run-and-status-take-no-from`, `status-origin-given-unknown-removed` and `missing-driver-is-driver-required` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31522](https://github.com/prisma/orm/pull/31522))
+
+  Before:
+
+  ```sh
+  prisma db migrate --dry-run --from staging --to production
+  ```
+
+  After:
+
+  ```sh
+  prisma db migrate --dry-run --to production --db "$PRODUCTION_READ_URL"
+  ```
+
+- **`prisma migration ref set <a> <b>` adds the data changes `<b>` requires to `<a>`,** when `<b>` is a ref. A promotion used to drop them. See `ref-set-promotion-keeps-both-refs-invariants` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31519](https://github.com/prisma/orm/pull/31519))
+- **`--json` codes and fields that scripts read changed once more.** Each `prisma orm init` warning and each migration planner warning has a code of its own in place of `CLI.INIT_WARNING`, `CLI.INIT_NOTE` and `MIGRATION.PLANNER_WARNING`, and the `kind` of each conflict in `meta.conflicts` is now a code. A failed ledger read is `CONTRACT.LEDGER_READ_FAILED`. `MIGRATION.NO_INVARIANT_PATH` has a new `meta`, and `migration status` reports `pending` when a database at the ref's contract still lacks data changes. The programmatic `db migrate` result has `signature.storageHash` in place of `signatureHash`. See `init-warnings-have-own-codes`, `planner-warnings-have-own-codes`, `ledger-read-failed-code`, `no-invariant-path-payload`, `status-data-changes-pending` and `control-api-migrate-signature` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31488](https://github.com/prisma/orm/pull/31488), [#31464](https://github.com/prisma/orm/pull/31464), [#31525](https://github.com/prisma/orm/pull/31525))
+- **`@prisma/orm-extension-supabase` (Early Access): `.supabase` runs as the role the client logs in as.** With the project's own `postgres` connection string it can now read the `auth` tables with no grants. Writes to `auth.*` through `.supabase` now succeed too: treat it as read-only, and manage users with Supabase's Auth admin API. An application that logs in as another role and granted `service_role` access to them loses those reads. See `supabase-admin-root-login-role` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31486](https://github.com/prisma/orm/pull/31486))
+- **The toolchain requires `@prisma/cli-engine` `0.12.5`.** A project or extension that pins the engine itself, directly or through `overrides` or `resolutions`, moves the pin to exactly `0.12.5`. With Yarn, a `package.json` that lists `@prisma/management-api-sdk` at an exact version, as Yarn apps made by create-prisma do, needs the range the new `prisma` lists; the app guide's `yarn-management-api-sdk-range` says why. See `engine-pin-moves-to-0-12-5` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31493](https://github.com/prisma/orm/pull/31493), [#31488](https://github.com/prisma/orm/pull/31488))
+- **PostGIS's operations have the names of PostGIS's own functions,** in `fns` and on geometry fields: `contains`, `distance`, `distanceSphere`, `dwithin`, `intersects`, `intersectsBbox` and `within` are now `stContains`, `stDistance`, `stDistanceSphere`, `stDwithin`, `stIntersects`, `stIntersectsBbox` and `stWithin`. The operations that are new in this release have such names from the start. The arguments and the results do not change. See `postgis-operations-named-after-st-functions` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31571](https://github.com/prisma/orm/pull/31571))
+
+  Before:
+
+  ```ts
+  db.orm.public.Shop.where((s) => s.location.dwithin(here, 0.01)).all();
+  ```
+
+  After:
+
+  ```ts
+  db.orm.public.Shop.where((s) => s.location.stDwithin(here, 0.01)).all();
+  ```
+
+- **On PostgreSQL, the result of an operation is typed as nullable when it can be null.** `ilike`, full-text search, and the operations of pgvector and PostGIS return null when a value given to them is null, but their types said otherwise, so `row.distance.toFixed(2)` compiled and failed. The operations that are new in this release are typed this way from the start. Handle the null where you read the row. PostGIS's `stDistance`, `stDistanceSphere` and `stDistanceMeters` are nullable for every column, because a distance to an empty geometry is null. `fns.in()` and `fns.notIn()` over a list that can hold null are nullable too. No query and no result changes. See `operation-results-can-be-null` and `in-over-a-list-with-nulls-can-be-null` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). Extension authors: `operation-signatures-state-nullability` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31557](https://github.com/prisma/orm/pull/31557))
+
+  Before:
+
+  ```ts
+  row.distance.toFixed(2);
+  ```
+
+  After:
+
+  ```ts
+  row.distance?.toFixed(2) ?? 'no embedding';
+  ```
+
+- **What you build from a field in an ORM callback is a field too.** The result of an operation such as `p.title.ilike('%a%')` or `p.title.fullTextHeadline(q)`, a comparison such as `p.views.gt(10)`, and a condition from `fns` now have the comparison methods and operations of their type, so `p.views.gt(10).isNull()` compiles, and an operation's result can be the update value of a field that accepts its type and nullability. No query and no result changes. Code stops compiling where it relied on the old types: a node method, an `AnyExpression` annotation or a node-class cast on such a result; the same on a result of `and`, `or` or `not` over operation results; a variable whose type was inferred from one condition and later holds another; and exact types of conditions in type tests. See `predicate-result-has-no-node-methods` and the entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). The exported type `ComparisonMethods` takes the contract as its fifth type parameter, in place of the condition's codec id; see `comparison-methods-takes-the-contract` in the extension guide. ([#31404](https://github.com/prisma/orm/pull/31404), by [@SevInf](https://github.com/SevInf))
+
+  Before:
+
+  ```ts
+  posts.where((p) => p.title.ilike('%alice%').not());
+  ```
+
+  After:
+
+  ```ts
+  import { not } from '@prisma/orm-postgres/orm-client';
+
+  posts.where((p) => not(p.title.ilike('%alice%')));
+  ```
+
+- **`IncludeExpr` has a required property, `alias`.** Set it in code that builds one by hand. See `include-expr-alias` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31563](https://github.com/prisma/orm/pull/31563))
+- **For extension and target authors: interface changes.** Control adapters delete signatures; a missing-tables failure is built by `prismaTablesMissingFailure`; the `kind` of a planner conflict is a code; `beforeEncode` always receives `params`; the `createIndex` call's columns, contributed methods and collection state change shape; a SQL target loads contracts with the storage checks. See `control-adapters-delete-signatures`, `missing-tables-runner-failure`, `planner-conflict-kind-is-a-code`, `before-encode-params-required`, `index-call-columns`, `contributed-method-keeps-its-condition` and `sql-target-loads-contract-with-storage-checks` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31495](https://github.com/prisma/orm/pull/31495), [#31464](https://github.com/prisma/orm/pull/31464), [#31488](https://github.com/prisma/orm/pull/31488), [#31470](https://github.com/prisma/orm/pull/31470), [#31476](https://github.com/prisma/orm/pull/31476), [#31518](https://github.com/prisma/orm/pull/31518), [#31521](https://github.com/prisma/orm/pull/31521))
+
+## Features
+- **Similarity search with pg_trgm:** nine operations on text fields and GIN and GiST trigram indexes, in `@prisma/orm-postgres-contrib/pg_trgm`. ([#31543](https://github.com/prisma/orm/pull/31543))
+- **Accent-insensitive and fuzzy search:** `unaccent()`, edit distance and phonetic codes, in `@prisma/orm-postgres-contrib/unaccent` and `/fuzzystrmatch`. ([#31551](https://github.com/prisma/orm/pull/31551))
+- **pgvector HNSW and IVFFlat indexes,** with their options and an operator class, declared in the contract and created by migrations. ([#31542](https://github.com/prisma/orm/pull/31542))
+- **Trees with ltree:** an `ltree.Ltree` column, queries for everything above or below a node, path patterns and a GiST index, in `@prisma/orm-postgres-contrib/ltree`. ([#31554](https://github.com/prisma/orm/pull/31554))
+- **pgvector's other distances:** Euclidean, inner product and taxicab beside cosine, on a field, in `fns` and in `<field>_nearest(vector, { distance: 'l2' })`; vector functions, the `avg` and `sum` aggregates, and half-precision indexes. ([#31549](https://github.com/prisma/orm/pull/31549))
+- **PostGIS in metres, nearest first:** `stDistanceMeters` and `stDwithinMeters`, `<field>_nearest(point)`, which a GiST index serves, seven more predicates, measures, constructors and three aggregates. ([#31546](https://github.com/prisma/orm/pull/31546))
+- **A variant's own fields work after `variant()`:** in updates, object filters, `groupBy`, `distinct`, `cursor` and aggregates, also for a variant with its own table, whose update writes both tables in one transaction. ([#31552](https://github.com/prisma/orm/pull/31552))
+- **A create on a variant takes callbacks for the variant's own relations,** as in `Feature.create({ title, priority, assignee: (a) => a.connect({ id: 1 }) })`. ([#31565](https://github.com/prisma/orm/pull/31565))
+- **`upsert()` works on a variant stored in its own table,** on PostgreSQL and SQLite. ([#31553](https://github.com/prisma/orm/pull/31553))
+- **`optionalFilters()`** filters on each value that is set and skips each that is `undefined`, for the optional equality filters of a list endpoint. ([#31523](https://github.com/prisma/orm/pull/31523))
+- **Index sort order everywhere.** MySQL, MariaDB and SQLite create, read back and verify `DESC` index columns; a TypeScript contract orders a column with `sort(cols.createdAt, { direction: 'desc' })`; and a Prisma 7 schema's `sort:` is read. ([#31476](https://github.com/prisma/orm/pull/31476), [#31506](https://github.com/prisma/orm/pull/31506), [#31475](https://github.com/prisma/orm/pull/31475))
+- **`prisma migration ref invariant add` and `delete`** record the data changes a ref requires, in place of editing its file by hand. ([#31519](https://github.com/prisma/orm/pull/31519))
+- **Commands remove the signatures of extensions a project no longer has,** so removing an extension that brought its own contract no longer leaves a row that `db verify` reports. ([#31495](https://github.com/prisma/orm/pull/31495))
+- **`prisma migration status` shows the database's policies:** how it may be changed, and whether a change may lose data. ([#31464](https://github.com/prisma/orm/pull/31464))
+- **Smaller runtime bundles:** code that only migrations need is no longer in PostgreSQL and SQLite application bundles, about 12% less for PostgreSQL. ([#31529](https://github.com/prisma/orm/pull/31529))
+- **Full-text ranking and headlines take a nullable column,** and `ilike` takes a pattern that can be null. ([#31557](https://github.com/prisma/orm/pull/31557))
+
+## Bug fixes
+- **Now rejected:** polymorphic schemas Prisma cannot store, such as a variant that restates a base field differently, or two variants that give one shared column different types. They failed later, or lost data without an error. Each has its own diagnostic at the line that causes it. See `polymorphic-shapes-refused-at-emit` and `sql-model-refuses-polymorphism-keys` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31521](https://github.com/prisma/orm/pull/31521))
+- **Now rejected:** a query that follows a relation into another contract space, which could read the wrong table. Use the foreign key field by value. See `cross-space-relation-not-followed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31497](https://github.com/prisma/orm/pull/31497))
+- **Now rejected:** an `upsert()` through a variant on a key a row of another variant holds, which changed that row. It fails with `ORM.VARIANT_KEY_CONFLICT`. See `variant-upsert-refuses-other-variant-row` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31118](https://github.com/prisma/orm/pull/31118))
+- **Now rejected:** a migration that moves a variant to or from a table of its own while it has rows. The plan dropped their values without saying so; the check now stops it and says how to write the move. See `variant-storage-move-check` and `variant-shared-column-field-cleared` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31541](https://github.com/prisma/orm/pull/31541))
+- **Now rejected:** a relation callback, in a create or an update, that would store a row as another variant, when a polymorphic model's discriminator is also a foreign key. It throws `ORM.FIELD_IMMUTABLE` and stores nothing. The callback used to overwrite the discriminator with no error, so earlier releases may have stored rows as the wrong variant: `relation-write-keeps-the-variant` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/) says what to do about them. ([#31573](https://github.com/prisma/orm/pull/31573))
+- **Creating a variant with its own table could store a wrong value.** When a field of the variant and a field of its base have the same column name, both columns got one of the two values. Each now gets its own. Rows written before are not repaired: the guide has a query that lists the ones to check. See `own-table-create-shared-column-name` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31553](https://github.com/prisma/orm/pull/31553))
+- **Now rejected:** a `maxDistance` that is negative or not a number in pgvector's `_nearest`. Leave it out, or pass `Infinity`, for no limit. ([#31549](https://github.com/prisma/orm/pull/31549))
+- **Distances accept an expression as an operand.** pgvector's `cosineDistance` and PostGIS's `stDistance` and `stIntersectsBbox` failed on one written in raw SQL, such as `a || b`. ([#31546](https://github.com/prisma/orm/pull/31546), [#31549](https://github.com/prisma/orm/pull/31549))
+- **`create()` and `createAll()` on a variant with its own table honor `select` and `include`,** and the row of a `create()` takes relation callbacks. ([#31117](https://github.com/prisma/orm/pull/31117))
+- **`prisma db update` leaves the tables and enum types an extension owns alone,** such as PostGIS's `spatial_ref_sys`, which it planned to drop and could not. ([#31548](https://github.com/prisma/orm/pull/31548))
+- **`prisma orm init` installs the ORM and `prisma` release that is running it,** not whatever `latest` names, keeps its warnings when it stops with an error, and warns about a pnpm catalog only when pnpm will use it. ([#31482](https://github.com/prisma/orm/pull/31482), [#31488](https://github.com/prisma/orm/pull/31488))
+- **`include()` returns the right values when a column has the relation's name.** With `authorId Int @map("author")` beside a relation `author`, `authorId` held the related rows, with no error. The same happened to any column with the name of an included relation, such as a JSON column. A nested `include()` failed on PostgreSQL with `column reference "author" is ambiguous`, and returned `null` for the relation on SQLite. **If your code read such a row and saved the value again, the related rows, or an empty list, may be stored in that column.** This is possible in a JSON column, and on PostgreSQL also in a text or list column. To find such rows, see `include-saved-over-column` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). MongoDB still has this fault. ([#31563](https://github.com/prisma/orm/pull/31563))
+- **`select` on a variant returns only the selected fields.** When the variant's own table and the base table each had a column of the same name, selecting one of the two fields returned both. ([#31565](https://github.com/prisma/orm/pull/31565))
+- **`prisma orm init` completes under pnpm 11, pnpm 12 and Bun.** Under pnpm it failed with `ERR_PNPM_IGNORED_BUILDS`; it now writes `allowBuilds: { esbuild: false }` to `pnpm-workspace.yaml` before it installs, and says so, unless the project already decides. Under Bun it failed when it emitted the contract. `@prisma/orm-toolchain` no longer installs esbuild. ([#31558](https://github.com/prisma/orm/pull/31558))
+- **`prisma orm init` installs a database driver version that Prisma accepts.** Since `mongodb` 8.0.0 was published, it failed for MongoDB in a new npm project with `ERESOLVE`. It now asks for the driver at the range the database package accepts. ([#31562](https://github.com/prisma/orm/pull/31562))
+- **Prisma 8 installs in pnpm projects that set `trustPolicy: no-downgrade`.** pnpm refused `@vercel/detect-agent`, which our telemetry uses, because its versions from 1.2.4 on were published without a provenance attestation. We now depend on exactly 1.2.3, which has one. pnpm's default settings were not affected. ([#31572](https://github.com/prisma/orm/pull/31572))
+- **Upgrading a pgvector project works:** the script of the `8.0.0-rc.29` guide no longer fails on the package's own migrations, and `db migrate` and `migration status` name the signing step when an upgrade changed only some hashes. ([#31480](https://github.com/prisma/orm/pull/31480), [#31481](https://github.com/prisma/orm/pull/31481))
+- **On SQLite, a unique index is created `UNIQUE`,** and introspection reads an index on an expression instead of throwing. A migration that creates an index with `unique: true` could never be applied; add `unique: true` to its `createIndex` call and run the file again. See `sqlite-unique-index-in-migrations` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31476](https://github.com/prisma/orm/pull/31476), [#31477](https://github.com/prisma/orm/pull/31477))
+- **On SQLite, a `sql.Char(n)` value is read with the spaces it was stored with.** See `sqlite-char-read-as-stored` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31105](https://github.com/prisma/orm/pull/31105))
+- **On PostgreSQL, a planned data migration type-checks as written:** it passes `this.endContract`, where the raw JSON it passed also failed when the migration ran. ([#31271](https://github.com/prisma/orm/pull/31271))
+- **`prisma contract infer` writes the `capabilities` block,** and `fns.add` on an `Int` field type-checks in an update. See `contract-infer-lists-capabilities` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.30/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.29-to-8.0.0-rc.30/). ([#31490](https://github.com/prisma/orm/pull/31490))
+- **Advice that could not work is corrected** for a failed precheck, a missing data change, and planner refusals. ([#31490](https://github.com/prisma/orm/pull/31490), [#31503](https://github.com/prisma/orm/pull/31503), [#31525](https://github.com/prisma/orm/pull/31525))
+- **The advice for a table or schema that has one of the names Prisma uses is correct on SQLite and PostgreSQL.** When a model of your project mapped to such a table, for example `prisma_config` on SQLite or a schema named `prisma` on PostgreSQL, the error told you to rename it by hand. That left the database's recorded contract naming a table that no longer exists. The error now says to rename it through a migration, with the Prisma release the project used before. ([#31566](https://github.com/prisma/orm/pull/31566))
+
+## Changes to undocumented detail
+
+- **Ref files hold their data changes sorted and without duplicates,** and an error's link opens the entry of its code. ([#31519](https://github.com/prisma/orm/pull/31519), [#31490](https://github.com/prisma/orm/pull/31490))
+- **A `postgresServerless` client logs `CONTRACT.CAPABILITIES_NOT_PROVIDED` once,** not on each `connect()`. ([#31483](https://github.com/prisma/orm/pull/31483))
+- **PostGIS's `stDistance` is sent as `<->`,** not `ST_Distance`, so that an index can serve an order by distance. The values are the same. ([#31546](https://github.com/prisma/orm/pull/31546))
+- **When a PostgreSQL role may not create a schema,** the error says which privilege it needs and how to grant it. ([#31547](https://github.com/prisma/orm/pull/31547))
+- **A new SQLite database runs one migration of Prisma's own tables,** not two. Existing databases need nothing. ([#31566](https://github.com/prisma/orm/pull/31566))
+
+## Known problems
+
+- **On a new hosted Supabase project, `prisma db sign` and `prisma db verify` exit with an error** (`MIGRATION.SIGN_SPACES_NOT_SIGNED`, `CONTRACT.SCHEMA_VERIFICATION_FAILED`), because `@prisma/orm-extension-supabase` (Early Access) describes an older version of Supabase's own tables. `db sign` still signs your application when its message says `signed "app"`, which is all this upgrade needs. Let a deploy script that stops on errors allow for this one. Migrations and queries work. 8.0.0-rc.29 has the same problem.
+- **On MongoDB, `include()` loses the value of a field that is stored under the relation's name.** This release fixes the same fault for SQL databases. ([#31563](https://github.com/prisma/orm/pull/31563))
+- **In a callback, a required field of a variant that shares its base's table is typed as nullable,** as in 8.0.0-rc.29. The result of an operation on it is now nullable too, so `updateAll((b, { fns }) => ({ flagged: fns.ilike(b.severity, '%x%') }))` no longer compiles when `flagged` is required: for what to write instead, see `operation-results-can-be-null` in the app guide. And an update of such a field accepts an operation's result that can be null, which PostgreSQL then refuses. A later 8.x release will correct this, and that second kind of update then stops compiling.
+
+## New contributors
+
+- [@semanym](https://github.com/semanym) made their first contribution in [#31271](https://github.com/prisma/orm/pull/31271)
+
+## v8.0.0-rc.29
+
+This release makes the last changes to names, files and output before 8.0 fixes them. The late-binding namespace is `unbound` in every file Prisma writes. A contract written in PSL lists the capabilities it requires in a `capabilities` block, and MySQL, MariaDB and SQLite contracts must list them. The ORM's single-row writes are `updateFirst()` and `deleteFirst()`, and `updateFirst`, `updateAll` and `updateAndCount` can set a column from an expression. A `Decimal` field reads a `BigNumber`. On MySQL, MariaDB and MongoDB, Prisma's own tables move to the names every other database uses. Every ORM command's `--json` prints one envelope with one name per concept, and the platform packages stop publishing the names nothing outside them uses.
+
+The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). Each opens with the order to do the steps in. It matters this time: some steps run with the release you are on now, and every project with `__unbound__` in its files signs each database once, in the deploy that ships the upgrade. Each breaking change below names the change ids to look for in the guides.
+
+The ORM commands of this release need the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.29`, which is published shortly after this release. The toolchain now requires `@prisma/cli-engine` `0.12.2` exactly.
+
+## Breaking changes
+
+- **The late-binding namespace is `unbound` everywhere.** `contract.json`, `contract.d.ts` and migrations called it `__unbound__`; they now use `unbound`, as PSL already did, which changes the storage hash of every contract that has it. That is every SQLite, MySQL, MariaDB and MongoDB project, and a PostgreSQL project with `namespace unbound` or an extension such as pgvector, PostGIS or citext. Before upgrading, deploy every pending migration with the release you are on. Then run the guide's `unbound-namespace-id` script, which rewrites every stored file and hash, and `prisma contract emit`, and in the deploy run `prisma db sign --no-advance-ref` before `prisma db migrate`, adding `--force` to `db sign` where a database's change policy permits only migrations, as production databases usually do. Without it, `db sign` is refused there after it has already moved Prisma's own tables on MySQL, MariaDB and MongoDB. In PSL, `namespace __unbound__` is now an ordinary namespace. See `unbound-namespace-id` and `psl-namespace-unbound-spelling` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and `extension-unbound-namespace-id`, `unbound-namespace-id-constant` and `unbound-psl-namespace-name-removed` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31427](https://github.com/prisma/orm/pull/31427))
+
+  Before:
+
+  ```ts
+  type Input = FieldInputTypes['__unbound__']['Product'];
+  ```
+
+  After:
+
+  ```ts
+  type Input = FieldInputTypes['unbound']['Product'];
+  ```
+
+- **MySQL, MariaDB and SQLite contracts list the capabilities they require.** Nothing is added for them any more, and the list is required. A PSL contract writes it in a `capabilities` block; it can stay in the config's contract entry until Prisma 9.0, but not in both places. Every `db` command now refuses MySQL older than 8.4, MariaDB older than 10.11 and SQLite older than 3.38, so check each database's version before upgrading. `mysqlAdapterCapabilities`, `mariadbAdapterCapabilities` and `sqliteAdapterCapabilities` are removed, and contracts no longer list `db.limit`, `db.orderBy`, `db.foreignKeys` or `db.enums`. For extension authors, components no longer declare what they provide, and `createBinder`, `Binder` and `createMysqlDefineConfig` take capability mixins. See `other-sql-oldest-supported-version-enforced`, `other-sql-contract-lists-required-capabilities` and the entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and the same ids, `components-declare-no-provided-capabilities` and the three `extension-…-capability-…` entries in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31360](https://github.com/prisma/orm/pull/31360), [#31447](https://github.com/prisma/orm/pull/31447))
+
+  Before:
+
+  ```prisma
+  // use prisma-8
+
+  model User {
+    id Int @id
+  }
+  ```
+
+  After:
+
+  ```prisma
+  // use prisma-8
+
+  capabilities {
+    +mysql8_4
+    +mysqlDriver
+  }
+
+  model User {
+    id Int @id
+  }
+  ```
+
+- **`update()` and `delete()` on an ORM collection are `updateFirst()` and `deleteFirst()`.** They change or remove the first row the filter matches, with the same arguments and results; the old names are removed. Rename them first, then apply the other ORM entries. See `orm-update-first-delete-first` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31350](https://github.com/prisma/orm/pull/31350))
+
+  Before:
+
+  ```ts
+  await db.orm.public.User.where({ id }).update({ name: 'Ada' });
+  ```
+
+  After:
+
+  ```ts
+  await db.orm.public.User.where({ id }).updateFirst({ name: 'Ada' });
+  ```
+
+- **The ORM's update methods take a callback, and expressions in the object form.** `updateFirst`, and a relation's nested `updateFirst` and `updateAll`, take a callback that returns the values to set, so a column can be set from another column, from `fns` or from raw SQL. A function passed where the object form was meant now writes what it returns, where before it changed nothing; the guides say how to find each such call and ask before keeping it. Field comparisons such as `p.views.gt(100)` return typed conditions rather than syntax-tree nodes, `Condition` and `WhereCallbackResult` take the contract, and a `where` callback must return a condition or a boolean field. See `orm-update-first-delete-first` and the entries after it, through `fns-and-or-typed-by-comparisons`, in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31340](https://github.com/prisma/orm/pull/31340), [#31339](https://github.com/prisma/orm/pull/31339), [#31353](https://github.com/prisma/orm/pull/31353))
+
+  Before:
+
+  ```ts
+  db.orm.public.Post.where((p) => p.title);
+  ```
+
+  After:
+
+  ```ts
+  db.orm.public.Post.where((p) => p.title.neq(''));
+  ```
+
+- **A `Decimal` field reads and writes a `BigNumber`.** On PostgreSQL, MySQL, MariaDB and MongoDB, a `Decimal` field without `as` now reads and writes a `BigNumber` from `bignumber.js`, imported from the database package, where it read and wrote decimal text. Columns and stored values do not change. Write `Decimal(as: string)` (or `type.Decimal({ as: 'string' })`) to keep text. Taking `BigNumber` changes the field's codec, so plan a migration, which has no operations. SQLite is not affected. See `psl-decimal-reads-a-bignumber`, `ts-decimal-reads-a-bignumber` and `contract-types-list-the-bignumber-aggregates` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31366](https://github.com/prisma/orm/pull/31366))
+
+  Before:
+
+  ```prisma
+  model Order {
+    id    Int     @id
+    total Decimal
+  }
+  ```
+
+  After, to keep reading text:
+
+  ```prisma
+  model Order {
+    id    Int                @id
+    total Decimal(as: string)
+  }
+  ```
+
+- **On MySQL, MariaDB and MongoDB, Prisma's own records move.** The first command of this release that changes a database copies `_prisma_marker` and `_prisma_ledger` (MySQL and MariaDB) or `_prisma_migrations` (MongoDB) into `prisma_signatures`, `prisma_config` and `prisma_ledger`, then drops the old tables or collection. Move every service that changes a database to this release at once, back up each database, and never roll a deploy back to an earlier release candidate afterwards. The guide lists what the first command stops on, such as a view over the old tables or a table of your own with one of the new names; remove it first. A contract signature no longer carries `contractJson`, `canonicalVersion`, `appTag` or `meta`; read policies from the database config instead. Names that said "Prisma space" say "Prisma contract space", and `CONTRACT.PRISMA_SPACE_BEHIND` is `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND`, without `meta.situation`. See `mysql-prisma-tables-renamed`, `mongo-prisma-collections-renamed`, `contract-signature-fields-removed`, `prisma-contract-space-names`, `prisma-contract-space-behind` and `prisma-contract-space-behind-deploy-sign` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and the matching entries of the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31321](https://github.com/prisma/orm/pull/31321), [#31429](https://github.com/prisma/orm/pull/31429), [#31434](https://github.com/prisma/orm/pull/31434))
+- **`--json` prints one envelope, with one name per concept.** Every Prisma ORM command run with `--json` prints exactly one JSON object on stdout, `{ formatVersion, ok, commandId, exitCode, result, diagnostics, nextActions }`, or `error` when it fails: no event lines and no `{ "kind": "result", "envelope": … }` wrapper. Each command's `result` uses one name per concept, leaves out `ok`, `summary`, `timings` and `null` values, and reports warnings in `diagnostics`. Each result's JSON Schema is published as `@prisma/orm-toolchain/cli/<command>-output.schema.json`. `db migrate --show` is `db migrate --dry-run`. A `db sign` that leaves a contract space unsigned, and an `orm init` that cannot install or emit, now fail with exit code 2. Error `meta` names a contract space, ref and signature the same way, and an error's `docsUrl` that pointed to the old docs domain now points to `https://www.prisma.io/docs/orm/reference/error-reference/<CODE>`. See `json-output-is-one-envelope`, `orm-json-results-renamed`, `db-migrate-show-is-dry-run`, `db-sign-unsigned-space-fails-the-run`, `orm-init-failures-fail-the-run`, `error-meta-one-name-per-concept` and `error-links-move-to-prisma-io` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31440](https://github.com/prisma/orm/pull/31440), [#31446](https://github.com/prisma/orm/pull/31446), [#31456](https://github.com/prisma/orm/pull/31456))
+
+  Before:
+
+  ```sh
+  prisma migration status --json | tail -n 1 | jq '.envelope.result'
+  ```
+
+  After:
+
+  ```sh
+  prisma migration status --json | jq '.result'
+  ```
+
+- **The toolchain requires `@prisma/cli-engine` `0.12.2`.** A project or extension that pins the engine itself, directly or through `overrides` or `resolutions`, moves the pin to exactly `0.12.2`. See `engine-pin-moves-to-0-12-2` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31440](https://github.com/prisma/orm/pull/31440), [#31462](https://github.com/prisma/orm/pull/31462))
+- **The platform packages publish only the names that are used outside them.** `@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres` and `@prisma/orm-toolchain` no longer publish about 680 names that nothing outside each package imported. A package that is not a database's facade no longer passes on names another package owns, and `Scalars` and `Shape` come only from a database package's `components/runtime`. Each moved name keeps its declaration, so change only the import path; the type check reports each one, and the guides have tables of old path to new path. A removed name with no replacement has none. See `scalars-and-shape-from-components-runtime`, `names-re-exported-from-another-package`, `sql-family-names-an-extension-uses`, `target-postgres-names-an-extension-uses` and `toolchain-names-an-extension-uses` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and those entries, `framework-names-an-extension-uses` and `sql-runtime-seam-early-access` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31361](https://github.com/prisma/orm/pull/31361), [#31426](https://github.com/prisma/orm/pull/31426), [#31431](https://github.com/prisma/orm/pull/31431), [#31435](https://github.com/prisma/orm/pull/31435), [#31439](https://github.com/prisma/orm/pull/31439), [#31448](https://github.com/prisma/orm/pull/31448))
+
+  Before:
+
+  ```ts
+  import type { Shape } from '@prisma/orm-postgres/family-contract/types';
+  ```
+
+  After:
+
+  ```ts
+  import type { Shape } from '@prisma/orm-postgres/components/runtime';
+  ```
+
+- **Later 8.x releases can add control policies and query operations.** `ControlPolicy` may gain values, so a `switch` over it needs a `default` that does not treat an unknown policy as `'managed'`; a misspelt policy is now refused when the contract is validated, not at compile time. The query operation registry keeps each operation by its name and the codec it applies to, so two packages may each provide an operation of the same name for different codecs; `contract.d.ts` joins the packages' operation types with `|`, so emit again. A misspelt `fns` function that typed as `never` now fails to compile. See `app-control-policy-may-grow` and `query-operations-by-codec` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/), and `extension-control-policy-may-grow` and `query-operations-by-codec` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31425](https://github.com/prisma/orm/pull/31425), [#31320](https://github.com/prisma/orm/pull/31320))
+- **The MongoDB ORM and query builder type what they return.** After `select(...)`, rows and the results of writes have only the selected fields, so reading another field no longer compiles; before, it compiled and was `undefined`. `findOneAndUpdate()` and `findOneAndDelete()` decode their document, so `ObjectId` fields are hex strings. A variant's own fields can be set through the update methods after `variant(...)`, `fn.toObjectId(...)` no longer throws, and the filter and update operators take BSON values without `MongoParamRef`. `@prisma/orm-mongo` is Early Access. See `mongo-orm-select-narrows-every-row` and the entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31469](https://github.com/prisma/orm/pull/31469))
+- **Now rejected:** `prisma contract infer` without consent to replace a contract you edited. It now asks before it replaces the file at its output path, unless the file is the untouched starter contract `prisma orm init` wrote. A run that cannot ask, such as a script or CI, stops with `CLI.CONSENT_REQUIRED`; pass `--confirm <output path>` to agree. `--yes` does not consent. See `contract-infer-asks-before-overwriting` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31468](https://github.com/prisma/orm/pull/31468))
+- **`prisma contract format` writes LF line endings** when the config names none, as the editor extension does. It used the operating system's line ending, CRLF on Windows. Add `formatter: { newline: 'CRLF' }` to keep CRLF. See `contract-format-writes-lf` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31468](https://github.com/prisma/orm/pull/31468))
+- **Prisma 8 no longer supports Deno.** Nothing tested Prisma 8 on Deno, and some commands did not work there. Node.js is the supported runtime, and Bun is supported on a best-effort basis. For extension authors, `shebangLineFor` throws `MIGRATION.SCAFFOLD_RUNTIME_UNKNOWN` for `'deno'`. See `drop-deno-shebang` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31430](https://github.com/prisma/orm/pull/31430))
+- **For extension authors: changes to the SQL family's types and the control adapters.** An element of an index's `columns` is `string | { name, direction?, nulls? }`. A hand-written list expression type with `many: true` and no `elementNullable` reads as a list whose elements may be `null`. `SqlControlAdapter` creates no tables and `writeLedgerEntry` receives no contract, and `ControlClient` has a new required `readContract(storageHash)`. On PostgreSQL, a data type's text that names a schema, such as `pdb.vector({length})`, now claims a column of the type in that schema. The SQLite and MySQL targets declare query operation types. See `index-column-shape`, `list-scope-field-element-nullable`, `sql-control-adapter-creates-no-tables`, `sql-ledger-write-takes-no-contract`, `control-client-read-contract`, `type-text-names-its-schema` and `target-package-exports-operation-types` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31444](https://github.com/prisma/orm/pull/31444), [#31359](https://github.com/prisma/orm/pull/31359), [#31321](https://github.com/prisma/orm/pull/31321), [#31437](https://github.com/prisma/orm/pull/31437), [#31449](https://github.com/prisma/orm/pull/31449), [#31325](https://github.com/prisma/orm/pull/31325))
+
+## Features
+
+- **A PSL contract lists its capabilities in a `capabilities` block**, written as lists such as `+postgres18` and `+postgresDriver`, or as single keys. The language server completes it and `prisma contract print` prints it. `prisma orm init` writes the block into a new PSL contract. ([#31447](https://github.com/prisma/orm/pull/31447), [#31461](https://github.com/prisma/orm/pull/31461))
+- **A PostgreSQL password can be a string or an async function, beside `url`,** in the runtime facades and in `db.connection` of `prisma.config.ts`, so an application and the CLI can connect with a short-lived token such as an AWS RDS IAM token. ([#31441](https://github.com/prisma/orm/pull/31441), [#31442](https://github.com/prisma/orm/pull/31442))
+- **Index columns carry a sort direction and nulls placement on PostgreSQL.** An index column in a contract can be `{ name, direction: 'desc', nulls: 'first' }`; `db init`, `db update` and migrations create it so, introspection reads it back, and `db verify` reports a difference. The check after `createIndex` checks the ordering too, so run `node migration.ts` again in each migration planned before this release that no database has applied. See `postgres-postcheck-create-index-ordering` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31444](https://github.com/prisma/orm/pull/31444))
+- **`prisma db init` adds what is missing to an existing database,** even one signed with another contract, and `db init --dry-run` shows what it would do. If the database would need an object changed or removed, it says to use `db update` or a migration instead. ([#31357](https://github.com/prisma/orm/pull/31357))
+- **`fns.add`, `subtract`, `multiply` and `divide` in the SQL query builder** on every SQL database, and `integerDivide` on SQLite, MySQL and MariaDB. Emit each SQLite, MySQL and MariaDB contract again to get them in its types. ([#31325](https://github.com/prisma/orm/pull/31325))
+- **The `db.ledgerContracts` setting decides whether the database stores the contract of each migration it applies.** Only PostgreSQL stores them. Left unset, nothing changes; `false` stores none; `true` stores every one, and a command refuses a database that cannot store them. An extension can ship the contract each of its migrations ends at, and `prisma contract emit` writes it into the project. See `extension-migrations-ship-end-contracts` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31437](https://github.com/prisma/orm/pull/31437))
+
+## Bug fixes
+
+- **Now rejected:** `prisma db init`, and `db init --dry-run`, on a database whose change policy permits only migrations. `db init` now follows the policy, as `db update` does; run `prisma db migrate` on such a database. ([#31357](https://github.com/prisma/orm/pull/31357))
+- **`prisma db sign` and `db verify` accept a database whose tables have row-level security policies the contract does not map.** A table the contract does not declare was already ignored, but its policies were reported as extra. They now go with their tables. A plan that drops a table which a kept policy on another table uses is refused before anything runs, where before PostgreSQL refused it part-way through. ([#31463](https://github.com/prisma/orm/pull/31463))
+- **On PostgreSQL, two extensions' types that share a name in different schemas are told apart,** such as pgvector's `vector` and ParadeDB's `pdb.vector`. `db init` created both and then failed its own check; `db verify` and `contract infer` now name the schema. See `same-named-types-told-apart-by-schema` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31449](https://github.com/prisma/orm/pull/31449))
+- **On SQLite, MySQL and MariaDB, `prisma db update` leaves Prisma 7's `_prisma_migrations` table alone** instead of planning to drop it. ([#31424](https://github.com/prisma/orm/pull/31424))
+- **On MongoDB, a planned migration fills a new required field of more types,** including dates, `ObjectId`s and `Json`, and warns for a type it cannot fill. A migration check whose field path passes through an array looks into the array's elements, as a MongoDB query does. See `mongo-check-paths-cross-arrays` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31438](https://github.com/prisma/orm/pull/31438), [#31429](https://github.com/prisma/orm/pull/31429))
+- **`prisma orm init` writes exact versions of the ORM and `prisma`,** so an update moves them together and never installs a `prisma` that carries a second copy of the ORM. With npm or Bun it used to save a caret range. A new app, one with no dependencies before init, is an ES module. ([#31451](https://github.com/prisma/orm/pull/31451), [#31454](https://github.com/prisma/orm/pull/31454), [#31468](https://github.com/prisma/orm/pull/31468))
+- **A `contract.ts` in a package with `"type": "commonjs"` loads;** `contract emit` used to fail with `CONTRACT.SOURCE_LOAD_FAILED`. A project that runs Prisma 6 beside Prisma 8 gets the `postinstall` it needs to generate the Prisma 6 client; see `prisma6-side-by-side-postinstall` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.29/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.28-to-8.0.0-rc.29/). ([#31468](https://github.com/prisma/orm/pull/31468))
+- **The advice a command prints when it stops works as written.** `MIGRATION.HASH_NOT_IN_GRAPH` and `MIGRATION.SIGNATURE_NOT_IN_GRAPH` give exact next steps, including that `db update` moves a database without a reset; a failed apply says when only Prisma's contract space was updated; and the advice when Prisma sets up its own records on a database that already has a table of one of their names applies to that database. ([#31319](https://github.com/prisma/orm/pull/31319), [#31421](https://github.com/prisma/orm/pull/31421), [#31432](https://github.com/prisma/orm/pull/31432), [#31438](https://github.com/prisma/orm/pull/31438), [#31450](https://github.com/prisma/orm/pull/31450))
+
+## Changes to undocumented detail
+
+- **ORM and SQL query types check faster on large contracts.** A query's types no longer pay a cost that grows with the number of models, and what each query accepts and returns is unchanged. ([#31428](https://github.com/prisma/orm/pull/31428), [#31459](https://github.com/prisma/orm/pull/31459))
+
+## v8.0.0-rc.28
+
+This release fixes what upgrading two real projects to 8.0.0-rc.27, and the `prisma` CLI's own check, found in the upgrade instructions, the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade scripts and two CLI messages. It changes nothing an application must do: the upgrade guides from 8.0.0-rc.27 have no entries.
+
+The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.27-to-8.0.0-rc.28/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.27-to-8.0.0-rc.28/), which have no entries. The 8.0.0-rc.25 to 8.0.0-rc.26 guides are corrected in this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/).
+
+A project on 8.0.0-rc.26 or earlier has the upgrade reference of its release installed, whose first step reads an older copy of the guides. Before upgrading such a project, read this release's [`upgrade-app.md`](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/references/upgrade-app.md) (or [`upgrade-extension.md`](https://github.com/prisma/orm/blob/v8.0.0-rc.28/skills/prisma-8/references/upgrade-extension.md) for an extension) and follow it from its first step.
+
+The ORM commands of this release need the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.28`, which is published shortly after this release.
+
+## Fixes
+
+- **An upgrade reads the newest instructions.** The upgrade instructions ship inside the packages, and an agent upgrading from an older release used to read the copy of the first step's release, without the corrections later releases make to it. The upgrade references now have the agent download the newest published release, read every step's guide from it and run its scripts from it, and sync the skill only when the upgrade is done. ([#31346](https://github.com/prisma/orm/pull/31346))
+- **The upgrade references run detection patterns with a script.** The `rg --pcre2` command they gave could not run patterns that look back an unbounded distance, as two of 8.0.0-rc.27's do. The skill now has `references/scripts/find-detection-hits.ts`, which finds the same files as Prisma's own detection, and skips a broken link. ([#31346](https://github.com/prisma/orm/pull/31346))
+- **`MIGRATION.SIGNATURE_NOT_IN_GRAPH` says when an earlier release migrated the database.** On a database an earlier release migrated, this error used to advise `prisma db update`, which the upgrade guide told readers to ignore. When the database's ledger shows that an earlier release, which computed contract hashes by other rules, migrated it, the error now says so and points to the signing step of the 8.0.0-rc.25 to 8.0.0-rc.26 upgrade guide, which says when and how to sign. It suggests no command. In other cases its advice is as before. ([#31346](https://github.com/prisma/orm/pull/31346))
+- **`prisma contract emit` warns about a snapshot it cannot update.** When the migration snapshot of the emitted contract cannot take the emitted capabilities and profile hash, because it cannot be read, fails its content check, is for another target, has no profile or fails validation, emit leaves it as it is and warns with `MIGRATION.CONTRACT_SNAPSHOT_PROFILE_NOT_UPDATED`, naming the snapshot, the reason and what to do. It used to say nothing. ([#31346](https://github.com/prisma/orm/pull/31346))
+- **The 8.0.0-rc.25 to 8.0.0-rc.26 scripts:** `contract-hash-inputs` leaves an intermediate contract (a contract beside a data migration's `migration.ts`) as it is and exits 0 when that is all that is left; it refuses a migration snapshot whose mutation-default refs still use the keys from before 8.0.0-rc.13, and gives the command of the 8.0.0-rc.12 to 8.0.0-rc.13 script that renames them. The message of the two scripts that need TypeScript 5 or 6 gives instructions that work, the one that changes nothing in the project first. ([#31346](https://github.com/prisma/orm/pull/31346))
+- **The upgrade guides:** the 8.0.0-rc.26 to 8.0.0-rc.27 entry about the boolean codec of a condition says it applies only to MySQL, MariaDB and SQLite projects; the upgrade references say that a step's own guide can tell the reader to take a later release in the same step. ([#31346](https://github.com/prisma/orm/pull/31346))
+
+## v8.0.0-rc.27
+
+This release fixes what upgrading two real projects from 8.0.0-rc.25 to 8.0.0-rc.26 found. A database that a deploy created after the upgrade and migrated to a ref was signed for the wrong capabilities, so `prisma db verify` refused it. pnpm installed several copies of `@prisma/orm-toolchain` in a monorepo, so the `prisma` command refused to run. And the rc.25 to rc.26 upgrade scripts crashed on TypeScript 7 and stopped on one hand-written fixture anywhere in a repository. Upgrade from 8.0.0-rc.25 to this release in one go: follow the rc.25 to rc.26 guide with this release installed, then the rc.26 to rc.27 guide.
+
+The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.26-to-8.0.0-rc.27/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.26-to-8.0.0-rc.27/). The rc.25 to rc.26 guides are corrected in this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/).
+
+The ORM commands of this release need the `prisma` version whose `@prisma/orm-toolchain` dependency is `8.0.0-rc.27`, which is published shortly after this release. `prisma` `8.0.0-rc.37` runs the toolchain of 8.0.0-rc.26.
+
+## Breaking changes
+
+- **A condition from `fns` carries the contract's boolean codec.** `BooleanCodecType` and the ORM client's `FunctionCondition` now take the contract's codec types, so a use without type arguments no longer compiles. On MySQL, MariaDB and SQLite, a condition such as `fns.eq(...)` is typed with the target's boolean codec (`mysql/boolean@1` or `sqlite/boolean@1`) instead of `pg/bool@1`, and a condition selected as a column reads as `true` or `false` (or `null`), where it read as `'1'`/`'0'` on MySQL and MariaDB and `1`/`0` on SQLite. A boolean column is accepted wherever a condition is. `createFunctions` and `createAggregateFunctions` are no longer published; take `fns` from a query callback. See `boolean-codec-type-takes-codec-types`, `function-condition-takes-codec-types`, `condition-codec-on-mysql-and-sqlite`, `projected-condition-reads-as-boolean` and `functions-builders-no-longer-published` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.26-to-8.0.0-rc.27/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.26-to-8.0.0-rc.27/). ([#31296](https://github.com/prisma/orm/pull/31296))
+
+## Fixes
+
+- **`prisma contract emit` gives the snapshot of the emitted contract the emitted capabilities.** In 8.0.0-rc.26, the migration snapshot under the emitted contract's storage hash kept the capabilities it was planned with. `prisma db migrate --to <ref>`, which every Composer deploy runs, signed a new database with that snapshot, and `prisma db verify` then failed with `CONTRACT.SIGNATURE_MISMATCH`: "The database is signed for other capabilities". `contract emit` now updates that snapshot's `requiredCapabilities` and `profileHash`, and its `contract.d.ts`, and reports it. Commit the snapshot it updates, and sign each database created on 8.0.0-rc.26 with `prisma db sign --no-advance-ref`. The Vite plugin does not update it. See `app-snapshot-gets-emitted-profile` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.27/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.26-to-8.0.0-rc.27/). ([#31333](https://github.com/prisma/orm/pull/31333))
+- **pnpm installs one copy of `@prisma/orm-toolchain`.** The toolchain no longer has `vite` as an optional peer, and depends on `typanion`, which `clipanion` needs. Each had resolved differently in each package of a pnpm workspace, giving one copy of the toolchain per resolution, and `prisma` refused to run beside the second copy with `CLI.SECOND_PACKAGE_COPY`. The Vite plugin keeps its import path, and its types now work with Vite 7 as well as Vite 8. A workspace whose packages resolve different TypeScript versions still gets one copy per version. ([#31333](https://github.com/prisma/orm/pull/31333))
+- **The rc.25 to rc.26 upgrade scripts:** the two that read code with TypeScript stop with a clear message on TypeScript 7, which has no compiler API, and say how to run them with TypeScript 5; no script reports an unexpected error as "changed no file". In a git repository, the scripts skip what git ignores, except that the two stored-file scripts still upgrade a migrations folder git ignores. `contract-signature-names` lists the lines of Markdown that name an old code, instead of rewriting them. `stored-files-format-version` checks every file before it writes any. ([#31333](https://github.com/prisma/orm/pull/31333))
+- **The rc.25 to rc.26 guides are corrected.** They say which `prisma` version to install, to run the stored-file scripts once per Prisma project folder, not to run a planned `migration.ts` again, how to sign databases in a deploy with a check that signs only a database the upgrade has not reached, the order for an application that CI deploys on every merge, which databases need signing, what read-only checks report during the switch, which type errors clear after `contract emit`, and that a guarded `updateAll()` or `deleteAll()` now runs one statement fewer. ([#31333](https://github.com/prisma/orm/pull/31333))
+
+## v8.0.0-rc.26
+
+This release makes the changes to stored files and names that must land before 8.0. Every contract hash takes a new value, once, by rules that do not change again within Prisma 8, and every stored file names its format version. A contract lists the capabilities it requires, as keys prefixed by who provides them. On PostgreSQL and SQLite, Prisma's own tables move to their final names; MySQL, MariaDB and MongoDB move in a later release candidate. On every database, the contract marker is now the contract signature. The packages publish only the import paths users need, name each other as peer dependencies, and type every set of values that may grow so that a later 8.x release can add one. New in this release: `@prisma/orm-better-auth`, so Better Auth works with Prisma 8, ORM updates that set a column from another column or raw SQL, and commands that change the policies a ref declares.
+
+The upgrade guides for this release: the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). Each opens with the order to do the steps in, which matters this time: some steps run with the release you are on now, and the deploy that ships the upgrade signs every database. Each breaking change below names the change ids to look for in the guides.
+
+The ORM commands of this release need `prisma` `8.0.0-rc.37` or later, which is published shortly after this release. The `prisma` `8.0.0-rc.36` command runs the toolchain of 8.0.0-rc.25 beside this release's packages. Once the guides' scripts have upgraded a project, its commands fail with `CONTRACT.VALIDATION_FAILED` and "The contract file has no format version".
+
+## Breaking changes
+
+- **Every contract hash changes, once.** Each storage, profile and execution hash now covers only its own section of the contract, and no longer the target or the family. From 8.0 these rules do not change within Prisma 8. Before you upgrade, deploy every pending migration to every database with the release you are on. Then, in a release of its own with no new migration, run the `contract-hash-inputs` script from the app guide, which rewrites every hash in the project's stored files, and run `prisma contract emit`. In that release's deploy, run `prisma db sign --no-advance-ref` and then `prisma db migrate` against every database that existed before it. If the emitted contract's storage hash then differs from the one the script printed, the guide's step 4 adds one migration to that release, and the deploy signs each database at the migration before it. Extensions must be upgraded at the same time: an extension built for an earlier release fails to load with `MIGRATION.DESCRIPTOR_HEAD_HASH_MISMATCH`. See `contract-hash-inputs` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31203](https://github.com/prisma/orm/pull/31203))
+- **A contract stores its required capabilities as `requiredCapabilities`, a sorted list of keys.** Each key names who provides it: `db.` for the database and `conn.` for the connection. So `sql.returning` is `db.returning`, and `sql.interactiveTransactions` is `conn.interactiveTransactions`. This release refuses a `contract.json` or migration snapshot that still stores `capabilities`, with `CONTRACT.VALIDATION_FAILED`; the `contract-hash-inputs` script rewrites them. Code that reads a contract's capabilities changes too. See `code-reads-required-capabilities` and `required-capabilities-as-list` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `extension-code-reads-required-capabilities` and `required-capabilities-as-list` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31263](https://github.com/prisma/orm/pull/31263), [#31316](https://github.com/prisma/orm/pull/31316))
+
+  Before:
+
+  ```ts
+  if (contract.capabilities.sql.returning) { /* ... */ }
+  ```
+
+  After:
+
+  ```ts
+  if (contract.requiredCapabilities.includes('db.returning')) { /* ... */ }
+  ```
+
+- **A PostgreSQL contract lists the capabilities it requires.** You write the list where the contract is written, from the lists `postgres15` to `postgres18` and `postgresDriver`. Without it, the contract requires the newest version's list and the driver's, and `prisma contract emit` warns with `CONTRACT.REQUIRED_CAPABILITIES_NOT_LISTED`; Prisma 8.0 requires the list. A config built with the core `defineConfig` gets no default, so add the list before you emit. `transaction()` needs `conn.interactiveTransactions`, which `postgresDriver` lists. `prisma db sign`, `db verify`, `db migrate`, `db update` and `db init` now refuse a database that does not provide what the contract requires, and every server older than PostgreSQL 15. Extension authors: descriptors no longer declare capabilities. See `postgres-contract-lists-required-capabilities` and the entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `extension-contract-lists-required-capabilities` and the entries after it in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31218](https://github.com/prisma/orm/pull/31218))
+
+  Before:
+
+  ```ts
+  orm: defineConfig({
+    contract: './prisma/contract.prisma',
+  }),
+  ```
+
+  After:
+
+  ```ts
+  import { defineConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+
+  orm: defineConfig({
+    contract: {
+      path: './prisma/contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    },
+  }),
+  ```
+
+- **On PostgreSQL, Prisma's own tables move to the schema `prisma`.** The `marker` table is replaced by `prisma.signatures`, one row per contract space, and `prisma.config`, which holds the database's policies. The first command of this release that changes a database (`db init`, `db update`, `db migrate` or `db sign`) moves them and keeps every record. After that, only this release may change the database: a release candidate's command would apply every migration again. So move every service, deploy script and pipeline that runs `prisma` against a database to this release at once. Grants, reset scripts and queries that name `prisma_contract` or the `marker` table name the new tables, and a role other than the one that ran the move needs `SELECT` on `prisma.signatures`, and on `prisma.config` where it runs Prisma's commands. The schemas `prisma` and `prisma_contract` can no longer be a namespace of the project's contract. See `prisma-tables-move-to-prisma-schema`, `name-the-prisma-schema`, `rename-a-namespace-named-prisma` and `marker-table-is-signatures` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `name-the-prisma-schema` and `prisma-tables-api-breaks` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31234](https://github.com/prisma/orm/pull/31234), [#31287](https://github.com/prisma/orm/pull/31287))
+- **On SQLite, Prisma's own tables are `prisma_signatures`, `prisma_config` and `prisma_ledger`.** They replace `_prisma_marker` and `_prisma_ledger`. The first command of this release that changes a database moves the rows, and from then on only this release may change it. See `sqlite-prisma-tables-renamed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `sqlite-prisma-tables-renamed` and `sqlite-prisma-tables-api-breaks` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31317](https://github.com/prisma/orm/pull/31317))
+- **The contract marker is now the contract signature.** `prisma db verify --marker-only` is `--signature-only`, nine error codes are renamed (six say `SIGNATURE` where they said `MARKER`, `MIGRATION.MARKER_MISMATCH` and `MIGRATION.MARKER_NOT_IN_HISTORY` are one code, `MIGRATION.SIGNATURE_NOT_IN_GRAPH`, and `MIGRATION.MARKER_CAS_FAILURE` is `MIGRATION.CONCURRENT_CHANGE`), `--json` output says `signature` where it said `marker`, and the client option `verifyMarker` is `verifyContractSignature`. Published names that said `Marker` say `Signature`. A script in the guides makes the renames. See `contract-signature-flag` and the three entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31297](https://github.com/prisma/orm/pull/31297))
+- **The application lists the platform packages.** The database packages and the extensions now name `@prisma/orm-framework`, the family, the target and `@prisma/orm-toolchain` as peer dependencies, so the application gets one copy of each. List them in `package.json` at the same version as the database package. Extension authors move every `@prisma/orm-*` package their shipped code uses to `peerDependencies`. See `list-the-platform-packages` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and `prisma-packages-are-peer-dependencies` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31204](https://github.com/prisma/orm/pull/31204))
+
+  ```json
+  "dependencies": {
+    "@prisma/orm-postgres": "8.0.0-rc.26",
+    "@prisma/orm-framework": "8.0.0-rc.26",
+    "@prisma/orm-family-sql": "8.0.0-rc.26",
+    "@prisma/orm-target-postgres": "8.0.0-rc.26",
+    "@prisma/orm-toolchain": "8.0.0-rc.26"
+  }
+  ```
+
+- **The config imports `definePrismaConfig` from `prisma/config`.** `prisma orm init` no longer adds `@prisma/cli-engine` to a project, so the config is made by the engine the `prisma` command runs. Change the import, and remove the `@prisma/cli-engine` line unless the project's own code imports it. See `config-imports-prisma-config` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31253](https://github.com/prisma/orm/pull/31253))
+- **The packages publish only the import paths their users need.** The database packages no longer forward the platform packages' paths that no application imports, and the platform packages stop publishing 57 paths that nothing outside them imports, and publish one more under a new name (`utils/internal-error` is `utils/invariant-error`). Published names that said "internal" have new names, such as `InternalError`, now `InvariantError`. Two scripts in the guides rewrite the imports, and list what they cannot change. Extension authors: the parts of `postgres()` that the Supabase extension reuses are now Early Access names, such as `ea_connectWithBinding` from `@prisma/orm-postgres/runtime`. See `facade-paths-an-application-uses` and `platform-paths-an-extension-uses` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `postgres-client-parts-early-access-names` in the extension guide. ([#31256](https://github.com/prisma/orm/pull/31256), [#31276](https://github.com/prisma/orm/pull/31276), [#31241](https://github.com/prisma/orm/pull/31241))
+- **Stored files carry a format version.** A `contract.json` and each migration snapshot have `"formatVersion": 1` where they had `"schemaVersion": "1"`, and every `migration.json` and ref file starts with `"formatVersion": 1`. This release still reads a `migration.json` or ref file without it, and changes nothing on disk. `8.0.0` refuses a file without it, so run the `stored-files-format-version` script from the guides before you upgrade to `8.0.0`. See `stored-files-format-version` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31200](https://github.com/prisma/orm/pull/31200))
+- **A fragment for any model is made on the client.** `db.orm.fragment(fields, body)` is now `db.fragment(fields, body)`, and `tx.orm.fragment(...)` is `tx.fragment(...)`. `db.orm` holds only the contract's namespaces or models, so one may be named `fragment`. See `fragment-on-the-client` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31259](https://github.com/prisma/orm/pull/31259))
+
+  Before:
+
+  ```ts
+  const summary = db.orm.fragment(fields, body);
+  ```
+
+  After:
+
+  ```ts
+  const summary = db.fragment(fields, body);
+  ```
+
+- **Sets of values that may grow say so in their types.** Error codes, activity kinds, column defaults, migration statements, PostGIS geometries and the other sets that a later 8.x release may add a value to gain a catch-all member, `(string & {})` or a member whose `kind` is `FutureCase`. A `switch` that checks every value with `never` needs a `default` branch; assign the value there to `FutureCase` to keep the compiler's check of the values you know. From `8.0.0`, this is what lets a later 8.x release add a value without breaking a build. See `app-middleware-handles-later-activities`, `app-switches-over-later-values` and `app-geometry-may-gain-types` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `extension-middleware-handles-later-activities`, `extension-switches-over-later-values` and `extension-more-open-sets-of-values` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31246](https://github.com/prisma/orm/pull/31246), [#31257](https://github.com/prisma/orm/pull/31257), [#31293](https://github.com/prisma/orm/pull/31293), [#31304](https://github.com/prisma/orm/pull/31304))
+
+  Before:
+
+  ```ts
+  default: {
+    const unreachable: never = columnDefault.kind;
+  }
+  ```
+
+  After:
+
+  ```ts
+  default: {
+    const later: FutureCase = columnDefault.kind;
+    throw new Error(`Unknown column default ${String(later)}`);
+  }
+  ```
+
+- **`fns` comparisons on a model field take the field's input type.** In an ORM callback, `fns.eq(p.status, 'NOT_A_MEMBER')` and the other seven `fns` comparisons no longer compile when the value is not of the field's type, as `p.status.eq(...)` already did not. Such a condition matched different rows than its author may have meant, so the guide has an agent report it rather than edit it. See `orm-fns-comparison-takes-field-input-type` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31299](https://github.com/prisma/orm/pull/31299))
+- **`updateAll` and `updateAndCount` take no explicit type argument.** They now have two type parameters, because they also take a callback, so a call that passes one, such as `drafts.updateAll<typeof drafts>({ ... })` on `const drafts = db.orm.public.Post.where({ draft: true })`, no longer compiles. Remove the type argument; TypeScript infers both. See `update-all-explicit-type-argument` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31299](https://github.com/prisma/orm/pull/31299))
+- **In the SQL builder, a column name that several joined tables share needs its table.** With three or more joined tables, such a name, such as `f.id`, is no longer a top-level field. In 8.0.0-rc.25 it type-checked and silently read the last joined table that has the name, so check results that code produced. The string forms, such as `select('id')`, now throw `ORM.COLUMN_AMBIGUOUS`. See `sql-builder-shared-join-column-name-needs-table` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31150](https://github.com/prisma/orm/pull/31150))
+- **Code generic over a prepared declaration handles a list parameter.** `ParamSpec`, the type of each parameter in a prepared declaration, gains `many?: { elementNullable: boolean }`. Code that wraps `prepare`, `prepareQuery` or `delegatingRuntime`, or implements `PrepareMember` or `DelegatingRuntime`, and treats every parameter as one value may no longer type-check. See `prepared-declaration-param-spec-can-be-a-list` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31318](https://github.com/prisma/orm/pull/31318))
+- **In the PostgreSQL SQL builder, a list column is typed as a list.** A `String[]` or other scalar list column is refused where one value goes. An ordered comparison of it, such as `fns.gt(f.tags, ['b'])`, is written in raw SQL. A list column on the left of `fns.in` is written as `fns.or(fns.eq(…), fns.eq(…))`, and on the left of `fns.notIn` as `fns.and(fns.ne(…), fns.ne(…))`. A raw expression in a list column's place is declared as a list: `.returns({ codecId: 'pg/text@1', many: { elementNullable: false } })`. `fns.eq` and `fns.ne` still compare a list column with an array. See `sql-builder-list-column-in-a-one-value-position` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31318](https://github.com/prisma/orm/pull/31318))
+- **A client created without `log` prints to the console.** Warnings go to `console.warn`, errors to `console.error` and info events to `console.info`; debug events are still dropped. To keep the console silent, pass `log: { info() {}, warn() {}, error() {} }`. `mongo()` now takes `log` too. See `default-logger-console` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31244](https://github.com/prisma/orm/pull/31244))
+- **A contract signature that cannot be read only warns.** On its first use of the database, the runtime no longer rejects a query with `CONTRACT.SIGNATURE_READ_FAILED` or `CONTRACT.SIGNATURE_ROW_CORRUPT`. It logs one warning and runs the query. To stop a deploy on such a database, run `prisma db verify`. See `runtime-signature-check-only-warns` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31198](https://github.com/prisma/orm/pull/31198))
+- **In CI, `db init` and `db update` no longer advance the `db` ref.** They now follow the rule `db migrate` follows, and say so with `MIGRATION.REF_NOT_ADVANCED_IN_CI`. Pass `--advance-ref db` in a CI job that needs the ref, or the new `--no-advance-ref` to write none and silence the notice. A ref they cannot write is now a warning, and the command exits 0. See `db-init-db-update-ref-rule` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31291](https://github.com/prisma/orm/pull/31291))
+- **On MongoDB, a changed stored name is planned as a rename.** When a model, field or enum member keeps its name and only its `@@map`, `@map` or stored value changes, `migration plan` and `db update` rename the collection or field, or replace the value, without asking. A script that passed `--delete` for such a change now fails with `CLI.CONSENT_UNUSED`. Swaps, chains and takeovers of names are refused with `MIGRATION.PLANNING_FAILED`. See `mongo-stored-name-change-is-a-rename` and the entries after it in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31192](https://github.com/prisma/orm/pull/31192))
+- **A MongoDB contract refuses a field, relation or enum named `__proto__`.** Such a name used to be left out of the contract, or out of the rows the client read, without an error. Rename it and move the values documents hold under it. A `migration.ts` that the previous release generated with a `__proto__:` key needs that key rewritten as `['__proto__']:` before you run it again. See `mongo-proto-field-and-relation-names-refused` and `migration-ts-proto-key-computed` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31185](https://github.com/prisma/orm/pull/31185))
+- **A contract argument is read the same way on every command.** A path to a migration directory now works wherever its name does, and `migration new --from` takes what `migration plan --from` takes. Some error codes change for scripts that match on them: on `migration new --from`, a hash prefix needs six characters or more and an unknown reference is `MIGRATION.REF_NOT_FOUND`; `@db` and `@contract` where a command does not take them are `MIGRATION.REF_WRONG_GRAMMAR`. Programs that call the control API's contract resolvers, such as `resolveContractRef`, pass a new required `migrationDirResolution`. See `contract-argument-one-parser` and `control-api-ref-resolution-takes-migration-dir` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/), and `control-api-ref-resolution-takes-migration-dir` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31288](https://github.com/prisma/orm/pull/31288))
+- **Each database package's `contract-types` entry exports types only.** Importing a value from it, such as `coreHash`, compiled and then failed when it ran; it now fails to compile. Use `import type` for a type, and import a value from the package's `contract/types` or `family-contract/types` (`family-contract` on MongoDB). See `contract-types-exports-types-only` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/) and the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31266](https://github.com/prisma/orm/pull/31266))
+- **Extension authors: data types declare their parameter names, and validators are checked through Standard Schema.** A data type with a parameter schema declares `paramKeys`, and `DataType.params` and an index type's `options` are typed as a Standard Schema, not arktype's `Type`, so a second copy of arktype can no longer skip the check. See `data-type-param-keys` and the entries after it, and `index-type-options-standard-schema`, in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31314](https://github.com/prisma/orm/pull/31314), [#31261](https://github.com/prisma/orm/pull/31261))
+- **Extension authors: commands read a database's policies from its config.** A family's control instance and the SQL and MongoDB control adapters gain `readDatabaseConfig` and `databaseConfigLocation`, and the policy helpers lose "marker" from their names. The MongoDB runner's `checkedPolicies` is `policiesInForce`. See `read-the-database-config`, `policy-helpers-renamed` and `mongo-runner-checked-policies-renamed` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31287](https://github.com/prisma/orm/pull/31287), [#31192](https://github.com/prisma/orm/pull/31192))
+- **Extension authors: targets use the framework's migration call interface.** `OpFactoryCall` from `@prisma/orm-target-mongo/target`, `MysqlOpFactoryCall` and `SqliteOpFactoryCall` are gone; use `OpFactoryCall` from `@prisma/orm-framework/components/control`. See `extension-migration-calls-use-framework-interface` in the [extension guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/extension/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31304](https://github.com/prisma/orm/pull/31304))
+
+## Features
+
+- On PostgreSQL, a prepared statement takes a whole list as one parameter, declared with `many`, such as `{ ids: { codecId: 'pg/int8@1', many: { elementNullable: false } } }`. In the SQL builder and the ORM, `in` then renders as `= ANY($1::int8[])` and `notIn` as `<> ALL($1::int8[])`, so one statement serves a list of any length. A list parameter needs `db.scalarList` in the contract's required capabilities; without it, `prepare` fails with `ORM.CAPABILITY_MISSING`, and only PostgreSQL provides it. Raw SQL declares a list with `.returns({ codecId, many: { elementNullable } })`. ([#31318](https://github.com/prisma/orm/pull/31318))
+- `@prisma/orm-better-auth` lets Better Auth store its users and sessions through a Prisma 8 client, on PostgreSQL and SQLite: `betterAuth({ database: prismaAdapter(db) })`. Better Auth's `auth generate` adds the models and fields its plugins need to a Prisma schema. ([#31176](https://github.com/prisma/orm/pull/31176), [#31187](https://github.com/prisma/orm/pull/31187))
+- `updateAll` and `updateAndCount` take a callback, so an update can set a column from another column, an expression or raw SQL, such as incrementing a counter, without reading the row first. ([#31299](https://github.com/prisma/orm/pull/31299))
+- `prisma migration ref policy set` and the commands beside it change the policies a ref declares, so a ref file no longer has to be edited by hand. No error suggests changing a policy any more. ([#31214](https://github.com/prisma/orm/pull/31214))
+- A Prisma schema can use an index type an extension adds, such as a ParadeDB index: the SQL `defineConfig` passes the config's extensions to the schema reader. ([#31258](https://github.com/prisma/orm/pull/31258))
+- When the config has no database connection, the CLI's advice adds `--db <url>` to the database commands it suggests. ([#31268](https://github.com/prisma/orm/pull/31268))
+- From release 8.0, each package's version shows its maturity level, such as `8.3.0` for a Generally Available package and `8.3.0-ea.0` for an Early Access one. Release 8.0 is published as `8.0.1`. ([#31212](https://github.com/prisma/orm/pull/31212))
+- Development builds are numbered as the upcoming release, such as `8.0.1-dev.3`, so a range such as `^8.0.0-rc.25` no longer picks one up in place of a release. ([#31251](https://github.com/prisma/orm/pull/31251))
+- The upgrade skill looks up the version of the `prisma` CLI, and of Prisma packages published from other repositories, on npm, instead of assuming the ORM's version. ([#31262](https://github.com/prisma/orm/pull/31262))
+
+## Fixes
+
+- On PostgreSQL, a `char(n)` or `bit(n)` parameter that the adapter casts, such as each element of a list or a single value in a select list, is no longer cut to its first character: casts now use `bpchar` and `varbit`. 8.0.0-rc.25 had this defect, so a `char(n)[]` column written with it may hold values cut to one character, and a write of a `bit(n)[]` value failed with an error. Check the `char(n)[]` columns: see `postgres-char-bit-list-values-check` in the [app guide](https://github.com/prisma/orm/blob/v8.0.0-rc.26/skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.25-to-8.0.0-rc.26/). ([#31318](https://github.com/prisma/orm/pull/31318))
+- On PostgreSQL, a comparison whose operand is itself a condition is now grouped in parentheses. For example, `fns.in(fns.notExists(subquery), [true, false])` rendered `NOT EXISTS (…) IN ($1, $2)`, which PostgreSQL reads as `NOT (EXISTS (…) IN ($1, $2))`. That is always false, where the query meant a condition that is always true. Results such a query gave on 8.0.0-rc.25 may be wrong. ([#31318](https://github.com/prisma/orm/pull/31318))
+- `commit()` after a transaction was rolled back or committed rejects with `RUNTIME.TRANSACTION_CLOSED` and sends nothing, also when no timeout is set. ([#31089](https://github.com/prisma/orm/pull/31089))
+- On PostgreSQL and SQLite, `deleteAll()` and `updateAll()` with several `.where()` calls send one `DELETE … RETURNING` or `UPDATE … RETURNING` again, and a delete that must read first returns only the rows it deleted. Since 8.0.0-rc.24 they could return a row another connection changed or deleted between two statements. ([#31188](https://github.com/prisma/orm/pull/31188))
+- The PostgreSQL driver checks a pooled connection that has been idle for a second or more, and replaces it if it is dead, so a query no longer fails on a connection the server closed. ([#31229](https://github.com/prisma/orm/pull/31229))
+- `db migrate` picks the same one of several equally short routes on every machine, whatever its locale. ([#31225](https://github.com/prisma/orm/pull/31225))
+- `db migrate` plans a new database in milliseconds, where it ran out of memory when many data migrations provided invariants. ([#31213](https://github.com/prisma/orm/pull/31213))
+- Migration advice says to adopt a database that already has tables with `db sign` before `db migrate`, and says correctly whether a ref will move. ([#31284](https://github.com/prisma/orm/pull/31284))
+- On PostgreSQL, a role that may not read Prisma's tables is told the grant it needs, not that the database is unsigned or has no migrations. ([#31312](https://github.com/prisma/orm/pull/31312))
+- Under pnpm, a project that builds type declarations for a contract builds again: the database packages export every type a contract's inferred type names, including the types an extension's index types and data types name. ([#31260](https://github.com/prisma/orm/pull/31260), [#31283](https://github.com/prisma/orm/pull/31283))
+- SQL contract builder errors no longer show the internal name `__unbound__`. ([#31191](https://github.com/prisma/orm/pull/31191))
+
+## Known problems
+
+- `@prisma/orm-extension-paradedb` has no release for 8.0.0-rc.26. It is no longer published from this repository, and moves to a repository of its own. Its 8.0.0-rc.25 release bundles migrations with the old hashes, and this release refuses to load an extension built for an earlier release. An application that uses it stays on 8.0.0-rc.25 until the extension publishes a release for this one. ([#31251](https://github.com/prisma/orm/pull/31251))
+
+## New contributors
+
+- [@rome-xi](https://github.com/rome-xi) made their first contribution in [#31089](https://github.com/prisma/orm/pull/31089)
+
 ## v8.0.0-rc.25
 
 A database can now record how it may change and what data it protects, and the CLI refuses a migration or update that breaks those rules. MariaDB gets a client of its own, and MySQL gains the ORM's aggregates. `Int`, `BigInt`, `Float`, `Decimal`, `String`, `Boolean`, `Bytes` and `Json` are convenience types on every database. SQL clients run nested transactions with `tx.transaction(callback)`, and an ORM write inside a transaction is atomic. On PostgreSQL and SQLite, a changed `@@map`, `@map` or enum stored value is planned as a rename. Nested writes gain `onConflict`, variants of a polymorphic model, a `disconnect` that applies its criteria, and `update` and `delete` of one related row. `prisma orm init --target` takes any target package by name.

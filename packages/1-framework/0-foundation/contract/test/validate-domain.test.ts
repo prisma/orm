@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '../src/domain-envelope';
+import { UNBOUND_NAMESPACE_ID } from '../src/default-namespace';
 import { asNamespaceId } from '../src/namespace-id';
 
-function crossRef(model: string, namespace: string = UNBOUND_DOMAIN_NAMESPACE_ID) {
+function crossRef(model: string, namespace: string = UNBOUND_NAMESPACE_ID) {
   return { namespace: asNamespaceId(namespace), model };
 }
 
@@ -47,8 +47,8 @@ function makeValidContract(overrides: Record<string, unknown> = {}): DomainContr
         : applicationDomainOf({ models }),
     storage: {
       namespaces: {
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: {
-          id: UNBOUND_DOMAIN_NAMESPACE_ID,
+        [UNBOUND_NAMESPACE_ID]: {
+          id: UNBOUND_NAMESPACE_ID,
           entries: valueObjects !== undefined ? { valueObject: valueObjects } : {},
         },
       },
@@ -58,7 +58,7 @@ function makeValidContract(overrides: Record<string, unknown> = {}): DomainContr
 }
 
 /** A field type that refers to the value object `name` in the storage namespace `namespaceId`. */
-function valueObjectType(name: string, namespaceId: string = UNBOUND_DOMAIN_NAMESPACE_ID) {
+function valueObjectType(name: string, namespaceId: string = UNBOUND_NAMESPACE_ID) {
   return {
     kind: 'valueObject',
     plane: 'storage',
@@ -271,7 +271,7 @@ describe('validateContractDomain()', () => {
         },
       });
       expect(() => validateContractDomain(contract)).toThrow(
-        'Model "__unbound__:Item" lists variant "__unbound__:Bug" under both discriminator values "bug" and "defect"',
+        'Model "unbound:Item" lists variant "unbound:Bug" under both discriminator values "bug" and "defect"',
       );
     });
 
@@ -738,7 +738,7 @@ describe('validateContractDomain()', () => {
         valueObjects: { Address: address },
       });
       expect(() => validateContractDomain(contract)).toThrow(
-        `Model "__unbound__:User" field "addr" refers to value object "Missing" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueObject does not have`,
+        `Model "unbound:User" field "addr" refers to value object "Missing" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueObject does not have`,
       );
     });
 
@@ -753,7 +753,7 @@ describe('validateContractDomain()', () => {
         valueObjects: { Address: address },
       });
       expect(() => validateContractDomain(contract)).toThrow(
-        `Model "__unbound__:User" field "addr" refers to value object "Address" in storage namespace "billing", which storage.namespaces.billing.entries.valueObject does not have`,
+        `Model "unbound:User" field "addr" refers to value object "Address" in storage namespace "billing", which storage.namespaces.billing.entries.valueObject does not have`,
       );
     });
 
@@ -773,7 +773,7 @@ describe('validateContractDomain()', () => {
         valueObjects: { Address: address },
       });
       expect(() => validateContractDomain(contract)).toThrow(
-        `Model "__unbound__:User" field "addr" refers to a value object with plane "domain" and entityKind "enum"; a value object reference has plane "storage" and entityKind "valueObject"`,
+        `Model "unbound:User" field "addr" refers to a value object with plane "domain" and entityKind "enum"; a value object reference has plane "storage" and entityKind "valueObject"`,
       );
     });
 
@@ -788,7 +788,7 @@ describe('validateContractDomain()', () => {
         valueObjects: { Address: address },
       });
       expect(() => validateContractDomain(contract)).toThrow(
-        'Model "__unbound__:User" field "addr" refers to value object "Address" by name; contracts no longer do: a field refers to its value object by the coordinate of a storage entity under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
+        'Model "unbound:User" field "addr" refers to value object "Address" by name; contracts no longer do: a field refers to its value object by the coordinate of a storage entity under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
       );
     });
 

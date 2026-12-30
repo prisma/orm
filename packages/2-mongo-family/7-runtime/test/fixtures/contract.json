@@ -4,11 +4,11 @@
   "roots": {
     "users": {
       "model": "User",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "posts": {
       "model": "Post",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "storage": {
@@ -19,7 +19,7 @@
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "User": {
             "storage": {
@@ -68,7 +68,7 @@
               "posts": {
                 "to": {
                   "model": "Post",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "1:N",
                 "on": {
@@ -157,7 +157,7 @@
               "author": {
                 "to": {
                   "model": "User",
-                  "namespace": "__unbound__"
+                  "namespace": "unbound"
                 },
                 "cardinality": "N:1",
                 "nullable": false,

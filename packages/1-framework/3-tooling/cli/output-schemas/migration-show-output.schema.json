@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration show --json",
+  "type": "object",
+  "properties": {
+    "migration": {
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string"
+        },
+        "dirName": {
+          "type": "string"
+        },
+        "migrationHash": {
+          "type": "string"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string",
+                "description": "What the operation does, for people. Not promised"
+              },
+              "operationClass": {
+                "type": "string",
+                "description": "An open set: a later release may add values. Known values: additive, widening, destructive, data"
+              }
+            },
+            "required": ["id", "label", "operationClass"]
+          }
+        },
+        "preview": {
+          "type": "object",
+          "properties": {
+            "statements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The statement as the database runs it"
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "The statement's language, as the database family names it"
+                  }
+                },
+                "required": ["body", "language"]
+              }
+            }
+          },
+          "required": ["statements"]
+        },
+        "spaceId": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "createdAt",
+        "dirName",
+        "migrationHash",
+        "operations",
+        "preview",
+        "spaceId",
+        "to"
+      ]
+    }
+  },
+  "required": ["migration"]
+}

@@ -46,6 +46,16 @@ const bundles: readonly BundleSpec[] = [
     entry: 'src/mongo/main-emit.ts',
     outBase: 'dist/mongo-emit',
   },
+  {
+    label: 'sqlite   / no-emit (TS contract)',
+    entry: 'src/sqlite/main.ts',
+    outBase: 'dist/sqlite-no-emit',
+  },
+  {
+    label: 'sqlite   / emit (contract.json)',
+    entry: 'src/sqlite/main-emit.ts',
+    outBase: 'dist/sqlite-emit',
+  },
 ];
 
 interface Variant {

@@ -8,7 +8,7 @@ import {
   renderImports,
   TsExpression,
 } from '@internal/ts-render';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type {
   ConfigModuleExports,
   ContractEntryInput,
@@ -70,7 +70,7 @@ class Prisma7SchemaEntry extends TsExpression implements ContractEntryNode {
   contractValue(exports: ConfigModuleExports): unknown {
     const prisma7Schema = exports['prisma7Schema'];
     if (typeof prisma7Schema !== 'function') {
-      throw new InternalError(
+      throw new InvariantError(
         `${this.configModule} exports no prisma7Schema function, which the config's contract entry imports.`,
       );
     }

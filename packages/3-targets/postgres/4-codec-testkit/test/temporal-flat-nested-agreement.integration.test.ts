@@ -1,5 +1,5 @@
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildProjectionSql, type PostgresCodecConformanceCase } from '../src/index';

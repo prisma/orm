@@ -1,4 +1,13 @@
+---
+type: Guide
+title: "Testing"
+description: "Which command runs which tests and measures coverage, which jobs CI runs on a pull request, and why integration tests need a fresh build. For how to write a test, see the Testing Guide. Its list of CI jobs is incomplete: see \"PR CI pipeline\"."
+x-belongs-to: "/design/overview.md"
+---
+
 # Testing
+
+> **This page isn't binding.** It belongs to [Overview](../design/overview.md), where you find what has been decided. <!-- recall -->
 
 - Core guide: `docs/Testing Guide.md`
 - Language: `.cursor/rules/omit-should-in-tests.mdc`
@@ -26,8 +35,10 @@ Every suite must pass before a PR merges, but agents run only their own packages
 
 CI runs on pull requests via GitHub Actions (`.github/workflows/ci.yml`):
 
-- **typecheck** + **lint**: Run in parallel, no dependencies
 - **build**: Compiles all packages
+- **typecheck**: Type checks packages and examples after build
+- **lint-packages**, **lint-script-tests**, **lint-repository**: Run the lint checks in three parallel jobs after build
+- **lint** (`Lint`): Preserves the required check name; fails unless all three lint jobs succeeded
 - **test-packages**: Runs package tests and coverage across four Vitest shards, uploading one blob per shard; requires Postgres
 - **test-examples**: Tests examples concurrently with the package shards; requires Postgres
 - **coverage**: Downloads and verifies every shard blob, merges coverage, and applies package thresholds

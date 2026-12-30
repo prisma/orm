@@ -31,6 +31,7 @@ function parseArgument(source: string) {
     defaultNamespaceId: 'public',
   });
   const binder = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {

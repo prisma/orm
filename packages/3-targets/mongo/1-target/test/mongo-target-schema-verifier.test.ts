@@ -1,6 +1,5 @@
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { MongoSchemaCollection, MongoSchemaIndex, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -46,7 +45,7 @@ function deserializedContract() {
           storage: { fields: { _id: { field: '_id' } }, collection: 'items' },
         },
       },
-      namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+      namespaceId: UNBOUND_NAMESPACE_ID,
     }),
   };
   return new MongoTargetContractSerializer().deserializeContract(storedContract(json));
@@ -70,7 +69,7 @@ describe('MongoTargetSchemaVerifier', () => {
           },
         },
       },
-      domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID }),
+      domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_NAMESPACE_ID }),
     };
     const contract = new MongoTargetContractSerializer().deserializeContract(storedContract(json));
     const schema = new MongoSchemaIR([], { fromDatabase: false });
@@ -111,7 +110,7 @@ describe('MongoTargetSchemaVerifier', () => {
           },
         },
       },
-      domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID }),
+      domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_NAMESPACE_ID }),
     };
     const contract = new MongoTargetContractSerializer().deserializeContract(storedContract(json));
     const schema = new MongoSchemaIR(

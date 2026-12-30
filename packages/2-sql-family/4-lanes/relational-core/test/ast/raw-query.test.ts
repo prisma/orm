@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { isQueryAst, queryAstKinds } from '../../src/ast/types';
 import {
   BinaryExpr,
   DeleteAst,
   InsertAst,
-  isQueryAst,
   type ParamRef,
-  queryAstKinds,
   RawQueryAst,
   SelectAst,
   UpdateAst,

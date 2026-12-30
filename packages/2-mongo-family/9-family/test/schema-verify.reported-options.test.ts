@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import {
   MongoSchemaCollection,
@@ -23,7 +23,7 @@ function contractWith(options: Record<string, unknown>): MongoContract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: 'profile',
     meta: {},

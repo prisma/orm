@@ -250,7 +250,7 @@ describe('MongoMigrationPlanner, a document move into a time-series collection',
       route: why.split('\n\n').at(-1),
     }).toEqual({
       copies: 0,
-      route: `With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the documents of model "Account", and those of model "User" that collection "measurements" does not already hold, into collection "measurements" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json. ${LIMITS}`,
+      route: `With \`prisma migration plan\`, write this change as a hand-written migration instead: run \`prisma migration new\`; then, in the operations of the migration.ts it writes, rewrite the documents of model "Account", and those of model "User" that collection "measurements" does not already hold, into collection "measurements" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json. ${LIMITS}`,
     });
   });
 

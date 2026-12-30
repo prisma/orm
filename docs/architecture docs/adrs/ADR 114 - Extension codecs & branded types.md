@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Extension codecs & branded types"
+description: "An extension brings codecs for its data types, which convert values between database and application, and TypeScript types that tell these values apart, such as `Vector<1536>`. The core contains none of them, and a query plan's identity doesn't depend on a codec's implementation. The codec interface and the error codes in the record no longer hold: ADR 208 describes a codec."
+x-belongs-to: "/design/subjects/extensions.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 114 — Extension codecs & branded types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
@@ -6,7 +17,7 @@ Targets like PostGIS and pgvector introduce storage types that lack lossless or 
 
 - Represent these values with strong TypeScript types so apps and agents can reason about them
 - Encode parameters and decode results deterministically across drivers and environments
-- Gate usage on adapter capabilities and extension presence
+- Gate usage on extension presence
 - Keep core small while letting community packs supply high-quality codecs
 
 ADR 030 defined a generic "codecs registry" concept. This ADR specifies how extension codecs are modeled, composed at runtime, and surfaced as branded types in generated `.d.ts` to preserve type information end-to-end.
@@ -26,7 +37,7 @@ Introduce a first-class Extension Codec model that packs register for specific c
 
 - Lossless, deterministic encode/decode for target extension types where feasible
 - Strong TS surface via branded types that survive across layers
-- Runtime composition that is explicit, capability-aware, and overrideable
+- Runtime composition that is explicit and overrideable
 - Zero network or IO in codecs and no hidden magic in drivers
 
 ### Non-goals
@@ -109,13 +120,6 @@ The runtime builds a lookup keyed by contract type id plus adapter profile
 - **Raw SQL lane**: authors can attach annotations specifying contract types for parameters and projected columns, enabling the runtime to pick the right codecs
 - **TypedSQL**: the CLI resolves projected types via describe and maps to branded types using the active codec set, embedding type identities in the emitted Plan factory metadata
 
-## Adapter negotiation
-
-Per ADR 065, adapters declare decoding capability flags and negotiated wire formats:
-
-- Example: `postgres@15` + pgvector may prefer binary protocol for vectors
-- If a codec requires a capability the adapter lacks, connect fails with `E_CODEC_CAPABILITY_MISSING`
-
 ## Hashing and plan identity
 
 Plan hashing (ADR 013) must not include the implementation identity of a codec. It may include the logical type id used in refs for stability and policy evaluation.
@@ -151,16 +155,15 @@ export type Embedding = Vector<1536>
 
 ### PostGIS geography
 
-- Encoded as EWKB or WKT depending on negotiated profile
+- Encoded as EWKB or WKT
 - Decoded as GeoJSON geometry branded type
 - `losslessness: 'warn-lossy'` if SRID conversion is required
 
 ## Error semantics
 
-Stable error codes extend ADR 027 and ADR 068:
+Stable error codes, which become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_CODEC_NOT_FOUND**: no codec matches contract type for current profile
-- **E_CODEC_CAPABILITY_MISSING**: adapter cannot support required wire format
 - **E_CODEC_DECODE_FAILED**: wire payload does not decode to expected JS type
 - **E_CODEC_ENCODE_FAILED**: provided JS value cannot be encoded
 - **E_CODEC_LOSSY_REJECTED**: operation would be lossy under current policy
@@ -172,7 +175,6 @@ Configurable policy determines whether to warn or error on lossy conversions.
 
 - Codecs are pure, synchronous functions with no IO or side effects
 - No dynamic imports, eval, or network access
-- In hosted preflight bundles, codecs must be included explicitly by packs
 
 ## Performance
 
@@ -210,7 +212,7 @@ Conformance kit adds fixtures validating:
 ### Positive
 
 - Strong, explicit types for extension values with deterministic behavior
-- Clear composition story with packs and adapter negotiation
+- Clear composition story with packs
 - Consistent experience across lanes and environments
 
 ### Negative
@@ -222,13 +224,12 @@ Conformance kit adds fixtures validating:
 ## Open questions
 
 - Do we want optional runtime validation hooks to sample and assert value shapes in development
-- Should codecs declare estimated payload sizes to inform budgets and telemetry a priori
+- Should codecs declare estimated payload sizes to inform telemetry a priori
 - How do we best expose ergonomic builders for branded values without leaking pack details
 
 ## References
 
 - ADR 030 Result decoding & codecs registry
-- ADR 065 Adapter capability schema & negotiation v1
 - ADR 112 Target Extension Packs
 - ADR 113 Extension function & operator registry
 - ADR 020 Result typing and projection inference rules

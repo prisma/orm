@@ -1,4 +1,6 @@
 import type { WrittenScalar } from '@internal/framework-components/authoring';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import {
   ArrayLiteralAst,
   BooleanLiteralExprAst,
@@ -14,17 +16,17 @@ import { IdentifierAst } from './syntax/ast/identifier';
 /** The written scalar a PSL literal expression is, or why it is not one. */
 export type WrittenScalarResult =
   | { readonly ok: true; readonly written: WrittenScalar }
-  | { readonly ok: false; readonly reason: 'nul' | 'too-large' }
-  | {
-      readonly ok: false;
-      readonly reason: 'not-a-literal';
-      readonly found:
-        | 'an identifier'
-        | 'a function call'
-        | 'a list'
-        | 'an object'
-        | 'an expression';
-    };
+  | NonExhaustive<
+      | { readonly ok: false; readonly reason: 'nul' | 'too-large' }
+      | {
+          readonly ok: false;
+          readonly reason: 'not-a-literal';
+          readonly found: NonExhaustive<
+            'an identifier' | 'a function call' | 'a list' | 'an object' | 'an expression'
+          >;
+        },
+      'reason'
+    >;
 
 const AN_EXPRESSION: WrittenScalarResult = {
   ok: false,
@@ -73,4 +75,20 @@ export function readWrittenScalar(expression: ExpressionAst): WrittenScalarResul
     return { ok: false, reason: 'not-a-literal', found: 'an object' };
   }
   return AN_EXPRESSION;
+}
+
+/** Whether `readWrittenScalar` read a literal: a value, or a tagged literal whose text cannot be canonicalized. */
+export function isWrittenLiteral(result: WrittenScalarResult): boolean {
+  if (result.ok) return true;
+  switch (result.reason) {
+    case 'nul':
+    case 'too-large':
+      return true;
+    case 'not-a-literal':
+      return false;
+    default: {
+      const later: FutureCase = result.reason;
+      throw new InvariantError(`A written scalar could not be read for the reason "${later}".`);
+    }
+  }
 }

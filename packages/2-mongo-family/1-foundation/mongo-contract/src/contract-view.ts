@@ -29,7 +29,7 @@ export type MongoContractAccessors<TContract extends MongoContract> = SingleName
  *    the root (Mongo is single-namespace).
  *  - `view.entries.<kind>` — pack-contributed kinds (singular keys).
  *  - `view.namespace.<id>` — the namespace-keyed entity map (Mongo's sole
- *    namespace is `__unbound__`). This mirrors the runtime `db.enums` pattern:
+ *    namespace is `unbound`). This mirrors the runtime `db.enums` pattern:
  *    a single fixed `namespace` member, collision-proof.
  *
  * The factory (`MongoContractView.from` / `.fromJson`) lives in

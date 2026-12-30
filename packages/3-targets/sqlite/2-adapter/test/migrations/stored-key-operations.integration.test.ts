@@ -59,7 +59,7 @@ describe('SQLite stored key operations', { timeout: timeouts.databaseOperation }
   let testDb: TestDatabase;
 
   beforeEach(async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query(
       'CREATE TABLE "place" (id INTEGER PRIMARY KEY, point TEXT, history TEXT, wrapped TEXT, trips TEXT)',
     );

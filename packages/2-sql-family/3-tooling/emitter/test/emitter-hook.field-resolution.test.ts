@@ -1,5 +1,8 @@
-import type { Contract, ContractModelBase } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  type ContractModelBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
 import { createEmitterTestContract as createContract } from './create-emitter-test-contract';

@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { TableSource } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { orm } from '../src/orm';
@@ -37,7 +37,7 @@ function storageTable(columns: string[]) {
 const twoNamespaceContract = blindCast<Contract<SqlStorage>, 'hand-built multi-namespace fixture'>({
   target: 'postgres',
   targetFamily: 'sql',
-  capabilities: { returning: { enabled: true } },
+  requiredCapabilities: ['db.returning'],
   domain: {
     namespaces: {
       public: { models: { User: model('users', { id: 'id', email: 'email_addr' }) } },

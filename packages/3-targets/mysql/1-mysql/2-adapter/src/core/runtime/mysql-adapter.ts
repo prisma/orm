@@ -9,10 +9,11 @@ import {
   type SqlQueryable,
 } from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
-import { type MarkerQuery, readMarkerResult } from '../marker-read';
+import type { StatementRunner } from '../prisma-tables-state';
+import { readSignatureResult } from '../signature-read';
 import type { MysqlContract, MysqlSqlRenderer } from '../sql-renderer';
 
-function markerQuery(queryable: SqlQueryable): MarkerQuery {
+function statementRunner(queryable: SqlQueryable): StatementRunner {
   return {
     async query<Row = Record<string, unknown>>(sql: string, params?: readonly unknown[]) {
       const rows: Row[] = [];
@@ -49,8 +50,8 @@ class MysqlAdapterImpl<TargetId extends string>
       id: `${options.targetId}/default@1`,
       target: options.targetId,
       capabilities: options.capabilities,
-      readMarker: (queryable: SqlQueryable) =>
-        readMarkerResult(markerQuery(queryable), APP_SPACE_ID),
+      readSignature: (queryable: SqlQueryable) =>
+        readSignatureResult(statementRunner(queryable), APP_SPACE_ID),
     });
   }
 
@@ -66,7 +67,7 @@ class MysqlAdapterImpl<TargetId extends string>
   }
 }
 
-/** The runtime adapter of MySQL, or of a target that extends it: it lowers queries with the renderer it is given and reads the marker the control tables hold. */
+/** The runtime adapter of MySQL, or of a target that extends it: it lowers queries with the renderer it is given and reads the signature the control tables hold. */
 export function createMysqlAdapter<TargetId extends string>(
   options: MysqlAdapterOptions<TargetId>,
 ) {

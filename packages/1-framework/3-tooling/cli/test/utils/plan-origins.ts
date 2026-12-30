@@ -15,6 +15,7 @@ export const NOT_RECORDED: MigrationPlanArgument = migrationPlanArguments(
   { graph: buildGraph([entry(EMPTY_CONTRACT_HASH, 'a'.repeat(64), 'initial')]), refs: {} },
   { kind: 'contract', hash: UNRECORDED },
   { kind: 'emitted' },
+  '{bin} db sign',
 ).from;
 
 /** A database at `hash`, which a migration records, or at a contract none records. */

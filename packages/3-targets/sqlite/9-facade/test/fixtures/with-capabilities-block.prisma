@@ -1,0 +1,9 @@
+// use prisma-8
+capabilities {
+  +sqlite3_38
+  +sqliteDriver
+}
+
+model User {
+  id Int @id
+}

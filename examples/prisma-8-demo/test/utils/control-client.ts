@@ -3,15 +3,13 @@
  *
  * This demonstrates how to use `createPostgresControlClient` for test database
  * setup and the runtime for data operations, instead of manual SQL and
- * stampMarker.
+ * stampSignature.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pgvector from '@prisma/orm-extension-pgvector/control';
 import { type ControlClient, createPostgresControlClient } from '@prisma/orm-postgres/control';
-import { materialiseMigrationPackage } from '@prisma/orm-postgres/migration-tools/io';
-import { emitContractSpaceArtifacts } from '@prisma/orm-postgres/migration-tools/spaces';
 
 export interface TestControlClientOptions {
   readonly connection: string;
@@ -31,47 +29,25 @@ export function createTestControlClient(options: TestControlClientOptions): Cont
 }
 
 /**
- * Initializes a test database with schema and marker from a contract.
+ * Initializes a test database with schema and signature from a contract.
  *
- * This replaces the manual table creation and stampMarker calls.
- * dbInit in 'apply' mode creates all tables/indexes and writes the marker.
+ * This replaces the manual table creation and stampSignature calls.
+ * dbInit in 'apply' mode creates all tables/indexes and writes the signature.
  *
  * @example
  * ```typescript
  * await withDevDatabase(async ({ connectionString }) => {
  *   await initTestDatabase({ connection: connectionString, contract });
- *   // Database is now ready with schema and marker
+ *   // Database is now ready with schema and signature
  * });
  * ```
  */
-/**
- * Materialise pgvector's pinned contract-space artifacts under
- * `<migrationsDir>/pgvector/...`. The demo's contract uses pgvector,
- * so the per-space `db init` flow requires its head ref and
- * migrations to be present on disk.
- */
-async function materialisePgvectorPinnedArtifacts(migrationsDir: string): Promise<void> {
-  const space = pgvector.contractSpace;
-  if (!space) {
-    throw new Error('pgvector descriptor must declare a contractSpace');
-  }
-  await emitContractSpaceArtifacts(migrationsDir, 'pgvector', {
-    contract: space.contractJson,
-    contractDts: '// rendered .d.ts for pgvector contract space\nexport interface Contract {}\n',
-    headRef: { hash: space.headRef.hash, invariants: [...space.headRef.invariants] },
-  });
-  for (const migration of space.migrations) {
-    await materialiseMigrationPackage(join(migrationsDir, 'pgvector'), migration);
-  }
-}
-
 export async function initTestDatabase(options: {
   readonly connection: string;
   readonly contract: unknown;
   /**
    * On-disk migrations directory. When omitted, a temporary directory is
-   * created (and cleaned up) and pgvector's pinned contract-space
-   * artifacts are materialised inside it.
+   * created (and cleaned up).
    */
   readonly migrationsDir?: string;
 }): Promise<void> {
@@ -83,7 +59,6 @@ export async function initTestDatabase(options: {
   try {
     if (ownsMigrationsDir) {
       mkdirSync(migrationsDir, { recursive: true });
-      await materialisePgvectorPinnedArtifacts(migrationsDir);
     }
     const initResult = await client.dbInit({
       invocation: { cwd: process.cwd(), configPath: undefined, dbGiven: false },

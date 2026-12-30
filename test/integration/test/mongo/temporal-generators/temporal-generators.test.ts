@@ -1,7 +1,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { ContractSourceContext } from '@internal/cli/config-types';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
+import type { ContractSourceContext } from '@internal/config/config-types';
 import type { SerializeContract } from '@internal/contract/hashing';
 import type { Contract as FrameworkContract } from '@internal/contract/types';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
@@ -36,7 +36,6 @@ const sourceContext: ContractSourceContext = {
   controlMutationDefaults: mongoStack.controlMutationDefaults,
   generatorFunctions: mongoStack.generatorFunctions,
   resolvedInputs: [],
-  capabilities: mongoStack.capabilities,
 };
 
 const serializeContract: SerializeContract = (contract) =>
@@ -111,6 +110,6 @@ describe('Mongo date generators from PSL and TS', () => {
     expectTypeOf<Refs['field']>().toEqualTypeOf<
       'createdAt' | 'touchedAt' | 'updatedAt' | 'updated_at'
     >();
-    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'__unbound__'>();
+    expectTypeOf<Refs['namespace']>().toEqualTypeOf<'unbound'>();
   });
 });

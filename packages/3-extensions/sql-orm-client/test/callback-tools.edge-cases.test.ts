@@ -1,11 +1,14 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
+import { createSqlOperationRegistry } from '@internal/sql-operations/test';
 import { type AnyExpression, ColumnRef, type OrderByItem } from '@internal/sql-relational-core/ast';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
+import { createCallbackTools } from '../src/callback-tools';
 import { Collection } from '../src/collection';
+import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
 import { compileSelect } from '../src/query-plan-select';
 import type { CollectionState } from '../src/types';
@@ -14,7 +17,12 @@ import type { Contract as PolyContract } from './fixtures/polymorphism/generated
 import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
   type: 'json',
 };
-import { buildTestContextFromContract, createMockRuntime, getTestContext } from './helpers';
+import {
+  buildTestContextFromContract,
+  createMockRuntime,
+  getTestContext,
+  type TestContract,
+} from './helpers';
 
 const adapter = createPostgresAdapter();
 const q = websearchToTsquery('alice');
@@ -46,23 +54,22 @@ class Chain {
 
 function contextWithChainOperation() {
   const context = getTestContext();
-  const operations = context.queryOperations.entries();
+  const registry = createSqlOperationRegistry();
+  registry.register('chain', { impl: (word: string) => new Chain([word]) }, 'test');
+  registry.register(
+    'frozen',
+    {
+      impl: (column: string) =>
+        Object.freeze({
+          returnType: Object.freeze({ codecId: 'pg/text@1', nullable: false }),
+          buildAst: () => ColumnRef.of('users', column),
+        }),
+    },
+    'test',
+  );
   return {
     ...context,
-    queryOperations: {
-      register: () => undefined,
-      entries: () => ({
-        ...operations,
-        chain: { impl: (word: string) => new Chain([word]) },
-        frozen: {
-          impl: (column: string) =>
-            Object.freeze({
-              returnType: Object.freeze({ codecId: 'pg/text@1', nullable: false }),
-              buildAst: () => ColumnRef.of('users', column),
-            }),
-        },
-      }),
-    },
+    queryOperations: registry.settle(context.codecDescriptors.values(), 'postgres'),
   };
 }
 
@@ -159,6 +166,24 @@ describe('a refused index through the ORM', () => {
   });
 });
 
+describe('the second argument of a callback', () => {
+  it('reads indexes once, when they are first read, and keeps them in a copy that spreads it', () => {
+    const read = vi.fn(() => ({}));
+    const tools = createCallbackTools(getTestContext(), read);
+
+    const keys = Object.keys(tools);
+    const readsBefore = read.mock.calls.length;
+    const copy = { ...tools };
+
+    expect({
+      keys,
+      readsBefore,
+      same: copy.indexes === tools.indexes,
+      reads: read.mock.calls.length,
+    }).toEqual({ keys: ['fns', 'indexes'], readsBefore: 0, same: true, reads: 1 });
+  });
+});
+
 describe('the indexes of a collection narrowed by variant', () => {
   const poly = new PostgresContractSerializer().deserializeContract<PolyContract>(polyContractJson);
   const tasks = orm({
@@ -166,18 +191,27 @@ describe('the indexes of a collection narrowed by variant', () => {
     context: buildTestContextFromContract(poly),
   }).public.Task;
 
-  it('are the indexes of the base model table', () => {
+  it('are the indexes of the base model table and of the own table of the variant', () => {
     const features = tasks.variant('feature').select('id');
 
     const filtered = features.where((_t, { fns, indexes }) => {
       expectTypeOf<keyof typeof indexes>().toEqualTypeOf<
-        'tasks_bug_assignee_person_id_idx' | 'tasks_project_id_idx' | 'tasks_reporter_id_idx'
+        | 'tasks_bug_assignee_person_id_idx'
+        | 'tasks_project_id_idx'
+        | 'tasks_reporter_id_idx'
+        | 'features_feature_assignee_person_id_idx'
       >();
-      return fns.eq(indexes.tasks_project_id_idx.columns.project_id, 1);
+      return fns.and(
+        fns.eq(indexes.tasks_project_id_idx.columns.project_id, 1),
+        fns.eq(
+          indexes.features_feature_assignee_person_id_idx.columns.feature_assignee_person_id,
+          2,
+        ),
+      );
     });
 
     expect(sqlOf(poly, compileSelect(poly, 'Task', filtered.state))).toBe(
-      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND "tasks"."project_id" = $2)',
+      'SELECT "tasks"."id" AS "id" FROM "public"."tasks" INNER JOIN "public"."features" ON "tasks"."id" = "features"."id" WHERE ("tasks"."type" = $1 AND ("tasks"."project_id" = $2 AND "features"."feature_assignee_person_id" = $3))',
     );
   });
 });
@@ -186,11 +220,13 @@ describe('the body of a fragment for any model', () => {
   it('receives no index at run time', () => {
     const client = orm({ runtime: createMockRuntime(), context: getTestContext() });
     let seen: readonly string[] | undefined;
-    const named = client.fragment({ name: { codecId: 'pg/text@1', nullable: false } }, (rows) =>
-      rows.where((r, { indexes }) => {
-        seen = Object.keys(indexes);
-        return r.name.eq('Alice');
-      }),
+    const named = fragmentMember<TestContract>().fragment(
+      { name: { codecId: 'pg/text@1', nullable: false } },
+      (rows) =>
+        rows.where((r, { indexes }) => {
+          seen = Object.keys(indexes);
+          return r.name.eq('Alice');
+        }),
     );
 
     client.public.User.with(named);

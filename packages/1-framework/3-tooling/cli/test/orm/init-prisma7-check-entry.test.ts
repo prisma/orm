@@ -102,9 +102,42 @@ describe('the Prisma 7 check runs the contract entry node', {
   it("runs the CLI's own entry node for a contribution that gives none, calling the config module's prisma7Schema with the path alone", async () => {
     const real = await fixtureContribution(PACKAGE);
     const contribution = Object.assign({}, real, { contractEntry: undefined });
+    const calls: unknown[][] = [];
+    const pathAloneConfig: ImportFromProject = async (cwd, specifier) => {
+      imports.push([cwd, specifier]);
+      const config = await importFromProject(cwd, specifier);
+      if (config.kind !== 'loaded') return config;
+      const { prisma7Schema, postgres18, postgresDriver } = config.module;
+      if (
+        typeof prisma7Schema !== 'function' ||
+        !Array.isArray(postgres18) ||
+        !Array.isArray(postgresDriver)
+      ) {
+        throw new Error(`${specifier} lacks prisma7Schema or its capability lists`);
+      }
+      return {
+        ...config,
+        module: {
+          ...config.module,
+          prisma7Schema: (...args: unknown[]) => {
+            calls.push(args);
+            return prisma7Schema(args[0], {
+              requiredCapabilities: [...postgres18, ...postgresDriver],
+            });
+          },
+        },
+      };
+    };
 
-    await expect(check(contribution)).resolves.toMatchObject({ outcome: 'readable' });
+    await expect(
+      createPrisma7SourceCheck({ cwd: projectDir, importFromProject: pathAloneConfig })({
+        packageName: PACKAGE,
+        contribution,
+        schemaPath: SCHEMA_PATH,
+      }),
+    ).resolves.toMatchObject({ outcome: 'readable' });
     expect(imports).toEqual([[projectDir, TARGET_CONFIG]]);
+    expect(calls).toEqual([[SCHEMA_PATH]]);
   });
 
   it('refuses an entry that is not a node', async () => {

@@ -89,7 +89,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() supports deep nested create() across three levels',
+    'updateFirst() supports deep nested create() across three levels',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -104,7 +104,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
               .orderBy((post) => post.id.asc())
               .include('comments', (comments) => comments.orderBy((comment) => comment.id.asc())),
           )
-          .update({
+          .updateFirst({
             posts: (posts) =>
               posts.create([
                 {
@@ -146,7 +146,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() supports disconnect() with criteria on to-many relations',
+    'updateFirst() supports disconnect() with criteria on to-many relations',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -160,7 +160,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         const empty = await users
           .where({ id: 1 })
           .select('id', 'name')
-          .update({ invitedUsers: (invited) => invited.disconnect([]) });
+          .updateFirst({ invitedUsers: (invited) => invited.disconnect([]) });
         expect(empty).toEqual({ id: 1, name: 'Alice' });
         expect(
           await runtime.query('select id, invited_by_id from users where id <> 1 order by id'),
@@ -176,7 +176,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('invitedUsers', (invited) =>
             invited.select('id', 'invitedById').orderBy((user) => user.id.asc()),
           )
-          .update({
+          .updateFirst({
             invitedUsers: (invited) => invited.disconnect([{ id: 3 }]),
           });
         expectPerRelationStatements(runtime, strategy, 4);
@@ -201,7 +201,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() supports disconnect() on to-one relations',
+    'updateFirst() supports disconnect() on to-one relations',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -215,7 +215,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .where({ id: 2 })
           .select('id', 'invitedById')
           .include('invitedBy', (inviter) => inviter.select('id'))
-          .update({
+          .updateFirst({
             invitedBy: (inviter) => inviter.disconnect(),
           });
 
@@ -226,7 +226,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() disconnect() with criteria on a to-one relation the parent holds the key for unlinks only a matching linked row',
+    'updateFirst() disconnect() with criteria on a to-one relation the parent holds the key for unlinks only a matching linked row',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -240,18 +240,18 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         const unmatched = await users
           .where({ id: 2 })
           .select('id', 'name', 'invitedById')
-          .update({
+          .updateFirst({
             name: 'Bob B.',
             invitedBy: (inviter) => inviter.disconnect([{ id: 3 }]),
           });
         const empty = await users
           .where({ id: 2 })
           .select('id', 'name', 'invitedById')
-          .update({ invitedBy: (inviter) => inviter.disconnect([]) });
+          .updateFirst({ invitedBy: (inviter) => inviter.disconnect([]) });
         const matched = await users
           .where({ id: 2 })
           .select('id', 'name', 'invitedById')
-          .update({
+          .updateFirst({
             invitedBy: (inviter) => inviter.disconnect([{ id: 3 }, { email: 'alice@example.com' }]),
           });
 
@@ -266,7 +266,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() refuses disconnect() on a relation whose foreign key is required, before any statement runs',
+    'updateFirst() refuses disconnect() on a relation whose foreign key is required, before any statement runs',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -289,19 +289,19 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
 
         runtime.resetExecutions();
         await expect(
-          posts.where({ id: 10 }).update({
+          posts.where({ id: 10 }).updateFirst({
             // @ts-expect-error
             author: (author) => author.disconnect(),
           }),
         ).rejects.toThrow(refused('author', 'Post'));
         await expect(
-          users.where({ id: 1 }).update({
+          users.where({ id: 1 }).updateFirst({
             // @ts-expect-error
             posts: (children) => children.disconnect([{ id: 10 }]),
           }),
         ).rejects.toThrow(refused('posts', 'Post'));
         await expect(
-          users.where({ id: 1 }).update({
+          users.where({ id: 1 }).updateFirst({
             // @ts-expect-error
             profile: (profile) => profile.disconnect(),
           }),
@@ -370,7 +370,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() connects a to-one relation the row holds the key for and sets its other values in one update',
+    'updateFirst() connects a to-one relation the row holds the key for and sets its other values in one update',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const posts = createReturningPostsCollection(runtime, strategy);
@@ -380,7 +380,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         const updated = await posts
           .where({ id: 20 })
           .select('id', 'title', 'userId')
-          .update({
+          .updateFirst({
             title: 'New',
             author: (author) => author.connect({ email: 'ada@example.com' }),
           });
@@ -395,7 +395,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() creates the related row of a to-one relation the row holds the key for and points the row at it',
+    'updateFirst() creates the related row of a to-one relation the row holds the key for and points the row at it',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const posts = createReturningPostsCollection(runtime, strategy);
@@ -404,7 +404,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         const updated = await posts
           .where({ id: 20 })
           .select('id', 'userId')
-          .update({
+          .updateFirst({
             author: (author) => author.create({ id: 5, name: 'Ada', email: 'ada@example.com' }),
           });
 
@@ -416,12 +416,12 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() with nested operations resolves null and writes nothing when no row matches',
+    'updateFirst() with nested operations resolves null and writes nothing when no row matches',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const posts = createReturningPostsCollection(runtime, strategy);
 
-        const updated = await posts.where({ id: 20 }).update({
+        const updated = await posts.where({ id: 20 }).updateFirst({
           title: 'New',
           author: (author) => author.create({ id: 5, name: 'Ada', email: 'ada@example.com' }),
         });
@@ -435,13 +435,13 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() rejects invalid nested input before any statement, even when no row matches',
+    'updateFirst() rejects invalid nested input before any statement, even when no row matches',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
 
         await expect(
-          users.where({ id: 99 }).update({ posts: (posts) => posts.connect({} as never) }),
+          users.where({ id: 99 }).updateFirst({ posts: (posts) => posts.connect({} as never) }),
         ).rejects.toThrow(
           expect.objectContaining({
             code: 'ORM.ARGUMENT_INVALID',
@@ -454,14 +454,14 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() rejects a relation field that is not a callback and writes nothing',
+    'updateFirst() rejects a relation field that is not a callback and writes nothing',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
         await seedUsers(runtime, [{ id: 1, name: 'Ada', email: 'ada@example.com' }]);
 
         await expect(
-          users.where({ id: 1 }).update({ name: 'Grace', posts: [] as never }),
+          users.where({ id: 1 }).updateFirst({ name: 'Grace', posts: [] as never }),
         ).rejects.toThrow(
           expect.objectContaining({
             code: 'ORM.ARGUMENT_INVALID',
@@ -475,7 +475,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() applies an array of operations on a to-many relation in array order',
+    'updateFirst() applies an array of operations on a to-many relation in array order',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -493,7 +493,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('invitedUsers', (invited) =>
             invited.select('id', 'name', 'invitedById').orderBy((user) => user.id.asc()),
           )
-          .update({
+          .updateFirst({
             invitedUsers: (invited) => [
               invited.disconnect(),
               invited.create({ id: 4, name: 'Dan', email: 'dan@example.com' }),
@@ -534,7 +534,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   }
 
   it(
-    'update() where().updateAll() changes matching posts of the parent and leaves a matching post of another parent unchanged',
+    'updateFirst() where().updateAll() changes matching posts of the parent and leaves a matching post of another parent unchanged',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -547,7 +547,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('posts', (posts) =>
             posts.select('id', 'title', 'views').orderBy((post) => post.id.asc()),
           )
-          .update({
+          .updateFirst({
             posts: (posts) => posts.where({ title: 'Draft' }).updateAll({ views: 100 }),
           });
         expectPerRelationStatements(runtime, strategy, 4);
@@ -571,7 +571,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() where().deleteAll() deletes matching posts of the parent and leaves a matching post of another parent unchanged',
+    'updateFirst() where().deleteAll() deletes matching posts of the parent and leaves a matching post of another parent unchanged',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -584,7 +584,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('posts', (posts) =>
             posts.select('id', 'title', 'views').orderBy((post) => post.id.asc()),
           )
-          .update({
+          .updateFirst({
             posts: (posts) => posts.where({ title: 'Draft' }).deleteAll(),
           });
         expectPerRelationStatements(runtime, strategy, 4);
@@ -604,7 +604,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() updateAll() and deleteAll() without where apply to every post of the parent only',
+    'updateFirst() updateAll() and deleteAll() without where apply to every post of the parent only',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -617,7 +617,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('posts', (posts) =>
             posts.select('id', 'title', 'views').orderBy((post) => post.id.asc()),
           )
-          .update({ posts: (posts) => posts.updateAll({ views: 0 }) });
+          .updateFirst({ posts: (posts) => posts.updateAll({ views: 0 }) });
         expectPerRelationStatements(runtime, strategy, 4);
 
         expect(alice).toEqual({
@@ -634,7 +634,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .where({ id: 2 })
           .select('id', 'name')
           .include('posts', (posts) => posts.select('id', 'title', 'views'))
-          .update({ posts: (posts) => posts.deleteAll() });
+          .updateFirst({ posts: (posts) => posts.deleteAll() });
         expectPerRelationStatements(runtime, strategy, 4);
 
         expect(bob).toEqual({ id: 2, name: 'Bob', posts: [] });
@@ -648,7 +648,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() runs updateAll() and deleteAll() in array order with create()',
+    'updateFirst() runs updateAll() and deleteAll() in array order with create()',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -661,7 +661,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           .include('posts', (posts) =>
             posts.select('id', 'title', 'views').orderBy((post) => post.id.asc()),
           )
-          .update({
+          .updateFirst({
             posts: (posts) => [
               posts.where({ title: 'Draft' }).updateAll({ views: 7 }),
               posts.create({ id: 30, title: 'Draft', views: 0 }),
@@ -726,27 +726,27 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() where().update() and where().delete() change the first matching post of the parent only',
+    'updateFirst() where().updateFirst() and where().deleteFirst() change the first matching post of the parent only',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
         await seedTwoUsersWithPosts(runtime);
-        const update = (data: Parameters<typeof users.update>[0]) =>
-          users.where({ id: 1 }).select('id', 'name').update(data);
+        const update = (data: Parameters<typeof users.updateFirst>[0]) =>
+          users.where({ id: 1 }).select('id', 'name').updateFirst(data);
 
         const updated = await update({
-          posts: (posts) => posts.where({ title: 'Draft' }).update({ views: 100 }),
+          posts: (posts) => posts.where({ title: 'Draft' }).updateFirst({ views: 100 }),
         });
         const afterUpdate = await postRows(runtime);
         const unmatched = await update({
           posts: (posts) => [
-            posts.where({ title: 'Missing' }).update({ views: 0 }),
-            posts.where({ title: 'Missing' }).delete(),
+            posts.where({ title: 'Missing' }).updateFirst({ views: 0 }),
+            posts.where({ title: 'Missing' }).deleteFirst(),
           ],
         });
         const afterUnmatched = await postRows(runtime);
         const deleted = await update({
-          posts: (posts) => posts.where({ title: 'Draft' }).delete(),
+          posts: (posts) => posts.where({ title: 'Draft' }).deleteFirst(),
         });
 
         expect([updated, unmatched, deleted]).toEqual([
@@ -770,7 +770,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() update() and delete() on a to-one relation change the linked row only when it matches',
+    'updateFirst() updateFirst() and deleteFirst() on a to-one relation change the linked row only when it matches',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -787,15 +787,15 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
 
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.update({ bio: 'New' }) });
+          .updateFirst({ profile: (profile) => profile.updateFirst({ bio: 'New' }) });
         const afterUpdate = await profileRows();
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.where({ bio: 'Old' }).delete() });
+          .updateFirst({ profile: (profile) => profile.where({ bio: 'Old' }).deleteFirst() });
         const afterUnmatched = await profileRows();
         await users
           .where({ id: 1 })
-          .update({ profile: (profile) => profile.where({ bio: 'New' }).delete() });
+          .updateFirst({ profile: (profile) => profile.where({ bio: 'New' }).deleteFirst() });
 
         expect(afterUpdate).toEqual([
           { id: 100, user_id: 1, bio: 'New' },
@@ -809,7 +809,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() where().update() and where().delete() on a many-to-many relation change the first matching related row only',
+    'updateFirst() where().updateFirst() and where().deleteFirst() on a many-to-many relation change the first matching related row only',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -829,19 +829,20 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         ]);
         const tagRows = () => runtime.query('select id, name from tags order by id');
 
-        await users.where({ id: 1 }).update({
-          tags: (tags) => tags.where((tag) => tag.name.like('S%')).update({ name: 'Postgres' }),
+        await users.where({ id: 1 }).updateFirst({
+          tags: (tags) =>
+            tags.where((tag) => tag.name.like('S%')).updateFirst({ name: 'Postgres' }),
         });
         const afterUpdate = await tagRows();
-        await users.where({ id: 1 }).update({
+        await users.where({ id: 1 }).updateFirst({
           tags: (tags) => [
-            tags.where((tag) => tag.name.like('X%')).update({ name: 'None' }),
-            tags.where((tag) => tag.name.like('X%')).delete(),
+            tags.where((tag) => tag.name.like('X%')).updateFirst({ name: 'None' }),
+            tags.where((tag) => tag.name.like('X%')).deleteFirst(),
           ],
         });
         const afterUnmatched = await tagRows();
-        await users.where({ id: 1 }).update({
-          tags: (tags) => tags.where({ name: 'Go' }).delete(),
+        await users.where({ id: 1 }).updateFirst({
+          tags: (tags) => tags.where({ name: 'Go' }).deleteFirst(),
         });
 
         expect(afterUpdate).toEqual([
@@ -860,7 +861,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() update() and delete() on a relation the parent holds the key for change the linked row only when it matches',
+    'updateFirst() updateFirst() and deleteFirst() on a relation the parent holds the key for change the linked row only when it matches',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -873,20 +874,20 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
           runtime.query('select id, name, invited_by_id from users order by id');
         const bob = users.where({ id: 2 }).select('id', 'invitedById');
 
-        await bob.update({
+        await bob.updateFirst({
           name: 'Bob B.',
-          invitedBy: (inviter) => inviter.update({ name: 'Alice A.' }),
+          invitedBy: (inviter) => inviter.updateFirst({ name: 'Alice A.' }),
         });
         const afterUpdate = await userRows();
-        const unmatched = await bob.update({
-          invitedBy: (inviter) => inviter.where({ name: 'Nobody' }).delete(),
+        const unmatched = await bob.updateFirst({
+          invitedBy: (inviter) => inviter.where({ name: 'Nobody' }).deleteFirst(),
         });
         const notLinked = await users
           .where({ id: 3 })
           .select('id', 'invitedById')
-          .update({ invitedBy: (inviter) => inviter.delete() });
+          .updateFirst({ invitedBy: (inviter) => inviter.deleteFirst() });
         const afterUnmatched = await userRows();
-        const deleted = await bob.update({ invitedBy: (inviter) => inviter.delete() });
+        const deleted = await bob.updateFirst({ invitedBy: (inviter) => inviter.deleteFirst() });
 
         expect([unmatched, notLinked, deleted]).toEqual([
           { id: 2, invitedById: 1 },
@@ -909,7 +910,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() delete() on a relation the parent holds the key for deletes the row its filter found, even when the filter depends on the link',
+    'updateFirst() deleteFirst() on a relation the parent holds the key for deletes the row its filter found, even when the filter depends on the link',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const users = createReturningUsersCollection(runtime, strategy);
@@ -921,9 +922,9 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
         const updated = await users
           .where({ id: 2 })
           .select('id', 'invitedById')
-          .update({
+          .updateFirst({
             invitedBy: (inviter) =>
-              inviter.where((user) => user.invitedUsers.some({ id: 2 })).delete(),
+              inviter.where((user) => user.invitedUsers.some({ id: 2 })).deleteFirst(),
           });
 
         expect(updated).toEqual({ id: 2, invitedById: null });
@@ -936,7 +937,7 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
   );
 
   it(
-    'update() refuses delete() on a relation the parent holds a required key for, before any statement runs',
+    'updateFirst() refuses deleteFirst() on a relation the parent holds a required key for, before any statement runs',
     async () => {
       await withCollectionRuntime(async (runtime) => {
         const posts = createReturningPostsCollection(runtime, strategy);
@@ -945,15 +946,15 @@ describe.each(includeStrategies)('integration/nested-mutations (%s)', (strategy)
 
         runtime.resetExecutions();
         await expect(
-          posts.where({ id: 10 }).update({
+          posts.where({ id: 10 }).updateFirst({
             // @ts-expect-error
-            author: (author) => author.delete(),
+            author: (author) => author.deleteFirst(),
           }),
         ).rejects.toThrow(
           expect.objectContaining({
             code: 'ORM.OPERATION_UNSUPPORTED',
             meta: {
-              kind: 'delete',
+              kind: 'deleteFirst',
               relation: 'author',
               reason: 'required-foreign-key',
               model: 'Post',

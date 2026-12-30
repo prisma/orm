@@ -5,6 +5,16 @@ description: >
   the repository or run `pnpm install` — callers control those so they can set
   fetch-depth and install flags per job.
 
+inputs:
+  vitest-cache:
+    description: Restore and save the Vitest module transform cache (.vitest/module-cache)
+    required: false
+    default: 'false'
+  vitest-cache-scope:
+    description: Per-job/shard scope key for the Vitest module transform cache
+    required: false
+    default: ''
+
 runs:
   using: composite
   steps:
@@ -54,3 +64,13 @@ runs:
         key: turbo-${{ runner.os }}-${{ github.sha }}
         restore-keys: |
           turbo-${{ runner.os }}-
+
+    - name: Cache Vitest module transforms
+      if: inputs.vitest-cache == 'true'
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: .vitest/module-cache
+        key: vitest-fs-cache-${{ runner.os }}-${{ inputs.vitest-cache-scope || github.job }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts', 'test/integration/vitest.config.ts') }}-${{ github.sha }}
+        restore-keys: |
+          vitest-fs-cache-${{ runner.os }}-${{ inputs.vitest-cache-scope || github.job }}-${{ hashFiles('pnpm-lock.yaml', 'vitest.config.ts', 'test/integration/vitest.config.ts') }}-
+          vitest-fs-cache-${{ runner.os }}-${{ inputs.vitest-cache-scope || github.job }}-

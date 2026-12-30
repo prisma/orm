@@ -31,7 +31,7 @@ describe('MongoContractSerializerBase', () => {
       const result = serializer.deserializeContract(json);
 
       expect(result.contract.targetFamily).toBe('mongo');
-      expect(result.contract.domain.namespaces['__unbound__']!.models['Item']).toBeDefined();
+      expect(result.contract.domain.namespaces['unbound']!.models['Item']).toBeDefined();
     });
 
     it('rejects non-Mongo targetFamily', () => {
@@ -91,7 +91,7 @@ describe('MongoContractSerializerBase', () => {
                   type: {
                     kind: 'valueObject',
                     plane: 'storage',
-                    namespaceId: '__unbound__',
+                    namespaceId: 'unbound',
                     entityKind: 'valueObject',
                     entityName: 'Address',
                   },
@@ -120,7 +120,7 @@ describe('MongoContractSerializerBase', () => {
         const result = new RecordingSerializer().deserializeContract(
           contractJsonWith({ Address: address }),
         );
-        expect(result.contract.storage.namespaces['__unbound__']?.entries['valueObject']).toEqual({
+        expect(result.contract.storage.namespaces['unbound']?.entries['valueObject']).toEqual({
           Address: {
             fields: {
               city: {
@@ -135,7 +135,7 @@ describe('MongoContractSerializerBase', () => {
 
       it('refuses it when storage does not have the value object, naming the field and the coordinate', () => {
         expect(() => new RecordingSerializer().deserializeContract(contractJsonWith({}))).toThrow(
-          'Model "__unbound__:Item" field "data" refers to value object "Address" in storage namespace "__unbound__", which storage.namespaces.__unbound__.entries.valueObject does not have',
+          'Model "unbound:Item" field "data" refers to value object "Address" in storage namespace "unbound", which storage.namespaces.unbound.entries.valueObject does not have',
         );
       });
 
@@ -145,12 +145,12 @@ describe('MongoContractSerializerBase', () => {
           ...json,
           domain: {
             namespaces: {
-              __unbound__: { ...json.domain.namespaces['__unbound__'], valueObjects: {} },
+              unbound: { ...json.domain.namespaces['unbound'], valueObjects: {} },
             },
           },
         };
         expect(() => new RecordingSerializer().deserializeContract(old)).toThrow(
-          'Contract structural validation failed: domain.namespaces.__unbound__.valueObjects: contracts no longer store value objects in the domain plane; they are storage entities under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
+          'Contract structural validation failed: domain.namespaces.unbound.valueObjects: contracts no longer store value objects in the domain plane; they are storage entities under storage.namespaces.<namespace>.entries.valueObject, so re-emit the contract from its source, or rewrite a stored contract such as a migration snapshot with value-objects-in-storage.ts, which ships in the value-objects-in-storage scripts of the Prisma 8 upgrade guide',
         );
       });
     });

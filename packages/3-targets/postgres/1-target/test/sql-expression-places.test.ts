@@ -12,9 +12,9 @@ import {
   blockSpecContext,
   blockSpecFactoryOf,
   buildSymbolTable,
-  type InspectableArgType,
 } from '@internal/psl-parser';
 import { parse } from '@internal/psl-parser/syntax';
+import type { InspectableArgType } from '@internal/psl-parser/test';
 import { sqlAttributeSpecs } from '@internal/sql-contract-psl/attribute-specs';
 import { describe, expect, it } from 'vitest';
 import {

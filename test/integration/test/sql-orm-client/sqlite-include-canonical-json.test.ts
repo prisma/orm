@@ -11,13 +11,20 @@ import {
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
 import { soleDomainNamespaceId } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model, rel } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rejectionShape } from './error-shape';
@@ -70,7 +77,10 @@ const ReadingWithStations = Reading.relations({
   stations: rel.hasMany(() => Station, { by: 'readingId' }),
 }).sql({ table: 'canon_readings' });
 
-const contract = defineContract({ models: { Reading: ReadingWithStations, Station } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Reading: ReadingWithStations, Station },
+});
 
 describe('integration/sqlite include canonical JSON', () => {
   let directory: string | undefined;
@@ -108,7 +118,7 @@ describe('integration/sqlite include canonical JSON', () => {
     const adapter = instance.adapter;
     const driver = instance.driver;
     if (adapter === undefined || driver === undefined) {
-      throw new InternalError('SQLite execution stack is missing its adapter or driver');
+      throw new InvariantError('SQLite execution stack is missing its adapter or driver');
     }
     await driver.connect({ kind: 'path', path });
     runtime = new SqliteRuntimeImpl({ context, adapter, driver, closeRefusal: undefined });

@@ -36,7 +36,7 @@ function bind(source: string, context: ReturnType<typeof binderContext>) {
     sources,
     defaultNamespaceId: 'public',
   });
-  return { symbolTable, ...createBinder({ sources, symbolTable, context }) };
+  return { symbolTable, ...createBinder({ capabilityMixins: [], sources, symbolTable, context }) };
 }
 
 describe('createBinder — attribute-argument parameters', () => {

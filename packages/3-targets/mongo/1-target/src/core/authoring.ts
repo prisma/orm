@@ -11,6 +11,7 @@ import {
   MONGO_DATE_INSTANT_STRING_CODEC_ID,
   MONGO_DATE_STRING_CODEC_ID,
   MONGO_DATE_TEMPORAL_CODEC_ID,
+  MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
   MONGO_DOUBLE_CODEC_ID,
   MONGO_DURATION_STRING_CODEC_ID,
@@ -24,12 +25,6 @@ import {
   MONGO_TIME_TEMPORAL_CODEC_ID,
   MONGO_VECTOR_CODEC_ID,
 } from './codec-ids';
-
-const int64BigInt = {
-  kind: 'typeConstructor',
-  documentation: 'A signed 64-bit integer read as a bigint, stored as BSON long.',
-  output: { codecId: MONGO_INT64_CODEC_ID },
-} as const;
 
 /**
  * The explicit MongoDB scalar types, each named after the BSON type that stores it, which PSL writes as field types and the TypeScript builder calls as `type.X()`. Each names a codec; the collection validator reads the BSON types from the data type the codec represents, not from the constructor.
@@ -60,7 +55,11 @@ const mongoExplicitScalarTypes = {
     documentation: 'A double-precision floating-point number, stored as BSON double.',
     output: { codecId: MONGO_DOUBLE_CODEC_ID },
   },
-  Int64BigInt: int64BigInt,
+  Int64BigInt: {
+    kind: 'typeConstructor',
+    documentation: 'A signed 64-bit integer read as a bigint, stored as BSON long.',
+    output: { codecId: MONGO_INT64_CODEC_ID },
+  },
   Int64Number: {
     kind: 'typeConstructor',
     documentation:
@@ -72,6 +71,12 @@ const mongoExplicitScalarTypes = {
     documentation:
       'A 128-bit decimal read as decimal text without an exponent, stored as BSON decimal.',
     output: { codecId: MONGO_DECIMAL128_CODEC_ID },
+  },
+  Decimal128BigNumber: {
+    kind: 'typeConstructor',
+    documentation:
+      'A 128-bit decimal read as a BigNumber from bignumber.js, which keeps every digit and no trailing zeros, stored as BSON decimal.',
+    output: { codecId: MONGO_DECIMAL128_BIGNUMBER_CODEC_ID },
   },
   Binary: {
     kind: 'typeConstructor',
@@ -99,17 +104,6 @@ const mongoExplicitScalarTypes = {
       codecId: MONGO_VECTOR_CODEC_ID,
       typeParams: { length: { kind: 'arg', index: 0 } },
     },
-  },
-} as const satisfies AuthoringTypeNamespace;
-
-/**
- * The explicit types' former names, kept for one release line as deprecated aliases. Each gives the same codec as its replacement, and the PSL interpreter warns where one is written. A deprecated name has no `type.*` helper. ADR 257.
- */
-const mongoDeprecatedScalarTypes = {
-  Int64: {
-    ...int64BigInt,
-    documentation: `Deprecated: use Int64BigInt. ${int64BigInt.documentation}`,
-    deprecated: { replacement: 'Int64BigInt' },
   },
 } as const satisfies AuthoringTypeNamespace;
 
@@ -161,9 +155,21 @@ const mongoConvenienceScalarTypes = {
   Decimal: {
     kind: 'typeChoice',
     documentation:
-      'An exact decimal number, read as decimal text such as "12.50", stored as BSON decimal.',
-    args: [storageOption('decimal')],
-    choices: [{ when: { storage: 'decimal' }, type: 'Decimal128' }],
+      'An exact decimal number, stored as BSON decimal. `as` is what the application reads: bigNumber, a BigNumber from bignumber.js that keeps every digit, or string, decimal text such as "12.50".',
+    args: [
+      {
+        kind: 'option',
+        name: 'as',
+        values: ['bigNumber', 'string'],
+        default: 'bigNumber',
+        optional: true,
+      },
+      storageOption('decimal'),
+    ],
+    choices: [
+      { when: { as: 'bigNumber', storage: 'decimal' }, type: 'Decimal128BigNumber' },
+      { when: { as: 'string', storage: 'decimal' }, type: 'Decimal128' },
+    ],
   },
   Boolean: {
     kind: 'typeChoice',
@@ -193,12 +199,11 @@ const mongoConvenienceScalarTypes = {
 } as const satisfies AuthoringTypeNamespace;
 
 /**
- * MongoDB's scalar types other than the date and time types: the explicit types, the convenience types and the deprecated aliases. `mongoScalarTypeConstructors` adds the date and time types.
+ * MongoDB's scalar types other than the date and time types: the explicit types and the convenience types. `mongoScalarTypeConstructors` adds the date and time types.
  */
 export const mongoScalarAuthoringTypes = {
   ...mongoExplicitScalarTypes,
   ...mongoConvenienceScalarTypes,
-  ...mongoDeprecatedScalarTypes,
 } as const satisfies AuthoringTypeNamespace;
 
 /**

@@ -1,5 +1,6 @@
 import { coreHash } from '@internal/contract/types';
-import { runtimeAborted, runtimeError } from '@internal/framework-components/runtime';
+import { runtimeError } from '@internal/framework-components/runtime';
+import { runtimeAborted } from '@internal/framework-components/test/execution';
 import {
   ColumnRef,
   ProjectionItem,
@@ -7,12 +8,12 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
-import { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
 import { defineTestCodec } from './test-codec';
-import { buildTestContractCodecs } from './utils';
+import { buildTestContractCodecs, decodeRow } from './utils';
 
 const TEST_HASH = coreHash('test');
 
@@ -134,8 +135,8 @@ describe('decodeRow — runtime-envelope passthrough', () => {
     ).rejects.toBe(original);
   });
 
-  describe('rethrows an InternalError from a codec unchanged', () => {
-    const original = new InternalError('codec invariant broke');
+  describe('rethrows an InvariantError from a codec unchanged', () => {
+    const original = new InvariantError('codec invariant broke');
     const registry = [
       defineTestCodec({
         typeId: 'test/passthrough@1',

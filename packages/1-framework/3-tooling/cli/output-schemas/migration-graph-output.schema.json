@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration graph --json",
+  "type": "object",
+  "properties": {
+    "spaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "contracts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "storageHash": {
+                  "type": "string"
+                }
+              },
+              "required": ["refs", "storageHash"]
+            }
+          },
+          "migrations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dirName": {
+                  "type": "string"
+                },
+                "migrationHash": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                }
+              },
+              "required": ["dirName", "migrationHash", "to"]
+            }
+          },
+          "spaceId": {
+            "type": "string"
+          }
+        },
+        "required": ["contracts", "migrations", "spaceId"]
+      }
+    },
+    "dot": {
+      "type": "string",
+      "description": "The application graph as a Graphviz DOT document, under --dot"
+    }
+  },
+  "required": ["spaces"]
+}

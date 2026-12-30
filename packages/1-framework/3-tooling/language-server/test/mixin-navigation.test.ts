@@ -1,6 +1,7 @@
 import type { AuthoringPslBlockDescriptorNamespace } from '@internal/framework-components/authoring';
-import { entityRef, jsonValue, mapBlock, structBlock } from '@internal/psl-parser';
+import { entityRef, mapBlock, structBlock } from '@internal/psl-parser';
 import { PslSources } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import { describe, expect, it } from 'vitest';
 import type { LocationLink, Range } from 'vscode-languageserver';
 import { provideDefinition } from '../src/definition';

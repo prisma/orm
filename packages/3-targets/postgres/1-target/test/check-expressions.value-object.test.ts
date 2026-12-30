@@ -36,6 +36,7 @@ function render(
     many: false,
     memberValues: undefined,
     valueObject: { nullable: false, many: false, ...column, valueObject },
+    requiredInVariants: undefined,
   }).map(({ kind, expression }) => ({ kind, expression }));
 }
 

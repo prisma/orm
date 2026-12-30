@@ -3,11 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import type { SqlParamRefMutator } from '@prisma/orm-family-sql/relational-core/middleware';
-import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@prisma/orm-framework/contract/types';
 import { sql } from '@prisma/orm-sqlite/builder/runtime';
 import type { Db } from '@prisma/orm-sqlite/builder/types';
-import type { Runtime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
+import type { ClientRuntime, SqlMiddleware } from '@prisma/orm-sqlite/family-runtime';
 import sqlite, { param } from '@prisma/orm-sqlite/runtime';
 import { contractFromJson } from '@prisma/orm-sqlite/static';
 import { sqliteRawCodecInferer } from '@prisma/orm-target-sqlite/adapter/adapter';
@@ -20,7 +19,7 @@ const contractJsonPath = resolve(__dirname, 'fixtures/generated/contract.json');
 
 interface Harness {
   readonly db: Db<Contract>;
-  readonly runtime: Runtime;
+  readonly runtime: ClientRuntime;
   readonly close: () => Promise<void>;
 }
 
@@ -33,7 +32,7 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const client = sqlite({
     contract: contractFromJson<Contract>(contractJson),
     path: dbPath,
-    verifyMarker: false,
+    verifyContractSignature: false,
     ...(middleware ? { middleware } : {}),
   });
   const contract = client.contract;
@@ -41,20 +40,16 @@ async function buildHarness(middleware?: readonly SqlMiddleware[]): Promise<Harn
   const rawDb = new DatabaseSync(dbPath);
   rawDb.exec('PRAGMA foreign_keys = ON');
   rawDb.exec(`
-    CREATE TABLE _prisma_marker (
-      space TEXT NOT NULL PRIMARY KEY DEFAULT 'app',
+    CREATE TABLE prisma_signatures (
+      space TEXT NOT NULL PRIMARY KEY,
       core_hash TEXT NOT NULL,
       profile_hash TEXT NOT NULL,
-      contract_json TEXT,
-      canonical_version INTEGER,
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      app_tag TEXT,
-      meta TEXT NOT NULL DEFAULT '{}',
-      invariants TEXT NOT NULL DEFAULT '[]'
+      invariants TEXT NOT NULL DEFAULT '[]',
+      signed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )
   `);
   rawDb
-    .prepare('INSERT INTO _prisma_marker (space, core_hash, profile_hash) VALUES (?, ?, ?)')
+    .prepare('INSERT INTO prisma_signatures (space, core_hash, profile_hash) VALUES (?, ?, ?)')
     .run('app', contract.storage.storageHash, contract.profileHash ?? contract.storage.storageHash);
   rawDb.exec(`
     CREATE TABLE posts (
@@ -147,8 +142,7 @@ describe('e2e: rawSql expression on SQLite', { timeout: timeouts.databaseOperati
       const middleware: SqlMiddleware = {
         name: 'param-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }
@@ -185,8 +179,7 @@ describe('e2e: rawSql expression on SQLite', { timeout: timeouts.databaseOperati
       const middleware: SqlMiddleware = {
         name: 'param-count-capture',
         familyId: 'sql',
-        beforeEncode(_plan, _ctx, params?: SqlParamRefMutator) {
-          if (!params) return;
+        beforeEncode(_plan, _ctx, params) {
           for (const entry of params.entries()) {
             capturedEntries.push({ codecId: entry.codecId, value: entry.value });
           }

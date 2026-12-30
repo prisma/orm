@@ -1,0 +1,9 @@
+{
+  "roles": ["app_user"],
+  "deployTo": "production",
+  "holds": {
+    "contracts": 6,
+    "migrations": 4,
+    "refs": 6
+  }
+}

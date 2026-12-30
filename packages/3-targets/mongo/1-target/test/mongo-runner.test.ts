@@ -1,6 +1,6 @@
 import type {
-  MarkerOperations,
   MongoRunnerDependencies,
+  PrismaCollectionOperations,
 } from '@internal/family-mongo/control-adapter';
 import type {
   MigrationPlan,
@@ -34,6 +34,7 @@ import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
 import {
   ALL_POLICY,
   execute,
+  executeFromMigrationDirectory,
   failureFields,
   makeCheckPlan,
   makeContract,
@@ -41,7 +42,7 @@ import {
   makePlan,
   makeRunPlan,
   makeWriteCheckPlan,
-  NOOP_MARKER_OPS,
+  NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
   StubInspectionExecutor,
@@ -247,26 +248,35 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 });
 
 describe('MongoMigrationRunner schema verification', () => {
-  interface MarkerCallLog {
-    readonly initMarker: number;
-    readonly updateMarker: number;
+  interface ContractSignatureCallLog {
+    readonly initSignature: number;
+    readonly updateSignature: number;
     readonly writeLedgerEntry: number;
   }
 
-  function makeTrackingMarkerOps(): { ops: MarkerOperations; calls: MarkerCallLog } {
-    const calls = { initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 };
-    const ops: MarkerOperations = {
-      markerLocation: '_prisma_migrations',
-      readMarker: async () => null,
-      initMarker: async () => {
-        calls.initMarker++;
-      },
-      updateMarker: async () => {
-        calls.updateMarker++;
+  function makeTrackingSignatureOps(): {
+    ops: PrismaCollectionOperations;
+    calls: ContractSignatureCallLog;
+  } {
+    const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
+    const ops: PrismaCollectionOperations = {
+      signatureLocation: 'prisma_signatures',
+      databaseConfigLocation: 'the collection prisma_config',
+      missingPrismaCollections: async () => [],
+      readSignature: async () => null,
+      readDatabaseConfig: async () => ({ policies: undefined }),
+      initSignature: async () => {
+        calls.initSignature++;
         return true;
       },
-      writeLedgerEntry: async () => {
-        calls.writeLedgerEntry++;
+      updateSignature: async () => {
+        calls.updateSignature++;
+        return true;
+      },
+      deleteSignature: async () => false,
+      recordDatabasePolicies: async () => true,
+      writeLedgerEntries: async (_space, _startedFrom, entries) => {
+        calls.writeLedgerEntry += entries.length;
       },
     };
     return { ops, calls };
@@ -274,9 +284,9 @@ describe('MongoMigrationRunner schema verification', () => {
 
   function makeHarnessWithDrift(): {
     runner: MongoMigrationRunner;
-    calls: MarkerCallLog;
+    calls: ContractSignatureCallLog;
   } {
-    const { ops, calls } = makeTrackingMarkerOps();
+    const { ops, calls } = makeTrackingSignatureOps();
     const driver = new StubMongoDriver();
     const adapter = new StubMongoAdapter();
     const inspectionExecutor = new StubInspectionExecutor();
@@ -288,7 +298,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      markerOps: ops,
+      prismaCollectionOps: ops,
       introspectSchema: async () => driftIR,
     };
     return { runner: new MongoMigrationRunner(deps), calls };
@@ -317,21 +327,17 @@ describe('MongoMigrationRunner schema verification', () => {
       databaseUnchanged: false,
       schemaIssues: expect.arrayContaining([expect.objectContaining({ path: ['rogue'] })]),
     });
-    expect(calls).toEqual({ initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 });
+    expect(calls).toEqual({ initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 });
   });
 
-  it('skips verification when the no-op short-circuit fires (no operations + marker matches destination)', async () => {
-    const { ops, calls } = makeTrackingMarkerOps();
-    const trackingReadMarker: MarkerOperations = {
+  it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
+    const { ops, calls } = makeTrackingSignatureOps();
+    const trackingReadSignature: PrismaCollectionOperations = {
       ...ops,
-      readMarker: async () => ({
+      readSignature: async () => ({
         storageHash: 'dest',
         profileHash: 'dest',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date(),
-        appTag: null,
-        meta: {},
         invariants: [],
       }),
     };
@@ -347,7 +353,7 @@ describe('MongoMigrationRunner schema verification', () => {
       adapter,
       driver,
       executeDdl: async () => {},
-      markerOps: trackingReadMarker,
+      prismaCollectionOps: trackingReadSignature,
       introspectSchema: async () => {
         introspectCalls++;
         return driftIR;
@@ -375,7 +381,7 @@ describe('MongoMigrationRunner schema verification', () => {
       changedDatabase: false,
     });
     expect(introspectCalls).toBe(0);
-    expect(calls).toEqual({ initMarker: 0, updateMarker: 0, writeLedgerEntry: 0 });
+    expect(calls).toEqual({ initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 });
   });
 
   it('treats out-of-band collections as warnings under strictVerification: false', async () => {
@@ -398,27 +404,32 @@ describe('MongoMigrationRunner schema verification', () => {
       operationsExecuted: 1,
       changedDatabase: true,
     });
-    expect(calls.initMarker).toBe(1);
+    expect(calls.initSignature).toBe(1);
     expect(calls.writeLedgerEntry).toBe(1);
   });
 });
 
 const LEDGER_TEST_SPACE_ID = 'ledger-test';
 
-type LedgerEntryPayload = Parameters<MarkerOperations['writeLedgerEntry']>[1];
+type LedgerEntryPayload = Parameters<PrismaCollectionOperations['writeLedgerEntries']>[2][number];
 
 function makeLedgerHarness(): {
   runner: MongoMigrationRunner;
   ledgerEntries: LedgerEntryPayload[];
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
-  const markerOps: MarkerOperations = {
-    markerLocation: '_prisma_migrations',
-    readMarker: async () => null,
-    initMarker: async () => {},
-    updateMarker: async () => true,
-    writeLedgerEntry: async (_space, entry) => {
-      ledgerEntries.push(entry);
+  const prismaCollectionOps: PrismaCollectionOperations = {
+    signatureLocation: 'prisma_signatures',
+    databaseConfigLocation: 'the collection prisma_config',
+    missingPrismaCollections: async () => [],
+    readSignature: async () => null,
+    readDatabaseConfig: async () => ({ policies: undefined }),
+    initSignature: async () => true,
+    updateSignature: async () => true,
+    deleteSignature: async () => false,
+    recordDatabasePolicies: async () => true,
+    writeLedgerEntries: async (_space, _startedFrom, entries) => {
+      ledgerEntries.push(...entries);
     },
   };
   const deps: MongoRunnerDependencies = {
@@ -426,7 +437,7 @@ function makeLedgerHarness(): {
     adapter: new StubMongoAdapter(),
     driver: new StubMongoDriver(),
     executeDdl: async () => {},
-    markerOps,
+    prismaCollectionOps,
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return { runner: new MongoMigrationRunner(deps), ledgerEntries };
@@ -485,7 +496,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${destHash}`,
       from: EMPTY_CONTRACT_HASH,
       to: destHash,
       migrationName: '001_single',
@@ -550,19 +560,16 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     expect(ledgerEntries).toHaveLength(3);
     expect(ledgerEntries.map((e) => e.migrationName)).toEqual(['001_a', '002_b', '003_c']);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `${EMPTY_CONTRACT_HASH}->${hashA}`,
       from: EMPTY_CONTRACT_HASH,
       to: hashA,
       migrationHash: 'mig-a',
     });
     expect(ledgerEntries[1]).toMatchObject({
-      edgeId: `${hashA}->${hashB}`,
       from: hashA,
       to: hashB,
       migrationHash: 'mig-b',
     });
     expect(ledgerEntries[2]).toMatchObject({
-      edgeId: `${hashB}->${destHash}`,
       from: hashB,
       to: destHash,
       migrationHash: 'mig-c',
@@ -633,7 +640,6 @@ describe('MongoMigrationRunner - per-edge ledger', () => {
     });
     expect(ledgerEntries).toHaveLength(1);
     expect(ledgerEntries[0]).toMatchObject({
-      edgeId: `->${destHash}`,
       from: '',
       to: destHash,
       migrationName: '',
@@ -780,13 +786,15 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     const harness = makeHarness();
     harness.driver.failUpdateManyWith(unauthorized());
 
-    const result = await execute(harness, [
-      dataTransform('backfill-status', { run: () => makeRunPlan() }),
-    ]);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [dataTransform('backfill-status', { run: () => makeRunPlan() })],
+      { dirName: '20261201T0000_backfill' },
+    );
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      why: expect.stringContaining("change it in the migration's migration.ts"),
+      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
       meta: {
         operationId: 'data_transform.backfill-status',
         mongoCode: 13,
@@ -825,16 +833,46 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
 
-    const result = await execute(harness, [renameCollection('events', 'occasions')]);
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [renameCollection('events', 'occasions')],
+      { dirName: '20261201T0000_occasions' },
+    );
 
     expect(harness.ddlCalls).toEqual([]);
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation collection.events.rename(occasions) stopped: collection occasions already exists, so collection events cannot be renamed to it',
-      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, in its migration.ts put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation, run node on that migration.ts, and then drop occasions and run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration, give the model another temporary name that the database does not have, and plan again. The failed apply changed nothing.',
+      why: 'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If an earlier operation of the same migration created occasions, as a createIndex on occasions does, change its migration.ts: put renameCollection("events", "occasions") right after the drops of indexes on "events", if there are any, and before every other operation. Then run node on that migration.ts; then drop occasions; then run the command again. If occasions is a temporary name that a refused rename suggested, you can instead delete this migration; then give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then plan again. The failed apply changed nothing.',
       meta: { operationId: 'collection.events.rename(occasions)', databaseUnchanged: true },
     });
+  });
+
+  it("names no migration.ts for an extension's migration, whose operations come from its package", async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [renameCollection('events', 'occasions')],
+      { dirName: '20261201T0000_occasions', spaceId: 'audit' },
+    );
+
+    expect(result.assertNotOk().why).toBe(
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. This migration belongs to an extension, so only a new version of the extension can change its operations. The failed apply changed nothing.',
+    );
+  });
+
+  it('names no migration.ts when db update made the rename, which writes none', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+
+    const result = await execute(harness, [renameCollection('events', 'occasions')]);
+
+    expect(result.assertNotOk().why).toBe(
+      'If occasions holds nothing you need, drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
+    );
   });
 });
 
@@ -1076,7 +1114,7 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
       executeDdl: async () => {
         throw ddlError;
       },
-      markerOps: NOOP_MARKER_OPS,
+      prismaCollectionOps: NOOP_SIGNATURE_OPS,
       introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
     });
     const plan = makePlan([createCollection('orders')]);

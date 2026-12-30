@@ -68,8 +68,10 @@ jobs:
       - name: Type check examples
         run: pnpm typecheck:examples
 
-  lint:
-    name: Lint
+  # Lint is split into parallel jobs of similar length; the `lint` job below
+  # reports their combined result under the required check name "Lint".
+  lint-packages:
+    name: Lint (packages)
     # Depends on build only for cache coherence: build is the single writer of
     # the shared Turbo/pnpm caches, so every other job restores an exact-key
     # hit and skips saving. The build step below just restores that cache.
@@ -79,13 +81,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The per-PR gates diff HEAD against the branch this PR targets;
-          # needs enough history for `git diff origin/<base>..HEAD` to resolve.
-          fetch-depth: 0
-      - name: Fetch the base branch this PR targets
-        env:
-          BASE: ${{ github.base_ref || 'main' }}
-        run: git fetch --no-tags origin "$BASE:refs/remotes/origin/$BASE"
       - uses: ./.github/actions/setup
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -99,6 +94,44 @@ jobs:
         run: pnpm lint:packages
       - name: Lint examples
         run: pnpm lint:examples
+
+  lint-script-tests:
+    name: Lint (script tests)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
+      - name: Test scripts/
+        run: pnpm test:scripts
+
+  lint-repository:
+    name: Lint (repository checks)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The checks below need every commit and tag (merge base, last release
+          # tag) but only a few files' contents, which git fetches when read.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Fetch the base branch this PR targets
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: git fetch --no-tags origin "$BASE:refs/remotes/origin/$BASE"
+      - uses: ./.github/actions/setup
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages (restored from Turbo cache)
+        run: pnpm build
       - name: Validate rules
         run: pnpm lint:rules
       - name: Validate rule symlinks
@@ -115,13 +148,15 @@ jobs:
         run: pnpm lint:manifests
       - name: Lint workflow triggers (forbid Pwn Request pattern)
         run: pnpm lint:workflows
-      - name: Test scripts/
-        run: pnpm test:scripts
       - name: Check the committed API lists match the build
         id: api-check
         run: pnpm api:check
       - name: Check every exported set of values is open or declared
         run: pnpm api:sets
+      - name: Check no published path or name says "internal"
+        run: pnpm api:internal-names
+      - name: Check no GA signature names a type below GA
+        run: pnpm api:signature-levels
       - name: Upload the API lists CI generated
         if: failure() && steps.api-check.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -136,6 +171,8 @@ jobs:
         run: pnpm lint:consumer-internal-imports
       - name: Lint the legacy product name
         run: pnpm lint:legacy-name
+      - name: Lint the old word for the contract signature
+        run: pnpm lint:marker-word
       - name: Lint vitest timeout budgets
         run: pnpm lint:vitest-timeouts
 
@@ -153,9 +190,24 @@ jobs:
           BASE: ${{ github.base_ref || 'main' }}
         run: pnpm check:release-notes --mode pr --prev "origin/$BASE"
 
+  lint:
+    name: Lint
+    needs: [lint-packages, lint-script-tests, lint-repository]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every lint job succeeded
+        if: ${{ always() }}
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+        run: |
+          echo "$RESULTS"
+          test "$FAILED" = false
+
   api-compat:
     name: API compatibility
-    # Depends on build only for its caches, as Lint does.
+    # Depends on build only for its caches, as the lint jobs do.
     needs: [build, changes]
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -224,13 +276,18 @@ jobs:
       TEST_TIMEOUT_MULTIPLIER: 2
       MYSQL_URL: mysql://root:root@127.0.0.1:3306/mysql?allowPublicKeyRetrieval=true
       MARIADB_URL: mysql://root:root@127.0.0.1:3308/mysql
+      # The PostGIS package's database tests create their own databases on this server, and fail when it is missing.
+      POSTGIS_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
     services:
+      # Postgres 15 with PostGIS available, because PGlite has no PostGIS. The image creates the
+      # extension in POSTGRES_DB, so that is a database of its own and `postgres` stays as plain
+      # Postgres creates it.
       postgres:
-        image: postgres:15
+        image: postgis/postgis:15-3.5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
+          POSTGRES_DB: postgis
         ports:
           - 5432:5432
         options: >-
@@ -374,6 +431,48 @@ jobs:
       - name: Check working tree is clean
         run: pnpm check:clean-tree
 
+  test-mongodb-9:
+    name: MongoDB 9.0 Tests
+    needs: [build, changes]
+    if: needs.changes.outputs.inert != 'true'
+    runs-on: ubuntu-latest
+    env:
+      TEST_TIMEOUT_MULTIPLIER: 2
+      # Overrides the version in the root package.json, which every other job runs.
+      MONGOMS_VERSION: 9.0.9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          vitest-cache: 'true'
+          vitest-cache-scope: mongodb-9
+      - name: Install dependencies (skip bin linking)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages (restored from Turbo cache; needed for bin linking)
+        run: pnpm build
+      - name: Link bins
+        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/mongod-binary
+        timeout-minutes: 10
+      - name: Show the MongoDB server and driver versions
+        run: |
+          echo "MongoDB server $(node scripts/download-mongod-binary.mjs --print-version)"
+          pnpm --filter integration-tests list mongodb --depth 0
+      - name: Run package tests
+        run: pnpm test:mongodb packages
+      - name: Run integration tests and command-line journeys
+        if: ${{ !cancelled() }}
+        env:
+          PRISMA_SKIP_PRETEST_BUILD: '1'
+        run: pnpm test:mongodb integration
+      - name: Run example tests
+        if: ${{ !cancelled() }}
+        run: pnpm test:mongodb examples
+      - name: Check working tree is clean
+        run: pnpm check:clean-tree
+
   coverage:
     name: Coverage
     needs: [build, changes, test-packages]
@@ -411,16 +510,41 @@ jobs:
 
   test:
     name: Test
-    needs: [build, changes, test-packages, test-examples, test-telemetry-backend, coverage, test-integration]
+    needs: [build, changes, test-packages, test-examples, test-mongodb-9, test-telemetry-backend, coverage, test-integration]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Propagate test failures
-        if: ${{ needs.build.result != 'success' || needs.changes.result != 'success' || (needs.changes.outputs.inert != 'true' && (needs.test-packages.result != 'success' || needs.test-examples.result != 'success' || needs.test-telemetry-backend.result != 'success' || needs.coverage.result != 'success')) }}
+        if: ${{ needs.build.result != 'success' || needs.changes.result != 'success' || (needs.changes.outputs.inert != 'true' && (needs.test-packages.result != 'success' || needs.test-examples.result != 'success' || needs.test-mongodb-9.result != 'success' || needs.test-telemetry-backend.result != 'success' || needs.coverage.result != 'success')) }}
         run: exit 1
       - name: Require integration tests in the merge queue
         if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.inert != 'true' && needs.test-integration.result != 'success' }}
         run: exit 1
+
+  type-perf:
+    name: Type Performance
+    needs: [build, changes]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install dependencies (skip bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages (restored from Turbo cache; needed for bin linking)
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm build
+      - name: Link bins
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Test the type-perf tooling
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm --filter type-perf-tests run test
+      - name: Check type-check costs against budgets.json
+        if: needs.changes.outputs.inert != 'true'
+        run: pnpm type-perf
 
   test-e2e:
     name: E2E Tests

@@ -1,7 +1,5 @@
-import {
-  bindEnumType,
-  type ExtractCodecTypesFromPack,
-} from '@internal/sql-contract-ts/contract-builder';
+import { bindEnumType } from '@internal/contract-authoring';
+import type { ExtractCodecTypesFromPack } from '@internal/sql-contract-ts/contract-builder';
 import type postgresPack from '@internal/target-postgres/pack';
 
 type PostgresCodecTypes = ExtractCodecTypesFromPack<typeof postgresPack>;

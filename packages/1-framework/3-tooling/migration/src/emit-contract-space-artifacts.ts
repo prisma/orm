@@ -81,9 +81,8 @@ export async function emitContractSpaceArtifacts(
   );
   if (snapshot.written) writtenPaths.push(snapshot.dir);
 
-  const sortedInvariants = [...inputs.headRef.invariants].sort();
   const headJson = canonicalizeJson(
-    printRefDocument({ hash: inputs.headRef.hash, invariants: sortedInvariants }),
+    printRefDocument({ hash: inputs.headRef.hash, invariants: inputs.headRef.invariants }),
   );
   if (headOnDisk !== headJson) {
     await writeFile(headPath, `${headJson}\n`);
@@ -102,7 +101,5 @@ async function canonicalHeadOnDisk(headPath: string): Promise<string | undefined
   }
   const content = parseRefDocument(onDisk, headPath);
   if (!content.ok) return undefined;
-  return canonicalizeJson(
-    printRefDocument({ ...content.value, invariants: [...content.value.invariants].sort() }),
-  );
+  return canonicalizeJson(printRefDocument(content.value));
 }

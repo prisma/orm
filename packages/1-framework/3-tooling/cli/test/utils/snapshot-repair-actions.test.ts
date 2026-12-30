@@ -1,6 +1,10 @@
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
-import { snapshotRepairActions, snapshotRewrite } from '../../src/utils/next-actions';
+import {
+  snapshotRepairActions,
+  snapshotRewrite,
+  snapshotRewriteAt,
+} from '../../src/utils/next-actions';
 
 const HEAD = 'a'.repeat(64);
 const OLDER = 'b'.repeat(64);
@@ -47,6 +51,16 @@ describe('snapshotRewrite', () => {
       effect:
         'emits contract.json from the contract source and writes the snapshot again from the installed extension',
     });
+  });
+
+  it('repeats --config in the contract emit it names for the head of an extension', () => {
+    expect(
+      snapshotRewriteAt({ spaceId: 'pgvector', reachedByMigration: false }, 'snapshots', {
+        cwd: '/work',
+        configPath: 'app/prisma.config.ts',
+        dbGiven: false,
+      }).command,
+    ).toBe('{bin} contract emit --config app/prisma.config.ts');
   });
 
   it('names nothing for a snapshot no command writes again', () => {

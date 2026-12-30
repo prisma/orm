@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Invariant-aware migration routing"
+description: "A data change in a migration can carry an `invariantId`, and a ref lists the ids that it requires. `db migrate --to <ref>` takes the shortest route that provides those the database hasn't had. The contract signature records them, never the ledger, because users may shorten that log. The set only grows, and says that a change was applied once, not that it holds now. A missing id is an error."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 208 — Invariant-aware migration routing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -10,6 +19,8 @@ import { col, Migration, MigrationCLI } from '@internal/postgres/migration';
 import endContract from './end-contract.json' with { type: 'json' };
 
 export default class AddPhoneNotNull extends Migration {
+  override readonly endContractJson = endContract;
+
   override describe() {
     return { from: '…', to: '…' };
   }
@@ -19,14 +30,14 @@ export default class AddPhoneNotNull extends Migration {
       this.addColumn({ schema: 'public', table: 'users', column: col('phone', 'text') }),
 
       // Routing-visible — refs can require this invariant.
-      this.dataTransform(endContract, 'Backfill users.phone', {
+      this.dataTransform(this.endContract, 'Backfill users.phone', {
         invariantId: 'backfill-user-phone',
         check: () => /* … select users where phone is null */,
         run:   () => /* … update those rows to set phone   */,
       }),
 
       // Path-dependent cleanup; no invariantId, not addressable from refs.
-      this.dataTransform(endContract, 'Trim trailing whitespace', {
+      this.dataTransform(this.endContract, 'Trim trailing whitespace', {
         check: () => /* … */,
         run:   () => /* … */,
       }),
@@ -45,9 +56,9 @@ Production declares which data invariants it requires by listing them on the ref
 { "formatVersion": 1, "hash": "…", "invariants": ["backfill-user-phone"] }
 ```
 
-`migrate --to prod` then routes through a path that provides the named invariant — applying the schema change *and* the backfill — and records `backfill-user-phone` on the marker on success. A second `migrate --to prod` against the same database short-circuits to a structural BFS, because marker subtraction empties the effective required set.
+`migrate --to prod` then routes through a path that provides the named invariant — applying the schema change *and* the backfill — and records `backfill-user-phone` on the contract signature on success. A second `migrate --to prod` against the same database short-circuits to a structural BFS, because signature subtraction empties the effective required set.
 
-If the ref names an invariant that no migration in the graph provides *and* the marker has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH` and shows the structural fallback path so the author can see why.
+If the ref names an invariant that no migration in the graph provides *and* the signature has not already recorded it, the CLI fails with `MIGRATION.UNKNOWN_INVARIANT` before invoking the pathfinder. If the invariant exists but no path to the target hash covers it, the CLI fails with `MIGRATION.NO_INVARIANT_PATH`, names the migrations that provide each id no route provides, and shows the structural fallback path so the author can see why. Its advice is to add a migration on the route that provides the id, never to change the ref: the ref names what the author wants.
 
 ## Decision
 
@@ -80,24 +91,24 @@ The aggregate is part of the manifest's content-addressed hash ([ADR 169](./ADR%
 |---|---|
 | `ok` | Path exists covering `required`; the decision carries selection metadata. |
 | `unreachable` | No structural path `from → to` exists in the graph. |
-| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics) and `missing` (required ids not covered on that fallback). |
+| `unsatisfiable` | Structurally reachable, but no path covers every required invariant. The outcome carries `structuralPath` (the empty-required structural path, for diagnostics), `missing` (required ids no route provides) and `providedBy`. |
 
-The pathfinder owns the structural-fallback BFS for the unsatisfiable case. Callers consume `outcome.missing` and `outcome.structuralPath` directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second BFS.
+The pathfinder owns the structural-fallback BFS for the unsatisfiable case. The outcome carries `structuralPath`, `missing` (the required ids no route from `from` to `to` provides; empty when each is on some route but no one route provides them all) and `providedBy` (the ids a migration added on every route must provide, each with the migrations that provide it). Callers consume them directly when surfacing `MIGRATION.NO_INVARIANT_PATH` — they don't run a second search.
 
-### Marker: applied-at-least-once, not currently true
+### Contract signature: applied-at-least-once, not currently true
 
 `prisma_contract.marker` carries an `invariants` field — a set of ids that records which invariants have been successfully applied to this database at least once in its history.
 
 The field is **set-semantic** and **monotonic**: every successful apply unions the migration's `providedInvariants` into it; no flow ever shrinks it. Two distinct authorities answer two distinct questions:
 
 - The data transform's `check` answers *"does the data satisfy this invariant right now?"*
-- The marker answers *"has a migration that provides this invariant been applied at least once?"*
+- The signature answers *"has a migration that provides this invariant been applied at least once?"*
 
-These are not the same claim. The marker doesn't reverify the data on rollback or restoration; it records application history, which the data transform's `check` (re-run on every apply) reverifies separately when the data changes.
+These are not the same claim. The signature doesn't reverify the data on rollback or restoration; it records application history, which the data transform's `check` (re-run on every apply) reverifies separately when the data changes.
 
-### Server-side merge for marker invariants
+### Server-side merge for contract signature invariants
 
-The marker write is atomic per storage family. No client-side compare-and-set loop on `invariants`:
+The signature write is atomic per storage family. No client-side compare-and-set loop on `invariants`:
 
 - **Postgres** — the `UPDATE` uses a single self-referential expression that reads, unions, dedupes, and writes the column under the row lock:
   ```sql
@@ -108,31 +119,31 @@ The marker write is atomic per storage family. No client-side compare-and-set lo
 
 `invariants: []` on a write is a no-op merge — preserves the existing set, doesn't clobber.
 
-### CLI marker subtraction makes `--to` idempotent
+### CLI contract signature subtraction makes `--to` idempotent
 
 Before routing, `migrate --to` and `migration status --to` compute:
 
 ```
-effectiveRequired = ref.invariants − marker.invariants
+effectiveRequired = ref.invariants − signature.invariants
 ```
 
-The pathfinder receives `effectiveRequired`, not `ref.invariants`. When all of a ref's invariants are already in the marker, `effectiveRequired` is empty and routing falls through to the structural BFS — second applies are byte-identical to non-invariant-aware behaviour.
+The pathfinder receives `effectiveRequired`, not `ref.invariants`. When all of a ref's invariants are already in the signature, `effectiveRequired` is empty and routing falls through to the structural BFS — second applies are byte-identical to non-invariant-aware behaviour.
 
-### `MIGRATION.INVARIANTS_PENDING` covers the in-between
+### `MIGRATION.MISSING_INVARIANTS` covers the in-between
 
-A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to` surfaces this as an info diagnostic with code `MIGRATION.INVARIANTS_PENDING` rather than reporting "up to date" — the user is not at the desired state.
+A database can be at the ref's structural target hash *and* missing invariants the ref requires (the migration was never run with this ref; ref was edited to add a new invariant; etc.). `migration status --to <ref>` surfaces this as a `warn` diagnostic with code `MIGRATION.MISSING_INVARIANTS`, whose next action is `db migrate --to <ref>`, and it marks pending the migrations of the route that command takes, the data-only migrations that provide the missing ids included, so its headline counts them, names the data changes and gives the same command rather than reporting "up to date" — the user is not at the desired state. (An earlier version of this record called it an info diagnostic named `MIGRATION.INVARIANTS_PENDING`; the code is `MIGRATION.MISSING_INVARIANTS`, and until December 2026 the headline still said "Up to date".)
 
 ### `providedInvariants` flows through the plan envelope
 
-`MigrationApplyStep.providedInvariants` carries the manifest's aggregate from the control-api boundary into the runner; runners read `options.plan.providedInvariants ?? []` for marker writes and self-edge no-op detection. There is no separate runner option for invariants — the manifest aggregate is the single source of truth, and the load-time integrity check (re-derive from ops + recompute the migration hash, both performed when the migration is read from disk) is what ensures the manifest agrees with the ops it claims to summarise.
+`MigrationApplyStep.providedInvariants` carries the manifest's aggregate from the control-api boundary into the runner; runners read `options.plan.providedInvariants ?? []` for contract signature writes and self-edge no-op detection. There is no separate runner option for invariants — the manifest aggregate is the single source of truth, and the load-time integrity check (re-derive from ops + recompute the migration hash, both performed when the migration is read from disk) is what ensures the manifest agrees with the ops it claims to summarise.
 
 Self-edges (data-only migrations against the same contract hash) are covered in [ADR 001 §Self-edges](./ADR%20001%20-%20Migrations%20as%20Edges.md); the routing-side rule is that a self-edge carrying a required invariant is a covering edge.
 
-## Why the marker, not the ledger
+## Why the contract signature, not the ledger
 
-The marker and the ledger answer different categories of question, and that distinction governs which one stores the applied-invariants set.
+The signature and the ledger answer different categories of question, and that distinction governs which one stores the applied-invariants set.
 
-The **marker** is the database's own statement of what the framework has confirmed about it — a framework-issued *guarantee record*. `storageHash` and `profileHash` already record "this database is at contract C with capability profile P"; `invariants` extends the same record with "…and these named data-transform invariants have been applied." The runner is the only writer; the rest of the framework reads the marker to decide whether a plan is applicable, whether a ref is satisfied, and what work routing still has to do.
+The **signature** is the database's own statement of what the framework has confirmed about it — a framework-issued *guarantee record*. `storageHash` and `profileHash` already record "this database is at contract C, signed for the capabilities it requires"; `invariants` extends the same record with "…and these named data-transform invariants have been applied." The migration runner and `prisma db sign` are the only writers; the rest of the framework reads the signature to decide whether a plan is applicable, whether a ref is satisfied, and what work routing still has to do.
 
 The **ledger** is an *audit artifact* — an append-only log of what happened, when, and by whom. Its lifecycle belongs to the user (compliance retention, log compaction, manual cleanup); the framework never assumes a particular row is still there.
 
@@ -208,7 +219,7 @@ Record `(migrationId, invariants)` per applied ledger row, derive the applied se
 
 Rejected because:
 
-- Routing would depend on a writable, user-owned audit log (the principled objection — see "Why the marker, not the ledger").
+- Routing would depend on a writable, user-owned audit log (the principled objection — see "Why the contract signature, not the ledger").
 - Requires a new ledger-read SPI surface across both storage families.
 - Drags MongoDB's ledger up to parity with the SQL ledger, which is its own workstream.
 - Pays for per-migration provenance — a real benefit — that the routing layer doesn't consume.
@@ -217,9 +228,9 @@ The principled objection stands even if the surface costs were already paid. Per
 
 ### Graph-derived snapshot of the applied-invariants set
 
-Compute the applied set on the fly by walking `root → marker` in the graph and unioning declared `providedInvariants` from each edge.
+Compute the applied set on the fly by walking `root → contract signature` in the graph and unioning declared `providedInvariants` from each edge.
 
-Rejected as correctness-breaking. It assumes the database actually traversed every edge on the structural root-to-marker path. The `db update` flow (which advances the marker without going through migrations) violates that assumption: any graph-derived applied set would over-claim invariants the database has never actually been subjected to.
+Rejected as correctness-breaking. It assumes the database actually traversed every edge on the structural root-to-signature path. The `db update` flow (which advances the signature without going through migrations) violates that assumption: any graph-derived applied set would over-claim invariants the database has never actually been subjected to.
 
 ### A separate runner option channel for invariants
 
@@ -230,7 +241,7 @@ Rejected because the manifest's `providedInvariants` is the canonical source and
 ## Related
 
 - [ADR 001 — Migrations as Edges](./ADR%20001%20-%20Migrations%20as%20Edges.md) — self-edge rules.
-- [ADR 021 — Contract Marker Storage](./ADR%20021%20-%20Contract%20Marker%20Storage.md) — the marker's role as guarantee record.
+- [ADR 021 — Contract Signature Storage](./ADR%20021%20-%20Contract%20Signature%20Storage.md) — the signature's role as guarantee record.
 - [ADR 039 — Migration graph path resolution & integrity](./ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md) — `findPathWithInvariants` algorithm details.
 - [ADR 169 — On-disk migration persistence](./ADR%20169%20-%20On-disk%20migration%20persistence.md) — manifest hash coverage and ref structure.
 - [ADR 176 — Data migrations as invariant-guarded transitions](./ADR%20176%20-%20Data%20migrations%20as%20invariant-guarded%20transitions.md) — conceptual model.
@@ -238,4 +249,4 @@ Rejected because the manifest's `providedInvariants` is the canonical source and
 
 ## Decision record
 
-`invariantId` is the opt-in routing key on data transforms; the marker stores the monotonic union of applied invariants via storage-family-atomic merge; `findPathWithDecision` discriminates `unreachable` from `unsatisfiable`; the CLI computes `effectiveRequired = ref.invariants − marker.invariants` before routing; and the manifest's `providedInvariants` is the single source of truth, threaded into runners through the plan envelope and verified at load time.
+`invariantId` is the opt-in routing key on data transforms; the contract signature stores the monotonic union of applied invariants via storage-family-atomic merge; `findPathWithDecision` discriminates `unreachable` from `unsatisfiable`; the CLI computes `effectiveRequired = ref.invariants − signature.invariants` before routing; and the manifest's `providedInvariants` is the single source of truth, threaded into runners through the plan envelope and verified at load time.

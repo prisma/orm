@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "targetFamily": "sql",
   "target": "postgres",
-  "profileHash": "8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
   "roots": {
     "alias": {
       "model": "Alias",
@@ -1826,38 +1826,63 @@
     },
     "storageHash": "ba2a5069883b05c71003b8cdf0d20a5ec9a3366bfea9371ae3b7134a3b849835"
   },
-  "capabilities": {
-    "postgres": {
-      "distinctOn": true,
-      "forKeyShare": true,
-      "forNoKeyUpdate": true
-    },
-    "sql": {
-      "checkConstraint": true,
-      "defaultInInsert": true,
-      "forShare": true,
-      "forUpdate": true,
-      "insertOnConflictSkip": true,
-      "insertOnConflictTarget": true,
-      "insertOnConflictWithoutTarget": true,
-      "interactiveTransactions": true,
-      "jsonAgg": true,
-      "jsonAggWithoutTruncation": true,
-      "lateral": true,
-      "lockNowait": true,
-      "lockOf": true,
-      "lockSkipLocked": true,
-      "outerReferencesInDerivedTables": true,
-      "returning": true,
-      "scalarList": true
-    }
-  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.rightJoin",
+    "db.scalarList"
+  ],
   "extensions": {
     "pgvector": {
       "familyId": "sql",
       "id": "pgvector",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "avg",
+            "output": {
+              "kind": "self"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/vector@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "sum",
+            "output": {
+              "kind": "self"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     },
     "postgis": {
@@ -1865,6 +1890,46 @@
       "id": "postgis",
       "kind": "extension",
       "targetId": "postgres",
+      "types": {
+        "aggregateDescriptors": [
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "stExtent",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "stUnion",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          },
+          {
+            "input": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            },
+            "nullable": true,
+            "operation": "stCollect",
+            "output": {
+              "codecId": "pg/geometry@1",
+              "kind": "codec"
+            }
+          }
+        ]
+      },
       "version": "0.0.1"
     }
   },

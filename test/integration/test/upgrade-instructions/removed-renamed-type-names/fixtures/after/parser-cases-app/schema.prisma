@@ -1,0 +1,13 @@
+// use prisma-8
+
+// Real = Int4 in a comment is not an alias.
+types {
+  Label = Text @default("Code = Real")
+  // Real = Int4
+}
+
+model Reading {
+  id    Int @id
+  ratio Float4 @default(1.5)
+  note  Label
+}

@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '../../src/default-namespace';
 import type { ApplicationDomain } from '../../src/domain-envelope';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '../../src/domain-envelope';
 import type { ContractModelBase } from '../../src/domain-types';
 
 /**
@@ -13,7 +13,7 @@ export function applicationDomainOf(params: {
   readonly models?: Record<string, ContractModelBase>;
   readonly namespaceId?: string;
 }): ApplicationDomain {
-  const namespaceId = params.namespaceId ?? UNBOUND_DOMAIN_NAMESPACE_ID;
+  const namespaceId = params.namespaceId ?? UNBOUND_NAMESPACE_ID;
   const models = params.models ?? {};
   return {
     namespaces: {

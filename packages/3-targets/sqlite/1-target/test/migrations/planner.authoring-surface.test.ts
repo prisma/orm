@@ -1,7 +1,11 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { APP_SPACE_ID, planOriginOf } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils';
@@ -54,7 +58,7 @@ function createContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -267,8 +271,9 @@ describe('SqliteMigrationPlanner authoring surface', () => {
 
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') return;
-      expect(result.conflicts[0]?.kind).toBe('unsupportedOperation');
+      expect(result.conflicts[0]?.kind).toBe('MIGRATION.POLICY_VIOLATION');
       expect(result.conflicts[0]?.summary).toContain('additive');
+      expect(result.conflicts[0]).not.toHaveProperty('refusedOperationClass');
     });
   });
 });

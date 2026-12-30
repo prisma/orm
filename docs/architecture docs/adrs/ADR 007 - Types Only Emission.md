@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Types-Only Emission and No Runtime Client Codegen"
+description: "Prisma 8 generates no client code. `contract emit` writes only `contract.json` and the types in `contract.d.ts`, and queries are built from the contract at run time. Instead of a generated client, import the emitted contract and pass it to the client. The function `makeT` described here doesn't exist any more."
+x-belongs-to: "/design/subjects/data-contract.md"
+x-concerns:
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 007 — Types-Only Emission and No Runtime Client Codegen
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 
@@ -23,11 +34,11 @@ Prisma ORM historically generates a large JavaScript client from PSL. In Prisma 
 
 #### contract.json
 - Canonical JSON per ADR 010 with coreHash and profileHash
-- Input to runtime, preflight, planner, and PPg
+- Input to runtime, planner, and PPg
 
 #### contract.d.ts
 - Declares `Contract.Tables`, `Contract.Relations`, codecs, branded types
-- Includes extension-branded types and function/operator typings registered by packs (ADR 113, ADR 114)
+- Includes extension-branded types and function/operator typings registered by packs (ADR 113, ADR 114; ADR 206 for the operation typings)
 - Exposes read-only sources projected from pack-owned blocks alongside tables (ADR 126)
 - Drives editor types and inference without shipping JS
 
@@ -57,16 +68,16 @@ const rows = await runtime.execute(plan)
 
 ### Tooling
 
-- Dev-time integration (Vite/Next/esbuild) auto-emits `contract.json` + `.d.ts` on PSL/TS contract change per ADR 008 and ADR 032
+- A plugin for the developer's build tool, such as Vite, Next.js or esbuild, emits `contract.json` and `.d.ts` whenever the contract's source changes (ADR 008, ADR 032)
 - CI treats emission as explicit and reproducible
 - Agents and CLIs consume `contract.json` directly
- - When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
+- When JSON import isn’t available, a `contract.ts` file may be emitted that `export default` the canonical JSON (identical content to `contract.json`, no code). This preserves determinism and avoids embedding logic in artifacts.
 
 ### Plans and verification
 
 - Plans embed `meta.coreHash`
-- Runtime verifier compares with DB marker per ADR 021
-- Plan hashing and caching ignore lane details per ADR 013 and ADR 025
+- Runtime verifier compares with contract signature per ADR 021
+- Plan hashing ignores lane details per ADR 013
 
 ### Lanes and code generation
 
@@ -98,7 +109,7 @@ const rows = await runtime.execute(plan)
 
 - Memoize `t` by contractHash and keep construction O(schema)
 - Provide a simple bundler transform for JSON import if needed
-- Encourage TS-first authoring with explicit emit of canonical JSON for tools per ADR 097–098
+- Encourage TS-first authoring with explicit emit of canonical JSON for tools per ADR 097
 
 ## Migration impact
 
@@ -123,7 +134,7 @@ const rows = await runtime.execute(plan)
 - ADR 008 — Dev auto-emit, CI explicit emit
 - ADR 010 — Canonicalization rules for contract.json
 - ADR 011 — Unified Plan model across lanes
-- ADR 021 — Contract marker storage & verification modes
+- ADR 021 — Contract signature storage & verification modes
 - ADR 025 — Plan caching & memoization
 - ADR 097 — Tooling runs on canonical JSON only
-- ADR 098 — Runtime accepts contract object or JSON
+- ADR 274 — A client takes a typed contract value, so every other option is inferred

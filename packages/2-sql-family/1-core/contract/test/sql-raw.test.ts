@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   findSqlDataTypeCollision,
@@ -32,7 +32,7 @@ describe('the sql/raw data type', () => {
 
   it('has no base name, since its parameters cannot be separated from its name', () => {
     expect(() => sqlBaseName(sqlRawDataType, { sql: 'character varying(10)' })).toThrow(
-      InternalError,
+      InvariantError,
     );
   });
 

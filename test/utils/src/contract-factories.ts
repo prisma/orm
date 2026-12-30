@@ -1,9 +1,6 @@
 import type { NormalizeStorage } from '@internal/contract/hashing';
-import {
-  computeExecutionHash,
-  computeProfileHash,
-  computeStorageHash,
-} from '@internal/contract/hashing';
+import { computeProfileHash, computeStorageHash } from '@internal/contract/hashing';
+import { computeExecutionHash } from '@internal/contract/test';
 import type {
   ApplicationDomainNamespace,
   Contract,
@@ -15,7 +12,7 @@ import type {
   ProfileHashBase,
   StorageBase,
 } from '@internal/contract/types';
-import { coreHash, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { ifDefined } from '@internal/utils/defined';
 
 type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
@@ -29,7 +26,7 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
   /** Value objects, written to `entries.valueObject` of the storage's unbound namespace. */
   valueObjects?: Record<string, ContractValueObject>;
   enum?: Record<string, ContractEnum>;
-  capabilities?: Record<string, Record<string, boolean>>;
+  requiredCapabilities?: readonly string[];
   extensions?: Record<string, unknown>;
   execution?: Omit<ExecutionSection, 'executionHash'>;
   profileHash?: ProfileHashBase<string>;
@@ -40,8 +37,6 @@ type ContractOverrides<TStorage extends StorageBase = StorageBase> = {
 const DUMMY_HASH = coreHash('test');
 
 const DEFAULT_FRAMEWORK_STORAGE = { namespaces: {} } as const;
-
-const UNBOUND_NAMESPACE_ID = '__unbound__' as const;
 
 const DEFAULT_SQL_STORAGE = {
   namespaces: {
@@ -81,7 +76,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
 ): Contract<TStorage> {
   const target = overrides.target ?? 'postgres';
   const targetFamily = overrides.targetFamily ?? 'sql';
-  const capabilities = overrides.capabilities ?? {};
+  const requiredCapabilities = overrides.requiredCapabilities ?? [];
 
   const rawStorage = withValueObjects(
     overrides.storage ?? DEFAULT_FRAMEWORK_STORAGE,
@@ -95,7 +90,7 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
 
   const storage = Object.assign(new InMemoryStorage(), rawStorage, { storageHash }) as TStorage;
 
-  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ capabilities });
+  const computedProfileHash = overrides.profileHash ?? computeProfileHash({ requiredCapabilities });
 
   return {
     target,
@@ -103,14 +98,14 @@ export function createContract<TStorage extends StorageBase = StorageBase>(
     roots: overrides.roots ?? {},
     domain: {
       namespaces: overrides.namespaces ?? {
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: {
+        [UNBOUND_NAMESPACE_ID]: {
           models: overrides.models ?? {},
           ...ifDefined('enum', overrides.enum),
         },
       },
     },
     storage,
-    capabilities,
+    requiredCapabilities,
     extensions: overrides.extensions ?? {},
     ...(overrides.execution !== undefined
       ? {

@@ -180,11 +180,28 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
     ]);
   });
 
-  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and does not warn', () => {
+  it('fills a date with the epoch, as at the top level', () => {
+    const result = plan({
+      from: users('from', { street: STRING }),
+      to: users('to', { street: STRING, at: DATE }),
+      schema: live,
+    });
+
+    expect({ calls: fillCalls(result), temporaryValues: temporaryValues(result) }).toEqual({
+      calls: [
+        'fillStoredKey({collection:"users",field:"addresses",path:"$[*].at",value:{$toDate:"1970-01-01T00:00:00.000Z"}})',
+      ],
+      temporaryValues: [
+        { operationIndex: 0, subject: addressSubject('at'), value: '"1970-01-01T00:00:00.000Z"' },
+      ],
+    });
+  });
+
+  it('fills nothing for a type with no temporary value, a value object field, or a field under a unique index, and warns that applying will stop', () => {
     const result = (from: ReturnType<typeof users>, to: ReturnType<typeof users>) =>
       plan({ from, to, schema: [schemaCollection('users', { unique: ['addresses.code'] })] });
     const outcomes = [
-      result(users('from', {}), users('to', { at: DATE })),
+      result(users('from', {}), users('to', { blob: { codecId: 'mongo/binary@1' } })),
       result(
         contract('from', usersHolding({}), { users: {} }, { Address: {}, Geo: { lat: STRING } }),
         contract(
@@ -200,17 +217,106 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       ),
     ];
 
+    const notFilled = (field: string, reason: string) => [
+      {
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+        summary: `New required field "${field}" gets no value in the existing documents`,
+        why: `${reason} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+      },
+    ];
+    const noTemporaryValue =
+      'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.';
+
     expect(
       outcomes.map((outcome) => ({
         calls: fillCalls(outcome),
         temporaryValues: temporaryValues(outcome),
-        warnings: outcome.kind === 'success' ? (outcome.warnings ?? []) : outcome,
+        warnings:
+          outcome.kind === 'success'
+            ? (outcome.warnings ?? []).map(({ kind, summary, why }) => ({ kind, summary, why }))
+            : outcome,
       })),
     ).toEqual([
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
-      { calls: [], temporaryValues: [], warnings: [] },
+      { calls: [], temporaryValues: [], warnings: notFilled('Address.blob', noTemporaryValue) },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: [
+          ...notFilled('User.geo', noTemporaryValue),
+          ...notFilled('Address.geo', noTemporaryValue),
+        ],
+      },
+      {
+        calls: [],
+        temporaryValues: [],
+        warnings: notFilled(
+          'Address.code',
+          'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+        ),
+      },
     ]);
+  });
+
+  it('warns for a new required field with no temporary value in a value object that contains itself', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success'
+        ? (result.warnings ?? []).map(({ kind, summary }) => ({ kind, summary }))
+        : result,
+    ).toEqual([
+      {
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+        summary: 'New required field "NavItem.blob" gets no value in the existing documents',
+      },
+    ]);
+  });
+
+  it('warns for that field when a new collection holding the value object comes before an existing one', () => {
+    const navigation = (seed: string, item: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Article: {
+            collection: 'articles',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+          User: {
+            collection: 'users',
+            fields: ['_id', 'nav'],
+            types: { _id: OBJECT_ID, nav: voField('NavItem') },
+          },
+        },
+        { articles: {}, users: {} },
+        { NavItem: { label: STRING, children: voField('NavItem', { many: true }), ...item } },
+      );
+    const result = plan({
+      from: navigation('from', {}),
+      to: navigation('to', { blob: { codecId: 'mongo/binary@1' } }),
+      schema: live,
+    });
+
+    expect(
+      result.kind === 'success' ? (result.warnings ?? []).map(({ summary }) => summary) : result,
+    ).toEqual(['New required field "NavItem.blob" gets no value in the existing documents']);
   });
 
   it('fills nothing for a field a rename gives its new name, and fills it in a new collection never', () => {
@@ -270,6 +376,35 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       ],
       [],
     ]);
+  });
+
+  it('refuses a --backfill in a time-series collection, carrying the statement', () => {
+    const readings = (seed: string, address: Record<string, FieldTypeSpec>) =>
+      contract(
+        seed,
+        {
+          Reading: {
+            collection: 'readings',
+            fields: ['_id', 'at', 'place'],
+            types: { _id: OBJECT_ID, at: DATE, place: voField('Address') },
+          },
+        },
+        { readings: { timeField: 'at' } },
+        { Address: address },
+      );
+    const statement = backfillAddress('zip');
+    const result = plan({
+      from: readings('from', {}),
+      to: readings('to', { zip: STRING }),
+      schema: [schemaCollection('readings', { timeseries: true })],
+      statements: [statement],
+    });
+
+    expect(
+      result.kind === 'failure'
+        ? result.conflicts.map(({ kind, refusedStatement }) => ({ kind, refusedStatement }))
+        : result,
+    ).toEqual([{ kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED', refusedStatement: statement }]);
   });
 });
 
@@ -376,7 +511,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": collection "users" has control policy "tolerated"',
         why: 'Statements fill only fields of collections whose control policy is "managed". Fill the field in the database yourself and leave out this statement.',
@@ -412,7 +547,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": field "tree" of collection "users" holds it inside "Tree", which contains itself, so the documents can hold it at any depth',
         why: 'The plan fills a key at every path from a field to its objects, and a type that contains itself has no last path. Fill the key in field "tree" of collection "users" yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, or leave out this statement.',
@@ -432,7 +567,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot backfill value object field "Address.zip": no existing object is known to lack it, since the origin contract has no such field that is optional, nor this value object or embedded model without it',
         why: 'A --backfill statement fills a required field that a value object or an embedded model gains, or that was optional. Leave out this statement.',
@@ -458,7 +593,7 @@ describe('MongoMigrationPlanner, --backfill of a field inside a value object or 
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot convert field "Address.zip": model "Address" is embedded in the documents of model "User"',
         why: 'A --convert statement converts a field of a model or a variant. Converting a field inside a value object or an embedded model is not a statement on any database in this release: rewrite the values yourself, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh, and leave out this statement.',

@@ -14,7 +14,7 @@
  *
  * Prerequisites:
  * - DATABASE_URL environment variable set
- * - Database schema and marker applied (run `pnpm emit` then `pnpm db:init`)
+ * - Database schema and signature applied (run `pnpm emit` then `pnpm db:init`)
  */
 import 'dotenv/config';
 
@@ -269,7 +269,7 @@ async function main() {
 
     console.log('Seed completed successfully!');
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

@@ -1,12 +1,15 @@
 import type { ContractSourceFormat } from '@internal/config/config-types';
+import { RequiredCapabilitiesList } from '@internal/family-sql/contract-entry';
+import { capabilitiesBlockSource } from '@internal/sql-contract/required-capabilities';
 import { POSTGRES_MIN_SERVER_VERSION } from '@internal/target-postgres/server-version-range';
 import { renderImports, tsObjectSource } from '@internal/ts-render';
 import { moduleBase } from '../config/module-base';
-import { RequiredCapabilitiesList } from '../contract/required-capabilities-list';
+import { requiredCapabilityLists } from '../contract/required-capability-lists';
 
 const builder = `${moduleBase}/contract-builder`;
-const required = new RequiredCapabilitiesList(builder);
+const required = new RequiredCapabilitiesList(builder, requiredCapabilityLists);
 const contractOptions = tsObjectSource([['requiredCapabilities', required.renderTypeScript()]]);
+const capabilitiesBlock = capabilitiesBlockSource(requiredCapabilityLists);
 
 function builderImports(...symbols: readonly string[]): string {
   return renderImports([
@@ -41,28 +44,22 @@ model User {
 
 function contractSampleTs(): string {
   return `\`\`\`typescript
-${builderImports('defineContract')}
-
-export const contract = defineContract(
-  ${contractOptions},
-  ({ field, model, gen, type }) => ({
-    models: {
-      User: model('User', {
-        fields: {
-          id: field.column(type.Uuid()).id().onCreate(gen.uuid(7)),
-          email: field.column(type.String()).unique(),
-          username: field.column(type.String()).optional(),
-          name: field.column(type.String()).optional(),
-        },
-      }),
-    },
-  }),
-);
+// in the function you pass to defineContract; return it in \`models\`
+const User = model('User', {
+  fields: {
+    id: field.column(type.Uuid()).id().onCreate(gen.uuid(7)),
+    email: field.column(type.String()).unique(),
+    username: field.column(type.String()).optional(),
+    name: field.column(type.String()).optional(),
+  },
+});
 \`\`\``;
 }
 
 function starterContractPsl(): string {
   return `// use prisma-8
+
+${capabilitiesBlock}
 
 model User {
   id        Int                @id @default(autoincrement())

@@ -27,7 +27,7 @@ rg 'foreignKeyNamespacesMatch' packages/
 
 ```bash
 # Flat-shape literals in test fixtures (after canonical shape is the only allowed shape):
-rg 'tables:\s*\{\s*[a-z][A-Za-z_]+\s*:' packages/ -g '*.test.ts' -g '*.test-d.ts' -g 'fixtures/*.ts' | rg -v '__unbound__|public|auth|tenant'
+rg 'tables:\s*\{\s*[a-z][A-Za-z_]+\s*:' packages/ -g '*.test.ts' -g '*.test-d.ts' -g 'fixtures/*.ts' | rg -v 'unbound|public|auth|tenant'
 ```
 
 ## Contract-cast hygiene

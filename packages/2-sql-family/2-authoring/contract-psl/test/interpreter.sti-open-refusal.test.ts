@@ -1,14 +1,17 @@
-import type * as ContractBuilder from '@internal/sql-contract-ts/contract-builder';
+import type * as ContractBuilder from '@internal/sql-contract-ts/family-wiring';
+import type { FutureCase } from '@internal/utils/types';
 import { describe, expect, it, vi } from 'vitest';
 import { actor, contact, diagnosticsOf, humanWithContact } from './sti-variant-support';
 
-vi.mock('@internal/sql-contract-ts/contract-builder', async (importOriginal) => {
+const LATER = 'later' as unknown as FutureCase;
+
+vi.mock('@internal/sql-contract-ts/family-wiring', async (importOriginal) => {
   const original = await importOriginal<typeof ContractBuilder>();
   return {
     ...original,
     mergeSharedTable: (input: Parameters<typeof original.mergeSharedTable>[0]) => ({
       ...original.mergeSharedTable(input),
-      refusals: [{ kind: '%future added value', variant: 'HumanActor' }],
+      refusals: [{ kind: LATER, variant: 'HumanActor' }],
     }),
   };
 });

@@ -97,13 +97,13 @@ describe('PostgresNativeEnumSchemaNode', () => {
 
   describe('kind guards', () => {
     it('is() accepts the enum kind and rejects other kinds', () => {
-      const role = new PostgresRoleSchemaNode({ name: 'app_user', namespaceId: '__unbound__' });
+      const role = new PostgresRoleSchemaNode({ name: 'app_user', namespaceId: 'unbound' });
       expect(PostgresNativeEnumSchemaNode.is(aalLevel())).toBe(true);
       expect(PostgresNativeEnumSchemaNode.is(role)).toBe(false);
     });
 
     it('assert() throws on a non-enum node', () => {
-      const role = new PostgresRoleSchemaNode({ name: 'app_user', namespaceId: '__unbound__' });
+      const role = new PostgresRoleSchemaNode({ name: 'app_user', namespaceId: 'unbound' });
       expect(() => PostgresNativeEnumSchemaNode.assert(role)).toThrow(
         /PostgresNativeEnumSchemaNode/,
       );

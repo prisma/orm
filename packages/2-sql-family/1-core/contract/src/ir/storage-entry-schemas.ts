@@ -96,11 +96,28 @@ const UniqueConstraintSchema = type
   })
   .onUndeclaredKey('reject');
 
+const IndexColumnDirectionSchema = type("'asc' | 'desc'");
+const IndexColumnNullsSchema = type("'first' | 'last'");
+
+const IndexColumnSchema = type('string')
+  .or({
+    '+': 'reject',
+    name: 'string',
+    direction: IndexColumnDirectionSchema,
+    'nulls?': IndexColumnNullsSchema,
+  })
+  .or({
+    '+': 'reject',
+    name: 'string',
+    'direction?': IndexColumnDirectionSchema,
+    nulls: IndexColumnNullsSchema,
+  });
+
 export const IndexSchema = type({
   '+': 'reject',
   name: 'string',
   'prefix?': 'string',
-  'columns?': type.string.array().readonly(),
+  'columns?': IndexColumnSchema.array().readonly(),
   'expression?': 'string',
   'where?': 'string',
   unique: 'boolean',

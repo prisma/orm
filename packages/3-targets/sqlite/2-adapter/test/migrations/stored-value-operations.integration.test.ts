@@ -31,7 +31,7 @@ describe('SQLite stored value operations', { timeout: timeouts.databaseOperation
   let testDb: TestDatabase;
 
   beforeEach(async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query(
       'CREATE TABLE "task" (id INTEGER PRIMARY KEY, state TEXT, rank INTEGER)',
     );

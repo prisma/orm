@@ -1,0 +1,8 @@
+// use prisma-8
+
+model Note {
+  id   Int @id
+  body Label2
+}
+
+types { Label2 = Varchar(30) @default("Code = Real") }

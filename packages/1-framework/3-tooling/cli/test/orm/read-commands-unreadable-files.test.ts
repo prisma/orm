@@ -11,8 +11,8 @@ import {
   HASH_BASE,
   HASH_HEAD,
   harness,
-  markersAt,
   projectWithTwoMigrations,
+  signaturesAt,
 } from './fixtures/status-database';
 
 afterEach(removeOfflineProjects);
@@ -45,7 +45,7 @@ describe('a read command meets a migration.json it cannot read', () => {
     expect(run.exitCode).toBe(0);
     expect(run.presented?.diagnostics).toEqual([unreadableHead]);
     expect(run.presented?.data).toMatchObject({
-      spaces: [{ space: 'app', migrations: [expect.objectContaining({ name: DIR_BASE })] }],
+      spaces: [{ spaceId: 'app', migrations: [expect.objectContaining({ dirName: DIR_BASE })] }],
     });
   });
 
@@ -69,14 +69,11 @@ describe('a read command meets a migration.json it cannot read', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-          why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
       },
     });
   });
@@ -86,7 +83,7 @@ describe('migration status meets a contract.json the family refuses', () => {
   it('reports the refusal as an unreadable contract and still exits 0', async () => {
     const project = await projectWithTwoMigrations();
     await addUnknownKey(project.contractPath);
-    const db = fakeDatabase({ markers: markersAt(HASH_HEAD) });
+    const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
     const strict = {
       ...db,
       familyInstance: {
@@ -167,7 +164,7 @@ describe('a listing meets a ref it cannot read', () => {
     const project = await projectWithUnreadableRef();
 
     const run = await harness(
-      driverConfig(project, fakeDatabase({ markers: markersAt(HASH_HEAD) })),
+      driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_HEAD) })),
     ).run(['migration', 'status', '--json'], { cwd: project.dir });
 
     expect({ exitCode: run.exitCode, diagnostics: run.presented?.diagnostics }).toEqual({
@@ -182,7 +179,7 @@ describe('migration status meets a migration.json it cannot read', () => {
     const project = await projectWithUnreadableHead();
 
     const run = await harness(
-      driverConfig(project, fakeDatabase({ markers: markersAt(HASH_BASE) })),
+      driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_BASE) })),
     ).run(['migration', 'status', '--json'], { cwd: project.dir });
 
     expect({ exitCode: run.exitCode, diagnostics: run.presented?.diagnostics }).toEqual({
@@ -227,14 +224,11 @@ describe('a command that acts on the migrations meets a migration.json it cannot
       { cwd: project.dir },
     );
 
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-          why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: expect.stringMatching(new RegExp(`${DIR_HEAD}.*zzz must be removed`)),
       },
     });
   });
@@ -252,28 +246,22 @@ describe('a command that resolves a ref it could not read says so, instead of ca
     return project;
   }
 
-  it.each([['--to'], ['--from']])(
-    'migration status %s production refuses with the file and the reason',
-    async (flag) => {
-      const project = await projectWithUnreadableProductionRef();
+  it('migration status --to production refuses with the file and the reason', async () => {
+    const project = await projectWithUnreadableProductionRef();
 
-      const run = await harness(
-        driverConfig(project, fakeDatabase({ markers: markersAt(HASH_HEAD) })),
-      ).run(['migration', 'status', flag, 'production', '--json'], { cwd: project.dir });
+    const run = await harness(
+      driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_HEAD) })),
+    ).run(['migration', 'status', '--to', 'production', '--json'], { cwd: project.dir });
 
-      expect(run.exitCode).toBe(2);
-      expect(run.json.at(-1)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          error: {
-            code: 'MIGRATION.INVALID_REF_FILE',
-            why: expect.stringMatching(/refs\/production\.json.*zzz/),
-          },
-        },
-      });
-    },
-  );
+    expect(run.exitCode).toBe(2);
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.INVALID_REF_FILE',
+        why: expect.stringMatching(/refs\/production\.json.*zzz/),
+      },
+    });
+  });
 
   it('migration check production reports the ref it could not read', async () => {
     const project = await projectWithUnreadableProductionRef();
@@ -295,10 +283,10 @@ describe('migration status with a migration it could not read', () => {
     const project = await projectWithUnreadableHead();
 
     const run = await harness(
-      driverConfig(project, fakeDatabase({ markers: markersAt(HASH_BASE) })),
-    ).run(['migration', 'status', '--json'], { cwd: project.dir });
+      driverConfig(project, fakeDatabase({ signatures: signaturesAt(HASH_BASE) })),
+    ).run(['migration', 'status'], { cwd: project.dir, isTty: { stdout: true } });
 
-    const summary = String((run.presented?.data as { summary?: unknown } | undefined)?.summary);
+    const summary = JSON.stringify(run.presented?.presentation.human.at(-1));
     expect(summary).not.toContain('to author');
     expect(summary).toContain('could not be read');
   });

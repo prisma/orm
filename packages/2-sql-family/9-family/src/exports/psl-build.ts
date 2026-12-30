@@ -23,12 +23,10 @@ export type {
 } from '../core/psl-build/generator-calls';
 export { generatorCallsFor } from '../core/psl-build/generator-calls';
 export {
-  fewestArgumentsCall,
   type InferredTypeConstructor,
   type InferredTypeConstructors,
   inferredTypeConstructors,
   type PslTypeArgument,
-  sameInNormalForm,
   type WrittenPslTypeCall,
   type WrittenTypeChoiceCall,
   writtenTypeChoiceCall,

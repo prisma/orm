@@ -1,0 +1,17 @@
+src/forms.ts
+src/require.cjs
+Not changed: the guide says what to do with each of these.
+  src/forms.ts: @prisma/orm-target-postgres/target/ddl: a namespace import, whose names are not all published on one path
+  src/forms.ts: @prisma/orm-family-sql/relational-core/functions: `export *`, whose names are not all published on one path
+  src/forms.ts: @prisma/orm-framework/utils/internal-error: this file re-exports it with `export *`, so it now exports the new names of the renamed names in the guide's table; rename them where the project imports them
+  src/forms.ts: @prisma/orm-family-sql/contract-emitter: a side-effect import; no published path exports its names
+  src/forms.ts: @prisma/orm-target-postgres/target: planIssues, which no published path exports
+  src/forms.ts: @prisma/orm-family-sql/contract: validateSqlContractFully, which no published path exports
+  src/forms.ts: @prisma/orm-toolchain/cli/init-output: a mock of a path this change moves; point it at the module the code under test now imports, and rename what its factory returns
+  src/forms.ts: @prisma/orm-family-sql/relational-core/middleware: a mock of a path this change moves; point it at the module the code under test now imports, and rename what its factory returns
+  src/forms.ts: @prisma/orm-framework/psl-parser/tokenizer: a dynamic import or `require` of a path whose names are no longer published together
+  src/forms.ts: @prisma/orm-framework/utils/internal-error: a dynamic import or `require`, now of @prisma/orm-framework/utils/invariant-error: check the names it uses
+  src/forms.ts: @prisma/orm-family-sql/runtime: a mock with a factory of a path whose names are renamed; rename what its factory returns, as the guide's table says
+  src/forms.ts: @prisma/orm-toolchain/emitter: emit, which no published path exports
+  src/forms.ts: @prisma/orm-toolchain/emitter: for emit, give your database package's `defineConfig` the contract (a file path, or `typescriptContract(contract)` from `@prisma/orm-family-sql/contract-ts/config-types`, or from `@prisma/orm-family-mongo/contract-ts/config-types` on MongoDB), then pass its contract's `source`, `output` and `typesModule` to the `emit` of your database package's control client: `createPostgresControlClient()` from `@prisma/orm-postgres/control`, or `createSqliteControlClient`, `createMysqlControlClient`, `createMariadbControlClient` or `createMongoControlClient` from that package's `control`; its result carries `contractJson` and `contractDts`, and the guide has a complete example
+  src/require.cjs: @prisma/orm-framework/utils/internal-error: a dynamic import or `require`, now of @prisma/orm-framework/utils/invariant-error: check the names it uses

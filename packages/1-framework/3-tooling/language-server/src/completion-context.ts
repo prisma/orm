@@ -3,6 +3,8 @@ import {
   AttributeArgListAst,
   any,
   type BracedBlock,
+  CapabilitiesBlockAst,
+  CapabilityKeyAst,
   CompositeTypeDeclarationAst,
   type DocumentAst,
   type ExpressionAst,
@@ -23,7 +25,7 @@ import {
   type QualifiedNameAst,
   type SourceFile,
   type SyntaxNode,
-  type SyntaxToken,
+  SyntaxToken,
   skipTriviaToken,
   type TokenAtOffset,
   TypesBlockAst,
@@ -88,6 +90,15 @@ export interface MixinInclusionCompletionContext {
   readonly replacementStartOffset: number;
   readonly inclusion: MixinInclusionAst;
   readonly namespace?: string;
+}
+
+/** A capability key being written in a `capabilities` block or a `capabilities` mixin. */
+export interface CapabilityKeyCompletionContext {
+  readonly kind: 'capabilityKey';
+  readonly offset: number;
+  readonly replacementStartOffset: number;
+  /** The end of the key under the cursor, or the cursor when there is none. */
+  readonly replacementEndOffset: number;
 }
 
 export interface GenericBlockKeyCompletionContext {
@@ -267,6 +278,7 @@ export interface UnsupportedPslCompletionContext {
 export type PslCompletionContext =
   | AttributeNameCompletionContext
   | AttributeArgumentCompletionContext
+  | CapabilityKeyCompletionContext
   | DeclarationKeywordCompletionContext
   | GenericBlockKeyCompletionContext
   | MixinInclusionCompletionContext
@@ -319,6 +331,15 @@ export function classifyPslCompletionContext(
   });
   if (inclusionContext !== undefined) {
     return inclusionContext;
+  }
+
+  const capabilityKeyContext = classifyCapabilityKey({
+    node: (edit ?? preceding)?.parent,
+    offset,
+    replacementStartOffset,
+  });
+  if (capabilityKeyContext !== undefined) {
+    return capabilityKeyContext;
   }
 
   const declarationKeywordContext = classifyDeclarationKeyword({
@@ -474,6 +495,7 @@ function classifyTypePosition(
 }
 
 const declarationCast = any(
+  CapabilitiesBlockAst.cast,
   ModelDeclarationAst.cast,
   CompositeTypeDeclarationAst.cast,
   TypesBlockAst.cast,
@@ -965,6 +987,56 @@ function hasUnsupportedAncestor(node: SyntaxNode | undefined): boolean {
     ) !== undefined
   );
 }
+
+function capabilitiesBodyOf(node: SyntaxNode): BracedBlock | undefined {
+  const block = CapabilitiesBlockAst.cast(node);
+  if (block !== undefined) return block;
+  const mixin = MixinDeclarationAst.cast(node);
+  return mixin?.keyword()?.text === 'capabilities' ? mixin : undefined;
+}
+
+function classifyCapabilityKey(input: {
+  readonly node: SyntaxNode | undefined;
+  readonly offset: number;
+  readonly replacementStartOffset: number;
+}): CapabilityKeyCompletionContext | undefined {
+  const { node, offset } = input;
+  const block = node?.findAncestor(capabilitiesBodyOf);
+  if (block === undefined || !blockBodyContainsOffset(block, offset)) return undefined;
+  const written = writtenRange(node?.findAncestor(CapabilityKeyAst.cast));
+  const continuesKey = written !== undefined && offset >= written.start && offset <= written.end;
+  return {
+    kind: 'capabilityKey',
+    offset,
+    replacementStartOffset: continuesKey ? written.start : input.replacementStartOffset,
+    replacementEndOffset: continuesKey ? written.end : offset,
+  };
+}
+
+/**
+ * Where `key` is written: its leading run of names joined by dots, a trailing dot included. Tokens after that run are ones the parser recovered into the key, so they are left out.
+ */
+function writtenRange(
+  key: CapabilityKeyAst | undefined,
+): { readonly start: number; readonly end: number } | undefined {
+  let range: { start: number; end: number } | undefined;
+  let expectName = true;
+  for (const child of key?.syntax.children() ?? []) {
+    if (child instanceof SyntaxToken && TRIVIA.has(child.kind)) continue;
+    const name = child instanceof SyntaxToken ? undefined : IdentifierAst.cast(child)?.token();
+    const part = expectName
+      ? name
+      : child instanceof SyntaxToken && child.kind === 'Dot'
+        ? child
+        : undefined;
+    if (part === undefined) break;
+    range = { start: range?.start ?? part.offset, end: part.endOffset };
+    expectName = !expectName;
+  }
+  return range;
+}
+
+const TRIVIA: ReadonlySet<string> = new Set(['Whitespace', 'Newline', 'Comment']);
 
 function classifyMixinInclusion(input: {
   readonly node: SyntaxNode | undefined;

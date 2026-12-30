@@ -1,5 +1,5 @@
 import type { ApplicationDomain, ContractModelBase } from '@internal/contract/types';
-import { crossRef, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   resolveToOneRelationNullable,
@@ -109,7 +109,7 @@ describe('withDerivedToOneRelationNullability', () => {
   function domainWith(relations: ContractModelBase['relations']): ApplicationDomain {
     return {
       namespaces: {
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: {
+        [UNBOUND_NAMESPACE_ID]: {
           models: {
             Post: { fields: { id: field, authorId: field }, relations, storage: {} },
             User: { fields: { id: field }, relations: {}, storage: {} },
@@ -120,7 +120,7 @@ describe('withDerivedToOneRelationNullability', () => {
   }
 
   function relationsOf(domain: ApplicationDomain) {
-    return domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID]?.models['Post']?.relations;
+    return domain.namespaces[UNBOUND_NAMESPACE_ID]?.models['Post']?.relations;
   }
 
   it('fills a missing nullable on a same-space to-one relation from the lookup', () => {

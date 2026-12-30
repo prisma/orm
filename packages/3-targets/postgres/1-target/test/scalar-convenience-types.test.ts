@@ -6,7 +6,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   postgresConvenienceScalarTypes,
-  postgresDeprecatedScalarTypes,
   postgresExplicitTypes,
   postgresScalarTypes,
 } from '../src/core/type-constructors';
@@ -32,8 +31,11 @@ describe('a convenience scalar type', () => {
     ['BigInt', { storage: 'numeric' }, 'NumericBigInt', []],
     ['Float', {}, 'Float8', []],
     ['Float', { storage: 'float4' }, 'Float4', []],
-    ['Decimal', {}, 'NumericString', []],
-    ['Decimal', { precision: 10, scale: 2 }, 'NumericString', [10, 2]],
+    ['Decimal', {}, 'NumericBigNumber', []],
+    ['Decimal', { precision: 10, scale: 2 }, 'NumericBigNumber', [10, 2]],
+    ['Decimal', { as: 'bigNumber' }, 'NumericBigNumber', []],
+    ['Decimal', { as: 'string' }, 'NumericString', []],
+    ['Decimal', { as: 'string', precision: 10, scale: 2 }, 'NumericString', [10, 2]],
     ['String', {}, 'Text', []],
     ['String', { storage: 'varchar' }, 'Varchar', []],
     ['String', { storage: 'varchar', length: 12 }, 'Varchar', [12]],
@@ -60,27 +62,5 @@ describe('a convenience scalar type', () => {
     expect(() => convenience(name, written)).toThrow(
       expect.objectContaining({ code: 'CONTRACT.ARGUMENT_INVALID', message }),
     );
-  });
-});
-
-describe('a deprecated explicit type name', () => {
-  it.each([
-    ['SmallInt', 'Int2'],
-    ['BigIntNumber', 'Int8Number'],
-    ['Numeric', 'NumericString'],
-    ['UnboundedInt', 'NumericBigInt'],
-    ['Real', 'Float4'],
-    ['VarChar', 'Varchar'],
-    ['VarBit', 'Varbit'],
-  ] as const)('%s is an alias of %s, with the same codec and arguments', (alias, replacement) => {
-    const { deprecated, ...descriptor } = postgresDeprecatedScalarTypes[alias];
-    const { inferred: _inferred, ...replacing } = {
-      inferred: undefined,
-      ...postgresExplicitTypes[replacement],
-    };
-    expect({ deprecated, descriptor }).toEqual({
-      deprecated: { replacement },
-      descriptor: replacing,
-    });
   });
 });

@@ -1,10 +1,14 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { normalizeSqlBody, parseNaming } from '@internal/sql-schema-ir/naming';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresRlsEnablement,
   PostgresRlsPolicy,
@@ -84,7 +88,7 @@ function buildContractWithPolicy(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -188,7 +192,7 @@ describe('RLS verify extension issues', { concurrent: false }, () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };
@@ -241,7 +245,7 @@ describe('RLS verify extension issues', { concurrent: false }, () => {
       }),
       roots: {},
       domain: applicationDomainOf({ models: {} }),
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
     };

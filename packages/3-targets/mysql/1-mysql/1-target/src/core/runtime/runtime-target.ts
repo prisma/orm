@@ -1,6 +1,7 @@
 import type { RuntimeTargetInstance } from '@internal/framework-components/execution';
 import type { SqlRuntimeTargetDescriptor } from '@internal/sql-runtime';
 import { mysqlTargetDescriptorMetaRuntime } from '../descriptor-meta-runtime';
+import { mysqlQueryOperations } from '../query-operations';
 
 export interface MysqlRuntimeTargetInstance<TargetId extends string = 'mysql'>
   extends RuntimeTargetInstance<'sql', TargetId> {}
@@ -14,7 +15,7 @@ export type MysqlRuntimeTargetDescriptor<TargetId extends string = 'mysql'> =
 /** What the runtime target descriptor is built from: everything but what the factory supplies. */
 export type MysqlRuntimeTargetMeta<TargetId extends string> = Omit<
   MysqlRuntimeTargetDescriptor<TargetId>,
-  'codecs' | 'create'
+  'codecs' | 'create' | 'queryOperations'
 >;
 
 export interface MysqlRuntimeTargetOptions<TargetId extends string> {
@@ -29,6 +30,7 @@ export function createMysqlRuntimeTargetDescriptor<TargetId extends string>(
   return {
     ...descriptorMeta,
     codecs: () => [],
+    queryOperations: () => mysqlQueryOperations(),
     create(): MysqlRuntimeTargetInstance<TargetId> {
       return { familyId: 'sql', targetId: descriptorMeta.targetId };
     },

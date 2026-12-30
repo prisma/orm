@@ -121,7 +121,7 @@ describe('disconnect with criteria on a relation the parent holds the key for', 
       printUpdate(
         updateDefaultContract(),
         'Article',
-        { author: (author: Disconnectable & { delete(): unknown }) => author.delete() },
+        { author: (author: Disconnectable & { deleteFirst(): unknown }) => author.deleteFirst() },
         { updatedAt: new Date('2021-01-01T00:00:00.000Z') },
       ),
     ).toMatch(/^n\d Update articles set author_id = null <- /m);

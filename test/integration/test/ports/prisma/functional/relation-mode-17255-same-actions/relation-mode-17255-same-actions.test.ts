@@ -48,7 +48,7 @@ describe('ports/prisma/functional/relation-mode-17255-same-actions', () => {
         const countBob = () => db.public.Bob.aggregate((agg) => ({ n: agg.count() }));
         const bobCountBefore = await countBob();
 
-        await db.public.Main.where({ id: '1' }).update({
+        await db.public.Main.where({ id: '1' }).updateFirst({
           alice: (alice) => alice.disconnect(),
         });
 

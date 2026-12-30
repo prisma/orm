@@ -1,9 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { Contract, ContractRelation } from '@internal/contract/types';
-import { crossRef, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { createSqlContract } from '@repo/test-utils';
@@ -276,12 +275,12 @@ describe('loadContractSpaceAggregate', () => {
         ContractRelation,
         'an rc.9 contract.json relation has no nullable key'
       >({
-        to: crossRef('User', UNBOUND_DOMAIN_NAMESPACE_ID),
+        to: crossRef('User', UNBOUND_NAMESPACE_ID),
         cardinality: 'N:1',
         on: { localFields: ['authorId'], targetFields: ['id'] },
       });
       return createSqlContract({
-        roots: { posts: crossRef('Post', UNBOUND_DOMAIN_NAMESPACE_ID) },
+        roots: { posts: crossRef('Post', UNBOUND_NAMESPACE_ID) },
         models: {
           Post: {
             fields: { id: int, authorId: int },

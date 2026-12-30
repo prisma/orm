@@ -2,58 +2,175 @@ import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import {
   createOperationRegistry,
+  type OperationCodecTraits,
   type OperationDescriptor,
   type OperationEntry,
 } from '../src/index';
 
+const noopImpl = () => undefined;
+const otherImpl = () => undefined;
+
+const descriptor = (overrides?: Partial<OperationEntry>): OperationDescriptor => ({
+  self: { codecId: 'pg/vector@1' },
+  impl: noopImpl,
+  ...overrides,
+});
+
+const codecs: readonly OperationCodecTraits[] = [
+  { codecId: 'pg/text@1', traits: ['equality', 'textual'] },
+  { codecId: 'pg/float8@1', traits: ['equality', 'numeric'] },
+  { codecId: 'pg/vector@1', traits: [] },
+  { codecId: 'acme/ltext@1', traits: ['equality', 'textual'] },
+];
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
 describe('OperationRegistry', () => {
-  const noopImpl = () => undefined;
-
-  const descriptor = (overrides?: Partial<OperationEntry>): OperationDescriptor => ({
-    self: { codecId: 'pg/vector@1' },
-    impl: noopImpl,
-    ...overrides,
-  });
-
-  it('creates empty registry', () => {
-    const registry = createOperationRegistry();
-    expect(registry.entries()).toEqual({});
-  });
-
-  it('registers and retrieves an operation', () => {
-    const registry = createOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-
-    const entries = registry.entries();
-    expect(entries['cosineDistance']).toEqual({
-      self: { codecId: 'pg/vector@1' },
-      impl: noopImpl,
+  it('settles an empty registry', () => {
+    const settled = createOperationRegistry().settle(codecs);
+    expect({ byCodecId: [...settled.byCodecId], byName: [...settled.byName] }).toEqual({
+      byCodecId: [],
+      byName: [],
     });
   });
 
-  it('registers multiple operations', () => {
+  it('keys an operation by its name and the codec it applies to', () => {
     const registry = createOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-    registry.register('l2Distance', descriptor());
+    registry.register('cosineDistance', descriptor(), 'pgvector');
 
-    const entries = registry.entries();
-    expect(Object.keys(entries)).toEqual(['cosineDistance', 'l2Distance']);
+    const settled = registry.settle(codecs);
+    expect(settled.byCodecId.get('pg/vector@1')?.get('cosineDistance')).toEqual(descriptor());
+    expect(settled.byName.get('cosineDistance')).toEqual([descriptor()]);
   });
 
-  it('throws CONTRACT.PACK_CONTRIBUTION_INVALID on duplicate method name', () => {
+  it('resolves an operation attached by traits to every codec that carries them', () => {
     const registry = createOperationRegistry();
-    registry.register('cosineDistance', descriptor());
+    const ilike = descriptor({ self: { traits: ['textual'] } });
+    registry.register('ilike', ilike, 'postgres');
 
-    let thrown: unknown;
-    try {
-      registry.register('cosineDistance', descriptor());
-    } catch (error) {
-      thrown = error;
+    const settled = registry.settle(codecs);
+    expect(
+      [...settled.byCodecId].map(([codecId, operations]) => [codecId, [...operations.keys()]]),
+    ).toEqual([
+      ['pg/text@1', ['ilike']],
+      ['acme/ltext@1', ['ilike']],
+    ]);
+  });
+
+  it('keeps an exact codec claim for a codec outside the settled set', () => {
+    const registry = createOperationRegistry();
+    registry.register('area', descriptor({ self: { codecId: 'pg/geometry@1' } }), 'postgis');
+
+    expect([...registry.settle(codecs).byCodecId.keys()]).toEqual(['pg/geometry@1']);
+  });
+
+  it('keeps one name on two codecs from two packages', () => {
+    const registry = createOperationRegistry();
+    const forFloat = descriptor({ self: { codecId: 'pg/float8@1' }, impl: noopImpl });
+    const forVector = descriptor({ self: { codecId: 'pg/vector@1' }, impl: otherImpl });
+    registry.register('distance', forFloat, 'postgres');
+    registry.register('distance', forVector, 'pgvector');
+
+    const settled = registry.settle(codecs);
+    expect({
+      float: settled.byCodecId.get('pg/float8@1')?.get('distance'),
+      vector: settled.byCodecId.get('pg/vector@1')?.get('distance'),
+      byName: settled.byName.get('distance'),
+    }).toEqual({ float: forFloat, vector: forVector, byName: [forFloat, forVector] });
+  });
+
+  it('keeps two trait claims whose traits no settled codec carries together', () => {
+    const registry = createOperationRegistry();
+    registry.register('similar', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+    registry.register('similar', descriptor({ self: { traits: ['numeric'] } }), 'acme');
+
+    const settled = registry.settle(codecs);
+    expect(settled.byName.get('similar')).toHaveLength(2);
+  });
+
+  describe('refuses', () => {
+    function refusal(register: (registry: ReturnType<typeof createOperationRegistry>) => void) {
+      const registry = createOperationRegistry();
+      register(registry);
+      const thrown = thrownBy(() => registry.settle(codecs));
+      expect(isStructuredError(thrown)).toBe(true);
+      return thrown;
     }
+
+    it('two packages with one name for one codec', () => {
+      expect(
+        refusal((registry) => {
+          registry.register('distance', descriptor(), 'pgvector');
+          registry.register('distance', descriptor(), 'acme');
+        }),
+      ).toMatchObject({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        message:
+          'Packages "pgvector" and "acme" both provide the operation "distance" for codec "pg/vector@1". A codec can have only one operation with a name. Compose only one of these packages, or rename the operation in one of them; an extension avoids this by giving its operations a prefix of its own.',
+        meta: { operation: 'distance', codecId: 'pg/vector@1', packIds: ['pgvector', 'acme'] },
+      });
+    });
+
+    it('a trait claim from one package and an exact claim from another on a codec with the trait', () => {
+      expect(
+        refusal((registry) => {
+          registry.register('ilike', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+          registry.register('ilike', descriptor({ self: { codecId: 'acme/ltext@1' } }), 'acme');
+        }),
+      ).toMatchObject({
+        code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
+        meta: { operation: 'ilike', codecId: 'acme/ltext@1', packIds: ['postgres', 'acme'] },
+      });
+    });
+
+    it('two trait claims from two packages on a codec that carries both', () => {
+      expect(
+        refusal((registry) => {
+          registry.register('ilike', descriptor({ self: { traits: ['textual'] } }), 'postgres');
+          registry.register('ilike', descriptor({ self: { traits: ['equality'] } }), 'acme');
+        }),
+      ).toMatchObject({
+        meta: { operation: 'ilike', codecId: 'pg/text@1', packIds: ['postgres', 'acme'] },
+      });
+    });
+  });
+
+  it('keeps operations for list fields, and without self, from two packages under one name', () => {
+    const registry = createOperationRegistry();
+    registry.register('contains', descriptor({ self: { many: true } }), 'postgres');
+    registry.register('contains', descriptor({ self: { many: true } }), 'acme');
+    registry.register('parse', { impl: noopImpl }, 'postgres');
+    registry.register('parse', { impl: noopImpl }, 'acme');
+
+    const settled = registry.settle(codecs);
+    expect([settled.byName.get('contains')?.length, settled.byName.get('parse')?.length]).toEqual([
+      2, 2,
+    ]);
+  });
+
+  it('keeps one package giving one name for two codecs, and refuses it for one codec', () => {
+    const forTwo = createOperationRegistry();
+    forTwo.register('size', descriptor({ self: { codecId: 'pg/text@1' } }), 'postgres');
+    forTwo.register('size', descriptor({ self: { codecId: 'pg/vector@1' } }), 'postgres');
+    expect(forTwo.settle(codecs).byName.get('size')).toHaveLength(2);
+
+    const forOne = createOperationRegistry();
+    forOne.register('size', descriptor(), 'postgres');
+    forOne.register('size', descriptor(), 'postgres');
+    const thrown = thrownBy(() => forOne.settle(codecs));
     expect(isStructuredError(thrown)).toBe(true);
     expect(thrown).toMatchObject({
       code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      message: 'Operation "cosineDistance" is already registered',
+      message:
+        'Package "postgres" provides the operation "size" twice for codec "pg/vector@1". A codec can have only one operation with a name.',
+      meta: { operation: 'size', codecId: 'pg/vector@1', packIds: ['postgres'] },
     });
   });
 
@@ -61,11 +178,15 @@ describe('OperationRegistry', () => {
     const registry = createOperationRegistry();
 
     expect(() =>
-      registry.register('bad', {
-        // @ts-expect-error — SelfSpec requires codecId, traits, or many
-        self: {},
-        impl: noopImpl,
-      }),
+      registry.register(
+        'bad',
+        {
+          // @ts-expect-error — SelfSpec requires codecId, traits, or many
+          self: {},
+          impl: noopImpl,
+        },
+        'acme',
+      ),
     ).toThrow('Operation "bad" self has none of codecId, traits, or many');
   });
 
@@ -73,10 +194,7 @@ describe('OperationRegistry', () => {
     const registry = createOperationRegistry();
 
     expect(() =>
-      registry.register('bad', {
-        self: { traits: [] },
-        impl: noopImpl,
-      }),
+      registry.register('bad', { self: { traits: [] }, impl: noopImpl }, 'acme'),
     ).toThrow('Operation "bad" self has none of codecId, traits, or many');
   });
 
@@ -84,38 +202,28 @@ describe('OperationRegistry', () => {
     const registry = createOperationRegistry();
 
     expect(() =>
-      registry.register('bad', {
-        // @ts-expect-error — SelfSpec disallows both codecId and traits
-        self: { codecId: 'pg/text@1', traits: ['textual'] },
-        impl: noopImpl,
-      }),
+      registry.register(
+        'bad',
+        {
+          // @ts-expect-error — SelfSpec disallows both codecId and traits
+          self: { codecId: 'pg/text@1', traits: ['textual'] },
+          impl: noopImpl,
+        },
+        'acme',
+      ),
     ).toThrow('Operation "bad" self has both codecId and traits');
   });
 
-  it('accepts trait-only self', () => {
+  it('keeps an operation for list fields and one without self out of every codec', () => {
     const registry = createOperationRegistry();
+    registry.register('fine', descriptor({ self: { many: true } }), 'postgres');
+    registry.register('builtin', { impl: noopImpl }, 'postgres');
 
-    expect(() =>
-      registry.register(
-        'fine',
-        descriptor({
-          self: { traits: ['textual'] },
-        }),
-      ),
-    ).not.toThrow();
-  });
-
-  it('accepts list-targeted self', () => {
-    const registry = createOperationRegistry();
-
-    expect(() =>
-      registry.register(
-        'fine',
-        descriptor({
-          self: { many: true },
-        }),
-      ),
-    ).not.toThrow();
+    const settled = registry.settle(codecs);
+    expect({ codecs: [...settled.byCodecId], names: [...settled.byName.keys()] }).toEqual({
+      codecs: [],
+      names: ['fine', 'builtin'],
+    });
   });
 
   it('accepts a family self spec that refines the list variant', () => {
@@ -126,29 +234,12 @@ describe('OperationRegistry', () => {
     const registry = createOperationRegistry<ListEntry>();
 
     expect(() =>
-      registry.register('fine', {
-        self: { many: true, elementTraits: ['textual'] },
-        impl: noopImpl,
-      }),
+      registry.register(
+        'fine',
+        { self: { many: true, elementTraits: ['textual'] }, impl: noopImpl },
+        'postgres',
+      ),
     ).not.toThrow();
-  });
-
-  it('accepts self-less operation', () => {
-    const registry = createOperationRegistry();
-
-    expect(() =>
-      registry.register('builtin', {
-        impl: noopImpl,
-      }),
-    ).not.toThrow();
-  });
-
-  it('returns frozen entries', () => {
-    const registry = createOperationRegistry();
-    registry.register('cosineDistance', descriptor());
-
-    const entries = registry.entries();
-    expect(Object.isFrozen(entries)).toBe(true);
   });
 
   it('works with custom entry types', () => {
@@ -157,13 +248,12 @@ describe('OperationRegistry', () => {
     }
 
     const registry = createOperationRegistry<CustomEntry>();
-    registry.register('custom', {
-      self: { codecId: 'core/int4' },
-      impl: noopImpl,
-      extra: 'metadata',
-    });
+    registry.register(
+      'custom',
+      { self: { codecId: 'core/int4' }, impl: noopImpl, extra: 'metadata' },
+      'core',
+    );
 
-    const entry = registry.entries()['custom'];
-    expect(entry?.extra).toBe('metadata');
+    expect(registry.settle([]).byName.get('custom')?.[0]?.extra).toBe('metadata');
   });
 });

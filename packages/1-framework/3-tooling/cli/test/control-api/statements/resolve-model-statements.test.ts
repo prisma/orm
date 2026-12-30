@@ -1,4 +1,4 @@
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { resolveStatements } from '../../../src/control-api/statements/resolve-statements';
 import { renameStatements } from '../../../src/control-api/statements/statement-text';
@@ -161,17 +161,17 @@ describe('resolveStatements, model renames', () => {
 
     it('does not prefer the default namespace for a bare name', () => {
       const origin = contractOf({
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: { User: {} } },
+        [UNBOUND_NAMESPACE_ID]: { models: { User: {} } },
         auth: { models: { User: {} } },
       });
       const destination = contractOf({
-        [UNBOUND_DOMAIN_NAMESPACE_ID]: { models: { Account: {} } },
+        [UNBOUND_NAMESPACE_ID]: { models: { Account: {} } },
         auth: { models: { User: {} } },
       });
       expectFailure(
         resolve(['User:Account'], origin, destination),
         UNRESOLVED,
-        `${UNBOUND_DOMAIN_NAMESPACE_ID}.User`,
+        `${UNBOUND_NAMESPACE_ID}.User`,
         'auth.User',
       );
     });
@@ -190,6 +190,21 @@ describe('resolveStatements, model renames', () => {
         UNRESOLVED,
         'namespace "a" model "b"',
         'model "a" field "b"',
+      );
+    });
+
+    it('refuses a three-segment side that resolves both as namespace.Model.field and as Model.field with a dot, and says to change the contract source and emit it', () => {
+      const origin = contractOf({
+        a: { models: { b: { fields: ['c'] } } },
+        app: { models: { a: { fields: ['b.c'] } } },
+      });
+      const destination = contractOf({
+        a: { models: { b: { fields: ['d'] } } },
+        app: { models: { a: { fields: ['b.d'] } } },
+      });
+      const failure = expectFailure(resolve(['a.b.c:a.b.d'], origin, destination), UNRESOLVED);
+      expect(failure.fix).toBe(
+        'Rename namespace "a" or model "a" in the contract source so that only one reading resolves; then run `{bin} contract emit`; then run the command again.',
       );
     });
 
@@ -293,7 +308,7 @@ describe('resolveStatements, origin contract unknown', () => {
     );
   });
 
-  it('says there is no marker when there is no hash to look for', () => {
+  it('says the database has no contract signature when there is no hash to look for', () => {
     const result = resolveStatements({
       statements: renameStatements(['Profile:User']),
       origin: {
@@ -304,7 +319,12 @@ describe('resolveStatements, origin contract unknown', () => {
       },
       destination,
     });
-    expectFailure(result, 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN', 'no marker', 'no earlier contract');
+    expectFailure(
+      result,
+      'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
+      'no contract signature',
+      'no earlier contract',
+    );
   });
 
   it('resolves to no statements when none are given', () => {

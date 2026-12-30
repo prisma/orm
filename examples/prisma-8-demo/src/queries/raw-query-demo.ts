@@ -1,4 +1,4 @@
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
+import type { ClientRuntime } from '@prisma/orm-postgres/family-runtime';
 import { db } from '../prisma/db';
 
 /**
@@ -31,7 +31,7 @@ const post = db.sql.public.post;
  * `string`. `postCount` has no contract column behind it, so it declares its
  * codec directly and reads back as a `bigint`.
  */
-export async function rawQueryReport(limit = 10, runtime?: Runtime) {
+export async function rawQueryReport(limit = 10, runtime?: ClientRuntime) {
   const plan = db.raw.sql`
     SELECT u.id, u.email, count(p.id) AS "postCount"
     FROM "user" u
@@ -57,7 +57,7 @@ export async function rawQueryReport(limit = 10, runtime?: Runtime) {
  * there is nothing to declare. The plan goes to the client's `execute()`,
  * which answers with the statement's row count rather than a row stream.
  */
-export async function rawQueryBumpViews(kind = 'admin', runtime?: Runtime) {
+export async function rawQueryBumpViews(kind = 'admin', runtime?: ClientRuntime) {
   const plan = db.raw.sql`
     UPDATE "post"
     SET "viewCount" = "viewCount" + 1
@@ -80,7 +80,7 @@ export async function rawQueryBumpViews(kind = 'admin', runtime?: Runtime) {
  * `.returns` record instead of restating the codec id. That keeps the two
  * declarations from drifting apart.
  */
-export async function rawQueryActiveAuthors(minPosts = 1, runtime?: Runtime) {
+export async function rawQueryActiveAuthors(minPosts = 1, runtime?: ClientRuntime) {
   const authorsWithPosts = db.raw.sql`
     SELECT p."userId" AS "userId", count(*) AS "postCount"
     FROM "post" p
@@ -115,7 +115,7 @@ export async function rawQueryActiveAuthors(minPosts = 1, runtime?: Runtime) {
  * spec and composes like any other; a mutation without one is a plan handle
  * and is rejected as an interpolation.
  */
-export async function rawQueryPromoteAndList(titleTerm: string, runtime?: Runtime) {
+export async function rawQueryPromoteAndList(titleTerm: string, runtime?: ClientRuntime) {
   const promoted = db.raw.sql`
     UPDATE "post"
     SET priority = ${db.enums.public.Priority.members.High}
@@ -147,7 +147,7 @@ export async function rawQueryCopyPosts(
   fromEmail: string,
   toEmail: string,
   titlePrefix = 'Copy of ',
-  runtime?: Runtime,
+  runtime?: ClientRuntime,
 ) {
   const copies = post
     .innerJoin(user, (f, fns) => fns.eq(f.user.id, f.post.userId))

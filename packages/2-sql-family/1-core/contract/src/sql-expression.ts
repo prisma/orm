@@ -15,7 +15,7 @@ import {
   refuseJsonValue,
 } from '@internal/framework-components/codec';
 import { runtimeError } from '@internal/framework-components/components';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { contractError } from './contract-errors';
 
 export const SQL_EXPRESSION_DATA_TYPE_ID: DataTypeId = dataTypeId('sql/expression');
@@ -70,7 +70,7 @@ export const sqlExpressionRegistration: SqlExpressionRegistration = Object.freez
 /** The SQL text held by the stored form of a `sql/expression` value. */
 export function sqlTextFromStored(value: JsonValue): string {
   if (typeof value === 'string') return value;
-  throw new InternalError(`A sql/expression value is a string, got ${JSON.stringify(value)}.`);
+  throw new InvariantError(`A sql/expression value is a string, got ${JSON.stringify(value)}.`);
 }
 
 /** The text a `sql` literal holding `text` reads back as, or `undefined` when `text` has a NUL character or is too large. */
@@ -85,7 +85,7 @@ export function storedSqlText(text: string): string | undefined {
  */
 export function printSqlExpressionLiteral(text: string): string {
   if (!printedTaggedLiteralReadsBack(text)) {
-    throw new InternalError(
+    throw new InvariantError(
       `A sql literal cannot hold ${JSON.stringify(text)}: it would read back as different text.`,
     );
   }

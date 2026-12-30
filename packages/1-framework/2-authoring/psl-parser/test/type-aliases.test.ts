@@ -82,7 +82,12 @@ function resolve(schema: string, options: ResolveOptions = {}) {
     sources: pslSources,
     defaultNamespaceId: 'public',
   });
-  const { binder } = createBinder({ symbolTable, sources: pslSources, context: context() });
+  const { binder } = createBinder({
+    capabilityMixins: [],
+    symbolTable,
+    sources: pslSources,
+    context: context(),
+  });
   const diagnostics = createPslDiagnosticCollector(pslSources);
   const aliases = resolveTypeAliases({
     declarations: Object.values(symbolTable.namedTypes),

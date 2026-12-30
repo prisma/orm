@@ -10,7 +10,7 @@ changes:
       than a bare name, exactly like `Index` / `SqlIndexIR`: pass
       `{ naming: { kind: 'wire', prefix, hash }, expression }` for a managed check, or
       `{ naming: { kind: 'exact', name }, expression }` for one adopted verbatim. Compute the
-      hash with `computeCheckContentHash(expression)` from `@internal/sql-schema-ir/naming`.
+      hash with `computeCheckContentHash(expression)` from `@prisma/orm-family-sql/schema-ir/naming`.
       Reading a check off a built node is unchanged (`check.name`), and `check.prefix` tells
       you whether it is wire-named. Contract JSON hydrates through
       `checkConstraintInputFromSerialized`, which rejects a `prefix` that does not parse out of
@@ -49,7 +49,7 @@ changes:
       `typescriptContract(contract, output, { defaultControlPolicy: 'external' })` becomes
       `typescriptContract(contract, output, { defaultControlPolicy: 'external',
       createNamespace: postgresCreateNamespace })`, with `postgresCreateNamespace` imported
-      from the Postgres target's types entrypoint (`@internal/target-postgres/types`).
+      from the Postgres target's types entrypoint (`@prisma/orm-target-postgres/target/types`).
       Calls without an options bag are unchanged, and `emptyContract` already took
       `createNamespace`.
     detection:
@@ -96,8 +96,10 @@ changes:
       first call. A `resolve()` that answers `count` is no longer sufficient on its own: `resolve`
       settles one `(operation, input)` pair, `values` declares the vocabulary. Prefer
       `buildSqlAggregateDescriptorRegistry(descriptors, codecDescriptors)` from
-      `@internal/sql-relational-core/aggregate-descriptor-registry` over a hand-written object —
+      `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry` over a hand-written object —
       it settles the same registry the runtime does.
+
+      Prisma 8.0 no longer publishes `buildSqlAggregateDescriptorRegistry` on `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`: only the SQL family's own packages use it. A target contributes its aggregates as `types.aggregateDescriptors`, and the SQL runtime builds the registry from them.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       contains:
@@ -203,14 +205,14 @@ changes:
     summary: |
       A descriptor with `nullable: false` must also declare `emptyResultJson` — the value the
       operation answers with when no result row reaches the client at all. `AggregateResultNullability`
-      (exported from `@internal/framework-components/components`) is a discriminated union, so
+      (exported from `@prisma/orm-framework/components/components`) is a discriminated union, so
       `{ nullable: false }` on its own does not compile, and registry assembly rejects it at
       runtime with `RUNTIME.AGGREGATE_DESCRIPTOR_INVALID` (or `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID`
       during emit). State the value in the **result codec's canonical JSON**, not as an
       application value: `emptyResultJson: 0` under `pg/int8number@1`, `emptyResultJson: '0'`
       under `pg/int8@1`. The empty-input answer belongs to the operation rather than to the codec
       — `count`'s identity element is zero, an `every()`'s would be `true` — which is why it sits
-      on the descriptor. `ResolvedSqlAggregate` (`@internal/sql-relational-core/query-lane-context`)
+      on the descriptor. `ResolvedSqlAggregate` (`@prisma/orm-family-sql/relational-core/query-lane-context`)
       follows the same union, so a consumer that constructs one spreads the nullability rather
       than assigning `nullable: boolean`; reading `resolved.nullable` still narrows as before.
       Nullable descriptors are unchanged.
@@ -253,9 +255,11 @@ changes:
       user-authored checks are wire-named too. Derivation is now decided by whether the wire prefix
       is one derivation would produce for a column of that table. A pack that read
       `check.prefix !== undefined` to mean "Prisma 8 generated this" must use the same
-      prefix-shape test, `derivedCheckPrefixes` from `@internal/sql-schema-ir/naming`. An authored
+      prefix-shape test, `derivedCheckPrefixes` from `@prisma/orm-family-sql/schema-ir/naming`. An authored
       name that collides with a derived prefix shape is rejected at authoring with
       `CONTRACT.CHECK_NAME_RESERVED`.
+
+      Prisma 8.0 no longer publishes `derivedCheckPrefixes` on `@prisma/orm-family-sql/schema-ir/naming`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,tsx}"
       contains:
@@ -313,9 +317,9 @@ changes:
       redeclares `prepare()` changes its return type from
       `Promise<PreparedStatement<ParamsFromDeclaration<D, CT>, Row>>` to
       `Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>>`, importing `PreparedFor` from
-      `@internal/sql-runtime` — no logic changes. A scope of your own that installs the
+      `@prisma/orm-family-sql/runtime` — no logic changes. A scope of your own that installs the
       prepared-query bridge (`preparedStatementQuery`) must also install the execute bridge
-      (`preparedStatementExecute`, from `@internal/sql-runtime/internal/prepared-query`),
+      (`preparedStatementExecute`, from the SQL runtime; Prisma 8.0 publishes it as `ea_preparedStatementExecute` on `@prisma/orm-family-sql/runtime`),
       routing it to your bound queryable exactly as the query bridge does; without it,
       `prepared.execute(yourScope, ...)` throws on the bridge invariant.
     detection:
@@ -349,7 +353,7 @@ changes:
 The aggregate method sets are built by enumerating the composed registry, once per `Collection` construction and once at `orm(...)`. A test that fabricates an `ExecutionContext` therefore has to supply one:
 
 ```ts
-import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import { buildSqlAggregateDescriptorRegistry } from '@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry';
 
 const context = {
   contract,
@@ -358,6 +362,8 @@ const context = {
   // …
 };
 ```
+
+Prisma 8.0 no longer publishes `buildSqlAggregateDescriptorRegistry` on `@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry`: only the SQL family's own packages use it. A target contributes its aggregates as `types.aggregateDescriptors`, and the SQL runtime builds the registry from them.
 
 Two distinct failures tell you which half is missing:
 
@@ -422,7 +428,7 @@ Property 'count' does not exist on type 'AggregateOperationsUnavailable'.
 Runtime behaviour is unchanged — the methods are installed from the composed registry either way — so a cast is a legitimate fix where the contract is deliberately un-emitted:
 
 ```ts
-import type { AggregateSpec } from '@internal/sql-orm-client';
+import type { AggregateSpec } from '@prisma/orm-family-sql/orm-client';
 
 type DynamicAggregates = Record<string, (field?: string) => AggregateSpec[string]>;
 
@@ -474,8 +480,8 @@ Aggregate operation names are an open vocabulary, and they now reach the consume
 **Declare a `lower` hook.** The AST's `AggregateExpr` carries only alphabet names, so a novel operation has no default form; the hook builds its whole expression from existing nodes:
 
 ```ts
-import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
-import { FunctionCallExpr } from '@internal/sql-relational-core/ast';
+import type { SqlAggregateDescriptor } from '@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry';
+import { FunctionCallExpr } from '@prisma/orm-family-sql/relational-core/ast';
 
 const bitOr: SqlAggregateDescriptor = {
   operation: 'bitOr',
@@ -536,7 +542,7 @@ Everything else keeps its row: `min` / `max`, `sum` and `avg` over the float cod
 A descriptor that declares `nullable: false` must declare `emptyResultJson` beside it:
 
 ```ts
-import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlAggregateDescriptor } from '@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry';
 
 const count: SqlAggregateDescriptor = {
   operation: 'count',
@@ -547,7 +553,7 @@ const count: SqlAggregateDescriptor = {
 };
 ```
 
-`AggregateResultNullability` — exported from `@internal/framework-components/components` — is a discriminated union (`{ nullable: true } | { nullable: false; emptyResultJson: JsonValue }`), so `{ nullable: false }` alone is a type error. The runtime check agrees: registry assembly raises `RUNTIME.AGGREGATE_DESCRIPTOR_INVALID`, and `contract emit` raises `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID`.
+`AggregateResultNullability` — exported from `@prisma/orm-framework/components/components` — is a discriminated union (`{ nullable: true } | { nullable: false; emptyResultJson: JsonValue }`), so `{ nullable: false }` alone is a type error. The runtime check agrees: registry assembly raises `RUNTIME.AGGREGATE_DESCRIPTOR_INVALID`, and `contract emit` raises `CONTRACT.AGGREGATE_DESCRIPTOR_INVALID`.
 
 **State the value in the result codec's canonical JSON, not as an application value.** The client decodes it through the codec the same row declares, so the two must agree — and the wrong form only fails at the one moment a populated table never reaches. `count`'s zero is `0` under `pg/int8number@1` and `'0'` under `pg/int8@1`.
 
@@ -555,7 +561,7 @@ const count: SqlAggregateDescriptor = {
 
 The value is read only where no result row reaches the client at all — an absent aggregate alias, or an include whose envelope never arrived. SQL answers an ordinary empty input set itself.
 
-If your pack consumes a resolution rather than contributing one, `ResolvedSqlAggregate` (`@internal/sql-relational-core/query-lane-context`) follows the same union. Reading `resolved.nullable` narrows as it always did; constructing one spreads the nullability instead of assigning a boolean:
+If your pack consumes a resolution rather than contributing one, `ResolvedSqlAggregate` (`@prisma/orm-family-sql/relational-core/query-lane-context`) follows the same union. Reading `resolved.nullable` narrows as it always did; constructing one spreads the nullability instead of assigning a boolean:
 
 ```ts
 const nullability = descriptor.nullable
@@ -703,7 +709,7 @@ declared return type and nothing else:
 ): Promise<PreparedFor<ParamsFromDeclaration<D, CT>, Row>> {
 ```
 
-`PreparedFor` comes from `@internal/sql-runtime` and resolves to whichever handle the plan
+`PreparedFor` comes from `@prisma/orm-family-sql/runtime` and resolves to whichever handle the plan
 earns.
 
 **A scope of your own** — a session, a role context, any object you hand to
@@ -720,7 +726,7 @@ it must now also install `preparedStatementExecute` beside it, routing to the sa
 }
 ```
 
-Both symbols come from `@internal/sql-runtime/internal/prepared-query`. A scope missing the
+Both symbols come from the SQL runtime; Prisma 8.0 publishes them with the `ea_` prefix on `@prisma/orm-family-sql/runtime`. A scope missing the
 execute bridge typechecks but throws on the bridge invariant the first time someone executes a
 prepared statement against it.
 
@@ -742,5 +748,5 @@ execution with `RUNTIME.PARAM_REF_MISSING_CODEC`; without it, the wrong id is a 
 error and the right ones complete.
 
 The same narrowing reaches `.returns()` on a contract-bound raw tag through
-`@internal/sql-builder`, so a facade that re-exposes that tag inherits it without doing
+`@prisma/orm-family-sql/builder/runtime`, so a facade that re-exposes that tag inherits it without doing
 anything. Tags built for a contract-free lane are deliberately left open.

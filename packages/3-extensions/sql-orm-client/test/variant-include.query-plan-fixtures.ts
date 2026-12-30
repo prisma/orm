@@ -1,7 +1,7 @@
+import type { CodecRef } from '@internal/framework-components/codec';
 import {
   BinaryExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   EqColJoinOn,
@@ -15,7 +15,7 @@ import {
   TableSource,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { expect } from 'vitest';
 import { createIncludeTables } from '../src/collection-tables';
 import { createIncludeScalar } from '../src/include-descriptors';
@@ -57,6 +57,7 @@ export function includeExpr(options: {
     const nested = specState(child.tables, options.nested);
     return {
       relationName: options.relationName,
+      alias: options.relationName,
       relatedModelName: options.relatedModelName,
       relatedNamespaceId: 'public',
       relatedTableName: options.relatedTableName,
@@ -131,7 +132,7 @@ export function projection(
 function codecOfProjected(childRows: SelectAst, alias: string): CodecRef {
   const codec = childRows.projection.find((item) => item.alias === alias)?.codec;
   if (codec === undefined) {
-    throw new InternalError(`child rows project no codec for '${alias}'`);
+    throw new InvariantError(`child rows project no codec for '${alias}'`);
   }
   return codec;
 }

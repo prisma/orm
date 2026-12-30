@@ -1,4 +1,5 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { type Codec, readContractValue } from './codec';
 import type { EnumMemberProblem } from './enum-members';
 import { duplicateStoredMembers, type StoredEnumMember } from './enum-stored-members';
@@ -74,6 +75,10 @@ export function enumMemberProblemDiagnostic(
             : `enum "${enumName}": members "${problem.earlier}" and "${problem.later}" store ${JSON.stringify(problem.earlierStored)} and ${JSON.stringify(problem.stored)}, which the database holds equal`,
         ...at(problem.later),
       };
+    default: {
+      const later: FutureCase = problem.kind;
+      throw new InvariantError(`An enum member problem of kind "${later}" has no wording.`);
+    }
   }
 }
 
@@ -86,7 +91,7 @@ function writtenMember(
   const written = block.writtenValues?.[memberName];
   if (written !== undefined) return written;
   if (memberValue === undefined) return { kind: 'string', text: memberName };
-  throw new InternalError(
+  throw new InvariantError(
     `enum "${block.name}" member "${memberName}" has a value, but the block holds no written value for it.`,
   );
 }

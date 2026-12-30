@@ -69,6 +69,49 @@ test('ParamsFromDeclaration threads codec input types through', () => {
   }>();
 });
 
+test('a list parameter is declared with many and binds as a list expression of its element codec', () => {
+  type Decl = {
+    readonly ids: {
+      readonly codecId: 'pg/int4@1';
+      readonly many: { readonly elementNullable: false };
+    };
+    readonly names: {
+      readonly codecId: 'pg/text@1';
+      readonly nullable: true;
+      readonly many: { readonly elementNullable: true };
+    };
+  };
+  expectTypeOf<Decl>().toExtend<Declaration<FixtureCT>>();
+  type Params = BindSiteParams<Decl>;
+  expectTypeOf<Params['ids']>().toEqualTypeOf<
+    Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true; elementNullable: false }>
+  >();
+  expectTypeOf<Params['names']>().toEqualTypeOf<
+    Expression<{ codecId: 'pg/text@1'; nullable: true; many: true; elementNullable: true }>
+  >();
+  expectTypeOf<ParamsFromDeclaration<Decl, FixtureCT>>().toEqualTypeOf<{
+    readonly ids: ReadonlyArray<number>;
+    readonly names: ReadonlyArray<string | null> | null;
+  }>();
+});
+
+test('a declaration whose nullability widened to boolean is typed as possibly null', () => {
+  type Decl = {
+    readonly ids: {
+      readonly codecId: 'pg/int4@1';
+      readonly many: { readonly elementNullable: boolean };
+    };
+    readonly maybe: { readonly codecId: 'pg/int4@1'; readonly nullable: boolean };
+  };
+  expectTypeOf<ParamsFromDeclaration<Decl, FixtureCT>>().toEqualTypeOf<{
+    readonly ids: ReadonlyArray<number | null>;
+    readonly maybe: number | null;
+  }>();
+  expectTypeOf<BindSiteParams<Decl>['ids']>().toEqualTypeOf<
+    Expression<{ codecId: 'pg/int4@1'; nullable: false; many: true; elementNullable: true }>
+  >();
+});
+
 test('statement.query(target, params, options?) is typed by the declaration', () => {
   type Decl = { readonly userId: 'pg/int4@1' };
   type Params = ParamsFromDeclaration<Decl, FixtureCT>;

@@ -10,10 +10,11 @@ const REPO_ROOT = join(import.meta.dirname, '../../../../../..');
 const PACKAGES = join(REPO_ROOT, 'packages');
 const SKIPPED_DIRECTORIES = new Set(['node_modules', 'dist', '.turbo', 'coverage']);
 
-/** The files that may name the commands: the commands themselves, and where the CLI mounts them and declares their group. */
+/** The files that may name the commands: the commands themselves, where the CLI mounts them and declares their group, and the list of result types by command. */
 const NAMING_FILES = [
   'packages/1-framework/3-tooling/cli/src/orm/cli.ts',
   'packages/1-framework/3-tooling/cli/src/orm/family.ts',
+  'packages/1-framework/3-tooling/cli/src/orm/output/registry.ts',
 ];
 const COMMAND_DIRECTORY = 'packages/1-framework/3-tooling/cli/src/orm/ref/policy/';
 

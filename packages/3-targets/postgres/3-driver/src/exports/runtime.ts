@@ -8,10 +8,12 @@ import type {
   SqlDriver,
   SqlExecuteRequest,
   SqlExplainResult,
+  SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import { ifDefined } from '@internal/utils/defined';
-import type { postgresDriverCapabilities } from '../core/capabilities';
+import { postgresDriverCapabilities } from '../core/capabilities';
 import { postgresDriverDescriptorMeta } from '../core/descriptor-meta';
 import { driverError } from '../driver-error';
 import {
@@ -51,9 +53,12 @@ const notConnectedMessages: Record<DisconnectedState, string> = {
   connectionLost: CONNECTION_LOST_MESSAGE,
 };
 
-class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
+class PostgresUnboundDriverImpl
+  implements PostgresRuntimeDriver, Pick<Required<SqlQueryable>, 'queryAll'>
+{
   readonly familyId = 'sql' as const;
   readonly targetId = 'postgres' as const;
+  readonly capabilities = postgresDriverCapabilities;
 
   #delegate: SqlDriver<PostgresBinding> | null = null;
   #disconnectedState: DisconnectedState = 'unbound';
@@ -120,9 +125,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
         this.#disconnectedState = 'connectionLost';
       }
     };
-    const wrapped: SqlConnection = {
+    const wrapped: SqlConnection & Pick<Required<SqlQueryable>, 'queryAll'> = {
       beginTransaction: connection.beginTransaction.bind(connection),
       query: connection.query.bind(connection),
+      queryAll: (request) => connection.queryAll?.(request),
       execute: connection.execute.bind(connection),
       release: async () => {
         try {
@@ -159,6 +165,10 @@ class PostgresUnboundDriverImpl implements PostgresRuntimeDriver {
       : delegate.query<Row>(request);
   }
 
+  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
+    return this.#delegate?.queryAll?.(request);
+  }
+
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
     return this.#requireDelegate().execute(request);
   }
@@ -178,6 +188,7 @@ const postgresRuntimeDriverDescriptor: Omit<
   'capabilities'
 > & { readonly capabilities: typeof postgresDriverCapabilities } = {
   ...postgresDriverDescriptorMeta,
+  capabilities: postgresDriverCapabilities,
   create(
     options?: PostgresDriverCreateOptions,
     sessionSettings?: SessionSettings,
@@ -190,10 +201,9 @@ const postgresRuntimeDriverDescriptor: Omit<
 };
 
 export default postgresRuntimeDriverDescriptor;
-export { suppressIdleConnectionErrors } from '@internal/utils/suppress-idle-connection-errors';
+export type { PostgresPassword } from '../connection-password';
 export type {
   PostgresBinding,
   PostgresDriverCreateOptions,
-  QueryResult,
 } from '../postgres-driver';
 export { createPgClient, createPgPool } from '../session-settings';

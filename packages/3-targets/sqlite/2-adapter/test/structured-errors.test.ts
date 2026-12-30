@@ -19,7 +19,7 @@ import { SqliteCreateTable } from '@internal/target-sqlite/ddl';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { createSqliteAdapter, sqliteRawCodecInferer } from '../src/core/adapter';
-import { decodeSqliteMarkerRow } from '../src/core/marker-ledger';
+import { decodeSqliteSignatureRow } from '../src/core/signature-ledger';
 import type { SqliteContract } from '../src/core/types';
 import { createTestSqliteControlAdapter } from './helpers/test-control-adapter';
 
@@ -212,9 +212,45 @@ describe('structured error codes', () => {
     });
   });
 
-  it('CONTRACT.MARKER_ROW_CORRUPT when marker invariants are not valid JSON', () => {
-    const err = catchError(() => decodeSqliteMarkerRow({ invariants: '{not json' }));
+  it('CONTRACT.INTROSPECTION_UNSUPPORTED on an expression index whose CREATE INDEX statement sqlite_master does not hold', async () => {
+    const driver: SqlControlDriverInstance<'sqlite'> = {
+      familyId: 'sql',
+      targetId: 'sqlite',
+      query: async <Row = Record<string, unknown>>(sql: string) => {
+        if (sql.includes("type = 'index'")) {
+          return { rows: [{ sql: null }] as Row[] };
+        }
+        if (sql.includes('sqlite_master')) {
+          return { rows: [{ name: 't', sql: 'CREATE TABLE t (a TEXT)' }] as Row[] };
+        }
+        if (sql.includes('table_info')) {
+          return {
+            rows: [{ name: 'a', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 }] as Row[],
+          };
+        }
+        if (sql.includes('index_list')) {
+          return {
+            rows: [{ seq: 0, name: 'i', unique: 0, origin: 'c', partial: 0 }] as Row[],
+          };
+        }
+        if (sql.includes('index_xinfo')) {
+          return { rows: [{ seqno: 0, cid: -2, name: null, desc: 0, key: 1 }] as Row[] };
+        }
+        return { rows: [] as Row[] };
+      },
+      close: async () => {},
+    };
+    const err = await catchAsyncError(() => controlAdapter.introspect(driver));
     expect(isStructuredError(err)).toBe(true);
-    expect(err).toMatchObject({ code: 'CONTRACT.MARKER_ROW_CORRUPT' });
+    expect(err).toMatchObject({
+      code: 'CONTRACT.INTROSPECTION_UNSUPPORTED',
+      meta: { index: 'i', sql: null },
+    });
+  });
+
+  it('CONTRACT.SIGNATURE_ROW_CORRUPT when signature invariants are not valid JSON', () => {
+    const err = catchError(() => decodeSqliteSignatureRow({ invariants: '{not json' }));
+    expect(isStructuredError(err)).toBe(true);
+    expect(err).toMatchObject({ code: 'CONTRACT.SIGNATURE_ROW_CORRUPT' });
   });
 });

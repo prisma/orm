@@ -4,6 +4,7 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import { IF_SOMETHING_PINS_IT } from '../../src/commands/init/errors';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
@@ -12,8 +13,13 @@ import {
   importFromProject,
   type ProjectImport,
 } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS } from '../../src/orm/release-versions';
+import { errorCodeOf } from '../helpers/envelope';
+import { initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -54,7 +60,9 @@ async function harness(loaded?: ProjectImport) {
       importFromProject: (cwd, specifier) =>
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions: RELEASE_VERSIONS,
     }),
   };
   return createTestCli({
@@ -112,13 +120,6 @@ function runtimeInstalls(): (readonly string[])[] {
   return installs.filter((args) => args[0] === 'add' && !args.includes('-D'));
 }
 
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
-}
-
 describe('init adds the required peers that are not Prisma ORM packages', () => {
   it(
     'adds a required peer once, leaves an optional one, and adds neither the driver nor the engine twice',
@@ -129,7 +130,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(run.exitCode).toBe(0);
       expect(runtimeInstalls()).toEqual([
-        ['add', '@prisma/orm-postgres', 'dotenv', 'pg'],
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
         [
           'add',
           `@prisma/orm-postgres@${VERSION}`,
@@ -139,8 +140,10 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         ],
       ]);
       expect(
-        installs.flat().filter((arg) => arg === 'pg' || arg.startsWith('@prisma/cli-engine')),
-      ).toEqual(['pg']);
+        installs
+          .flat()
+          .filter((arg) => arg.startsWith('pg') || arg.startsWith('@prisma/cli-engine')),
+      ).toEqual([PG]);
       expect(run.presented?.data).toMatchObject({
         packagesInstalled: {
           requiredPeers: [
@@ -177,7 +180,6 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(runtimeInstalls().flat()).not.toContain('temporal-polyfill@^1.0.8');
       expect(run.presented?.data).toMatchObject({
-        warnings: expect.not.arrayContaining([expect.stringContaining('temporal-polyfill')]),
         packagesInstalled: {
           requiredPeers: expect.arrayContaining([
             {
@@ -188,6 +190,9 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           ]),
         },
       });
+      expect(initWarnings(run)).toEqual(
+        expect.not.arrayContaining([expect.stringContaining('temporal-polyfill')]),
+      );
     },
     timeouts.coldTransformImport,
   );
@@ -205,7 +210,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
 
       expect(initLoads).toBe(0);
       expect(installs).toEqual([]);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
@@ -237,7 +242,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       });
 
       expect(initLoads).toBe(0);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
@@ -253,7 +258,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
           ]),
         },
       });
-      expect(JSON.stringify(envelopeOf(run))).not.toContain('pnpm add');
+      expect(JSON.stringify(run.envelope)).not.toContain('pnpm add');
     },
     timeouts.coldTransformImport,
   );
@@ -273,7 +278,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_NOT_INSTALLED',
           meta: {
@@ -303,7 +308,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
         })
       ).run(POSTGRES, { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -359,7 +364,7 @@ describe('init adds the required peers that are not Prisma ORM packages', () => 
       expect(run.exitCode).toBe(0);
       expect(initLoads).toBe(1);
       expect(JSON.stringify(run.json)).toContain(
-        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, pg, \\"temporal-polyfill@^1.0.8\\"`,
+        `Install the project dependencies with your package manager: @prisma/orm-postgres@${VERSION}, @prisma/orm-framework@${VERSION}, dotenv, \\"pg@^8.22.0\\", \\"temporal-polyfill@^1.0.8\\"`,
       );
     },
     timeouts.coldTransformImport,
@@ -397,7 +402,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect({ wrote, initLoads, installs }).toEqual({ wrote: false, initLoads: 0, installs: [] });
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
@@ -438,7 +443,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -465,7 +470,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: { restoreCommand: 'pnpm install' },
@@ -502,7 +507,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -527,7 +532,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -559,7 +564,7 @@ describe('init --skip-install with a required peer installed at another version'
       const { run, wrote } = await skipInstall();
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -612,7 +617,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
       const { run, wrote } = await skipInstallWithFrameworkAt('8.0.4');
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -633,7 +638,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
       });
 
       expect(wrote).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -664,7 +669,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           nextActions: expect.arrayContaining([
@@ -716,7 +721,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -740,7 +745,7 @@ describe('init --skip-install on a facade that names its peers with ranges', () 
     async () => {
       const { run, wrote } = await skipInstallWithFrameworkAt('8.1.5');
 
-      expect({ wrote, code: Reflect.get(envelopeOf(run)?.error ?? {}, 'code') }).toEqual({
+      expect({ wrote, code: errorCodeOf(run) }).toEqual({
         wrote: true,
         code: undefined,
       });
@@ -779,7 +784,7 @@ describe('init --skip-install with a required version written with a v prefix', 
 
       expect({
         wrote: existsSync(join(projectDir, 'prisma.config.ts')),
-        code: Reflect.get(envelopeOf(run)?.error ?? {}, 'code'),
+        code: errorCodeOf(run),
       }).toEqual({ wrote: true, code: undefined });
     },
     timeouts.coldTransformImport,
@@ -819,7 +824,7 @@ describe('a required peer that is not a Prisma ORM package', () => {
       const run = await (await harness()).run([...POSTGRES, '--skip-install'], { cwd: projectDir });
 
       expect(existsSync(join(projectDir, 'prisma.config.ts'))).toBe(false);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         error: {
           code: 'CLI.INIT_REQUIRED_PEERS_AT_ANOTHER_VERSION',
           meta: {
@@ -852,7 +857,7 @@ describe('a required peer that is not a Prisma ORM package', () => {
 
       expect({
         wrote: existsSync(join(projectDir, 'prisma.config.ts')),
-        code: Reflect.get(envelopeOf(run)?.error ?? {}, 'code'),
+        code: errorCodeOf(run),
       }).toEqual({ wrote: true, code: undefined });
     },
     timeouts.coldTransformImport,

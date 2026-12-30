@@ -54,7 +54,7 @@ describe('a column named like a property every object has', () => {
     }).sql({ table: 'tags' });
     const withoutReturning: Contract<SqlStorage> = {
       ...defineContract({ models: { Tag } }),
-      capabilities: { sql: { defaultInInsert: true } },
+      requiredCapabilities: ['db.defaultInInsert'],
     };
     const context = {
       ...buildTestContextFromContract(withoutReturning),

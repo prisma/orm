@@ -96,7 +96,7 @@ try {
   const created = await events.create(withDates(writes.create));
   const readAfterCreate = await events.where({ id: created.id }).first();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  const updated = await events.where({ id: created.id }).update(withDates(writes.update));
+  const updated = await events.where({ id: created.id }).updateFirst(withDates(writes.update));
   const readAfterUpdate = await events.where({ id: created.id }).first();
   const [session] = await db.query(
     db.raw.sql\`SELECT EXTRACT(TIMEZONE FROM CURRENT_TIMESTAMP)::int AS "utcOffsetSeconds"\`

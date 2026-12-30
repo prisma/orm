@@ -1,20 +1,10 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'pathe';
 import { redactSecrets } from '../commands/init/redact-secrets';
+import { installedManifest } from './project-modules';
 
 const STDERR_TAIL_LINES = 20;
-
-/**
- * Test-only seam for the manifest resolution, mirroring probe-db's
- * `requireFromBaseDir`: vitest wraps `createRequire` so resolution never
- * fails under test even when the project has no `prisma` installed.
- * Production callers omit it.
- */
-export interface EmitOverrides {
-  readonly resolveFromBaseDir?: (baseDir: string, specifier: string) => string;
-}
 
 /**
  * Emits the contract for the project `init` has just scaffolded, by spawning
@@ -26,11 +16,8 @@ export interface EmitOverrides {
  * this (possibly newer) CLI's loader instead. Child output is captured, never
  * inherited, so `--json` envelopes on stdout stay parseable.
  */
-export async function emitScaffoldedContract(
-  ctx: { readonly cwd: string },
-  overrides: EmitOverrides = {},
-): Promise<void> {
-  const binPath = resolveProjectBin(ctx.cwd, overrides);
+export async function emitScaffoldedContract(ctx: { readonly cwd: string }): Promise<void> {
+  const binPath = resolveProjectBin(ctx.cwd);
   const result = await runCaptured(
     process.execPath,
     [binPath, 'contract', 'emit', '--json'],
@@ -56,49 +43,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The child ran with `--json`, so its settlement is a `result` event on
- * stdout whose envelope carries the structured error. That is the cause worth
- * quoting; stderr ends with whatever the child said last, which is often an
- * unrelated notice.
+ * The child ran with `--json`, so its stdout is one envelope carrying the
+ * structured error. That is the cause worth quoting; stderr ends with
+ * whatever the child said last, which is often an unrelated notice.
  */
 function errorFromEnvelope(stdout: string): string | undefined {
-  for (const line of stdout.split('\n').reverse()) {
-    let event: unknown;
-    try {
-      event = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (!isRecord(event) || event['kind'] !== 'result' || !isRecord(event['envelope'])) {
-      continue;
-    }
-    const error = event['envelope']['error'];
-    if (!isRecord(error)) {
-      continue;
-    }
-    const code = typeof error['code'] === 'string' ? error['code'] : undefined;
-    const summary = typeof error['summary'] === 'string' ? error['summary'] : undefined;
-    const why = typeof error['why'] === 'string' ? ` — ${error['why']}` : '';
-    if (code === undefined && summary === undefined) {
-      continue;
-    }
-    return `${[code, summary].filter((part) => part !== undefined).join(': ')}${why}`;
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(stdout);
+  } catch {
+    return undefined;
   }
-  return undefined;
+  const error = isRecord(envelope) ? envelope['error'] : undefined;
+  if (!isRecord(error)) {
+    return undefined;
+  }
+  const code = typeof error['code'] === 'string' ? error['code'] : undefined;
+  const summary = typeof error['summary'] === 'string' ? error['summary'] : undefined;
+  const why = typeof error['why'] === 'string' ? ` — ${error['why']}` : '';
+  if (code === undefined && summary === undefined) {
+    return undefined;
+  }
+  return `${[code, summary].filter((part) => part !== undefined).join(': ')}${why}`;
 }
 
-function resolveProjectBin(cwd: string, overrides: EmitOverrides): string {
-  const resolveFromBaseDir =
-    overrides.resolveFromBaseDir ??
-    ((baseDir: string, specifier: string) =>
-      createRequire(join(baseDir, 'package.json')).resolve(specifier));
-  let manifestPath: string;
-  try {
-    manifestPath = resolveFromBaseDir(cwd, 'prisma/package.json');
-  } catch (error) {
-    throw new Error(
-      `\`prisma\` is not installed in this project (resolved from ${cwd}; cause: ${causeMessage(error)})`,
-    );
+/**
+ * Finds the installed `prisma` on disk, not through the running process's module resolution. Bun
+ * started in a folder with no `node_modules`, as `bunx` is in a new project, resolves packages from
+ * its download cache until it exits, even once an install has created the folder.
+ */
+function resolveProjectBin(cwd: string): string {
+  const manifestPath = installedManifest(cwd, 'prisma');
+  if (manifestPath === undefined) {
+    throw new Error(`\`prisma\` is not installed in this project (looked from ${cwd} upwards)`);
   }
   let manifest: unknown;
   try {

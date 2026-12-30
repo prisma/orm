@@ -33,8 +33,20 @@ CREATE TABLE "brace_defaults" (
 `;
 
 interface VerifyResult {
-  readonly ok: boolean;
-  readonly schema: { readonly warnings: readonly unknown[] };
+  readonly outcome: string;
+  readonly spaces?: readonly { readonly warnings: readonly unknown[] }[];
+}
+
+/** The outcome of a `db verify --json` run and the schema warnings of every space. */
+function verifyFindings(run: EngineCommandResult): {
+  readonly outcome: string;
+  readonly warnings: readonly unknown[] | undefined;
+} {
+  const verified = parseJsonOutput<VerifyResult>(run);
+  return {
+    outcome: verified.outcome,
+    warnings: verified.spaces?.flatMap((space) => space.warnings),
+  };
 }
 
 function output(run: EngineCommandResult): string {
@@ -90,12 +102,10 @@ withTempDir(({ createTempDir }) => {
 
         const verify = await runDbVerify(ctx, ['--strict', '--json']);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-        expect(parseJsonOutput<VerifyResult>(verify), `db verify\n${output(verify)}`).toMatchObject(
-          {
-            ok: true,
-            schema: { warnings: [] },
-          },
-        );
+        expect(verifyFindings(verify), `db verify\n${output(verify)}`).toEqual({
+          outcome: 'match',
+          warnings: [],
+        });
       },
       timeouts.spinUpPpgDev,
     );

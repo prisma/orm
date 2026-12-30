@@ -10,6 +10,7 @@ import { type } from 'arktype';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineConfig } from '../../src/config/define-config';
+import { mysql8_4, mysqlDriver } from '../../src/contract/contract-capabilities';
 
 const fixturePack = {
   kind: 'extension',
@@ -65,7 +66,10 @@ describe('defineConfig with an extension that registers an index type', () => {
     const schemaPath = join(dir, 'schema.prisma');
     await writeFile(schemaPath, schema, 'utf-8');
 
-    const config = defineConfig({ contract: schemaPath, extensions: [fixtureControl] });
+    const config = defineConfig({
+      contract: { path: schemaPath, requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
+      extensions: [fixtureControl],
+    });
 
     expect(await loadPostIndexes(config, schemaPath)).toEqual([
       {

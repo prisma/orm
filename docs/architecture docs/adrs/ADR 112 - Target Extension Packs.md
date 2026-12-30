@@ -1,15 +1,24 @@
+---
+type: ADR
+title: "Target Extension Packs"
+description: "Features of one database, such as pgvector, come in optional packages and not in the core. A pack exports plain descriptor objects, and importing it has no side effects. A pack isn't required to ship migrations, and declares no capabilities. If a contract needs a pack that is missing, the client fails with a clear error."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 112 — Target Extension Packs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
-We want a first-class way to add target-specific capabilities like PostGIS, pgvector, Trigram, or future vendor features without changing the core. These capabilities must be expressible in the data contract, validated deterministically, participate in type and lowering pipelines where applicable, and remain safe and auditable. Community contributions should be possible with minimal friction while preserving our guarantees.
+We want a first-class way to add target-specific features like PostGIS, pgvector, Trigram, or future vendor features without changing the core. These features must be expressible in the data contract, validated deterministically, participate in type and lowering pipelines where applicable, and remain safe and auditable. Community contributions should be possible with minimal friction while preserving our guarantees.
 
 ## Problem
 
 - Core cannot and should not embed every target feature
 - Ad-hoc metadata leads to non-determinism and hash churn if not canonicalized
 - Lanes and runtimes need a stable way to discover what features are present and how to handle them
-- CI and hosted preflight must not execute arbitrary code or resolve package dependencies
+- CI and hosted services must not execute arbitrary code or resolve package dependencies
 
 ## Decision
 
@@ -25,7 +34,7 @@ Introduce Target Extension Packs as versioned, installable modules that declare 
   - TS helpers for TS-first authoring
   - Optional adapter hints and lowerer fragments where relevant
   - Codecs for result decoding if the pack introduces new logical types
-  - Optional lint rules or advisors scoped to its features
+  - Optional advisors scoped to its features
 
 ### What a Pack is not
 
@@ -38,7 +47,7 @@ Introduce Target Extension Packs as versioned, installable modules that declare 
 Each pack exports ESM descriptors (target, adapter, driver, extensions) that include:
 
 - `id`, `familyId`, `targetId`, `version`
-- Declarative metadata (`capabilities`, `types`, `operations`)
+- Declarative metadata (`types`, `operations`; a driver also declares the `capabilities` its connection provides, and adapters and extensions declare none)
 - Plane-specific factories (`create()`, `migrations`, runtime hooks)
 
 These descriptors are the single source of truth for pack metadata. The CLI and emitter import descriptor modules directly rather than parsing JSON manifests. Contract authoring surfaces use pack refs (JSON-safe snapshots) derived from these descriptors when wiring targets, adapters, and extensions.
@@ -49,7 +58,7 @@ These descriptors are the single source of truth for pack metadata. The CLI and 
 
 - Provides JSON Schemas for `extensions.<namespace>` per ADR 105
 - Marks arrays as set or sequence for canonicalization per ADR 106
-- Validates decorations against core references and adapter capability gates
+- Validates decorations against core references
 - Optionally supplies canonical defaulting logic that is applied before hashing
 
 ```typescript
@@ -88,13 +97,11 @@ export interface TsSPI {
 
 ### Adapter SPI (optional, target-specific)
 
-- Advertises how a pack's constructs map to adapter capabilities
 - May contribute lowering hints but not perform lowering itself
 
 ```typescript
 export interface AdapterSPI {
   profile: string // e.g., postgres@15
-  requiresCaps(): CapabilityCheck[] // e.g., { key: 'jsonAgg', level: 'required' }
   loweringHints?(contract: Contract): LoweringHint[] // purely advisory
 }
 ```
@@ -109,16 +116,6 @@ export interface CodecsSPI {
 }
 ```
 
-### Lint SPI (optional)
-
-- Contributes rules keyed under a namespaced ID like `pgvector/index-uses-ivfflat`
-
-```typescript
-export interface LintSPI {
-  rules: Record<string, LintRuleFactory>
-}
-```
-
 ## Lifecycle and Wiring
 
 ### Authoring
@@ -128,19 +125,18 @@ export interface LintSPI {
 
 ### Runtime/Adapter
 
-- On connect, adapter advertises capability flags per ADR 065
 - Runtime inspects `contract.extensions` and ensures matching packs are present for namespaces that require runtime participation (e.g., codecs)
 - If a required pack is missing or incompatible, runtime fails early with a stable error code
 
-### CI/Preflight
+### CI and hosted services
 
 - Tools operate on `contract.json` only, not packs
-- Hosted services do not load user packs for preflight of queries or schema verification
-- If migration node tasks depend on pack code, that is handled via separate migration bundles per ADR 051
+- Hosted services do not load user packs to check queries or verify schemas
+- If migration node tasks depend on pack code, that is handled via separate migration bundles ([ADR 041](ADR%20041%20-%20Custom%20operation%20loading%20via%20local%20packages%20%2B%20preflight%20bundles.md))
 
 ## Error handling
 
-New stable error codes mapped via ADR 027 and ADR 068:
+Error codes, which become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md):
 
 - **E_PACK_NAMESPACE_UNKNOWN**: contract references an extension namespace for which no pack is installed in authoring context
 - **E_PACK_INCOMPATIBLE_PROFILE**: pack does not support the active adapter profile
@@ -152,7 +148,7 @@ New stable error codes mapped via ADR 027 and ADR 068:
 
 - Packs must be side-effect free at import
 - No network or filesystem access during contract emission, canonicalization, or runtime registration
-- Codecs and lint logic must be pure and deterministic
+- Codecs must be pure and deterministic
 - For hosted services, packs are not executed unless explicitly allowed via a separate, signed bundle pathway that is outside this ADR
 
 ## Performance
@@ -167,9 +163,7 @@ The Conformance Kit (ADR 026) will include pack tests:
 
 - Schema validation fixtures
 - Canonicalization golden files
-- Adapter capability gating tests
 - Optional codec round-trip tests
-- Optional lint rule behavior tests
 - Packs may self-certify as L0/L1/L2 depending on which SPIs they implement
 
 ## Backward and forward compatibility
@@ -194,7 +188,7 @@ The Conformance Kit (ADR 026) will include pack tests:
 
 - Clear, deterministic path for community and vendor features to participate in the contract and toolchain
 - Minimal core surface area with strong guarantees
-- Early and clean failure modes when capabilities or packs are missing
+- Early and clean failure modes when packs are missing
 
 ### Negative
 
@@ -210,10 +204,9 @@ The Conformance Kit (ADR 026) will include pack tests:
 ## References
 
 - ADR 010 Canonicalization rules for contract.json
-- ADR 065 Adapter capability schema & negotiation v1
+- ADR 335 A contract lists the capabilities it requires
 - ADR 104 PSL extension namespacing & syntax
 - ADR 105 Contract extension encoding
 - ADR 106 Canonicalization for extensions
 - ADR 026 Conformance Kit & Certification Levels
-- ADR 027 Error envelope & stable codes
-- ADR 068 Error mapping to RuntimeError
+- ADR 239 Errors are structural envelopes with dotted namespace codes

@@ -5,6 +5,7 @@ import {
   buildMysqlSchemaIR,
   type MysqlCatalogRows,
   type MysqlColumnRow,
+  type MysqlIndexRow,
   type ReadLiteralDefault,
 } from '../src/core/migrations/introspection';
 
@@ -30,7 +31,8 @@ const index = (
   index_name: string,
   columns: readonly string[],
   unique: boolean,
-) =>
+  collations: readonly (string | null)[] = columns.map(() => 'A'),
+): MysqlIndexRow[] =>
   columns.map((column_name, position) => ({
     table_name,
     index_name,
@@ -38,6 +40,7 @@ const index = (
     seq_in_index: String(position + 1),
     column_name,
     expression: null,
+    collation: collations[position] ?? null,
   }));
 
 const rows: MysqlCatalogRows = {
@@ -388,6 +391,7 @@ describe('buildMysqlSchemaIR', () => {
             seq_in_index: '1',
             column_name: null,
             expression: 'lower(`name`)',
+            collation: 'A',
           },
         ],
         constraints: [{ table_name: 'T', constraint_name: 'by_lower', constraint_type: 'UNIQUE' }],
@@ -418,6 +422,7 @@ describe('buildMysqlSchemaIR', () => {
             seq_in_index: '1',
             column_name: null,
             expression: 'lower(`name`)',
+            collation: 'A',
           },
         ],
         constraints: [],
@@ -427,6 +432,107 @@ describe('buildMysqlSchemaIR', () => {
       readLiteral,
     );
     expect(schema.tables['T']?.indexes.map((entry) => entry.expression)).toEqual(['lower(`name`)']);
+  });
+
+  it('reads a descending column as ordered, and an ascending or unordered one as its name', async () => {
+    const schema = await buildMysqlSchemaIR(
+      {
+        tables: ['T'],
+        columns: [
+          column('T', 'a', 1, 'int'),
+          column('T', 'b', 2, 'int'),
+          column('T', 'c', 3, 'int'),
+        ],
+        indexes: [
+          ...index('T', 'PRIMARY', ['a', 'b'], true, ['D', 'A']),
+          ...index('T', 'T_abc_idx', ['a', 'b', 'c'], false, ['A', 'D', null]),
+          {
+            table_name: 'T',
+            index_name: 'T_expr_idx',
+            non_unique: '1',
+            seq_in_index: '1',
+            column_name: null,
+            expression: '(`a` + 1)',
+            collation: 'D',
+          },
+        ],
+        constraints: [
+          { table_name: 'T', constraint_name: 'PRIMARY', constraint_type: 'PRIMARY KEY' },
+        ],
+        foreignKeys: [],
+      },
+      mysqlDataTypes,
+      readLiteral,
+    );
+    expect({
+      primaryKey: schema.tables['T']?.primaryKey?.columns,
+      indexes: schema.tables['T']?.indexes.map(({ name, columns, expression }) => ({
+        name,
+        columns,
+        expression,
+      })),
+    }).toEqual({
+      primaryKey: ['a', 'b'],
+      indexes: [
+        {
+          name: 'T_abc_idx',
+          columns: ['a', { name: 'b', direction: 'desc' }, 'c'],
+          expression: undefined,
+        },
+        { name: 'T_expr_idx', columns: undefined, expression: '(`a` + 1)' },
+      ],
+    });
+  });
+
+  it('reports a unique index with a descending column as a unique index, as a unique constraint has no ordering', async () => {
+    const schema = await buildMysqlSchemaIR(
+      {
+        tables: ['T'],
+        columns: [column('T', 'a', 1, 'int'), column('T', 'b', 2, 'int')],
+        indexes: [
+          ...index('T', 'T_a_b_key', ['a', 'b'], true, ['A', 'D']),
+          ...index('T', 'T_b_key', ['b'], true, ['A']),
+        ],
+        constraints: [
+          { table_name: 'T', constraint_name: 'T_a_b_key', constraint_type: 'UNIQUE' },
+          { table_name: 'T', constraint_name: 'T_b_key', constraint_type: 'UNIQUE' },
+        ],
+        foreignKeys: [],
+      },
+      mysqlDataTypes,
+      readLiteral,
+    );
+    expect({
+      uniques: schema.tables['T']?.uniques.map(({ name, columns }) => ({ name, columns })),
+      indexes: schema.tables['T']?.indexes.map(({ name, columns, unique }) => ({
+        name,
+        columns,
+        unique,
+      })),
+    }).toEqual({
+      uniques: [{ name: 'T_b_key', columns: ['b'] }],
+      indexes: [
+        { name: 'T_a_b_key', columns: ['a', { name: 'b', direction: 'desc' }], unique: true },
+      ],
+    });
+  });
+
+  it('keeps a descending index with the name and columns of a foreign key, which InnoDB never creates', async () => {
+    const schema = await buildMysqlSchemaIR(
+      {
+        ...rows,
+        indexes: [
+          ...rows.indexes.filter((row) => row.index_name !== 'Post_editorId_fkey'),
+          ...index('Post', 'Post_editorId_fkey', ['editorId'], false, ['D']),
+        ],
+      },
+      mysqlDataTypes,
+      readLiteral,
+    );
+    expect(schema.tables['Post']?.indexes.map(({ name, columns }) => ({ name, columns }))).toEqual([
+      { name: 'Post_authorId_idx', columns: ['authorId'] },
+      { name: 'Post_editorId_fkey', columns: [{ name: 'editorId', direction: 'desc' }] },
+    ]);
   });
 
   it('names the database of a table a foreign key references in another database', async () => {

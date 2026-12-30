@@ -149,7 +149,7 @@ test('the lifecycle events receive the activity, its result and its context', ()
   >();
   expectTypeOf<ReturnType<Middleware['activityFinalized']>>().toEqualTypeOf<Promise<void>>();
   expectTypeOf<ActivityFinalizedResult['outcome']>().toEqualTypeOf<
-    'committed' | 'rolled-back' | 'unknown'
+    'committed' | 'rolled-back' | 'unknown' | (string & {})
   >();
 });
 
@@ -158,24 +158,26 @@ test('activityEnded narrows its result by kind and by returns', () => {
     name: 'narrowing',
     async activityEnded(activity, result) {
       if (activity.kind === 'statement') {
-        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats'>();
+        expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats' | (string & {})>();
         assertType<PlanMeta>(activity.plan.meta);
       }
       if (result.kind === 'transaction') {
-        expectTypeOf(result.outcome).toEqualTypeOf<'succeeded' | 'failed'>();
+        expectTypeOf(result.outcome).toEqualTypeOf<'succeeded' | 'failed' | (string & {})>();
         // @ts-expect-error - a transaction result has no latency
         void result.latencyMs;
         return;
       }
       if (result.kind !== 'statement') return;
-      expectTypeOf(result.outcome).toEqualTypeOf<'succeeded' | 'failed' | 'stopped'>();
+      expectTypeOf(result.outcome).toEqualTypeOf<
+        'succeeded' | 'failed' | 'stopped' | (string & {})
+      >();
       expectTypeOf(result.latencyMs).toEqualTypeOf<number>();
-      expectTypeOf(result.source).toEqualTypeOf<'driver' | 'middleware'>();
+      expectTypeOf(result.source).toEqualTypeOf<'driver' | 'middleware' | (string & {})>();
       if (result.returns === 'rows') {
         expectTypeOf(result.rowCount).toEqualTypeOf<number>();
         // @ts-expect-error - a rows result carries no statistics
         void result.stats;
-      } else {
+      } else if (result.returns === 'stats') {
         expectTypeOf(result.stats).toEqualTypeOf<RuntimeStatementStats | undefined>();
         // @ts-expect-error - a statistics result carries no row count
         void result.rowCount;
@@ -191,8 +193,9 @@ test('ActivityContext has the runtime fields and the tree members', () => {
   expectTypeOf<ActivityContext>().toHaveProperty('log');
   expectTypeOf<ActivityContext>().toHaveProperty('now');
   expectTypeOf<ActivityContext['contentHash']>().returns.resolves.toBeString();
+  expectTypeOf<ActivityContext['mode']>().toEqualTypeOf<'strict' | 'permissive' | (string & {})>();
   expectTypeOf<ActivityContext['scope']>().toEqualTypeOf<
-    'runtime' | 'connection' | 'transaction'
+    'runtime' | 'connection' | 'transaction' | (string & {})
   >();
   expectTypeOf<ActivityContext['parent']>().toEqualTypeOf<ActivityContext | undefined>();
   expectTypeOf<ActivityContext['state']>().toEqualTypeOf<

@@ -103,16 +103,16 @@ export interface SqlParamRefMutator<
 }
 
 /**
- * Internal-only view of the mutator that exposes the post-mutation params
- * array to the SQL runtime. The runtime calls `currentParams()` after the
+ * The SQL runtime's view of the mutator, which exposes the post-mutation
+ * params array. The runtime calls `currentParams()` after the
  * `beforeEncode` chain has run; the result is the plan's original
  * `params` by reference identity if no middleware mutated, otherwise a
  * frozen new array carrying the mutations applied in chain order.
  *
- * Family-internal contract — `SqlMiddleware` consumers never see this
- * shape; they receive the public `SqlParamRefMutator` view above.
+ * `SqlMiddleware` consumers never see this shape; they receive the
+ * `SqlParamRefMutator` view above.
  */
-export interface SqlParamRefMutatorInternal<
+export interface SqlRuntimeParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
 > extends SqlParamRefMutator<TCodecMap> {
   currentParams(): readonly unknown[];
@@ -120,8 +120,36 @@ export interface SqlParamRefMutatorInternal<
 
 type AnyHandle = ParamRefHandle<string | undefined>;
 
+function* entriesOf<TCodecMap extends Record<string, unknown>>(
+  refs: ReadonlyArray<AnyParamRef>,
+  currentParams: () => ReadonlyArray<unknown>,
+): IterableIterator<ParamRefEntryUnion<TCodecMap>> {
+  const view = currentParams();
+  for (let i = 0; i < refs.length; i++) {
+    const ref = refs[i];
+    if (!ref) continue;
+    const handle = ref as unknown as ParamRefHandle<string | undefined>;
+    let value: unknown;
+    let codecId: string | undefined;
+    if (ref.kind === 'param-ref') {
+      value = i < view.length ? view[i] : ref.value;
+      codecId = ref.codec?.codecId;
+    } else {
+      // PreparedParamRef positions carry no AST-side fallback value —
+      // the slot value at index `i` is the only source.
+      value = i < view.length ? view[i] : undefined;
+      codecId = ref.codec.codecId;
+    }
+    // The runtime erases the discriminated union to a single shape; the
+    // public type pins each entry's `ref` to the matching `codecId`
+    // arm at compile time.
+    const entry: ParamRefEntry<string | undefined> = { ref: handle, value, codecId };
+    yield entry as ParamRefEntryUnion<TCodecMap>;
+  }
+}
+
 /**
- * Build a {@link SqlParamRefMutatorInternal} for the given lowered plan.
+ * Build a {@link SqlRuntimeParamRefMutator} for the given lowered plan.
  *
  * The mutator captures `plan.params` by reference and walks
  * `plan.ast` (via `collectOrderedParamRefs`) on demand to build
@@ -137,7 +165,7 @@ type AnyHandle = ParamRefHandle<string | undefined>;
  */
 export function createSqlParamRefMutator<
   TCodecMap extends Record<string, unknown> = Record<string, unknown>,
->(plan: SqlExecutionPlan): SqlParamRefMutatorInternal<TCodecMap> {
+>(plan: SqlExecutionPlan): SqlRuntimeParamRefMutator<TCodecMap> {
   const originalParams = plan.params;
   const refs: ReadonlyArray<AnyParamRef> = plan.ast ? collectOrderedParamRefs(plan.ast) : [];
   let workingParams: unknown[] | undefined;
@@ -162,30 +190,7 @@ export function createSqlParamRefMutator<
     buffer[index] = value;
   };
 
-  function* entries(): IterableIterator<ParamRefEntryUnion<TCodecMap>> {
-    const view = workingParams ?? originalParams;
-    for (let i = 0; i < refs.length; i++) {
-      const ref = refs[i];
-      if (!ref) continue;
-      const handle = ref as unknown as ParamRefHandle<string | undefined>;
-      let value: unknown;
-      let codecId: string | undefined;
-      if (ref.kind === 'param-ref') {
-        value = i < view.length ? view[i] : ref.value;
-        codecId = ref.codec?.codecId;
-      } else {
-        // PreparedParamRef positions carry no AST-side fallback value —
-        // the slot value at index `i` is the only source.
-        value = i < view.length ? view[i] : undefined;
-        codecId = ref.codec.codecId;
-      }
-      // The runtime erases the discriminated union to a single shape; the
-      // public type pins each entry's `ref` to the matching `codecId`
-      // arm at compile time.
-      const entry: ParamRefEntry<string | undefined> = { ref: handle, value, codecId };
-      yield entry as ParamRefEntryUnion<TCodecMap>;
-    }
-  }
+  const currentParams = () => workingParams ?? originalParams;
 
   function replaceValue(handle: AnyHandle, newValue: unknown): void {
     const index = indexOfRef(handle);
@@ -214,7 +219,7 @@ export function createSqlParamRefMutator<
   // single point at which the runtime function meets the typed overload
   // surface, matching the overload-implementation pattern.
   return {
-    entries,
+    entries: () => entriesOf<TCodecMap>(refs, currentParams),
     replaceValue: replaceValue as SqlParamRefMutator<TCodecMap>['replaceValue'],
     replaceValues,
     currentParams(): readonly unknown[] {

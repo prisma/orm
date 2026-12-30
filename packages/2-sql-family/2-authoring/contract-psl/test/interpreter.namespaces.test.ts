@@ -50,7 +50,7 @@ function makeSupabaseExtensionContract(): Contract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash(`${'b'.repeat(64)}`),
     meta: {},
@@ -60,14 +60,14 @@ function makeSupabaseExtensionContract(): Contract {
 function makeSupabaseExtensionContractUnbound(): Contract {
   return blindCast<
     Contract,
-    'synthetic supabase extension contract with __unbound__ namespace for interpreter FK resolution tests'
+    'synthetic supabase extension contract with unbound namespace for interpreter FK resolution tests'
   >({
     target: 'postgres',
     targetFamily: 'sql',
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: { fields: {}, relations: {}, storage: { table: 'users' } },
           },
@@ -77,8 +77,8 @@ function makeSupabaseExtensionContractUnbound(): Contract {
     storage: {
       storageHash: coreHash(`${'c'.repeat(64)}`),
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: {
             table: {
               users: {
@@ -92,7 +92,7 @@ function makeSupabaseExtensionContractUnbound(): Contract {
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     profileHash: profileHash(`${'d'.repeat(64)}`),
     meta: {},
@@ -107,11 +107,11 @@ const baseInput = {
   generatorFunctions: fixtureGeneratorFunctions,
   composedExtensionContracts: new Map(),
   createNamespace: createTestSqlNamespace,
-  capabilities: { sql: { scalarList: true } },
+  requiredCapabilities: ['db.scalarList'],
 } as const;
 
 describe('un-namespaced PG model defaults to public namespace (TML-2916)', () => {
-  it('places a bare model in domain.namespaces.public and storage.namespaces.public, with no __unbound__ slot', () => {
+  it('places a bare model in domain.namespaces.public and storage.namespaces.public, with no unbound slot', () => {
     const result = interpretSqlContract(
       `model user {
   id String @id @onCreate(uuid())
@@ -125,9 +125,9 @@ describe('un-namespaced PG model defaults to public namespace (TML-2916)', () =>
 
     const { domain, storage } = result.value;
     expect(domain.namespaces['public']).toBeDefined();
-    expect(domain.namespaces['__unbound__']).toBeUndefined();
+    expect(domain.namespaces['unbound']).toBeUndefined();
     expect((storage as SqlStorage).namespaces['public']).toBeDefined();
-    expect((storage as SqlStorage).namespaces['__unbound__']).toBeUndefined();
+    expect((storage as SqlStorage).namespaces['unbound']).toBeUndefined();
   });
 });
 
@@ -267,9 +267,7 @@ namespace auth {
     expect(bare.ok && qualified.ok).toBe(true);
     if (!bare.ok || !qualified.ok) return;
     expect(qualified.value).toEqual(bare.value);
-    expect(Object.keys((qualified.value.storage as SqlStorage).namespaces)).toEqual([
-      '__unbound__',
-    ]);
+    expect(Object.keys((qualified.value.storage as SqlStorage).namespaces)).toEqual(['unbound']);
   });
 
   it('lowers the same bare table name in two namespaces with differing columns and a cross-namespace FK', () => {
@@ -356,6 +354,40 @@ describe('interpretPslDocumentToSqlContract cross-contract-space FK (PSL colon-p
     ]);
   });
 
+  it('does not take a reference to another contract space for one to a local variant of the same name', () => {
+    const result = interpretSqlContract(
+      `namespace auth {
+  model Account {
+    id   Int    @id
+    kind String
+
+    @@discriminator(kind)
+    @@map("accounts")
+  }
+
+  model User {
+    id Int @id
+
+    @@base(Account, "user")
+  }
+}
+
+model Profile {
+  id Int @id
+  userId Int
+  user supabase:auth.User @relation(fields: [userId], references: [id])
+}
+`,
+      {
+        ...baseInput,
+        composedExtensions: ['supabase'],
+        composedExtensionContracts: new Map([['supabase', makeSupabaseExtensionContract()]]),
+      },
+    );
+
+    expect(result.ok, result.ok ? '' : JSON.stringify(result.failure.diagnostics)).toBe(true);
+  });
+
   it('lowers supabase:auth.User to a FK with spaceId=supabase and namespaceId=auth', () => {
     const result = interpretSqlContract(
       `model Profile {
@@ -392,7 +424,7 @@ describe('interpretPslDocumentToSqlContract cross-contract-space FK (PSL colon-p
     });
   });
 
-  it('lowers supabase:User (no-namespace form) with namespaceId=__unbound__ (AC3)', () => {
+  it('lowers supabase:User (no-namespace form) with namespaceId=unbound (AC3)', () => {
     const result = interpretSqlContract(
       `model Profile {
   id Int @id
@@ -419,7 +451,7 @@ describe('interpretPslDocumentToSqlContract cross-contract-space FK (PSL colon-p
     expect(fks[0]).toMatchObject({
       target: {
         spaceId: 'supabase',
-        namespaceId: '__unbound__',
+        namespaceId: 'unbound',
         columns: ['id'],
       },
     });

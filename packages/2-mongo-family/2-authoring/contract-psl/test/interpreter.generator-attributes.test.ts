@@ -53,9 +53,36 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'Post', field: 'updatedAt' },
+        ref: { namespace: 'unbound', entry: 'Post', field: 'updatedAt' },
         onCreate: timestampNow,
         onUpdate: timestampNow,
+      },
+    ]);
+  });
+
+  it('build a document id, recorded by its stored name', () => {
+    const result = interpret(`model Reading {
+  id    DateTime @id @map("_id") @onCreate(now())
+  value String
+}`);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+
+    expect(result.value.execution?.mutations.defaults).toEqual([
+      { ref: { namespace: 'unbound', entry: 'Reading', field: '_id' }, onCreate: timestampNow },
+    ]);
+  });
+
+  it('refuse a document id generated on update', () => {
+    expect(
+      diagnostics(`model Reading {
+  id    DateTime @id @map("_id") @onCreate(now()) @onUpdate(now())
+  value String
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_MONGO_ID_INVALID',
+        message:
+          'Field "Reading.id" is stored as _id and generates a value on every update, but MongoDB refuses to change an _id. Remove @onUpdate(now()).',
       },
     ]);
   });
@@ -68,13 +95,13 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
     if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
 
     expect({
-      field: result.value.domain.namespaces['__unbound__']?.models['Post']?.fields['seenAt'],
+      field: result.value.domain.namespaces['unbound']?.models['Post']?.fields['seenAt'],
       defaults: result.value.execution?.mutations.defaults,
     }).toEqual({
       field: { type: { kind: 'scalar', codecId: 'mongo/date@1' }, nullable: true, many: false },
       defaults: [
         {
-          ref: { namespace: '__unbound__', entry: 'Post', field: 'seenAt' },
+          ref: { namespace: 'unbound', entry: 'Post', field: 'seenAt' },
           onUpdate: { kind: 'generator', id: 'timestampNow' },
         },
       ],
@@ -168,7 +195,7 @@ model View {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'events', field: 'createdAt' },
+        ref: { namespace: 'unbound', entry: 'events', field: 'createdAt' },
         onCreate: timestampNow,
       },
     ]);
@@ -188,7 +215,7 @@ model Page {
 }`);
     expect(result.ok && result.value.execution?.mutations.defaults).toEqual([
       {
-        ref: { namespace: '__unbound__', entry: 'entries', field: 'createdAt' },
+        ref: { namespace: 'unbound', entry: 'entries', field: 'createdAt' },
         onCreate: timestampNow,
       },
     ]);

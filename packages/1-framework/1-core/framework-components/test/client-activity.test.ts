@@ -4,18 +4,25 @@ import type {
   Activity,
   ActivityContext,
   ActivityEndedResult,
+  ClientActivity,
   ClientActivityKind,
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
 import { gate, openTransaction, startCall, tick } from './client-activity-fixtures';
 import {
+  accessorsOf,
   contextFields,
   executeStatementWith,
   type MockExec,
   queryStatement,
   recorder,
+  startedActivities,
   yieldRows,
 } from './statement-fixtures';
+
+function isClientActivity(activity: Activity): activity is ClientActivity {
+  return activity.kind.includes('-');
+}
 
 function interceptor(
   name: string,
@@ -47,6 +54,13 @@ function endedResults(results: ActivityEndedResult[]): RuntimeMiddleware<MockExe
 }
 
 describe('client activity', () => {
+  it('has only plain properties, so V8 frees it with the call', async () => {
+    const activities: Activity[] = [];
+    await startCall([startedActivities(activities)]);
+
+    expect(activities.map(accessorsOf)).toEqual([[]]);
+  });
+
   it('starts with the kind, content hash and annotations the client gave, and its own context', async () => {
     const started: Array<{ activity: Activity; ctx: ActivityContext }> = [];
     const observer: RuntimeMiddleware<MockExec> = {
@@ -78,7 +92,7 @@ describe('client activity', () => {
     const asker: RuntimeMiddleware<MockExec> = {
       name: 'asker',
       async activityStarted(activity) {
-        if (activity.kind === 'statement' || activity.kind === 'transaction') return;
+        if (!isClientActivity(activity)) return;
         hashes.push(await activity.contentHash(), await activity.contentHash());
       },
     };

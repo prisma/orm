@@ -1,4 +1,4 @@
-import { isContractBuiltInMemory } from '@internal/contract/internal/format-version';
+import { isContractBuiltInMemory } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import { validateContractOnce } from '@internal/contract/validate-once';
 import type { SqlStorage } from '@internal/sql-contract/types';
@@ -26,7 +26,7 @@ const validator = `${postgresTarget.targetId}@${version}`;
  */
 export function contractFromJson<TContract extends Contract<SqlStorage>>(json: unknown): TContract {
   return validateContractOnce(json, validator, (input) =>
-    serializer.deserializeContract<TContract>(input),
+    serializer.deserializeContractAndCheckStorage<TContract>(input),
   );
 }
 
@@ -35,7 +35,7 @@ export function validatePostgresContract<TContract extends Contract<SqlStorage>>
   contract: TContract,
 ): TContract {
   return validateContractOnce(contract, validator, () =>
-    serializer.deserializeContract<TContract>(
+    serializer.deserializeContractAndCheckStorage<TContract>(
       isContractBuiltInMemory(contract) ? serializer.serializeContract(contract) : contract,
     ),
   );

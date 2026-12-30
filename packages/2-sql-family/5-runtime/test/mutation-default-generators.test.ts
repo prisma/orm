@@ -23,8 +23,8 @@ const testContract: Contract<SqlStorage> = {
   storage: new SqlStorage({
     storageHash: coreHash('test'),
     namespaces: {
-      __unbound__: createTestSqlNamespace({
-        id: '__unbound__',
+      unbound: createTestSqlNamespace({
+        id: 'unbound',
         entries: {
           table: {
             user: {
@@ -41,7 +41,7 @@ const testContract: Contract<SqlStorage> = {
     },
   }),
   extensions: {},
-  capabilities: {},
+  requiredCapabilities: [],
   meta: {},
 };
 
@@ -84,7 +84,7 @@ describe('composed runtime mutation default generators', () => {
           mutations: {
             defaults: [
               {
-                ref: { namespace: '__unbound__', entry: 'user', field: 'id' },
+                ref: { namespace: 'unbound', entry: 'user', field: 'id' },
                 onCreate: { kind: 'generator', id: 'slugid' },
               },
             ],
@@ -97,7 +97,7 @@ describe('composed runtime mutation default generators', () => {
     const applied = context.applyMutationDefaults({
       op: 'create',
       entry: 'user',
-      namespace: '__unbound__',
+      namespace: 'unbound',
       values: {},
     });
     expect(applied).toEqual([{ field: 'id', value: 'slug-from-pack' }]);
@@ -164,7 +164,7 @@ describe('composed runtime mutation default generators', () => {
             mutations: {
               defaults: [
                 {
-                  ref: { namespace: '__unbound__', entry: 'user', field: 'id' },
+                  ref: { namespace: 'unbound', entry: 'user', field: 'id' },
                   onCreate: { kind: 'generator', id: 'uuidv4' },
                 },
               ],

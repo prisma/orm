@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
@@ -170,6 +170,7 @@ describe('table aliases in includes', () => {
     const child = createIncludeTables(contract, tables, relation);
     const assignee: IncludeExpr = {
       relationName: 'assignee',
+      alias: 'assignee',
       ...relation,
       nested: { ...emptyState(child.tables), selectedFields: ['id'] },
       scalar: undefined,

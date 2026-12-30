@@ -6,8 +6,13 @@ import type { RefDeleteResult } from '../../control-api/operations/ref';
 import { executeRefDeleteCommand } from '../../control-api/operations/ref';
 import { defineOrmCommand } from '../define-command';
 import { normalizeError } from '../normalize-error';
+import type { MigrationRefDeleteOutput } from '../output/ref';
+import { outputSchemaSpecifier } from '../output/schema-files';
 
-function deletePresentations(document: RefDeleteResult): Presentations {
+function deletePresentations(
+  document: RefDeleteResult,
+  output: MigrationRefDeleteOutput,
+): Presentations {
   return {
     stdout: noDataLines('Deleting a ref has no data; the exit code says whether it worked.'),
     next: () => [],
@@ -18,7 +23,7 @@ function deletePresentations(document: RefDeleteResult): Presentations {
         text: [{ text: 'Deleted ref "' }, { text: document.ref, tone: 'ref' }, { text: '"' }],
       },
     ],
-    json: () => document,
+    json: () => output,
   };
 }
 
@@ -33,6 +38,7 @@ export function createRefDeleteCommand(
         'is untouched: a ref is a pointer, and its target survives the deletion.',
       examples: ['migration ref delete staging', 'migration ref delete staging --json'],
     },
+    outputSchema: outputSchemaSpecifier('migration ref delete'),
     args: {
       positionals: {
         name: positional.string({ brief: 'Ref name to delete', placeholder: 'name' }),
@@ -47,7 +53,8 @@ export function createRefDeleteCommand(
       if (!result.ok) {
         return notOk(normalizeError(result.failure));
       }
-      return ok(ctx.present({ data: result.value }, deletePresentations(result.value)));
+      const output: MigrationRefDeleteOutput = { ref: { name: result.value.ref } };
+      return ok(ctx.present({ data: output }, deletePresentations(result.value, output)));
     },
   });
 }

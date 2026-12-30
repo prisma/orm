@@ -1,10 +1,11 @@
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { sql } from '../../src/runtime/sql';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 /** No target contributes aggregates to these plan-shape cases; resolution answers nothing and the codec slot stays empty. */
 const emptyAggregateRegistry = {
@@ -17,7 +18,8 @@ const sqlContract = validateSqlContractFully<Contract>(contractJson);
 const stubBase = {
   operations: {},
   codecs: {},
-  queryOperations: { entries: () => ({}) },
+  codecDescriptors: booleanCodecDescriptors,
+  queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
   aggregateDescriptors: emptyAggregateRegistry,
   types: {},
   applyMutationDefaults: () => [],
@@ -37,7 +39,7 @@ function db() {
 function dbNoCapabilities() {
   const noLateralContract = validateSqlContractFully<Contract>({
     ...contractJson,
-    capabilities: { sql: {}, postgres: {} },
+    requiredCapabilities: [],
   });
   return sql({
     context: { ...stubBase, contract: noLateralContract } as unknown as ExecutionContext<
@@ -190,8 +192,36 @@ describe('sql() builder structured error codes', () => {
     expect(error).toMatchObject({
       code: 'ORM.CAPABILITY_MISSING',
       message:
-        "`lateralJoin()` is unavailable: your contract declares no dependency on `sql.lateral`. To enable it, add `sql.lateral` to your contract's required capabilities.",
-      meta: { method: 'lateralJoin', capability: 'sql.lateral' },
+        "`lateralJoin()` is unavailable: your contract declares no dependency on `db.lateral`. To enable it, add `db.lateral` to your contract's required capabilities.",
+      meta: { method: 'lateralJoin', capability: 'db.lateral' },
+    });
+  });
+
+  it('outerFullJoin without capability raises ORM.CAPABILITY_MISSING', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as { outerFullJoin(other: unknown, on: unknown): void };
+    const error = capture(() => users.outerFullJoin(d.public.posts, () => undefined));
+    expect(isStructuredError(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        "`outerFullJoin()` is unavailable: your contract declares no dependency on `db.fullJoin`. To enable it, add `db.fullJoin` to your contract's required capabilities.",
+      meta: { method: 'outerFullJoin', capability: 'db.fullJoin' },
+    });
+  });
+
+  it('outerRightJoin without capability raises ORM.CAPABILITY_MISSING', () => {
+    const d = dbNoCapabilities();
+    const users = d.public.users as unknown as {
+      outerRightJoin(other: unknown, on: unknown): void;
+    };
+    const error = capture(() => users.outerRightJoin(d.public.posts, () => undefined));
+    expect(isStructuredError(error)).toBe(true);
+    expect(error).toMatchObject({
+      code: 'ORM.CAPABILITY_MISSING',
+      message:
+        "`outerRightJoin()` is unavailable: your contract declares no dependency on `db.rightJoin`. To enable it, add `db.rightJoin` to your contract's required capabilities.",
+      meta: { method: 'outerRightJoin', capability: 'db.rightJoin' },
     });
   });
 

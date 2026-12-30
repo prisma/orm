@@ -1,4 +1,10 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { CodecControlHooks } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import {
@@ -7,7 +13,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils';
 import { expectDataLossMatchesDestructive } from '@repo/test-utils/data-loss-expectations';
@@ -147,7 +152,7 @@ function contract(seed: string, tables: Readonly<Record<string, TableSpec>>): Co
         ]),
       ),
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

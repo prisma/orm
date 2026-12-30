@@ -11,10 +11,9 @@ export type {
   ActivityChild,
   ActivityChildSlot,
   ActivityParent,
-  ActivityStateStore,
 } from '../execution/activity-lifecycle';
-export { createContextBeneath, createStateStore } from '../execution/activity-lifecycle';
-export { AsyncIterableResult } from '../execution/async-iterable-result';
+export { createContextBeneath } from '../execution/activity-lifecycle';
+export { AsyncIterableResult, mapRows } from '../execution/async-iterable-result';
 export type {
   ClientActivityEnd,
   ClientActivityOptions,
@@ -37,15 +36,13 @@ export {
 } from '../execution/mutation-defaults';
 export type { ExecutionPlan, QueryPlan, ResultType } from '../execution/query-plan';
 export { checkAborted, raceAgainstAbort } from '../execution/race-against-abort';
-export type { StatementActivityRun, StatementOptions } from '../execution/run-with-middleware';
+export { RowSource } from '../execution/row-source';
 export { executeStatement, streamStatement } from '../execution/run-with-middleware';
 export type { RuntimeCoreOptions } from '../execution/runtime-core';
 export { RuntimeCore } from '../execution/runtime-core';
 export type { RuntimeAbortedPhase, RuntimeErrorEnvelope } from '../execution/runtime-error';
 export {
   isRuntimeError,
-  RUNTIME_ABORTED,
-  runtimeAborted,
   runtimeError,
 } from '../execution/runtime-error';
 export type {
@@ -81,6 +78,10 @@ export type {
 export { checkMiddlewareCompatibility } from '../execution/runtime-middleware';
 export type { RelationNamesOf, Scalars, Shape, ShapeSpec } from '../execution/shape';
 export { RelationKeys } from '../execution/shape';
+export type { StatementActivityRun, StatementOptions } from '../execution/statement-activity-run';
+export type { StatementRowsBody, StatementRowsRun } from '../execution/statement-rows';
+export { StatementRows } from '../execution/statement-rows';
+export type { StatementSteps } from '../execution/statement-steps';
 export type {
   TransactionActivityOptions,
   TransactionActivityRun,

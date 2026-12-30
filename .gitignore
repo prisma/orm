@@ -105,3 +105,6 @@ projects/*/learnings.md
 # Conformance-check sandbox (scripts/check-conformance.mjs). Deleted at the
 # start of each run so a failed run leaves evidence behind; never committed.
 .conformance/
+
+# What an interrupted run of test/integration/scripts/save-stored-samples.ts leaves.
+**/fixtures/stored-by-release/.being-written/

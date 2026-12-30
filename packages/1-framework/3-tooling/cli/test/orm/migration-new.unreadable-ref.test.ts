@@ -28,14 +28,11 @@ describe('migration new meets a db ref it cannot read', () => {
     const run = await harness(project).run(['migration', 'new', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'MIGRATION.INVALID_REF_FILE',
-          why: expect.stringMatching(/refs\/db\.json.*zzz/),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'MIGRATION.INVALID_REF_FILE',
+        why: expect.stringMatching(/refs\/db\.json.*zzz/),
       },
     });
     expect((await readdir(project.appMigrationsDir)).filter((entry) => entry !== 'refs')).toEqual(

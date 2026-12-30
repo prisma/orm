@@ -1,16 +1,10 @@
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
+import { interpretArgs } from '../src/attribute-spec/interpret';
 import { createBinder } from '../src/binder';
 import { diagnosticSource, type PslDiagnostic } from '../src/diagnostic';
 import type { ArgType, AttributeCtx, FieldAttributeCtx } from '../src/exports';
-import {
-  fieldAttribute,
-  int,
-  interpretArgs,
-  interpretAttribute,
-  nodePslSpan,
-  optional,
-} from '../src/exports';
+import { fieldAttribute, int, interpretAttribute, nodePslSpan, optional } from '../src/exports';
 import { Cursor, parse, parseAttribute } from '../src/parse';
 import { PslSources } from '../src/source-file';
 import { buildSymbolTable } from '../src/symbol-table';
@@ -31,6 +25,7 @@ function makeCtx(sources: PslSources): FieldAttributeCtx {
   const field = selfModel.fields['id'];
   if (!field) throw new Error('expected field id on model M');
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources: modelSources,
     symbolTable,
     context: binderContext(),

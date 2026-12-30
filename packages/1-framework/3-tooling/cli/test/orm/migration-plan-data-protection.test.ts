@@ -78,13 +78,10 @@ async function plan(project: OfflineProject, script: FakePlannerScript, args: re
     groups: BIN_GROUPS,
     orm: offlineConfig({ project, script }),
   }).run(['migration', 'plan', ...args, '--json'], { cwd: project.dir });
-  const terminal = run.json.at(-1);
+  const envelope = run.envelope;
   return {
     exitCode: run.exitCode,
-    error:
-      terminal !== undefined && terminal.kind === 'result' && !terminal.envelope.ok
-        ? terminal.envelope.error
-        : undefined,
+    error: envelope !== undefined && !envelope.ok ? envelope.error : undefined,
     migrations: (await readdir(project.appMigrationsDir)).filter((entry) => entry !== 'refs'),
   };
 }
@@ -100,6 +97,13 @@ describe('migration plan --to <ref>, data protection', () => {
       error: {
         code: 'MIGRATION.DATA_PROTECTION_FORBIDS',
         summary: 'production declares a data protection policy that forbids data loss',
+        nextActions: [
+          {
+            label: expect.stringContaining(
+              'run the command again without --to. That run goes to the emitted contract, not to the one `production` names. `production` still names the contract the refused run was going to',
+            ),
+          },
+        ],
         meta: {
           spaceId: 'app',
           command: 'migration plan',

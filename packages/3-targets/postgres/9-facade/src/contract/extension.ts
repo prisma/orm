@@ -1,5 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
-import { UNBOUND_PSL_NAMESPACE_NAME } from '@internal/framework-components/psl-ast';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { unbound } from '@internal/sql-contract-ts/contract-builder';
 import { postgresError } from '../errors';
 
@@ -35,7 +34,7 @@ function namespaceIdOf(name: string, namespace: string | typeof unbound | undefi
   if (namespace === unbound) {
     return UNBOUND_NAMESPACE_ID;
   }
-  if (namespace === UNBOUND_PSL_NAMESPACE_NAME || namespace === UNBOUND_NAMESPACE_ID) {
+  if (namespace === UNBOUND_NAMESPACE_ID) {
     throw postgresError(
       'CONTRACT.ARGUMENT_INVALID',
       `extension("${name}"): namespace "${namespace}" is reserved; pass the unbound symbol to declare the extension in the unbound namespace.`,

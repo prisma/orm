@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Name-identified indexes and exact-name adoption"
+description: "Every SQL index is identified by its name: a prefix, written or derived, and a hash of its content. So indexes on expressions and partial indexes can be declared and checked. With `map:`, an index keeps exactly the name that it has, and is compared by content. `contract infer` writes this, to adopt a database without changes. Primary keys, foreign keys and unique constraints are outside the rule."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/data-contract.md"
+---
+
 # ADR 243 — Name-identified indexes and exact-name adoption
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 Status: **Accepted**
 
@@ -115,7 +126,7 @@ Wire-named nodes still compare structured attributes, so out-of-band structured 
 
 ## Planner semantics
 
-- `not-found` produces `CREATE [UNIQUE] INDEX`, with bodies rendered verbatim and `WHERE (…)` for partial indexes. `not-expected` produces `DROP INDEX` under a destructive policy. `not-equal` produces the existing `indexIncompatible` conflict.
+- `not-found` produces `CREATE [UNIQUE] INDEX`, with bodies rendered verbatim and `WHERE (…)` for partial indexes. `not-expected` produces `DROP INDEX` under a destructive policy. `not-equal` produces a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict.
 - **Rename pairing runs in two passes**, both widening-class, per `(schema, table)`, and deterministic by sorted names:
   1. *Hash pairing.* A missing and an extra whose wire names share a hash under different prefixes pair into `ALTER INDEX … RENAME TO`. This is ADR 234's rename detection, now serving indexes.
   2. *Content pairing.* A remaining missing wire-named node and a remaining extra of any name shape that are content-equal — structured attributes strict, bodies byte-equal — pair into a rename. This is the exact-to-wire transition and the pre-1.0 upgrade path. It pairs only when the body text is byte-identical, so switching the name mode and rewriting the body must be separate migrations; done together they degrade to create-and-drop.

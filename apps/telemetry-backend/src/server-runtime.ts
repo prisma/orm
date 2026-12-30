@@ -111,7 +111,7 @@ function createTelemetryBackendApp(config: TelemetryBackendConfig): TelemetryBac
       trustForwardedFor: config.trustForwardedFor,
     }),
     requestsPerMinute: config.requestsPerMinute,
-    close: () => db.runtime().close(),
+    close: () => db.close(),
   };
 }
 

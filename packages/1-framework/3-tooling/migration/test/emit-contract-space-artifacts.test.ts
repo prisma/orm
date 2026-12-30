@@ -371,7 +371,7 @@ describe('emitContractSpaceArtifacts', () => {
   it('preserves user-authored migration directories alongside the refs dir', async () => {
     const dir = join(migrationsDir, 'cipherstash');
     const userMigration = join(dir, '20260101T0000_baseline');
-    await writeFile(`${dir}-marker`, 'noop');
+    await writeFile(`${dir}-signature`, 'noop');
     await mkdir(userMigration, { recursive: true });
     await writeFile(join(userMigration, 'migration.json'), '{}');
 

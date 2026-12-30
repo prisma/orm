@@ -4,7 +4,7 @@ to: "8.0.0-rc.17"
 changes:
   - id: decode-json-integer-text-refuses-other-spellings
     summary: |
-      `decodeJsonIntegerText` from `@internal/framework-components/codec` now refuses digit text with a leading zero or a minus sign on zero, such as "007" or "-0", naming the text to write. An extension codec that reads an integer through it refuses those spellings in `contract.json` and in a PSL enum member. Write its values without leading zeros or a minus sign on zero, as its `encodeJson` should already.
+      `decodeJsonIntegerText` from `@prisma/orm-framework/components/codec` now refuses digit text with a leading zero or a minus sign on zero, such as "007" or "-0", naming the text to write. An extension codec that reads an integer through it refuses those spellings in `contract.json` and in a PSL enum member. Write its values without leading zeros or a minus sign on zero, as its `encodeJson` should already.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -18,21 +18,23 @@ changes:
         - '\btraits\s*[:=]'
   - id: enum-accessor-builders-take-codecs
     summary: |
-      `buildNamespacedEnums()` and `buildEnumsMapForNamespace()` from `@internal/contract/enum-accessor` now take a codec lookup, `(codecId) => EnumMemberCodec`, as their last argument and read each member through the codec it returns. The lookup must return a codec for every enum; throw `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the runtime has none. `createEnumAccessor()` takes the codec as an optional second argument. `EnumAccessor` members and values are typed `unknown`, and `has()` on `EnumAccessor` and `ContractEnumAccessor` takes `unknown`. Pass the runtime's codecs.
+      `buildNamespacedEnums()` and `buildEnumsMapForNamespace()` from `@prisma/orm-framework/contract/enum-accessor` now take a codec lookup, `(codecId) => EnumMemberCodec`, as their last argument and read each member through the codec it returns. The lookup must return a codec for every enum; throw `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the runtime has none. `createEnumAccessor()` takes the codec as an optional second argument. `EnumAccessor` members and values are typed `unknown`, and `has()` on `EnumAccessor` and `ContractEnumAccessor` takes `unknown`. Pass the runtime's codecs.
+
+      Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`: call `buildNamespacedEnums` with a domain that holds only that namespace, and use `{}` when the namespace is absent. The step's body has the code.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '\b(?:buildNamespacedEnums|buildEnumsMapForNamespace|createEnumAccessor)\b'
   - id: mongo-orm-takes-enum-accessors
     summary: |
-      `mongoOrm()` and `createMongoCollection()` from `@internal/mongo-orm` now require the contract's enum accessors, which they check a written enum value against. Code that builds them itself passes `buildMongoEnums(contract, context.codecs)` from `@internal/mongo-runtime` as `enums`; `createMongoCollection()` takes them before the optional `mutationDefaults`.
+      `mongoOrm()` and `createMongoCollection()` from `@prisma/orm-family-mongo/orm` now require the contract's enum accessors, which they check a written enum value against. Code that builds them itself passes `buildMongoEnums(contract, context.codecs)` from `@prisma/orm-family-mongo/runtime` as `enums`; `createMongoCollection()` takes them before the optional `mutationDefaults`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
         - '\b(?:mongoOrm|createMongoCollection)\s*(?:<[^>]*>)?\s*\('
   - id: define-contract-carries-enums
     summary: |
-      A target facade whose `defineContract` wraps `buildBoundContract` must carry the contract's enums as an `Enums` generic and export an `enumType` bound to its pack's codec types, as `@internal/postgres` and now `@internal/sqlite` do. Without them `db.enums` types each member as `JsonValue`, while it holds the value its codec reads, such as a bigint or a `Date`.
+      A target facade whose `defineContract` wraps `buildBoundContract` must carry the contract's enums as an `Enums` generic and export an `enumType` bound to its pack's codec types, as `@prisma/orm-postgres` and now `@prisma/orm-sqlite` do. Without them `db.enums` types each member as `JsonValue`, while it holds the value its codec reads, such as a bigint or a `Date`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -60,7 +62,9 @@ changes:
         - '@relation\([^)]*\bindex\s*:\s*false'
   - id: foreign-key-materialization-takes-one-input
     summary: |
-      `materializeForeignKeysAndIndexes()` from `@internal/sql-contract/foreign-key-materialization` takes one object, `{ tableName, foreignKeys, declaredIndexes, uniques, primaryKey, warnings }`, where each declared index is `{ index, namedByUser }`, and a foreign key's `index` is `true`, `false` or the name of a declared index, unique constraint or primary key. `backingIndexColumnKeys()`, `isBackedByColumnKeys()` and `BackingIndexCandidates` are removed; `derivedBackingIndexIsRedundant()` answers whether a table already serves a foreign key's lookups, by the rule the build uses.
+      `materializeForeignKeysAndIndexes()` from `@prisma/orm-family-sql/contract/foreign-key-materialization` takes one object, `{ tableName, foreignKeys, declaredIndexes, uniques, primaryKey, warnings }`, where each declared index is `{ index, namedByUser }`, and a foreign key's `index` is `true`, `false` or the name of a declared index, unique constraint or primary key. `backingIndexColumnKeys()`, `isBackedByColumnKeys()` and `BackingIndexCandidates` are removed; `derivedBackingIndexIsRedundant()` answers whether a table already serves a foreign key's lookups, by the rule the build uses.
+
+      Prisma 8.0 no longer publishes `materializeForeignKeysAndIndexes` on `@prisma/orm-family-sql/contract/foreign-key-materialization`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
     detection:
       glob: "**/*.{ts,mts,cts}"
       matches:
@@ -173,7 +177,7 @@ changes:
         - '\{[^}]*\bscope\b[^}]*\}\s*=\s*[\w$.]*\borm\b'
   - id: orm-scope-types-are-now-fragment-types
     summary: |
-      The types `Scope`, `FieldScope` and `ScopeFacts` exported by the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@internal/sql-orm-client`) are renamed to `Fragment`, `FieldFragment` and `FragmentFacts`. The SQL builder's own `Scope` and `ScopeField` types are a different thing and keep their names; the detection matches `Scope` only in an import or re-export from the ORM client, or after a namespace import of it.
+      The types `Scope`, `FieldScope` and `ScopeFacts` exported by the SQL ORM client (`@prisma/orm-postgres/orm-client`, the other facades' `orm-client` entries and `@prisma/orm-family-sql/orm-client`) are renamed to `Fragment`, `FieldFragment` and `FragmentFacts`. The SQL builder's own `Scope` and `ScopeField` types are a different thing and keep their names; the detection matches `Scope` only in an import or re-export from the ORM client, or after a namespace import of it.
     detection:
       glob: "**/*.{ts,mts,cts,tsx}"
       matches:
@@ -203,12 +207,14 @@ changes:
       matches:
         - 'Cannot (?:define|apply) (?:the|a) scope|Pass the scope to with|Run the scope with apply|A scope (?:passed to with|applied with apply)|The scope was (?:made|declared)|the scope could not read the model|declaration in the scope'
   - id: collection-state-carries-locking
-    summary: "CollectionState in @internal/sql-orm-client has a new required key, locking; a state literal built without spreading emptyState() must add it, carrying an existing state's value."
+    summary: "CollectionState in @prisma/orm-family-sql/orm-client has a new required key, locking; a state literal built without spreading emptyState() must add it, carrying an existing state's value. Prisma 8.0 no longer publishes emptyState(); a state literal spreads an existing state instead."
     detection:
       glob: "**/*.ts"
       contains:
         - "CollectionState"
 ---
+
+Prisma 8.0 no longer publishes `materializeForeignKeysAndIndexes` on `@prisma/orm-family-sql/contract/foreign-key-materialization`: only the SQL family's own packages use it. If your extension calls it, keep a copy of the code you need, or tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 # 8.0.0-rc.16 → 8.0.0-rc.17 — Extension author upgrade instructions
 
@@ -226,7 +232,7 @@ demo/big@1 JSON value must be "7", the integer's decimal text without leading ze
 
 ## `enum-codecs-need-equality`
 
-An enum compares a value with its members, so an enum cannot use a codec whose values cannot be compared for equality. `enumRefusalOf(descriptor)` from `@internal/framework-components/codec` gives the reason an enum cannot use a codec, or `undefined`. Every enum surface refuses through it, with `CONTRACT.ENUM_INVALID` in TypeScript and `PSL_EXTENSION_INVALID_VALUE` at the `@@type` in PSL.
+An enum compares a value with its members, so an enum cannot use a codec whose values cannot be compared for equality. `enumRefusalOf(descriptor)` from `@prisma/orm-framework/components/codec` gives the reason an enum cannot use a codec, or `undefined`. Every enum surface refuses through it, with `CONTRACT.ENUM_INVALID` in TypeScript and `PSL_EXTENSION_INVALID_VALUE` at the `@@type` in PSL.
 
 1. For each codec descriptor the extension contributes, declare `equality` in `traits` when its type compares values for equality, so an enum can use it.
 2. Set `enumRefusal` when the codec declares `equality` but its values read back never equal a member as the contract stores it: for example, the database normalises the value's text and the codec stores it as written, or the stored form is not text the database reads as the value. Write one or two sentences that say why and end with what to use instead:
@@ -253,7 +259,19 @@ const enums = Object.freeze(
 );
 ```
 
-On Mongo, build them with `buildMongoEnums` from `@internal/mongo-runtime`, which resolves each codec through the execution context's codec lookup and throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when it has none:
+Prisma 8.0 no longer publishes `buildEnumsMapForNamespace`. Build the enums of one namespace with `buildNamespacedEnums` from `@prisma/orm-framework/contract/enum-accessor`. It resolves the codec of every enum in every namespace it is given, so given the whole domain it throws when a codec another namespace needs is missing. Give it a domain that holds only the namespace you want, and use an empty map when the domain has no such namespace, as the removed helper did:
+
+```ts
+const namespace = domain.namespaces[namespaceId];
+const enums =
+  namespace === undefined
+    ? {}
+    : (buildNamespacedEnums({ ...domain, namespaces: { [namespaceId]: namespace } }, codecFor)[
+        namespaceId
+      ] ?? {});
+```
+
+On Mongo, build them with `buildMongoEnums` from `@prisma/orm-family-mongo/runtime`, which resolves each codec through the execution context's codec lookup and throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when it has none:
 
 ```ts
 const enumsByNamespace = buildMongoEnums(contract, context.codecs);
@@ -262,7 +280,7 @@ const enums = enumsByNamespace[UNBOUND_NAMESPACE_ID];
 
 A static context that builds enums before it has an execution context must build the context first so it can pass the codecs. Each enum's codec is resolved when the accessors are built; its members are decoded when the enum is first read.
 
-`createEnumAccessor(contractEnum)` without a codec keeps the members in their stored forms, as the native-enum accessor of `@internal/postgres` does.
+`createEnumAccessor(contractEnum)` without a codec keeps the members in their stored forms, as the native-enum accessor of `@prisma/orm-postgres` does.
 
 The accessor's members are the values the codec reads, so code that read `EnumAccessor.values` or `members` as `JsonValue` must accept `unknown`. Members are decoded once, when the enum is first read; a mutable member, such as a `Date` or a `Uint8Array`, is a fresh copy on every read, and an immutable one, such as a Temporal value, is the same value on every read. `has()`, `nameOf()` and `ordinalOf()` find a value equal to a member: a primitive by SameValueZero, an object by its `Object.prototype.toString` kind and the form the codec stores it in. Code that passed a stored form to them must pass the value a query returns.
 
@@ -289,7 +307,7 @@ Give the facade's `defineContract` an `Enums` type parameter on both overloads, 
 import type {
   EnumTypeHandle,
   MergeEnums,
-} from '@internal/sql-contract-ts/contract-builder';
+} from '@prisma/orm-family-sql/contract-ts/contract-builder';
 
 type EnumsConstraint = Record<string, EnumTypeHandle>;
 
@@ -336,11 +354,13 @@ Add `'enums'` to the keys the base scaffold omits from `ContractInput`, add `rea
 import {
   bindEnumType,
   type ExtractCodecTypesFromPack,
-} from '@internal/sql-contract-ts/contract-builder';
+} from '@prisma/orm-family-sql/contract-ts/contract-builder';
 
 /** `enumType` bound to the pack's codec types, so each `member()` value is checked against the enum codec's input type. */
 export const enumType = bindEnumType<ExtractCodecTypesFromPack<typeof targetPack>>();
 ```
+
+Prisma 8.0 no longer publishes `bindEnumType` or `EnumTypeHandle` on `@prisma/orm-family-sql/contract-ts/contract-builder`. Import them from `@prisma/orm-framework/contract-authoring`.
 
 ## `contract-dts-enum-member-types`
 
@@ -386,7 +406,7 @@ const { foreignKeys, indexes } = materializeForeignKeysAndIndexes({
 flushAuthoringWarnings(warnings);
 ```
 
-`namedByUser` says whether the source gave the index a `name` or `map`. An index not named by the user is left out when it duplicates another, and foreign keys that pointed at it then name the one that stays. `flushAuthoringWarnings` comes from `@internal/framework-components/authoring`.
+`namedByUser` says whether the source gave the index a `name` or `map`. An index not named by the user is left out when it duplicates another, and foreign keys that pointed at it then name the one that stays. `flushAuthoringWarnings` comes from `@prisma/orm-framework/components/authoring`.
 
 Code that called `backingIndexColumnKeys()` or `isBackedByColumnKeys()` to decide whether a foreign key needs a backing index reads the stored foreign key's `index` instead: `{ name }` names an index of the table, `{ primaryKey: true }` says the primary key serves it, and `{ unique: [columns] }` names the unique constraint with those columns; the first columns of each are the foreign key's, and an absent `index` says nothing does. To ask the question of a live table, call `derivedBackingIndexIsRedundant(columns, { indexes, nodeOf, uniques, primaryKey })`, as `contract infer` does.
 
@@ -422,6 +442,8 @@ These come from `@prisma/orm-family-sql/family/control`.
 
 `planMigration`, `PerSpacePlan` and `AppSpacePlanningInputs` come from `@prisma/orm-toolchain/migration-tools/aggregate`. Add `appSpace: { fromContract: null, statements: [] }` to each `planMigration({ ... })` input, and `appliedStatements: []` to each `PerSpacePlan` object a test builds by hand.
 
+Prisma 8.0 no longer publishes `planMigration`, `PerSpacePlan` or `AppSpacePlanningInputs`: only the toolchain's own commands and tests use them, and planning runs inside the `prisma` command. If your code plans migrations directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
+
 ## `planner-success-data-loss`
 
 `MigrationPlannerSuccessResult` gains:
@@ -445,9 +467,13 @@ Add `dataLoss: []` and `accessWidening: []` to each `PerSpacePlan` object a test
 
 Pass `storageNameOf` to each `planMigration({ ... })` and `resolveRecordedPath({ ... })` call: the family instance's `storageNameOf`, or `(operation) => operation.id` in a test. The aggregate planner fills the lists from the planner's result for a space it plans from a diff, and for a space it applies from recorded migrations it lists each destructive operation in `dataLoss` under its storage name, and no access widening, since a written migration is reviewed before it runs.
 
+Prisma 8.0 no longer publishes `resolveRecordedPath` either: planning runs inside the `prisma` command.
+
 ## `family-instance-storage-name-of`
 
 A `ControlFamilyInstance` implementation adds `storageNameOf(operation: MigrationPlanOperation): string`. The aggregate planner calls it to name what a destructive operation of a recorded migration loses, since no planner mapped it to a model. A SQL family returns the name from the operation's target details, `schema.table.column` for a column and `schema.name` for anything else; `storageNameOfOperation` from `@prisma/orm-family-sql/family/control` does that. A test double returns any stable name.
+
+Prisma 8.0 no longer publishes `MigrationPlanOperation` on `@prisma/orm-family-sql/family/control`. Import it from `@prisma/orm-framework/components/control`.
 
 A target whose planner carries out no rename statement sets `renameStatements: { refused: true, keepDataByHand(subject, fromContract) }` on its `migrations` capability. The CLI then offers no `--rename` in a data-loss question, and ends the question with the text `keepDataByHand` returns: how to keep the subject's data by hand before running the command again. MongoDB's target sets it in this release, and its text says to rename the collection in `mongosh` before a plan that drops it is applied, and that a migration written by `migration plan` still drops it.
 
@@ -549,7 +575,7 @@ The same holds on a chained collection, a custom collection class and `this` ins
 + import type { FieldFragment, Fragment, FragmentFacts } from '@prisma/orm-postgres/orm-client';
 ```
 
-Rename every use of these types in the file, including a re-export such as `export type { Scope } from '@prisma/orm-postgres/orm-client'` and a qualified name such as `Orm.Scope` after `import * as Orm from '@prisma/orm-postgres/orm-client'`. Do not rename the SQL builder's `Scope` or `ScopeField`, which describe the tables and columns a builder query can see; they are imported from a `builder` entry or `@internal/sql-builder`, not from the ORM client.
+Rename every use of these types in the file, including a re-export such as `export type { Scope } from '@prisma/orm-postgres/orm-client'` and a qualified name such as `Orm.Scope` after `import * as Orm from '@prisma/orm-postgres/orm-client'`. Do not rename the SQL builder's `Scope` or `ScopeField`, which describe the tables and columns a builder query can see; they are imported from a `builder` entry or `@prisma/orm-family-sql`, not from the ORM client.
 
 ### Rename what you named after scopes
 
@@ -580,4 +606,6 @@ Errors and compile errors about fragments say "fragment" where they said "scope"
 
 ## `collection-state-carries-locking`
 
-`CollectionState` in `@internal/sql-orm-client` now has a required `locking: ReadonlyArray<LockingClause> | undefined`, the row locks the collection's `forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` recorded. Where you build a state literal, start from `{ ...emptyState(), ... }`, or, when you derive it from an existing state, spread that state or copy `locking: state.locking`. Setting `locking: undefined` while deriving from a locked state drops the caller's lock without an error.
+`CollectionState` in `@prisma/orm-family-sql/orm-client` now has a required `locking: ReadonlyArray<LockingClause> | undefined`, the row locks the collection's `forUpdate()`, `forNoKeyUpdate()`, `forShare()` and `forKeyShare()` recorded. Where you build a state literal, start from `{ ...emptyState(), ... }`, or, when you derive it from an existing state, spread that state or copy `locking: state.locking`. Setting `locking: undefined` while deriving from a locked state drops the caller's lock without an error.
+
+Prisma 8.0 no longer publishes `emptyState` on `@prisma/orm-family-sql/orm-client`: only the ORM client and its tests use it. Build a state from an existing collection's `state`.

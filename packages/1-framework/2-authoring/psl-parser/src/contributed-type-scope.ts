@@ -7,7 +7,7 @@ import {
   resolveAuthoringTypeChoice,
   typeConstructorLookup,
 } from '@internal/framework-components/authoring';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { EMPTY_DATA_TYPES } from './attribute-spec/spec-context';
 import { readPslHelperArgs } from './authoring-arguments';
@@ -98,7 +98,7 @@ export function chosenTypeConstructor(
       }),
     );
   } catch (error) {
-    if (isInternalError(error) || !(error instanceof Error)) throw error;
+    if (isInvariantError(error) || !(error instanceof Error)) throw error;
     return notOk(error.message);
   }
 }

@@ -279,6 +279,46 @@ describe('FilterEvaluator', () => {
     });
   });
 
+  describe('a path that meets an array', () => {
+    const view = {
+      options: {
+        pipeline: [
+          { $match: { a: 1 } },
+          { $lookup: { from: 'other', pipeline: [{ $unionWith: '_prisma_migrations' }] } },
+        ],
+      },
+    };
+
+    it('continues into each element, as a MongoDB query does', () => {
+      expect({
+        top: evaluate(MongoFieldFilter.eq('options.pipeline.$lookup.from', 'other'), view),
+        nested: evaluate(
+          MongoFieldFilter.eq('options.pipeline.$lookup.pipeline.$unionWith', '_prisma_migrations'),
+          view,
+        ),
+        absent: evaluate(MongoFieldFilter.eq('options.pipeline.$lookup.from', 'missing'), view),
+        exists: evaluate(MongoExistsExpr.exists('options.pipeline.$match'), view),
+      }).toEqual({ top: true, nested: true, absent: false, exists: true });
+    });
+
+    it('holds $ne only when no element equals the value', () => {
+      expect({
+        equal: evaluate(MongoFieldFilter.of('options.pipeline.$lookup.from', '$ne', 'other'), view),
+        unequal: evaluate(MongoFieldFilter.of('options.pipeline.$lookup.from', '$ne', 'x'), view),
+      }).toEqual({ equal: false, unequal: true });
+    });
+
+    it('compares an array at the end of the path whole, unlike MongoDB, so a nullable type is not taken for one that cannot be null', () => {
+      const nullable = { bsonType: ['string', 'null'] };
+      expect({
+        whole: evaluate(MongoFieldFilter.eq('bsonType', ['string', 'null']), nullable),
+        element: evaluate(MongoFieldFilter.eq('bsonType', 'string'), nullable),
+        elementIn: evaluate(MongoFieldFilter.of('bsonType', '$in', ['string']), nullable),
+        notElement: evaluate(MongoFieldFilter.of('bsonType', '$ne', 'string'), nullable),
+      }).toEqual({ whole: true, element: false, elementIn: false, notElement: true });
+    });
+  });
+
   describe('unsupported operations', () => {
     it('throws for MongoExprFilter', () => {
       const expr = MongoExprFilter.of(new MongoAggLiteral(1));
@@ -288,6 +328,11 @@ describe('FilterEvaluator', () => {
     it('throws for unsupported operator', () => {
       const filter = MongoFieldFilter.of('name', '$regex', 'alice');
       expect(() => evaluate(filter, { name: 'alice' })).toThrow(/Unsupported.*\$regex/);
+    });
+
+    it('throws for an unsupported operator even when its path reaches no value through an array', () => {
+      const filter = MongoFieldFilter.of('options.pipeline.$lookup.from', '$regex', 'x');
+      expect(() => evaluate(filter, { options: { pipeline: [] } })).toThrow(/Unsupported.*\$regex/);
     });
 
     it('raises MIGRATION.OPERATION_UNSUPPORTED as a structured error', () => {

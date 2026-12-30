@@ -39,7 +39,7 @@ async function main() {
 
     console.log('\nSeed completed successfully!');
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

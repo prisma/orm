@@ -1,12 +1,12 @@
 // use prisma-8
 
-// Real emitted fixture for SQLite's Decimal and BigIntNumber fields.
+// Real emitted fixture for SQLite's Decimal and IntegerNumber fields.
 
 model Invoice {
-  id      Int          @id
+  id      Int           @id
   total   Decimal
   rebate  Decimal?
-  visits  BigIntNumber
+  visits  IntegerNumber
 
   lines InvoiceLine[]
 

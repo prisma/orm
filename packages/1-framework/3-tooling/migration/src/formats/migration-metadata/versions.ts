@@ -2,22 +2,21 @@ import {
   type NewestFormatVersion,
   readStoredDocument,
   type StoredFormat,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/stored-format';
 import type { Result } from '@internal/utils/result';
 import type { MigrationMetadata } from '../../metadata';
 import {
   type MigrationMetadataDocumentV1,
-  migrationMetadataV1FromV0,
   parseMigrationMetadataV1,
   printMigrationMetadataV1,
 } from './v1';
 
-const MIGRATION_METADATA_FORMAT_VERSIONS = [0, 1] as const;
+const MIGRATION_METADATA_FORMAT_VERSIONS = [1] as const;
 
 const MIGRATION_METADATA_FORMAT: StoredFormat<typeof MIGRATION_METADATA_FORMAT_VERSIONS> = {
   kind: 'migration',
   versions: MIGRATION_METADATA_FORMAT_VERSIONS,
-  conversions: { 1: migrationMetadataV1FromV0 },
+  conversions: {},
 };
 
 const PARSERS: Readonly<

@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { createAggregateBuilder, isAggregateSelector } from '../src/aggregate-builder';
+import { createCollectionTables } from '../src/collection-tables';
 import { columnPassedForField, getTestAggregates, getTestContract } from './helpers';
 
 describe('aggregate-builder', () => {
   const contract = getTestContract();
   const aggregates = getTestAggregates();
+  const postTables = {
+    tables: createCollectionTables(contract, 'public', 'Post'),
+    variantValue: undefined,
+  };
 
   it('createAggregateBuilder() maps numeric field selectors to storage columns', () => {
-    const aggregate = createAggregateBuilder(contract, aggregates, 'public', 'Post');
+    const aggregate = createAggregateBuilder(contract, aggregates, 'public', 'Post', postTables);
     const numericField = 'views' as never;
 
     expect(aggregate.count()).toEqual({
@@ -17,27 +22,27 @@ describe('aggregate-builder', () => {
     expect(aggregate.sum(numericField)).toEqual({
       kind: 'aggregate',
       fn: 'sum',
-      column: 'views',
+      column: postTables.tables.root.column('views'),
     });
     expect(aggregate.avg(numericField)).toEqual({
       kind: 'aggregate',
       fn: 'avg',
-      column: 'views',
+      column: postTables.tables.root.column('views'),
     });
     expect(aggregate.min(numericField)).toEqual({
       kind: 'aggregate',
       fn: 'min',
-      column: 'views',
+      column: postTables.tables.root.column('views'),
     });
     expect(aggregate.max(numericField)).toEqual({
       kind: 'aggregate',
       fn: 'max',
-      column: 'views',
+      column: postTables.tables.root.column('views'),
     });
   });
 
   it('createAggregateBuilder() refuses a name that is not a field', () => {
-    const aggregate = createAggregateBuilder(contract, aggregates, 'public', 'Post');
+    const aggregate = createAggregateBuilder(contract, aggregates, 'public', 'Post', postTables);
     expect(() => aggregate.sum('user_id' as never)).toThrow(
       columnPassedForField('Post', 'user_id', 'userId'),
     );
@@ -52,6 +57,6 @@ describe('aggregate-builder', () => {
     expect(isAggregateSelector({ kind: 'aggregate', fn: 'median' })).toBe(true);
     expect(isAggregateSelector({ kind: 'aggregate', fn: 42 })).toBe(false);
     expect(isAggregateSelector({ kind: 'aggregate', fn: 'count' })).toBe(true);
-    expect(isAggregateSelector({ kind: 'aggregate', fn: 'sum', column: 'views' })).toBe(true);
+    expect(isAggregateSelector({ kind: 'aggregate', fn: 'sum' })).toBe(true);
   });
 });

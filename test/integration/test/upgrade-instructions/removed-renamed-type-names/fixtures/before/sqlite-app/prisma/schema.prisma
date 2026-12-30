@@ -1,0 +1,8 @@
+// use prisma-8
+
+model Reading {
+  id     Int          @id
+  count  BigIntNumber @default(0)
+  ratio  Real
+  label  sql.String(10)
+}

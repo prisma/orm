@@ -9,18 +9,16 @@ import {
   dataTypeParams,
   type TypeLookups,
 } from '@internal/framework-components/codec';
-import type {
-  MigrationPlannerConflict,
-  SchemaNodeRef,
-} from '@internal/framework-components/control';
+import type { SchemaNodeRef } from '@internal/framework-components/control';
 import {
   nameIsCatalogText,
   renderSqlTypeName,
   type SqlDataType,
+  type SqlTypeParams,
   sqlDataTypeOfCodec,
-  sqlStorageType,
   unquotedSqlBaseName,
 } from '@internal/sql-contract/data-type';
+import { knownSqlCatalogText, sqlStorageType } from '@internal/sql-contract/family-wiring';
 import { printSqlExpressionLiteral, sqlTextsReadBack } from '@internal/sql-contract/sql-expression';
 import {
   type CheckConstraint,
@@ -31,7 +29,7 @@ import {
   StorageTable,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   RelationalSchemaNodeKind,
   type SqlCheckConstraintIRInput,
@@ -45,7 +43,7 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { sqlFamilyError } from '../errors';
 
@@ -61,17 +59,29 @@ export interface DefaultResolverColumn {
   readonly many: boolean;
 }
 
-type DefaultHooks = Pick<ContractToSchemaIROptions, 'resolveDefault'>;
+/**
+ * Target-supplied hook that gives the text the database would report for a column a migration creates with `type` and `params` as the contract writes them, or `undefined` when it is not known. A raw column of another contract is compared with it (ADR 273). When omitted, it is the type's catalog text, so a target whose database reports another text must supply the hook: without it, a raw column with the catalog text plans no change, although the database reports a different text.
+ */
+export type ExpectedReportedTextResolver = (
+  type: SqlDataType,
+  params: SqlTypeParams,
+) => string | undefined;
+
+type ColumnHooks = Pick<
+  ContractToSchemaIROptions,
+  'resolveDefault' | 'resolveExpectedReportedText'
+>;
 
 function convertColumn(
   name: string,
   column: StorageColumn,
   types: TypeLookups,
-  hooks: DefaultHooks,
+  hooks: ColumnHooks,
 ): SqlColumnIRInput {
   const dataType = sqlDataTypeOfCodec(column.codecId, types);
   const storage = sqlStorageType(dataType, types.dataTypeLookup);
   const typeText = schemaTypeText(storage, column.typeParams);
+  const resolveExpectedReportedText = hooks.resolveExpectedReportedText ?? knownSqlCatalogText;
   const many = column.many !== undefined && column.many !== false;
   const rawColumnDefault = column.default ?? undefined;
   const resolvedColumnDefault =
@@ -94,7 +104,12 @@ function convertColumn(
     codecRef: buildColumnCodecRef(column, many ? true : undefined),
     storedType: storage,
     storedTypeParams: storage.sql.normalize(dataTypeParams(storage, column.typeParams)),
-    ...ifDefined('catalogText', nameIsCatalogText(storage) ? typeText : undefined),
+    ...(nameIsCatalogText(storage)
+      ? { catalogText: typeText }
+      : ifDefined(
+          'expectedReportedText',
+          resolveExpectedReportedText(storage, dataTypeParams(storage, column.typeParams)),
+        )),
     ...ifDefined(
       'defaultValue',
       rawColumnDefault?.kind === 'literal' && rawColumnDefault.value instanceof Date
@@ -102,11 +117,16 @@ function convertColumn(
             rawColumnDefault.value,
             codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined)),
           )
-        : contractDefaultValue(
-            rawColumnDefault,
+        : asCodecReadsIt(
+            contractDefaultValue(
+              rawColumnDefault,
+              dataType,
+              dataTypeParams(dataType, column.typeParams),
+              many,
+            ),
             dataType,
-            dataTypeParams(dataType, column.typeParams),
-            many,
+            column,
+            types,
           ),
     ),
     sqlExpressionLiteralFor,
@@ -117,6 +137,33 @@ function sqlExpressionLiteralFor(text: string): string | undefined {
   return sqlTextsReadBack([text]) ? printSqlExpressionLiteral(text) : undefined;
 }
 
+function asCodecReadsIt(
+  value: SqlDefaultValue | undefined,
+  dataType: DataType,
+  column: StorageColumn,
+  types: TypeLookups,
+): SqlDefaultValue | undefined {
+  if (value === undefined || dataType.equalityKey === undefined) return value;
+  const descriptor = types.codecLookup.descriptorFor(column.codecId);
+  if (descriptor === undefined || descriptor.keepsWrittenForm === true) return value;
+  const codec = codecForRef(types.codecLookup, buildColumnCodecRef(column, undefined));
+  if (codec === undefined) return value;
+  const read = (element: DataTypeValue): DataTypeValue =>
+    codec.toDataTypeValue(codec.fromDataTypeValue(element));
+  try {
+    return isDefaultList(value)
+      ? value.map((element) => (element === null ? null : read(element)))
+      : read(value);
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return value;
+  }
+}
+
+function isDefaultList(value: SqlDefaultValue): value is readonly (DataTypeValue | null)[] {
+  return Array.isArray(value);
+}
+
 /**
  * A `Date` default, which an in-memory contract can hold, as the value of the column's type the column's codec reads it as. `undefined` when the codec refuses it or no codec is registered, and the default then compares unequal to any other.
  */
@@ -125,7 +172,7 @@ function dateDefaultValue(value: Date, codec: Codec | undefined): DataTypeValue 
   try {
     return codec.toDataTypeValue(value);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }
@@ -234,7 +281,7 @@ function convertIndex(
     // An expression index's chains cover every column of its table — the
     // opaque expression is never parsed, so this deterministic
     // over-approximation keeps drops ordered without a SQL parser.
-    dependsOn: flatColumnDependsOn(tableName, index.columns ?? tableColumns),
+    dependsOn: flatColumnDependsOn(tableName, index.columns?.map(indexColumnName) ?? tableColumns),
   };
   return index.expression !== undefined
     ? { ...base, expression: index.expression }
@@ -328,7 +375,7 @@ function convertTable(
   name: string,
   table: StorageTable,
   types: TypeLookups,
-  hooks: DefaultHooks,
+  hooks: ColumnHooks,
   storage: SqlStorage,
 ): SqlTableIR {
   const columns: Record<string, SqlColumnIRInput> = Object.fromEntries(
@@ -368,68 +415,11 @@ function convertTable(
   });
 }
 
-/**
- * Detects destructive changes between two contract storages.
- *
- * The additive-only planner silently ignores removals (tables, columns).
- * This function detects those removals so callers can report them as conflicts
- * rather than silently producing an empty plan.
- *
- * Returns an empty array if no destructive changes are found.
- */
-export function detectDestructiveChanges(
-  from: SqlStorage | null,
-  to: SqlStorage,
-): readonly MigrationPlannerConflict[] {
-  if (!from) return [];
-
-  const hasOwn = (value: object, key: string): boolean => Object.hasOwn(value, key);
-
-  const conflicts: MigrationPlannerConflict[] = [];
-
-  const namespaceIds = [
-    ...new Set([...Object.keys(from.namespaces), ...Object.keys(to.namespaces)]),
-  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-
-  for (const namespaceId of namespaceIds) {
-    const fromNs = from.namespaces[namespaceId];
-    const toNs = to.namespaces[namespaceId];
-    const fromTables = fromNs?.entries.table;
-    if (!fromTables) continue;
-
-    for (const tableName of Object.keys(fromTables)) {
-      const toTableRaw = toNs?.entries.table?.[tableName];
-      if (!StorageTable.is(toTableRaw)) {
-        conflicts.push({
-          kind: 'tableRemoved',
-          summary: `Table "${tableName}" was removed`,
-        });
-        continue;
-      }
-      const toTable = toTableRaw;
-
-      const fromTableRaw = fromTables[tableName];
-      if (!StorageTable.is(fromTableRaw)) continue;
-      const fromTable = fromTableRaw;
-
-      for (const columnName of Object.keys(fromTable.columns)) {
-        if (!hasOwn(toTable.columns, columnName)) {
-          conflicts.push({
-            kind: 'columnRemoved',
-            summary: `Column "${tableName}"."${columnName}" was removed`,
-          });
-        }
-      }
-    }
-  }
-
-  return conflicts;
-}
-
 /** Each column's type is written from the data type its codec represents, found through the lookups. */
 export interface ContractToSchemaIROptions extends TypeLookups {
   readonly annotationNamespace: string;
   readonly resolveDefault?: DefaultResolver;
+  readonly resolveExpectedReportedText?: ExpectedReportedTextResolver;
 }
 
 /**

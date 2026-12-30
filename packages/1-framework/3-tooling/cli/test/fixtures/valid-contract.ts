@@ -1,4 +1,5 @@
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
+import { field, model } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { createTestSqlNamespace } from '../../../../../2-sql-family/1-core/contract/test/test-support';
 import { testTypeLookups } from '../../../../../2-sql-family/1-core/contract/test/test-type-lookups';
 import { int4Column, textColumn } from '../helpers/column-descriptors';

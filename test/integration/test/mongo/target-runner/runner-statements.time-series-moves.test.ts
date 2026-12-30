@@ -53,13 +53,14 @@ const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
 const COPY_ENDED =
-  'first check that it is no longer running: MongoDB keeps running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
+  'first check that it is no longer running: MongoDB can keep running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
 const failing = dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
 
 async function planFor(statements: Parameters<MongoMigrationPlanner['plan']>[0]['statements']) {
   return new MongoMigrationPlanner().plan({
+    spaceId: 'app',
     contract: to,
     schema: await introspectSchema(live.db()),
     policy,
@@ -81,7 +82,7 @@ async function routeAround(): Promise<{
     .db()
     .collection('events')
     .insertMany([{ name: 'launch' }, { at, value: 1 }, { at, value: 2 }]);
-  await live.initMarker(from);
+  await live.initSignature(from);
   const refused = await planFor([
     {
       kind: 'rename',
@@ -311,27 +312,13 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
 });
 
 describe('MongoMigrationPlanner and runner - a move into a time-series collection whose connection drops while the copy still runs', () => {
-  const slowCopy = dataTransform('move Measurement documents to measurements', {
+  const heldCopy = dataTransform('move Measurement documents to measurements', {
     run: () =>
       rawAggregate('measurements', [
         {
           $unionWith: {
             coll: 'events',
-            pipeline: [
-              { $match: filter },
-              {
-                $addFields: {
-                  slow: {
-                    $function: {
-                      body: 'function() { sleep(400); return 1; }',
-                      args: [],
-                      lang: 'js',
-                    },
-                  },
-                },
-              },
-              { $unset: 'slow' },
-            ],
+            pipeline: [{ $match: filter }],
           },
         },
         { $out: 'measurements' },
@@ -406,7 +393,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
     });
 
   it(
-    'says to check that the copy is no longer running before counting, since MongoDB finishes the $out after the connection drops',
+    'says to check that the copy is no longer running before counting, since MongoDB can finish the $out after the connection drops',
     async () => {
       const { before, after } = await routeAround();
       const proxy = await outInterruptingClient(live.uri(), 'whileRunning', holdWrites);
@@ -418,7 +405,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
       let first: Awaited<ReturnType<typeof live.runOperations>>;
       try {
         first = await live
-          .runOperations([...before, slowCopy, deletion, ...after], from, to, {
+          .runOperations([...before, heldCopy, deletion, ...after], from, to, {
             policy,
             client: proxy.client,
           })
@@ -453,7 +440,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
       }
       const countOnceEnded = await live.db().collection('measurements').countDocuments();
       await live.db().collection('events').deleteMany(filter);
-      const second = await live.runOperations([...before, slowCopy, deletion, ...after], from, to, {
+      const second = await live.runOperations([...before, heldCopy, deletion, ...after], from, to, {
         policy,
       });
 
@@ -573,8 +560,9 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
         .db()
         .collection('events')
         .insertMany([{ name: 'launch' }, { at, value: 1 }, { at, probe: 'p1' }]);
-      await live.initMarker(groupsFrom);
+      await live.initSignature(groupsFrom);
       const planned = await new MongoMigrationPlanner().plan({
+        spaceId: 'app',
         contract: groupsTo,
         schema: await introspectSchema(live.db()),
         policy,
@@ -654,8 +642,9 @@ describe('MongoMigrationPlanner and runner - the copy of the time-series rename 
           { at, value: 1 },
           { at, value: 2 },
         ]);
-      await live.initMarker(fromReadings);
+      await live.initSignature(fromReadings);
       const planned = await new MongoMigrationPlanner().plan({
+        spaceId: 'app',
         contract: to,
         schema: await introspectSchema(live.db()),
         policy,
@@ -767,7 +756,7 @@ describe('MongoMigrationRunner - a move into a time-series collection with anoth
     });
     await db.collection('events').insertMany([{ ...sample }, { ...capitalSample }, { ...other }]);
     const contracts = collations(source, target);
-    await live.initMarker(contracts.from);
+    await live.initSignature(contracts.from);
     return contracts;
   };
   const projected = async (name: string) =>

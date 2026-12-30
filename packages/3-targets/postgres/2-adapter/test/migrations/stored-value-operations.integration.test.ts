@@ -1,11 +1,10 @@
-import { asNamespaceId } from '@internal/contract/types';
+import { asNamespaceId, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 /**
  * `replaceStoredValue` and `removeStoredValue` against a real database: each rewrites the rows that hold the
  * value and leaves the others, its postcheck holds afterwards, and the runner skips it on a
  * second run.
  */
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   DeleteRowsCall,
   RemoveStoredValueCall,

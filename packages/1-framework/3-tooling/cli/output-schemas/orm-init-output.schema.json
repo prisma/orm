@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma orm init --json",
+  "type": "object",
+  "properties": {
+    "authoring": {
+      "enum": ["prisma7", "psl", "typescript"],
+      "description": "How the contract is written; `prisma7` when an existing Prisma 7 schema is the source"
+    },
+    "contractEmitted": {
+      "type": "boolean"
+    },
+    "filesDeleted": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "filesRenamed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": ["from", "to"]
+      }
+    },
+    "filesWritten": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "packagesInstalled": {
+      "type": "object",
+      "properties": {
+        "deps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "devDeps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requiredPeers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "outcome": {
+                "enum": ["already-listed", "installed", "left-at-another-version", "to-install"]
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": ["name", "outcome", "version"]
+          }
+        },
+        "status": {
+          "enum": ["installed", "skipped"],
+          "description": "`skipped` under --skip-install"
+        }
+      },
+      "required": ["deps", "devDeps", "requiredPeers", "status"]
+    },
+    "schemaPath": {
+      "type": "string"
+    },
+    "targetPackage": {
+      "type": "object",
+      "description": "The database package init set up: its package name, and the short name --target takes when it is listed",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "shortName": {
+          "type": "string"
+        }
+      },
+      "required": ["name"]
+    },
+    "prisma7": {
+      "type": "object",
+      "description": "What the Prisma 7 path did beyond a normal run; absent on a normal run",
+      "properties": {
+        "packagesMoved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schemaPath": {
+          "type": "string"
+        },
+        "scriptsRewritten": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "configRenamedTo": {
+          "type": "string",
+          "description": "Absent when the config was already prisma7.config.*"
+        }
+      },
+      "required": ["packagesMoved", "schemaPath", "scriptsRewritten"]
+    }
+  },
+  "required": [
+    "authoring",
+    "contractEmitted",
+    "filesDeleted",
+    "filesRenamed",
+    "filesWritten",
+    "packagesInstalled",
+    "schemaPath",
+    "targetPackage"
+  ]
+}

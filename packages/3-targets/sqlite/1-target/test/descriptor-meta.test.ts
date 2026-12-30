@@ -7,6 +7,6 @@ describe('sqliteTargetDescriptorMeta', () => {
   });
 
   it('declares the expected defaultNamespaceId', () => {
-    expect(sqliteTargetDescriptorMeta.defaultNamespaceId).toBe('__unbound__');
+    expect(sqliteTargetDescriptorMeta.defaultNamespaceId).toBe('unbound');
   });
 });

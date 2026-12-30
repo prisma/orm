@@ -1,10 +1,21 @@
 import type { Contract } from '@internal/contract/types';
 import type {
   DatabaseCapabilitiesNotProvided,
+  DatabaseCapabilitiesNotProvidedFinding,
   DiffableNode,
 } from '@internal/framework-components/control';
+import type { CapabilitiesByVersion } from '@internal/sql-contract/capability-providers';
+import { DATABASE } from '@internal/sql-contract/capability-providers';
+import { capabilityKeysProvidedBy } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import { InvariantError } from '@internal/utils/invariant-error';
+import {
+  compareVersions,
+  type ParsedDatabaseVersion,
+  rowsOf,
+  type VersionRow,
+} from '../capabilities-by-version';
 
 /** The code of a verification that failed because the database does not provide a capability the contract requires of it. */
 export const VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED =
@@ -26,7 +37,7 @@ export const DATABASE_CAPABILITIES_NODE_KIND = 'database-capabilities';
  */
 export class DatabaseCapabilitiesNode implements DiffableNode {
   readonly nodeKind = DATABASE_CAPABILITIES_NODE_KIND;
-  readonly id = 'capabilities';
+  readonly id = 'requiredCapabilities';
 
   constructor() {
     Object.freeze(this);
@@ -39,4 +50,90 @@ export class DatabaseCapabilitiesNode implements DiffableNode {
   children(): readonly DiffableNode[] {
     return [];
   }
+}
+
+function firstRowIndexWith(rows: readonly VersionRow[], key: string): number | undefined {
+  const index = rows.findIndex((row) => row.capabilities.some((provided) => provided === key));
+  return index === -1 ? undefined : index;
+}
+
+function missingFinding(
+  required: readonly string[],
+  rows: readonly VersionRow[],
+  databaseVersion: string,
+  rowIndex: number,
+): DatabaseCapabilitiesNotProvidedFinding | undefined {
+  const missing = required
+    .flatMap((capability) => {
+      const firstIndex = firstRowIndexWith(rows, capability);
+      return firstIndex === undefined || firstIndex <= rowIndex ? [] : [{ capability, firstIndex }];
+    })
+    .sort((a, b) => a.firstIndex - b.firstIndex)
+    .map(({ capability, firstIndex }) => ({
+      capability,
+      firstVersion: rows[firstIndex]?.label ?? firstIndex,
+    }));
+  return missing.length === 0
+    ? undefined
+    : { kind: 'missing-capabilities', databaseVersion, capabilities: missing };
+}
+
+function unrecognizedFinding(
+  required: readonly string[],
+  rows: readonly VersionRow[],
+): DatabaseCapabilitiesNotProvidedFinding | undefined {
+  const unrecognized = required.filter(
+    (capability) => firstRowIndexWith(rows, capability) === undefined,
+  );
+  return unrecognized.length === 0
+    ? undefined
+    : { kind: 'unrecognized-capabilities', capabilities: unrecognized };
+}
+
+function versionFinding(
+  database: string,
+  required: readonly string[],
+  rows: readonly VersionRow[],
+  databaseVersion: ParsedDatabaseVersion,
+): DatabaseCapabilitiesNotProvidedFinding | undefined {
+  const rowIndex = rows.reduce(
+    (found, row, index) =>
+      compareVersions(row.version, databaseVersion.version) <= 0 ? index : found,
+    -1,
+  );
+  if (rowIndex !== -1) return missingFinding(required, rows, databaseVersion.label, rowIndex);
+  const oldest = rows[0];
+  if (oldest === undefined) {
+    throw new InvariantError(`The table of ${database} versions has no rows.`);
+  }
+  return {
+    kind: 'older-than-supported',
+    databaseVersion: databaseVersion.label,
+    oldestSupported: oldest.label,
+  };
+}
+
+/**
+ * What a database at `databaseVersion` does not provide of the database capabilities (`db.`) a contract requires, by `table`, or `undefined` when it provides them all. The database's version is read with the newest row not newer than it, and a version newer than every row with the newest. A `db.` key no row provides is not provided by any version. The connection's (`conn.`) are the client's to check against its adapter and driver. "First available in" holds because each row of a table holds every key of the row before it.
+ */
+export function databaseCapabilitiesNotProvidedByVersion(input: {
+  /** The database's name as messages write it, such as `PostgreSQL`. */
+  readonly database: string;
+  readonly table: CapabilitiesByVersion;
+  /** The contract's required capabilities. */
+  readonly required: readonly string[];
+  /** The database's version, or `undefined` when it could not be read. */
+  readonly databaseVersion: ParsedDatabaseVersion | undefined;
+  /** The statement that reports the database's version, which a finding names when the version could not be read. */
+  readonly versionQuery: string;
+}): DatabaseCapabilitiesNotProvided | undefined {
+  const required = capabilityKeysProvidedBy(input.required, DATABASE);
+  const rows = rowsOf(input.table);
+  const [first, ...rest] = [
+    input.databaseVersion === undefined
+      ? { kind: 'version-not-read' as const, versionQuery: input.versionQuery }
+      : versionFinding(input.database, required, rows, input.databaseVersion),
+    unrecognizedFinding(required, rows),
+  ].filter((finding) => finding !== undefined);
+  return first === undefined ? undefined : { database: input.database, findings: [first, ...rest] };
 }

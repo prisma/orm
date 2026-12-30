@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Plans carry their own authoring surface"
+description: "A migration class is itself a plan: it implements `MigrationPlan`, so the runner and the commands use it directly. A plan that the planner produces can also write itself as `migration.ts`, by `renderTypeScript()`. So the commands need no code for one database to write the file, and `migration new` calls `emptyMigration` for all of them."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 194 — Plans carry their own authoring surface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## At a glance
 
@@ -73,7 +82,7 @@ abstract class Migration<TOperation extends MigrationPlanOperation = MigrationPl
 
 ### Planner-produced plans render themselves
 
-Mongo's planner returns a `PlannerProducedMongoMigration` — a `Migration` subclass that also implements `MigrationPlanWithAuthoringSurface`. It holds the internal `OpFactoryCall[]` IR and uses it for both purposes: `get operations()` lowers the calls to runnable `MongoMigrationPlanOperation[]`, and `renderTypeScript()` renders them back to a TypeScript class the user can edit (see [ADR 195](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md) for the rendering model).
+Mongo's planner returns a `PlannerProducedMongoMigration` — a `Migration` subclass that also implements `MigrationPlanWithAuthoringSurface`. It holds the planner's calls, typed with the framework's `OpFactoryCall` interface, and uses them for both purposes: `get operations()` lowers the calls to runnable `MongoMigrationPlanOperation[]`, and `renderTypeScript()` renders them back to a TypeScript class the user can edit (see [ADR 195](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md) for the rendering model).
 
 ```ts
 class PlannerProducedMongoMigration

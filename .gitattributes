@@ -4,8 +4,6 @@
 # files nobody edited. Content detection still leaves binaries alone.
 * text=auto eol=lf
 
-# Mark ASCII recordings as generated so they don't inflate PR diff stats
-packages/1-framework/3-tooling/cli/recordings/ascii/** linguist-generated
 **/contract.d.ts linguist-generated
 **/contract.json linguist-generated
 **/end-contract.d.ts linguist-generated

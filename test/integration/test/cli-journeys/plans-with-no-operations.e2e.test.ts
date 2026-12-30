@@ -3,7 +3,7 @@
  *
  * `auth_users` is a table the application does not manage (`@@control(external)`): the planner plans nothing for it, but its columns are part of the contract's storage. Adding a column the table already has changes the storage hash and needs no operation.
  *
- * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the table that changed, and `migrate` moves the marker to the new hash. Journey N2 applies the same change with `db update`.
+ * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the table that changed, and `migrate` moves the signature to the new hash. Journey N2 applies the same change with `db update`.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -49,7 +49,6 @@ const TO_PSL = FROM_PSL.replace('  id Int @id\n\n', '  id    Int     @id\n  emai
 interface NoOperationsPlan {
   readonly operations: readonly unknown[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 async function emitContract(ctx: JourneyContext, psl: string, label: string): Promise<void> {
@@ -58,10 +57,10 @@ async function emitContract(ctx: JourneyContext, psl: string, label: string): Pr
   expect(emit.exitCode, `${label}: emit: ${emit.stderr}`).toBe(0);
 }
 
-async function markerHash(connectionString: string): Promise<unknown> {
+async function signatureHash(connectionString: string): Promise<unknown> {
   const { rows } = await sql(
     connectionString,
-    "SELECT core_hash FROM prisma_contract.marker WHERE space = 'app'",
+    "SELECT core_hash FROM prisma.signatures WHERE space = 'app'",
   );
   return rows[0]?.['core_hash'];
 }
@@ -71,7 +70,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase({ onReady: (cs) => sql(cs, AUTH_USERS_SQL) });
 
     it(
-      'names the changed table, and migrate moves the marker to the new hash',
+      'names the changed table, and migrate moves the signature to the new hash',
       async () => {
         const ctx = setupJourney({
           connectionString: db.connectionString,
@@ -97,7 +96,6 @@ withTempDir(({ createTempDir }) => {
               entityName: 'auth_users',
             },
           ],
-          summary: expect.stringContaining('What changed: table "public.auth_users".'),
         });
         const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
         expect(JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')), 'N1.05: ops.json').toEqual(
@@ -106,7 +104,7 @@ withTempDir(({ createTempDir }) => {
 
         const applied = await runMigrate(ctx);
         expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-        expect(await markerHash(db.connectionString), 'N1.06: the marker').toBe(
+        expect(await signatureHash(db.connectionString), 'N1.06: the signature').toBe(
           readEmittedContractStorageHash({ ...ctx, outputDir: ctx.testDir }),
         );
         const verify = await runDbVerify(ctx);
@@ -120,7 +118,7 @@ withTempDir(({ createTempDir }) => {
     const db = useDevDatabase({ onReady: (cs) => sql(cs, AUTH_USERS_SQL) });
 
     it(
-      'names the changed table and moves the marker to the new hash',
+      'names the changed table and moves the signature to the new hash',
       async () => {
         const ctx = setupJourney({
           connectionString: db.connectionString,
@@ -138,7 +136,7 @@ withTempDir(({ createTempDir }) => {
           parseJsonOutput<Record<string, unknown>>(update),
           'N2.04: names the changed table',
         ).toMatchObject({
-          plan: { operations: [] },
+          operations: [],
           changedStorageEntities: [
             {
               plane: 'storage',
@@ -147,9 +145,8 @@ withTempDir(({ createTempDir }) => {
               entityName: 'auth_users',
             },
           ],
-          summary: expect.stringContaining('What changed: table "public.auth_users".'),
         });
-        expect(await markerHash(db.connectionString), 'N2.04: the marker').toBe(
+        expect(await signatureHash(db.connectionString), 'N2.04: the signature').toBe(
           readEmittedContractStorageHash({ ...ctx, outputDir: ctx.testDir }),
         );
         const verify = await runDbVerify(ctx);

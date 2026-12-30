@@ -38,8 +38,8 @@ function createStubAdapterDescriptor(): SqlRuntimeAdapterDescriptor<'postgres'> 
           profile: {
             id: 'test-profile',
             target: 'postgres',
-            capabilities: {},
-            readMarker: async () => ({ kind: 'absent' as const }),
+            capabilities: [],
+            readSignature: async () => ({ kind: 'absent' as const }),
           },
           lower() {
             return Object.freeze({ sql: '', params: [] });
@@ -124,7 +124,7 @@ describe('createExecutionStack', () => {
     expect(context.contract).toEqual(contract);
     expect(context.codecDescriptors.descriptorFor('pg/text@1')).toBeDefined();
     expect(context.codecDescriptors.descriptorFor('pg/uuid@1')).toBeDefined();
-    expect(context.queryOperations.entries()['example']).toBeDefined();
+    expect(context.queryOperations.byName.get('example')).toHaveLength(1);
   });
 });
 

@@ -18,7 +18,7 @@ it(
   () =>
     withMongod(async ({ client, dbName }) => {
       const validator =
-        contract.storage.namespaces['__unbound__']?.entries.collection?.['items']?.validator;
+        contract.storage.namespaces['unbound']?.entries.collection?.['items']?.validator;
       if (validator === undefined) expect.unreachable('items has a validator');
       const db = client.db(dbName);
       await db.createCollection('items', {

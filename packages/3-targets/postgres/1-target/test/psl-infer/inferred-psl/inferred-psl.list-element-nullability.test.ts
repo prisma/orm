@@ -20,6 +20,7 @@ const elementCandidate = postgresRenderCheckExpressions({
   many: { elementNullable: false },
   memberValues: undefined,
   valueObject: undefined,
+  requiredInVariants: undefined,
 })[0];
 
 const derivedPrefix = composeCheckWirePrefix('users', 'tags', 'elementNotNull');

@@ -13,7 +13,9 @@ import { createTestCli } from '@prisma/cli-engine/testing';
 import { timeouts } from '@repo/test-utils';
 import { basename, dirname, join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { version as TOOLCHAIN_VERSION } from '../../package.json' with { type: 'json' };
 import type { InitContribution } from '../../src/commands/init/init-contribution';
+import { KNOWN_TARGET_PACKAGES } from '../../src/commands/init/target-packages';
 import { BIN_COMMANDS, BIN_GROUPS } from '../../src/orm/cli';
 import { createInitCommand } from '../../src/orm/init';
 import {
@@ -21,8 +23,12 @@ import {
   importFromProject,
   type ProjectImport,
 } from '../../src/orm/project-modules';
+import { RELEASE_VERSIONS, type ReleaseVersions } from '../../src/orm/release-versions';
+import { initWarningDiagnostics, initWarnings } from '../helpers/init-warnings';
 import { declareAddedPackages } from '../utils/fake-package-manager';
 import { fixtureContribution } from '../utils/fixture-contribution';
+import { MONGODB, PG } from '../utils/listed-drivers';
+import { noBuildScriptSetting } from '../utils/pnpm-build-script';
 import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywords';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
@@ -50,7 +56,10 @@ afterEach(() => {
 });
 
 /** The project's own resolver, with `<package>/init` answered by `loadInit`. */
-function harness(loadInit: ImportFromProject = importFromProject) {
+function harness(
+  loadInit: ImportFromProject = importFromProject,
+  releaseVersions: ReleaseVersions = RELEASE_VERSIONS,
+) {
   const commands: MountedTree = {
     ...BIN_COMMANDS,
     'orm init': createInitCommand({
@@ -58,7 +67,9 @@ function harness(loadInit: ImportFromProject = importFromProject) {
       importFromProject: (cwd, specifier) =>
         specifier.endsWith('/init') ? loadInit(cwd, specifier) : importFromProject(cwd, specifier),
       lookUpRegistryKeywords: noRegistryLookup,
+      locateBuildScriptSetting: noBuildScriptSetting,
       lookUpRegistryPeers: noRegistryPeersLookup,
+      releaseVersions,
     }),
   };
   return createTestCli({
@@ -84,13 +95,6 @@ async function postgresWith(
     ),
   );
   return loadsAs({ kind: 'loaded', module: { default: contribution } });
-}
-
-function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? Reflect.get(terminal, 'envelope')
-    : undefined;
 }
 
 function writeProjectFile(relative: string, content: string): void {
@@ -123,6 +127,40 @@ function writePackage(
 
 describe('init takes the project from the facade', () => {
   it(
+    'installs a listed facade at the version released with this toolchain',
+    async () => {
+      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
+
+      await harness().run(STARTER, { cwd: projectDir });
+
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'installs an Early Access facade at the version it was released at, not at the root version',
+    async () => {
+      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
+
+      await harness(
+        importFromProject,
+        new Map([
+          ['@prisma/orm-mongo', '8.1.1-ea.0'],
+          ['@prisma/orm-toolchain', '8.1.1'],
+        ]),
+      ).run(['orm', 'init', '--target', 'mongo', '--authoring', 'psl', '--json'], {
+        cwd: projectDir,
+      });
+
+      expect(installs).toEqual([['add', '@prisma/orm-mongo@8.1.1-ea.0', 'dotenv', MONGODB]]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'installs the facade before it asks anything about the project',
     async () => {
       script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
@@ -135,11 +173,13 @@ describe('init takes the project from the facade', () => {
         answers: ['postgres'],
       });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED' }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        error: { code: 'CLI.INIT_INSTALL_FAILED' },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -151,31 +191,16 @@ describe('init takes the project from the facade', () => {
 
       const run = await harness().run(STARTER, { cwd: projectDir });
 
-      expect(run.exitCode).toBe(4);
-      expect(envelopeOf(run)).toMatchObject({
-        ok: true,
-        exitCode: 4,
-        diagnostics: [{ code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } }],
+      expect(run.exitCode).toBe(2);
+      expect(run.envelope).toMatchObject({
+        ok: false,
+        exitCode: 2,
+        error: { code: 'CLI.INIT_INSTALL_FAILED', meta: { filesWritten: [] } },
       });
-      expect(run.presented?.data).toMatchObject({
-        target: 'postgres',
-        authoring: 'psl',
-        filesWritten: [],
-        packagesInstalled: { status: 'failed', deps: [], devDeps: [] },
-        prisma7: null,
-      });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
       expect(projectEntries()).toEqual([]);
-      script = [{ exitCode: 1, stderr: 'ENOTFOUND registry.npmjs.org' }];
-      const human = await harness().run(
-        STARTER.filter((arg) => arg !== '--json'),
-        { cwd: projectDir },
-      );
-      expect(human.presented?.presentation.human).toContainEqual({
-        kind: 'summary',
-        status: 'warn',
-        text: 'Nothing was written. Finish the steps above, then run `prisma orm init` again.',
-      });
     },
     timeouts.coldTransformImport,
   );
@@ -189,23 +214,47 @@ describe('init takes the project from the facade', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
           meta: {
             packageName: '@prisma/orm-postgres',
-            installCommand: 'pnpm add @prisma/orm-postgres pg',
+            installCommand: `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"`,
           },
           nextActions: expect.arrayContaining([
             expect.objectContaining({
-              label: expect.stringContaining('`pnpm add @prisma/orm-postgres pg`'),
+              label: expect.stringContaining(
+                `\`pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} "${PG}"\``,
+              ),
             }),
           ]),
         },
       });
       expect(installs).toEqual([]);
       expect(projectEntries()).toEqual([]);
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
+    'leaves a driver the project lists out of the install command it names',
+    async () => {
+      writeProjectFile(
+        'package.json',
+        JSON.stringify({ name: 'app', dependencies: { pg: '8.22.1' } }),
+      );
+
+      const run = await harness(loadsAs({ kind: 'not-installed' })).run(
+        [...STARTER, '--skip-install'],
+        { cwd: projectDir },
+      );
+
+      expect(run.envelope).toMatchObject({
+        error: {
+          meta: { installCommand: `pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION}` },
+        },
+      });
     },
     timeouts.coldTransformImport,
   );
@@ -218,17 +267,19 @@ describe('init takes the project from the facade', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
           summary: '@prisma/orm-postgres cannot be found from the project',
-          why: '`pnpm add @prisma/orm-postgres dotenv pg` succeeded, but @prisma/orm-postgres cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.',
+          why: `\`pnpm add @prisma/orm-postgres@${TOOLCHAIN_VERSION} dotenv "${PG}"\` succeeded, but @prisma/orm-postgres cannot be found from the project, so init cannot read its init contribution. No scaffold file was written.`,
           meta: { packageName: '@prisma/orm-postgres' },
         },
       });
-      expect(JSON.stringify(envelopeOf(run))).not.toContain('--skip-install');
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(JSON.stringify(run.envelope)).not.toContain('--skip-install');
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
     },
     timeouts.coldTransformImport,
   );
@@ -247,19 +298,68 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_AUTHORING_UNSUPPORTED',
           meta: { packagesAdded: ['dotenv', 'pg'] },
         },
       });
-      expect(installs).toEqual([['add', 'dotenv', 'pg']]);
+      expect(installs).toEqual([['add', 'dotenv', PG]]);
       expect(
         JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8')).dependencies[
           '@prisma/orm-postgres'
         ],
       ).toBe('~8.0.0-rc.1');
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it.each(KNOWN_TARGET_PACKAGES)(
+    'never asks for a driver of $packageName without a range',
+    async ({ shortName, driverRanges }) => {
+      const run = await harness().run(
+        ['orm', 'init', '--target', shortName, '--authoring', 'psl', '--json'],
+        { cwd: projectDir },
+      );
+
+      const drivers = Object.keys(driverRanges);
+      expect(run.exitCode).toBe(0);
+      expect(
+        installs
+          .flat()
+          .filter((arg) => drivers.some((name) => arg === name || arg.startsWith(`${name}@`))),
+      ).toEqual(Object.entries(driverRanges).map(([name, range]) => `${name}@${range}`));
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it.each([
+    [
+      'the range of a facade it leaves in place',
+      { '@prisma/orm-postgres': '~8.0.0-rc.1' },
+      ['add', 'dotenv', 'pg@^7.0.0'],
+    ],
+    [
+      'the range in the list when it replaces the facade on disk',
+      {},
+      ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+    ],
+  ])(
+    'asks for the driver at %s',
+    async (_case, dependencies, firstInstall) => {
+      writeProjectFile('package.json', JSON.stringify({ name: 'app', dependencies }));
+      writePackage(
+        '@prisma/orm-postgres',
+        { version: '8.0.0-rc.1', peerDependencies: { pg: '^7.0.0' } },
+        {},
+      );
+
+      await harness(await postgresWith({ authoringModes: ['typescript'] })).run(STARTER, {
+        cwd: projectDir,
+      });
+
+      expect(installs).toEqual([firstInstall]);
     },
     timeouts.coldTransformImport,
   );
@@ -305,7 +405,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({ error: { code: 'CLI.INIT_AUTHORING_UNSUPPORTED' } });
+      expect(run.envelope).toMatchObject({ error: { code: 'CLI.INIT_AUTHORING_UNSUPPORTED' } });
       expect(installs).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -321,7 +421,7 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
       });
 
-      const envelope = envelopeOf(run);
+      const envelope = run.envelope;
       expect(envelope).toMatchObject({ error: { code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE' } });
       expect(JSON.stringify(envelope)).not.toContain('packagesAdded');
       expect(JSON.stringify(envelope)).not.toContain('remove them with');
@@ -342,8 +442,10 @@ describe('init takes the project from the facade', () => {
 
         const run = await harness().run(STARTER, { cwd: outside });
 
-        expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
-        expect(envelopeOf(run)).toMatchObject({
+        expect(installs).toEqual([
+          ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+        ]);
+        expect(run.envelope).toMatchObject({
           ok: false,
           error: {
             code: 'CLI.INIT_TARGET_PACKAGE_NOT_INSTALLED',
@@ -373,7 +475,7 @@ describe('init takes the project from the facade', () => {
 
       const run = await harness().run([...STARTER, '--skip-install'], { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -393,7 +495,7 @@ describe('init takes the project from the facade', () => {
       });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -410,7 +512,9 @@ describe('init takes the project from the facade', () => {
           ]),
         },
       });
-      expect(installs).toEqual([['add', '@prisma/orm-postgres', 'dotenv', 'pg']]);
+      expect(installs).toEqual([
+        ['add', `@prisma/orm-postgres@${TOOLCHAIN_VERSION}`, 'dotenv', PG],
+      ]);
       expect(projectEntries()).toEqual([]);
     },
     timeouts.coldTransformImport,
@@ -424,7 +528,7 @@ describe('init takes the project from the facade', () => {
       ).run(STARTER, { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -480,7 +584,7 @@ describe('init takes the project from the facade', () => {
       const run = await harness().run([...STARTER, '--skip-install'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -501,7 +605,7 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
       });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_AUTHORING_SCHEMA_PATH_MISMATCH' },
       });
@@ -543,7 +647,7 @@ describe('init takes the project from the facade', () => {
     async (_case, makeHarness, argv, code) => {
       const run = await (await makeHarness()).run(argv, { cwd: projectDir });
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code,
@@ -566,7 +670,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_CONTRIBUTION_UNAVAILABLE',
@@ -601,7 +705,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_INVALID_FLAG_VALUE', meta: { flag: 'schema-path' } },
       });
@@ -646,6 +750,40 @@ describe('init takes the project from the facade', () => {
   );
 
   it(
+    'warns, even under --strict-probe, about a server older than the minimum the package states',
+    async () => {
+      const loadInit = await postgresWith({
+        probe: async () => ({ kind: 'server-version', serverVersion: '9.6' }),
+      });
+
+      const run = await harness(loadInit).run(
+        [
+          ...STARTER,
+          '--skip-install',
+          '--probe-db',
+          '--strict-probe',
+          '--confirm',
+          basename(projectDir),
+        ],
+        { cwd: projectDir, env: { DATABASE_URL: 'postgres://localhost:5432/db' } },
+      );
+
+      expect({ exitCode: run.exitCode, warnings: initWarningDiagnostics(run) }).toEqual({
+        exitCode: 0,
+        warnings: expect.arrayContaining([
+          {
+            code: 'CLI.INIT_DATABASE_BELOW_MINIMUM',
+            summary: expect.stringContaining(
+              'server reports version 9.6, below the declared minimum',
+            ),
+          },
+        ]),
+      });
+    },
+    timeouts.coldTransformImport,
+  );
+
+  it(
     'warns about a malformed probe answer, and fails on it only under --strict-probe',
     async () => {
       const loadInit = await postgresWith({
@@ -658,13 +796,16 @@ describe('init takes the project from the facade', () => {
         env,
       });
       expect(warned.exitCode).toBe(0);
-      expect(warned.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
-          expect.stringContaining(
-            'Skipped --probe-db: the probe of @prisma/orm-postgres gave a malformed answer',
-          ),
+      expect(initWarningDiagnostics(warned)).toEqual(
+        expect.arrayContaining([
+          {
+            code: 'CLI.INIT_PROBE_FAILED',
+            summary: expect.stringContaining(
+              'Skipped --probe-db: the probe of @prisma/orm-postgres gave a malformed answer',
+            ),
+          },
         ]),
-      });
+      );
 
       const strict = await harness(loadInit).run(
         [
@@ -677,7 +818,7 @@ describe('init takes the project from the facade', () => {
         ],
         { cwd: projectDir, env },
       );
-      expect(envelopeOf(strict)).toMatchObject({
+      expect(strict.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_PROBE_FAILED',
@@ -696,7 +837,7 @@ describe('init takes the project from the facade', () => {
         { cwd: projectDir },
       );
 
-      expect(envelopeOf(run)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CLI.INIT_AUTHORING_UNSUPPORTED',
@@ -751,11 +892,11 @@ describe('init takes the project from the facade', () => {
         cwd: projectDir,
         env,
       });
-      expect(warned.presented?.data).toMatchObject({
-        warnings: expect.arrayContaining([
+      expect(initWarnings(warned)).toEqual(
+        expect.arrayContaining([
           'Skipped --probe-db: @prisma/orm-postgres cannot check the server.',
         ]),
-      });
+      );
 
       const strict = await harness(loadInit).run(
         [
@@ -768,7 +909,7 @@ describe('init takes the project from the facade', () => {
         ],
         { cwd: projectDir, env },
       );
-      expect(envelopeOf(strict)).toMatchObject({
+      expect(strict.envelope).toMatchObject({
         ok: false,
         error: { code: 'CLI.INIT_PROBE_FAILED' },
       });

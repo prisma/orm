@@ -1,4 +1,5 @@
 import type {
+  CapabilityMixin,
   ContractSourceContext,
   ContractSourceDiagnostic,
 } from '@internal/config/config-types';
@@ -25,7 +26,6 @@ export function contractSourceContextFromControlStack(
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [],
-    capabilities: stack.capabilities,
     defaultNamespaceId: stack.target.defaultNamespaceId,
     ...overrides,
   };
@@ -42,7 +42,11 @@ export interface BoundPslSchema {
 
 export function bindPslSchema(
   schema: string,
-  options: { readonly context: ContractSourceContext; readonly sourceId?: string },
+  options: {
+    readonly context: ContractSourceContext;
+    readonly sourceId?: string;
+    readonly capabilityMixins?: readonly CapabilityMixin[];
+  },
 ): BoundPslSchema {
   const { context } = options;
   const {
@@ -57,6 +61,7 @@ export function bindPslSchema(
     defaultNamespaceId: context.defaultNamespaceId,
   });
   const { binder, diagnostics: binderDiagnostics } = createBinder({
+    capabilityMixins: options.capabilityMixins ?? [],
     symbolTable,
     sources,
     context,

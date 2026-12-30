@@ -1,13 +1,22 @@
-import type { ContractModel, PlanMeta, StorageBase } from '@internal/contract/types';
-import type { MongoModelStorage } from '@internal/mongo-contract';
+import type { ContractField, ContractModel, PlanMeta, StorageBase } from '@internal/contract/types';
+import { type MongoModelStorage, ownFieldStoredAs } from '@internal/mongo-contract';
 import type {
+  MongoAggExpr,
   MongoFieldShape,
+  MongoFilterExpr,
   MongoPipelineStage,
   MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
 import {
   AggregateCommand,
+  MongoAggCond,
+  MongoAggFieldRef,
+  MongoAggLiteral,
+  MongoAggMap,
+  MongoAggOperator,
   MongoAndExpr,
+  MongoExprFilter,
+  MongoFieldFilter,
   MongoLimitStage,
   MongoLookupStage,
   MongoMatchStage,
@@ -19,6 +28,7 @@ import {
 import { contractModelToMongoResultShape } from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
+import { keptStoredKeys, projectionOf } from './selection';
 
 function isToOne(include: MongoIncludeExpr): boolean {
   return include.cardinality === 'N:1' || include.cardinality === '1:1';
@@ -38,21 +48,77 @@ function includeShape(
     : { kind: 'array', nullable: false, element: { kind: 'document', nullable: false, fields } };
 }
 
-function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineStage[] {
+function fieldStoredAs(
+  model: ContractModel<MongoModelStorage>,
+  storedName: string,
+): ContractField | undefined {
+  const name = ownFieldStoredAs(model, storedName);
+  return name === undefined ? undefined : model.fields[name];
+}
+
+const ROOT_KEY = 'root_key';
+const NULL = MongoAggLiteral.of(null);
+
+/** `expr` when it is an array, otherwise an array of its one value, where a missing value is null. */
+function asList(expr: MongoAggExpr): MongoAggExpr {
+  return MongoAggCond.of(
+    MongoAggOperator.of('$isArray', [expr]),
+    expr,
+    MongoAggMap.of(MongoAggLiteral.of([0]), MongoAggOperator.of('$ifNull', [expr, NULL]), 'item'),
+  );
+}
+
+/** `$lookup` joins a null or missing key, and an empty list, to every null or missing key. A foreign list can hold a null beside the key that matched, so there the two keys must share a value that is not null. */
+function nonNullKeyMatched(foreignField: string, foreignIsList: boolean): MongoFilterExpr {
+  if (!foreignIsList) return MongoFieldFilter.neq(foreignField, null);
+  const shared = MongoAggOperator.of('$setIntersection', [
+    asList(MongoAggFieldRef.of(`$${ROOT_KEY}`)),
+    asList(MongoAggFieldRef.of(foreignField)),
+  ]);
+  const sharedValues = MongoAggOperator.of('$setDifference', [shared, MongoAggLiteral.of([null])]);
+  return MongoExprFilter.of(MongoAggOperator.of('$ne', [sharedValues, MongoAggLiteral.of([])]));
+}
+
+function compileLookup(
+  include: MongoIncludeExpr,
+  model: ContractModel<MongoModelStorage>,
+): MongoLookupStage {
+  const { from, localField, foreignField, alias, targetModel, variantFilter } = include;
+  const localIsList = Boolean(fieldStoredAs(model, localField)?.many);
+  const foreignIsList = Boolean(fieldStoredAs(targetModel, foreignField)?.many);
+  const keyCanBeNull = localField !== '_id' && foreignField !== '_id';
+  const matchesOneAtMost = foreignField === '_id' && !localIsList;
+
+  const pipeline: MongoPipelineStage[] = [];
+  if (variantFilter !== undefined) pipeline.push(new MongoMatchStage(variantFilter));
+  if (keyCanBeNull) {
+    pipeline.push(new MongoMatchStage(nonNullKeyMatched(foreignField, foreignIsList)));
+  }
+  if (isToOne(include) && !matchesOneAtMost) pipeline.push(new MongoLimitStage(1));
+
+  return new MongoLookupStage({
+    from,
+    localField,
+    foreignField,
+    as: alias,
+    ...(pipeline.length === 0 ? {} : { pipeline }),
+    ...(keyCanBeNull && foreignIsList
+      ? { let_: { [ROOT_KEY]: MongoAggFieldRef.of(localField) } }
+      : {}),
+  });
+}
+
+function compileIncludes(
+  includes: readonly MongoIncludeExpr[],
+  model: ContractModel<MongoModelStorage>,
+): MongoPipelineStage[] {
   const stages: MongoPipelineStage[] = [];
 
   for (const inc of includes) {
-    stages.push(
-      new MongoLookupStage({
-        from: inc.from,
-        localField: inc.localField,
-        foreignField: inc.foreignField,
-        as: inc.relationName,
-      }),
-    );
+    stages.push(compileLookup(inc, model));
 
     if (isToOne(inc)) {
-      stages.push(new MongoUnwindStage(`$${inc.relationName}`, true));
+      stages.push(new MongoUnwindStage(`$${inc.alias}`, true));
     }
   }
 
@@ -61,7 +127,7 @@ function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineSt
 
 export function compileMongoQuery(
   collection: string,
-  state: MongoCollectionState,
+  state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
   storage: Pick<StorageBase, 'namespaces'>,
@@ -73,10 +139,6 @@ export function compileMongoQuery(
     stages.push(new MongoMatchStage(singleFilter));
   } else if (state.filters.length > 1) {
     stages.push(new MongoMatchStage(MongoAndExpr.of([...state.filters])));
-  }
-
-  if (state.includes.length > 0) {
-    stages.push(...compileIncludes(state.includes));
   }
 
   if (state.orderBy) {
@@ -91,18 +153,11 @@ export function compileMongoQuery(
     stages.push(new MongoLimitStage(state.limit));
   }
 
-  if (state.selectedFields && state.selectedFields.length > 0) {
-    const projection: Record<string, 0 | 1> = {};
-    for (const field of state.selectedFields) {
-      projection[field] = 1;
-    }
-    for (const inc of state.includes) {
-      projection[inc.relationName] = 1;
-    }
-    if (!Object.hasOwn(projection, '_id')) {
-      projection['_id'] = 0;
-    }
-    stages.push(new MongoProjectStage(projection));
+  stages.push(...compileIncludes(state.includes, model));
+
+  const kept = keptStoredKeys(state);
+  if (kept !== undefined) {
+    stages.push(new MongoProjectStage(projectionOf(kept)));
   }
 
   const meta: PlanMeta = {
@@ -112,14 +167,10 @@ export function compileMongoQuery(
   };
   const command = new AggregateCommand(collection, stages);
 
-  const selection =
-    state.selectedFields !== undefined && state.selectedFields.length > 0
-      ? state.selectedFields
-      : undefined;
   const resultShape = contractModelToMongoResultShape(model, {
-    ...ifDefined('selection', selection),
+    ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
-      state.includes.map((inc) => [inc.relationName, includeShape(inc, storage)]),
+      state.includes.map((inc) => [inc.alias, includeShape(inc, storage)]),
     ),
     storage,
   });

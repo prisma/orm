@@ -8,7 +8,7 @@ import {
 import { contractSnapshotDir } from '@internal/migration-tools/contract-snapshot-store';
 import { notOk, ok } from '@internal/utils/result';
 import { docsUrlFor, structuredError } from '@internal/utils/structured-error';
-import type { EngineEvent, StreamEvent } from '@prisma/cli-engine';
+import type { EngineEvent } from '@prisma/cli-engine';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +17,9 @@ import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
 import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { dbUpdateRunnerFailureError } from '../../src/utils/db-update-failure';
-import { stdoutErrorMeta, stdoutFrames } from '../helpers/json-frames';
+import { stdoutEnvelope, stdoutErrorMeta } from '../helpers/envelope';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
+import { resultMatchingOutputSchema } from '../helpers/output-schema';
 import { NOT_RECORDED, reference, toEmitted } from '../utils/plan-origins';
 import { createTestProjectDir, writeProjectManifest } from '../utils/test-project-dir';
 
@@ -36,7 +37,10 @@ const MISSING_COLUMN: SchemaDiffIssue = {
   expected: { id: 'id', nodeKind: 'sql-column', isEqualTo: () => false, children: () => [] },
 };
 
-const WARNING = { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' };
+const WARNING = {
+  kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
+  summary: 'control policy suppressed: table "auth.x"',
+};
 
 const mocks = {
   connect: vi.fn(),
@@ -68,7 +72,7 @@ afterAll(() => {
 const DESCRIPTOR = { familyId: 'sql', targetId: 'postgres', version: '1.0.0', create: () => ({}) };
 
 const DEST_HASH = 'd'.repeat(64);
-const MARKER_HASH = 'a'.repeat(64);
+const SIGNATURE_HASH = 'a'.repeat(64);
 const CONNECTION = 'postgres://user:secret@localhost:5432/appdb';
 
 let projectDir: string;
@@ -80,7 +84,7 @@ beforeEach(() => {
   writeProjectManifest(projectDir);
   writeFileSync(
     join(projectDir, 'contract.json'),
-    JSON.stringify({ formatVersion: 1, storage: { storageHash: MARKER_HASH } }),
+    JSON.stringify({ formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } }),
   );
   writeFileSync(join(projectDir, 'contract.d.ts'), 'export type Contract = never;\n');
   mocks.connect.mockReset().mockResolvedValue(undefined);
@@ -126,7 +130,7 @@ function applySuccess(): Record<string, unknown> {
       ],
     },
     execution: { operationsPlanned: 2, operationsExecuted: 2 },
-    marker: { storageHash: MARKER_HASH },
+    signature: { storageHash: SIGNATURE_HASH },
     perSpace: [
       {
         spaceId: 'app',
@@ -135,7 +139,7 @@ function applySuccess(): Record<string, unknown> {
           { id: 'op-1', label: 'add column user.nickname', operationClass: 'additive' },
           { id: 'op-2', label: 'drop relation legacy', operationClass: 'destructive' },
         ],
-        marker: { storageHash: MARKER_HASH },
+        signature: { storageHash: SIGNATURE_HASH },
       },
     ],
     summary: 'Database updated',
@@ -168,16 +172,12 @@ function harness(config: Record<string, unknown> = ormConfig()) {
   return createOrmTestCli({ commands, groups, orm: config });
 }
 
-function envelopeOf(json: readonly StreamEvent[]): unknown {
-  const terminal = json.at(-1);
-  return terminal?.kind === 'result' ? terminal.envelope : undefined;
-}
-
 function stepEvents(events: readonly EngineEvent[]): readonly EngineEvent[] {
   return events.filter((event) => event.kind === 'step-started' || event.kind === 'step-finished');
 }
 
 const PROFILE_TO_USER = {
+  verb: 'rename',
   statement: {
     kind: 'rename',
     entity: 'model',
@@ -186,6 +186,17 @@ const PROFILE_TO_USER = {
   },
   operationIndexes: [0, 1],
   description: 'rename model "Profile" to "User"',
+};
+
+/** The statement as the result reports it, without the description for people. */
+const PROFILE_TO_USER_REPORTED = {
+  statement: {
+    kind: 'rename',
+    entity: 'model',
+    fromCoordinate: { namespaceId: 'app', model: 'Profile' },
+    toCoordinate: { namespaceId: 'app', model: 'User' },
+  },
+  operationIndexes: PROFILE_TO_USER.operationIndexes,
 };
 
 describe('db update --rename', () => {
@@ -226,7 +237,7 @@ describe('db update --rename', () => {
         },
       ],
     });
-    expect(run.presented?.data).toMatchObject({ appliedStatements: [PROFILE_TO_USER] });
+    expect(run.presented?.data).toMatchObject({ appliedStatements: [PROFILE_TO_USER_REPORTED] });
   });
 
   it('says which field gets a temporary value in existing rows: before the run, that migration plan --backfill chooses it; after it, to update the rows', async () => {
@@ -250,7 +261,7 @@ describe('db update --rename', () => {
     expect(dryRun.presented?.presentation.human).toContainEqual({
       kind: 'summary',
       status: 'warn',
-      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`prisma-test db migrate\`.`,
+      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`,
     });
     expect(applied.presented?.presentation.human).toContainEqual({
       kind: 'summary',
@@ -350,8 +361,8 @@ describe('db update --rename', () => {
       ok({
         ...planSuccess(),
         temporaryValues: [{ field: 'User.email', value: "''" }],
-        databaseStorageHash: MARKER_HASH,
-        migrationPlan: toEmitted(reference(MARKER_HASH)),
+        databaseStorageHash: SIGNATURE_HASH,
+        migrationPlan: toEmitted(reference(SIGNATURE_HASH)),
       }),
     );
     const run = await harness().run(['db', 'update', '--dry-run'], {
@@ -362,7 +373,7 @@ describe('db update --rename', () => {
     expect(run.presented?.presentation.human).toContainEqual({
       kind: 'summary',
       status: 'warn',
-      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from ${MARKER_HASH} --backfill User.email\`, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`prisma-test db migrate\`.`,
+      text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from ${SIGNATURE_HASH} --backfill User.email\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`prisma-test db migrate\`.`,
     });
     expect(run.presented?.data).not.toHaveProperty('databaseStorageHash');
     expect(run.presented?.data).not.toHaveProperty('migrationPlan');
@@ -400,11 +411,11 @@ describe('db update --rename', () => {
     });
     expect(json.presented?.data).toMatchObject({
       dataLoss: [
-        { operationIndex: 0, subject: legacy, text: 'Legacy', loss: 'drop', answered: false },
+        { operationIndex: 0, subject: legacy, argument: 'Legacy', loss: 'drop', answered: false },
         {
           operationIndex: 0,
           subject: age,
-          text: 'User.age',
+          argument: 'User.age',
           loss: 'typeChange',
           answered: false,
         },
@@ -472,7 +483,7 @@ describe('db update --rename', () => {
     });
 
     expect(run.presented?.data).toMatchObject({
-      accessChanges: [{ operationIndex: 0, subject: user, text: 'User', answered: true }],
+      accessChanges: [{ operationIndex: 0, subject: user, argument: 'User', answered: true }],
     });
   });
 
@@ -559,17 +570,17 @@ describe('db update --rename', () => {
       dataLoss: [
         {
           answered: true,
-          answeredBy: { verb: 'delete', text: 'billing' },
+          answeredBy: { verb: 'delete', argument: 'billing' },
           removedNamespace: 'billing',
         },
         {
           answered: true,
-          answeredBy: { verb: 'delete', text: 'billing' },
+          answeredBy: { verb: 'delete', argument: 'billing' },
           removedNamespace: 'billing',
         },
       ],
       removedNamespaces: [
-        { namespaceId: 'billing', answeredBy: { verb: 'delete', text: 'billing' } },
+        { namespaceId: 'billing', answeredBy: { verb: 'delete', argument: 'billing' } },
       ],
       addedNamespaces: [],
     });
@@ -690,7 +701,7 @@ describe('db update --rename', () => {
       temporaryValue: {
         kind: 'summary',
         status: 'warn',
-        text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email --config 'my app/prisma.config.ts'\`, run \`node <migration directory>/migration.ts --config 'my app/prisma.config.ts'\` for the directory it writes, and apply it with \`prisma-test db migrate --advance-ref qa --config 'my app/prisma.config.ts' --db <url>\`.`,
+        text: `Field "User.email" would get the temporary value '' where existing data has none. To choose the value instead, plan a migration with \`prisma-test migration plan --from db --backfill User.email --config 'my app/prisma.config.ts'\`; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts --config 'my app/prisma.config.ts'\`; then run \`prisma-test db migrate --advance-ref qa --config 'my app/prisma.config.ts' --db <url>\`.`,
       },
     });
   });
@@ -735,15 +746,13 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(0);
-    expect(run.presented?.data).toMatchObject({
-      ok: true,
+    expect(resultMatchingOutputSchema('db update', run.envelope)).toMatchObject({
       mode: 'apply',
-      plan: { targetId: 'postgres', destination: { storageHash: DEST_HASH } },
+      target: { familyId: 'sql', id: 'postgres' },
+      to: DEST_HASH,
       execution: { operationsPlanned: 2, operationsExecuted: 2 },
-      marker: { storageHash: MARKER_HASH },
-      advancedRef: { name: 'db', hash: MARKER_HASH },
-      plannedAdvanceRef: null,
-      summary: 'Database updated',
+      signature: { storageHash: SIGNATURE_HASH },
+      advancedRef: { name: 'db', hash: SIGNATURE_HASH },
     });
   });
 
@@ -855,8 +864,8 @@ describe('db update', () => {
             { label: 'drop relation legacy', status: 'warn' },
             {
               label: [
-                { text: 'marker ', tone: 'muted' },
-                { text: MARKER_HASH, tone: 'identifier' },
+                { text: 'signed with contract ', tone: 'muted' },
+                { text: SIGNATURE_HASH, tone: 'identifier' },
               ],
             },
           ],
@@ -879,7 +888,7 @@ describe('db update', () => {
 
     expect(rendered).toContain('App space');
     expect(rendered).toMatch(/├─ add column user\.nickname/);
-    expect(rendered).toMatch(new RegExp(`└─ .*marker ${MARKER_HASH}`));
+    expect(rendered).toMatch(new RegExp(`└─ .*signed with contract ${SIGNATURE_HASH}`));
     expect(run.stdout).toBe('');
   });
 
@@ -887,7 +896,7 @@ describe('db update', () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
         {
-          kind: 'suppressed',
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
           summary: 'Column user.legacy is dropped without a backfill',
           why: 'Its values are lost.',
         },
@@ -897,32 +906,24 @@ describe('db update', () => {
 
     const run = await harness().run(['db', 'update'], {
       cwd: projectDir,
-      isTty: { stdout: true },
+      isTty: { stdout: true, stderr: true },
     });
 
-    expect({
-      exitCode: run.exitCode,
-      messages: run.events.filter((event) => event.kind === 'message' && event.severity === 'warn'),
-      warnings: (run.presented?.presentation.human ?? []).filter(
-        (block) =>
-          block.kind === 'summary' &&
-          block.status === 'warn' &&
-          block.text !== 'This migration contains destructive operations that may cause data loss.',
-      ),
-    }).toEqual({
-      exitCode: 0,
-      messages: [],
-      warnings: [
-        {
-          kind: 'summary',
-          status: 'warn',
-          text: 'Column user.legacy is dropped without a backfill. Its values are lost.',
-        },
-      ],
-    });
+    expect(run.exitCode).toBe(0);
+    expect(run.presented?.diagnostics).toEqual([
+      {
+        code: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
+        severity: 'warn',
+        summary: 'Column user.legacy is dropped without a backfill',
+        why: 'Its values are lost.',
+        nextActions: [],
+        meta: {},
+      },
+    ]);
+    expect(stripAnsi(run.stderr)).toContain('Column user.legacy is dropped without a backfill');
   });
 
-  it('says how many operations had nothing to do when fewer ran than were planned', async () => {
+  it('says how many operations had nothing left to do when fewer ran than were planned', async () => {
     mocks.dbUpdate.mockResolvedValue(
       ok({ ...applySuccess(), execution: { operationsPlanned: 2, operationsExecuted: 1 } }),
     );
@@ -935,7 +936,7 @@ describe('db update', () => {
     expect((run.presented?.presentation.human ?? [])[1]).toEqual({
       kind: 'summary',
       status: 'ok',
-      text: 'Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing to do, since their postchecks already held',
+      text: 'Applied 1 of 2 operation(s) across 1 contract space; the other 1 had nothing left to do',
     });
   });
 
@@ -1010,7 +1011,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CONFIG.DB_CONNECTION_REQUIRED' },
     });
@@ -1029,7 +1030,7 @@ describe('db update', () => {
     ).run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'CLI.FILE_NOT_FOUND' },
     });
@@ -1042,7 +1043,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: { code: 'MIGRATION.PLANNING_FAILED' },
     });
@@ -1055,7 +1056,7 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: {
           code: 'CONTRACT.DEFAULT_INVALID',
@@ -1083,7 +1084,10 @@ describe('db update', () => {
   it('reports the planner`s warnings even when the apply fails', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([
-        { kind: 'suppressed', summary: 'control policy suppressed: table "auth.x"' },
+        {
+          kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
+          summary: 'control policy suppressed: table "auth.x"',
+        },
       ]);
       return notOk(
         dbUpdateRunnerFailureError(
@@ -1102,11 +1106,6 @@ describe('db update', () => {
       isTty: { stdout: true, stderr: true },
     });
 
-    expect(run.events).toContainEqual({
-      kind: 'message',
-      severity: 'warn',
-      text: 'control policy suppressed: table "auth.x"',
-    });
     expect(stripAnsi(run.stderr)).toContain('control policy suppressed: table "auth.x"');
   });
 
@@ -1129,45 +1128,43 @@ describe('db update', () => {
       cwd: projectDir,
     });
 
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.EXECUTION_FAILED',
         nextActions: [
           {
             label:
-              'Drop or change view billing.v_paid in the database yourself, then re-run `prisma-test db update --delete billing`',
+              'Drop or change view billing.v_paid in the database yourself; then run `prisma-test db update --delete billing`',
           },
         ],
       },
     });
   });
 
-  it('lists the planner`s warnings in the --json result of a successful run as plannerWarnings', async () => {
+  it('reports the planner`s warnings of a successful run as warn diagnostics, with their data in meta', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([WARNING]);
       return ok(applySuccess());
     });
 
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-    const frames = stdoutFrames(run.stdout);
+    const envelope = stdoutEnvelope(run.stdout);
 
-    expect({
-      exitCode: run.exitCode,
-      messages: frames.filter((frame) => frame['kind'] === 'message'),
-      result: (frames.at(-1) as { envelope: { result: Record<string, unknown> } }).envelope.result,
-    }).toEqual({
-      exitCode: 0,
-      messages: [],
-      result: expect.not.objectContaining({ warnings: expect.anything() }),
+    expect(envelope).toMatchObject({
+      ok: true,
+      diagnostics: [
+        {
+          code: WARNING.kind,
+          summary: WARNING.summary,
+          meta: {},
+        },
+      ],
     });
-    expect(
-      (frames.at(-1) as { envelope: { result: { plannerWarnings: unknown } } }).envelope.result
-        .plannerWarnings,
-    ).toEqual([WARNING]);
+    expect(envelope.ok ? envelope.result : undefined).not.toHaveProperty('plannerWarnings');
   });
 
-  it('writes the planner`s warnings of a failed run as warn frames before the --json error', async () => {
+  it('prints one errored envelope under --json when an apply with planner warnings fails', async () => {
     mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
       options.onPlannerWarnings?.([WARNING]);
       return notOk(
@@ -1183,16 +1180,35 @@ describe('db update', () => {
     });
 
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-    const frames = stdoutFrames(run.stdout);
+    const envelope = stdoutEnvelope(run.stdout);
 
-    expect({
-      exitCode: run.exitCode,
-      kinds: frames.map((frame) => frame['kind']),
-      first: frames[0],
-    }).toEqual({
+    expect({ exitCode: run.exitCode, envelope }).toMatchObject({
       exitCode: 2,
-      kinds: ['message', 'result'],
-      first: expect.objectContaining({ kind: 'message', severity: 'warn', text: WARNING.summary }),
+      envelope: { ok: false, exitCode: 2 },
+    });
+  });
+
+  it('carries the planner`s warnings of a failed run in the --json error envelope', async () => {
+    mocks.dbUpdate.mockImplementation(async (options: Parameters<ControlClient['dbUpdate']>[0]) => {
+      options.onPlannerWarnings?.([WARNING]);
+      return notOk(
+        dbUpdateRunnerFailureError(
+          migrationRunnerFailure('MIGRATION.EXECUTION_FAILED', 'runner failed'),
+          {},
+          {
+            migrationPlan: toEmitted(NOT_RECORDED),
+            invocation: { cwd: projectDir, configPath: undefined, dbGiven: false },
+          },
+        ),
+      );
+    });
+
+    const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
+
+    expect(stdoutEnvelope(run.stdout)).toMatchObject({
+      ok: false,
+      error: { code: 'MIGRATION.EXECUTION_FAILED' },
+      diagnostics: [{ code: WARNING.kind, summary: WARNING.summary }],
     });
   });
 
@@ -1204,7 +1220,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'CONTRACT.VALIDATION_FAILED',
@@ -1257,7 +1273,7 @@ describe('db update', () => {
     const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({
+    expect(run.envelope).toMatchObject({
       ok: false,
       error: {
         code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
@@ -1280,8 +1296,10 @@ describe('db update', () => {
           cwd: projectDir,
           configPath: undefined,
           dbGiven: false,
+          configLacksConnection: false,
           rerunArgs: [],
           statementArgs: [],
+          refToAdvance: 'db',
         },
         emittedContractHash: 'a'.repeat(64),
       }),
@@ -1294,7 +1312,7 @@ describe('db update', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(envelopeOf(run.json)).toMatchObject({ ok: false, error: { code: expect.any(String) } });
+    expect(run.envelope).toMatchObject({ ok: false, error: { code: expect.any(String) } });
     expect(mocks.connect).not.toHaveBeenCalled();
   });
 
@@ -1303,7 +1321,7 @@ describe('db update', () => {
       mocks.connect.mockRejectedValue(new Error(`connect ECONNREFUSED for ${CONNECTION}`));
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).not.toContain('secret');
@@ -1315,7 +1333,7 @@ describe('db update', () => {
       mocks.close.mockRejectedValue(new Error('close on an unconnected client'));
 
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
-      const settled = JSON.stringify(run.json.at(-1));
+      const settled = JSON.stringify(run.envelope);
 
       expect(run.exitCode).toBe(2);
       expect(settled).toContain('ECONNREFUSED 127.0.0.1:5432');
@@ -1329,13 +1347,13 @@ describe('db update', () => {
 
       expect(run.exitCode).toBe(0);
       expect(mocks.renderContractDts).toHaveBeenCalledWith({
-        contract: { formatVersion: 1, storage: { storageHash: MARKER_HASH } },
+        contract: { formatVersion: 1, storage: { storageHash: SIGNATURE_HASH } },
         typesModule: '@acme/orm-db/contract-types',
       });
       expect(mocks.renderContractDts.mock.invocationCallOrder[0]).toBeLessThan(
         mocks.connect.mock.invocationCallOrder[0]!,
       );
-      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), MARKER_HASH);
+      const storeDir = contractSnapshotDir(join(projectDir, 'migrations'), SIGNATURE_HASH);
       expect(await readFile(join(storeDir, 'contract.d.ts'), 'utf-8')).toBe(SNAPSHOT_CONTRACT_DTS);
     });
 
@@ -1351,11 +1369,11 @@ describe('db update', () => {
       const run = await harness().run(['db', 'update', '--json'], { cwd: projectDir });
 
       expect(run.exitCode).toBe(2);
-      expect(envelopeOf(run.json)).toMatchObject({
+      expect(run.envelope).toMatchObject({
         ok: false,
         error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
       });
-      expect(JSON.stringify(run.json.at(-1))).toContain('relation author must declare nullability');
+      expect(JSON.stringify(run.envelope)).toContain('relation author must declare nullability');
       expect(mocks.connect).not.toHaveBeenCalled();
       expect(mocks.dbUpdate).not.toHaveBeenCalled();
       expect(existsSync(join(projectDir, 'migrations'))).toBe(false);
@@ -1369,7 +1387,8 @@ describe('db update', () => {
 
       expect(run.exitCode).toBe(0);
       expect(mocks.renderContractDts).not.toHaveBeenCalled();
-      expect(run.presented?.data).toMatchObject({ advancedRef: null });
+      expect(run.presented?.data).toBeDefined();
+      expect(run.presented?.data).not.toHaveProperty('advancedRef');
     });
   });
 });

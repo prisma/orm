@@ -112,7 +112,7 @@ describe('MongoMigrationPlanner, a field of an embedded model', () => {
       dataLoss: [],
       warnings: [
         {
-          kind: 'documentsNotRewritten',
+          kind: 'MIGRATION.DOCUMENTS_NOT_REWRITTEN',
           why: NOT_A_STATEMENT,
           summary: 'Field "Address.zip" of embedded model "Address" changes type',
         },
@@ -192,7 +192,7 @@ describe('MongoMigrationPlanner, a field of an embedded model', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename model "Address" to "Location": model "Address" is embedded in the documents of model "User"',
         why: 'Embedded models are not renamed in this release. Leave out this statement.',
@@ -230,13 +230,13 @@ describe('MongoMigrationPlanner, a field of an embedded model', () => {
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename model "Address" to "Location": model "Address" is embedded in the documents of model "User"',
         why: 'Embedded models are not renamed in this release. Leave out this statement.',
       },
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename field "Location.street" to "Location.line1": model "Location" is embedded in the documents of model "User"',
         why: 'A statement renames a field of an embedded model only while the model stays embedded. Leave out this statement.',

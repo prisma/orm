@@ -3,7 +3,8 @@ import {
   textColumn,
   timestamptzTemporalColumn,
 } from '@internal/adapter-postgres/column-types';
-import { enumType, field, member } from '@internal/sql-contract-ts/contract-builder';
+import { enumType, member } from '@internal/contract-authoring';
+import { field } from '@internal/sql-contract-ts/contract-builder';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it, vi } from 'vitest';
 import { createFragmentsOrm } from './fragments-fixture';

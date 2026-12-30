@@ -9,6 +9,6 @@
 //   }
 model User {
   id    String  @id @onCreate(cuid(2))
-  money Decimal
+  money Decimal(as: string)
   @@map("user")
 }

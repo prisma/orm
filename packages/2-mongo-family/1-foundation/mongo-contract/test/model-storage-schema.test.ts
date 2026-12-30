@@ -9,7 +9,7 @@ function contractWithUserStorage(storage: unknown) {
     roots: {},
     domain: {
       namespaces: {
-        __unbound__: {
+        unbound: {
           models: {
             User: {
               fields: {

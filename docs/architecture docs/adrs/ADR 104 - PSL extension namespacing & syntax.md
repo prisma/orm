@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "PSL extension namespacing & syntax"
+description: "An extension adds to the Prisma schema language under a namespace of its own, as in `pgvector.Vector(...)`. It is composed in `prisma.config.ts` and never activated in the schema, and emitting runs none of its code. The contract lists it with its version under `extensions`, which no hash covers. The attributes in its examples, such as `@vector.column`, no longer hold."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+x-concerns:
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 104 — PSL extension namespacing & syntax
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 Historical note: the current SQL PSL provider exposes extension-owned storage types via constructor expressions such as `pgvector.Vector(...)`. The attribute-based examples below describe the generic namespaced extension syntax direction captured in this ADR.
 
@@ -8,22 +19,22 @@ Historical note: the current SQL PSL provider exposes extension-owned storage ty
 
 We need a stable way for database and domain feature packs to extend PSL while keeping the emitted data contract deterministic and code-free. Examples include vector types and operators (pgvector), geospatial types and functions (PostGIS), and custom index strategies.
 
-Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted preflight, without executing arbitrary code during contract emission.
+Extensions must be discoverable, versionable, and enforceable across local builds, CI, and hosted services, without executing arbitrary code during contract emission.
 
 ## Problem
 
 - PSL today lacks formal namespacing for third-party attributes and blocks
 - Without namespacing, collisions with core attributes and between packs are likely
 - Extension behavior must round-trip into a canonical `contract.json` under a well-defined location for agents and tooling to consume
-- Emit must remain deterministic and safe, with strict validation and capability gating per target profile
+- Emit must remain deterministic and safe, with strict validation
 
 ## Decision
 
-Introduce a namespaced PSL extension syntax and mapping rules that produce deterministic contract JSON under `contract.extensions.<namespace>` and optional capabilities claims.
+Introduce a namespaced PSL extension syntax and mapping rules that produce deterministic contract JSON under `contract.extensions.<namespace>`.
 
 **Composition constraint:** PSL does not “activate” extensions or carry extension configuration. Extension packs are composed via `prisma.config.ts`, which determines which namespaces/attributes exist. The emitter/interpreter then **infers** the PSL authoring surface (valid namespaces, attributes, and argument schemas) from the composed pack’s existing manifest/metadata. PSL remains versionless and purely declarative.
 
-The emitter validates extension usage against pack-provided (or core-convention) schemas and capability gates and refuses to emit on violations.
+The emitter validates extension usage against pack-provided (or core-convention) schemas and refuses to emit on violations.
 
 ## Details
 
@@ -33,6 +44,7 @@ The emitter validates extension usage against pack-provided (or core-convention)
 - A pack owns exactly one namespace and must not collide with core or another pack
 - Field attribute form: `@<ns>.<attr>(args?)`
 - Model attribute form: `@@<ns>.<attr>(args?)`
+- A qualified name `a.B` resolves in the nearest namespace named `a` that has a member `B`; a block, model or empty namespace of the same name, such as `extension postgis {}`, does not hide a package's namespace. When no namespace `a` has `B`, the nearest namespace `a` reports `B` as missing.
 
 ### Syntax examples
 
@@ -115,11 +127,7 @@ model Place {
       "indexes": [{ "table": "place", "fields": ["geom"], "method": "gist" }]
     }
   },
-  "capabilities": {
-    "postgres": { "lateral": true, "jsonAgg": true },
-    "vector": { "ivfflat": true, "hnsw": false },
-    "postgis": { "gist": true }
-  }
+  "requiredCapabilities": ["db.jsonAgg", "db.lateral"]
 }
 ```
 
@@ -128,7 +136,7 @@ model Place {
 - Versions are pinned in `prisma.config.ts` where packs are composed (e.g. `extensions: [pgvector]`)
 - Attributes omit version for readability and are validated against the composed/pinned pack version
 - The emitter records the resolved version under `contract.extensions.<namespace>.version`
-- Version changes are reflected in the contract hash and capability surface
+- No hash covers `extensions`, so a version change does not change the contract's hashes ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md))
 
 ### Determinism and canonicalization
 
@@ -137,15 +145,13 @@ model Place {
 - No code execution is allowed during emission
 - See ADR 010 for canonicalization rules
 
-### Validation and capability gating
+### Validation
 
 - The emitter validates argument shapes for `@<ns>.<attr>` and `@@<ns>.<attr>` (either via pack-provided schemas or core conventions where applicable)
 - The emitter refuses to emit if:
   - namespace is unknown or the corresponding pack is not composed in config
   - attribute is unknown or deprecated and not allowed
   - schema validation fails
-  - target adapter reports missing capabilities required by the extension for the current profile
-- Capability checks use ADR 065 to query adapter and pack capability sets
 
 #### Enforceable coupling (avoid “metadata drift”)
 
@@ -161,10 +167,9 @@ Extension attributes attach **extra meaning** to a field (for example, “this `
 - `EMIT_EXT_UNKNOWN_ATTRIBUTE`
 - `EMIT_EXT_SCHEMA_VIOLATION`
 - `EMIT_EXT_VERSION_MISSING`
-- `EMIT_EXT_CAPABILITY_UNSUPPORTED`
 - `EMIT_EXT_CANONICALIZATION_FAILURE`
 
-Errors map to `RuntimeError` codes per ADR 027 and ADR 068.
+These codes become dotted codes under [ADR 239](ADR%20239%20-%20Errors%20are%20structural%20envelopes%20with%20dotted%20namespace%20codes.md).
 
 ### TS-first parity
 
@@ -213,7 +218,6 @@ export const contract = defineContract({
 ### Positive
 - Clear, collision-free extension mechanism that maps cleanly to deterministic JSON
 - Agents and tools can rely on `contract.extensions.<namespace>` to discover features without executing code
-- Capability gating prevents authoring features that cannot run on the selected target
 
 ### Negative
 - Requires packs to ship schemas and maintain stable attribute vocabularies
@@ -231,7 +235,6 @@ export const contract = defineContract({
 - Golden tests for PSL → contract emission covering attribute order, version pinning, and canonicalization
 - Negative tests for all error conditions in the taxonomy
 - TS-first parity tests to ensure identical JSON for mirrored inputs
-- Capability matrix tests that toggle adapter features and ensure proper gating
 
 ## References
 
@@ -239,5 +242,4 @@ export const contract = defineContract({
 - ADR 016 — Adapter SPI for lowering relational AST
 - ADR 030 — Result decoding & codecs registry
 - ADR 041 — Custom operation loading via local packages + preflight bundles
-- ADR 065 — Adapter capability schema & negotiation v1
 - Doc 11 — Extensions & Packs

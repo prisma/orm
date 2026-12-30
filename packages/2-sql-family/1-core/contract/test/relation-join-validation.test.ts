@@ -1,6 +1,10 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import { type ContractModel, type ContractRelation, crossRef } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type ContractModel,
+  type ContractRelation,
+  crossRef,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -70,7 +74,7 @@ describe('a relation join field', () => {
   it('is refused on the target side when it names a column, not a field', () => {
     expect(() => validateSqlContractFully(contractWith(postsOn(['id'], ['user_id'])))).toThrow(
       new ContractValidationError(
-        'Relation "posts" on model "__unbound__:User" joins on "user_id", which is not a field of model "__unbound__:Post"',
+        'Relation "posts" on model "unbound:User" joins on "user_id", which is not a field of model "unbound:Post"',
         'domain',
       ),
     );
@@ -79,7 +83,7 @@ describe('a relation join field', () => {
   it('is refused on the local side when it names no field', () => {
     expect(() => validateSqlContractFully(contractWith(postsOn(['uid'], ['userId'])))).toThrow(
       new ContractValidationError(
-        'Relation "posts" on model "__unbound__:User" joins on "uid", which is not a field of model "__unbound__:User"',
+        'Relation "posts" on model "unbound:User" joins on "uid", which is not a field of model "unbound:User"',
         'domain',
       ),
     );
@@ -92,7 +96,7 @@ describe('a relation join field', () => {
   it('is refused on the target side of a many-to-many relation when it names no junction column', () => {
     expect(() => validateSqlContractFully(contractWithTags(['userId']))).toThrow(
       new ContractValidationError(
-        'Relation "tags" on model "__unbound__:User" joins on "userId", which is not a column of junction table "__unbound__.user_tag"',
+        'Relation "tags" on model "unbound:User" joins on "userId", which is not a column of junction table "unbound.user_tag"',
         'domain',
       ),
     );
@@ -103,7 +107,7 @@ describe('a junction column named like a property every object has', () => {
   it('is refused when the junction table has no such column', () => {
     expect(() => validateSqlContractFully(contractWithTags(['constructor']))).toThrow(
       new ContractValidationError(
-        'Relation "tags" on model "__unbound__:User" joins on "constructor", which is not a column of junction table "__unbound__.user_tag"',
+        'Relation "tags" on model "unbound:User" joins on "constructor", which is not a column of junction table "unbound.user_tag"',
         'domain',
       ),
     );

@@ -103,11 +103,11 @@ describe('createAnsiMigrationListStyler', () => {
     );
   });
 
-  it('renders system markers with @-sigil and user refs in parentheses', () => {
+  it('renders system labels with @-sigil and user refs in parentheses', () => {
     const styler = createAnsiMigrationListStyler({ useColor: true });
-    expect(styler.markers(['contract'])).toBe(green('@') + bold(green('contract')));
-    expect(styler.markers(['db'])).toBe(green('@') + green('db'));
-    expect(styler.markers(['contract', 'db'])).toBe(
+    expect(styler.labels(['contract'])).toBe(green('@') + bold(green('contract')));
+    expect(styler.labels(['db'])).toBe(green('@') + green('db'));
+    expect(styler.labels(['contract', 'db'])).toBe(
       green('@') + bold(green('contract')) + ' ' + green('@') + green('db'),
     );
     expect(styler.refs(['production'])).toBe(green('(') + green('production') + green(')'));
@@ -163,7 +163,7 @@ describe('renderMigrationListWithStyle', () => {
     expect(styled).toContain(dim('1 migration(s) on disk'));
     // The graph gutter is drawn by the corner renderer, which forces colour and
     // tints each lane-0 glyph white (lane N → colour N+1). The self-edge row is
-    // a white │ rail + white ⟲ self-loop marker.
+    // a white │ rail + white ⟲ self-loop glyph.
     const forced = createColors({ useColor: true });
     expect(styled).toContain(`${forced.white('│')}${forced.white('⟲')}`);
     expect(styled).toContain('1 ops');

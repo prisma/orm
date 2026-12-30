@@ -3,6 +3,6 @@ export type {
   ParamRefEntryUnion,
   ParamRefHandle,
   SqlParamRefMutator,
-  SqlParamRefMutatorInternal,
+  SqlRuntimeParamRefMutator,
 } from '../middleware/param-ref-mutator';
 export { createSqlParamRefMutator } from '../middleware/param-ref-mutator';

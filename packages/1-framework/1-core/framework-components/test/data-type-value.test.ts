@@ -116,10 +116,12 @@ describe('valueFrom', () => {
 describe('dataTypeParams', () => {
   const numeric = dataType('demo/numeric', {
     params: type({ 'precision?': 'number', 'scale?': 'number' }),
+    paramKeys: { precision: 'optional', scale: 'optional' },
     read: (json) => json,
   });
   const vector = dataType('demo/vector', {
     params: type({ length: 'number' }),
+    paramKeys: { length: 'required' },
     read: (json) => json,
   });
 

@@ -1,9 +1,9 @@
 import type { RuntimeLog } from '@internal/framework-components/runtime';
-import type { MarkerReadResult } from '@internal/sql-relational-core/ast';
+import type { ContractSignatureReadResult } from '@internal/sql-relational-core/ast';
 import { structuredError } from '@internal/utils/structured-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
-import { buildRuntime, createPlan, markerRecord } from './marker-verification-fixture';
+import { buildRuntime, createPlan, signatureRecord } from './signature-verification-fixture';
 
 const consoleMethods = ['debug', 'info', 'warn', 'error'] as const;
 type ConsoleMethod = (typeof consoleMethods)[number];
@@ -34,13 +34,13 @@ function consoleCalls(): Record<ConsoleMethod, unknown[][]> {
 
 const silent: RuntimeLog = { info() {}, warn() {}, error() {} };
 
-const markerResults: ReadonlyArray<readonly [string, MarkerReadResult, string]> = [
+const signatureResults: ReadonlyArray<readonly [string, ContractSignatureReadResult, string]> = [
   [
-    'a marker for another contract',
-    { kind: 'present', record: markerRecord({ storageHash: 'stale' }) },
-    'CONTRACT.MARKER_MISMATCH',
+    'a signature for another contract',
+    { kind: 'present', record: signatureRecord({ storageHash: 'stale' }) },
+    'CONTRACT.SIGNATURE_MISMATCH',
   ],
-  ['a missing marker', { kind: 'absent' }, 'CONTRACT.MARKER_MISSING'],
+  ['a missing signature', { kind: 'absent' }, 'CONTRACT.SIGNATURE_MISSING'],
 ];
 
 function failingFinalizer(): SqlMiddleware {
@@ -65,41 +65,41 @@ function logsAtEveryLevel(): SqlMiddleware {
 }
 
 describe('a runtime given no log', () => {
-  it.each(markerResults)('warns of %s on console.warn once', async (_name, markerResult, code) => {
-    const runtime = buildRuntime({ markerResult });
+  it.each(signatureResults)(
+    'warns of %s on console.warn once',
+    async (_name, signatureResult, code) => {
+      const runtime = buildRuntime({ signatureResult });
 
-    await runtime.query(createPlan()).toArray();
-    await runtime.query(createPlan()).toArray();
+      await runtime.query(createPlan()).toArray();
+      await runtime.query(createPlan()).toArray();
 
-    expect(consoleCalls()).toEqual({
-      debug: [],
-      info: [],
-      warn: [[expect.objectContaining({ code, scope: 'marker-verification' })]],
-      error: [],
-    });
-  });
+      expect(consoleCalls()).toEqual({
+        debug: [],
+        info: [],
+        warn: [[expect.objectContaining({ code, scope: 'contract-signature-verification' })]],
+        error: [],
+      });
+    },
+  );
 
-  it('warns of a marker it cannot read on console.warn once', async () => {
-    const readMarkerSpy = vi
+  it('warns of a signature it cannot read on console.warn once', async () => {
+    const readSignatureSpy = vi
       .fn()
       .mockRejectedValue(
-        structuredError(
-          'CONTRACT.MARKER_READ_FAILED',
-          'Database error while reading contract marker',
-        ),
+        structuredError('CONTRACT.SIGNATURE_READ_FAILED', 'Could not read the contract signature'),
       );
-    const runtime = buildRuntime({ markerResult: { kind: 'absent' }, readMarkerSpy });
+    const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, readSignatureSpy });
 
     await runtime.query(createPlan()).toArray();
 
     expect(spies.warn.mock.calls).toEqual([
-      [expect.objectContaining({ code: 'CONTRACT.MARKER_READ_FAILED' })],
+      [expect.objectContaining({ code: 'CONTRACT.SIGNATURE_READ_FAILED' })],
     ]);
   });
 
   it('reports an error a middleware hook throws on console.error', async () => {
     const runtime = buildRuntime({
-      markerResult: { kind: 'present', record: markerRecord() },
+      signatureResult: { kind: 'present', record: signatureRecord() },
       middleware: [failingFinalizer()],
     });
 
@@ -117,7 +117,7 @@ describe('a runtime given no log', () => {
 
   it('writes a middleware info event to console.info and drops its debug event', async () => {
     const runtime = buildRuntime({
-      markerResult: { kind: 'present', record: markerRecord() },
+      signatureResult: { kind: 'present', record: signatureRecord() },
       middleware: [logsAtEveryLevel()],
     });
 
@@ -135,7 +135,7 @@ describe('a runtime given no log', () => {
 describe('a runtime given a silent log', () => {
   it('writes nothing to the console', async () => {
     const runtime = buildRuntime({
-      markerResult: { kind: 'absent' },
+      signatureResult: { kind: 'absent' },
       log: silent,
       middleware: [failingFinalizer(), logsAtEveryLevel()],
     });
@@ -158,23 +158,23 @@ class RecordingLog {
 describe('a runtime given a log', () => {
   it('calls its methods with the log as this', async () => {
     const log = new RecordingLog();
-    const runtime = buildRuntime({ markerResult: { kind: 'absent' }, log });
+    const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, log });
 
     await runtime.query(createPlan()).toArray();
 
-    expect(log.warnings).toEqual([expect.objectContaining({ code: 'CONTRACT.MARKER_MISSING' })]);
+    expect(log.warnings).toEqual([expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })]);
   });
 
   it('looks each method up when it logs', async () => {
     const log: RuntimeLog = { info() {}, warn() {}, error() {} };
-    const runtime = buildRuntime({ markerResult: { kind: 'absent' }, log });
+    const runtime = buildRuntime({ signatureResult: { kind: 'absent' }, log });
     const replacement = vi.fn();
     log.warn = replacement;
 
     await runtime.query(createPlan()).toArray();
 
     expect(replacement.mock.calls).toEqual([
-      [expect.objectContaining({ code: 'CONTRACT.MARKER_MISSING' })],
+      [expect.objectContaining({ code: 'CONTRACT.SIGNATURE_MISSING' })],
     ]);
   });
 });

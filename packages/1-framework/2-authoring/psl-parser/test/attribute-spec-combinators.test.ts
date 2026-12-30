@@ -44,6 +44,7 @@ function makeCtx(sources: PslSources): FieldAttributeCtx {
   const field = selfModel.fields['id'];
   if (!field) throw new Error('expected field id on model M');
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources: modelSources,
     symbolTable,
     context: binderContext(),
@@ -64,6 +65,7 @@ function schemaArg(schema: string, attribute: string, argName?: string) {
   const field = model.fields['author'];
   if (!field) throw new Error('expected field author');
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources: registry,
     symbolTable,
     context: binderContext({
@@ -802,6 +804,7 @@ describe('entityRef', () => {
     const expr = attribute?.argList()?.args()[Symbol.iterator]().next().value?.value();
     if (!selfModel || !expr) throw new Error('Missing reference argument');
     const { binder } = createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable,
       context: binderContext({

@@ -113,7 +113,7 @@ describe('roles enter db verify — declared in the pack contract, checked again
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: true,
+          skipSignature: true,
         });
 
         expect(
@@ -182,7 +182,7 @@ describe('roles enter db verify — declared in the pack contract, checked again
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(

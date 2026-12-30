@@ -1,0 +1,12 @@
+// use prisma-8
+
+model Post {
+  id        Int @id
+  userId    Int
+  createdAt Int
+  score     Int
+
+  @@index([createdAt], map: "Post_desc_idx")
+  @@index([score], map: "Post_asc_idx")
+  @@index([userId, createdAt, score], map: "Post_mixed_idx")
+}

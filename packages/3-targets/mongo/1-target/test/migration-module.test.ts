@@ -92,7 +92,7 @@ describe('the module a rendered MongoDB migration imports from', () => {
     });
 
     const callClasses = Object.entries(opFactoryCalls)
-      .filter(([name, value]) => typeof value === 'function' && name.endsWith('Call'))
+      .filter(([name, value]) => typeof value === 'function' && /^[A-Z]\w*Call$/.test(name))
       .map(([name]) => name)
       .sort();
     expect(calls.map((call) => call.constructor.name).sort()).toEqual(callClasses);

@@ -11,6 +11,8 @@ export const contractBuilderModule = `${moduleBase}/contract-builder`;
 
 export const migrationModule = `${moduleBase}/migration`;
 
+export const configModule = `${moduleBase}/config`;
+
 export const mysqlTarget: typeof mysql = restateTypeDeclarations(mysql, contractTypesModule);
 export const mysqlControlAdapter: typeof mysqlAdapter = restateTypeDeclarations(
   mysqlAdapter,

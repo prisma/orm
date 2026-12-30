@@ -36,7 +36,7 @@ export interface Prisma7DatabaseExtensions {
   readonly previewFeature: string;
   /** The entity kind the target registers for a database extension. */
   readonly entityKind: string;
-  /** The extensions an extension pack declares, by name, with that pack; a datasource `extensions` entry and a `@db.*` type the extension provides are both read through it. */
+  /** For each extension whose column types an extension pack provides, that pack; a `@db.*` type the extension provides is read through it. */
   readonly packs: Readonly<Record<string, Prisma7ExtensionPack>>;
 }
 
@@ -56,6 +56,8 @@ export interface Prisma7TargetBinding {
   readonly extensions: Prisma7DatabaseExtensions;
   /** Prisma 7 index `type` names to the target's index types. */
   readonly indexTypes: Readonly<Record<string, string>>;
+  /** The target's index types, among those in `indexTypes`, whose columns the database can sort. When absent, no index type is ordered. An index without a `type` is always ordered. */
+  readonly orderedIndexTypes?: readonly string[];
   /** The longest identifier the database keeps, in bytes. Prisma 7 cuts the names it generates to fit. */
   readonly identifierMaxBytes: number;
   /** The names the target's migration planner gives a primary key or foreign key the contract leaves unnamed. */

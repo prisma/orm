@@ -25,7 +25,7 @@ type ScalarListField<N extends boolean, E extends boolean> = {
 type ScalarListContract = Omit<TestContract, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: {
           readonly Order: {
             readonly fields: {

@@ -1,6 +1,10 @@
 import { computeStorageHash } from '@internal/contract/hashing';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -33,7 +37,7 @@ const storageBody = {
 /**
  * Content-addressed hash of the synthetic test extension's storage IR.
  * Computed via the same `computeStorageHash` the production emit pipeline
- * uses, so the descriptor self-consistency check and the runner's marker
+ * uses, so the descriptor self-consistency check and the runner's signature
  * writes see the same value the framework would compute for any real
  * extension.
  */
@@ -60,7 +64,7 @@ export const testContractSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-contract-space-profile-v1'),

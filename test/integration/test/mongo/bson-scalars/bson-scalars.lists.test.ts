@@ -83,11 +83,16 @@ describe('Mongo list fields', () => {
 
         await db.series
           .where(MongoFieldFilter.eq('ints', []))
-          .update({ ints: [3, 4], longs: [1n], ids: [idA] });
+          .updateFirst({ ints: [3, 4], longs: [1n], ids: [idA] });
         expect(await db.series.where(MongoFieldFilter.eq('ints', [3, 4])).all()).toHaveLength(1);
         await db.series
           .where(MongoFieldFilter.eq('longs', [new MongoParamRef(1n)]))
-          .update((u) => [u.longs.push(2n), u.ids.addToSet(idB), u.doubles.push(2), u.ints.pop(1)]);
+          .updateFirst((u) => [
+            u.longs.push(2n),
+            u.ids.addToSet(idB),
+            u.doubles.push(2),
+            u.ints.pop(1),
+          ]);
 
         const [stored] = await mongoDb
           .collection('series')

@@ -9,13 +9,20 @@ import type {
   CollectionMethodRegistry,
   ContributedMethodSignature,
 } from '@internal/sql-relational-core/collection-methods';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { addressedModel } from './collection-contract';
 import type { Filtered, Ordered } from './collection-types';
 import { ormError } from './orm-errors';
 import { resolveTableForContract } from './storage-resolution';
-import type { CollectionMethodModelTypeOf } from './types';
+import type {
+  CollectionMethodModelTypeOf,
+  NarrowedVariant,
+  VariantCoordinate,
+  WithOwn,
+} from './types';
+import { assertArgumentsGiven } from './undefined-values';
 
 type MethodsOf<Entry, Model> = (Entry & { readonly model: Model })['methods' & keyof Entry];
 
@@ -74,6 +81,24 @@ export type ModelContributedMethodTable<
       ModelName
     >;
 
+/** The contributed methods of a collection of the model: the model's and, on a collection narrowed to a variant, the variant's, which win on a shared name. */
+export type CollectionMethodTable<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+  VariantValue extends string | undefined,
+> = [VariantValue] extends [string]
+  ? NarrowedVariant<TContract, ModelName, VariantValue, NsId> extends infer Variant extends
+      VariantCoordinate
+    ? [Variant] extends [never]
+      ? ModelContributedMethodTable<TContract, ModelName, NsId>
+      : WithOwn<
+          ModelContributedMethodTable<TContract, ModelName, NsId>,
+          ModelContributedMethodTable<TContract, Variant['model'], Variant['namespace']>
+        >
+    : never
+  : ModelContributedMethodTable<TContract, ModelName, NsId>;
+
 /** The contributed methods of a model's collection `Self`: the type of `using`. */
 export type ContributedCollectionMethods<
   TContract extends Contract<SqlStorage>,
@@ -125,7 +150,7 @@ function modelViews(context: ExecutionContext): Array<[string, CollectionMethodM
           ? resolveTableForContract(contract, namespaceId, tableName)
           : undefined;
       if (resolved === undefined) {
-        throw new InternalError(
+        throw new InvariantError(
           `Model "${name}" in namespace "${namespaceId}" has no storage table the contract declares.`,
         );
       }
@@ -238,25 +263,39 @@ export function collectionMethodTables(
   return tables;
 }
 
-/** The contributed methods of a model, by name. */
+/** The contributed methods of a collection of the model, by name: the model's and, given a variant, the variant's, which win on a shared name. */
 export function collectionMethodTable(
   context: ExecutionContext,
   namespaceId: string,
   modelName: string,
+  variantValue?: string | undefined,
 ): MethodTable {
-  return collectionMethodTables(context).get(modelKey(namespaceId, modelName)) ?? NO_METHODS;
+  const tables = collectionMethodTables(context);
+  const methodsOfModel = (coordinate: readonly [string, string]) =>
+    tables.get(modelKey(...coordinate)) ?? NO_METHODS;
+  const methods = methodsOfModel([namespaceId, modelName]);
+  return variantValue === undefined
+    ? methods
+    : {
+        ...methods,
+        ...methodsOfModel(addressedModel(context.contract, namespaceId, modelName, variantValue)),
+      };
 }
 
-/** The run-time value of `collection.using`. */
+/** The run-time value of `collection.using`. Refuses an argument passed as `undefined`, so no method drops a condition because of one: an optional argument is left out, not passed as `undefined`. */
 export function createCollectionMethods(
   receiver: CollectionMethodReceiver,
   table: MethodTable,
+  modelName: string,
 ): Readonly<Record<string, (...args: never[]) => CollectionMethodReceiver>> {
   return Object.freeze(
     Object.fromEntries(
       Object.entries(table).map(([name, body]) => [
         name,
-        (...args: never[]) => body(receiver, ...args),
+        (...args: never[]) => {
+          assertArgumentsGiven(args, { model: modelName, method: name });
+          return body(receiver, ...args);
+        },
       ]),
     ),
   );

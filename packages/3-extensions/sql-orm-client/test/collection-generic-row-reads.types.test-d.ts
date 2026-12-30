@@ -15,7 +15,7 @@ class ReaderCollection extends Collection<TestContract, 'User'> {
   }
 
   async emailOfUpdated() {
-    const row = await this.where({ name: 'Ada' }).update({ email: 'ada@example.org' });
+    const row = await this.where({ name: 'Ada' }).updateFirst({ email: 'ada@example.org' });
     return row?.email;
   }
 
@@ -36,7 +36,7 @@ async function namesOfAll<C extends ReaderCollection>(users: C) {
 }
 
 async function emailOfUpdated<C extends ReaderCollection>(users: C) {
-  const row = await users.where({ name: 'Ada' }).update({ email: 'ada@example.org' });
+  const row = await users.where({ name: 'Ada' }).updateFirst({ email: 'ada@example.org' });
   return row?.email;
 }
 

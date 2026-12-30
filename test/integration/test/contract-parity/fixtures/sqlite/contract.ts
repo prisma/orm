@@ -3,11 +3,14 @@
  */
 
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
-import { defineContract } from '@internal/sqlite/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '@internal/sqlite/contract-builder';
 
 // The foreign key defaults turn backing indexes off, so only a foreign key that asks for one gets it.
 export const contract = defineContract(
-  { foreignKeyDefaults: { constraint: true, index: false } },
+  {
+    requiredCapabilities: [...sqlite3_38, ...sqliteDriver],
+    foreignKeyDefaults: { constraint: true, index: false },
+  },
   ({ field, model, rel, gen, type }) => {
     const User = model('User', {
       fields: {

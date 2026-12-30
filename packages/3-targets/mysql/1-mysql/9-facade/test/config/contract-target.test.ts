@@ -5,7 +5,8 @@ import { createMysqlControlClient } from '../../src/exports/control';
 
 describe('a TypeScript contract module that defineConfig refuses', () => {
   it("is refused at emit by MySQL's defineConfig, naming both targets", async () => {
-    const contractPath = resolve(import.meta.dirname, '../fixtures', 'postgres-target-contract.ts');
+    const contractPath =
+      `${resolve(import.meta.dirname, '../fixtures', 'postgres-target-contract')}.ts` as const;
     const { contract } = defineConfig({ contract: contractPath });
     if (contract?.typesModule === undefined) {
       throw new Error('defineConfig set no contract or no contract types module');
@@ -35,7 +36,8 @@ describe('a TypeScript contract module that defineConfig refuses', () => {
   });
 
   it('refuses at emit an export that is not a contract, naming the file, instead of failing while it emits', async () => {
-    const contractPath = resolve(import.meta.dirname, '../fixtures', 'not-a-contract.ts');
+    const contractPath =
+      `${resolve(import.meta.dirname, '../fixtures', 'not-a-contract')}.ts` as const;
     const { contract } = defineConfig({ contract: contractPath });
     if (contract?.typesModule === undefined) {
       throw new Error('defineConfig set no contract or no contract types module');

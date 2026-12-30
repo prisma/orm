@@ -17,8 +17,8 @@ function contractWithTable(table: {
   return {
     storage: {
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           entries: {
             table: {
               t: { columns, primaryKey: table.primaryKey, uniques: table.uniques },
@@ -36,7 +36,7 @@ describe('resolveRowIdentityColumns() with nullable columns', () => {
       uniques: [{ columns: ['email'] }, { columns: ['handle'] }],
       nullable: ['email'],
     });
-    expect(resolveRowIdentityColumns(contract, '__unbound__', 't')).toEqual(['handle']);
+    expect(resolveRowIdentityColumns(contract, 'unbound', 't')).toEqual(['handle']);
   });
 
   it('skips a composite unique key when any of its columns is nullable', () => {
@@ -44,7 +44,7 @@ describe('resolveRowIdentityColumns() with nullable columns', () => {
       uniques: [{ columns: ['tenant', 'email'] }],
       nullable: ['email'],
     });
-    expect(resolveRowIdentityColumns(contract, '__unbound__', 't')).toEqual([]);
+    expect(resolveRowIdentityColumns(contract, 'unbound', 't')).toEqual([]);
   });
 
   it('keeps the primary key', () => {
@@ -53,6 +53,6 @@ describe('resolveRowIdentityColumns() with nullable columns', () => {
       uniques: [],
       nullable: ['email'],
     });
-    expect(resolveRowIdentityColumns(contract, '__unbound__', 't')).toEqual(['id']);
+    expect(resolveRowIdentityColumns(contract, 'unbound', 't')).toEqual(['id']);
   });
 });

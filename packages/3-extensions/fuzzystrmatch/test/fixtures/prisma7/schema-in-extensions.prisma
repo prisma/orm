@@ -1,0 +1,14 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [fuzzystrmatch(schema: "extensions")]
+}
+
+model Person {
+  id   Int    @id
+  name String
+}

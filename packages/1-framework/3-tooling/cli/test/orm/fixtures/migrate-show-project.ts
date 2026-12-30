@@ -11,15 +11,20 @@ import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
 import type { ControlClient } from '../../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../../src/orm/cli';
+import { databaseConfig } from '../../helpers/database-config';
 import { createOrmTestCli } from '../../helpers/orm-test-cli';
 import { createTestProjectDir } from '../../utils/test-project-dir';
 
-/** The control-client double every `db migrate --show` test runs against. */
+/** The control-client double every `db migrate --dry-run` test runs against. */
 export const mocks: Readonly<
-  Record<'connect' | 'readAllMarkers' | 'readLedger' | 'migrate' | 'close', Mock>
+  Record<
+    'connect' | 'readAllSignatures' | 'readDatabaseConfig' | 'readLedger' | 'migrate' | 'close',
+    Mock
+  >
 > = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
+  readDatabaseConfig: vi.fn(),
   readLedger: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
@@ -29,7 +34,9 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readAllMarkers: mocks.readAllMarkers,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: mocks.readDatabaseConfig,
       readLedger: mocks.readLedger,
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
@@ -67,7 +74,8 @@ export async function removeMigrateShowProjects(): Promise<void> {
 export function resetMigrateShowMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers.mockReset().mockResolvedValue(new Map());
+  mocks.readAllSignatures.mockReset().mockResolvedValue(new Map());
+  mocks.readDatabaseConfig.mockReset().mockImplementation(async () => databaseConfig());
   mocks.readLedger.mockReset().mockResolvedValue([]);
   mocks.migrate.mockReset();
 }
@@ -104,6 +112,12 @@ export async function buildProject(): Promise<string> {
     providedInvariants: [],
     createdAt: '2026-01-01T10:01:00.000Z',
   });
+  for (const hash of [C1, C2]) {
+    await writeContractSnapshot(join(cwd, 'migrations'), hash, {
+      contractJson: contractEnvelope(hash),
+      contractDts: 'export type Contract = unknown;\n',
+    });
+  }
   await writeFile(join(cwd, 'contract.json'), JSON.stringify(contractEnvelope(C2)));
   return cwd;
 }
@@ -205,6 +219,36 @@ export function ormConfig(
 
 export function harness(config: Record<string, unknown>) {
   return createOrmTestCli({ commands, groups: BIN_GROUPS, orm: config });
+}
+
+/**
+ * A harness whose control client records the name of every method the command calls, and answers
+ * the reads as {@link mocks} does.
+ */
+export function recordingHarness(called: Set<string>) {
+  const reads: Record<string, Mock> = {
+    connect: mocks.connect,
+    readAllSignatures: mocks.readAllSignatures,
+    readDatabaseConfig: mocks.readDatabaseConfig,
+    readLedger: mocks.readLedger,
+    renderContractDts: vi.fn(async () => ok({ contractDts: '' })),
+    close: mocks.close,
+  };
+  const client = new Proxy(
+    {},
+    {
+      get: (_target, name) =>
+        typeof name !== 'string' || name === 'then'
+          ? undefined
+          : (...args: unknown[]) => {
+              called.add(name);
+              return reads[name]?.(...args);
+            },
+    },
+  );
+  const recordingCommands = createBinCommands(() => client as ControlClient);
+  return (config: Record<string, unknown>) =>
+    createOrmTestCli({ commands: recordingCommands, groups: BIN_GROUPS, orm: config });
 }
 
 /** Flattens a drawing block's span lines into plain strings. */

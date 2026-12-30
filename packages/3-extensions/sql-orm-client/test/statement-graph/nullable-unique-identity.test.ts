@@ -41,7 +41,7 @@ function logs(variant: keyof typeof contracts = 'stated') {
   const runtime = createMockRuntime();
   const context = buildTestContextFromContract(contracts[variant]);
   const collection = new Collection({ runtime, context }, 'Log', { namespaceId: 'public' });
-  return { runtime, collection: collection.where({ message: 'hello' }) };
+  return { runtime, collection: collection.where({ message: 'hello' }), all: collection };
 }
 
 function refusal(method: string) {
@@ -63,14 +63,29 @@ describe('a table whose only unique key has a nullable column', () => {
   it('refuses an update that needs a row identity, as for a table with no key', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.update({ message: 'bye' })).rejects.toThrow(refusal('update()'));
+    await expect(collection.updateFirst({ message: 'bye' })).rejects.toThrow(
+      refusal('updateFirst()'),
+    );
     expect(runtime.executions).toEqual([]);
   });
 
   it('refuses a delete that needs a row identity, as for a table with no key', async () => {
     const { collection, runtime } = logs();
 
-    await expect(collection.delete()).rejects.toThrow(refusal('delete()'));
+    await expect(collection.deleteFirst()).rejects.toThrow(refusal('deleteFirst()'));
+    expect(runtime.executions).toEqual([]);
+  });
+
+  it('refuses a write through a filtered collection, which reads its rows back by key to check them', async () => {
+    const { collection, runtime } = logs();
+
+    await expect(collection.create({ ...ada, message: 'hello' })).rejects.toThrow(
+      expect.objectContaining({
+        code: 'ORM.ROW_IDENTITY_MISSING',
+        message:
+          'Cannot check create() through a filtered collection of model "Log": table "Log" has no primary key, and no unique constraint whose columns are all NOT NULL, to read the written rows back by.',
+      }),
+    );
     expect(runtime.executions).toEqual([]);
   });
 
@@ -90,14 +105,14 @@ describe('a table whose only unique key has a nullable column', () => {
 
   describe('on a database without RETURNING', () => {
     it('refuses a create that returns its row', async () => {
-      const { collection, runtime } = logs('withoutReturning');
+      const { all: collection, runtime } = logs('withoutReturning');
 
       await expect(collection.create(ada)).rejects.toThrow(refusal('create()'));
       expect(runtime.executions).toEqual([]);
     });
 
     it('refuses a createAll() that returns its rows', async () => {
-      const { collection, runtime } = logs('withoutReturning');
+      const { all: collection, runtime } = logs('withoutReturning');
 
       await expect(collection.createAll([ada, { ...ada, message: 'bye' }])).rejects.toThrow(
         refusal('createAll()'),

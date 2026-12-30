@@ -72,6 +72,7 @@ export function useDocumentMovesDatabase(dbName: string) {
 
   async function plannedOperations(from: MongoContract, to: MongoContract) {
     const planned = new MongoMigrationPlanner().plan({
+      spaceId: 'app',
       contract: to,
       schema: await introspectSchema(db()),
       policy,

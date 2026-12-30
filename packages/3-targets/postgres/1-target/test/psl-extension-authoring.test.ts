@@ -41,14 +41,11 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public',
 };
 
-function interpret(
-  source: string,
-  composedExtensionContracts: ReadonlyMap<string, Contract> = new Map(),
-) {
+function interpret(source: string) {
+  const composedExtensionContracts: ReadonlyMap<string, Contract> = new Map();
   const bound = bindPslSchema(source, {
     sourceId: 'psl-extension-authoring.test.psl',
     context: {
@@ -73,7 +70,6 @@ function interpret(
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   return withSeedDiagnostics(
@@ -82,7 +78,7 @@ function interpret(
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, []),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),
@@ -93,24 +89,6 @@ function interpret(
 function extensionsOf(result: ReturnType<typeof interpret>, namespaceId: string) {
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   return (result.value.storage.namespaces[namespaceId] as PostgresSchema).extension;
-}
-
-function packDeclaring(extension: string): Contract {
-  return blindCast<Contract, 'only the storage of a composed pack contract is read here'>({
-    target: 'postgres',
-    targetFamily: 'sql',
-    storage: {
-      namespaces: {
-        __unbound__: postgresCreateNamespace({
-          id: '__unbound__',
-          entries: {
-            table: {},
-            extension: { [extension]: new PostgresExtension({ name: extension }) },
-          },
-        }),
-      },
-    },
-  });
 }
 
 describe('PSL extension blocks', () => {
@@ -152,13 +130,13 @@ model User {
   id Int @id
 }
 `);
-    expect(extensionsOf(result, '__unbound__')).toEqual({
+    expect(extensionsOf(result, 'unbound')).toEqual({
       pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
     });
     expect(extensionsOf(result, 'public')).toEqual({});
   });
 
-  it('serializes an unbound extension under __unbound__ in contract JSON', () => {
+  it('serializes an unbound extension under unbound in contract JSON', () => {
     const result = interpret(`
 namespace unbound {
   extension pg_trgm {}
@@ -178,7 +156,7 @@ model User {
         ),
       ),
     );
-    expect(json.storage.namespaces.__unbound__.entries.extension).toEqual({
+    expect(json.storage.namespaces.unbound.entries.extension).toEqual({
       pg_trgm: { kind: 'extension', name: 'pg_trgm' },
     });
   });
@@ -227,35 +205,6 @@ model User {
           'extension "pg_trgm" is declared in namespaces "public" and "unbound"; declare it in one namespace only.',
       }),
     ]);
-  });
-
-  it.each([
-    ['at the top level', 'extension vector {}', '"public"'],
-    ['in a named namespace', 'namespace extensions {\n  extension vector {}\n}', '"extensions"'],
-    ['in namespace unbound', 'namespace unbound {\n  extension vector {}\n}', '"unbound"'],
-  ])('refuses an extension a composed pack declares, declared %s', (_, declaration, namespace) => {
-    const result = interpret(
-      `${declaration}\n\nmodel User {\n  id Int @id\n}\n`,
-      new Map([['pgvector', packDeclaring('vector')]]),
-    );
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.failure.diagnostics).toEqual([
-      expect.objectContaining({
-        code: 'PSL_ENTITY_DECLARED_BY_PACK',
-        message: `extension "vector" is declared in namespace ${namespace}, and extension pack "pgvector" declares it in namespace "unbound". Remove this declaration; the pack installs the extension.`,
-      }),
-    ]);
-  });
-
-  it('accepts an extension no composed pack declares', () => {
-    const result = interpret(
-      'extension pg_trgm {}\n\nmodel User {\n  id Int @id\n}\n',
-      new Map([['pgvector', packDeclaring('vector')]]),
-    );
-    expect(extensionsOf(result, 'public')).toEqual({
-      pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
-    });
   });
 
   it('refuses a member in an extension block', () => {
@@ -333,7 +282,7 @@ model User {
       ['namespace unbound {', '  extension pg_trgm {', '  }', '}'].join('\n'),
     );
     const reread = interpret(printed);
-    expect(extensionsOf(reread, '__unbound__')).toEqual({
+    expect(extensionsOf(reread, 'unbound')).toEqual({
       pg_trgm: new PostgresExtension({ name: 'pg_trgm' }),
     });
     expect(extensionsOf(reread, 'public')).toEqual({});

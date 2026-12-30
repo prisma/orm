@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "CI finds breaking and accidental API changes against the last release"
+description: "CI compares each pull request with the last release: it compiles type tests and that release's example apps against the build. A break fails unless it is recorded with a reason. Only an export whose own name begins with `ea_`, `preview_` or `rc_` may break, with two exceptions. Each package commits a list of its API, `api.txt`. A pull request has to name and justify each change to it."
+x-belongs-to: "/oss/versioning.md"
+x-concerns:
+  - "/design/policies/governance.md"
+---
+
 # ADR 336 — CI finds breaking and accidental API changes against the last release
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Versions and support](../../oss/versioning.md). <!-- recall -->
 
 **Status:** Accepted
 **Date:** 2026-11-27
@@ -166,7 +177,7 @@ So a failure is checked before it counts. A second copy of the last release's de
 | --- | --- | --- |
 | 1. TypeScript compares the build with the release | Pass | Go to step 2 |
 | 2. The same test, between the release and its copy | The failure in step 1 is real: **break** | TypeScript cannot compare this type across copies. Go to step 3 |
-| 3. The structural comparison: a second comparison, written for this check, that compares the two types member by member through a mapped type | Proves nothing, because it fills type parameters with their constraints. Go to step 4 | **Break** |
+| 3. The structural comparison: a second comparison, written for this check, that compares the two types member by member through a mapped type | Proves nothing, because it fills type parameters with their constraints. Go to step 4 | Run it again between the release and its copy. If that passes, the failure is real: **break**. If it fails too, the structural comparison cannot compare the two copies either; a known cause is TypeScript's limits on deep types, which can drop members of the mapped type without any error that says so. Go to step 4 |
 | 4. Steps 1 to 3 again, for each member of the type | When every member passes step 1, and the type has no call, construct or index signature or symbol key, which this step cannot compare: pass, reported as "decided member by member". Otherwise undecided | A break in that member, or **undecided** when a member cannot be settled either |
 
 A type that has no members to split into, such as a function or a union, stops after step 3 as undecided. So does anything that is too deep for TypeScript to finish.
@@ -191,7 +202,7 @@ This relies on every package being compared at one tag, which holds because all 
 
 An API that may still change has its [maturity level](../../oss/versioning.md#maturity-levels) at the start of its name: `ea_` (Early Access), `preview_` or `rc_` (Release Candidate), capitalised on a type or class, as in `Ea_Search`. A break in such an export is listed and does not fail.
 
-The exception is a name left behind by a promotion. When an API is promoted, the release adds the new name and keeps the old one, deprecated, until the next major version, so that code written against the old name keeps working. The old name then stands for an API that may no longer break. So a name with a level fails like any other export when the last release also exports the same thing under a name without a level. These three forms count as the same thing:
+The first exception is a name left behind by a promotion. When an API is promoted, the release adds the new name and keeps the old one, deprecated, until the next major version, so that code written against the old name keeps working. The old name then stands for an API that may no longer break. So a name with a level fails like any other export when the last release also exports the same thing under a name without a level. These three forms count as the same thing:
 
 ```ts
 export declare function search(query: string): Result[];
@@ -200,7 +211,9 @@ export declare const preview_search: typeof search;    // a constant typed as th
 export type Ea_Options<T> = Options<T>;                // an alias that passes its type parameters through
 ```
 
-A similar name does not count. An `ea_createClient` with its own declaration, beside `createClient`, may be a new design, and stays Early Access.
+The second exception is a name an extension of ours uses, listed in [`kept-level-names.json`](../../../packages/9-public/kept-level-names.json): it keeps working for the major version ([ADR 330](ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md)), so a break in it fails too.
+
+For the first exception, a similar name does not count. An `ea_createClient` with its own declaration, beside `createClient`, may be a new design, and stays Early Access.
 
 ### Recording a break that is meant
 

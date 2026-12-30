@@ -1,6 +1,6 @@
 import { expectTypeOf, test } from 'vitest';
+import { pgTimestamptzDateColumn } from '../src/core/date-codecs';
 import type { CodecTypes } from '../src/exports/codec-types';
-import { pgTimestamptzDateColumn } from '../src/exports/codecs';
 
 test('Date codec participates in the public codec type map', () => {
   type Types = CodecTypes['pg/timestamptz-date@1'];

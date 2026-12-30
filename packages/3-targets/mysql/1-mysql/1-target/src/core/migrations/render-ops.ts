@@ -1,7 +1,7 @@
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { MigrationPlanOperation, OpFactoryCall } from '@internal/framework-components/control';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
 import { isMysqlOpFactoryCall } from './op-factory-call';
 import type { Op } from './operations';
@@ -16,7 +16,7 @@ function assertTargetOp(
     'op.target is present on a SqlMigrationPlanOperation but absent on the framework MigrationPlanOperation base'
   >(op).target?.id;
   if (targetId !== expectedTargetId) {
-    throw new InternalError(
+    throw new InvariantError(
       `renderOps: expected a ${expectedTargetId} operation but got target.id="${String(targetId)}" for op.id="${op.id}" (factoryName="${factoryName}").`,
     );
   }

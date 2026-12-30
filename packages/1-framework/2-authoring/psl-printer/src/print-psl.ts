@@ -21,10 +21,12 @@ export interface PrintPslOptions {
    * `// use prisma-8` marker, then this line as a comment.
    */
   readonly description?: string;
+  /** The contract's required capabilities, printed in the normal form after the marker, every key on its own line. */
+  readonly requiredCapabilities?: readonly string[];
 }
 
 export function printPslFromAst(ast: PslDocumentAst, options: PrintPslOptions = {}): string {
-  const doc = astDocumentToPrintDocument(ast, options.description);
+  const doc = astDocumentToPrintDocument(ast, options.description, options.requiredCapabilities);
   return serializePrintDocument(doc, {
     ...ifDefined('pslBlockDescriptors', options.pslBlockDescriptors),
   });

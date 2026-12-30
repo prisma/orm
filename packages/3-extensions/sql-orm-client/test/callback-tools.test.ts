@@ -1,4 +1,4 @@
-import { createPostgresAdapter } from '@internal/adapter-postgres/adapter';
+import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { websearchToTsquery } from '@internal/target-postgres/full-text';
 import { describe, expect, it } from 'vitest';
@@ -152,6 +152,40 @@ describe('the callback tools', () => {
     }).toEqual({ rankOrders: true, matchesOrders: false });
   });
 
+  it('make fns.and with a filter operand a nullable condition of the stack boolean codec', () => {
+    const { collection } = createCollectionFor('User');
+    let returnType: unknown;
+
+    collection.where((u, { fns }) => {
+      const condition = fns.and(u.posts.some(), fns.eq(u.id, 1));
+      returnType = condition.returnType;
+      return condition;
+    });
+
+    expect(returnType).toEqual({
+      codecId: 'pg/bool@1',
+      nullable: true,
+      codec: { codecId: 'pg/bool@1' },
+    });
+  });
+
+  it('make fns.and with two predicate results on fields that are not nullable a condition that is not nullable', () => {
+    const { collection } = createCollectionFor('User');
+    let returnType: unknown;
+
+    collection.where((u, { fns }) => {
+      const condition = fns.and(u.name.ilike('a%'), u.name.fullTextMatches(q));
+      returnType = condition.returnType;
+      return condition;
+    });
+
+    expect(returnType).toEqual({
+      codecId: 'pg/bool@1',
+      nullable: false,
+      codec: { codecId: 'pg/bool@1' },
+    });
+  });
+
   it('read the indexes once', () => {
     const { collection } = createCollectionFor('User');
     let reads: readonly unknown[] = [];
@@ -177,6 +211,21 @@ describe('the callback tools', () => {
 
     expect(usersSql(users.state)).toBe(
       'SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."id" = $1',
+    );
+  });
+
+  it('send the backslashes of a fns.raw template as written', () => {
+    const { collection } = createCollectionFor('User');
+
+    const users = collection
+      .select('id')
+      .where((_u, { fns }) => fns.raw`"users"."name" ~ '^\w+\s\x'`.returns('pg/bool@1'))
+      .orderBy((_u, { fns }) =>
+        fns.raw`regexp_replace("users"."name", '\s', '')`.returns('pg/text@1').asc(),
+      );
+
+    expect(usersSql(users.state)).toBe(
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."name" ~ '^\\w+\\s\\x' ORDER BY regexp_replace("users"."name", '\\s', '') ASC`,
     );
   });
 

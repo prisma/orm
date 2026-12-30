@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Dual Authoring Modes (PSL-first and TS-first) with a Single Canonical Artifact"
+description: "A contract is written either in the Prisma schema language or in TypeScript, and the config names one source. Both give the same `contract.json` for the same intent, and only this file counts for later tools. The command line doesn't distinguish the kinds of source. File paths and positions of the source never stand in `contract.json` and never influence a hash."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 006 — Dual Authoring Modes (PSL-first and TS-first) with a Single Canonical Artifact
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 
@@ -46,7 +55,7 @@ That means:
 ### Canonical artifact
 
 - `contract.json` is canonical, deterministic, and cross-platform stable
-- Hashing follows ADR 004: meaning hashes (e.g. `storageHash`, optional `executionHash`) plus `profileHash` for pinned capability profile
+- Hashing follows ADR 004: meaning hashes (e.g. `storageHash`, optional `executionHash`) plus `profileHash` for the capabilities the contract requires
 - `.d.ts` provides types only, no generated runtime objects
 
 ### Responsibility split (how we decouple framework from authoring)

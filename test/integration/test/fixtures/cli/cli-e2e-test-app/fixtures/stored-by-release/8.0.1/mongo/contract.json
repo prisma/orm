@@ -1,0 +1,787 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "mongo",
+  "target": "mongo",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "roots": {
+    "events": {
+      "model": "Event",
+      "namespace": "unbound"
+    },
+    "orders": {
+      "model": "Order",
+      "namespace": "unbound"
+    },
+    "products": {
+      "model": "Product",
+      "namespace": "unbound"
+    },
+    "users": {
+      "model": "User",
+      "namespace": "unbound"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "enum": {
+          "ProductStatus": {
+            "codecId": "mongo/string@1",
+            "members": [
+              {
+                "name": "Active",
+                "value": "active"
+              },
+              {
+                "name": "Discontinued",
+                "value": "discontinued"
+              }
+            ]
+          }
+        },
+        "models": {
+          "Event": {
+            "discriminator": {
+              "field": "type"
+            },
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "timestamp": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/date@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "events",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "timestamp": {
+                  "field": "timestamp"
+                },
+                "type": {
+                  "field": "type"
+                },
+                "userId": {
+                  "field": "userId"
+                }
+              }
+            },
+            "variants": {
+              "search": {
+                "model": "SearchEvent",
+                "namespace": "unbound"
+              }
+            }
+          },
+          "Order": {
+            "fields": {
+              "history": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "StatusEntry",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "orders",
+              "fields": {
+                "history": {
+                  "field": "history"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "userId": {
+                  "field": "userId"
+                }
+              }
+            }
+          },
+          "Product": {
+            "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "description": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "embedding": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/double@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "metadata": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "price": {
+                "nullable": false,
+                "type": {
+                  "entityKind": "valueObject",
+                  "entityName": "Price",
+                  "kind": "valueObject",
+                  "namespaceId": "unbound",
+                  "plane": "storage"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ProductStatus",
+                  "namespaceId": "unbound",
+                  "plane": "domain"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "products",
+              "fields": {
+                "code": {
+                  "field": "code"
+                },
+                "description": {
+                  "field": "description"
+                },
+                "embedding": {
+                  "field": "embedding"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "metadata": {
+                  "field": "metadata"
+                },
+                "name": {
+                  "field": "name"
+                },
+                "price": {
+                  "field": "price"
+                },
+                "status": {
+                  "field": "status"
+                }
+              }
+            }
+          },
+          "SearchEvent": {
+            "base": {
+              "model": "Event",
+              "namespace": "unbound"
+            },
+            "fields": {
+              "query": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "events",
+              "fields": {
+                "query": {
+                  "field": "query"
+                }
+              }
+            }
+          },
+          "User": {
+            "fields": {
+              "age": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/int32@1",
+                  "kind": "scalar"
+                }
+              },
+              "email": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "nicknames": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "plan": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "scores": {
+                "many": {
+                  "elementNullable": true
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/int32@1",
+                  "kind": "scalar"
+                }
+              },
+              "visits": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/int64@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "orders": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "unbound"
+                }
+              }
+            },
+            "storage": {
+              "collection": "users",
+              "fields": {
+                "age": {
+                  "field": "age"
+                },
+                "email": {
+                  "field": "email"
+                },
+                "id": {
+                  "field": "_id"
+                },
+                "nicknames": {
+                  "field": "nicknames"
+                },
+                "plan": {
+                  "field": "plan"
+                },
+                "scores": {
+                  "field": "scores"
+                },
+                "visits": {
+                  "field": "visits"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "unbound": {
+        "entries": {
+          "collection": {
+            "events": {
+              "indexes": [
+                {
+                  "expireAfterSeconds": 7776000,
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "timestamp"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "timestamp_1"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "userId"
+                    },
+                    {
+                      "direction": -1,
+                      "field": "timestamp"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "userId_1_timestamp_-1"
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "bsonType": "object",
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "_id": {
+                          "bsonType": "objectId"
+                        },
+                        "query": {
+                          "bsonType": "string"
+                        },
+                        "timestamp": {
+                          "bsonType": "date"
+                        },
+                        "type": {
+                          "enum": [
+                            "search"
+                          ]
+                        },
+                        "userId": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": [
+                        "query",
+                        "type"
+                      ]
+                    }
+                  ],
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "timestamp": {
+                      "bsonType": "date"
+                    },
+                    "type": {
+                      "bsonType": "string"
+                    },
+                    "userId": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "timestamp",
+                    "type",
+                    "userId"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "orders": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "userId"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "userId_1"
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "history": {
+                      "bsonType": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "bsonType": "object",
+                        "properties": {
+                          "status": {
+                            "bsonType": "string"
+                          },
+                          "timestamp": {
+                            "bsonType": "date"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "timestamp"
+                        ]
+                      }
+                    },
+                    "userId": {
+                      "bsonType": "objectId"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "history",
+                    "userId"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "products": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": "hashed",
+                      "field": "code"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "code_hashed"
+                },
+                {
+                  "keys": [
+                    {
+                      "direction": "text",
+                      "field": "name"
+                    },
+                    {
+                      "direction": "text",
+                      "field": "description"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "name_text_description_text",
+                  "weights": {
+                    "description": 1,
+                    "name": 10
+                  }
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "code": {
+                      "bsonType": "string"
+                    },
+                    "description": {
+                      "bsonType": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "embedding": {
+                      "bsonType": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "bsonType": "double"
+                      }
+                    },
+                    "metadata": {
+                      "bsonType": [
+                        "object",
+                        "array",
+                        "string",
+                        "double",
+                        "int",
+                        "long",
+                        "bool",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "bsonType": "string"
+                    },
+                    "price": {
+                      "additionalProperties": false,
+                      "bsonType": "object",
+                      "properties": {
+                        "amount": {
+                          "bsonType": "decimal"
+                        },
+                        "currency": {
+                          "bsonType": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ]
+                    },
+                    "status": {
+                      "bsonType": "string",
+                      "enum": [
+                        "active",
+                        "discontinued"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "code",
+                    "name",
+                    "price",
+                    "status"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            },
+            "users": {
+              "indexes": [
+                {
+                  "keys": [
+                    {
+                      "direction": 1,
+                      "field": "email"
+                    }
+                  ],
+                  "kind": "mongo-index",
+                  "name": "email_1",
+                  "unique": true
+                }
+              ],
+              "kind": "mongo-collection",
+              "validator": {
+                "jsonSchema": {
+                  "additionalProperties": false,
+                  "bsonType": "object",
+                  "properties": {
+                    "_id": {
+                      "bsonType": "objectId"
+                    },
+                    "age": {
+                      "bsonType": [
+                        "null",
+                        "int"
+                      ]
+                    },
+                    "email": {
+                      "bsonType": "string"
+                    },
+                    "nicknames": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": "string"
+                      }
+                    },
+                    "plan": {
+                      "bsonType": "string"
+                    },
+                    "scores": {
+                      "bsonType": "array",
+                      "items": {
+                        "bsonType": [
+                          "null",
+                          "int"
+                        ]
+                      }
+                    },
+                    "visits": {
+                      "bsonType": [
+                        "null",
+                        "long"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "email",
+                    "nicknames",
+                    "plan",
+                    "scores"
+                  ]
+                },
+                "kind": "mongo-validator",
+                "validationAction": "error",
+                "validationLevel": "strict"
+              }
+            }
+          },
+          "valueObject": {
+            "Price": {
+              "fields": {
+                "amount": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/decimal128-bignumber@1",
+                    "kind": "scalar"
+                  }
+                },
+                "currency": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            },
+            "StatusEntry": {
+              "fields": {
+                "status": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/string@1",
+                    "kind": "scalar"
+                  }
+                },
+                "timestamp": {
+                  "nullable": false,
+                  "type": {
+                    "codecId": "mongo/date@1",
+                    "kind": "scalar"
+                  }
+                }
+              }
+            }
+          },
+          "valueSet": {
+            "ProductStatus": {
+              "kind": "valueSet",
+              "values": [
+                "active",
+                "discontinued"
+              ]
+            }
+          }
+        },
+        "id": "unbound",
+        "kind": "mongo-database"
+      }
+    },
+    "storageHash": "6531137c064522857dc5d1a6bde9fbb1e0101e14e55f25bb793746d344fd7249"
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}

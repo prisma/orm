@@ -42,6 +42,10 @@ function operation(): Record<string, unknown> {
         meta: {
           rowsHoldingValue,
           requiredColumn: { table: 'user', column: 'mood', reason: 'nullValues' },
+          variantRowsNotMoved: {
+            table: 'user',
+            rows: { discriminatorColumn: 'kind', values: ['admin'] },
+          },
           targetOnly: { schema: 'public' },
           note: { what: 'a planner note no reader acts on', nested: { free: 1 } },
         },
@@ -116,6 +120,16 @@ describe('createSqlOperationsReader', () => {
       'precheck[0].meta.rowsHoldingValue.codecRef.unexpected',
     ],
     [
+      'a variant rows mark',
+      ['precheck', 0, 'meta', 'variantRowsNotMoved'],
+      'precheck[0].meta.variantRowsNotMoved.unexpected',
+    ],
+    [
+      "a variant rows mark's rows",
+      ['precheck', 0, 'meta', 'variantRowsNotMoved', 'rows'],
+      'precheck[0].meta.variantRowsNotMoved.rows.unexpected',
+    ],
+    [
       "a target's own step mark",
       ['precheck', 0, 'meta', 'targetOnly'],
       'precheck[0].meta.targetOnly.unexpected',
@@ -134,7 +148,7 @@ describe('createSqlOperationsReader', () => {
         SQL_OPERATIONS_OPEN_PLACES,
       ),
     ).toEqual({
-      objects: 23,
+      objects: 25,
       accepted: ['[0].precheck[0].meta.note', '[0].precheck[0].meta.note.nested'],
     });
   });
@@ -152,6 +166,24 @@ describe('createSqlOperationsReader', () => {
       ),
     ).toBe(
       'In migration "20260201T0000_moods" of space "app": Operation 0 ("column.user.mood") is not in a format this release of Prisma reads: target.unexpected must be removed.',
+    );
+  });
+
+  it('names the migration and space in meta', () => {
+    expect(() =>
+      readOperations([operation(), withKey(['target'])], {
+        space: 'app',
+        migrations: [{ dirName: '20260101T0000_init', operationCount: 2 }],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        meta: expect.objectContaining({
+          index: 1,
+          dirName: '20260101T0000_init',
+          spaceId: 'app',
+        }),
+      }),
     );
   });
 

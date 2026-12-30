@@ -175,7 +175,7 @@ describe('contract completeness — auth/storage table, native enum, and role se
   const storage = contractJson.storage as unknown as ContractJsonStorage;
   const auth = storage.namespaces['auth'];
   const storageNs = storage.namespaces['storage'];
-  const unboundNs = storage.namespaces['__unbound__'];
+  const unboundNs = storage.namespaces['unbound'];
 
   it('declares all 23 auth tables', () => {
     expect(Object.keys(auth?.entries.table ?? {}).sort()).toEqual([...AUTH_TABLES].sort());

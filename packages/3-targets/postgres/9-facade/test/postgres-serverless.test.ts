@@ -1,7 +1,13 @@
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import { FunctionCallExpr } from '@internal/sql-relational-core/ast';
-import type { SqlMiddleware, SqlRuntimeExtensionDescriptor } from '@internal/sql-runtime';
+import type {
+  ClientRuntime,
+  Runtime,
+  SqlMiddleware,
+  SqlRuntimeExtensionDescriptor,
+} from '@internal/sql-runtime';
+import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contractFromJson } from '../src/static/contract-from-json';
@@ -12,6 +18,7 @@ type QueryMock = ReturnType<typeof vi.fn>;
 interface RecordedClient {
   readonly database: string | undefined;
   readonly connectionTimeoutMillis: number | undefined;
+  readonly password: unknown;
   readonly connect: QueryMock;
   readonly query: QueryMock;
   readonly end: QueryMock;
@@ -46,9 +53,15 @@ vi.mock('pg', () => {
     end = vi.fn(() => recorded.endImpl());
     readonly database: string | undefined;
     readonly connectionTimeoutMillis: number | undefined;
-    constructor(config?: { database?: string; connectionTimeoutMillis?: number }) {
+    readonly password: unknown;
+    constructor(config?: {
+      database?: string;
+      connectionTimeoutMillis?: number;
+      password?: unknown;
+    }) {
       this.database = config?.database;
       this.connectionTimeoutMillis = config?.connectionTimeoutMillis;
+      this.password = config?.password;
       recorded.clients.push(this);
     }
   }
@@ -59,6 +72,13 @@ vi.mock('pg', () => {
 import postgres from '../src/runtime/postgres';
 import postgresServerless from '../src/runtime/postgres-serverless';
 
+/** The runtime the client owns, whose `close()` and `prepare()` these tests watch; `runtime()` gives callers only its queryable view. */
+function ownedRuntimeOf(db: { runtime(): ClientRuntime }): Runtime {
+  return blindCast<Runtime, 'a client hands out the Runtime it owns, typed as its queryable view'>(
+    db.runtime(),
+  );
+}
+
 const contract = createContract<SqlStorage>();
 const fixtureContract = contractFromJson<Contract>(fixtureContractJson);
 const url = 'postgres://localhost:5432/db';
@@ -66,7 +86,7 @@ const url = 'postgres://localhost:5432/db';
 function fixtureServerless() {
   return postgresServerless({
     contract: fixtureContract,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
 }
 
@@ -108,6 +128,7 @@ describe('the serverless client', () => {
         'context',
         'contract',
         'enums',
+        'fragment',
         'nativeEnums',
         'raw',
         'sql',
@@ -148,7 +169,6 @@ describe('the serverless client', () => {
       version: '0.0.1',
       familyId: 'sql',
       targetId: 'postgres',
-      capabilities: { postgres: { [packId]: true } },
       codecs: () => [],
       types: { aggregateDescriptors: [reservedOperation] },
       create() {
@@ -209,6 +229,14 @@ describe('postgresServerless connect()', () => {
 
     await first.close();
     await second.close();
+  });
+
+  it('gives the pg.Client it opens the password', async () => {
+    const password = async () => 'token';
+
+    await using _db = await postgresServerless({ contract }).connect({ url, password });
+
+    expect(recorded.clients.map((client) => client.password)).toEqual([password]);
   });
 
   it('never constructs a pg.Pool over a full connect and dispose lifecycle', async () => {
@@ -406,8 +434,8 @@ describe('queries on a connection use its own pg.Client', () => {
 
   it('db.prepare', async () => {
     const { used, idle } = await openTwo();
-    const usedPrepare = vi.spyOn(used.runtime(), 'prepare');
-    const idlePrepare = vi.spyOn(idle.runtime(), 'prepare');
+    const usedPrepare = vi.spyOn(ownedRuntimeOf(used), 'prepare');
+    const idlePrepare = vi.spyOn(ownedRuntimeOf(idle), 'prepare');
 
     await used.prepare({ id: 'pg/int4@1' }, (params) =>
       used.sql.public.users
@@ -471,7 +499,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
     {
       await using db = await serverless.connect({ url });
-      runtimeClose = vi.spyOn(db.runtime(), 'close');
+      runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
     }
 
     expect(runtimeClose).toHaveBeenCalledTimes(1);
@@ -479,7 +507,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
   it('a direct [Symbol.asyncDispose]() call', async () => {
     const db = await postgresServerless({ contract }).connect({ url });
-    const runtimeClose = vi.spyOn(db.runtime(), 'close');
+    const runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
 
     await db[Symbol.asyncDispose]();
 
@@ -488,7 +516,7 @@ describe('closing a connection closes its runtime exactly once', () => {
 
   it('two close() calls', async () => {
     const db = await postgresServerless({ contract }).connect({ url });
-    const runtimeClose = vi.spyOn(db.runtime(), 'close');
+    const runtimeClose = vi.spyOn(ownedRuntimeOf(db), 'close');
 
     await db.close();
     await db.close();
@@ -509,7 +537,7 @@ describe('postgresServerless options', () => {
     };
     const serverless = postgresServerless({
       contract: fixtureContract,
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [spyMiddleware],
     });
 
@@ -521,7 +549,7 @@ describe('postgresServerless options', () => {
     await db.close();
   });
 
-  it('verifyMarker: false skips the marker read before the first query', async () => {
+  it('verifyContractSignature: false skips the signature read before the first query', async () => {
     const db = await fixtureServerless().connect({ url });
     const client = lastClient();
 
@@ -530,5 +558,108 @@ describe('postgresServerless options', () => {
     const statements = statementsOf(client);
     expect(statements.some((sql) => sql.includes('prisma_contract'))).toBe(false);
     await db.close();
+  });
+});
+
+describe('postgresServerless checks its stack against the contract', () => {
+  const requiringPipelining = createContract<SqlStorage>({
+    requiredCapabilities: ['conn.interactiveTransactions', 'conn.pipelining'],
+  });
+  const capabilityWarnings = (log: { warn: ReturnType<typeof vi.fn> }) =>
+    log.warn.mock.calls.filter(([entry]) => entry?.code === 'CONTRACT.CAPABILITIES_NOT_PROVIDED');
+
+  it('warns of a connection capability its driver lacks once per client, however many connections it opens, and not when the client is created', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const serverless = postgresServerless({ contract: requiringPipelining, log });
+    expect(capabilityWarnings(log)).toEqual([]);
+
+    const first = await serverless.connect({ url });
+    const second = await serverless.connect({ url });
+    await first.close();
+    await second.close();
+
+    expect(capabilityWarnings(log)).toEqual([
+      [expect.objectContaining({ missing: ['conn.pipelining'] })],
+    ]);
+  });
+
+  it('warns again for another client', async () => {
+    const warningsOfOneClient = async () => {
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const serverless = postgresServerless({ contract: requiringPipelining, log });
+      const first = await serverless.connect({ url });
+      const second = await serverless.connect({ url });
+      await first.close();
+      await second.close();
+      return capabilityWarnings(log);
+    };
+
+    const once = [[expect.objectContaining({ missing: ['conn.pipelining'] })]];
+    expect({ first: await warningsOfOneClient(), second: await warningsOfOneClient() }).toEqual({
+      first: once,
+      second: once,
+    });
+  });
+
+  it('warns nothing across connections when its driver provides a connection capability the contract does not require', async () => {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const serverless = postgresServerless({
+      contract: createContract<SqlStorage>({ requiredCapabilities: [] }),
+      log,
+    });
+
+    const first = await serverless.connect({ url });
+    const second = await serverless.connect({ url });
+    await first.close();
+    await second.close();
+
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('postgresServerless().connect() refuses a password', () => {
+  const secret = 'hunter2-secret';
+  const host = 'db.example.com';
+
+  function visibleTextOf(error: unknown): string {
+    const { message, why, fix, meta } = error as {
+      message?: string;
+      why?: string;
+      fix?: string;
+      meta?: unknown;
+    };
+    return JSON.stringify({ message, why, fix, meta });
+  }
+
+  it('that is neither a string nor a function, naming only its type', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app@${host}/app`, password: { token: secret } } as unknown as {
+        url: string;
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      message: 'The password option must be a string or a function',
+      meta: { extension: 'postgres', reason: 'invalid password input', receivedType: 'object' },
+    });
+    expect(visibleTextOf(error)).not.toContain(secret);
+    expect(visibleTextOf(error)).not.toContain(host);
+  });
+
+  it('next to a url that has one, without either password or the url in the error', async () => {
+    const serverless = postgresServerless({ contract });
+    const error = await serverless
+      .connect({ url: `postgres://app:url-secret@${host}/app`, password: secret })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'RUNTIME.BINDING_INVALID',
+      meta: { extension: 'postgres', reason: 'password in url and password option' },
+    });
+    for (const value of [secret, 'url-secret', host]) {
+      expect(visibleTextOf(error)).not.toContain(value);
+    }
   });
 });

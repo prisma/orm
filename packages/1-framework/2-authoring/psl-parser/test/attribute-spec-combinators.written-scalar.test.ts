@@ -33,6 +33,7 @@ function argOf(source: string): { expr: ExpressionAst; ctx: AttributeCtx } {
     defaultNamespaceId: 'public',
   });
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable: symbols,
     context: binderContext(),

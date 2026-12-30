@@ -1,7 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { dispatchCollectionRows } from '../src/collection-dispatch';
 import { createCollectionTables } from '../src/collection-tables';
@@ -34,34 +34,24 @@ function stateWithInclude(
 }
 
 function withSingleQueryCapabilities(contract: TestContract) {
-  return withCapabilities(contract, {
-    ...contract.capabilities,
-    [contract.targetFamily]: {
-      ...(contract.capabilities[contract.targetFamily] ?? {}),
-      jsonAgg: true,
-      outerReferencesInDerivedTables: true,
-      jsonAggWithoutTruncation: true,
-    },
-    [contract.target]: {
-      ...(contract.capabilities[contract.target] ?? {}),
-      jsonAgg: true,
-      lateral: true,
-    },
-  });
+  return withCapabilities(contract, [
+    ...contract.requiredCapabilities,
+    'db.jsonAgg',
+    'db.outerReferencesInDerivedTables',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+  ]);
 }
 
-/**
- * Mirrors the shape produced by the contract emitter: capability flags
- * nested under the family + target namespaces, with no top-level entries.
- * Used to assert "single-query path is selected for an emitted-shape
- * contract" — the regression scenario the principled namespaced lookup
- * was introduced to handle.
- */
+/** A contract that lists only these five capabilities, as an emitted contract can, including the three the one-query include needs: `db.jsonAgg`, `db.jsonAggWithoutTruncation` and `db.outerReferencesInDerivedTables`. */
 function withEmittedSqlCapabilities(contract: TestContract) {
-  return withCapabilities(contract, {
-    sql: { jsonAgg: true, returning: true },
-    postgres: { jsonAgg: true, lateral: true, returning: true },
-  });
+  return withCapabilities(contract, [
+    'db.jsonAgg',
+    'db.jsonAggWithoutTruncation',
+    'db.lateral',
+    'db.outerReferencesInDerivedTables',
+    'db.returning',
+  ]);
 }
 
 function addConnection(
@@ -217,13 +207,13 @@ describe('collection-dispatch', () => {
     expect(fromWire.mock.calls.map(([wire]) => wire)).toEqual([1, 2]);
   });
 
-  it('rethrows an InternalError from decoding an included value unchanged', async () => {
+  it('rethrows an InvariantError from decoding an included value unchanged', async () => {
     const contract = withEmittedSqlCapabilities(getTestContract());
     const { collection, runtime } = createCollectionFor('User', contract);
     const scoped = collection.select('name').include('posts', (posts) => posts.select('views'));
     const codec = collection.ctx.context.contractCodecs.forColumn('public', 'posts', 'views');
     if (!codec) throw new Error('Missing views codec');
-    const original = new InternalError('codec invariant broke');
+    const original = new InvariantError('codec invariant broke');
     const fromWire = vi.spyOn(codec, 'fromWire').mockImplementation(async () => {
       throw original;
     });
@@ -244,7 +234,7 @@ describe('collection-dispatch', () => {
     // Regression guard for the TML-2594 fix: depth-2 includes used to
     // unconditionally fall back to a multi-query path, regardless of the
     // contract's declared capabilities. On an emitted-shape contract
-    // that advertises `postgres.lateral` + `postgres.jsonAgg`, a
+    // that requires the one-query include's capabilities, a
     // `users -> posts -> comments` tree should resolve in one SQL
     // execution, not three (parent + posts + comments).
     const contract = withEmittedSqlCapabilities(getTestContract());

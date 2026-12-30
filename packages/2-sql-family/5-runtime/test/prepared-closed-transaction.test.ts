@@ -80,7 +80,7 @@ function setup() {
     stackInstance: createTestStackInstance(),
     context: createTestContext(contract, createStubAdapter()),
     driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
 
   return { runtime, driverCalls };

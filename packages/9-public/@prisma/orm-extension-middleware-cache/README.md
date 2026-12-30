@@ -2,7 +2,7 @@
 
 Opt-in query caching for Prisma 8 runtimes, for both the SQL and Mongo families.
 
-> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#maturity-levels).
+> **Maturity level: Generally Available.** No later 8.x release breaks code that uses this package. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 ```bash
 pnpm add @prisma/orm-extension-middleware-cache
@@ -107,7 +107,7 @@ await db.orm.public.User.first({ id: 1 }, (meta) =>
   meta.annotate(cacheAnnotation({ key: 'user-1' })),
 );
 
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' });
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' });
 await cache.invalidate({ keys: ['user-1'] });
 ```
 
@@ -116,7 +116,7 @@ A read that missed before an `invalidate` and finishes after it does not store i
 A write can carry its invalidation instead. `invalidateAnnotation({ keys?, meta? })` takes the same `InvalidationTarget<TMeta>` as `invalidate`, and the middleware makes the same call from the runtime's `activityFinalized` event, once the write's effects are final:
 
 ```ts
-await db.orm.public.User.where({ id: 1 }).update({ name: 'Alicia' }, (meta) =>
+await db.orm.public.User.where({ id: 1 }).updateFirst({ name: 'Alicia' }, (meta) =>
   meta.annotate(invalidateAnnotation({ keys: ['user-1'] })),
 );
 ```

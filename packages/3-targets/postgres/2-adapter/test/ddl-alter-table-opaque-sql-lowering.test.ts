@@ -1,18 +1,16 @@
 import { checkExpression } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   addConstraintAction,
   alterColumnTypeAction,
   alterTable,
 } from '@internal/target-postgres/contract-free';
-import {
-  createPostgresBuiltinDataTypeLookup,
-  postgresDataTypes,
-} from '@internal/target-postgres/data-types';
+import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import {
   AddCheckConstraintCall,
   AlterColumnTypeCall,
 } from '@internal/target-postgres/op-factory-call';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';
 
@@ -106,6 +104,7 @@ describe('migration operations that write opaque SQL into ALTER TABLE', () => {
       'post',
       'post_priority_check',
       `"priority" IN ('low', 'high')`,
+      undefined,
     ).toOp(adapter);
     expect(op.execute).toEqual([
       {
@@ -155,6 +154,7 @@ describe('migration operations that write opaque SQL into ALTER TABLE', () => {
       'post',
       'post_priority_check',
       '"priority" > 0',
+      undefined,
     );
     await expect(alterType.toOp(adapter)).rejects.toMatchObject({
       code: 'CONTRACT.IDENTIFIER_INVALID',

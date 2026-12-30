@@ -366,7 +366,7 @@ withTempDir(({ createTempDir }) => {
             contractMode: 'psl',
           });
 
-          const infer = await runBin(ctx, ['contract', 'infer']);
+          const infer = await runBin(ctx, ['contract', 'infer', '--confirm', 'contract.prisma']);
 
           expect(infer, childOutput(infer)).toMatchObject({ exitCode: 0, ...NO_GLOBAL_TEMPORAL });
           const field = readFileSync(join(ctx.testDir, 'contract.prisma'), 'utf-8')

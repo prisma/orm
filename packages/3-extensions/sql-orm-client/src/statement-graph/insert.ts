@@ -5,7 +5,7 @@ import type {
   ProjectionItem,
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import type { WrittenRowOwner } from '../written-keys';
 import type { NodeId, StorageRow } from './edge';
 import { withColumns } from './filtered-statement';
@@ -65,12 +65,7 @@ export class Insert extends StatementNode<Payloads> {
     if (this.returns.length === 0) {
       return sumOfCounts(asts, run);
     }
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      for (const ast of asts) {
-        yield* run.query(ast);
-      }
-    };
-    return new AsyncIterableResult(generator());
+    return new AsyncIterableResult(rowsOfEach(asts, run));
   }
 
   override checkIfCanRun(graph: Graph, id: NodeId, context: ExecutionContext): void {
@@ -83,6 +78,15 @@ export class Insert extends StatementNode<Payloads> {
       this.owner,
       this.junction,
     );
+  }
+}
+
+async function* rowsOfEach(
+  asts: readonly InsertAst[],
+  run: Run,
+): AsyncGenerator<StorageRow, void, unknown> {
+  for (const ast of asts) {
+    yield* run.query(ast);
   }
 }
 

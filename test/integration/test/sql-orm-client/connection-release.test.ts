@@ -1,7 +1,7 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import {
   defineContract,
   field,
@@ -93,7 +93,7 @@ async function createPooledRuntime(pool: Pool, strategy: IncludeStrategy) {
     context,
     adapter: instance.adapter,
     driver: instance.driver,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   const parents = new Collection({ runtime, context }, 'Parent', { namespaceId: 'public' });
   const included = parents

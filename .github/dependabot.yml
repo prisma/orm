@@ -80,6 +80,11 @@ updates:
       # pg-connection-string version pg resolves; 2.14.1 strips the brackets
       # from an IPv6 host while pg 8.22.0 still uses 2.14.0, which keeps them.
       - dependency-name: "pg-connection-string"
+      # A user whose pnpm has `trustPolicy: no-downgrade` can install 1.2.3 and no
+      # later version: those have no provenance attestation, which 1.2.3 has, so
+      # pnpm refuses them, and our packages with them. Raise it by hand once a
+      # newer version has an attestation, and test the install with that setting.
+      - dependency-name: "@vercel/detect-agent"
       # apps/lsp-playground is a private dev tool: a Monaco editor wired to the
       # language server, started by hand when working on PSL diagnostics. It
       # ships to nobody, and its dependency churn is pure noise — the

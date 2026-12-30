@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
@@ -84,5 +87,37 @@ describe('mongo bundle-size example', { timeout: timeouts.spinUpMongoMemoryServe
     const rows = JSON.parse(stdout) as Array<{ _id: string }>;
     expect(rows).toHaveLength(3);
     expect(rows.map((r) => r._id).sort()).toEqual(ids.map((id) => id.toHexString()).sort());
+  });
+});
+
+describe('sqlite bundle-size example', () => {
+  let directory: string;
+  let databasePath: string;
+
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bundle-size-sqlite-'));
+    databasePath = join(directory, 'notes.db');
+    const database = new DatabaseSync(databasePath);
+    database.exec('CREATE TABLE "Note" ("id" TEXT PRIMARY KEY)');
+    database.exec(`INSERT INTO "Note" ("id") VALUES ('a'), ('b'), ('c')`);
+    database.close();
+  });
+
+  afterAll(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it.each([
+    { label: 'no-emit (TS contract)', script: 'start:sqlite' },
+    { label: 'emit (contract.json)', script: 'start:sqlite:emit' },
+  ])('runs $label against a real SQLite database and prints rows', async ({ script }) => {
+    const { stdout } = await execFileAsync('pnpm', ['--silent', script], {
+      cwd: root,
+      env: { ...process.env, SQLITE_PATH: databasePath },
+      timeout: 30_000,
+    });
+
+    const rows = JSON.parse(stdout) as Array<{ id: string }>;
+    expect(rows.map((r) => r.id).sort()).toEqual(['a', 'b', 'c']);
   });
 });

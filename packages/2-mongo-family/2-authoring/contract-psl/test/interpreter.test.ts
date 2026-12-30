@@ -6,11 +6,11 @@ import {
   type ContractReferenceRelation,
   crossRef,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { enumType, member } from '@internal/contract-authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   buildMongoNamespace,
   documentIdRefusalReason,
@@ -24,7 +24,6 @@ import { mongoCodecLookup } from '@internal/mongo-contract/test';
 import {
   buildSymbolTable,
   createBinder,
-  jsonValue,
   mapBlock,
   mapPslDiagnostics,
   type SymbolTable,
@@ -32,6 +31,7 @@ import {
 import { withSeedDiagnostics } from '@internal/psl-parser/interpret';
 import type { DocumentAst, PslSources, SyntaxNode } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
+import { jsonValue } from '@internal/psl-parser/test';
 import type { JsonObject } from '@internal/utils/json';
 import { describe, expect, it, vi } from 'vitest';
 import type { InterpretPslDocumentToMongoContractInput } from '../src/interpreter';
@@ -54,7 +54,7 @@ function buildSymbolTableInput(
 ): { documents: readonly DocumentAst[]; symbolTable: SymbolTable; sources: PslSources } {
   const { document, sources } = parse(schema, filename);
   const { symbolTable } = buildSymbolTable({
-    defaultNamespaceId: '__unbound__',
+    defaultNamespaceId: 'unbound',
     documents: [document],
     sources,
   });
@@ -239,7 +239,7 @@ model Item {
     };
     const context: ContractSourceContext = {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: {},
@@ -255,14 +255,14 @@ model Item {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
     };
     const { symbolTable, diagnostics: symbolTableDiagnostics } = buildSymbolTable({
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       documents: input.documents,
       sources: input.sources,
     });
     const { binder, diagnostics: binderDiagnostics } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources: input.sources,
       context,
@@ -1284,7 +1284,7 @@ model Item {
       `);
 
       expect(ir.extensions).toEqual({});
-      expect(ir.capabilities).toEqual({});
+      expect(ir.requiredCapabilities).toEqual([]);
       expect(ir.meta).toEqual({});
     });
   });
@@ -1346,7 +1346,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1376,7 +1376,7 @@ model Item {
             type: {
               kind: 'valueObject',
               plane: 'storage',
-              namespaceId: '__unbound__',
+              namespaceId: 'unbound',
               entityKind: 'valueObject',
               entityName: 'Address',
             },
@@ -1442,7 +1442,7 @@ model Item {
               type: {
                 kind: 'valueObject',
                 plane: 'storage',
-                namespaceId: '__unbound__',
+                namespaceId: 'unbound',
                 entityKind: 'valueObject',
                 entityName: 'GeoPoint',
               },
@@ -1641,7 +1641,7 @@ model Item {
           },
         }),
         extensions: {},
-        capabilities: {},
+        requiredCapabilities: [],
         meta: {},
       });
     });
@@ -1950,7 +1950,10 @@ model Item {
       });
     });
 
-    it.each(['index', 'textIndex'])('accepts every finite collation value for @@%s', (kind) => {
+    it.each([
+      ['index', 'en'],
+      ['textIndex', 'simple'],
+    ])('accepts every finite collation value for @@%s', (kind, locale) => {
       const options = [
         'collationStrength: 1',
         'collationStrength: 5',
@@ -1968,13 +1971,34 @@ model Item {
             model Item${index} {
               id    ObjectId @id @map("_id")
               value String
-              @@${kind}([value], collationLocale: "en", ${option})
+              @@${kind}([value], collationLocale: "${locale}", ${option})
             }
           `,
         )
         .join('\n');
 
       expect(interpret(models).ok).toBe(true);
+    });
+
+    it.each([
+      ['@@textIndex([value], collationLocale: "en")'],
+      ['@@index([value], type: "2d", collationLocale: "en")'],
+    ])('refuses %s, whose keys MongoDB indexes only with the simple collation', (attribute) => {
+      const result = interpret(`
+        model Item {
+          id    ObjectId @id @map("_id")
+          value String
+          ${attribute}
+        }
+      `);
+
+      expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+        {
+          code: 'PSL_INVALID_INDEX',
+          message:
+            'MongoDB indexes text and 2d keys only with the simple collation, but this index names another collation or gets one from its collection. Set collationLocale: "simple" and remove the other collation arguments',
+        },
+      ]);
     });
 
     it.each(['index', 'textIndex'])('rejects invalid finite collation values for @@%s', (kind) => {
@@ -2676,7 +2700,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2687,7 +2711,7 @@ model Item {
           type: {
             kind: 'valueObject',
             plane: 'storage',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             entityKind: 'valueObject',
             entityName: 'Address',
           },
@@ -2847,11 +2871,11 @@ model Item {
 
     it('names a rejected namespace block as it is written', () => {
       const result = interpret(
-        'namespace __unbound__ {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
+        'namespace unbound {\n  model Tenant {\n    id ObjectId @id @map("_id")\n  }\n}\n',
       );
 
       expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
-        'Mongo does not support `namespace __unbound__ { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
+        'Mongo does not support `namespace unbound { … }` blocks (the database is bound by the connection string; declare models at the document top level instead).',
       ]);
     });
 

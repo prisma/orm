@@ -2,33 +2,27 @@ import { expectTypeOf, test } from 'vitest';
 import type { Db } from '../../src/exports/types';
 import type { Contract } from '../fixtures/generated/contract';
 
-type WithCapabilities<Capabilities> = Omit<Contract, 'capabilities'> & {
-  readonly capabilities: Capabilities;
+type WithCapabilities<Capabilities> = Omit<Contract, 'requiredCapabilities'> & {
+  readonly requiredCapabilities: Capabilities;
 };
 
-type PostgresCapabilities = Contract['capabilities'];
+type PostgresCapabilities = Contract['requiredCapabilities'];
 
-type Without<Group extends 'sql' | 'postgres', Flag extends string> = WithCapabilities<
-  Omit<PostgresCapabilities, Group> & {
-    readonly [G in Group]: Omit<PostgresCapabilities[G], Flag>;
-  }
+type Without<Flag extends string> = WithCapabilities<
+  readonly Exclude<PostgresCapabilities[number], `db.${Flag}`>[]
 >;
 
-type SqliteLike = WithCapabilities<{
-  readonly sql: {
-    readonly orderBy: true;
-    readonly limit: true;
-    readonly lateral: false;
-    readonly jsonAgg: true;
-    readonly returning: true;
-  };
-}>;
+type SqliteLike = WithCapabilities<
+  readonly ['db.jsonAgg', 'db.limit', 'db.orderBy', 'db.returning']
+>;
+type UnknownCapabilities = WithCapabilities<readonly string[]>;
 
 declare const db: Db<Contract>;
 declare const sqliteDb: Db<SqliteLike>;
-declare const noLockOf: Db<Without<'sql', 'lockOf'>>;
-declare const noNowait: Db<Without<'sql', 'lockNowait'>>;
-declare const noSkipLocked: Db<Without<'sql', 'lockSkipLocked'>>;
+declare const unknownDb: Db<UnknownCapabilities>;
+declare const noLockOf: Db<Without<'lockOf'>>;
+declare const noNowait: Db<Without<'lockNowait'>>;
+declare const noSkipLocked: Db<Without<'lockSkipLocked'>>;
 
 test('the four methods exist on a Postgres SelectQuery', () => {
   const query = db.public.users.select('id');
@@ -58,6 +52,10 @@ test('the methods are never on a contract without the flags', () => {
   expectTypeOf(query.forNoKeyUpdate).toBeNever();
   expectTypeOf(query.forShare).toBeNever();
   expectTypeOf(query.forKeyShare).toBeNever();
+});
+
+test('the methods are never on a contract whose list of keys the type does not know', () => {
+  expectTypeOf(unknownDb.public.users.select('id').forUpdate).toBeNever();
 });
 
 test('of accepts only table names and aliases in scope', () => {
@@ -90,14 +88,14 @@ test('nowait and skipLocked together is a type error', () => {
 
 test('each option key is absent without its flag', () => {
   noLockOf.public.users.select('id').forUpdate({ nowait: true });
-  // @ts-expect-error of needs sql.lockOf
+  // @ts-expect-error of needs db.lockOf
   noLockOf.public.users.select('id').forUpdate({ of: ['users'] });
 
   noNowait.public.users.select('id').forUpdate({ skipLocked: true });
-  // @ts-expect-error nowait needs sql.lockNowait
+  // @ts-expect-error nowait needs db.lockNowait
   noNowait.public.users.select('id').forUpdate({ nowait: true });
 
   noSkipLocked.public.users.select('id').forUpdate({ nowait: true });
-  // @ts-expect-error skipLocked needs sql.lockSkipLocked
+  // @ts-expect-error skipLocked needs db.lockSkipLocked
   noSkipLocked.public.users.select('id').forUpdate({ skipLocked: true });
 });

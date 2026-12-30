@@ -2,20 +2,20 @@
   "formatVersion": 1,
   "targetFamily": "mongo",
   "target": "mongo",
-  "profileHash": "be1da7152135ca4cbcc69f76a71813fab4e880555dd85a0c63abf2f74875ebef",
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
     "comments_optional": {
       "model": "CommentOptional",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     },
     "comments_required": {
       "model": "CommentRequired",
-      "namespace": "__unbound__"
+      "namespace": "unbound"
     }
   },
   "domain": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "models": {
           "CommentOptional": {
             "fields": {
@@ -25,7 +25,7 @@
                   "entityKind": "valueObject",
                   "entityName": "CommentContent",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -68,7 +68,7 @@
                   "entityKind": "valueObject",
                   "entityName": "CommentContent",
                   "kind": "valueObject",
-                  "namespaceId": "__unbound__",
+                  "namespaceId": "unbound",
                   "plane": "storage"
                 }
               },
@@ -109,7 +109,7 @@
   },
   "storage": {
     "namespaces": {
-      "__unbound__": {
+      "unbound": {
         "entries": {
           "collection": {
             "comments_optional": {
@@ -256,7 +256,7 @@
                     "entityKind": "valueObject",
                     "entityName": "CommentContentUpvotes",
                     "kind": "valueObject",
-                    "namespaceId": "__unbound__",
+                    "namespaceId": "unbound",
                     "plane": "storage"
                   }
                 }
@@ -282,13 +282,13 @@
             }
           }
         },
-        "id": "__unbound__",
+        "id": "unbound",
         "kind": "mongo-database"
       }
     },
-    "storageHash": "4e155f339249b765dc892ea7e22d35281b2222a7b8f7f0e7715a0dee3f555403"
+    "storageHash": "cae07a3e6bec21c0ab52aad871b19ce599059b73c4121449c5288eee46e761e7"
   },
-  "capabilities": {},
+  "requiredCapabilities": [],
   "extensions": {},
   "meta": {},
   "_generated": {

@@ -1,0 +1,15 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+extension pgcrypto {}
+
+model Account {
+  id    Int    @id
+  token String @default(sql`encode(gen_random_bytes(16), 'hex'::text)`)
+
+  @@map("account")
+}

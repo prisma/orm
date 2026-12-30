@@ -5,6 +5,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { fn } from '../src/expression-helpers';
+import { createFieldAccessor } from '../src/field-accessor';
 import type {
   ArrayField,
   DateField,
@@ -62,7 +63,6 @@ describe('expression helpers — unary', () => {
     ['toDouble', '$toDouble'],
     ['toDecimal', '$toDecimal'],
     ['toString_', '$toString'],
-    ['toObjectId', '$toObjectId'],
     ['toBool', '$toBool'],
     ['toDate', '$toDate'],
     ['reverseArray', '$reverseArray'],
@@ -75,6 +75,24 @@ describe('expression helpers — unary', () => {
     const result = helper(d);
     expect(result.node).toBeInstanceOf(MongoAggOperator);
     expect((result.node as MongoAggOperator).op).toBe(expectedOp);
+  });
+});
+
+describe('fn.toObjectId', () => {
+  it('converts a literal and a field reference to an ObjectId', () => {
+    const f = createFieldAccessor<{ readonly ownerId: StringField }>();
+    const fromLiteral = fn.toObjectId(fn.literal('64b7f0c2a1b2c3d4e5f60718'));
+    const fromField = fn.toObjectId(f.ownerId);
+    expect({ fromLiteral, fromField }).toEqual({
+      fromLiteral: {
+        _field: { codecId: 'mongo/objectId@1', nullable: false },
+        node: MongoAggOperator.of('$toObjectId', MongoAggLiteral.of('64b7f0c2a1b2c3d4e5f60718')),
+      },
+      fromField: {
+        _field: { codecId: 'mongo/objectId@1', nullable: false },
+        node: MongoAggOperator.of('$toObjectId', f.ownerId.node),
+      },
+    });
   });
 });
 

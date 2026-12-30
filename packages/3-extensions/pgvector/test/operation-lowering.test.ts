@@ -1,5 +1,5 @@
 import type { PostgresContract } from '@internal/adapter-postgres/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   BinaryExpr,
   ColumnRef,
@@ -23,7 +23,7 @@ const contract = new SqlContractSerializer().deserializeContract({
   targetFamily: 'sql',
   profileHash: 'test',
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: {

@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   accessMethodOf,
   createIndexTypeRegistry,
@@ -39,6 +39,17 @@ describe('defineIndexTypes builder', () => {
     ]);
   });
 
+  it('keeps whether a type is ordered, leaving the flag out when not declared', () => {
+    const { entries } = defineIndexTypes()
+      .add('btree', { options: type('object'), ordered: true })
+      .add('gin', { options: type('object') });
+    expect(entries.map((entry) => ({ type: entry.type, ordered: entry.ordered }))).toEqual([
+      { type: 'btree', ordered: true },
+      { type: 'gin', ordered: undefined },
+    ]);
+    expect(Object.hasOwn(entries[1] ?? {}, 'ordered')).toBe(false);
+  });
+
   it('add() does not mutate the prior builder', () => {
     const opts = type({ x: 'string' });
     const a = defineIndexTypes();
@@ -51,6 +62,33 @@ describe('defineIndexTypes builder', () => {
     const opts = type({ x: 'string' });
     const builder = defineIndexTypes().add('dup', { options: opts });
     expect(() => builder.add('dup', { options: opts })).toThrow(/already declared/);
+  });
+});
+
+describe('defineIndexTypes with an options validator that transforms its input', () => {
+  it('narrows the options of a morph to its input', () => {
+    const indexTypes = defineIndexTypes().add('m', {
+      options: type({ fill: 'string.numeric.parse' }),
+    });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill: string;
+    }>();
+  });
+
+  it('narrows the options of a default to its optional input', () => {
+    const indexTypes = defineIndexTypes().add('m', { options: type({ fill: 'number = 70' }) });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill?: number;
+    }>();
+  });
+
+  it('narrows the options of a pipe to its input', () => {
+    const indexTypes = defineIndexTypes().add('m', {
+      options: type({ fill: type('string').pipe((s) => s.length) }),
+    });
+    expectTypeOf<(typeof indexTypes.IndexTypes)['m']['options']>().toEqualTypeOf<{
+      fill: string;
+    }>();
   });
 });
 

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Shared ORM Collection interface"
+description: "The ORM clients for SQL and MongoDB have the same way to write queries: a collection per model, whose methods such as `where` and `include` each return a new collection, and which runs at `all()` or `first()`. There is no `findMany({ where })` with one options object. Custom collection classes and `optionalFilters` are in the SQL client only."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 175 — Shared ORM Collection interface
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Note (later supersession):** this ADR was written before [ADR 183 — Aggregation pipeline only, never find API](ADR%20183%20-%20Aggregation%20pipeline%20only,%20never%20find%20API.md). On the Mongo family, ORM reads compile to aggregation pipelines (`AggregateCommand`) only — `FindCommand` is not a peer compilation target. Wherever this ADR pairs `FindCommand / AggregateCommand`, read `AggregateCommand` only.
 
@@ -102,6 +111,7 @@ The `Collection` class with fluent chaining is the shared ORM interface for all 
 | **CollectionState** | The family-agnostic state bag: filters, includes, orderBy, selectedFields, limit, offset. Chaining methods accumulate state; terminal methods compile it |
 | **Row type inference** | `model.fields[f].codecId` → `CodecTypes[codecId]['output']` with nullable handling. A framework-level utility type, not per-family |
 | **Custom collection subclasses** | `class UserCollection extends Collection<C, 'User'>` with domain methods. The class extends a shared base; domain methods just call `this.where()` etc. |
+| **Optional and deliberate filters** | `with(fn)` runs a function on the collection and leaves it unchanged when the function returns `undefined`, `null`, `false` or `''`, which is how an optional filter is written ([ADR 259](ADR%20259%20-%20Query%20fragments%20are%20functions.md)); in the SQL client, `with(optionalFilters({ status, published }))` writes several optional equality filters at once; the MongoDB client has no `optionalFilters`, so each optional filter there is `.with((q) => value !== undefined && q.where({ field: value }))`. `where(all())` says that a write covers every row the earlier filters match; it removes none of them, so after `where({ tenantId }).where(all())` a write covers that tenant's rows ([ADR 265](ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md)). Both clients have them. In MongoDB, `where(all())` satisfies `updateAll`, `updateAndCount`, `deleteAll` and `deleteAndCount` but not `updateFirst`, `deleteFirst` or `upsert`, because the MongoDB ORM takes no `orderBy` before `updateFirst` or `deleteFirst`, so `where(all())` would change any document, and `upsert` finds its document by the filter. Both clients refuse an `undefined` filter value, and a write whose filter has no condition beyond `variant(...)` |
 | **Include interface** | `include('relation', refineFn?)` with cardinality-aware coercion (to-one → `T \| null`, to-many → `T[]`) |
 | **Client shape** | Map of root names → Collection instances, derived from the contract's `roots` section |
 

@@ -1,12 +1,8 @@
 import { canonicalizeContractToObject } from '@internal/contract/hashing';
 import type { Contract } from '@internal/contract/types';
-import { effectiveControlPolicy } from '@internal/contract/types';
+import { effectiveControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { SqlContractSerializerBase, type SqlEntityHydrationFactory } from '@internal/family-sql/ir';
-import {
-  type AnyEntityKindDescriptor,
-  type Namespace,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import type { AnyEntityKindDescriptor, Namespace } from '@internal/framework-components/ir';
 import {
   ForeignKey,
   PrimaryKey,

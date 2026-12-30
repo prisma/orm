@@ -6,11 +6,11 @@
 
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
 import { SqlQueryError } from '@internal/sql-errors';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { DEFAULT_FULL_TEXT_SEARCH_LANGUAGE } from '@internal/target-postgres/sql-utils';
 import {
-  DEFAULT_FULL_TEXT_SEARCH_LANGUAGE,
+  postgresCodecDescriptorRegistry,
   renderFullTextIndexDocument,
-} from '@internal/target-postgres/sql-utils';
+} from '@internal/target-postgres/test';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AggregateFixture, FIXTURES, refOf, typeTextOf } from './aggregate-matrix';

@@ -3,6 +3,8 @@ import {
   isSqlDataType,
   nameIsCatalogText,
   renderSqlTypeName,
+  type SqlDataType,
+  type SqlTypeParams,
 } from '@internal/sql-contract/data-type';
 import {
   DdlColumn,
@@ -13,7 +15,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlColumnIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { sqliteError } from '../errors';
 import {
   INLINE_AUTOINCREMENT_PRIMARY_KEY,
@@ -22,17 +24,22 @@ import {
 } from './operations/shared';
 
 /**
- * The type DDL writes for a column node: the name of the type it is stored as, with the parameters as the contract writes them, in upper case, or as given for a data type whose name is its catalog text, since verify compares that text exactly (ADR 273).
+ * The type DDL writes, which SQLite then reports unchanged: the type's name with the parameters as the contract writes them, in upper case, or as given for a data type whose name is its catalog text, since verify compares that text exactly (ADR 273).
  */
+export function declaredTypeSql(type: SqlDataType, params: SqlTypeParams): string {
+  const written = renderSqlTypeName(type, params);
+  return nameIsCatalogText(type) ? written : written.toUpperCase();
+}
+
+/** {@link declaredTypeSql} of the type a column node is stored as. */
 function columnTypeSql(column: SqlColumnIR): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(
+    throw new InvariantError(
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }
-  const written = renderSqlTypeName(type, dataTypeParams(type, column.codecRef?.typeParams));
-  return nameIsCatalogText(type) ? written : written.toUpperCase();
+  return declaredTypeSql(type, dataTypeParams(type, column.codecRef?.typeParams));
 }
 
 /** The default DDL writes: the one the contract authored; `resolvedDefault` exists for the diff comparison. */
@@ -113,7 +120,7 @@ export function ddlColumnFromNode(column: SqlColumnIR, inline: boolean): DdlColu
  * contract-based `tableToDdlParts`'s constraint half.
  *
  * A check constraint on the table node throws rather than being dropped.
- * `@@check` is refused earlier, by the `sql.checkConstraint` capability gate in
+ * `@@check` is refused earlier, by the `db.checkConstraint` capability gate in
  * PSL interpretation. The TS `check()` builder is not gated there — capabilities
  * are adapter-reported and reach the contract only after it is built — so a
  * `check()` declared against SQLite arrives here, and this is where it is

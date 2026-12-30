@@ -1,3 +1,4 @@
+import type { EnumTypeHandle } from '@internal/contract-authoring';
 import sqlFamilyPack from '@internal/family-sql/pack';
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import {
@@ -15,7 +16,6 @@ import {
   type ComposedAuthoringHelpers,
   type ContractInput,
   createComposedAuthoringHelpers,
-  type EnumTypeHandle,
   field,
   type MergeEnums,
   type ModelLike,
@@ -59,7 +59,7 @@ export const gen: ComposedAuthoringHelpers<
 >['gen'] = composedHelpers.gen;
 
 // The capabilities PostgreSQL 18 provides, which `@internal/postgres`'s `defineContract({ requiredCapabilities: [...postgres18] })` gives the contract build.
-const postgres18 = { capabilities: postgresCapabilitiesByVersion[18] } as const;
+const postgres18 = postgresCapabilitiesByVersion[18];
 
 type SqlFamily = typeof sqlFamilyPack;
 type PostgresPack = typeof postgresPack;
@@ -78,7 +78,7 @@ type PostgresResult<
     SqlFamily,
     PostgresPack,
     {
-      readonly adapter: typeof postgres18;
+      readonly requiredCapabilities: typeof postgres18;
       readonly createNamespace: typeof postgresCreateNamespace;
       readonly codecLookup: CodecLookupWithDescriptors;
       readonly dataTypeLookup: DataTypeLookup;
@@ -96,6 +96,8 @@ type PostgresBaseScaffold<
   ContractInput<SqlFamily, PostgresPack, Record<never, never>, Record<never, never>, Extensions>,
   | 'family'
   | 'target'
+  | 'adapter'
+  | 'requiredCapabilities'
   | 'types'
   | 'models'
   | 'enums'
@@ -113,6 +115,8 @@ type PostgresDefinition<
   readonly types?: Types;
   readonly models?: Models;
   readonly enums?: Enums;
+  /** The capabilities the contract requires; `postgres18` when left out. The contract's type names `postgres18`'s keys either way, so a test that passes a list reads the contract as `Contract<SqlStorage>`. */
+  readonly requiredCapabilities?: readonly string[];
 };
 
 type PostgresScaffold<
@@ -162,7 +166,7 @@ export function defineContract(
   const dataTypeLookup = assembleDataTypes([postgresPack, ...extensionPacks]).lookup;
   const bound = {
     ...definition,
-    adapter: postgres18,
+    requiredCapabilities: (definition.requiredCapabilities ?? postgres18) as typeof postgres18,
     createNamespace: postgresCreateNamespace,
     codecLookup: assemblePostgresCodecRegistryWithBuiltins(extensionPacks, dataTypeLookup),
     dataTypeLookup,

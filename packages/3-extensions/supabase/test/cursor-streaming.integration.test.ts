@@ -14,8 +14,6 @@ const contract = contractFromJson<Contract>(contractJson);
 
 async function grantSchemas(connectionString: string): Promise<void> {
   await withClient(connectionString, async (client) => {
-    await client.query('GRANT USAGE ON SCHEMA auth TO service_role');
-    await client.query('GRANT SELECT ON TABLE auth.users TO service_role');
     await grantDevDatabaseSchema(client);
   });
 }

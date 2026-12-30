@@ -1,5 +1,5 @@
 import type { SchemaNodeRef } from '@internal/framework-components/control';
-import { namingOf, namingOfLiveName } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, namingOf, namingOfLiveName } from '@internal/sql-schema-ir/naming';
 import {
   PrimaryKey,
   RelationalSchemaNodeKind,
@@ -47,6 +47,12 @@ function stepRewrite(tableName: string, kind: string, fromId: string, toId: stri
 
 type ColumnMap = (column: string) => string;
 
+function renamedIndexColumn(column: IndexColumn, columnName: ColumnMap): IndexColumn {
+  return typeof column === 'string'
+    ? columnName(column)
+    : { ...column, name: columnName(column.name) };
+}
+
 /**
  * An index whose definition carries SQL text, an expression or a predicate, keeps its columns as
  * they are: a column named inside the text cannot be renamed here, so the diff plans the index.
@@ -71,7 +77,12 @@ function withIndex(
   return new SqlIndexIR(
     index.expression !== undefined
       ? { ...base, expression: index.expression }
-      : { ...base, columns: (index.columns ?? []).map(columnsFollow ? columnName : (c) => c) },
+      : {
+          ...base,
+          columns: (index.columns ?? []).map((c) =>
+            columnsFollow ? renamedIndexColumn(c, columnName) : c,
+          ),
+        },
   );
 }
 
@@ -175,6 +186,7 @@ function mapTables(
       }),
     ),
     ...ifDefined('annotations', schema.annotations),
+    databaseVersionText: schema.databaseVersionText,
   });
 }
 

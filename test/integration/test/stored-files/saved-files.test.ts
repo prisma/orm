@@ -59,7 +59,7 @@ const upgrade = 'test/integration/test/upgrade-instructions';
 const snapshotFiles = (hashes: readonly string[]) =>
   hashes.map((hash) => `migrations/snapshots/${hash}/contract.json`);
 const telemetrySnapshots = snapshotFiles([
-  'c362aaaae16293f5176500fddf88b9f7b9e44755cf853f235b682e9a1ccd4eaf',
+  'dd254567cfa1d8d92dc84ba6b5da83fd1610db7eb85adf83da58985dda6c180b',
   'f8cf5ef0c56e27d5cb0245a1f69c315ae41e90e54e5db7c2ac38eca8f5affd6c',
 ]);
 const telemetrySnapshotsBeforeTheHashScript = snapshotFiles([
@@ -94,8 +94,16 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     why: 'copies of the telemetry backend snapshots below, under the names they had before the contract hash script',
   })),
   {
+    path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
+    why: 'the files before the unbound-namespace-id script, which name the late-binding namespace `__unbound__`',
+  },
+  {
+    path: 'packages/3-targets/sqlite/1-target/migrations/snapshots/9f8c1b9edbd59535929de634b6665f8a0793268af8f98f45f9dd4d488d25a507/',
+    why: "the contract of Prisma's own SQLite tables as 8.0.0-rc.26 to rc.28 wrote it, which the migration that renames the namespace starts from",
+  },
+  {
     path: `${upgrade}/contract-hash-inputs/fixtures/`,
-    why: 'the fixtures of the contract hash script: copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
+    why: 'the fixtures of the contract hash script: projects 8.0.0-rc.25 wrote, copies of the migration graph examples below, and contracts that hold every default a family leaves out, written only to be hashed',
   },
   ...telemetrySnapshots.map((file) => ({
     path: `apps/telemetry-backend/${file}`,
@@ -111,11 +119,28 @@ const notRead: readonly { readonly path: string; readonly why: string }[] = [
     'wide-fan',
   ].map((graph) => ({
     path: `examples/prisma-8-demo/fixtures/${graph}/`,
-    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (see gotchas.md)',
+    why: 'migration graph examples in a contract shape from before 8.0.0-rc.1 (TML-4004)',
   })),
   {
     path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/cli-journeys/prisma7-rc18-stored/',
     why: 'the files 8.0.0-rc.18 stored, which a journey reads only after running every upgrade step since',
+  },
+  ...[
+    'app/src/',
+    'app/migrations/snapshots/',
+    'extension/src/',
+    'extension/migrations/snapshots/',
+  ].map((dir) => ({
+    path: `${upgrade}/stored-files-format-version/fixtures/after/${dir}`,
+    why: 'the contracts after the format version script, which keep `capabilities` until the contract hash script renames it',
+  })),
+  {
+    path: 'test/e2e/framework/test/fixtures/release-candidate/',
+    why: 'the files 8.0.0-rc.25 stored, which a test shows are refused and rewritten by the contract hash script',
+  },
+  {
+    path: 'packages/3-targets/postgres/9-facade/test/fixtures/emitted-before-capabilities-by-version/',
+    why: 'a contract 8.0.0-rc.25 emitted, which a test shows is refused',
   },
   {
     path: 'packages/2-mongo-family/7-runtime/test/fixtures/contract.json',
@@ -191,8 +216,12 @@ const writtenByAnEarlierRelease: readonly { readonly path: string; readonly why:
     why: 'a contract as a release before the family normal form emitted it',
   },
   {
-    path: 'test/integration/test/release-candidate-projects/fixtures/',
-    why: 'projects as release candidates wrote them',
+    path: 'test/integration/test/fixtures/cli/cli-e2e-test-app/fixtures/stored-by-release/',
+    why: 'what each release wrote, which stored-by-release.test.ts reads',
+  },
+  {
+    path: `${upgrade}/unbound-namespace-id/fixtures/before/`,
+    why: 'projects before the unbound-namespace-id script, as 8.0.0-rc.28 wrote them',
   },
 ];
 

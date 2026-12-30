@@ -169,8 +169,7 @@ function clauseCondition(
     case 'not_in': {
       const values = presentValues(value);
       const isIn = operator === 'in';
-      if (values.length === 0) return isIn ? or() : and();
-      if (insensitive && allStrings(values)) {
+      if (insensitive && values.length > 0 && allStrings(values)) {
         const each = values.map((item) => insensitivePattern(pattern(), isIn ? 'eq' : 'ne', item));
         return isIn ? or(...each) : and(...each);
       }

@@ -1,6 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { crossRef } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { MongoIndex } from '@internal/mongo-contract';
 
 function modelsOf(ir: Contract): Record<string, unknown> {
@@ -383,6 +382,62 @@ namespace scoped {
       expect(result.failure.diagnostics).toEqual(
         expect.arrayContaining([expect.objectContaining({ code: 'PSL_ORPHANED_BASE' })]),
       );
+    });
+
+    it.each([
+      {
+        base: 'a variant',
+        bug: '',
+        crashBase: 'Bug',
+        diagnostic: {
+          code: 'PSL_ORPHANED_BASE',
+          message: 'Model "Crash" declares @@base(Bug, ...) but "Bug" has no @@discriminator',
+        },
+      },
+      {
+        base: 'a variant with a discriminator',
+        bug: 'level String\n@@discriminator(level)',
+        crashBase: 'Bug',
+        diagnostic: {
+          code: 'PSL_DISCRIMINATOR_AND_BASE',
+          message: 'Model "Bug" cannot have both @@discriminator and @@base',
+        },
+      },
+      {
+        base: 'itself',
+        bug: '',
+        crashBase: 'Crash',
+        diagnostic: {
+          code: 'PSL_ORPHANED_BASE',
+          message: 'Model "Crash" declares @@base(Crash, ...) but "Crash" has no @@discriminator',
+        },
+      },
+    ])('diagnoses only the base of a variant of $base that a relation refers to', (scenario) => {
+      const result = interpret(`
+        model Task {
+          id   ObjectId @id @map("_id")
+          type String
+          @@discriminator(type)
+        }
+        model Bug {
+          id ObjectId @id @map("_id")
+          ${scenario.bug}
+          @@base(Task, "bug")
+        }
+        model Crash {
+          id ObjectId @id @map("_id")
+          @@base(${scenario.crashBase}, "crash")
+        }
+        model Report {
+          id      ObjectId @id @map("_id")
+          crashId ObjectId
+          crash   Crash @relation(fields: [crashId], references: [id])
+        }
+      `);
+
+      expect(result.ok ? [] : result.failure.diagnostics).toEqual([
+        expect.objectContaining(scenario.diagnostic),
+      ]);
     });
 
     it('diagnoses missing discriminator field on base model', () => {

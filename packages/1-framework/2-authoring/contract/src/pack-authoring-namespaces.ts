@@ -1,11 +1,13 @@
+import type {
+  AuthoringEntityTypeNamespace,
+  AuthoringTypeNamespace,
+} from '@internal/framework-components/authoring';
 import {
   AUTHORING_TYPE_DESCRIPTOR_KINDS,
   type AuthoringDescriptorKinds,
-  type AuthoringEntityTypeNamespace,
-  type AuthoringTypeNamespace,
   assertNoAuthoringFieldNamespace,
   mergeAuthoringNamespaces,
-} from '@internal/framework-components/authoring';
+} from '@internal/framework-components/authoring-namespaces';
 import { blindCast } from '@internal/utils/casts';
 import type { AuthoringNamespaceKey } from './composed-helpers-scaffolding';
 import { contractError } from './contract-errors';

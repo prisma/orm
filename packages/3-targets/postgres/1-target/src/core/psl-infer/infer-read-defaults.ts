@@ -12,7 +12,7 @@ import {
 import type { ColumnTypeOf, ColumnTypeReadsDefault } from '@internal/family-sql/psl-build';
 import { type Codec, codecForRef, type DataTypeValue } from '@internal/framework-components/codec';
 import type { SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { pgJson, pgJsonb } from '../data-types';
 import { readPostgresDefault } from '../default-normalizer';
 import { inferredCodecRef } from './infer-default-codec';
@@ -112,7 +112,7 @@ export function columnTypeReadsDefault(context: SqlPslBuildContext): ColumnTypeR
       try {
         await codec.fromWire(body, {});
       } catch (error) {
-        if (isInternalError(error)) throw error;
+        if (isInvariantError(error)) throw error;
         return false;
       }
     }
@@ -129,14 +129,14 @@ function codecHoldsExactly(codec: Codec, body: ReportedBody | null): boolean {
   try {
     value = codec.dataType.valueFrom(body, {});
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return true;
   }
   try {
     codec.fromDataTypeValue(value);
     return true;
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return false;
   }
 }
@@ -159,7 +159,7 @@ function holdsNull(codec: Codec): boolean {
     codec.dataType.fromContract(null, {});
     return true;
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return false;
   }
 }
@@ -173,7 +173,7 @@ function codecOf(
     const ref = inferredCodecRef(context, isEnum ? { path: [] } : pslType().explicit, isEnum);
     return ref === undefined ? undefined : codecForRef(context.codecLookup, ref);
   } catch (error) {
-    if (isInternalError(error)) throw error;
+    if (isInvariantError(error)) throw error;
     return undefined;
   }
 }

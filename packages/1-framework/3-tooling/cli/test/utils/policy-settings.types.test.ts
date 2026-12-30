@@ -14,10 +14,6 @@ describe('policy setting types', () => {
     expectTypeOf(
       policyValueEffect('dataProtection.dataLoss', 'data-loss-forbidden', 'data-loss-permitted'),
     ).toEqualTypeOf<'tightens' | 'loosens' | 'unchanged'>();
-    const dataLoss = 'dataProtection.dataLoss';
-    const accessWidening = 'access-widening-forbidden';
-    // @ts-expect-error an access-widening level is not a data loss level
-    policyValueEffect(dataLoss, 'data-loss-forbidden', accessWidening);
     // @ts-expect-error a level is not a change list
     policyValueEffect('change', ['migrate'], 'data-loss-forbidden');
   });

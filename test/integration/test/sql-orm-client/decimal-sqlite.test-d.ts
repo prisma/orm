@@ -5,7 +5,7 @@ import type { Contract } from './fixtures/decimal-sqlite/generated/contract';
 declare const invoices: Collection<Contract, 'Invoice'>;
 
 describe('a SQLite Decimal field', () => {
-  test('reads as a string, and a BigIntNumber field as a number', () => {
+  test('reads as a string, and an IntegerNumber field as a number', () => {
     const rows = invoices.select('total', 'rebate', 'visits').all();
     type Row = Awaited<typeof rows>[number];
     expectTypeOf<Row['total']>().toEqualTypeOf<string>();

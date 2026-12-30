@@ -20,9 +20,12 @@ import {
   composeCheckWirePrefix,
   computeCheckContentHash,
   formatWireName,
+  indexColumnName,
 } from '@internal/sql-schema-ir/naming';
 import type { SqlColumnIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { postgresRenderCheckExpressions } from '../check-expressions';
 import {
   buildCheckAttribute,
@@ -139,8 +142,8 @@ export function buildModel(
       skipNote('index', index.name);
       continue;
     }
-    const indexFieldNames = printable.columns?.map((columnName) =>
-      resolveColumnFieldName(fieldNamesByTable, table.name, columnName),
+    const indexFieldNames = printable.columns?.map((column) =>
+      resolveColumnFieldName(fieldNamesByTable, table.name, indexColumnName(column)),
     );
     modelAttributes.push(buildIndexAttribute(printable, indexFieldNames));
   }
@@ -213,6 +216,7 @@ function computeDerivedCheckNames(table: SqlTableIR): ReadonlySet<string> {
       many: column.many === true ? { elementNullable: false } : false,
       memberValues: undefined,
       valueObject: undefined,
+      requiredInVariants: undefined,
     })) {
       const derivedName = formatWireName(
         composeCheckWirePrefix(table.name, column.name, candidate.kind),
@@ -335,6 +339,7 @@ function enforcesElementNotNull(
     many: { elementNullable: false },
     memberValues: undefined,
     valueObject: undefined,
+    requiredInVariants: undefined,
   }).some(
     (candidate) =>
       candidate.kind === 'elementNotNull' &&
@@ -373,6 +378,10 @@ function inferDefaultAttribute(
   if (read === undefined) return undefined;
   if (read.kind === 'function') {
     return mappedAttribute(read, defaultMapping, noteTextThatDoesNotReadBack);
+  }
+  if (read.kind !== 'literal') {
+    const later: FutureCase = read.kind;
+    throw new InvariantError(`A column default has the kind "${later}".`);
   }
   if (column.many === true && !Array.isArray(read.value)) return undefined;
   return literalOrRawAttribute(

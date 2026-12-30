@@ -1,11 +1,11 @@
 import mariadbDriver from '@internal/driver-mariadb/control';
-import sql from '@internal/family-sql/control';
+import sql, { type SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { createControlStack } from '@internal/framework-components/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import mariadbTarget from '@internal/target-mariadb/control';
-import { acquireMarkerLock, releaseMarkerLock } from '@internal/target-mysql/marker-lock';
+import { acquireSignatureLock, releaseSignatureLock } from '@internal/target-mysql/signature-lock';
 import { timeouts } from '@repo/test-utils';
 import { withMysqlDatabase } from '@repo/test-utils/mysql-database';
 import { describe, expect, it } from 'vitest';
@@ -28,20 +28,20 @@ function connect(url: string): Promise<SqlControlDriverInstance<'mariadb'>> {
   return mariadbDriver.create(url, { sessionSettings: mariadbTarget.sessionSettings ?? {} });
 }
 
-async function bootstrap(
-  adapter: SqlControlAdapter<'mariadb'>,
-  driver: SqlControlDriverInstance<'mariadb'>,
-): Promise<void> {
-  for (const node of adapter.bootstrapControlTableQueries()) {
-    await driver.query((await adapter.lowerToExecuteRequest(node)).sql);
+/** Creates Prisma's own tables with the statements the first migration of MariaDB's `_prisma` space creates them with, the MySQL target's. */
+async function createPrismaTables(driver: SqlControlDriverInstance<'mariadb'>): Promise<void> {
+  const [migration] = mariadbTarget.contractSpace?.migrations ?? [];
+  const operations = (migration?.ops ?? []) as readonly SqlMigrationPlanOperation<unknown>[];
+  for (const operation of operations.filter(({ id }) => id.startsWith('_prisma.create-table.'))) {
+    for (const step of operation.execute) await driver.query(step.sql);
   }
 }
 
 async function lockIsFree(url: string): Promise<boolean> {
   const other = await mariadbDriver.create(url);
   try {
-    await acquireMarkerLock(other, 0);
-    await releaseMarkerLock(other);
+    await acquireSignatureLock(other, 0);
+    await releaseSignatureLock(other);
     return true;
   } catch {
     return false;
@@ -77,35 +77,32 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('creates the control tables, reads them back, and leaves them out of introspection', async () => {
+  it("creates Prisma's own tables with the MySQL target's statements, reads them back, and leaves them out of introspection", async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);
       try {
-        expect(await adapter.readMarker(driver, 'app')).toBeNull();
-        for (const node of adapter.bootstrapControlTableQueries()) {
-          const { sql: ddl } = await adapter.lowerToExecuteRequest(node);
-          await driver.query(ddl);
-          await driver.query(ddl);
-        }
-        expect(await adapter.readMarker(driver, 'app')).toBeNull();
+        expect(await adapter.readSignature(driver, 'app')).toBeNull();
+        await createPrismaTables(driver);
+        await createPrismaTables(driver);
+        expect(await adapter.readSignature(driver, 'app')).toBeNull();
         await driver.query(
-          'INSERT INTO `_prisma_marker` (core_hash, profile_hash, invariants) VALUES (?, ?, ?)',
-          ['sha256:core', 'sha256:profile', '["inv"]'],
+          'INSERT INTO `prisma_signatures` (space, core_hash, profile_hash, invariants) VALUES (?, ?, ?, ?)',
+          ['app', 'sha256:core', 'sha256:profile', '["inv"]'],
         );
         await driver.query(
-          'INSERT INTO `_prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO `prisma_ledger` (space, migration_name, migration_hash, destination_core_hash, operations) VALUES (?, ?, ?, ?, ?)',
           ['app', 'init', 'sha256:m', 'sha256:core', '[{}]'],
         );
         expect({
-          marker: await adapter.readMarker(driver, 'app'),
+          signature: await adapter.readSignature(driver, 'app'),
           ledger: await adapter.readLedger(driver),
           tables: Object.keys(((await adapter.introspect(driver)) as SqlSchemaIR).tables),
         }).toMatchObject({
-          marker: {
+          signature: {
             storageHash: 'sha256:core',
             profileHash: 'sha256:profile',
-            meta: {},
+            updatedAt: expect.any(Date),
             invariants: ['inv'],
           },
           ledger: [{ space: 'app', migrationName: 'init', to: 'sha256:core', operationCount: 1 }],
@@ -141,28 +138,31 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('writes markers and ledger entries, upserting a marker without a row alias, and advances a marker only from the hash it holds', async () => {
+  it('writes signatures and ledger entries, upserting a signature without a row alias, and advances a signature only from the hash it holds', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);
       try {
-        await bootstrap(adapter, driver);
-        await adapter.insertMarker(driver, 'ext', { storageHash: 'sha256:e1', profileHash: 'p' });
+        await createPrismaTables(driver);
+        await adapter.insertSignature(driver, 'ext', {
+          storageHash: 'sha256:e1',
+          profileHash: 'p',
+        });
         await expect(
-          adapter.insertMarker(driver, 'ext', { storageHash: 'sha256:e2', profileHash: 'p' }),
+          adapter.insertSignature(driver, 'ext', { storageHash: 'sha256:e2', profileHash: 'p' }),
         ).rejects.toThrow();
-        await adapter.initMarker(driver, 'app', { storageHash: 'sha256:a1', profileHash: 'p1' });
-        await adapter.initMarker(driver, 'app', {
+        await adapter.initSignature(driver, 'app', { storageHash: 'sha256:a1', profileHash: 'p1' });
+        await adapter.initSignature(driver, 'app', {
           storageHash: 'sha256:a2',
           profileHash: 'p2',
           invariants: ['inv-1'],
         });
         const swaps = await adapter.withTransaction(driver, async () => [
-          await adapter.updateMarker(driver, 'app', 'sha256:stale', {
+          await adapter.updateSignature(driver, 'app', 'sha256:stale', {
             storageHash: 'sha256:x',
             profileHash: 'px',
           }),
-          await adapter.updateMarker(driver, 'app', 'sha256:a2', {
+          await adapter.updateSignature(driver, 'app', 'sha256:a2', {
             storageHash: 'sha256:a3',
             profileHash: 'p3',
             invariants: ['inv-0'],
@@ -177,11 +177,11 @@ describe('the MariaDB control adapter against a MariaDB server', {
           operations: [{ id: 'one' }],
         });
 
-        const markers = await adapter.readAllMarkers(driver);
+        const signatures = await adapter.readAllSignatures(driver);
         expect({
           swaps,
-          app: markers.get('app'),
-          ext: markers.get('ext')?.storageHash,
+          app: signatures.get('app'),
+          ext: signatures.get('ext')?.storageHash,
           ledger: await adapter.readLedger(driver, 'app'),
         }).toMatchObject({
           swaps: [false, true],
@@ -217,13 +217,13 @@ describe('the MariaDB control adapter against a MariaDB server', {
     }, SERVER);
   });
 
-  it('releases the marker lock when the transaction it guards commits or rolls back', async () => {
+  it('releases the signature lock when the transaction it guards commits or rolls back', async () => {
     await withMysqlDatabase(async ({ url }) => {
       const adapter = createAdapter();
       const driver = await connect(url);
       try {
-        if (adapter.holdMarkerLock === undefined) throw new Error('no holdMarkerLock');
-        const heldDuringCommit = await adapter.holdMarkerLock(driver, () =>
+        if (adapter.holdSignatureLock === undefined) throw new Error('no holdSignatureLock');
+        const heldDuringCommit = await adapter.holdSignatureLock(driver, () =>
           adapter.withTransaction(driver, async () => !(await lockIsFree(url))),
         );
         const freeAfterCommit = await lockIsFree(url);

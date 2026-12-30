@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
+import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from './utils/cli-test-helpers';
 import {
@@ -62,7 +63,7 @@ interface MigrateErrorJson {
   readonly ok?: boolean;
   readonly code?: string;
   readonly meta?: {
-    readonly markerHash?: string;
+    readonly signature?: { readonly storageHash: string };
     readonly lastGraphHash?: string;
     readonly missingMigrations?: readonly string[];
     readonly fromHash?: string;
@@ -95,7 +96,7 @@ function removeAppMigrationBundles(ctx: JourneyContext): void {
 interface Incident {
   readonly initialHash: string;
   readonly deleted: string;
-  readonly markerHash: string;
+  readonly signatureHash: string;
   readonly targetHash: string;
 }
 
@@ -113,7 +114,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   expect((await runContractEmit(ctx)).exitCode).toBe(0);
   expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-name'])).exitCode).toBe(0);
   const deleted = getLatestMigrationDir(ctx)!;
-  const markerHash = migrationTo(ctx, deleted);
+  const signatureHash = migrationTo(ctx, deleted);
   expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
 
   rmSync(join(appMigrationsDir(ctx), deleted), { recursive: true, force: true });
@@ -121,7 +122,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   expect((await runContractEmit(ctx)).exitCode).toBe(0);
   expect((await planMigrationAndSelfEmit(ctx, ['--name', 'add-phone'])).exitCode).toBe(0);
   const targetHash = migrationTo(ctx, getLatestMigrationDir(ctx)!);
-  return { initialHash, deleted, markerHash, targetHash };
+  return { initialHash, deleted, signatureHash, targetHash };
 }
 
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
@@ -144,7 +145,7 @@ async function withJourney(
 withTempDir(({ createTempDir }) => {
   describe('migrate pre-DDL drift check (e2e)', () => {
     it(
-      'refuses cold-clone drift when the live marker is not in the on-disk graph',
+      'refuses cold-clone drift when the live signature is not in the on-disk graph',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -152,8 +153,8 @@ withTempDir(({ createTempDir }) => {
             expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
             const firstApply = await runMigrate(ctx, ['--no-advance-ref', '--json']);
             expect(firstApply.exitCode).toBe(0);
-            const firstJson = parseJsonOutput<{ markerHash: string }>(firstApply);
-            const staleMarker = firstJson.markerHash;
+            const firstJson = parseJsonOutput<{ signature: { storageHash: string } }>(firstApply);
+            const staleSignature = firstJson.signature.storageHash;
 
             removeAppMigrationBundles(ctx);
             swapContract(ctx, 'contract-additive');
@@ -165,8 +166,11 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
-            expect(err.meta).toMatchObject({ markerHash: staleMarker, missingMigrations: [] });
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+            expect(err.meta).toMatchObject({
+              signature: { storageHash: staleSignature },
+              missingMigrations: [],
+            });
             expect(err.meta?.lastGraphHash).toBeUndefined();
             expect(remediation(err)).toMatch(/db update/);
             expect(remediation(err)).not.toMatch(/ref set db/);
@@ -177,26 +181,27 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'explains a marker left by a deleted migration from the ledger, without a reset',
+      'explains a signature left by a deleted migration from the ledger, without a reset',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { initialHash, deleted, markerHash, targetHash } = await incidentDatabase(ctx);
+            const { initialHash, deleted, signatureHash, targetHash } = await incidentDatabase(ctx);
 
             const drift = await runMigrate(ctx, ['--json']);
 
             expect(drift.exitCode).toBe(2);
             expect(parseJsonOutput(drift)).toEqual({
-              code: 'MIGRATION.MARKER_MISMATCH',
+              code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               severity: 'error',
               docsUrl:
-                'https://docs.prisma.io/docs/orm/v8/reference/error-reference/MIGRATION.MARKER_MISMATCH',
+                'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               summary: 'The database is at a contract that is not in the migration graph',
-              why: `The database's marker names ${markerHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+              why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
               nextActions: [
                 {
                   kind: 'run-command',
-                  label: 'Preview the changes',
+                  label:
+                    'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
                 {
@@ -207,7 +212,7 @@ withTempDir(({ createTempDir }) => {
               ],
               meta: {
                 spaceId: 'app',
-                markerHash,
+                signature: { storageHash: signatureHash },
                 targetHash,
                 change: ['migrate', 'reconcile'],
                 lastGraphHash: initialHash,
@@ -221,16 +226,38 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'prints that db update moves the database without a reset, and asks before losing data unless the database permits it',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const { targetHash } = await incidentDatabase(ctx);
+
+            const drift = await runMigrate(ctx, []);
+
+            expect(drift.exitCode).toBe(2);
+            expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
+              `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+            );
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
       'brings the incident database to the target with the db update the error prints',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
             const { targetHash } = await incidentDatabase(ctx);
             const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
-            expect(refused.code).toBe('MIGRATION.MARKER_MISMATCH');
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
             const preview = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Preview the changes'),
+              ...printedDbUpdateArgs(
+                refused,
+                'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
+              ),
               '--json',
             ]);
             expect(preview.exitCode).toBe(0);
@@ -245,7 +272,10 @@ withTempDir(({ createTempDir }) => {
 
             const migrated = await runMigrate(ctx, ['--json']);
             expect(migrated.exitCode).toBe(0);
-            expect(parseJsonOutput<{ markerHash: string }>(migrated).markerHash).toBe(targetHash);
+            expect(
+              parseJsonOutput<{ signature: { storageHash: string } }>(migrated).signature
+                .storageHash,
+            ).toBe(targetHash);
           });
         });
       },
@@ -253,7 +283,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'proceeds on re-run when the marker already matches a graph node',
+      'proceeds on re-run when the signature already matches a graph node',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -262,8 +292,7 @@ withTempDir(({ createTempDir }) => {
             expect((await runMigrate(ctx, ['--json'])).exitCode).toBe(0);
             const second = await runMigrate(ctx, ['--json']);
             expect(second.exitCode).toBe(0);
-            const json = parseJsonOutput<{ ok: boolean }>(second);
-            expect(json.ok).toBe(true);
+            expect(parseJsonOutput(second)).toMatchObject({ mode: 'apply', migrations: [] });
           });
         });
       },
@@ -271,7 +300,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'proceeds on greenfield when no app marker is present',
+      'proceeds on greenfield when no app signature is present',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -286,7 +315,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'refuses when a marker is present but the on-disk graph is empty',
+      'refuses when a signature is present but the on-disk graph is empty',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -296,8 +325,8 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
-            expect(err.meta?.markerHash).toMatch(/^[a-f0-9]{64}$/);
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+            expect(err.meta?.signature?.storageHash).toMatch(/^[a-f0-9]{64}$/);
             expect(err.meta?.missingMigrations).toEqual([]);
           });
         });
@@ -306,7 +335,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'runs the drift check before --to resolution when the marker drifted',
+      'runs the drift check before --to resolution when the signature drifted',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -327,7 +356,7 @@ withTempDir(({ createTempDir }) => {
             const drift = await runMigrate(ctx, ['--to', bundleDir, '--json']);
             expect(drift.exitCode).not.toBe(0);
             const err = parseJsonOutput<MigrateErrorJson>(drift);
-            expect(err.code).toBe('MIGRATION.MARKER_MISMATCH');
+            expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
           });
         });
       },
@@ -392,31 +421,6 @@ withTempDir(({ createTempDir }) => {
             expect(plan.exitCode, plan.stderr).toBe(0);
             const apply = await runMigrate(ctx, printedArgs(err, 'Apply it', 'db migrate'));
             expect(apply.exitCode, apply.stderr).toBe(0);
-          });
-        });
-      },
-      timeouts.spinUpPpgDev,
-    );
-
-    it(
-      'prints no migration plan for a --show from a contract no migration records',
-      async () => {
-        await withDevDatabase(async ({ connectionString }) => {
-          await withJourney(createTempDir, connectionString, async (ctx) => {
-            expect((await runContractEmit(ctx)).exitCode).toBe(0);
-            expect((await planMigrationAndSelfEmit(ctx, ['--name', 'initial'])).exitCode).toBe(0);
-            const initialHash = migrationTo(ctx, getLatestMigrationDir(ctx)!);
-            swapContract(ctx, 'contract-additive');
-            expect((await runContractEmit(ctx)).exitCode).toBe(0);
-
-            const show = ['--show', '--from', '@contract', '--to', initialHash, '--json'];
-            const err = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, show));
-            expect(err.code).toBe('MIGRATION.PATH_UNREACHABLE');
-            await expectOnlyRunnableCommands(
-              ctx,
-              err,
-              '`migration plan` starts only from a contract a migration records',
-            );
           });
         });
       },

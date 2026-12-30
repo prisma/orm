@@ -7,7 +7,7 @@ import type {
 import { readRef } from '@internal/migration-tools/refs';
 import { blindCast } from '@internal/utils/casts';
 import { ok } from '@internal/utils/result';
-import type { MountedTree, PresentedResult } from '@prisma/cli-engine';
+import type { Block, Envelope, MountedTree, PresentedResult } from '@prisma/cli-engine';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { type Mock, vi } from 'vitest';
@@ -150,8 +150,8 @@ export const DATABASE_NOT_PROVIDED: SchemaDiffIssue = blindCast<
   SchemaDiffIssue,
   'The renderer reads the path, which side is present and the explanation'
 >({
-  path: ['capabilities'],
-  expected: { id: 'capabilities', nodeKind: 'database-capabilities' },
+  path: ['requiredCapabilities'],
+  expected: { id: 'requiredCapabilities', nodeKind: 'database-capabilities' },
   explanation: {
     text: OLDER_THAN_SUPPORTED,
     cause: 'database-capabilities-not-provided',
@@ -230,24 +230,63 @@ export function resetMocks(): void {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
   mocks.renderContractDts.mockReset().mockResolvedValue(ok({ contractDts: RENDERED_CONTRACT_DTS }));
-  mocks.dbSign
-    .mockReset()
-    .mockImplementation(async (input: DbSignInput) =>
-      ok({ spaces: [signedSpace('app', input.contract.storage.storageHash)] }),
-    );
+  mocks.dbSign.mockReset().mockImplementation(async (input: DbSignInput) =>
+    ok({
+      changePolicy: ['migrate', 'reconcile'],
+      spaces: [signedSpace('app', input.contract.storage.storageHash)],
+    }),
+  );
 }
 
+/** The findings of a run: on a run that left a space unsigned, those the error carries. */
 export function diagnosticsOf(run: {
   readonly presented: PresentedResult<unknown> | undefined;
+  readonly envelope?: Envelope | undefined;
 }): readonly Diagnostic[] {
-  return run.presented?.diagnostics ?? [];
+  return run.presented?.diagnostics ?? run.envelope?.diagnostics ?? [];
 }
 
-export function envelopeOf(run: { readonly json: readonly { readonly kind: string }[] }) {
-  const terminal = run.json.at(-1);
-  return terminal !== undefined && terminal.kind === 'result'
-    ? blindCast<{ ok: boolean; error?: { code: string }; exitCode?: number }, 'terminal frame'>(
-        Reflect.get(terminal, 'envelope'),
-      )
-    : undefined;
+/** The one-line outcome of a run: the error's summary when a space was left unsigned, else the line after the spaces. */
+export function signSummaryOf(run: {
+  readonly presented?: { readonly presentation: { readonly human: readonly Block[] } } | undefined;
+  readonly envelope?: Envelope | undefined;
+}): string | undefined {
+  if (run.envelope?.ok === false) return run.envelope.error.summary;
+  const block = run.presented?.presentation.human[2];
+  return block?.kind === 'summary' && typeof block.text === 'string' ? block.text : undefined;
+}
+
+/** The error of a run that left a space unsigned, with how every space ended in its `meta`. */
+export function notSignedErrorOf(run: { readonly envelope: Envelope | undefined }) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
+    throw new Error('db sign did not fail');
+  }
+  return {
+    exitCode: envelope.exitCode,
+    code: envelope.error.code,
+    meta: envelope.error.meta,
+  };
+}
+
+/** How `MIGRATION.SIGN_SPACES_NOT_SIGNED` lists a space {@link conflictSpace} built. */
+export function conflictSpaceResult(spaceId: string, storageHash: string) {
+  return {
+    spaceId,
+    outcome: 'conflict',
+    contract: { storageHash, profileHash: PROFILE_HASH },
+    reason: 'storageHash',
+    expected: { storageHash: HASH_PREVIOUS, profileHash: PROFILE_HASH },
+    found: { storageHash: HASH_MOVED, profileHash: PROFILE_HASH },
+  };
+}
+
+/** How the `--json` result reports a space {@link signedSpace} built. */
+export function signedSpaceResult(spaceId: string, storageHash: string) {
+  return {
+    spaceId,
+    outcome: 'updated',
+    contract: { storageHash, profileHash: PROFILE_HASH },
+    previous: { storageHash: HASH_PREVIOUS, profileHash: PROFILE_HASH },
+  };
 }

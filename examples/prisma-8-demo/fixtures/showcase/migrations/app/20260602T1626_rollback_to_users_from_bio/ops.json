@@ -6,7 +6,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "column",
         "name": "avatar",
         "table": "account"
@@ -38,7 +38,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "column",
         "name": "bio",
         "table": "account"
@@ -70,7 +70,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "column",
         "name": "phone",
         "table": "account"

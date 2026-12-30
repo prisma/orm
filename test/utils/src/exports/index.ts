@@ -10,6 +10,7 @@ export * from '../lowered-params';
 export * from '../migration-modules';
 export * from '../operation-descriptors';
 export * from '../startup-parameters';
+export * from '../streamed-result-ends';
 export * from '../timeouts';
 
 function normalizeConnectionString(raw: string): string {
@@ -130,5 +131,6 @@ export async function teardownTestDatabase(client: Client, tables?: string[]): P
       await client.query(`drop table if exists "${table}"`);
     }
   }
+  await client.query('drop schema if exists prisma cascade');
   await client.query('drop schema if exists prisma_contract cascade');
 }

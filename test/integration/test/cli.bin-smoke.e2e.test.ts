@@ -51,12 +51,9 @@ async function spawnBin(argv: readonly string[], cwd: string): Promise<SpawnedRu
   }
 }
 
-/** The terminal frame of the bin's json stream — one NDJSON object per line. */
-function settledFrame(stdout: string): unknown {
-  const lines = stdout.split('\n').filter((line) => line.trim() !== '');
-  const last = lines.at(-1);
-  expect(last, `no json frames on stdout:\n${stdout}`).toBeDefined();
-  return JSON.parse(last ?? '');
+/** The one envelope the bin prints on stdout under --json. */
+function stdoutEnvelope(stdout: string): unknown {
+  return JSON.parse(stdout);
 }
 
 describe('shipped bin (process smoke)', () => {
@@ -99,13 +96,10 @@ describe('shipped bin (process smoke)', () => {
       );
 
       expect(run.exitCode).toBe(2);
-      expect(settledFrame(run.stdout)).toMatchObject({
-        kind: 'result',
-        envelope: {
-          ok: false,
-          commandId: 'contract.emit',
-          error: { code: 'CONFIG.FILE_NOT_FOUND' },
-        },
+      expect(stdoutEnvelope(run.stdout)).toMatchObject({
+        ok: false,
+        commandId: 'contract.emit',
+        error: { code: 'CONFIG.FILE_NOT_FOUND' },
       });
     },
     timeouts.spinUpDbServer,

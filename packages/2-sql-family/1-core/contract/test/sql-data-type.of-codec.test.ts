@@ -1,6 +1,6 @@
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { createDataTypeLookup, dataType } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { sqlDataTypeOfCodec } from '../src/sql-data-type';
 import { enumType, int4, numeric, vector } from './sql-data-type-fixtures';
@@ -47,6 +47,6 @@ describe('sqlDataTypeOfCodec', () => {
   });
 
   it('refuses a data type that is not a SQL data type', () => {
-    expect(() => sqlDataTypeOfCodec('t/plain@1', lookups)).toThrow(InternalError);
+    expect(() => sqlDataTypeOfCodec('t/plain@1', lookups)).toThrow(InvariantError);
   });
 });

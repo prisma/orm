@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The result of prisma migration check --json",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "enum": ["failed", "passed"]
+    }
+  },
+  "required": ["outcome"]
+}

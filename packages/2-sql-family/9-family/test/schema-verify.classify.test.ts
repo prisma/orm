@@ -1,3 +1,4 @@
+import type { ControlPolicy } from '@internal/contract/types';
 import type {
   DiffableNode,
   DiffSubjectGranularity,
@@ -91,10 +92,15 @@ describe('classifySqlDiffIssue keys on subject granularity', () => {
 });
 
 describe('strict gating keys on subject granularity', () => {
-  function verdictFor(granularity: DiffSubjectGranularity, strict: boolean) {
+  function verdictFor(
+    granularity: DiffSubjectGranularity,
+    strict: boolean,
+    tablePolicy?: ControlPolicy,
+    outcome: ExpectationFailureReason = 'not-expected',
+  ) {
     return computeSqlDiffVerdict({
-      issues: [issueOf('not-expected', table)],
-      resolveControlPolicy: () => undefined,
+      issues: [issueOf(outcome, table)],
+      resolveControlPolicy: () => tablePolicy,
       strict,
       defaultControlPolicy: undefined,
       granularityOf: fixedGranularity(granularity),
@@ -113,4 +119,21 @@ describe('strict gating keys on subject granularity', () => {
     expect(verdictFor('structural', true).failures).toHaveLength(1);
     expect(verdictFor('structural', false).failures).toHaveLength(1);
   });
+
+  it('a not-expected structural extra on an observed table is a warning in strict mode only', () => {
+    expect(verdictFor('structural', true, 'observed')).toEqual({
+      failures: [],
+      warnings: [issueOf('not-expected', table)],
+    });
+    expect(verdictFor('structural', false, 'observed')).toEqual({ failures: [], warnings: [] });
+  });
+
+  it.each(['not-found', 'not-equal'] as const)(
+    'a %s structural issue on an observed table is a warning in both modes',
+    (outcome) => {
+      const warning = { failures: [], warnings: [issueOf(outcome, table)] };
+      expect(verdictFor('structural', true, 'observed', outcome)).toEqual(warning);
+      expect(verdictFor('structural', false, 'observed', outcome)).toEqual(warning);
+    },
+  );
 });

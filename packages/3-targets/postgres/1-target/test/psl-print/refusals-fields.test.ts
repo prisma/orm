@@ -188,6 +188,7 @@ describe('columns and fields', () => {
         sqlDataType('postgis/geometry', {
           read: (json) => json,
           params: arktype({ 'shape?': 'string' }),
+          paramKeys: { shape: 'optional' },
           texts: [{ text: 'geometry', written: true, catalog: true }],
         }),
       ],

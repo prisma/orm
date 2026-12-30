@@ -1,0 +1,6 @@
+// use prisma-8
+
+model Label {
+  id    Int @id
+  label sql./* keep */String(5)
+}

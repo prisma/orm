@@ -19,6 +19,7 @@ import {
   type DataType,
   type DataTypeId,
   type DataTypeLookup,
+  type DataTypeParamKeysOf,
   type DataTypeParams,
   type DataTypeReader,
   type DataTypeSpelling,
@@ -318,11 +319,20 @@ export const pgNumericParams = arktype({
     ctx.reject({ path: ['scale'], message: 'scale requires a precision' }),
 );
 
+const pgNumericParamKeys = {
+  precision: 'optional',
+  scale: 'optional',
+} as const satisfies DataTypeParamKeysOf<typeof pgNumericParams.infer>;
+
 /** The length of `char` and `varchar`. */
 export const pgCharacterLengthParams = arktype({
   '+': 'reject',
   'length?': 'number.integer >= 1 & number.integer <= 10485760',
 });
+
+const pgCharacterLengthParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgCharacterLengthParams.infer
+>;
 
 /** The length of `bit` and `bit varying`. */
 export const pgBitLengthParams = arktype({
@@ -330,11 +340,19 @@ export const pgBitLengthParams = arktype({
   'length?': 'number.integer >= 1 & number.integer <= 83886080',
 });
 
+const pgBitLengthParamKeys = { length: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgBitLengthParams.infer
+>;
+
 /** The fractional-second precision of the time, timestamp and interval types. */
 export const pgPrecisionParams = arktype({
   '+': 'reject',
   'precision?': 'number.integer >= 0 & number.integer <= 6',
 });
+
+const pgPrecisionParamKeys = { precision: 'optional' } as const satisfies DataTypeParamKeysOf<
+  typeof pgPrecisionParams.infer
+>;
 
 /** PostgreSQL stores microseconds whether a precision of 6 is declared or omitted, so an omitted precision is 6. */
 const withDefaultPrecision = <Params extends { readonly precision?: number }>(params: Params) =>
@@ -345,6 +363,10 @@ const precisionAsWritten = <Params extends { readonly precision?: number }>(para
   params;
 
 export const pgEnumParams = arktype({ '+': 'reject', typeName: 'string > 0' });
+
+const pgEnumParamKeys = { typeName: 'required' } as const satisfies DataTypeParamKeysOf<
+  typeof pgEnumParams.infer
+>;
 
 /** A type with no parameters that is written and reported by its own name. */
 const namedOnly = (
@@ -370,6 +392,7 @@ export function qualifiedEnumName(reported: Pick<ReportedSqlType, 'schema' | 'na
 
 export const pgEnum = sqlDataType('pg/enum', {
   params: pgEnumParams,
+  paramKeys: pgEnumParamKeys,
   read: readString('pg/enum'),
   claimsKind: 'enum',
   render: ({ typeName }) => {
@@ -410,6 +433,7 @@ export const pgInt8 = sqlDataType('pg/int8', {
 
 export const pgNumeric = sqlDataType('pg/numeric', {
   params: pgNumericParams,
+  paramKeys: pgNumericParamKeys,
   texts: [
     writtenAndCatalog('numeric'),
     written('numeric({precision})'),
@@ -476,6 +500,7 @@ const fromText: Readonly<Record<string, Cast>> = { [pgText.id]: castUnchanged };
 
 export const pgChar = sqlDataType('pg/char', {
   params: pgCharacterLengthParams,
+  paramKeys: pgCharacterLengthParamKeys,
   texts: [
     written('character'),
     writtenAndCatalog('character({length})'),
@@ -490,6 +515,7 @@ export const pgChar = sqlDataType('pg/char', {
 
 export const pgVarchar = sqlDataType('pg/varchar', {
   params: pgCharacterLengthParams,
+  paramKeys: pgCharacterLengthParamKeys,
   texts: [
     writtenAndCatalog('character varying'),
     writtenAndCatalog('character varying({length})'),
@@ -524,6 +550,7 @@ export const pgUuid = sqlDataType('pg/uuid', {
 
 export const pgBit = sqlDataType('pg/bit', {
   params: pgBitLengthParams,
+  paramKeys: pgBitLengthParamKeys,
   texts: [written('bit'), writtenAndCatalog('bit({length})')],
   read: readBit,
   normalize: withDefaultLength,
@@ -532,6 +559,7 @@ export const pgBit = sqlDataType('pg/bit', {
 
 export const pgVarbit = sqlDataType('pg/varbit', {
   params: pgBitLengthParams,
+  paramKeys: pgBitLengthParamKeys,
   texts: [
     writtenAndCatalog('bit varying'),
     writtenAndCatalog('bit varying({length})'),
@@ -709,6 +737,7 @@ export const pgTimetz = sqlDataType('pg/timetz', {
   ),
   spell: spellStoredDateTime(pgTimetzStoredText),
   params: pgPrecisionParams,
+  paramKeys: pgPrecisionParamKeys,
   normalize: withDefaultPrecision,
   catalogParams: precisionAsWritten,
   texts: [
@@ -729,6 +758,7 @@ export const pgInterval = sqlDataType('pg/interval', {
   spell: spellStoredDateTime(pgIntervalStoredText),
   equalityKey: intervalEqualityKey,
   params: pgPrecisionParams,
+  paramKeys: pgPrecisionParamKeys,
   normalize: withDefaultPrecision,
   catalogParams: precisionAsWritten,
   texts: [writtenAndCatalog('interval'), writtenAndCatalog('interval({precision})')],
@@ -781,6 +811,7 @@ export const pgTime = sqlDataType('pg/time', {
   ),
   spell: spellStoredDateTime(pgTimeStoredText),
   params: pgPrecisionParams,
+  paramKeys: pgPrecisionParamKeys,
   normalize: withDefaultPrecision,
   catalogParams: precisionAsWritten,
   texts: [
@@ -800,6 +831,7 @@ export const pgTimestamp = sqlDataType('pg/timestamp', {
   ),
   spell: spellStoredDateTime(pgTimestampStoredText),
   params: pgPrecisionParams,
+  paramKeys: pgPrecisionParamKeys,
   normalize: withDefaultPrecision,
   catalogParams: precisionAsWritten,
   texts: [
@@ -819,6 +851,7 @@ export const pgTimestamptz = sqlDataType('pg/timestamptz', {
   ),
   spell: spellStoredDateTime(pgTimestamptzStoredText),
   params: pgPrecisionParams,
+  paramKeys: pgPrecisionParamKeys,
   normalize: withDefaultPrecision,
   catalogParams: precisionAsWritten,
   texts: [

@@ -48,6 +48,12 @@ export function planJoins(
   let planned = collection;
   for (const [key, config] of Object.entries(join ?? {})) {
     const match = matchingRelation(base, collections.model(key), config.on);
+    if (match !== undefined && match[1].to.space !== undefined) {
+      debugLog(
+        `Join of "${key}" on "${base.name}" runs as separate queries: relation "${match[0]}" points into contract space "${match[1].to.space}", which a query cannot follow.`,
+      );
+      continue;
+    }
     if (match === undefined) {
       debugLog(
         `Join of "${key}" on "${base.name}" runs as separate queries: the contract declares no relation from ${base.name}.${config.on.from} to ${key}.${config.on.to}. Declare the relation to join in one query.`,

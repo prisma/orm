@@ -1,7 +1,8 @@
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
-import type { Contract, ContractMarkerRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
+  ContractStoreCapable,
   ControlDriverInstance,
   ControlFamilyInstance,
   MigrationPlanOperation,
@@ -23,7 +24,9 @@ import { createSqlContract } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
+import { databaseConfig } from '../helpers/database-config';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const APP_CONTRACT: Contract = createSqlContract();
 const APP_HEAD = APP_CONTRACT.storage.storageHash;
@@ -95,14 +98,20 @@ async function migrationsDirWithUnreadableMiddleSnapshot(): Promise<{
   return { migrationsDir, middleSnapshot: stored };
 }
 
-/** A family that refuses a contract holding the key `zzz`, as the strict contract reader does. */
+/** A family that keeps a contract store and refuses a contract holding the key `zzz`, as the strict contract reader does. */
 function strictFamily(
-  markers: ReadonlyMap<string, ContractMarkerRecord> = new Map(),
-): ControlFamilyInstance<'sql', unknown> {
+  signatures: ReadonlyMap<string, ContractSignatureRecord> = new Map(),
+): ControlFamilyInstance<'sql', unknown> & ContractStoreCapable<'sql'> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
-    'familyId' | 'deserializeContract' | 'readAllMarkers' | 'accessChangesOf'
-  > = {
+    | 'familyId'
+    | 'deserializeContract'
+    | 'readAllSignatures'
+    | 'accessChangesOf'
+    | 'readDatabaseConfig'
+  > &
+    ContractStoreCapable<'sql'> = {
+    readContract: async () => undefined,
     familyId: 'sql',
     deserializeContract: (json) => {
       if (json !== null && typeof json === 'object' && 'zzz' in json) {
@@ -112,11 +121,12 @@ function strictFamily(
         json,
       );
     },
-    readAllMarkers: async () => markers,
+    readAllSignatures: async () => signatures,
+    readDatabaseConfig: async () => databaseConfig(),
     accessChangesOf: () => [],
   };
   return blindCast<
-    ControlFamilyInstance<'sql', unknown>,
+    ControlFamilyInstance<'sql', unknown> & ContractStoreCapable<'sql'>,
     'executeMigrate reads only the family members picked above'
   >(used);
 }
@@ -151,7 +161,7 @@ function recordingMigrations() {
 function migrateOptions(
   migrationsDir: string,
   migrations: TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
-  markers?: ReadonlyMap<string, ContractMarkerRecord>,
+  signatures?: ReadonlyMap<string, ContractSignatureRecord>,
 ) {
   return {
     driver: blindCast<ControlDriverInstance<'sql', 'postgres'>, 'the fakes never touch it'>({
@@ -160,10 +170,11 @@ function migrateOptions(
       close: async () => {},
     }),
     invocation: { cwd: '/work/app', configPath: undefined, dbGiven: false },
-    familyInstance: strictFamily(markers),
+    familyInstance: strictFamily(signatures),
     contract: APP_CONTRACT,
     migrations,
     frameworkComponents: [],
+    contractSerializer: stubContractSerializer,
     migrationsDir,
     extensions: [],
     targetId: 'postgres' as const,
@@ -194,11 +205,7 @@ describe('executeMigrate records the snapshots of the migrations it applies as t
             {
               storageHash: MIDDLE,
               profileHash: '',
-              contractJson: null,
-              canonicalVersion: null,
               updatedAt: new Date(0),
-              appTag: null,
-              meta: {},
               invariants: [],
             },
           ],
@@ -213,18 +220,14 @@ describe('executeMigrate records the snapshots of the migrations it applies as t
   });
 });
 
-function markerAt(storageHash: string): ReadonlyMap<string, ContractMarkerRecord> {
+function signatureAt(storageHash: string): ReadonlyMap<string, ContractSignatureRecord> {
   return new Map([
     [
       'app',
       {
         storageHash,
         profileHash: '',
-        contractJson: null,
-        canonicalVersion: null,
         updatedAt: new Date(0),
-        appTag: null,
-        meta: {},
         invariants: [],
       },
     ],
@@ -238,11 +241,11 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
     return migrationsDir;
   }
 
-  async function reported(markers?: ReadonlyMap<string, ContractMarkerRecord>) {
+  async function reported(signatures?: ReadonlyMap<string, ContractSignatureRecord>) {
     const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
     const unrecorded: unknown[] = [];
     const result = await executeMigrate({
-      ...migrateOptions(migrationsDir, recordingMigrations().migrations, markers),
+      ...migrateOptions(migrationsDir, recordingMigrations().migrations, signatures),
       onUnrecordedSnapshot: (each) => unrecorded.push(each),
     });
     return { ok: result.ok, unrecorded, migrationsDir };
@@ -265,11 +268,11 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
   });
 
   it('reports nothing for a migration the database already applied', async () => {
-    expect(await reported(markerAt(MIDDLE))).toMatchObject({ ok: true, unrecorded: [] });
+    expect(await reported(signatureAt(MIDDLE))).toMatchObject({ ok: true, unrecorded: [] });
   });
 
   it('reports nothing when the database is up to date', async () => {
-    expect(await reported(markerAt(APP_HEAD))).toMatchObject({ ok: true, unrecorded: [] });
+    expect(await reported(signatureAt(APP_HEAD))).toMatchObject({ ok: true, unrecorded: [] });
   });
 
   it('reports nothing for a snapshot the family refuses, which is still recorded as stored', async () => {
@@ -282,5 +285,74 @@ describe('executeMigrate reports each migration it applies whose snapshot it can
     });
 
     expect(unrecorded).toEqual([]);
+  });
+});
+
+describe('executeMigrate applies the ledgerContracts setting', () => {
+  async function migrationsDirWithMiddleSnapshotNotJson(): Promise<string> {
+    const { migrationsDir } = await migrationsDirWithUnreadableMiddleSnapshot();
+    await writeFile(join(contractSnapshotDir(migrationsDir, MIDDLE), 'contract.json'), '{ nope');
+    return migrationsDir;
+  }
+
+  it('hands the runner no contracts, and reports no unreadable snapshot, under false', async () => {
+    const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
+    const { handed, migrations } = recordingMigrations();
+    const unrecorded: unknown[] = [];
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      ledgerContracts: false,
+      onUnrecordedSnapshot: (each) => unrecorded.push(each),
+    });
+
+    expect({ ok: result.ok, handed, unrecorded }).toEqual({
+      ok: true,
+      handed: [[undefined, undefined]],
+      unrecorded: [],
+    });
+  });
+
+  it('refuses before running anything under true when a snapshot on the path cannot be read', async () => {
+    const migrationsDir = await migrationsDirWithMiddleSnapshotNotJson();
+    const { handed, migrations } = recordingMigrations();
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      ledgerContracts: true,
+    });
+
+    expect({ handed, failure: result.ok ? undefined : result.failure }).toMatchObject({
+      handed: [],
+      failure: {
+        code: 'MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE',
+        meta: { spaceId: 'app', dirName: '20260101T0000_initial' },
+      },
+    });
+  });
+
+  it('refuses under true, before it reads the database, where the family keeps no contract store', async () => {
+    const { migrationsDir } = await migrationsDirWithUnreadableMiddleSnapshot();
+    const { handed, migrations } = recordingMigrations();
+    const read: string[] = [];
+    const { readContract: _noStore, ...withoutStore } = strictFamily();
+
+    const result = await executeMigrate({
+      ...migrateOptions(migrationsDir, migrations),
+      familyInstance: {
+        ...withoutStore,
+        readAllSignatures: async () => {
+          read.push('signatures');
+          return new Map();
+        },
+      },
+      ledgerContracts: true,
+    });
+
+    expect({ handed, read, code: result.ok ? undefined : result.failure.code }).toEqual({
+      handed: [],
+      read: [],
+      code: 'MIGRATION.CONTRACT_STORE_UNSUPPORTED',
+    });
   });
 });

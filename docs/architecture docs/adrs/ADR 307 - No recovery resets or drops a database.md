@@ -1,33 +1,43 @@
+---
+type: ADR
+title: "No recovery resets or drops a database"
+description: "No error, document or skill advises resetting or dropping a database to repair it, not even if its data is disposable, and Prisma 8 has no command for this. A database is always moved: by `db update` if its migration history doesn't need to be kept, otherwise by migrations that somebody has written. The change policy recorded in the database says which of the two applies."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/errors.md"
+  - "/design/subjects/declined-features.md"
+---
+
 # ADR 307 — No recovery resets or drops a database
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 **Status:** Accepted. Which of the two ways applies to a database is recorded by the database itself, as its change policy, and the off-graph error gives the one way it permits. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 **Date:** 2026-10-23
 
 ## Decision
 
-No error, document or skill recommends resetting or dropping a database to fix a migration, marker or contract problem. Prisma 8 has no reset operation. A database can always be moved, in one of two ways:
+No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation. A database can always be moved, in one of two ways:
 
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-The commonest case is a database whose marker names a contract that is not in the migration graph:
+The commonest case is a database whose signature names a contract that is not in the migration graph:
 
 ```text
-✖ The database is at a contract that is not in the migration graph (MIGRATION.MARKER_MISMATCH)
-  why  The database's marker names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
-  next Unless this database changes only through migrations, as production does, move it with db update; its data stays:
-         prisma db update --to 4b1c…e09a --dry-run --db <url>
-         prisma db update --to 4b1c…e09a --db <url>
-       Otherwise plan a migration from 9f1e02ab… to its current contract, then one to 4b1c…e09a, and deploy again.
+✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database is at a contract that is not in the migration graph
+  why: The database's contract signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
+→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
+→ Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
 ```
 
-The error gives both recoveries; the condition on the first says which kind of database each is for.
+Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
 ## Why
 
 A reset loses data that no migration needs to lose. When any text allows one, an agent that has run out of ideas reaches for it, and a database whose data mattered is lost.
 
-A reset is also never needed. `db update` moves a database to any contract it can name, whatever its marker says, asking before it loses data. Authored migrations move a database whose changes must be reviewed. Between them they cover every state a database can be in, including a marker outside the migration graph, the case where a reset most often looks like the only option, because no migration can start from a contract outside the graph.
+A reset is also never needed. `db update` moves a database to any contract it can name, whatever its contract signature says, asking before it loses data unless the database's data protection policy permits the loss. Authored migrations move a database whose changes must be reviewed. Between them they cover every state a database can be in, including a signature outside the migration graph, the case where a reset most often looks like the only option, because no migration can start from a contract outside the graph.
 
 ## Consequences
 

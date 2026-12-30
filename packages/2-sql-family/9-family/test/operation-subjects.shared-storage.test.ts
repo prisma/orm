@@ -23,6 +23,7 @@ function adviceOnDroppingUsers(
     origins: NO_RENAMED_ORIGINS,
     byHand,
     removedVariants: [],
+    movedVariants: [],
   }).dataLoss.map(({ keepDataAdvice }) => keepDataAdvice);
 }
 
@@ -42,7 +43,7 @@ describe('the advice for a dropped table and the planner agree whether its stora
       objects: [{ namespaceId: app, model: 'Member' }],
     });
     expect(adviceOnDroppingUsers(merged, renames)).toEqual([
-      'The destination stores models "app.Person" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Person" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+      'The destination stores models "app.Person" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of models "app.Person" and "app.User" into table "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     ]);
   });
 
@@ -54,7 +55,7 @@ describe('the advice for a dropped table and the planner agree whether its stora
     });
 
     expect(adviceOnDroppingUsers(merged, renamesBetween(two, merged, []))).toEqual([
-      'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+      'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     ]);
   });
 
@@ -74,7 +75,7 @@ describe('the advice for a dropped table and the planner agree whether its stora
 
     expect(result.value.tableRenames).toEqual([]);
     expect(adviceOnDroppingUsers(merged, result.value.storageRenames)).toEqual([
-      'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.',
+      'The destination stores models "app.Member" and "app.User" in table "people", and the origin stores them in different tables, so their storage is being merged. Keeping their rows is a data migration, which a plan does not write. With `prisma migration plan`, write this change as a hand-written migration instead: run `prisma migration new`; then, in the operations of the migration.ts it writes, rewrite the rows of models "app.Member" and "app.User" into table "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.',
     ]);
   });
 });

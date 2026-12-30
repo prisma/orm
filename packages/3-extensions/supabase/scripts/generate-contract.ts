@@ -193,7 +193,7 @@ function roleExtensionBlock(name: string): PslExtensionBlock {
  * unbound coordinate on every lowered entity, so the blocks must be declared
  * inside an explicit `namespace unbound { … }` block, not in `auth` or
  * `storage`. The PSL symbol table maps the `unbound` namespace name to the
- * framework's `__unbound__` sentinel.
+ * framework's `unbound` sentinel.
  */
 function roleNamespace(): PslNamespace {
   return makePslNamespace({
@@ -312,7 +312,7 @@ function printedFieldType(field: PslField): string {
   const path = typeConstructor.path.join('.');
   if (typeConstructor.args.length === 0) return path;
   const args = typeConstructor.args.map((arg) =>
-    arg.kind === 'positional' ? arg.value : `${arg.name}: ${arg.value}`,
+    arg.kind === 'named' ? `${arg.name}: ${arg.value}` : arg.value,
   );
   return `${path}(${args.join(', ')})`;
 }

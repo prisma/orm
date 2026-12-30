@@ -175,7 +175,29 @@ describe('PostgreSQL aggregate conformance', { concurrent: false }, () => {
   it(
     'leaves unclaimed only the pairs PostgreSQL refuses',
     async () => {
+      // Aggregates introduced above the PG 15 floor (ADR 248) are intentionally
+      // omitted from MIN_MAX_PRESERVING_CODECS so generated SQL stays valid on
+      // PG 15–17. Verify the live server matches its version's support matrix.
+      const FLOOR_EXCLUDED_AGGREGATES: ReadonlyArray<{
+        readonly codecId: string;
+        readonly operations: readonly string[];
+        readonly minServerVersionNum: number;
+        readonly expectedType: string;
+      }> = [
+        {
+          codecId: 'pg/bytea@1',
+          operations: ['min', 'max'],
+          minServerVersionNum: 180000,
+          expectedType: 'bytea',
+        },
+      ];
+
+      const versionRows = await query(
+        "SELECT current_setting('server_version_num')::int AS version_num",
+      );
+      const serverVersionNum = Number(versionRows[0]?.['version_num'] ?? 0);
       const unclaimedButSupported: unknown[] = [];
+      const floorExclusionMismatches: unknown[] = [];
 
       for (const fixture of FIXTURES) {
         await withFixtureTable(fixture, async () => {
@@ -183,6 +205,25 @@ describe('PostgreSQL aggregate conformance', { concurrent: false }, () => {
             if (registry.resolve(operation, refOf(fixture)) !== undefined) continue;
 
             const actual = await probeResultType(query, `${operation}("${COLUMN}")`);
+            const floorExclusion = FLOOR_EXCLUDED_AGGREGATES.find(
+              (entry) => entry.codecId === fixture.codecId && entry.operations.includes(operation),
+            );
+            if (floorExclusion !== undefined) {
+              const expected =
+                serverVersionNum >= floorExclusion.minServerVersionNum
+                  ? floorExclusion.expectedType
+                  : undefined;
+              if (actual !== expected) {
+                floorExclusionMismatches.push({
+                  operation,
+                  codecId: fixture.codecId,
+                  serverVersionNum,
+                  expected,
+                  actual,
+                });
+              }
+              continue;
+            }
             if (actual !== undefined) {
               unclaimedButSupported.push({ operation, codecId: fixture.codecId, actual });
             }
@@ -190,6 +231,7 @@ describe('PostgreSQL aggregate conformance', { concurrent: false }, () => {
         });
       }
 
+      expect(floorExclusionMismatches).toEqual([]);
       expect(unclaimedButSupported).toEqual([]);
     },
     timeouts.spinUpPpgDev,

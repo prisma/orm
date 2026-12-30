@@ -29,7 +29,7 @@ export type {
  *
  * `invariants` and `refs` receive the underlying string arrays rather
  * than a pre-joined string so per-element styling (e.g. distinguishing
- * the live-DB `db` marker from user-named refs) is possible without
+ * the live-DB `db` label from user-named refs) is possible without
  * having to re-parse a joined block.
  */
 export interface MigrationListStyler {

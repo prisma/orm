@@ -33,6 +33,7 @@ async function loadWithEnumSupport(schemaPath: string) {
   const contract = prismaContract('./schema.prisma', {
     target: postgresTarget,
     createNamespace: createTestSqlNamespace,
+    requiredCapabilities: ['db.returning'],
   });
   const baseContext = createPostgresTestContext();
   const codecLookup: CodecLookupWithDescriptors = {

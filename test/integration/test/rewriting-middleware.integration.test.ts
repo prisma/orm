@@ -1,11 +1,12 @@
 import postgresAdapter from '@internal/adapter-postgres/runtime';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvector from '@internal/extension-pgvector/runtime';
+import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
+import type { RuntimeLog } from '@internal/framework-components/runtime';
 import {
   type ExecutionStackInstance,
   instantiateExecutionStack,
-  type RuntimeDriverInstance,
-} from '@internal/framework-components/execution';
+} from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import { sql } from '@internal/sql-builder/runtime';
 import {
@@ -15,11 +16,10 @@ import {
   ParamRef,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import {
   createExecutionContext,
   createSqlExecutionStack,
-  type Log,
   type Runtime,
   type SqlMiddleware,
   type SqlRuntimeAdapterInstance,
@@ -160,7 +160,7 @@ describe('integration: SQL middleware rewriting', { timeout: timeouts.databaseOp
     }
   });
 
-  function buildRuntime(middleware: SqlMiddleware[], log?: Log): Runtime {
+  function buildRuntime(middleware: SqlMiddleware[], log?: RuntimeLog): Runtime {
     return new Ea_PostgresRuntimeImpl({
       closeRefusal: undefined,
       context,

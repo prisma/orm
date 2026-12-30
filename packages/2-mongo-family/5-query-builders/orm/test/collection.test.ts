@@ -39,7 +39,7 @@ function contractWithNullableList(fieldName: string): Contract {
       >;
     };
   };
-  const field = json.domain.namespaces['__unbound__']!.models['User']!.fields[fieldName]!;
+  const field = json.domain.namespaces['unbound']!.models['User']!.fields[fieldName]!;
   field['nullable'] = false;
   field['many'] = { elementNullable: true };
   return json as unknown as Contract;
@@ -526,7 +526,8 @@ describe('MongoCollection variant()', () => {
         meta: {
           method: 'variant',
           model: 'Task',
-          variant: 'Bug',
+          variant: 'bug',
+          variantModel: 'Bug',
           selectedValue: 'bug',
           reason: 'variant-already-selected',
         },
@@ -769,6 +770,57 @@ describe('MongoCollection terminal methods', () => {
 });
 
 describe('MongoCollection write methods', () => {
+  describe('after select()', () => {
+    const stored = { _id: 'id-1', ...defaultUserData };
+    const selected = (executor: MongoQueryExecutor) =>
+      createMongoCollection(collectionContext(contract, executor), 'User')
+        .where({ name: 'Alice' })
+        .select('name');
+
+    it('return only the selected fields from every single-document write', async () => {
+      const executor = createMockExecutor(
+        [{ insertedId: 'id-1', document: stored }],
+        [{ insertedIds: ['id-1'], documents: [stored] }],
+        [stored],
+        [stored],
+        [stored],
+      );
+      const users = selected(executor);
+      expect({
+        create: await users.create(defaultUserData),
+        createAll: await users.createAll([defaultUserData]).toArray(),
+        updateFirst: await users.updateFirst({ email: 'b@b.c' }),
+        deleteFirst: await users.deleteFirst(),
+        upsert: await users.upsert({ create: defaultUserData, update: { email: 'b@b.c' } }),
+      }).toEqual({
+        create: { name: 'Alice' },
+        createAll: [{ name: 'Alice' }],
+        updateFirst: { name: 'Alice' },
+        deleteFirst: { name: 'Alice' },
+        upsert: { name: 'Alice' },
+      });
+    });
+
+    it('return the row a read with the same selection returns, decoded against the same shape', async () => {
+      const executor = createMockExecutor([{ name: 'Alice' }], [stored]);
+      const users = selected(executor);
+      const read = await users.first();
+      const written = await users.updateFirst({ email: 'b@b.c' });
+      expect({ written, shape: executor.plans[1]?.resultShape }).toEqual({
+        written: read,
+        shape: executor.plans[0]?.resultShape,
+      });
+    });
+
+    it('return _id when it is selected', async () => {
+      const executor = createMockExecutor([{ insertedId: 'id-1', document: stored }]);
+      expect(await selected(executor).select('_id').create(defaultUserData)).toEqual({
+        _id: 'id-1',
+        name: 'Alice',
+      });
+    });
+  });
+
   describe('create()', () => {
     it('returns the written document the insert result carries, without a read', async () => {
       const stored = { _id: 'new-id-1', ...defaultUserData, loginCount: 1 };
@@ -942,11 +994,13 @@ describe('MongoCollection write methods', () => {
     });
   });
 
-  describe('update()', () => {
+  describe('updateFirst()', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.update({ name: 'Changed' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateFirst({ name: 'Changed' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns updated row via findOneAndUpdate', async () => {
@@ -954,7 +1008,7 @@ describe('MongoCollection write methods', () => {
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       const result = await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update({ name: 'Updated' });
+        .updateFirst({ name: 'Updated' });
       expect(result).toEqual({ _id: 'id-1', name: 'Updated', email: 'a@b.c' });
       expect(executor.lastCommand!.kind).toBe('findOneAndUpdate');
     });
@@ -962,7 +1016,7 @@ describe('MongoCollection write methods', () => {
     it('passes MongoFilterExpr to command', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Updated', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update({ name: 'Updated' });
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst({ name: 'Updated' });
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndUpdate');
       if (command.kind === 'findOneAndUpdate') {
@@ -974,14 +1028,16 @@ describe('MongoCollection write methods', () => {
     it('returns null when no match', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      const result = await col.where(MongoFieldFilter.eq('_id', 'missing')).update({ name: 'X' });
+      const result = await col
+        .where(MongoFieldFilter.eq('_id', 'missing'))
+        .updateFirst({ name: 'X' });
       expect(result).toBeNull();
     });
 
     it('attaches codecId to $set fields from contract', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Updated', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update({ name: 'Updated' });
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst({ name: 'Updated' });
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndUpdate');
       if (command.kind === 'findOneAndUpdate') {
@@ -998,7 +1054,7 @@ describe('MongoCollection write methods', () => {
         collectionContext(nullableValueObjectListContract, executor),
         'User',
       );
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update({
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst({
         homeAddress: nullableValueObjectList as never,
       });
       const command = executor.lastCommand!;
@@ -1013,7 +1069,7 @@ describe('MongoCollection write methods', () => {
     it('attaches the model result shape so the returned document decodes like a read', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Updated', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update({ name: 'Updated' });
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst({ name: 'Updated' });
       const shape = executor.lastPlan!.resultShape;
       expect(shape).toBeDefined();
       expect(shape!.kind).toBe('document');
@@ -1027,13 +1083,13 @@ describe('MongoCollection write methods', () => {
     });
   });
 
-  describe('update() with callback', () => {
+  describe('updateFirst() with callback', () => {
     it('produces correct update doc from field operations', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Updated' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u.name.set('Updated'), u.loginCount.inc(1)]);
+        .updateFirst((u) => [u.name.set('Updated'), u.loginCount.inc(1)]);
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndUpdate');
       if (command.kind === 'findOneAndUpdate') {
@@ -1046,7 +1102,9 @@ describe('MongoCollection write methods', () => {
     it('applies codec to callback operations for scalar fields', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Updated' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update((u) => [u.name.set('Updated')]);
+      await col
+        .where(MongoFieldFilter.eq('_id', 'id-1'))
+        .updateFirst((u) => [u.name.set('Updated')]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         const update = command.update as Record<string, Record<string, MongoParamRef>>;
@@ -1062,7 +1120,7 @@ describe('MongoCollection write methods', () => {
       );
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u.tags.set(['admin', null as never, 'editor'])]);
+        .updateFirst((u) => [u.tags.set(['admin', null as never, 'editor'])]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         expect(command.update).toEqual({
@@ -1093,7 +1151,7 @@ describe('MongoCollection write methods', () => {
       );
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u.homeAddress.set(nullableValueObjectList as never)]);
+        .updateFirst((u) => [u.homeAddress.set(nullableValueObjectList as never)]);
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndUpdate');
       if (command.kind === 'findOneAndUpdate') {
@@ -1106,7 +1164,9 @@ describe('MongoCollection write methods', () => {
     it('preserves null in top-level nullable value-object callback $set', async () => {
       const executor = createMockExecutor([{ _id: 'id-1' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update((u) => [u.homeAddress.set(null)]);
+      await col
+        .where(MongoFieldFilter.eq('_id', 'id-1'))
+        .updateFirst((u) => [u.homeAddress.set(null)]);
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndUpdate');
       if (command.kind === 'findOneAndUpdate') {
@@ -1117,7 +1177,9 @@ describe('MongoCollection write methods', () => {
     it('produces $push operations from callback', async () => {
       const executor = createMockExecutor([{ _id: 'id-1' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update((u) => [u.tags.push('admin')]);
+      await col
+        .where(MongoFieldFilter.eq('_id', 'id-1'))
+        .updateFirst((u) => [u.tags.push('admin')]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         const update = command.update as Record<string, Record<string, MongoParamRef>>;
@@ -1140,7 +1202,7 @@ describe('MongoCollection write methods', () => {
       );
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u.tags.push(null as never)]);
+        .updateFirst((u) => [u.tags.push(null as never)]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         expect(command.update).toEqual({ $push: { tags: null } });
@@ -1150,7 +1212,7 @@ describe('MongoCollection write methods', () => {
     it('does not attach codecId to $unset sentinel value', async () => {
       const executor = createMockExecutor([{ _id: 'id-1' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update((u) => [u.name.unset()]);
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst((u) => [u.name.unset()]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         const update = command.update as Record<string, Record<string, MongoParamRef>>;
@@ -1166,7 +1228,7 @@ describe('MongoCollection write methods', () => {
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u('homeAddress.city').set('NYC')]);
+        .updateFirst((u) => [u('homeAddress.city').set('NYC')]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         const update = command.update as Record<string, Record<string, MongoParamRef>>;
@@ -1178,7 +1240,7 @@ describe('MongoCollection write methods', () => {
     it('normalizes empty callback to { $set: {} }', async () => {
       const executor = createMockExecutor([{ _id: 'id-1' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).update(() => []);
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst(() => []);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         expect(command.update).toEqual({ $set: {} });
@@ -1190,7 +1252,7 @@ describe('MongoCollection write methods', () => {
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await col
         .where(MongoFieldFilter.eq('_id', 'id-1'))
-        .update((u) => [u.homeAddress.set({ city: 'NYC', country: 'US' })]);
+        .updateFirst((u) => [u.homeAddress.set({ city: 'NYC', country: 'US' })]);
       const command = executor.lastCommand!;
       if (command.kind === 'findOneAndUpdate') {
         const update = command.update as Record<string, Record<string, unknown>>;
@@ -1270,7 +1332,9 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow('requires a .where()');
+      await expect(col.updateAndCount({ name: 'X' })).rejects.toThrow(
+        'its filter has no condition',
+      );
     });
 
     it('returns the modified count', async () => {
@@ -1284,17 +1348,17 @@ describe('MongoCollection write methods', () => {
     });
   });
 
-  describe('delete()', () => {
+  describe('deleteFirst()', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.delete()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteFirst()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns deleted row via findOneAndDelete', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Alice', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      const result = await col.where(MongoFieldFilter.eq('_id', 'id-1')).delete();
+      const result = await col.where(MongoFieldFilter.eq('_id', 'id-1')).deleteFirst();
       expect(result).toEqual({ _id: 'id-1', name: 'Alice', email: 'a@b.c' });
       expect(executor.lastCommand!.kind).toBe('findOneAndDelete');
     });
@@ -1302,7 +1366,7 @@ describe('MongoCollection write methods', () => {
     it('passes MongoFilterExpr to command', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Alice', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).delete();
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).deleteFirst();
       const command = executor.lastCommand!;
       expect(command.kind).toBe('findOneAndDelete');
       if (command.kind === 'findOneAndDelete') {
@@ -1313,14 +1377,14 @@ describe('MongoCollection write methods', () => {
     it('returns null when no match', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      const result = await col.where(MongoFieldFilter.eq('_id', 'none')).delete();
+      const result = await col.where(MongoFieldFilter.eq('_id', 'none')).deleteFirst();
       expect(result).toBeNull();
     });
 
     it('attaches the model result shape so the returned document decodes like a read', async () => {
       const executor = createMockExecutor([{ _id: 'id-1', name: 'Alice', email: 'a@b.c' }]);
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('_id', 'id-1')).delete();
+      await col.where(MongoFieldFilter.eq('_id', 'id-1')).deleteFirst();
       const shape = executor.lastPlan!.resultShape;
       expect(shape).toBeDefined();
       expect(shape!.kind).toBe('document');
@@ -1331,7 +1395,7 @@ describe('MongoCollection write methods', () => {
     it('throws without .where()', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await expect(col.deleteAndCount()).rejects.toThrow('requires a .where()');
+      await expect(col.deleteAndCount()).rejects.toThrow('its filter has no condition');
     });
 
     it('returns the deleted count', async () => {
@@ -1375,7 +1439,7 @@ describe('MongoCollection write methods', () => {
           create: { ...defaultUserData, name: 'A' },
           update: { name: 'B' },
         }),
-      ).rejects.toThrow('requires a .where()');
+      ).rejects.toThrow('its filter has no condition');
     });
   });
 
@@ -1386,11 +1450,11 @@ describe('MongoCollection write methods', () => {
       );
     }
 
-    it('update() throws with orderBy', async () => {
+    it('updateFirst() throws with orderBy', async () => {
       const executor = createMockExecutor();
-      await expect(withFilter(executor).orderBy({ name: 1 }).update({ name: 'X' })).rejects.toThrow(
-        'orderBy/offset/limit',
-      );
+      await expect(
+        withFilter(executor).orderBy({ name: 1 }).updateFirst({ name: 'X' }),
+      ).rejects.toThrow('orderBy/offset/limit');
     });
 
     it('updateAll() throws with limit', () => {
@@ -1407,9 +1471,11 @@ describe('MongoCollection write methods', () => {
       );
     });
 
-    it('delete() throws with limit', async () => {
+    it('deleteFirst() throws with limit', async () => {
       const executor = createMockExecutor();
-      await expect(withFilter(executor).limit(1).delete()).rejects.toThrow('orderBy/offset/limit');
+      await expect(withFilter(executor).limit(1).deleteFirst()).rejects.toThrow(
+        'orderBy/offset/limit',
+      );
     });
 
     it('deleteAll() throws with orderBy', () => {
@@ -1492,14 +1558,16 @@ describe('MongoCollection write methods', () => {
       ).toThrow('include');
     });
 
-    it('update() throws with .include()', async () => {
+    it('updateFirst() throws with .include()', async () => {
       const executor = createMockExecutor();
-      await expect(taskWithInclude(executor).update({ title: 'X' })).rejects.toThrow('include');
+      await expect(taskWithInclude(executor).updateFirst({ title: 'X' })).rejects.toThrow(
+        'include',
+      );
     });
 
-    it('delete() throws with .include()', async () => {
+    it('deleteFirst() throws with .include()', async () => {
       const executor = createMockExecutor();
-      await expect(taskWithInclude(executor).delete()).rejects.toThrow('include');
+      await expect(taskWithInclude(executor).deleteFirst()).rejects.toThrow('include');
     });
 
     it('upsert() throws with .include()', async () => {
@@ -1546,11 +1614,11 @@ describe('MongoCollection write methods', () => {
   });
 
   describe('_id rejection on update paths', () => {
-    it('update() throws when _id is in update data', async () => {
+    it('updateFirst() throws when _id is in update data', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await expect(
-        col.where(MongoFieldFilter.eq('_id', 'id-1')).update({ _id: 'new-id', name: 'X' }),
+        col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst({ _id: 'new-id', name: 'X' }),
       ).rejects.toThrow('_id');
     });
 
@@ -1586,11 +1654,11 @@ describe('MongoCollection write methods', () => {
       ).rejects.toThrow('_id');
     });
 
-    it('update() with callback throws when _id is targeted', async () => {
+    it('updateFirst() with callback throws when _id is targeted', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
       await expect(
-        col.where(MongoFieldFilter.eq('_id', 'id-1')).update((u) => [u._id.set('new-id')]),
+        col.where(MongoFieldFilter.eq('_id', 'id-1')).updateFirst((u) => [u._id.set('new-id')]),
       ).rejects.toThrow('_id');
     });
 

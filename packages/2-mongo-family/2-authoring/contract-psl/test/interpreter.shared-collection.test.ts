@@ -32,7 +32,7 @@ describe('a PSL MongoDB collection that stores two models', () => {
     if (!result.ok) throw new Error(result.failure.summary);
 
     expect(
-      JSON.parse(JSON.stringify(result.value.storage)).namespaces.__unbound__.entries.collection,
+      JSON.parse(JSON.stringify(result.value.storage)).namespaces.unbound.entries.collection,
     ).toEqual({
       users: {
         kind: 'mongo-collection',

@@ -3,9 +3,8 @@ import {
   CrossReferenceSchema,
   crossRef,
   domainModelsAtDefaultNamespace,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { createSqlContract } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
@@ -13,9 +12,9 @@ import { TestSqlContractSerializer as SqlContractSerializer } from './test-sql-c
 
 describe('cross-reference shape round-trip', () => {
   it('parses and round-trips through SQL family serializer hydration', () => {
-    const rootsCrossRef = crossRef('User', UNBOUND_DOMAIN_NAMESPACE_ID);
-    const relationCrossRef = crossRef('Post', UNBOUND_DOMAIN_NAMESPACE_ID);
-    const baseCrossRef = crossRef('User', UNBOUND_DOMAIN_NAMESPACE_ID);
+    const rootsCrossRef = crossRef('User', UNBOUND_NAMESPACE_ID);
+    const relationCrossRef = crossRef('Post', UNBOUND_NAMESPACE_ID);
+    const baseCrossRef = crossRef('User', UNBOUND_NAMESPACE_ID);
     expect(CrossReferenceSchema(rootsCrossRef) instanceof type.errors).toBe(false);
 
     const envelope = createSqlContract({
@@ -26,7 +25,7 @@ describe('cross-reference shape round-trip', () => {
             kind: { nullable: false, many: false, type: { kind: 'scalar', codecId: 'pg/text@1' } },
           },
           discriminator: { field: 'kind' },
-          variants: { post: crossRef('Post', UNBOUND_DOMAIN_NAMESPACE_ID) },
+          variants: { post: crossRef('Post', UNBOUND_NAMESPACE_ID) },
           relations: {
             posts: {
               to: relationCrossRef,
@@ -35,7 +34,7 @@ describe('cross-reference shape round-trip', () => {
             },
           },
           storage: {
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             table: 'user',
             fields: { kind: { column: 'kind' } },
           },
@@ -43,7 +42,7 @@ describe('cross-reference shape round-trip', () => {
         Post: {
           fields: {},
           relations: {},
-          storage: { namespaceId: '__unbound__', table: 'user', fields: {} },
+          storage: { namespaceId: 'unbound', table: 'user', fields: {} },
           base: baseCrossRef,
         },
       },

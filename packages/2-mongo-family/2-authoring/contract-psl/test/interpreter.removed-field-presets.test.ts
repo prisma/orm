@@ -67,7 +67,11 @@ describe('a removed field preset in a Mongo schema', () => {
 
   it('keeps the binder message for a preset written without a call', () => {
     expect(diagnosticsOf('temporal.createdAt', scalars)).toEqual([
-      { code: 'PSL_UNRESOLVED_REFERENCE', message: 'Cannot find type "temporal.createdAt"' },
+      {
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message:
+          'Cannot find type "createdAt" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+      },
     ]);
   });
 
@@ -75,7 +79,11 @@ describe('a removed field preset in a Mongo schema', () => {
     expect(
       diagnosticsOf('temporal.timestamp()', new Map([['ObjectId', 'mongo/objectId@1']])),
     ).toEqual([
-      { code: 'PSL_UNRESOLVED_REFERENCE', message: 'Cannot find type "temporal.timestamp"' },
+      {
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message:
+          'Cannot find type "timestamp" in namespace "temporal". It has: CreatedAt, UpdatedAt.',
+      },
     ]);
   });
 });

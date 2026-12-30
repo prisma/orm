@@ -52,7 +52,7 @@ The branch is the obvious form. The subtler form is a target-agnostic package th
 export const POSTGRES_DEFAULT_NAMESPACE_ID = 'public';
 
 export function defaultNamespaceIdForSqlTarget(targetId: string): string {
-  return targetId === 'postgres' ? 'public' : '__unbound__';
+  return targetId === 'postgres' ? 'public' : 'unbound';
 }
 ```
 

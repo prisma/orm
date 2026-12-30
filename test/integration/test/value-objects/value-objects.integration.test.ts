@@ -3,7 +3,7 @@ import {
   type ContractField,
   type ContractValueObject,
   domainModelsAtDefaultNamespace,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
 import { MongoContractSerializer } from '@internal/family-mongo/ir';
@@ -28,7 +28,7 @@ import {
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
 import { mongoDescriptorById } from '@internal/target-mongo/codecs';
 import { mongoDataTypes } from '@internal/target-mongo/data-types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
 import { describe, expect, it } from 'vitest';
@@ -71,7 +71,6 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public' as const,
 };
 
@@ -103,7 +102,7 @@ function interpretMongoPsl(schema: string) {
     sourceId: 'mongo-value-objects.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,
@@ -123,7 +122,6 @@ function interpretMongoPsl(schema: string) {
         dataTypeOfCodec: () => undefined,
       },
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   return withSeedDiagnostics(
@@ -172,7 +170,6 @@ function interpretSqlPsl(schema: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: { entries: {}, lookup: postgresDataTypeLookup, dataTypeOfCodec: () => undefined },
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -181,7 +178,7 @@ function interpretSqlPsl(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),
@@ -221,7 +218,7 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     if (!result.ok) throw new Error(`Interpretation failed: ${result.failure.summary}`);
 
     const contract = result.value;
-    const unboundDomain = contract.domain.namespaces[UNBOUND_DOMAIN_NAMESPACE_ID]!;
+    const unboundDomain = contract.domain.namespaces[UNBOUND_NAMESPACE_ID]!;
     expect(valueObjectsAtDefaultNamespace(contract)['Address']).toBeDefined();
 
     const userFields = unboundDomain.models['User']!.fields as Record<string, ContractField>;
@@ -282,9 +279,9 @@ describeWithMongoDB('value objects: end-to-end Mongo', (ctx) => {
     } as unknown as CreateUser);
 
     const { MongoFieldFilter } = await import('@internal/mongo-query-ast/execution');
-    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).update({
+    const updated = await userCollection.where(MongoFieldFilter.eq('name', 'Bob')).updateFirst({
       homeAddress: { street: '789 Pine Rd', city: 'Capital City', zip: '99999' },
-    } as unknown as Parameters<ReturnType<typeof userCollection.where>['update']>[0]);
+    } as unknown as Parameters<ReturnType<typeof userCollection.where>['updateFirst']>[0]);
 
     expect(updated).toMatchObject({
       name: 'Bob',
@@ -413,7 +410,7 @@ type Metadata {
       ContractField
     >;
 
-    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('__unbound__', 'Metadata'));
+    expect(mongoItemFields['meta']!.type).toEqual(valueObjectRef('unbound', 'Metadata'));
     expect(sqlItemFields['meta']!.type).toEqual(valueObjectRef('public', 'Metadata'));
   });
 
@@ -464,7 +461,7 @@ type Address {
     const sqlShipping = valueObjectsAtDefaultNamespace(sqlResult.value)!['ShippingInfo']!
       .fields as Record<string, ContractField>;
 
-    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('__unbound__', 'Address'));
+    expect(mongoShipping['address']!.type).toEqual(valueObjectRef('unbound', 'Address'));
     expect(sqlShipping['address']!.type).toEqual(valueObjectRef('public', 'Address'));
   });
 });

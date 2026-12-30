@@ -35,8 +35,8 @@ describe('a refused Mongo operation names where it is', () => {
         meta: expect.objectContaining({
           index: 0,
           operationId: index.id,
-          migration: '20260102T0000_second',
-          space: 'app',
+          dirName: '20260102T0000_second',
+          spaceId: 'app',
           path: 'execute[0].command',
         }),
       }),

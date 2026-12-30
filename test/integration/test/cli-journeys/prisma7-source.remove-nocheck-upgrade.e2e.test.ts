@@ -1,8 +1,10 @@
 /**
- * The upgrade of a Prisma 7 project whose database was signed under `8.0.0-rc.18`, when the Prisma 7 reader stored every list with non-null elements and a waived element check. The project starts from the `contract.json` and `contract.d.ts` that release stored, with their hashes, and a database marker at those hashes. It then follows the path such a project takes to this release: the script of the app upgrade guide `skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.18-to-8.0.0-rc.19/instructions.md`, the scripts of the pending `stored-files-format-version` and `contract-hash-inputs` guides, `prisma db sign --db "$DATABASE_URL"`, `prisma contract emit`, and the `db sign` the hash guide runs after that emit, since the emitted capability list, and so the profile hash, can differ from the one the script wrote. `db verify` then passes with no migration.
+ * The upgrade of a Prisma 7 project whose database was signed under `8.0.0-rc.18`, when the Prisma 7 reader stored every list with non-null elements and a waived element check. The project starts from the `contract.json` and `contract.d.ts` that release stored, with their hashes, and a database signature at those hashes. It then follows the path such a project takes to this release: the script of the app upgrade guide `skills/prisma-8/upgrading/app/upgrades/8.0.0-rc.18-to-8.0.0-rc.19/instructions.md`, the scripts of the pending `stored-files-format-version` and `contract-hash-inputs` guides, `prisma db sign --db "$DATABASE_URL"`, `prisma contract emit`, and the `db sign` the hash guide runs after that emit, since the emitted capability list, and so the profile hash, can differ from the one the script wrote. `db verify` then passes with no migration.
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { normalizeSqlStorage } from '@prisma/orm-family-sql/contract/normal-form';
+import { computeStorageHash } from '@prisma/orm-framework/contract/hashing';
 import { withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
@@ -49,14 +51,20 @@ function setupProject(createTempDir: () => string, connectionString: string): Jo
   return { testDir, configPath, outputDir: testDir };
 }
 
+function computedStorageHash(contractPath: string): string {
+  const { storageHash: _storageHash, ...storage } = JSON.parse(readFileSync(contractPath, 'utf-8'))
+    .storage as Record<string, unknown>;
+  return computeStorageHash({ storage, normalizeStorage: normalizeSqlStorage });
+}
+
 function output(run: { readonly stdout: string; readonly stderr: string }): string {
   return `${stripAnsi(run.stderr)}\n${stripAnsi(run.stdout)}`;
 }
 
-function markerHash(connectionString: string): Promise<unknown> {
+function signatureHash(connectionString: string): Promise<unknown> {
   return withClient(connectionString, async (client) => {
     const result = await client.query(
-      `SELECT core_hash FROM "prisma_contract"."marker" WHERE space = 'app'`,
+      `SELECT core_hash FROM "prisma"."signatures" WHERE space = 'app'`,
     );
     return result.rows[0]?.['core_hash'];
   });
@@ -89,14 +97,16 @@ withTempDir(({ createTempDir }) => {
         expect(rc18.storageHash).not.toBe(currentHash);
         await withClient(db.connectionString, (client) =>
           client.query(
-            `UPDATE "prisma_contract"."marker" SET core_hash = $1, profile_hash = $2 WHERE space = 'app'`,
+            `UPDATE "prisma"."signatures" SET core_hash = $1, profile_hash = $2 WHERE space = 'app'`,
             [rc18.storageHash, rc18.profileHash],
           ),
         );
         const refused = await runDbVerify(ctx);
         expect(refused.exitCode, `db verify before the upgrade\n${output(refused)}`).not.toBe(0);
-        expect(output(refused)).toContain('[CONTRACT.VALIDATION_FAILED]');
-        expect(output(refused)).toContain('contracts no longer store check waivers in "noCheck"');
+        expect(output(refused)).toContain('[CONTRACT.FORMAT_VERSION_MISSING]');
+        expect(output(refused)).toContain(
+          'Follow the upgrade guide of each release since the one that wrote the file',
+        );
 
         const removeNoCheck = spawnSync(process.execPath, [appScript], {
           cwd: ctx.testDir,
@@ -120,13 +130,15 @@ withTempDir(({ createTempDir }) => {
           status: 0,
           stderr: '',
         });
-        expect(hashChange(hashInputs.stdout, String(rc19Hash)), hashInputs.stdout).toBe(
-          currentHash,
-        );
+        const scriptedHash = computedStorageHash(contractPath);
+        expect({
+          printed: hashChange(hashInputs.stdout, String(rc19Hash)),
+          stored: hashesOf(contractPath).storageHash,
+        }).toEqual({ printed: scriptedHash, stored: scriptedHash });
 
         const signAfterScripts = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(signAfterScripts.exitCode, `db sign\n${output(signAfterScripts)}`).toBe(0);
-        expect(await markerHash(db.connectionString)).toBe(currentHash);
+        expect(await signatureHash(db.connectionString)).toBe(scriptedHash);
 
         const reemit = await runContractEmit(ctx);
         expect(reemit.exitCode, `contract emit\n${output(reemit)}`).toBe(0);
@@ -134,7 +146,7 @@ withTempDir(({ createTempDir }) => {
 
         const signEmitted = await runDbSign(ctx, ['--db', db.connectionString]);
         expect(signEmitted.exitCode, `db sign after contract emit\n${output(signEmitted)}`).toBe(0);
-        expect(await markerHash(db.connectionString)).toBe(currentHash);
+        expect(await signatureHash(db.connectionString)).toBe(currentHash);
 
         const verify = await runDbVerify(ctx);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);

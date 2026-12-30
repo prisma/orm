@@ -3,7 +3,7 @@ import {
   instantiateAuthoringTypeCall,
 } from '@internal/framework-components/authoring';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { unquotedSqlBaseNameOfCodec } from '@internal/sql-contract/data-type';
+import { unquotedSqlBaseNameOfCodec } from '@internal/sql-contract/test';
 import { describe, expect, it } from 'vitest';
 import { sqliteAuthoringTypes } from '../src/core/authoring';
 import { createSqliteBuiltinCodecLookup } from '../src/core/codec-registry';
@@ -70,7 +70,6 @@ describe('the type constructors the SQLite target contributes', () => {
     ['String', 'sqlite/text@1', 'text'],
     ['Bytes', 'sqlite/blob@1', 'blob'],
     ['Json', 'sqlite/json@1', 'text'],
-    ['BigIntNumber', 'sqlite/integer@1', 'integer'],
     ['DatetimeJsDate', 'sqlite/datetime@1', 'text'],
     ['DatetimeTemporal', 'sqlite/datetime-temporal@1', 'text'],
     ['DatetimeString', 'sqlite/datetime-string@1', 'text'],

@@ -38,6 +38,7 @@ model User {
     const result = await prismaContract('./schema.prisma', {
       target: postgresTarget,
       createNamespace: createTestSqlNamespace,
+      requiredCapabilities: ['db.returning'],
     }).source.load({ ...createPostgresTestContext(), resolvedInputs: [schemaPath] });
 
     expect(result.ok).toBe(false);

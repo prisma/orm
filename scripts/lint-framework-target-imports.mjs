@@ -40,7 +40,6 @@ const EXCLUDED_DIRECTORIES = new Set([
   // These directories contain code that is *generated for user projects*,
   // not framework code. Naming target packages there is expected.
   'templates',
-  'recordings',
   'fixtures',
 ]);
 

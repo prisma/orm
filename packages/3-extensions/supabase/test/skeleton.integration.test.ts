@@ -1,21 +1,21 @@
 /**
- * Walking skeleton integration test — external-contract migrate/verify + public round-trip.
+ * Walking skeleton integration test — platform-contract migrate/verify + public round-trip.
  *
  * Proves the core claim of `@internal/extension-supabase`:
  *
  *   When a composed contract declares `extensions: [supabasePack]`, the
  *   framework treats the Supabase `auth.*` and `storage.*` tables as
- *   `external`. Concretely:
+ *   `observed`. Concretely:
  *
  *   1. `db init` emits **zero ops** for `auth.*` / `storage.*` in the supabase
  *      extension space (those tables are never created by our migrations).
  *   2. The supabase extension space's plan covers only the `public.profile`
  *      DDL via the app space.
  *   3. `db verify` **passes** after `db init` because:
- *      - The `setUpSupabaseMockSchema` pre-seeded the external tables, so the
- *        verifier's `external` policy (`declaredMissing` → fail) is satisfied.
- *      - Extra columns / tables in the live DB are suppressed by `external`
- *        policy.
+ *      - The `setUpSupabaseMockSchema` pre-seeded the Supabase tables and roles, so
+ *        nothing the contract declares is missing.
+ *      - Extra columns / tables in the live DB are not reported in lenient
+ *        mode.
  *   4. The `auth.users` table is reachable via a raw pg client after `db init`.
  *
  * How the supabase extension space participates:
@@ -25,7 +25,7 @@
  *   processes its `auth.*` / `storage.*` tables through the aggregate planner.
  *   Because the pack ships zero migration packages, the loader synthesizes the head
  *   ref from the contract hash and the planner falls through to synth strategy (zero
- *   ops); the verifier then confirms the declared external tables are present in the DB.
+ *   ops); the verifier then compares the declared tables with the DB.
  *
  * Framework fix landed (2026-06-05):
  *   `executeRun` and `executeDbVerify` now pass a merged aggregate contract to
@@ -33,7 +33,7 @@
  *   namespace (not just `public`). The full proof was confirmed green with this fix
  *   in place. See `feat(cli): introspect all declared namespaces for db init/verify`.
  *
- * Active in CI as of M1 (the external-contract + public.* proof is green); later
+ * Active in CI as of M1 (the platform-contract + public.* proof is green); later
  * constituents extend the assertions in place.
  */
 
@@ -42,7 +42,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import { createControlClient } from '@internal/cli/control-api';
-import { coreHash, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import { coreHash, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { emitContractSpaceArtifacts } from '@internal/migration-tools/spaces';
@@ -53,6 +53,7 @@ import { PostgresRole, PostgresSchema } from '@internal/target-postgres/types';
 import { createDevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import supabasePack from '../src/exports/pack';
+import { grantDevDatabaseSchema } from './fixtures/dev-database-grants';
 import type { Contract } from './fixtures/example-app/contract';
 import contractJson from './fixtures/example-app/contract.json' with { type: 'json' };
 import { createDb } from './fixtures/example-app/db';
@@ -86,11 +87,11 @@ const POLICY_WIRE_NAME: string =
 const ALL_POLICY_WIRE_NAMES: readonly string[] = _allPolicies.map((p) => p.name);
 
 // Active in CI (test:examples). This asserts the M1 walking-skeleton behaviour only —
-// external-contract migrate/verify + the public.profile round-trip — which is green and
+// platform-contract migrate/verify + the public.profile round-trip — which is green and
 // stable. Later constituents (cross-contract-refs, postgres-rls, explicit-namespace-dsl)
 // EXTEND this suite with their own assertions; they do not invalidate the M1 ones. The
 // point of the skeleton is to be a continuous CI surface, so it runs rather than skips.
-describe('supabase walking skeleton — external-contract migrate/verify + public round-trip', () => {
+describe('supabase walking skeleton — platform-contract migrate/verify + public round-trip', () => {
   let database: Awaited<ReturnType<typeof createDevDatabase>>;
   let migrationsDir: string;
 
@@ -109,11 +110,10 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
     async () => {
       const { connectionString } = database;
 
-      // Step 1 — Seed the external Supabase tables.
+      // Step 1 — Seed the Supabase tables and roles.
       //
-      // Without this, `db verify` would fail with `declaredMissing` for every
-      // `auth.*` / `storage.*` table — the verifier's `external` policy
-      // confirms declared tables actually exist.
+      // Without this, `db verify` would fail on the missing roles and warn
+      // about every `auth.*` / `storage.*` table.
       await withClient(connectionString, async (client) => {
         await setUpSupabaseMockSchema(client);
       });
@@ -121,7 +121,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
       // Step 2 — Materialise the supabase extension space on disk.
       //
       // `db init` discovers extension spaces by scanning `migrations/<space>/`.
-      // The supabase pack is migration-less: it declares only external schema
+      // The supabase pack is migration-less: it declares only a schema Prisma never changes
       // (auth.* / storage.* are Supabase-managed tables) and ships zero DDL
       // migrations. We write the space artifacts (contract.json + refs/head.json)
       // so the aggregate loader picks the space up via the uniform read path —
@@ -144,7 +144,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
       // The control client is configured with the same component set as the
       // example app. The app's contract.json covers only `public.profile`;
       // the supabase extension space (from `migrations/supabase/`) covers
-      // `auth.*` and `storage.*` with `defaultControlPolicy: 'external'`.
+      // `auth.*` and `storage.*` with `defaultControlPolicy: 'observed'`.
       const client = createControlClient({
         family: sql,
         target: postgres,
@@ -228,8 +228,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
 
         // Step 4 — Run `db verify`.
         //
-        // With the shim in place the verifier confirms all declared `external`
-        // tables exist. Without the shim this would fail with `declaredMissing`.
+        // The seeded tables and roles match the pack's contract.
         const deserializedContract = new PostgresContractSerializer().deserializeContract<Contract>(
           contractJson,
         );
@@ -238,7 +237,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
           migrationsDir,
           strict: false,
           skipSchema: false,
-          skipMarker: false,
+          skipSignature: false,
         });
 
         expect(
@@ -261,7 +260,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
 
       // Step 5 (bonus) — raw read from the seeded auth.users table.
       //
-      // Proves the external table is reachable via a raw pg Client.
+      // Proves the Supabase table is reachable via a raw pg Client.
       await withClient(connectionString, async (client) => {
         const result = await client.query<{ table_name: string }>(
           `SELECT table_name
@@ -283,7 +282,7 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
     async () => {
       const { connectionString } = database;
 
-      // Seed external schemas + tables.
+      // Seed Supabase schemas + tables.
       await withClient(connectionString, async (client) => {
         await setUpSupabaseMockSchema(client);
       });
@@ -322,21 +321,8 @@ describe('supabase walking skeleton — external-contract migrate/verify + publi
         await client.close();
       }
 
-      // Grant roles access to the WAL schema created by dbInit (PGlite single-connection
-      // accommodation: role-bound sessions share the connection with the WAL drain query).
       await withClient(connectionString, async (pg) => {
-        await pg.query(
-          'GRANT USAGE ON SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO anon, authenticated, service_role',
-        );
-        await pg.query(
-          'GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO anon, authenticated, service_role',
-        );
+        await grantDevDatabaseSchema(pg);
       });
 
       // Exercise the cascade.
@@ -529,10 +515,10 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
 
-      // The operation itself succeeds (connectivity, markers ok); the schema
+      // The operation itself succeeds (connectivity, signatures ok); the schema
       // verification result for the app space carries the policy failure.
       expect(
         verifyResult.ok,
@@ -674,7 +660,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -755,7 +741,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: false,
+        skipSignature: false,
       });
       expect(
         verifyResult.ok,
@@ -778,18 +764,9 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
     timeouts.spinUpPpgDev * 4,
   );
 
-  // Grants a role write access to the dev-harness WAL-capture schema. Under
-  // `SET ROLE`, an INSERT/UPDATE fires `_prisma_dev_wal.capture_event()`, which
-  // writes to `_prisma_dev_wal.events`; without these grants the role-scoped
-  // write fails with `permission denied for schema _prisma_dev_wal` before RLS
-  // is ever evaluated. This is the accommodation that lets us prove WITH CHECK
-  // enforcement under a role (not just reads).
   async function grantWalAccess(connectionString: string, role: string): Promise<void> {
     await withClient(connectionString, async (pg) => {
-      await pg.query(`GRANT USAGE ON SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT ALL ON ALL TABLES IN SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA _prisma_dev_wal TO ${role}`);
-      await pg.query(`GRANT EXECUTE ON FUNCTION _prisma_dev_wal.capture_event() TO ${role}`);
+      await grantDevDatabaseSchema(pg, role);
     });
   }
 
@@ -891,7 +868,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
           role: {
             missing_app_role: new PostgresRole({
               name: 'missing_app_role',
-              namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+              namespaceId: UNBOUND_NAMESPACE_ID,
             }),
           },
         },
@@ -900,8 +877,8 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         ...base,
         storage: new SqlStorage({
           // A freshly constructed test contract carries a test storage hash;
-          // the marker check is skipped below because this test verifies the
-          // schema (the missing role), not migration-marker identity.
+          // the signature check is skipped below because this test verifies the
+          // schema (the missing role), not migration-signature identity.
           storageHash: coreHash('supabase-missing-role'),
 
           namespaces: { ...base.storage.namespaces, public: publicWithRole },
@@ -913,7 +890,7 @@ describe('supabase RLS behavioral e2e — filtering + drift-fails-verify', () =>
         migrationsDir,
         strict: false,
         skipSchema: false,
-        skipMarker: true,
+        skipSignature: true,
       });
 
       expect(

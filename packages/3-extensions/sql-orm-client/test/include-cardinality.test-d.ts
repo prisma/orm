@@ -1,4 +1,4 @@
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf } from '../src/collection-types';
@@ -39,8 +39,8 @@ userCollection.include('posts', (posts) => {
   posts.firstOrThrow();
   // @ts-expect-error include refinement collection does not expose create()
   posts.create({} as never);
-  // @ts-expect-error include refinement collection does not expose update()
-  posts.update({} as never);
+  // @ts-expect-error include refinement collection does not expose updateFirst()
+  posts.updateFirst({} as never);
   return posts.limit(1);
 });
 

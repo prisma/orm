@@ -22,7 +22,7 @@ describe('sqlite column type helpers', () => {
 });
 
 describe('sqliteTable()', () => {
-  const marker = sqliteTable('_prisma_marker', {
+  const signatures = sqliteTable('prisma_signatures', {
     space: text(),
     core_hash: text(),
     contract_json: jsonText({ nullable: true }),
@@ -32,6 +32,6 @@ describe('sqliteTable()', () => {
   });
 
   it('creates a TableSource with the flat name', () => {
-    expect(marker.source.name).toBe('_prisma_marker');
+    expect(signatures.source.name).toBe('prisma_signatures');
   });
 });

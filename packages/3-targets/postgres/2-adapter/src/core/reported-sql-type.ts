@@ -6,6 +6,10 @@ export interface CatalogElementType {
   readonly typtype: string;
   readonly schema: string;
   readonly name: string;
+  /** The schema as Postgres prints it: `quote_ident(pg_namespace.nspname)`. */
+  readonly quotedSchema: string;
+  /** Whether the name could mean another type: a base type in any schema, or a type of another kind on the search path. The row type of a table does not count. */
+  readonly nameIsShared: boolean;
 }
 
 const KIND_OF_TYPTYPE: Readonly<Record<string, string>> = {
@@ -16,27 +20,25 @@ const KIND_OF_TYPTYPE: Readonly<Record<string, string>> = {
   m: 'multirange',
 };
 
-function quotedIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-
-function withoutSchemaPrefix(text: string, schema: string): string {
-  for (const prefix of [`${schema}.`, `${quotedIdentifier(schema)}.`]) {
-    if (text.startsWith(prefix)) return text.slice(prefix.length);
-  }
-  return text;
-}
-
 /**
  * The column's element type as Postgres reports it. A base type outside `pg_catalog` loses the
  * schema `format_type` prints when that schema is off the search path, so a type an extension
- * installs in another schema, as Supabase installs `vector`, reads as it does in `public`.
+ * installs in another schema, as Supabase installs `vector`, reads as it does in `public`. It keeps
+ * the schema when another type has its name, as ParadeDB's `pdb.vector` beside pgvector's `vector`.
  */
 export function reportedSqlType(element: CatalogElementType): ReportedSqlType {
   const kind = KIND_OF_TYPTYPE[element.typtype];
-  const text =
-    kind === undefined && element.schema !== 'pg_catalog'
-      ? withoutSchemaPrefix(element.text, element.schema)
-      : element.text;
-  return { text, kind, schema: element.schema, name: element.name };
+  const prefix = `${element.quotedSchema}.`;
+  const unqualified = element.text.startsWith(prefix)
+    ? element.text.slice(prefix.length)
+    : element.text;
+  const { schema, name } = element;
+  if (schema === 'pg_catalog') return { text: element.text, kind, schema, name };
+  return {
+    text: kind === undefined && !element.nameIsShared ? unqualified : element.text,
+    qualifiedText: `${prefix}${unqualified}`,
+    kind,
+    schema,
+    name,
+  };
 }

@@ -129,8 +129,6 @@
  *                              2^53 raises instead of rounding, and sumBigInt() answers it
  * - aggregate-stddev           An extension-contributed aggregate (`stddev`, from
  *                              src/extensions/engagement-stats.ts) called like a built-in
- * - budget-violation           Demo budget enforcement error
- * - guardrail-delete           Demo AST lint blocking DELETE without WHERE
  *
  * See also:
  * - main-no-emit.ts: Same CLI using inline contract (no emission step)
@@ -178,10 +176,8 @@ import { ormClientSearchPostsByTitle } from './orm-client/search-posts-by-title'
 import { ormClientUpsertUser } from './orm-client/upsert-user';
 import { db } from './prisma/db';
 import { crossAuthorSimilarity } from './queries/cross-author-similarity';
-import { deleteWithoutWhere } from './queries/delete-without-where';
 import { enumDefaultDemo } from './queries/enum-default-demo';
 import { fullTextSearch } from './queries/full-text-search';
-import { getAllPostsUnbounded } from './queries/get-all-posts-unbounded';
 import { getPostsByPriority, getPostsByPriorityMember } from './queries/get-posts-by-priority';
 import { getUserByEmailPrepared } from './queries/get-user-by-email-prepared';
 import { getUserById } from './queries/get-user-by-id';
@@ -778,29 +774,6 @@ async function main() {
       console.log(`Speedup: ${(firstMs / Math.max(secondMs, 0.001)).toFixed(1)}x faster`);
       console.log(`\nReturned ${second.length} rows (identical between calls).`);
       void first;
-    } else if (cmd === 'budget-violation') {
-      console.log('Running unbounded query to demonstrate budget violation...');
-
-      console.log('This query has no LIMIT clause and will trigger BUDGET.ROWS_EXCEEDED error.\n');
-      try {
-        const result = await getAllPostsUnbounded();
-
-        console.log(JSON.stringify(result, null, 2));
-      } catch (error) {
-        console.error('Budget violation caught:');
-        if (error instanceof Error) {
-          const budgetError = error as { code?: string; category?: string; details?: unknown };
-          console.error('  Code:', budgetError.code);
-          console.error('  Category:', budgetError.category);
-          console.error('  Message:', error.message);
-          if (budgetError.details) {
-            console.error('  Details:', JSON.stringify(budgetError.details, null, 2));
-          }
-        } else {
-          console.error('  Error:', error);
-        }
-        throw error; // Re-throw to show the full error stack
-      }
     } else if (cmd === 'enum-priority') {
       const limit = args[0] ? Number.parseInt(args[0], 10) : 10;
       const priority = db.enums.public.Priority;
@@ -894,24 +867,6 @@ async function main() {
       console.log(
         '\nIts result is a decimal string because that is the codec its descriptor declares.',
       );
-    } else if (cmd === 'guardrail-delete') {
-      console.log('Running DELETE without WHERE to demonstrate AST-based lint guardrail...');
-      try {
-        await deleteWithoutWhere();
-        console.error('Unexpected: query should have been blocked by LINT.DELETE_WITHOUT_WHERE');
-        process.exit(1);
-      } catch (error) {
-        if (
-          typeof error === 'object' &&
-          error !== null &&
-          Object.hasOwn(error, 'code') &&
-          Reflect.get(error, 'code') === 'LINT.DELETE_WITHOUT_WHERE'
-        ) {
-          console.log('Guardrail correctly blocked execution: LINT.DELETE_WITHOUT_WHERE');
-        } else {
-          throw error;
-        }
-      }
     } else {
       console.log(
         'Usage: pnpm start -- [users [limit] | user <userId> | posts <userId> | ' +
@@ -943,8 +898,7 @@ async function main() {
           'raw-query-promote <titleTerm> | raw-query-copy-posts <fromEmail> <toEmail> [titlePrefix] | ' +
           'cache-demo-user <userId> | cache-demo-users [limit] | cache-demo-sql [limit] | ' +
           'enum-priority [limit] | enum-priority-filter [member] [limit] | enum-default-demo | ' +
-          'integer-representations [limit] | aggregate-precision | aggregate-stddev | ' +
-          'budget-violation | guardrail-delete]',
+          'integer-representations [limit] | aggregate-precision | aggregate-stddev]',
       );
       process.exit(1);
     }
@@ -952,7 +906,7 @@ async function main() {
     console.error('Error:', error);
     process.exit(1);
   } finally {
-    await runtime.close();
+    await db.close();
   }
 }
 

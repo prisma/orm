@@ -27,3 +27,9 @@ export {
   PostgresDropType,
   type RlsPolicyOperation,
 } from '../core/ddl/nodes';
+export {
+  defaultIndexNulls,
+  type IndexDirection,
+  type IndexNulls,
+  withoutDefaultNulls,
+} from '../core/index-column-nulls';

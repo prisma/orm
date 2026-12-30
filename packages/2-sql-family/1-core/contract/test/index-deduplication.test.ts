@@ -30,7 +30,7 @@ function declared(authored: AuthoredIndex): IndexCandidate {
   };
   return {
     index: lowerAuthoredIndex('post', input),
-    namedByUser: authored.name !== undefined || authored.map !== undefined,
+    origin: authored.name !== undefined || authored.map !== undefined ? 'named' : 'unnamed',
   };
 }
 

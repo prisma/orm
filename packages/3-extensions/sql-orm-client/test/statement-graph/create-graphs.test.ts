@@ -111,13 +111,13 @@ describe('upsertGraph', () => {
     );
   });
 
-  it('adds a FindByKeys that reads the upserted row by its conflict columns with its includes, as the result', () => {
+  it('adds a FindByKeys that reads the upserted row by the key it returns with its includes, as the result, so a null conflict value is found too', () => {
     const graph = upsertGraph(targetWithIncludes, ada, { name: 'Ada L.' }, ['email']);
 
     expect(printGraph(graph)).toBe(
       [
         'n1 Insert users on conflict (email) do update',
-        'n2 FindByKeys users by (email) for upsert <- Rows n1',
+        'n2 FindByKeys users by (id) for upsert <- Rows n1',
         'result: n2',
       ].join('\n'),
     );

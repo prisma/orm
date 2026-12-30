@@ -1,6 +1,13 @@
+---
+type: ADR
+title: "Migration structure & operations"
+description: "A migration is a directed step from one contract hash to another, not a place in an order of files. The graph is rebuilt from the migration files, with no ledger on disk. A hash of the content identifies each migration. Two migrations between the same contracts are kept. Each family writes checks in its own terms, and there is no common vocabulary of named checks. What the record says of squashing, pruning, `graph.index.json` and contracts inside `migration.json` no longer holds."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 028 — Migration structure & operations
 
-> **Update — 2026-10:** edges do not carry the `hints` field shown below. A rename is stated on the command line as a statement, `--rename <old>:<new>`, and the planner turns it into rename operations in the edge's `ops`. See [Migration System § Statements](../subsystems/7.%20Migration%20System.md#statements).
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Context
 
@@ -27,7 +34,7 @@ Migrations are defined as directed edges in a graph, with rich metadata supporti
 **Note**: ADR 102 defines the squash-first policy and graph hygiene strategy. ADR 101 provides the Advisors framework. ADR 039 defines migration graph path resolution. This ADR focuses on defining what migrations are and what operations can be performed on them.
 
 This ADR complements:
-- ADR 021 Contract marker storage & verification modes
+- ADR 021 Contract signature storage & verification modes
 - ADR 039 Migration graph path resolution & integrity
 - ADR 037 Transactional DDL fallback & compensation
 - ADR 038 Operation idempotency classification & enforcement
@@ -53,11 +60,10 @@ Together, they form composable primitives: ADR 028 provides the mechanisms, ADR 
 - **Edge**: Directed transition `from` → `to` (storage hashes) with:
   - edgeId deterministic id derived from content-addressed hashing (see Edge attestation)
   - fromContract, toContract complete contract JSON for state reconstruction
-  - hints planner hints and strategies used during planning (derived from authoring-layer annotations or planner configuration, not from the canonical contract IR)
   - ops list in JSON IR or typed program reference
   - pre and post check sets
   - labels optional metadata like branch or tag
-  - verified proofs such as shadow apply result, planner version, adapter profile
+  - verified proofs such as planner version, adapter profile
   - createdAt timestamp for deterministic ordering (recorded in edge manifest)
   - archived boolean flag marking edges superseded by baseline (kept for audit, ignored for pathfinding)
 
@@ -129,12 +135,6 @@ migrations/
   "kind": "regular",
   "fromContract": { /* complete source contract JSON */ },
   "toContract": { /* complete destination contract JSON */ },
-  "hints": {
-    "used": [],
-    "applied": ["additive_only"],
-    "plannerVersion": "1.0.0",
-    "planningStrategy": "additive"
-  },
   "pre": [{ "description": "ensure table \"user\" does not exist", "sql": "SELECT NOT EXISTS (\n  SELECT 1 FROM information_schema.tables\n  WHERE table_schema = 'public' AND table_name = 'user'\n)" }],
   "post": [{ "description": "verify table \"user\" exists", "sql": "SELECT EXISTS (\n  SELECT 1 FROM information_schema.tables\n  WHERE table_schema = 'public' AND table_name = 'user'\n)" }],
   "labels": ["main"]
@@ -188,8 +188,8 @@ All path operations reconstruct the graph from migration files by default. The o
 
 Ops in `ops.json` resolve to executors at apply time:
 - Core ops are executed by the target adapter and honor transactional semantics and idempotency (ADR 037, ADR 038).
-- Extension ops carry `kind: "ext.op"` and `extId`; they are validated and executed by the corresponding extension pack, with capability gates enforced (ADR 116).
-- Pre/post checks use `{ description, sql }` for SQL targets (this ADR §Operation envelope) and the per-family check vocabulary for other targets ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). Canonicalization and deterministic naming make ops hash-stable (ADR 010, ADR 009, ADR 106).
+- Extension ops carry `kind: "ext.op"` and `extId`; they are validated and executed by the corresponding extension pack.
+- Pre/post checks use `{ description, sql }` for SQL targets (this ADR §Operation envelope) and `{ description, source, filter, expect }` for MongoDB ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). Canonicalization and deterministic naming make ops hash-stable (ADR 010, ADR 009, ADR 106).
 
 ### No compilation at apply time
 
@@ -209,37 +209,29 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 - Draft: `edgeId` missing/stale
 - Attested: `edgeId` computed
-- Preflighted: proofs recorded after shadow/hosted run
-- Applied: DB marker updated; ledger entry written
+- Applied: contract signature updated; ledger entry written
 
 ### Commands (normative surface)
 
 - Plan: `prisma-next migration plan [--from <hash> --to <hash>]` — produce attested edge from contracts
 - New: `prisma-next migration new [--from <hash> --to <hash>]` — scaffold empty edge (Draft)
 - Verify: `prisma-next migration verify <dir>` — recompute `edgeId` and check it against the manifest (Attested)
-- Preflight (shadow): `prisma-next preflight --mode=shadow --verify-edge` — verify then sandbox
-- Preflight (PPg): `prisma-next preflight bundle && prisma-next preflight submit` — hosted preflight with attested edge
 
 ### Helpful commands (synopsis)
 
 - `prisma-next migration plan [--from <hash> --to <hash>]` — diff contracts and write an attested edge
 - `prisma-next migration new [--from <hash> --to <hash>]` — scaffold empty edge (Draft)
 - `prisma-next migration verify <dir>` — recompute `edgeId` and check it against the manifest
-- `prisma-next preflight --mode=shadow --verify-edge` — verify then sandbox apply
-- `prisma-next preflight bundle` / `submit` — hosted preflight
 
 ### Policy knobs (CI/org)
 
-- Require `--verify-edge` in all preflight runs
-- Require PPg hosted preflight before promotion to staging/production
-- Reject parallel edges (same `from`/`to`, different `edgeId`) unless a policy label is present
 - Enforce advisory locks and idempotency class constraints per adapter
 
 ### Notes and guardrails
 
 - Any edit to `ops`, checks, or referenced contracts changes `edgeId`; run `migration verify` to update deterministically
-- Preflight proofs should persist adapter profile, check outcomes, and timings; hosted runs enforce no-network/no-WASM constraints
-- Runner always halts if DB marker != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
+- Prisma ORM runs no migration in a shadow database ([ADR 364](ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md))
+- Runner always halts if contract signature != `from`; after apply, it writes `{ core_hash = to, profile_hash }` atomically
 
 ## Integrity and validation
 - Canonicalization rules per ADR 010 applied before hashing
@@ -252,12 +244,7 @@ This section aligns lifecycle terminology and commands with the Migration System
 
 ## Parallel edges policy
 
-**Mechanical constraint:**
-- Default: parallel edges (same from/to, different opsHash) are rejected
-- Override: require explicit parallel-ok label with justification
-
-**Rationale:**
-This is an integrity rule, not a hygiene policy. It encourages simpler graph structures and rebase workflows.
+Two migrations with the same `from` and `to` are both kept, and no label is needed. The tie-break in [ADR 039](ADR%20039%20-%20Migration%20graph%20path%20resolution%20&%20integrity.md) decides which one a path takes, so every machine takes the same one.
 
 See ADR 102 for how parallel edges matter in the context of graph hygiene policy.
 
@@ -267,7 +254,7 @@ See ADR 102 for how parallel edges matter in the context of graph hygiene policy
 - On conflict, tools re-read migration files and reattempt operations with deterministic edgeId regeneration
 
 ## Runner interaction
-- The database stores a contract marker per ADR 021
+- The database stores a contract signature per ADR 021
 - Runner determines the DB's current coreHash and computes a path to target coreHash by reconstructing graph from migration files
 - Apply migrations along the path in order, honoring per-op transactional boundaries and compensation
 - The DB's coreHash is sufficient to select a path and detect drift; no on-disk ledger required
@@ -275,7 +262,7 @@ See ADR 102 for how parallel edges matter in the context of graph hygiene policy
 ## Squash semantics and safety
 
 **Technical invariants:**
-- Applying a baseline when the DB marker does not match its `from` hash is a hard error
+- Applying a baseline when the database's contract signature does not match its `from` hash is a hard error
 - Baselines can be regenerated at any time from the same contiguous path, yielding the same edgeId due to deterministic canonicalization
 - Archived migrations are preserved for audit/visualization but ignored during pathfinding
 
@@ -294,14 +281,13 @@ See ADR 102 for policy decisions on:
 
 ## Contract blob management and GC rules
 - Contract blobs are referenced by toContractRef and optionally fromContractRef in migration.json files
-- Migrations persist plannerHints as structured JSON for reproducible planning decisions
-- GC rules for unreferenced contracts: contracts referenced by active migrations, baselines, or DB markers are retained
+- GC rules for unreferenced contracts: contracts referenced by active migrations, baselines, or contract signatures are retained
 - Squash behavior: when squashing migrations, contract references are preserved for audit and visualization
 - Contract blob storage is separate from migration storage to enable sharing across multiple migrations
 - Tools can identify orphaned contract blobs and provide cleanup recommendations
 
 ## Drift detection
-- If the DB marker hash is unknown or differs from any migration node, runner reports drift and refuses to choose a path
+- If the contract hash the database is signed with is unknown or differs from any migration node, runner reports drift and refuses to choose a path
 - Tools provide reconciliation guidance, including planning a corrective migration or instructing a reset path where policy allows
 
 ## Observability
@@ -319,6 +305,7 @@ See ADR 102 for policy decisions on:
 - Notes may include human context but should not include PII by default
 
 ## Alternatives considered
+- **One vocabulary of named checks for all databases,** such as `tableExists`, `columnTypeIs` or `indexCovers`, each with a JSON schema for its parameters, and namespaced checks for extensions. No target used it. Each family writes checks in terms it already has: a SQL check is a statement that returns one boolean, `{ description, sql }`, and MongoDB reuses its filter expressions ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)). The runner then needs no list of the checks it supports
 - **Pure file-order migrations with applied history in DB**: Simpler but loses determinism, is fragile under branching, and complicates squashing
 - **Embedding the full graph in each edge package**: Bloats artifacts and complicates edits, single ledger is simpler and auditable
 

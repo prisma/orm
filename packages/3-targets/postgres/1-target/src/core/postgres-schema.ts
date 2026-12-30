@@ -1,9 +1,5 @@
-import type { Contract } from '@internal/contract/types';
-import {
-  freezeNode,
-  hydrateNamespaceEntities,
-  UNBOUND_NAMESPACE_ID,
-} from '@internal/framework-components/ir';
+import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
 import {
   SqlNamespaceBase,

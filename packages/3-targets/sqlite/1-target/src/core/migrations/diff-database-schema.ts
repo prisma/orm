@@ -1,5 +1,8 @@
 import type { Contract, ControlPolicy } from '@internal/contract/types';
-import type { SqlSchemaDiffResult } from '@internal/family-sql/control';
+import type {
+  SqlDatabaseCapabilitiesNotProvidedFn,
+  SqlSchemaDiffResult,
+} from '@internal/family-sql/control';
 import { contractToSchemaIR, sqlTypeLookupsOf } from '@internal/family-sql/control';
 import { verifySqlSchemaByDiff } from '@internal/family-sql/diff';
 import type { TypeLookups } from '@internal/framework-components/codec';
@@ -20,12 +23,14 @@ import type {
 import { relationalNodeGranularity, SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { sqliteResolveDefault } from '../default-normalizer';
+import { declaredTypeSql } from './column-ddl-rendering';
 
 interface SqliteDiffDatabaseSchemaInput {
   readonly contract: Contract<SqlStorage>;
   readonly actualSchema: SqlSchemaIRNode;
   readonly strict: boolean;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>;
+  readonly databaseCapabilitiesNotProvided: SqlDatabaseCapabilitiesNotProvidedFn | undefined;
 }
 
 /**
@@ -47,6 +52,7 @@ export function sqliteContractToSchema(
   return contractToSchemaIR(contract, {
     annotationNamespace: 'sqlite',
     resolveDefault: sqliteResolveDefault,
+    resolveExpectedReportedText: declaredTypeSql,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });
@@ -67,7 +73,7 @@ export function verifySqliteDatabaseSchema(
     frameworkComponents: input.frameworkComponents,
     diffSchema: diffSqliteSchema,
     granularityOf: relationalNodeGranularity,
-    databaseCapabilitiesNotProvided: undefined,
+    databaseCapabilitiesNotProvided: input.databaseCapabilitiesNotProvided,
   });
 }
 
@@ -181,7 +187,10 @@ export function sqliteActualSchema(actualSchema: SqlSchemaIRNode): SqlSchemaIR {
  */
 function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
   const raw = blindCast<
-    { readonly tables?: Readonly<Record<string, unknown>> },
+    {
+      readonly tables?: Readonly<Record<string, unknown>>;
+      readonly databaseVersionText?: string | undefined;
+    },
     'the SQLite introspection adapter always produces a flat, tables-keyed root'
   >(actualSchema);
   const tables: Record<string, SqlTableIRInput> = {};
@@ -219,5 +228,5 @@ function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
       indexes: rawTable.indexes ?? [],
     };
   }
-  return { tables };
+  return { tables, databaseVersionText: raw.databaseVersionText };
 }

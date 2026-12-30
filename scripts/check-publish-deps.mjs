@@ -18,10 +18,8 @@
 //      skipped) must be a single exact version `X.Y.Z` (with an optional
 //      semver pre-release suffix). Carets, tildes, ranges, and wildcards
 //      all fail. Combined with the `workspace:<X.Y.Z>` literal-version
-//      form in the source manifests, this is the mechanism that gives
-//      every published `@internal/*` package an exact pin on its
-//      siblings, which is what `prisma-8-check-pins` exploits on the
-//      consumer side.
+//      form in the source manifests, this gives every published
+//      `@internal/*` package an exact pin on its siblings.
 //
 //   3. Declaration-dependency check. Every module specifier named by a
 //      `.d.ts`/`.d.mts`/`.d.cts` file inside the tarball must resolve for a

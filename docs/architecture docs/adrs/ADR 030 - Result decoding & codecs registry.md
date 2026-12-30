@@ -1,10 +1,19 @@
+---
+type: ADR
+title: "Result decoding & codecs registry"
+description: "Codecs, and not the database driver, decide which JavaScript value a column gives. Each has a versioned ID with a namespace, so that extensions can add their own. A failure is reported as `RUNTIME.DECODE_FAILED`. The order of precedence with hints per query, the overrides in `createRuntime`, `registerCodec` and the synchronous decoding described here no longer hold."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 030 — Result decoding & codecs registry
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 > **Partial supersession:** the runtime-shape and codec-invocation parts of this ADR — specifically the codec query-time method signatures (synchronous `encode` / `decode`), the **Decoding pipeline** section's row-by-row synchronous loop, and the **Streaming and cursors** statement that "codecs must be synchronous and non-blocking" — have been superseded by [ADR 204 — Single-Path Async Codec Runtime](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). Codec query-time methods are now uniformly `Promise`-returning at the public interface and the runtime always awaits them. The **registry model**, **precedence rules**, **lane hints**, **error-mapping codes**, and **PPg/preflight policy** in this ADR remain unchanged. Dispatch strategy for awaited codec calls is owned by ADR 204 and the runtime subsystem, not this ADR.
 
 ## Context
 
-Plans execute against heterogeneous targets and drivers that surface wire types not directly usable in JS/TS. Users expect stable, predictable JS values that respect the data contract's types and nullability. Lanes may request explicit casts or richer shapes (JSON aggregates, arrays), and PPg preflight must decode consistently for diagnostics. We need a single composition model for where decoding logic lives, how it is selected, and what happens on conflicts or failures.
+Plans execute against heterogeneous targets and drivers that surface wire types not directly usable in JS/TS. Users expect stable, predictable JS values that respect the data contract's types and nullability. Lanes may request explicit casts or richer shapes (JSON aggregates, arrays), and a hosted PPg preflight service must decode consistently for diagnostics. We need a single composition model for where decoding logic lives, how it is selected, and what happens on conflicts or failures.
 
 ## Decision
 
@@ -15,7 +24,7 @@ Introduce a Codecs Registry and a deterministic decoding pipeline that composes 
 3. **Adapter codecs** for target-specific wire types
 4. **Driver native mapping** as the final fallback
 
-Decoding is pure, deterministic, and side-effect free. Failures produce RuntimeError envelopes with stable codes and redacted messages per ADR 027
+Decoding is pure, deterministic, and side-effect free. Failures produce error envelopes with stable codes and redacted messages per ADR 239
 
 ## Terminology
 - **Codec**: pure function pair `{ decode: (wire) => value, encode?: (value) => wire }` plus metadata
@@ -47,7 +56,6 @@ For each projected field in a result row:
 
 3. **Adapter codec next**
    - Adapter maps target wire types to recommended codecs, e.g., timestamptz → time/iso8601@1
-   - Driven by adapter capabilities and profile per ADR 031
 
 4. **Driver native mapping last**
    - Whatever the driver returns is surfaced, possibly as strings or buffers
@@ -151,7 +159,7 @@ For each row:
 ### Decimals
 
 - Default to Decimal object with no implicit rounding
-- Option to return string with warning level lint LINT.DECIMAL_STRING if chosen
+- Option to return string if chosen
 
 ### Timestamps
 
@@ -167,7 +175,7 @@ For each row:
 
 - Bigint surfaces as bigint by default in Node, or string in edge with policy toggle
 
-## PPg and preflight considerations
+## PPg considerations
 
 - PPg uses a restricted codec set vetted for safety
 - Custom codecs from tenants are not executed in PPg preflight services by default
@@ -197,7 +205,7 @@ For each row:
 - Lane hints override confirmed by golden tests
 - Contract-declared codecs honored across all lanes
 - Adapter profiles document default codec mappings
-- PPg preflight surfaces decoded diagnostics without executing untrusted codecs
+- A PPg preflight service surfaces decoded diagnostics without executing untrusted codecs
 
 ## Alternatives considered
 

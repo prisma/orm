@@ -83,7 +83,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'in none for the refusal of --backfill on a database with rows and no marker, which names db sign',
+      'in none for the refusal of --backfill on a database with rows and no signature, which names db sign',
       inJourney(async (ctx, connectionString) => {
         await sql(
           connectionString,
@@ -103,7 +103,7 @@ withTempDir(({ createTempDir }) => {
         expect(error.code).toBe('MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE');
         expect(printedPlans(adviceText(error))).toEqual([]);
         expect(error.why).toContain(
-          'No migration can be planned for them either. The database has no marker, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`, then plan from there. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
+          'No migration can be planned for them either. The database has no contract signature, so a plan from `@empty` fits only an empty database. A database that is not empty needs adopting first: emit the contract that describes it as it is, before your change, and record it with `prisma-test db sign`, then plan from there. A plan from `@empty` creates every model, so its statements name nothing it can resolve.',
         );
       }),
       timeouts.spinUpPpgDev,

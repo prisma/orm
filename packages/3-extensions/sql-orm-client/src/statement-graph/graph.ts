@@ -1,12 +1,9 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
-import {
-  collectTableSources,
-  type ProjectionItem,
-  type TableSource,
-} from '@internal/sql-relational-core/ast';
+import type { ProjectionItem, TableSource } from '@internal/sql-relational-core/ast';
+import { collectTableSources } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { TableStorageCoordinate } from '../table-scope';
 import { changedBy, storageOf, tableKey, type WriteKind } from './changed-by';
 import { type ColumnMapping, DataEdge, type Edge, type NodeId } from './edge';
@@ -68,9 +65,14 @@ export class Graph {
     const replaced: NodeId[] = [];
     let standing = this.#applyRules(current);
     while (typeof standing !== 'number' && standing !== undefined) {
+      const { standsFor } = standing;
+      if (standsFor !== undefined && replaced.includes(standsFor)) {
+        standing = undefined;
+        break;
+      }
       current = standing;
-      if (standing.standsFor !== undefined) {
-        replaced.push(standing.standsFor);
+      if (standsFor !== undefined) {
+        replaced.push(standsFor);
       }
       standing = this.#applyRules(current);
     }
@@ -83,7 +85,7 @@ export class Graph {
 
   #takeOver(replaced: NodeId, by: NodeId): void {
     if (this.#readersAt(replaced).length > 0) {
-      throw new InternalError(`node ${replaced} is replaced while a node still reads it`);
+      throw new InvariantError(`node ${replaced} is replaced while a node still reads it`);
     }
     if (this.#result === replaced) {
       this.#result = by;
@@ -112,10 +114,13 @@ export class Graph {
   }
 
   stateEdgesFor(node: StatementNode, links: readonly JunctionFilterData[] = []): StateEdge[] {
-    return uniqueTables([
-      ...tablesReadBy(node.statements),
-      ...links.map(({ junction }) => storageOf(junction)),
-    ]).map((table) => new StateEdge(this.#stateOf(table), table));
+    return uniqueTables(
+      tablesReadBy([...node.statements, ...links.map(({ linkedRows }) => linkedRows)]),
+    ).map((table) => new StateEdge(this.#stateOf(table), table));
+  }
+
+  latestStateOf(table: TableStorageCoordinate): NodeId | undefined {
+    return this.#states.get(tableKey(table));
   }
 
   nodeAt(id: NodeId): Node | undefined {
@@ -148,9 +153,11 @@ export class Graph {
   }
 
   nodes(): readonly (readonly [NodeId, Node])[] {
-    return this.#nodes.flatMap((node, position) =>
-      node === undefined ? [] : [[idAt(position), node] as const],
-    );
+    const present: (readonly [NodeId, Node])[] = [];
+    this.#nodes.forEach((node, position) => {
+      if (node !== undefined) present.push([idAt(position), node]);
+    });
+    return present;
   }
 
   entries(): readonly Entry[] {
@@ -167,7 +174,7 @@ export class Graph {
 
   #present(id: NodeId): NodeId {
     if (this.#nodes[id] === undefined) {
-      throw new InternalError(`node ${id} is not in the graph`);
+      throw new InvariantError(`node ${id} is not in the graph`);
     }
     return id;
   }
@@ -205,13 +212,11 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    this.#inputs.push(
-      Object.fromEntries(
-        Object.entries(node.slots)
-          .filter(([, kind]) => kind === 'list')
-          .map(([name]) => [name, []]),
-      ),
-    );
+    const inputs: Record<string, Slot> = {};
+    for (const [name, kind] of Object.entries(node.slots)) {
+      if (kind === 'list') inputs[name] = [];
+    }
+    this.#inputs.push(inputs);
     this.#readers.push([]);
     return id;
   }
@@ -276,6 +281,7 @@ function tablesReadBy(statements: readonly StatementAst[]): readonly TableStorag
 function uniqueTables(
   tables: readonly TableStorageCoordinate[],
 ): readonly TableStorageCoordinate[] {
+  if (tables.length < 2) return tables;
   return [...new Map(tables.map((table) => [tableKey(table), table])).values()];
 }
 

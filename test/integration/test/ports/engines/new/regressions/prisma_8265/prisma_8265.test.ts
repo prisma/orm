@@ -21,7 +21,7 @@ describe('ports/engines/new/regressions/prisma_8265', () => {
         const updated = await db.public.Order.where({ id: 'order_1' })
           .select('id')
           .include('order_lines', (lines) => lines.select('updated_at'))
-          .update({
+          .updateFirst({
             order_lines: (lines) =>
               lines
                 .where((line) => line.external_id.neq('something'))

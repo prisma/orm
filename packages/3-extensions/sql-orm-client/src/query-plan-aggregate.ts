@@ -1,11 +1,12 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   type AggregateExpr,
   AndExpr,
   type AnyExpression,
   BinaryExpr,
-  type CodecRef,
+  type ColumnRef,
   LiteralExpr,
   NotExpr,
   NullCheckExpr,
@@ -14,11 +15,12 @@ import {
   ProjectionItem,
   SelectAst,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { plainAggregateExpr, resolveAggregate } from './aggregate-codecs';
 import { assertDistinctOnCapability, resolvePolymorphismInfo } from './collection-contract';
+import { type CollectionTables, columnKey, tableOfColumnRef } from './collection-tables';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
 import { buildOrmQueryPlan, deriveParamsFromAst } from './query-plan-meta';
@@ -34,10 +36,14 @@ import {
 function toAggregateProjection(
   contract: Contract<SqlStorage>,
   aggregates: SqlAggregateDescriptorRegistry,
-  root: AliasedTable,
+  tables: CollectionTables,
   selector: AggregateSelector<unknown>,
+  source: 'tables' | 'input',
 ): { expr: AnyExpression; codec: CodecRef | undefined } {
-  const { namespaceId, tableName } = root.storage;
+  const { root } = tables;
+  const ref = selector.column;
+  const table = ref === undefined ? root : tableOfColumnRef(tables, ref);
+  const { namespaceId, tableName } = table.storage;
   // The result's codec is the target's to declare: `count` is a wide integer,
   // `sum` widens or preserves per input, and `min`/`max` keep the column's own
   // codec — all of which the aggregate registry answers per operation and input.
@@ -56,10 +62,11 @@ function toAggregateProjection(
     namespaceId,
     tableName,
     fn: selector.fn,
-    column: selector.column,
+    column: ref?.column,
   });
 
-  const inputExpr = selector.column === undefined ? undefined : root.column(selector.column);
+  const inputExpr =
+    ref === undefined || source === 'tables' ? ref : root.column(columnKey(root, ref));
   const expr =
     lower !== undefined
       ? lower({ expr: inputExpr, inputCodec })
@@ -187,26 +194,21 @@ function aggregateInputColumns(
   root: AliasedTable,
   entries: ReadonlyArray<[string, AggregateSelector<unknown>]>,
   orderBy: ReadonlyArray<OrderByItem> | undefined,
-  groupByColumns: ReadonlyArray<string> = [],
+  groupByColumns: ReadonlyArray<ColumnRef> = [],
 ): ProjectionItem[] {
-  const columns = new Set<string>(groupByColumns);
-  for (const [, selector] of entries) {
-    if (selector.column !== undefined) {
-      columns.add(selector.column);
-    }
-  }
-  // orderBy columns must be visible through the input wrap even if no selector aggregates them.
-  for (const item of orderBy ?? []) {
-    if (item.expr.kind === 'column-ref') {
-      columns.add(item.expr.column);
-    }
-  }
+  const refs: ColumnRef[] = [
+    ...groupByColumns,
+    ...entries.flatMap(([, selector]) => selector.column ?? []),
+    // orderBy columns must be visible through the input wrap even if no selector aggregates them.
+    ...(orderBy ?? []).flatMap((item) => (item.expr.kind === 'column-ref' ? [item.expr] : [])),
+  ];
+  const columns = new Map(refs.map((ref) => [columnKey(root, ref), ref]));
 
   if (columns.size === 0) {
     return [ProjectionItem.of('__row', LiteralExpr.of(1))];
   }
 
-  return Array.from(columns, (column) => ProjectionItem.of(column, root.column(column)));
+  return Array.from(columns, ([alias, ref]) => ProjectionItem.of(alias, ref));
 }
 
 export function compileAggregate(
@@ -246,7 +248,13 @@ export function compileAggregate(
       aggregateInputColumns(root, entries, state.orderBy),
     );
     const projection: ProjectionItem[] = entries.map(([alias, selector]) => {
-      const { expr, codec } = toAggregateProjection(contract, aggregates, root, selector);
+      const { expr, codec } = toAggregateProjection(
+        contract,
+        aggregates,
+        state.tables,
+        selector,
+        'input',
+      );
       return ProjectionItem.of(alias, expr, codec);
     });
     const ast = SelectAst.from(source).withProjection(projection);
@@ -265,7 +273,13 @@ export function compileAggregate(
   const where = buildStateWhere(contract, state);
 
   const projection: ProjectionItem[] = entries.map(([alias, selector]) => {
-    const { expr, codec } = toAggregateProjection(contract, aggregates, root, selector);
+    const { expr, codec } = toAggregateProjection(
+      contract,
+      aggregates,
+      state.tables,
+      selector,
+      'tables',
+    );
     return ProjectionItem.of(alias, expr, codec);
   });
   let ast = SelectAst.from(root.tableSource(contract)).withProjection(projection);
@@ -284,7 +298,7 @@ export function compileGroupedAggregate(
   contract: Contract<SqlStorage>,
   aggregates: SqlAggregateDescriptorRegistry,
   preGroupState: CollectionState,
-  groupByColumns: readonly string[],
+  groupByColumns: readonly ColumnRef[],
   aggregateSpec: Record<string, AggregateSelector<unknown>>,
   havingExpr: AnyExpression | undefined,
   modelName?: string,
@@ -312,37 +326,66 @@ export function compileGroupedAggregate(
     assertDistinctOnCompatibleOrder(preGroupState.orderBy, preGroupState.distinctOn.length);
   }
 
-  const projection: ProjectionItem[] = [
-    ...groupByColumns.map((column) =>
-      ProjectionItem.of(
-        column,
-        root.column(column),
-        codecRefForStorageColumn(contract.storage, namespaceId, tableName, column),
-      ),
-    ),
-    ...entries.map(([alias, selector]) => {
-      const { expr, codec } = toAggregateProjection(contract, aggregates, root, selector);
-      return ProjectionItem.of(alias, expr, codec);
-    }),
-  ];
-
   const hasPagination = preGroupState.limit !== undefined || preGroupState.offset !== undefined;
   const hasDistinct =
     (preGroupState.distinct !== undefined && preGroupState.distinct.length > 0) ||
     (preGroupState.distinctOn !== undefined && preGroupState.distinctOn.length > 0);
   const needsInputSelect = hasPagination || hasDistinct;
+  const source = needsInputSelect ? 'input' : 'tables';
+  const groupKeyOf = (ref: ColumnRef) =>
+    source === 'input' ? root.column(columnKey(root, ref)) : ref;
+  const groupKeys = groupByColumns.map(groupKeyOf);
+  const projection: ProjectionItem[] = [
+    ...groupByColumns.map((ref) => {
+      const table = tableOfColumnRef(preGroupState.tables, ref);
+      return ProjectionItem.of(
+        columnKey(root, ref),
+        groupKeyOf(ref),
+        codecRefForStorageColumn(
+          contract.storage,
+          table.storage.namespaceId,
+          table.storage.tableName,
+          ref.column,
+        ),
+      );
+    }),
+    ...entries.map(([alias, selector]) => {
+      const { expr, codec } = toAggregateProjection(
+        contract,
+        aggregates,
+        preGroupState.tables,
+        selector,
+        source,
+      );
+      return ProjectionItem.of(alias, expr, codec);
+    }),
+  ];
+
+  const readAbove: ColumnRef[] = [];
+  const throughInput = (expr: AnyExpression): AnyExpression =>
+    source === 'tables'
+      ? expr
+      : expr.rewrite({
+          columnRef: (ref) => {
+            readAbove.push(ref);
+            return root.column(columnKey(root, ref));
+          },
+        });
+  const having = havingExpr === undefined ? undefined : throughInput(havingExpr);
+  const groupOrderBy = postGroup.orderBy.map((item) => item.withExpr(throughInput(item.expr)));
 
   let ast: SelectAst;
   if (needsInputSelect) {
-    const { source } = buildAggregateInput(
+    const input = buildAggregateInput(
       contract,
       preGroupState,
       modelName,
-      aggregateInputColumns(root, entries, preGroupState.orderBy, groupByColumns),
+      aggregateInputColumns(root, entries, preGroupState.orderBy, [
+        ...groupByColumns,
+        ...readAbove,
+      ]),
     );
-    ast = SelectAst.from(source)
-      .withProjection(projection)
-      .withGroupBy(groupByColumns.map((column) => root.column(column)));
+    ast = SelectAst.from(input.source).withProjection(projection).withGroupBy(groupKeys);
   } else {
     const polyInfo = modelName
       ? resolvePolymorphismInfo(contract, namespaceId, modelName)
@@ -355,7 +398,7 @@ export function compileGroupedAggregate(
 
     ast = SelectAst.from(root.tableSource(contract))
       .withProjection(projection)
-      .withGroupBy(groupByColumns.map((column) => root.column(column)));
+      .withGroupBy(groupKeys);
     if (variantJoins.length > 0) {
       ast = ast.withJoins(variantJoins);
     }
@@ -365,12 +408,12 @@ export function compileGroupedAggregate(
     }
   }
 
-  if (havingExpr) {
-    ast = ast.withHaving(validateGroupedHavingExpr(havingExpr));
+  if (having) {
+    ast = ast.withHaving(validateGroupedHavingExpr(having));
   }
 
-  if (postGroup.orderBy.length > 0) {
-    ast = ast.withOrderBy(postGroup.orderBy);
+  if (groupOrderBy.length > 0) {
+    ast = ast.withOrderBy(groupOrderBy);
   }
   if (postGroup.limit !== undefined) {
     ast = ast.withLimit(postGroup.limit);

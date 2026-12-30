@@ -3,7 +3,7 @@
  * contract-free AST nodes carry the structure; the adapter renderer owns
  * quoting and escaping, so the byte assertions live beside it.
  */
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   CreateIndexCall,
   DropIndexCall,
@@ -27,6 +27,32 @@ describe('CreateIndexCall DDL rendering', () => {
     expect(await executeSql(call)).toBe(
       'CREATE INDEX "user_email_idx" ON "public"."user" ("email")',
     );
+  });
+
+  it.each([
+    ['a bare column', ['email'], '("email")'],
+    ['ASC', [{ name: 'email', direction: 'asc' }], '("email" ASC)'],
+    ['DESC', [{ name: 'email', direction: 'desc' }], '("email" DESC)'],
+    ['NULLS FIRST', [{ name: 'email', nulls: 'first' }], '("email" NULLS FIRST)'],
+    ['NULLS LAST', [{ name: 'email', nulls: 'last' }], '("email" NULLS LAST)'],
+    [
+      'DESC NULLS LAST',
+      [{ name: 'email', direction: 'desc', nulls: 'last' }],
+      '("email" DESC NULLS LAST)',
+    ],
+    [
+      'ASC NULLS FIRST',
+      [{ name: 'email', direction: 'asc', nulls: 'first' }],
+      '("email" ASC NULLS FIRST)',
+    ],
+    [
+      'ordered columns among bare ones',
+      ['tenant', { name: 'created_at', direction: 'desc' }, 'id', { name: 'rank', nulls: 'first' }],
+      '("tenant", "created_at" DESC, "id", "rank" NULLS FIRST)',
+    ],
+  ] as const)('renders %s as the element list', async (_label, columns, elements) => {
+    const call = new CreateIndexCall('public', 'user', 'user_idx', { columns });
+    expect(await executeSql(call)).toBe(`CREATE INDEX "user_idx" ON "public"."user" ${elements}`);
   });
 
   it('renders USING <method> when type is supplied', async () => {

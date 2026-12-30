@@ -1,0 +1,2 @@
+import { errorMarkerMissing } from '@prisma/orm-framework/errors';
+throw errorMarkerMissing();

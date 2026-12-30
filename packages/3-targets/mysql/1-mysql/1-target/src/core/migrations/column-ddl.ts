@@ -11,13 +11,14 @@ import {
   UniqueConstraint,
 } from '@internal/sql-relational-core/ast';
 import type { SqlColumnIR, SqlTableIR, SqlUniqueIR } from '@internal/sql-schema-ir/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /** The type DDL writes for a column node: the type it is stored as, with the parameters the contract writes, as MySQL reports it in `COLUMN_TYPE`. */
 function columnTypeSql(column: SqlColumnIR): string {
   const type = column.storedType;
   if (type === undefined || !isSqlDataType(type)) {
-    throw new InternalError(
+    throw new InvariantError(
       `column "${column.name}" has no data type; the expected tree must be derived via contractToSchemaIR for planning`,
     );
   }
@@ -26,9 +27,16 @@ function columnTypeSql(column: SqlColumnIR): string {
 
 function ddlDefaultOf(columnDefault: ColumnDefault | undefined): DdlColumn['default'] {
   if (columnDefault === undefined) return undefined;
-  return columnDefault.kind === 'literal'
-    ? new LiteralColumnDefault(columnDefault.value)
-    : new FunctionColumnDefault(opaqueSql(columnDefault.expression));
+  switch (columnDefault.kind) {
+    case 'literal':
+      return new LiteralColumnDefault(columnDefault.value);
+    case 'function':
+      return new FunctionColumnDefault(opaqueSql(columnDefault.expression));
+    default: {
+      const later: FutureCase = columnDefault.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
+    }
+  }
 }
 
 /** The default a column node's DDL writes: the one the contract authored, which `resolvedDefault` normalises for the diff. */

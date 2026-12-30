@@ -1,5 +1,6 @@
 import type { DiffSubjectGranularity } from '@internal/framework-components/control';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * The `nodeKind` discriminant for each relational schema-diff leaf node.
@@ -20,9 +21,9 @@ export const RelationalSchemaNodeKind = {
   check: 'sql-check-constraint',
 } as const;
 
-export type RelationalSchemaNodeKind =
-  | (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
-  | (string & {});
+export type RelationalSchemaNodeKind = NonExhaustive<
+  (typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]
+>;
 
 /**
  * The one real map from a relational `nodeKind` to the framework-neutral
@@ -63,7 +64,7 @@ export function relationalNodeGranularity(nodeKind: string): DiffSubjectGranular
     ? RELATIONAL_NODE_GRANULARITY[nodeKind]
     : undefined;
   if (granularity === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `relationalNodeGranularity: unrecognized relational node kind "${nodeKind}"`,
     );
   }

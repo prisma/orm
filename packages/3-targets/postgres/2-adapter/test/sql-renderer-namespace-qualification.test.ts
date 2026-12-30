@@ -1,4 +1,4 @@
-import type { StorageHashBase } from '@internal/contract/types';
+import { profileHash, type StorageHashBase } from '@internal/contract/types';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import {
@@ -10,8 +10,8 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { PostgresSchema } from '@internal/target-postgres/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -33,9 +33,9 @@ const userTableInput = {
 const publicContract = {
   target: 'postgres',
   targetFamily: 'sql',
-  profileHash: 'test-profile',
+  profileHash: profileHash('test-profile'),
   roots: {},
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   storage: new SqlStorage({

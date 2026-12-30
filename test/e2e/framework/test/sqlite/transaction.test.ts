@@ -98,6 +98,34 @@ describe('transaction e2e via sqlite() facade', { timeout: timeouts.databaseOper
     expect(rows).toHaveLength(0);
   });
 
+  it('a filtered create outside the filter inside db.transaction() rolls back its savepoint, and the transaction commits its other work', async () => {
+    const { db, rawDb } = handle;
+
+    await db.transaction(async (tx) => {
+      await tx.orm.User.create({ id: 400, name: 'Kept', email: 'kept@example.com' });
+      await expect(
+        tx.orm.User.where({ name: 'Kept' }).create({
+          id: 401,
+          name: 'Other',
+          email: 'other@example.com',
+        }),
+      ).rejects.toMatchObject({
+        code: 'ORM.ARGUMENT_INVALID',
+        meta: { problem: 'row-outside-filter' },
+      });
+      await tx.orm.User.where({ name: 'Kept' }).create({
+        id: 402,
+        name: 'Kept',
+        email: 'kept2@example.com',
+      });
+    });
+
+    expect(rawDb.prepare('SELECT id FROM users WHERE id >= 400 ORDER BY id').all()).toEqual([
+      { id: 400 },
+      { id: 402 },
+    ]);
+  });
+
   it('ORM write then read inside a transaction uses the transaction scope (read-your-own-write)', async () => {
     const { db, rawDb } = handle;
 

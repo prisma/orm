@@ -7,7 +7,7 @@
     "target": {
       "id": "postgres",
       "details": {
-        "schema": "__unbound__",
+        "schema": "unbound",
         "objectType": "table",
         "name": "account"
       }

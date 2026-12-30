@@ -1,19 +1,28 @@
+---
+type: ADR
+title: "Bundle inclusion policy for packs"
+description: "A bundle for a hosted preflight service would only list the extensions that a project needs, with their versions. It would contain no program files of database extensions, no code from packs except custom migration operations, and no network addresses. The host would have its own catalogue, and refuse a bundle whose extension is missing there."
+x-belongs-to: "/design/subjects/extensions.md"
+---
+
 # ADR 118 — Bundle inclusion policy for packs
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Extensions](../../design/subjects/extensions.md). <!-- recall -->
 
 ## Context
 
-Preflight-as-a-service (PPg) validates migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These capabilities live on the database, not in the application bundle. The preflight service must know which packs are required, ensure matching capabilities are present, and execute deterministically without cloning user repos or fetching packages.
+Preflight-as-a-service (PPg, [ADR 365](ADR%20365%20-%20The%20CLI%20and%20Prisma%20ORM%20provide%20no%20preflight%20service.md)), which is not built, would validate migrations and query Plans using a hosted Postgres cluster. Many apps depend on server extensions like pgvector or PostGIS. These extensions live on the database, not in the application bundle. The preflight service would need to know which packs are required, ensure the matching extensions are present, and execute deterministically without cloning user repos or fetching packages.
 
 ## Problem
 
-- Hosted preflight needs to provision shadows with the right extensions and versions
-- Bundles must be self-contained, with no network or registry access, yet convey required packs and capabilities
-- Results must be consistent with local preflight and reproducible across runs and environments
+- A hosted preflight service needs a database with the right extensions and versions
+- Bundles must be self-contained, with no network or registry access, yet convey required packs
+- Results must be reproducible across runs and environments
 - Security boundary must prevent arbitrary code execution and supply-chain risks
 
 ## Decision
 
-Define a strict bundle inclusion policy for packs that is declaration-only. Bundles enumerate required packs and capabilities but never include server-side binaries. PPg maintains a curated catalog of available packs per region and negotiates capabilities at job start. Plans and migration ops must annotate capability requirements so guardrails and provisioners can validate upfront.
+Define a strict bundle inclusion policy for packs that is declaration-only. Bundles enumerate required packs and carry the contract, but never include server-side binaries. PPg would maintain a curated catalog of available packs per region, and would check the contract's `requiredCapabilities` against its database's version as `prisma db sign` does ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)).
 
 ## Bundle structure updates
 
@@ -25,7 +34,7 @@ A preflight bundle must include the following pack artifacts:
 - `plans/**/*.json` or ndjson for recorded Plans, each with annotations per ADR 018
 - `migrations/*/migration.json` migration definitions and node tasks with op IDs and args
 - `ops/*.js` custom operation implementations when present, plus `ops/*.manifest.json` per ADR 041
-- `fixtures/**` optional seed for shadow runs
+- `fixtures/**` optional seed data for that database
 
 **No server extension binaries, installers, or network references allowed**
 
@@ -37,38 +46,22 @@ A preflight bundle must include the following pack artifacts:
   "packs": [
     {
       "id": "pgvector/pgvector",
-      "version": "0.7.2",
-      "requires": {
-        "ext.pgvector.version": ">=0.6.0",
-        "ext.pgvector.metric.cosine": true
-      },
-      "prefers": {
-        "ext.pgvector.index.hnsw": "try"
-      }
+      "version": "0.7.2"
     },
     {
       "id": "postgis/postgis",
-      "version": "3.4.2",
-      "requires": {
-        "ext.postgis.version": ">=3.3.0"
-      }
+      "version": "3.4.2"
     }
   ],
   "derivedFrom": {
     "coreHash": "...",
-    "generator": "prisma-next@1.0.0",
-    "capabilityKeysUsed": [
-      "ext.pgvector.metric.cosine",
-      "ext.postgis.version",
-      "sql.concurrentIndex"
-    ]
+    "generator": "prisma-next@1.0.0"
   }
 }
 ```
 
 - `id` follows ADR 112 identity `vendor/name`
-- `requires` and `prefers` use capability keys from ADR 117
-- `derivedFrom` documents provenance and the exact capability keys referenced during local analysis
+- `derivedFrom` documents provenance
 
 ## Policy enforcement
 
@@ -80,25 +73,15 @@ On bundle ingestion PPg performs:
 2. **Catalog check**
    - Ensure each `id@version` exists in the PPg regional catalog and is installable
 
-3. **Capability negotiation**
-   - Discover actual capabilities on the target cluster per ADR 117 and compute a negotiated profile
-
-4. **Requirement match**
-   - Verify `requires` are satisfied, honor `prefers` where possible, emit actionable warnings when not
-
-5. **Plan and op gating**
-   - For each Plan and migration op, verify annotated `requiresCapabilities` are satisfied before execution
-
-6. **Profile hash comparison**
-   - Recompute `profileHash` from negotiated capabilities and compare to optional bundle `profileHash`. Mismatch yields a warning or failure depending on policy
+3. **Database version**
+   - Check that the cluster's database version provides the contract's `db.` capabilities
 
 ## What is included vs excluded
 
 ### Included
 
-- Pack declarations and capability requirements
+- Pack declarations, and the contract with its required capabilities
 - References to extension-specific operators or types in Plan annotations
-- Optional declarative guardrail policies shipped by packs (JSON), evaluated by PPg guardrail engine
 
 ### Excluded
 
@@ -108,33 +91,30 @@ On bundle ingestion PPg performs:
 
 ## Hosted catalog
 
-- PPg maintains a per-region catalog of pack IDs and versions with installation recipes and capability maps
-- Catalog changes update the negotiated capabilities. If this alters `profileHash`, PPg surfaces a drift advisory to the user
-- Regional differences are documented and returned in negotiation diagnostics
+- PPg would maintain a per-region catalog of pack IDs and versions with installation recipes
+- Regional differences would be documented and returned in diagnostics
 
 ## Determinism and hashing
 
 - `packs/manifest.json` is canonicalized per ADR 106
-- `profileHash = sha256(canonicalize(negotiatedCapabilities))`
-- If a bundle carries a locally computed `profileHash`, PPg compares and reports parity. Enforcement policy defaults to warn in preflight and fail in promotion gates
+- The `profileHash` is the contract's, computed from its `requiredCapabilities` alone ([ADR 004](ADR%20004%20-%20Storage%20Hash%20vs%20Profile%20Hash.md)); PPg would not compute one from its environment
 
 ## Preflight behavior matrix
 
-- **Shadow mode**: PPg provisions a shadow DB with required packs enabled. If a required pack is unavailable in the region, the job fails with `E_PACK_UNAVAILABLE`
-- **EXPLAIN-only mode**: Requires the same capability profile to produce realistic plans. If packs are unavailable, PPg fails with `E_CAPABILITY_NEGOTIATION_FAILED` rather than attempting a degraded parse-only mode
+- **Apply mode**: PPg would apply the migrations to a database with the required packs enabled. If a required pack is unavailable in the region, the job would fail with `E_PACK_UNAVAILABLE`
+- **EXPLAIN-only mode**: Would require the same packs to produce realistic plans. If packs were unavailable, PPg would fail with `E_PACK_UNAVAILABLE` rather than attempt a degraded parse-only mode
 
 ## Security and privacy
 
 - No network or registry access during preflight
 - Only declared ESM custom ops run in a sandbox per ADR 040
-- Bundle content is signed per ADR 051 combined and verified before execution
+- Bundle content would be signed, and verified before execution
 - No raw data persisted beyond diagnostics allowed by ADR 024
 
 ## Local parity
 
 - The same `packs/manifest.json` is produced locally by the CLI when building a bundle
-- Local preflight negotiates capabilities against the developer database and records a `profileHash`
-- Differences between local and PPg negotiation are surfaced as diagnostics with remediation advice
+- `prisma db sign` checks the developer database's version against the same `db.` capabilities as PPg would check its own
 
 ## Alternatives considered
 
@@ -158,6 +138,4 @@ On bundle ingestion PPg performs:
 
 ## Open questions
 
-- Should PPg allow opt-in degraded EXPLAIN without extensions for limited lint-only scenarios
-- Do we expose an API to preview regional pack availability and capability maps for IDE tooling
-- How do we version and deprecate capability keys across pack releases without breaking existing bundles
+- Do we expose an API to preview regional pack availability for IDE tooling

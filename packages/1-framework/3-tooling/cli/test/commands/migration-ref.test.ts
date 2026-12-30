@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import type { MigrationPlanOperation } from '@internal/framework-components/control';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
+import { writeMigrationPackage } from '@internal/migration-tools/io';
+import type { MigrationMetadata } from '@internal/migration-tools/metadata';
+import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
 import {
   formatMigrationDirName,
   readMigrationsDir,
-  writeMigrationPackage,
-} from '@internal/migration-tools/io';
-import type { MigrationMetadata } from '@internal/migration-tools/metadata';
-import { findPath, reconstructGraph } from '@internal/migration-tools/migration-graph';
+} from '@internal/migration-tools/migration-reading';
 import type { RefEntry } from '@internal/migration-tools/refs';
 import { readRef, writeRef } from '@internal/migration-tools/refs';
 import { timeouts } from '@repo/test-utils';
@@ -119,7 +119,7 @@ describe('ref-aware pathfinding integration', { timeout: timeouts.databaseOperat
     expect(pathStagingFromProd).toHaveLength(1);
   });
 
-  it('marker ahead of ref target produces no forward path', async () => {
+  it('signature ahead of ref target produces no forward path', async () => {
     const tempDir = await createTempDir('ref-ahead');
     const migrationsDir = join(tempDir, 'migrations');
     const refsDir = join(migrationsDir, 'refs');
@@ -149,11 +149,11 @@ describe('ref-aware pathfinding integration', { timeout: timeouts.databaseOperat
     const attested = packages;
     const graph = reconstructGraph(attested);
 
-    const markerHash = HASH_B;
-    const forwardPath = findPath(graph, markerHash, entry.hash);
+    const signatureHash = HASH_B;
+    const forwardPath = findPath(graph, signatureHash, entry.hash);
     expect(forwardPath).toBeNull();
 
-    const reversePath = findPath(graph, entry.hash, markerHash);
+    const reversePath = findPath(graph, entry.hash, signatureHash);
     expect(reversePath).toHaveLength(1);
   });
 });

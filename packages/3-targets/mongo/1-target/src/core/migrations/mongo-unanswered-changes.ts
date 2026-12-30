@@ -12,6 +12,8 @@ import {
   type ValueObjectFieldCoordinate,
   valueObjectFieldStatementText,
 } from '@internal/framework-components/control';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { statementFlag } from './mongo-statement-flags';
 import { modelAt } from './mongo-statement-planning';
 import type { FieldRename } from './mongo-storage-renames';
@@ -51,6 +53,8 @@ function subjectText(subject: MigrationSubject, contracts: Contracts): string {
       return valueObjectFieldStatementText(contracts.fromContract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -66,6 +70,8 @@ function newFieldText(subject: MigrationSubject, contract: ContractWithDomain): 
       return enumValueStatementText(contract, subject);
     case 'storage':
       return subject.name;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -81,6 +87,8 @@ function removalText(subject: MigrationSubject, text: string): string {
       return `value object field "${text}", which the plan removes`;
     case 'storage':
       return `"${text}", which the plan removes`;
+    default:
+      throw laterSubject(subject);
   }
 }
 
@@ -245,16 +253,24 @@ function answerOf(subject: MigrationSubject, text: string, contracts: Contracts)
       return { canKeep: false, keeping: renaming(only(newValueObjectFields(subject, contracts))) };
     case 'storage':
       return { canKeep: false, keeping: statementFlag('rename', `${text}:<new name>`) };
+    default:
+      throw laterSubject(subject);
   }
 }
 
-const ORDER: Readonly<Record<MigrationSubject['kind'], number>> = {
+const ORDER: Readonly<Record<string, number>> = {
   field: 0,
   valueObjectField: 1,
   enumValue: 2,
   storage: 3,
   model: 4,
-};
+} satisfies Record<Exclude<MigrationSubject['kind'], FutureCase>, number>;
+
+const orderOf = (kind: string) => (Object.hasOwn(ORDER, kind) ? ORDER[kind] : 5) ?? 5;
+
+function laterSubject(subject: { readonly kind: FutureCase }): InvariantError {
+  return new InvariantError(`The planner gave a subject of the kind "${subject.kind}".`);
+}
 
 /**
  * What a plan-wide refusal leads with when the plan holds changes no statement carries: those
@@ -282,7 +298,7 @@ export function unansweredChangesAdvice(
         kind === 'removed' &&
         (subject.kind !== 'field' || destinationModelOf(subject, contracts) !== undefined),
     )
-    .sort((a, b) => ORDER[a.subject.kind] - ORDER[b.subject.kind])
+    .sort((a, b) => orderOf(a.subject.kind) - orderOf(b.subject.kind))
     .map(({ subject }) => {
       const text = subjectText(subject, contracts);
       return {

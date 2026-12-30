@@ -1,4 +1,4 @@
-import { declaredJsonType } from '@internal/sql-contract/codec-json-type';
+import { declaredJsonType } from '@internal/sql-contract/family-wiring';
 import { describe, expect, it } from 'vitest';
 import { buildPostgresCodecDescriptorRegistry } from '../src/core/codec-descriptor';
 import { postgresCodecDescriptorRegistry } from '../src/core/registry';

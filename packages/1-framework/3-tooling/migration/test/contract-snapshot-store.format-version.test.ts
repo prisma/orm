@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +6,6 @@ import {
   contractSnapshotDir,
   readContractSnapshotJson,
   readContractSnapshotJsonTolerant,
-  writeContractSnapshot,
 } from '../src/contract-snapshot-store';
 
 const STORAGE_HASH = 'e'.repeat(64);
@@ -30,7 +29,6 @@ describe('contract snapshot format version', () => {
 
   const newer = { formatVersion: 2, storage: { storageHash: STORAGE_HASH } };
   const releaseCandidate = { schemaVersion: '1', storage: { storageHash: STORAGE_HASH } };
-  const converted = { formatVersion: 1, storage: { storageHash: STORAGE_HASH } };
   const unversioned = { storage: { storageHash: STORAGE_HASH } };
 
   it('is refused by the strict read when a newer release wrote it, naming the file', async () => {
@@ -41,10 +39,13 @@ describe('contract snapshot format version', () => {
     });
   });
 
-  it('is read by the strict read in the newest version when a release candidate wrote it, leaving the file as it is', async () => {
+  it('is refused by the strict read when a release candidate wrote it, advising the upgrade instructions', async () => {
     await writeSnapshot(releaseCandidate);
-    expect(await readContractSnapshotJson(migrationsDir, STORAGE_HASH)).toEqual(converted);
-    expect(JSON.parse(await readFile(jsonPath(), 'utf8'))).toEqual(releaseCandidate);
+    await expect(readContractSnapshotJson(migrationsDir, STORAGE_HASH)).rejects.toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_MISSING',
+      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+      where: { path: jsonPath() },
+    });
   });
 
   it('is refused by the strict read when it has no version field at all, advising a restore and not an emit', async () => {
@@ -56,14 +57,6 @@ describe('contract snapshot format version', () => {
     });
   });
 
-  it('is written in the newest version when the contract given is one a release candidate wrote', async () => {
-    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
-      contractJson: releaseCandidate,
-      contractDts: '',
-    });
-    expect(JSON.parse(await readFile(jsonPath(), 'utf8'))).toEqual(converted);
-  });
-
   it('is never treated as absent by the tolerant read', async () => {
     await writeSnapshot(newer);
     await expect(
@@ -71,9 +64,14 @@ describe('contract snapshot format version', () => {
     ).rejects.toMatchObject({ code: 'CONTRACT.FORMAT_VERSION_NEWER', where: { path: jsonPath() } });
   });
 
-  it('is read by the tolerant read in the newest version when a release candidate wrote it', async () => {
+  it('is refused by the tolerant read when a release candidate wrote it', async () => {
     await writeSnapshot(releaseCandidate);
-    expect(await readContractSnapshotJsonTolerant(migrationsDir, STORAGE_HASH)).toEqual(converted);
+    await expect(
+      readContractSnapshotJsonTolerant(migrationsDir, STORAGE_HASH),
+    ).rejects.toMatchObject({
+      code: 'CONTRACT.FORMAT_VERSION_MISSING',
+      where: { path: jsonPath() },
+    });
   });
 
   it('is refused by the tolerant read when it has no version field at all', async () => {

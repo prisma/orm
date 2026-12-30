@@ -82,7 +82,7 @@ For **either** kind:
 
 - **Prisma 8 version**: `pnpm ls @prisma/orm-postgres` (or `@prisma/orm-mongo`). If the project uses a target package, that version is canonical.
 - **Node version**: `node -v`.
-- **Package manager**: `pnpm` / `npm` / `yarn` / `bun` / `deno`.
+- **Package manager**: `pnpm` / `npm` / `yarn` / `bun`.
 - **OS**: `darwin` / `linux` / `win32` and the version string is enough.
 
 For **bug reports**, additionally:
@@ -110,7 +110,7 @@ Bug-report body shape (fields named to match `.github/ISSUE_TEMPLATE/bug_report.
 ~~~markdown
 ## Package and version
 
-<e.g. @prisma/orm-postgres@8.0.0-rc.24>
+<e.g. @prisma/orm-postgres@8.0.1>
 
 ## What happened?
 
@@ -134,7 +134,7 @@ Bug-report body shape (fields named to match `.github/ISSUE_TEMPLATE/bug_report.
 
 - Node: <version>
 - OS: <darwin/linux/win32> <version>
-- Package manager: <pnpm/npm/yarn/bun/deno> <version>
+- Package manager: <pnpm/npm/yarn/bun> <version>
 - Database: <Postgres / Mongo> <version>
 
 ## Additional context

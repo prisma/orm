@@ -165,6 +165,6 @@ describe('applyDiscriminatorRule', () => {
   it('throws when a text data type stores a value that is not a string', () => {
     expect(() =>
       apply({ ...textField, ref: { codecId: 't/broken-text@1' } }, { Photo: string('photo') }),
-    ).toThrow(expect.objectContaining({ name: 'InternalError' }));
+    ).toThrow(expect.objectContaining({ name: 'InvariantError' }));
   });
 });

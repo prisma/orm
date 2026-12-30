@@ -1,11 +1,11 @@
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type {
   Activity,
   ActivityFinalizedResult,
   RuntimeMode,
 } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import {
-  type MarkerReadResult,
+  type ContractSignatureReadResult,
   RawQueryAst,
   type SqlDriver,
   type SqlTransaction,
@@ -55,6 +55,8 @@ export interface HookEvent {
 }
 
 export interface DriverFailures {
+  /** Whether the driver answers a query with all its rows at once, as PostgreSQL's does without a cursor. */
+  readonly answersWithWholeResults?: boolean;
   readonly begin?: Error;
   readonly query?: Error;
   readonly execute?: Error;
@@ -67,6 +69,7 @@ export interface DriverFailures {
   readonly savepoint?: Error;
   readonly releaseSavepoint?: Error;
   readonly rollbackToSavepoint?: Error;
+  readonly savepointEndHeldUntil?: Promise<void>;
 }
 
 function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver {
@@ -79,6 +82,12 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
     execute: vi.fn().mockImplementation(async () => {
       if (failures.execute) throw failures.execute;
       return { affectedRows: 1 };
+    }),
+    ...(failures.answersWithWholeResults === true && {
+      queryAll: vi.fn().mockImplementation(async () => {
+        if (failures.query) throw failures.query;
+        return { columns: ['id'], rows: [[1], [2]] };
+      }),
     }),
   };
   const settle =
@@ -94,10 +103,22 @@ function createDriver(events: HookEvent[], failures: DriverFailures): SqlDriver 
       ...queryable,
       commit: vi
         .fn()
-        .mockImplementation(settle(`RELEASE SAVEPOINT ${name}`, failures.releaseSavepoint)),
+        .mockImplementation(
+          settle(
+            `RELEASE SAVEPOINT ${name}`,
+            failures.releaseSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       rollback: vi
         .fn()
-        .mockImplementation(settle(`ROLLBACK TO SAVEPOINT ${name}`, failures.rollbackToSavepoint)),
+        .mockImplementation(
+          settle(
+            `ROLLBACK TO SAVEPOINT ${name}`,
+            failures.rollbackToSavepoint,
+            failures.savepointEndHeldUntil,
+          ),
+        ),
       savepoint: vi.fn().mockImplementation(openSavepoint),
     };
   };
@@ -165,7 +186,7 @@ export interface SetupOptions {
   readonly failures?: DriverFailures;
   readonly activityFinalized?: SqlMiddleware['activityFinalized'];
   readonly beforeHookFailure?: Error;
-  readonly readMarker?: () => Promise<MarkerReadResult>;
+  readonly readSignature?: () => Promise<ContractSignatureReadResult>;
   readonly log?: Log;
   readonly mode?: RuntimeMode;
   /** Middleware registered after the recorder. */
@@ -187,12 +208,12 @@ export function createSetup(options: SetupOptions = {}) {
       ? recorderWithoutFinalized
       : { ...recorderWithoutFinalized, activityFinalized: recordFinalized };
   const stubAdapter = createStubAdapter();
-  const { readMarker } = options;
+  const { readSignature } = options;
   const adapter = {
     ...stubAdapter,
     __codecs: [...stubAdapter.__codecs, failingDecodeCodec, doublingCodec],
     profile:
-      readMarker === undefined ? stubAdapter.profile : { ...stubAdapter.profile, readMarker },
+      readSignature === undefined ? stubAdapter.profile : { ...stubAdapter.profile, readSignature },
   };
   const stack = createSqlExecutionStack({
     target: createTestTargetDescriptor(),
@@ -204,7 +225,7 @@ export function createSetup(options: SetupOptions = {}) {
     stackInstance: instantiateExecutionStack(stack),
     context: createTestContext(testContract, adapter),
     driver,
-    verifyMarker: readMarker === undefined ? false : 'onFirstUse',
+    verifyContractSignature: readSignature === undefined ? false : 'onFirstUse',
     middleware: [middleware, ...(options.middleware ?? [])],
     ...(options.log ? { log: options.log } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
@@ -309,13 +330,13 @@ export const transactionCases: ReadonlyArray<TransactionCase> = [
     failures: { commit: new Error('commit failed') },
     callbackFails: false,
     outcome: 'unknown',
-    error: 'Transaction commit failed',
+    error: 'Transaction commit failed: commit failed',
   },
   {
     title: 'commit rejects and the cleanup rollback rejects',
     failures: { commit: new Error('commit failed'), rollback: new Error('rollback failed') },
     callbackFails: false,
     outcome: 'unknown',
-    error: 'Transaction commit failed',
+    error: 'Transaction commit failed: commit failed',
   },
 ];

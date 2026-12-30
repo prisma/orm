@@ -10,10 +10,10 @@ import { createMongoFamilyInstance } from '../src/core/control-instance';
 import { mongoContractJson } from './mongo-contract-json-fixture';
 import { stubMongoTargetDescriptor } from './test-target-descriptor';
 
-function instanceWithoutMarker() {
+function instanceWithoutSignature() {
   const adapter: Partial<MongoControlAdapter<'mongo'>> = {
-    markerLocation: 'stub_markers',
-    readMarker: async () => null,
+    signatureLocation: 'stub_signatures',
+    readSignature: async () => null,
   };
   return createMongoFamilyInstance(
     createControlStack({
@@ -39,7 +39,7 @@ const driver = blindCast<
 describe('verify of a MongoDB contract', () => {
   it('reports a target mismatch when the contract is for another target', async () => {
     const contract = mongoContractJson({});
-    const result = await instanceWithoutMarker().verify({
+    const result = await instanceWithoutSignature().verify({
       driver,
       contract,
       expectedTargetId: 'mongo-other',
@@ -54,7 +54,7 @@ describe('verify of a MongoDB contract', () => {
 
   it('reports no target mismatch when the contract is for the expected target', async () => {
     const contract = mongoContractJson({});
-    const result = await instanceWithoutMarker().verify({
+    const result = await instanceWithoutSignature().verify({
       driver,
       contract,
       expectedTargetId: 'mongo',

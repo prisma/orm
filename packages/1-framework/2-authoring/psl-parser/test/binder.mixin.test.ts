@@ -68,6 +68,7 @@ function bindWith(options: BindOptions, ...texts: string[]) {
     symbolTable: table.symbolTable,
     tableDiagnostics: table.diagnostics,
     ...createBinder({
+      capabilityMixins: [],
       sources,
       symbolTable: table.symbolTable,
       context: binderContext({

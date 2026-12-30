@@ -28,7 +28,7 @@ export const lowercase = 'config.file_not_found';
   writeFileSync(join(srcDir, 'errors.test.ts'), `export const t = 'DRIVER.NOT_CONNECTED';\n`);
   const testDir = join(root, 'packages', 'pkg-a', 'test');
   mkdirSync(testDir, { recursive: true });
-  writeFileSync(join(testDir, 'x.ts'), `export const t = 'BUDGET.ROWS_EXCEEDED';\n`);
+  writeFileSync(join(testDir, 'x.ts'), `export const t = 'RUNTIME.ABORTED';\n`);
   git('add', '.');
   git('commit', '-q', '-m', 'fixture');
   return root;

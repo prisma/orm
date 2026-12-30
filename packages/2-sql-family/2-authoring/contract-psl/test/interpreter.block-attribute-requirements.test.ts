@@ -58,7 +58,7 @@ function interpretWith(schema: string) {
     composedExtensionContracts: new Map(),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
-    capabilities: { sql: { scalarList: true } },
+    requiredCapabilities: ['db.scalarList'],
     authoringContributions: auditContributions,
   });
 }
@@ -70,8 +70,6 @@ describe('pslBlockDescriptors.requiresModelAttribute enforcement', () => {
     ['public', ''],
     ['', 'public'],
     ['unbound', 'unbound'],
-    ['__unbound__', '__unbound__'],
-    ['unbound', '__unbound__'],
   ])(
     'resolves mapped references from namespace "%s" to namespace "%s"',
     (namespace, modelNamespace) => {
@@ -89,7 +87,7 @@ describe('pslBlockDescriptors.requiresModelAttribute enforcement', () => {
       );
       expect(result.ok ? [] : result.failure.diagnostics).toEqual([]);
       if (!result.ok) return;
-      const namespaceId = namespace === '' || namespace === 'public' ? 'public' : '__unbound__';
+      const namespaceId = namespace === '' || namespace === 'public' ? 'public' : 'unbound';
       expect(result.value.storage.namespaces[namespaceId]?.entries['audit_rule']).toMatchObject({
         track_widgets: { resolvedModelRefs: { target: { tableName: 'mapped_widgets' } } },
       });

@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import type { Contract } from '@internal/contract/types';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
@@ -40,9 +41,10 @@ afterAll(() => {
 async function readPrisma7(schema: string): Promise<Contract<SqlStorage>> {
   const schemaPath = join(directory, 'schema.prisma');
   writeFileSync(schemaPath, schema);
-  const result = await prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load(
-    sourceContext(composePostgresStack(), [schemaPath]),
-  );
+  const result = await prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+  }).source.load(sourceContext(composePostgresStack(), [schemaPath]));
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
   return blindCast<Contract<SqlStorage>, 'the Prisma 7 source yields a SQL contract'>(result.value);
 }

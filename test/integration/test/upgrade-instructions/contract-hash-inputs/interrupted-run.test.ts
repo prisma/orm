@@ -124,7 +124,7 @@ describe('a run stopped before it renames a MongoDB snapshot an earlier upgrade 
 describe('a run stopped after it rewrote the snapshot of a contract 8.0.0-rc.25 wrote with a value as an empty object', () => {
   const releaseCandidate = join(
     import.meta.dirname,
-    '../../release-candidate-projects/fixtures/8.0.0-rc.25/postgres-emptied-value',
+    'fixtures/written-by-8.0.0-rc.25/postgres-emptied-value',
   );
   const reference = copyDirectory(releaseCandidate);
   const referenceRun = runScript(reference);

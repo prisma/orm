@@ -1,6 +1,10 @@
-import { type Contract, profileHash, type StorageHashBase } from '@internal/contract/types';
+import {
+  type Contract,
+  profileHash,
+  type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';
@@ -26,7 +30,7 @@ function wrap(storage: SqlStorage): Contract<SqlStorage> {
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };

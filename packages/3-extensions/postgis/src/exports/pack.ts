@@ -3,4 +3,4 @@
 export { postgisPackMeta as default } from '../core/descriptor-meta';
 export type { Geometry } from '../core/geojson';
 export type { CodecTypes } from '../types/codec-types';
-export type { QueryOperationTypesForCodecs } from '../types/operation-types';
+export type { QueryOperationTypes, QueryOperationTypesForCodecs } from '../types/operation-types';

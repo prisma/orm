@@ -58,6 +58,7 @@ function blockResolutionBinder(
   sources: Parameters<typeof interpretExtensionBlocks>[0]['sources'],
 ) {
   return createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {
@@ -78,7 +79,6 @@ const postgresTarget = {
   targetId: 'postgres' as const,
   id: 'postgres',
   version: '0.0.1',
-  capabilities: {},
   defaultNamespaceId: 'public',
 };
 
@@ -140,7 +140,6 @@ function interpret(source: string) {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: postgresDataTypeSupport,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     },
   });
   return withSeedDiagnostics(
@@ -149,7 +148,7 @@ function interpret(source: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, ['db.scalarList']),
       target: postgresTarget,
       createNamespace: postgresCreateNamespace,
     }),

@@ -98,9 +98,7 @@ model Edge {
 `;
 
 interface SchemaVerifyResult {
-  readonly schema: {
-    readonly issues: readonly { readonly path: readonly string[]; readonly explanation?: string }[];
-  };
+  readonly spaces: readonly { readonly issues: readonly { readonly path: readonly string[] }[] }[];
 }
 
 function output(result: { stdout: string; stderr: string }): string {
@@ -109,9 +107,9 @@ function output(result: { stdout: string; stderr: string }): string {
 
 async function issuePaths(ctx: JourneyContext): Promise<readonly string[]> {
   const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  return parseJsonOutput<SchemaVerifyResult>(verify).schema.issues.map((issue) =>
-    issue.path.join('/'),
-  );
+  return parseJsonOutput<SchemaVerifyResult>(verify)
+    .spaces.flatMap((space) => space.issues)
+    .map((issue) => issue.path.join('/'));
 }
 
 withTempDir(({ createTempDir }) => {

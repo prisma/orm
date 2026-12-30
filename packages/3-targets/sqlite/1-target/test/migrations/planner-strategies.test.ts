@@ -389,10 +389,10 @@ describe('nullabilityTighteningBackfillStrategy', () => {
       convert: [],
       backfill: [
         {
-          namespaceId: '__unbound__',
+          namespaceId: 'unbound',
           table: 'user',
           column: 'email',
-          field: { namespaceId: asNamespaceId('__unbound__'), model: 'User', field: 'email' },
+          field: { namespaceId: asNamespaceId('unbound'), model: 'User', field: 'email' },
           text: 'User.email',
         },
       ],

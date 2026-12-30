@@ -29,7 +29,7 @@ const typeChoice = <const Storage extends string, const Type extends string>(
     choices: [{ when: { storage }, type }],
   }) as const;
 
-/** The MongoDB scalar types, as the target contributes them: explicit types, the convenience types `Int`, `Float`, `Boolean`, `String` and `Json`, and the deprecated alias `Int64`. */
+/** The MongoDB scalar types, as the target contributes them: explicit types, the convenience types `Int`, `Float`, `Boolean`, `String` and `Json`, plus `Long`, a deprecated alias of `Int64BigInt` invented for the tests. */
 export const mongoTestScalarTypes = {
   BsonString: scalar('mongo/string@1'),
   Int32: scalar('mongo/int32@1'),
@@ -48,7 +48,7 @@ export const mongoTestScalarTypes = {
   Boolean: typeChoice('bool', 'Bool'),
   String: typeChoice('string', 'BsonString'),
   Json: typeChoice('bson', 'PlainJson'),
-  Int64: { ...scalar('mongo/int64@1'), deprecated: { replacement: 'Int64BigInt' } },
+  Long: { ...scalar('mongo/int64@1'), deprecated: { replacement: 'Int64BigInt' } },
   Vector: {
     kind: 'typeConstructor',
     args: [{ kind: 'value', dataType: 'mongo/int32', name: 'length', optional: true }],
@@ -69,7 +69,7 @@ const mongoTargetPackBase = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   dataTypes: mongoTestDataTypes,
   types: { codecTypes: { codecDescriptors: mongoTestCodecDescriptors } },
   authoring: {

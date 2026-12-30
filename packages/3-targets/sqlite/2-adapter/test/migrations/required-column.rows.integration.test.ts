@@ -1,10 +1,15 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { createSqliteMigrationPlanner } from '@internal/target-sqlite/planner';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
@@ -86,7 +91,7 @@ function itemContract(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -149,7 +154,7 @@ describe('a SQLite column that becomes required while rows have no value', {
   }
 
   async function seeded(notes: readonly (string | null)[]) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     expect((await execute(plan(null, optionalNote), optionalNote)).ok).toBe(true);
     for (const [index, note] of notes.entries()) {
       await testDb.driver.query('INSERT INTO "Item" (id, note) VALUES (?, ?)', [index + 1, note]);
@@ -214,7 +219,7 @@ describe('a SQLite column that becomes required while rows have no value', {
   });
 
   it('reads a column whose storage name holds a space', async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     const optional = itemContract({ id: integer, nick: optionalText }, 'd'.repeat(64), [], {
       nick: 'nick name',
     });

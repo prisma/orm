@@ -23,6 +23,7 @@ import {
   projectFiles,
   repoRoot,
   runAuth,
+  sqliteContractEntry,
   twoFactorAdded,
   twoFactorMissing,
   twoFactorModel,
@@ -143,7 +144,7 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';
 
-      const { contract: contractConfig } = defineConfig({ contract: './contract.prisma' });
+      const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry('./contract.prisma')} });
       const emitted = await createSqliteControlClient().emit({ contractConfig });
       if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));
       const json = JSON.parse(emitted.value.contractJson);
@@ -185,7 +186,7 @@ describe('the Better Auth adapter installed next to the SQLite facade', () => {
       import sqlite from '${facade}/runtime';
       import { contractFromJson } from '${facade}/static';
 
-      const { contract: contractConfig } = defineConfig({ contract: './contract.prisma' });
+      const { contract: contractConfig } = defineConfig({ contract: ${sqliteContractEntry('./contract.prisma')} });
       const emitted = await createSqliteControlClient().emit({ contractConfig });
       if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));
       const db = sqlite({ contract: contractFromJson(JSON.parse(emitted.value.contractJson)), path: './startup.db' });

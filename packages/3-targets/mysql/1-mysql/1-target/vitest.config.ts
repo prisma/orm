@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    setupFiles: ['./test/setup-temporal.ts'],
+    setupFiles: ['./test/setup-temporal.ts', './test/setup-policy-rule.ts'],
     testTimeout: timeouts.vitestPackageDefault,
     hookTimeout: timeouts.vitestPackageDefault,
   },

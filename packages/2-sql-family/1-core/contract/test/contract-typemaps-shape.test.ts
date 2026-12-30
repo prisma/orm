@@ -1,4 +1,4 @@
-import type { UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
+import type { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expectTypeOf, it } from 'vitest';
 import type {
   AggregateTypesOf,
@@ -8,10 +8,7 @@ import type {
   TypeMaps,
 } from '../src/types';
 
-type NamespacedUser<TFields> = Record<
-  typeof UNBOUND_DOMAIN_NAMESPACE_ID,
-  { readonly User: TFields }
->;
+type NamespacedUser<TFields> = Record<typeof UNBOUND_NAMESPACE_ID, { readonly User: TFields }>;
 
 describe('Contract and TypeMaps shape', () => {
   describe('TypeMaps shape', () => {

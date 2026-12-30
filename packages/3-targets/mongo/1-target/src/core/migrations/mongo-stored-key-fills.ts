@@ -11,7 +11,6 @@ import {
   describeMigrationStatement,
   type FieldCoordinate,
   fieldStatementText,
-  type MigrationPlannerConflict,
   type MigrationSubject,
   type ResolvedFieldBackfillStatement,
   type ResolvedFieldRenameStatement,
@@ -34,15 +33,17 @@ import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
-import { temporaryValueOf } from './mongo-field-fills';
+import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
+import { changeInContractSource } from './mongo-plan-text';
+import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import { type ArrivalOf, type PlannedRewrite, rewriteRefusals } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
-
 import { rewriteCollectionOf } from './mongo-stored-key-planning';
 import {
   type StoredPlace,
   type StoredType,
+  storedCollectionsOf,
   storedPlacesOf,
   type UnlistedPlace,
 } from './mongo-stored-places';
@@ -232,7 +233,8 @@ function nestedBackfills(
     (statement): statement is NestedBackfillStatement =>
       statement.kind === 'backfill' &&
       (statement.entity === 'valueObjectField' ||
-        embeddingModelOf(contract.domain, statement.field) !== undefined),
+        (statement.entity === 'field' &&
+          embeddingModelOf(contract.domain, statement.field) !== undefined)),
   );
 }
 
@@ -255,16 +257,16 @@ function refused(
   contracts: { readonly fromContract: ContractWithDomain; readonly contract: MongoContract },
   reason: string,
   why: (advice: string) => string,
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   if (required.statement === undefined) {
     return {
-      kind: 'fieldFillRefused',
+      kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
       summary: `Cannot fill ${fieldText(required, contracts.contract)}: ${reason}`,
-      why: why('make the field optional in the contract'),
+      why: why(`${changeInContractSource('make the field optional')}; then run the command again`),
     };
   }
   return {
-    kind: 'statementRefused',
+    kind: 'MIGRATION.STATEMENT_REFUSED',
     summary: `Cannot ${describeMigrationStatement(required.statement, contracts.fromContract, contracts.contract)}: ${reason}`,
     why: why('leave out this statement'),
     refusedStatement: required.statement,
@@ -279,7 +281,7 @@ function unlistedRefusal(
   required: RequiredField,
   place: UnlistedPlace,
   contracts: { readonly fromContract: ContractWithDomain; readonly contract: MongoContract },
-): MigrationPlannerConflict {
+): MongoPlannerConflict {
   const byHand = (advice: string) =>
     required.statement === undefined
       ? `So ${advice}.`
@@ -335,9 +337,9 @@ function fillPlaces(
   places: readonly StoredPlace[],
   input: StoredKeyFillInput,
   contracts: { readonly fromContract: ContractWithDomain; readonly contract: MongoContract },
-): Result<readonly PlannedFill[], readonly MigrationPlannerConflict[]> {
+): Result<readonly PlannedFill[], readonly MongoPlannerConflict[]> {
   const planned = new Map<string, PlannedFill>();
-  const conflicts: MigrationPlannerConflict[] = [];
+  const conflicts: MongoPlannerConflict[] = [];
   for (const place of places) {
     if (input.schema.collection(place.collection) === undefined) continue;
     const policy = collectionControlPolicy(input.contract, place.collection);
@@ -397,18 +399,21 @@ function plannedRewriteOf(fill: PlannedFill, contract: MongoContract): PlannedRe
     variant: fill.place.variant,
     model: fill.place.model,
     storedKey: { key: fieldText(fill.required, contract), together: fill.models },
-    renameStatement: undefined,
-    keepAdvice:
-      fill.required.statement === undefined ? 'make the field optional in the contract' : undefined,
+    statement: fill.required.statement,
+    keepAdvice: fill.required.statement === undefined ? 'make the field optional' : undefined,
   };
 }
 
 /**
- * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; any other, and a field that was optional, is left to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is known to have changed.
+ * The fills of keys inside fields' values a plan makes. A field of a value object or an embedded model that both contracts have is filled when the destination makes it required and the origin lacks it or makes it optional. A backfill statement fills it with a value the user writes in `migration.ts`. Without one, a new field whose type has a temporary value gets it, unless a unique index covers it at one of its places; such a field, and one whose type has none, gets a warning, and is left with a field that was optional to the validator change's document check, as at the top level. Each fill acts at every place the destination's documents hold the type, nested or in lists, as the destination names them, and has the refusals of every rewrite. With no origin contract, nothing is known to have changed.
  */
-export function planStoredKeyFills(
-  input: StoredKeyFillInput,
-): Result<readonly StoredKeyFill[], readonly MigrationPlannerConflict[]> {
+export function planStoredKeyFills(input: StoredKeyFillInput): Result<
+  {
+    readonly fills: readonly StoredKeyFill[];
+    readonly warnings: readonly MongoPlannerConflict[];
+  },
+  readonly MongoPlannerConflict[]
+> {
   const { fromContract, contract } = input;
   const required =
     fromContract === null
@@ -420,23 +425,40 @@ export function planStoredKeyFills(
   const conflicts = nestedBackfills(input.statements, contract)
     .filter((statement) => !required.some((each) => each.statement === statement))
     .map(
-      (statement): MigrationPlannerConflict => ({
-        kind: 'statementRefused',
+      (statement): MongoPlannerConflict => ({
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot ${describeMigrationStatement(statement, fromContract ?? contract, contract)}: no existing object is known to lack it, since the origin contract has no such field that is optional, nor this value object or embedded model without it`,
         why: 'A --backfill statement fills a required field that a value object or an embedded model gains, or that was optional. Leave out this statement.',
         refusedStatement: statement,
       }),
     );
-  if (fromContract === null) return conflicts.length > 0 ? notOk(conflicts) : ok([]);
+  if (fromContract === null) {
+    return conflicts.length > 0 ? notOk(conflicts) : ok({ fills: [], warnings: [] });
+  }
   const contracts = { fromContract, contract };
   const placesOf = storedPlacesOf(contract);
+  const collectionsOf = storedCollectionsOf(contract);
+  const holdsDocuments = (place: { readonly collection: string }) =>
+    input.schema.collection(place.collection) !== undefined &&
+    collectionControlPolicy(contract, place.collection) === 'managed';
   const fills: StoredKeyFill[] = [];
+  const warnings: MongoPlannerConflict[] = [];
   for (const each of required) {
     const temporary =
       each.statement === undefined && each.isNew
         ? temporaryValueOf(each.field, input.lookups)
         : undefined;
-    if (each.statement === undefined && temporary === undefined) continue;
+    if (each.statement === undefined && temporary === undefined) {
+      const stored =
+        each.isNew &&
+        [...collectionsOf(each.type)].some((collection) => holdsDocuments({ collection }));
+      if (stored) {
+        warnings.push(
+          requiredFieldNotFilledWarning(statementText(each, contract), 'noTemporaryValue'),
+        );
+      }
+      continue;
+    }
     const places = placesOf(each.type);
     if (!places.ok) {
       conflicts.push(unlistedRefusal(each, places.failure, contracts));
@@ -446,6 +468,11 @@ export function planStoredKeyFills(
       temporary !== undefined &&
       places.value.some((place) => underUniqueIndex(input.destination, place, each.key))
     ) {
+      if (places.value.some(holdsDocuments)) {
+        warnings.push(
+          requiredFieldNotFilledWarning(statementText(each, contract), 'underUniqueIndex'),
+        );
+      }
       continue;
     }
     const planned = fillPlaces(each, places.value, input, contracts);
@@ -480,7 +507,7 @@ export function planStoredKeyFills(
       });
     }
   }
-  return conflicts.length > 0 ? notOk(conflicts) : ok(fills);
+  return conflicts.length > 0 ? notOk(conflicts) : ok({ fills, warnings });
 }
 
 /** A field of a value object or an embedded model at one place documents hold it. */

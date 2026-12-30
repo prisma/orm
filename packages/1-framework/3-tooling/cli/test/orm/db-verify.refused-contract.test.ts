@@ -52,14 +52,11 @@ describe('db verify refuses a contract the family does not read', () => {
       orm: config,
     }).run(['db', 'verify', '--json'], { cwd: dir });
 
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONTRACT.VALIDATION_FAILED',
-          why: `Contract at ${contractPath} failed to deserialize: zzz must be removed`,
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONTRACT.VALIDATION_FAILED',
+        why: `Contract at ${contractPath} failed to deserialize: zzz must be removed`,
       },
     });
   });

@@ -1,7 +1,7 @@
 import type { JsonValue } from '@internal/contract/types';
 import postgresControlDriverDescriptor from '@internal/driver-postgres/control';
 import { readContractValue, validateCodecTypeParams } from '@internal/framework-components/codec';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { ifDefined } from '@internal/utils/defined';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { InitWarning } from '../../src/orm/init-warnings';
 import { createTestProjectDir } from '../utils/test-project-dir';
 import {
   flags,
@@ -74,7 +75,6 @@ describe(
           },
           sideBySide: null,
           reinit: false,
-          warnings: [],
         });
         expect(calls.filter((call) => call.kind !== 'confirm')).toEqual([]);
       });
@@ -234,14 +234,21 @@ describe(
         writePrisma7Schema();
         writeProjectFile('prisma7.config.ts', "import 'a-package-that-is-not-installed';\n");
         const { prompt } = scriptedPrompt();
+        const warnings: InitWarning[] = [];
 
         const inputs = await resolveInputs({
           cwd: projectDir,
           flags: flags({ ...NO_FLAGS, fromPrisma7Schema: 'prisma/schema.prisma' }),
           prompt,
+          warn: (warning) => warnings.push(warning),
         });
 
-        expect(inputs.warnings).toEqual([expect.stringContaining('prisma7.config.ts')]);
+        expect(warnings).toEqual([
+          {
+            code: 'CLI.INIT_PRISMA7_CONFIG_UNREADABLE',
+            summary: expect.stringContaining('prisma7.config.ts'),
+          },
+        ]);
         expect(inputs.sideBySide).toBeNull();
       });
 

@@ -12,7 +12,7 @@ import type {
 import { isExprArray, isRecordArgs } from '@internal/mongo-query-ast/execution';
 import { type Document, isMongoPreparedParamRef, MongoParamRef } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
-import { assertNever, InternalError } from '@internal/utils/internal-error';
+import { assertNever, InvariantError } from '@internal/utils/invariant-error';
 import { resolveValue } from './resolve-value';
 
 // Biome flags `{ then: ... }` as a thenable object (noThenProperty). Build via Object.fromEntries to avoid.
@@ -240,7 +240,7 @@ function lowerProjectionValue(value: MongoProjectionValue): unknown {
 function lowerWindowField(wf: MongoWindowField): Record<string, unknown> {
   const lowered = lowerAggExpr(wf.operator);
   if (typeof lowered !== 'object' || lowered === null) {
-    throw new InternalError('Window field operator must lower to an object');
+    throw new InvariantError('Window field operator must lower to an object');
   }
   const result: Record<string, unknown> = { ...lowered };
   if (wf.window) {

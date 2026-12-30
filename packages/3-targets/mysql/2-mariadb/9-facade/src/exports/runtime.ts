@@ -1,4 +1,5 @@
 export {
+  type InteractiveTransactionsCapability,
   IsolationLevel,
   isStructuredError,
   type MysqlBindingInput as MariadbBindingInput,
@@ -7,6 +8,7 @@ export {
   type MysqlTransactionOptions as MariadbTransactionOptions,
   param,
 } from '@internal/mysql/runtime';
+export { BigNumber } from '@internal/type-implementations/big-number';
 export {
   default,
   type MariadbClient,
@@ -16,5 +18,6 @@ export {
   type MariadbQueryMembers,
   type MariadbStaticMembers,
   type MariadbTargetId,
+  type MariadbTransactionCallback,
   type MariadbTransactionContext,
 } from '../runtime/mariadb';

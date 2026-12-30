@@ -77,7 +77,7 @@ describe('a namespace rename', () => {
     );
 
     expect(conflict).toMatchObject({
-      kind: 'statementRefused',
+      kind: 'MIGRATION.STATEMENT_REFUSED',
       summary: 'Cannot rename namespace "billing" to "finance": it is the default namespace',
       why: 'Move the models instead.',
       refusedStatement: statement,

@@ -201,7 +201,7 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `R3.11: db update --dry-run: ${dryRun.stderr}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(dryRun).plan.operations,
+          parseJsonOutput<{ operations: readonly unknown[] }>(dryRun).operations,
           'R3.11: nothing left to plan',
         ).toEqual([]);
 
@@ -269,9 +269,9 @@ withTempDir(({ createTempDir }) => {
         const update = await runDbUpdate(ctx, ['--json']);
         expect(update.exitCode, `R4.05: db update asks nothing: ${update.stdout}`).toBe(0);
         expect(
-          parseJsonOutput<{ plan: { operations: readonly { label: string }[] } }>(
-            update,
-          ).plan.operations.map((operation) => operation.label),
+          parseJsonOutput<{ operations: readonly { label: string }[] }>(update).operations.map(
+            (operation) => operation.label,
+          ),
           'R4.05: the rename, then each index named after the old table dropped and recreated, in the order the live schema lists them',
         ).toEqual([
           'Rename table userProfile to UserProfile',

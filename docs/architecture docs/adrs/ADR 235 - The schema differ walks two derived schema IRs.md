@@ -1,6 +1,17 @@
+---
+type: ADR
+title: "The schema differ walks two derived schema IRs"
+description: "A contract and a live database are turned into two trees of the same shape, and one generic function compares them. It reports each node that is missing, extra or different, with its path, and knows no kind of node by name. Planner and `db verify` use the same list, and judge it themselves. Nodes pair by kind and `id`. Roles are only checked for existence, and never created by a migration."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 235 — The schema differ walks two derived schema IRs
 
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
+
 Status: **Accepted**.
+
+> **Update — a live policy also lists the tables it uses.** Postgres refuses to drop a table while a policy on another table uses it, for example in a `using` clause that queries it. To plan around that, the introspected side lists in a policy's `dependsOn`, besides its table and roles, the other tables its expressions use, read from `pg_depend`. The contract side cannot, since Prisma does not parse SQL. The Postgres planner reads these to refuse a table drop that a policy on another table would block ([Adapters & Targets](../subsystems/5.%20Adapters%20%26%20Targets.md)).
 
 Related: [ADR 195 — Planner IR with two renderers](ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md), [ADR 224 — Control Policy](ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), [ADR 234 — Content-addressed wire names for Postgres-normalized objects](ADR%20234%20-%20Content-addressed%20wire%20names%20for%20Postgres-normalized%20objects.md).
 

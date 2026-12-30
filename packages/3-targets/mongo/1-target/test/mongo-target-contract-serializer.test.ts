@@ -1,5 +1,4 @@
-import { effectiveControlPolicy, UNBOUND_DOMAIN_NAMESPACE_ID } from '@internal/contract/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { effectiveControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   MongoCollationOptions,
   MongoCollection,
@@ -36,7 +35,7 @@ function makeSingletonUnboundContractJson() {
         },
       },
     },
-    domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID }),
+    domain: applicationDomainOf({ models: {}, namespaceId: UNBOUND_NAMESPACE_ID }),
   };
 }
 
@@ -74,7 +73,7 @@ function makeValidContractJson() {
           storage: { fields: { _id: { field: '_id' } }, collection: 'items' },
         },
       },
-      namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+      namespaceId: UNBOUND_NAMESPACE_ID,
     }),
   };
 }
@@ -88,13 +87,13 @@ describe('MongoTargetContractSerializer', () => {
     expect(contract.storage).toBeInstanceOf(MongoStorage);
   });
 
-  it('default storage carries the __unbound__ singleton namespace', () => {
+  it('default storage carries the unbound singleton namespace', () => {
     const serializer = new MongoTargetContractSerializer();
     const contract = serializer.deserializeContract(
       storedContract(makeSingletonUnboundContractJson()),
     );
 
-    expect(contract.storage.namespaces['__unbound__']).toBe(MongoTargetUnboundDatabase.instance);
+    expect(contract.storage.namespaces['unbound']).toBe(MongoTargetUnboundDatabase.instance);
   });
 
   it('hydrates collections into MongoCollection IR-class instances', () => {
@@ -198,7 +197,7 @@ describe('MongoTargetContractSerializer', () => {
               storage: { fields: { _id: { field: '_id' } }, collection: 'items' },
             },
           },
-          namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+          namespaceId: UNBOUND_NAMESPACE_ID,
         }),
       };
     }
@@ -267,7 +266,7 @@ describe('MongoTargetContractSerializer', () => {
               storage: { fields: { _id: { field: '_id' } }, collection: 'events' },
             },
           },
-          namespaceId: UNBOUND_DOMAIN_NAMESPACE_ID,
+          namespaceId: UNBOUND_NAMESPACE_ID,
         }),
       };
     }

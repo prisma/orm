@@ -1,7 +1,11 @@
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import postgresRuntimeDriverDescriptor from '@internal/driver-postgres/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { SqlStorage } from '@internal/sql-contract/types';
 import {
   BinaryExpr,
@@ -24,8 +28,8 @@ import {
   createTestRuntime,
   decodeRow,
 } from '@internal/sql-runtime/test/utils';
-import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/codecs';
 import postgresRuntimeTargetDescriptor from '@internal/target-postgres/runtime';
+import { postgresCodecDescriptorRegistry } from '@internal/target-postgres/test';
 import { applicationDomainOf, createDevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -94,7 +98,7 @@ function buildContract(): Contract<SqlStorage> {
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -158,7 +162,7 @@ describe('Temporal codecs round-trip through PostgreSQL', () => {
     const driver = postgresRuntimeDriverDescriptor.create();
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: true });
     session = driver;
-    runtime = createTestRuntime({ stackInstance, context, driver, verifyMarker: false });
+    runtime = createTestRuntime({ stackInstance, context, driver, verifyContractSignature: false });
 
     await driver.execute({ sql: "SET TimeZone TO 'UTC'" });
     await driver.execute({

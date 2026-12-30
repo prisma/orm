@@ -95,7 +95,7 @@ describe('Mongo create return values', { timeout: timeouts.spinUpMongoMemoryServ
     const mongoDb = client.db('create_returns');
     for (const collection of ['dated_notes', 'byte_notes', 'bson_notes'] as const) {
       const validator =
-        contract.storage.namespaces['__unbound__']?.entries.collection?.[collection]?.validator;
+        contract.storage.namespaces['unbound']?.entries.collection?.[collection]?.validator;
       if (validator === undefined) expect.unreachable(`${collection} has a validator`);
       await mongoDb.createCollection(collection, {
         validator: { $jsonSchema: validator.jsonSchema },

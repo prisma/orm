@@ -1,4 +1,4 @@
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 
 /**
  * A place in a stored document, as the keys from its root. `*` stands for any one key or index,
@@ -73,10 +73,10 @@ export function probeUnknownKeys(
 ): UnknownKeyProbe {
   const refused = refusalOf(() => read(structuredClone(document)));
   if (refused !== undefined) {
-    throw new InternalError(`The document is refused before any key is added: ${refused}`);
+    throw new InvariantError(`The document is refused before any key is added: ${refused}`);
   }
   const paths = objectPaths(document, []);
-  if (paths.length === 0) throw new InternalError('The document has no object to add a key to');
+  if (paths.length === 0) throw new InvariantError('The document has no object to add a key to');
   const accepted = paths
     .filter((path) => !openPlaces.some((place) => matches(place, path)))
     .filter((path) => refusalOf(() => read(withKeyAt(document, path))) === undefined)

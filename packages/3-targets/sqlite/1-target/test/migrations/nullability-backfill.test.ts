@@ -1,7 +1,12 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
 import { SqlTableIR } from '@internal/sql-schema-ir/types';
 import { applicationDomainOf, workspaceMigrationModule } from '@repo/test-utils';
@@ -67,7 +72,7 @@ function makeContract(tables: Record<string, StorageTable>): Contract<SqlStorage
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -153,7 +158,7 @@ describe('nullability-tightening backfill', async () => {
         {
           kind: 'backfill',
           entity: 'field',
-          field: { namespaceId: asNamespaceId('__unbound__'), model: 'User', field: 'email' },
+          field: { namespaceId: asNamespaceId('unbound'), model: 'User', field: 'email' },
         },
       ],
       frameworkComponents: sqliteTestComponents,

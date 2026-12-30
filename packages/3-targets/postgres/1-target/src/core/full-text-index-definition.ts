@@ -1,5 +1,7 @@
 import type { Index as StorageIndex, StorageTable } from '@internal/sql-contract/types';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
+import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 import { type } from 'arktype';
 import { postgresError } from './errors';
 import { FULL_TEXT_WEIGHTS, type FullTextWeightGroups } from './full-text-weight-groups';
@@ -38,14 +40,15 @@ export interface FullTextIndexCandidate {
 }
 
 /** What is wrong with a full-text index, in the order an author would fix it. */
-export type FullTextIndexProblem =
+export type FullTextIndexProblem = NonExhaustive<
   | { readonly kind: 'no-fields' }
   | { readonly kind: 'too-many-groups'; readonly groupCount: number }
   | { readonly kind: 'empty-group'; readonly position: number }
   | { readonly kind: 'duplicate-field'; readonly field: string }
   | { readonly kind: 'not-text'; readonly field: string; readonly codecId: string | undefined }
-  | { readonly kind: 'unique' }
-  | { readonly kind: '%future added value' };
+  | { readonly kind: 'unique' },
+  'kind'
+>;
 
 /**
  * The rules of a full-text index, stated once: one to four weight groups, none empty, each field
@@ -105,7 +108,7 @@ export function describeFullTextIndexProblem(
     case 'unique':
       return `${subject} is unique, but Postgres builds no unique gin index.`;
     default: {
-      const later: '%future added value' = problem.kind;
+      const later: FutureCase = problem.kind;
       return `${subject} breaks a full-text index rule this version does not name ("${later}").`;
     }
   }
@@ -211,8 +214,16 @@ function assertFullTextIndex(
       'A full-text index is a gin index over text columns, in one to four weight groups that name each column once.',
     );
   }
+  const ordered = (index.columns ?? []).find((column) => typeof column !== 'string');
+  if (ordered !== undefined) {
+    throw invalidFullTextIndex(
+      index,
+      `Full-text index "${index.name}" orders the column "${indexColumnName(ordered)}".`,
+      'A full-text index is a gin index, which has no column order: the search document is rendered from the weight groups, so a direction or nulls placement on a column would be dropped.',
+    );
+  }
   const fields = definition.weightGroups.flat();
-  const columns = index.columns ?? [];
+  const columns = (index.columns ?? []).map(indexColumnName);
   if (columns.length !== fields.length || columns.some((column, i) => column !== fields[i])) {
     throw invalidFullTextIndex(
       index,

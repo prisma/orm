@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { opaqueSql } from '@internal/sql-relational-core/ast';
 import { col, fn, lit } from '@internal/sql-relational-core/contract-free';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
@@ -115,7 +115,7 @@ describe('DropTableCall', () => {
     expect(new DropTableCall('public', 'user').renderTypeScript()).toBe(
       'this.dropTable({ schema: "public", table: "user" })',
     );
-    expect(new DropTableCall('__unbound__', 'user').renderTypeScript()).toBe(
+    expect(new DropTableCall('unbound', 'user').renderTypeScript()).toBe(
       'this.dropTable({ table: "user" })',
     );
     expect(new DropTableCall('public', 'user').importRequirements()).toEqual([]);
@@ -1262,7 +1262,7 @@ describe('DataTransformCall', () => {
       'backfill-status:run',
     );
     const ts = call.renderTypeScript();
-    expect(ts).toContain('this.dataTransform(endContract, "Backfill status", {');
+    expect(ts).toContain('this.dataTransform(this.endContract, "Backfill status", {');
     expect(ts).toContain('check: () => placeholder("backfill-status:check")');
     expect(ts).toContain('run: () => placeholder("backfill-status:run")');
   });
@@ -1277,7 +1277,7 @@ describe('DataTransformCall', () => {
     );
     expect(call.renderTypeScript()).toBe(
       [
-        'this.dataTransform(endContract, "backfill-user-title", {',
+        'this.dataTransform(this.endContract, "backfill-user-title", {',
         '  backfillsColumn: { schema: "public", table: "user", column: "title" },',
         '  check: () => placeholder("User.title:check"),',
         '  run: () => placeholder("User.title:run"),',
@@ -1286,7 +1286,7 @@ describe('DataTransformCall', () => {
     );
   });
 
-  it('importRequirements() references only the placeholder facade import (endContract comes from the scaffold)', () => {
+  it('importRequirements() references only the placeholder facade import', () => {
     const call = new DataTransformCall('Backfill status', 'check', 'run');
     expect(call.importRequirements()).toEqual([
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },

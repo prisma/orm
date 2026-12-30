@@ -1,10 +1,15 @@
-import { asNamespaceId, type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   type MigrationOperationPolicy,
   planOriginOf,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { createPostgresMigrationPlanner } from '@internal/target-postgres/planner';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -81,7 +86,7 @@ function itemContract(
         },
       },
     }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -182,6 +187,7 @@ describe('a Postgres column that becomes required while rows have no value', {
             reason: 'nullValues',
             rows: 3,
             operationIndex: 0,
+            dataTransformTakesInvariant: true,
           },
         ],
       },

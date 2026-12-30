@@ -23,7 +23,11 @@ import { bindPslSchema, contractSourceContextFromControlStack } from '@internal/
 import { sql } from '@internal/sql-contract/sql-expression';
 import { interpretPslDocumentToSqlContract } from '@internal/sql-contract-psl';
 import { sqlContextInput } from '@internal/sql-contract-psl/test';
-import { defineContract as defineSqliteContract } from '@internal/sqlite/contract-builder';
+import {
+  defineContract as defineSqliteContract,
+  sqlite3_38,
+  sqliteDriver,
+} from '@internal/sqlite/contract-builder';
 import postgresControl from '@internal/target-postgres/control';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';
@@ -31,7 +35,7 @@ import sqliteControl from '@internal/target-sqlite/control';
 import sqlitePack from '@internal/target-sqlite/pack';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
-import { postgresPslContext } from '../../utils/postgres-psl-context';
+import { postgresPslCapabilities, postgresPslContext } from '../../utils/postgres-psl-context';
 
 const postgresStack = createControlStack({
   family: sqlFamilyControl,
@@ -63,7 +67,7 @@ function interpretPostgres(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       createNamespace: postgresCreateNamespace,
     }),
@@ -82,7 +86,7 @@ function interpretPostgresWithExtensions(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, postgresPslCapabilities),
       target: postgresPack,
       composedExtensionPackRefs: [pgvectorPack, postgisPack],
       createNamespace: postgresCreateNamespace,
@@ -102,7 +106,7 @@ function interpretSqlite(schema: string) {
       sources: bound.sources,
       symbolTable: bound.symbolTable,
       binder: bound.binder,
-      ...sqlContextInput(bound.context),
+      ...sqlContextInput(bound.context, [...sqlite3_38, ...sqliteDriver]),
       target: sqlitePack,
       createNamespace: sqliteCreateNamespace,
     }),
@@ -184,18 +188,21 @@ describe('type-constructor value arguments give the same contract from PSL and T
   });
 
   it('on SQLite: sql.Varchar and Raw', () => {
-    const tsContract = defineSqliteContract({}, ({ field, model, type }) => ({
-      models: {
-        Account: model('Account', {
-          fields: {
-            id: field.column({ codecId: 'sqlite/integer@1' }).id(),
-            label: field.column(type.sql.Varchar(50)),
-            kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
-            shape: field.column(sqliteRawColumn(sql`"MyType"[]`)).optional(),
-          },
-        }),
-      },
-    }));
+    const tsContract = defineSqliteContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ field, model, type }) => ({
+        models: {
+          Account: model('Account', {
+            fields: {
+              id: field.column({ codecId: 'sqlite/integer@1' }).id(),
+              label: field.column(type.sql.Varchar(50)),
+              kind: field.column(type.Raw(sql`"MyType"[]`)).optional(),
+              shape: field.column(sqliteRawColumn(sql`"MyType"[]`)).optional(),
+            },
+          }),
+        },
+      }),
+    );
 
     const interpreted = interpretSqlite(`model Account {
   id    Int @id

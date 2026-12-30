@@ -489,6 +489,8 @@ import type { PrismaConfig } from '@prisma/orm-toolchain/cli/config-types';
 const config: PrismaConfig<'sql', 'postgres'> = defineConfig({ /* ... */ });
 ```
 
+Prisma 8.0 no longer publishes `PrismaConfig` on `@prisma/orm-toolchain/cli/config-types`. Import the same type from `@prisma/orm-framework/config/config-types`.
+
 
 ## A target package names the modules generated files import from
 
@@ -615,6 +617,8 @@ This applies to code that calls the emitter directly, from `@prisma/orm-toolchai
 - In `EmitOptions`, pass `typesModule` and remove `resolveImportSpecifier`.
 - `generateImportLines`, which returned lines of import text, is replaced by `typesImportRequirements`, which returns import requirements. Render them with the helper in `@prisma/orm-framework/ts-render`.
 
+Prisma 8.0 no longer publishes `typesImportRequirements`: only the emitter uses it, when it builds `contract.d.ts`. The control client's `emit` returns `contract.d.ts` and `contract.json` as text and writes nothing; `prisma contract emit` writes them.
+
 ### `mysql-config-components-carry-family-and-modules`
 
 This applies to a package that builds its `defineConfig` with `createMysqlDefineConfig`, as a target that speaks the MySQL protocol does.
@@ -649,6 +653,8 @@ await client.renderContractDts({ contract, typesModule });
 Take the value from the config: `defineConfig(...).contract.typesModule`.
 
 Code that calls the control API's operations directly, from `@prisma/orm-toolchain/cli/control-api`, removes the `projectDir` option from contract emit, `migration new` and `migration plan`, and passes the config to `preflightRefAdvancement` where it passed `projectDir`.
+
+Prisma 8.0 no longer publishes `preflightRefAdvancement`, or the operations behind `migration new` and `migration plan`: only the toolchain's own commands use them. Run the `prisma` command for those steps: `prisma migration new` and `prisma migration plan`.
 
 ### `component-type-import-module-is-not-a-literal-type`
 
@@ -869,6 +875,8 @@ postgresExplicitTypes.PlainJson.output.codecId; // was postgresExplicitTypes.Jso
 ```
 
 `postgresScalarTypes.Json` is the convenience type, a type choice whose `storage` option picks `PlainJson` or `Jsonb`. Code that reads `.output` from it, or treats it as a type constructor, reads `postgresScalarTypes.PlainJson` instead.
+
+Prisma 8.0 no longer publishes `postgresExplicitTypes` or `postgresScalarTypes`. Read the codec id from `@prisma/orm-target-postgres/target/codec-ids`: `PG_JSON_CODEC_ID` is `'pg/json@1'`.
 
 ### `psl-renamed-sql-string`
 
@@ -1472,6 +1480,8 @@ A target with operations that change who can read or write rows, such as disabli
 ### `aggregate-planner-access-changes-of`
 
 Pass `accessChangesOf` to each `planMigration({ ... })` and `resolveRecordedPath({ ... })` call, beside `storageNameOf`:
+
+Prisma 8.0 no longer publishes `planMigration` or `resolveRecordedPath`: planning runs inside the `prisma` command. If your code plans migrations directly, tell us what you use it for in an issue at https://github.com/prisma/prisma.
 
 ```ts
 // Before

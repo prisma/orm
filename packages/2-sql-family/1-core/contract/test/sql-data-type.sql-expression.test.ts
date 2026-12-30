@@ -1,6 +1,6 @@
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { createDataTypeLookup } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import {
   findSqlDataTypeCollision,
@@ -35,7 +35,7 @@ describe("the SQL family's sql/expression data type", () => {
       codecLookup,
       dataTypeLookup: createDataTypeLookup([sqlExpressionDataType, text]),
     };
-    expect(() => sqlDataTypeOfCodec('t/expression@1', lookups)).toThrow(InternalError);
+    expect(() => sqlDataTypeOfCodec('t/expression@1', lookups)).toThrow(InvariantError);
   });
 });
 

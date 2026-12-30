@@ -8,7 +8,7 @@ import {
 import { createPostgresControlClient } from '@prisma/orm-postgres/control';
 import postgres, { type InteractiveTransactionsCapability } from '@prisma/orm-postgres/runtime';
 import { contractFromJson as postgresContractFromJson } from '@prisma/orm-postgres/static';
-import { defineConfig as sqliteConfig } from '@prisma/orm-sqlite/config';
+import { sqlite3_38, defineConfig as sqliteConfig, sqliteDriver } from '@prisma/orm-sqlite/config';
 import { createSqliteControlClient } from '@prisma/orm-sqlite/control';
 import sqlite from '@prisma/orm-sqlite/runtime';
 import { contractFromJson as sqliteContractFromJson } from '@prisma/orm-sqlite/static';
@@ -47,7 +47,9 @@ export interface EmittedContract {
 
 function configFor(target: TargetName, contractPath: string) {
   return target === 'sqlite'
-    ? sqliteConfig({ contract: contractPath })
+    ? sqliteConfig({
+        contract: { path: contractPath, requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      })
     : postgresConfig({
         contract: { path: contractPath, requiredCapabilities: [...postgres18, ...postgresDriver] },
       });
@@ -136,17 +138,17 @@ export async function applyContract(
   }
 }
 
-export function openSqliteClient(json: unknown, path: string) {
-  return sqlite({ contract: sqliteContractFromJson<SqlContract>(json), path });
-}
-
 // The tests emit their contracts requiring the driver's capabilities, which include interactive transactions.
-type PostgresTestContract = SqlContract & {
-  readonly capabilities: InteractiveTransactionsCapability;
+type TransactionalTestContract = SqlContract & {
+  readonly requiredCapabilities: readonly InteractiveTransactionsCapability[];
 };
 
+export function openSqliteClient(json: unknown, path: string) {
+  return sqlite({ contract: sqliteContractFromJson<TransactionalTestContract>(json), path });
+}
+
 export function openPostgresClient(json: unknown, url: string) {
-  return postgres({ contract: postgresContractFromJson<PostgresTestContract>(json), url });
+  return postgres({ contract: postgresContractFromJson<TransactionalTestContract>(json), url });
 }
 
 /** Drops every schema the tests may have created and recreates an empty `public`. */

@@ -7,5 +7,6 @@ export type {
 export {
   createMysqlRuntimeDriverDescriptor,
   default,
+  type MysqlRuntimeDriverDescriptor,
   type MysqlRuntimeDriverOptions,
 } from '../core/runtime/runtime-driver';

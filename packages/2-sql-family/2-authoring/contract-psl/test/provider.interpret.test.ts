@@ -16,6 +16,7 @@ import {
   withSeedDiagnostics,
 } from '@internal/psl-parser/interpret';
 import { PslSources, parse } from '@internal/psl-parser/syntax';
+import { ifDefined } from '@internal/utils/defined';
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -27,6 +28,7 @@ import { createPostgresTestContext, postgresTarget, testEnumPslBlockDescriptor }
 const baseOptions = {
   target: postgresTarget,
   createNamespace: createTestSqlNamespace,
+  requiredCapabilities: ['db.returning'],
 } as const;
 
 const SOURCE_ID = './schema.prisma';
@@ -42,7 +44,12 @@ function buildInterpretInput(
     sources,
     defaultNamespaceId: 'public',
   });
-  const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+  const { binder, diagnostics } = createBinder({
+    capabilityMixins: [],
+    symbolTable,
+    sources,
+    context,
+  });
   return {
     documents: [document],
     sources,
@@ -60,8 +67,11 @@ function interpretViaSource(
   return withSeedDiagnostics(source.interpret(input, context), input.binderDiagnostics);
 }
 
-function interpretCapableSource(schemaPath: string) {
-  const contract = prismaContract(schemaPath, baseOptions);
+function interpretCapableSource(schemaPath: string, requiredCapabilities?: readonly string[]) {
+  const contract = prismaContract(schemaPath, {
+    ...baseOptions,
+    ...ifDefined('requiredCapabilities', requiredCapabilities),
+  });
   if (!hasPslInterpreter(contract.source)) {
     throw new Error('expected prismaContract source to carry the interpret capability');
   }
@@ -101,7 +111,7 @@ model User {
     await writeFile(schemaPath, schema, 'utf-8');
 
     process.chdir(tempDir);
-    const source = interpretCapableSource(SOURCE_ID);
+    const source = interpretCapableSource(SOURCE_ID, ['db.scalarList']);
     const loadResult = await source.load(
       createPostgresTestContext({ resolvedInputs: [schemaPath] }),
     );
@@ -415,7 +425,7 @@ it('attributes multi-document semantic failures to the owning file, not the entr
     documents: [entry.document, owned.document],
     sources,
   });
-  const { binder } = createBinder({ symbolTable, sources, context });
+  const { binder } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
   const result = interpretCapableSource('provider.prisma').interpret(
     { documents: [entry.document], sources, symbolTable, binder },
     context,

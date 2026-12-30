@@ -51,15 +51,11 @@ describe('readContractEnvelope', () => {
     });
   });
 
-  it('reads a contract a release candidate wrote, in the newest format version', async () => {
+  it('refuses a contract a release candidate wrote', async () => {
     await writeContract({ schemaVersion: '1' });
-    expect(await readContractEnvelope({ contract: { output: contractPath } })).toEqual({
-      formatVersion: 1,
-      storageHash: STORAGE_HASH,
-      target: 'postgres',
-      targetFamily: 'sql',
-      storage: { storageHash: STORAGE_HASH },
-    });
+    await expect(
+      readContractEnvelope({ contract: { output: contractPath } }),
+    ).rejects.toMatchObject({ code: 'CONTRACT.FORMAT_VERSION_MISSING' });
   });
 
   it('refuses a contract with no version field', async () => {

@@ -1,4 +1,16 @@
+---
+type: ADR
+title: "Codec lifecycle hooks"
+description: "A codec can add its own operations to a migration when a column that uses it is added, dropped or altered, with the hook `onFieldEvent`. The hook runs only while planning, can't read the database, and adds operations to the application's migration only, after those that change the structure. PostgreSQL and SQLite call it."
+x-belongs-to: "/design/subjects/migrations.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+  - "/design/subjects/extensions.md"
+---
+
 # ADR 213 — Codec lifecycle hooks
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 ## Status
 
@@ -33,7 +45,7 @@ Two failed approaches surfaced before settling on codec hooks:
 1. **Encode per-column behaviour in the application's contract.** Would force the user to author cipherstash-specific structural ops in their own migrations; couples app authoring to extension internals.
 2. **Have cipherstash watch the user's contract diff.** No clean seam — cipherstash has no privileged read on the user's emit pipeline, and a per-extension API for reading app diffs is exactly the surface this ADR avoids.
 
-The right seam is the codec itself. Every column in the contract already names its codec; the planner already runs per-field diff during emit; codecs already export hooks for runtime behaviour (`expandNativeType`, `resolveIdentityValue`). Adding an `onFieldEvent` hook is structurally cheap and keeps "what to do when this column changes" co-located with "what this column means at runtime."
+The right seam is the codec itself. Every column in the contract already names its codec; the planner already runs per-field diff during emit; codecs already export hooks for the planner (such as `resolveIdentityValue`). Adding an `onFieldEvent` hook is structurally cheap and keeps "what to do when this column changes" co-located with "what this column means at runtime."
 
 ## Decision
 
@@ -87,7 +99,7 @@ Note: cross-space *SQL writes* are still possible inside an op's body (e.g. `INS
 
 ### Each op carries an `invariantId`
 
-Hook-returned ops are typed `SqlMigrationPlanOperation<TTargetDetails>[]`. Each op must carry an `invariantId` of the codec's choice. The `invariantId` ends up in the marker's `applied_invariants` set after apply, which makes the hook participate in [ADR 208](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md)'s ref-driven routing.
+Hook-returned ops are typed `SqlMigrationPlanOperation<TTargetDetails>[]`. Each op must carry an `invariantId` of the codec's choice. The `invariantId` ends up in the contract signature's `applied_invariants` set after apply, which makes the hook participate in [ADR 208](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md)'s ref-driven routing.
 
 By convention, codec-emitted invariantIds carry a `<extension>-codec:` prefix and identify the column being acted on:
 
@@ -165,14 +177,14 @@ const cipherstashStringCodecHooks: CodecControlHooks = {
 };
 ```
 
-The hook reads `typeParams.searchable` off the field, decides whether work is needed, and emits ops. It never reads the live database, never reads cipherstash's contract-space contract or marker — those advance independently via ADR 212's per-space mechanism. It is a pure function over IR.
+The hook reads `typeParams.searchable` off the field, decides whether work is needed, and emits ops. It never reads the live database, never reads cipherstash's contract-space contract or contract signature — those advance independently via ADR 212's per-space mechanism. It is a pure function over IR.
 
 ## Consequences
 
 ### Positive
 
 - **Schema-driven extension behaviour has a clean seam.** Cipherstash's `cipherstash:string@1` codec emits per-column work without coupling the application to cipherstash internals. Future schema-driven codecs (e.g. mask-on-read, audit columns, soft-delete tracking) follow the same pattern.
-- **Codec-emitted ops are first-class.** Each op carries an `invariantId` that participates in `findPathWithDecision` routing (ADR 208), shows up in the marker's `applied_invariants` set, and is verifiable by the same machinery that verifies user-authored ops.
+- **Codec-emitted ops are first-class.** Each op carries an `invariantId` that participates in `findPathWithDecision` routing (ADR 208), shows up in the contract signature's `applied_invariants` set, and is verifiable by the same machinery that verifies user-authored ops.
 - **The pin captures the snapshot.** The codec implementation that runs is the one *active at plan time*; the resulting JSON pins that snapshot of the codec's behaviour. Apply-time replay just runs the captured ops — apply is decoupled from the codec module.
 
 ### Trade-offs
@@ -184,7 +196,7 @@ The hook reads `typeParams.searchable` off the field, decides whether work is ne
 ## Related
 
 - [ADR 212 — Contract spaces](./ADR%20212%20-%20Contract%20spaces.md) — the contract-space mechanism this hook complements; together they cover both static extension scaffolding and schema-driven per-column behaviour.
-- [ADR 184 — Codec-owned value serialization](./ADR%20184%20-%20Codec-owned%20value%20serialization.md) — codecs as first-class objects in the contract.
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md) — what a codec does, and what the data type it represents owns.
 - [ADR 207 — Codec call context per-query AbortSignal and column metadata](./ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) — runtime-side codec context (companion to this ADR's plan-time hook).
 - [ADR 195 — Planner IR with two renderers](./ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md) — the planner pipeline `onFieldEvent` participates in.
 - [ADR 208 — Invariant-aware migration routing](./ADR%20208%20-%20Invariant-aware%20migration%20routing.md) — `invariantId` semantics for codec-emitted ops.

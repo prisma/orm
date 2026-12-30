@@ -89,6 +89,6 @@ The TypeScript types prevent this at the call site, so well-typed callers are sa
 If your inputs cross a type boundary you don't fully control, mitigate:
 
 - **Wrap mutations in `withTransaction`** so a failure reading `RETURNING` rolls back the `INSERT`.
-- **Pre-validate** with `schema.allows(value)` (or `schema(value) instanceof ArkErrors`) before calling `create` / `update`.
+- **Pre-validate** with `schema.allows(value)` (or `schema(value) instanceof ArkErrors`) before calling `create` / `updateFirst`.
 
 In a fully-typed application path this never fires; the warning is for the boundary where ergonomics collide with foreign data.

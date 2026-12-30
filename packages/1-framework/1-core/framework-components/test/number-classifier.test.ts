@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { dataTypeId } from '../src/shared/data-type';
 import {
   createNumberClassifier,
-  isNumeralText,
   signedRange,
   storedNumeralText,
 } from '../src/shared/number-classifier';
@@ -36,19 +35,6 @@ describe('storedNumeralText', () => {
   ])('%s', (_name, text, canonical) => {
     expect(storedNumeralText(text)).toBe(canonical);
   });
-});
-
-describe('isNumeralText', () => {
-  it.each(['0', '-42', '1.50', '+42', '+1.50'])('reads %s as a numeral', (text) => {
-    expect(isNumeralText(text)).toBe(true);
-  });
-
-  it.each(['NaN', 'Infinity', '-Infinity', '1e3', '', 'x', '1.', '+', '+-1', '++1', '+ 1'])(
-    'reads %o as no numeral',
-    (text) => {
-      expect(isNumeralText(text)).toBe(false);
-    },
-  );
 });
 
 describe('createNumberClassifier', () => {

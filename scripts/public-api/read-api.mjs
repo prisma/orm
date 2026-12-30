@@ -40,6 +40,8 @@ export function entryPointsOf(packageDir) {
   const modelFiles = new Map();
   for (const [subpath, target] of Object.entries(manifest.exports)) {
     if (subpath === './package.json') continue;
+    // A JSON Schema of a command's result is data, compared by the CLI's compatibility check.
+    if (typeof target === 'string' && target.endsWith('.schema.json')) continue;
     if (typeof target !== 'string' || !target.endsWith('.mjs')) {
       throw new ApiReadError(
         `${where}: import path "${subpath}" does not point at an .mjs file, which this script expects`,

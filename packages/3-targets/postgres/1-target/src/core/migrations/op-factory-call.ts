@@ -26,7 +26,7 @@
  * `PostgresOpFactoryCall` union.
  */
 
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { CliStructuredError } from '@internal/errors/control';
 import { errorUnfilledPlaceholder, unfilledPlaceholderOperation } from '@internal/errors/migration';
 import {
@@ -49,6 +49,7 @@ import {
   slotSource,
   sqlOfSlot,
   UnfilledValue,
+  variantRowsText,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer, Lowerer } from '@internal/family-sql/control-adapter';
 import type { DataType } from '@internal/framework-components/codec';
@@ -58,7 +59,7 @@ import type {
   MigrationOperationClass,
 } from '@internal/framework-components/control';
 import { expectAbsent, expectPresent } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import type { RequiredInVariants } from '@internal/sql-contract/check-expressions';
 import type { AnyDdlColumnDefault, DdlTableConstraint } from '@internal/sql-relational-core/ast';
 import {
   DdlColumn,
@@ -67,16 +68,16 @@ import {
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { namingOf } from '@internal/sql-schema-ir/naming';
+import { type IndexColumn, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   type ImportRequirement,
   jsonToTsSource,
   TsExpression,
   tsObjectSource,
 } from '@internal/ts-render';
-import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { assertNever } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import {
   columnDefaultSequenceAst,
   columnExistsAst,
@@ -121,6 +122,7 @@ import {
   addForeignKey,
   addPrimaryKey,
   addUnique,
+  type CheckRequiredColumn,
   dropCheckConstraint,
   dropConstraint,
   type RenamableConstraintKind,
@@ -162,6 +164,7 @@ import {
   storedValueText,
 } from './operations/stored-values';
 import { dropTable, renameTable } from './operations/tables';
+import { clearVariantColumn, fillVariantColumn } from './operations/variant-rows';
 import { buildAddNotNullColumnWithTemporaryDefaultOperation } from './planner-recipes';
 import {
   alterTypeCheck,
@@ -227,11 +230,8 @@ export function postgresDefaultToDdlColumnDefault(
         opaqueSql(`nextval('${escapeLiteral(quoteIdentifier(columnDefault.name))}'::regclass)`),
       );
     default: {
-      const exhaustive: never = columnDefault;
-      return assertNever(
-        exhaustive,
-        `postgresDefaultToDdlColumnDefault: unhandled kind "${blindCast<{ kind: string }, 'exhaustiveness: surface the unhandled default kind'>(exhaustive).kind}"`,
-      );
+      const later: FutureCase = columnDefault.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
     }
   }
 }
@@ -1537,14 +1537,28 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
   readonly constraintName: string;
   /** Opaque SQL: the predicate body, rendered verbatim inside `CHECK (…)`. */
   readonly expression: string;
+  /** The column the check requires in the rows of variants, whose precheck counts the rows without a value. */
+  readonly requiredColumn: CheckRequiredColumn | undefined;
   readonly label: string;
 
-  constructor(schemaName: string, tableName: string, constraintName: string, expression: string) {
+  constructor(
+    schemaName: string,
+    tableName: string,
+    constraintName: string,
+    expression: string,
+    requiredColumn: CheckRequiredColumn | undefined,
+  ) {
     super();
     this.schemaName = schemaName;
     this.tableName = tableName;
     this.constraintName = constraintName;
     this.expression = expression;
+    if (requiredColumn !== undefined) {
+      requireVariants(requiredColumn.variants, this.factoryName, [
+        constraintCallOptions(schemaName, tableName, constraintName),
+      ]);
+    }
+    this.requiredColumn = requiredColumn;
     this.label = `Add check constraint "${constraintName}" on "${tableName}"`;
     this.freeze();
   }
@@ -1563,6 +1577,7 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
       this.constraintName,
       this.expression,
       lowerer,
+      this.requiredColumn,
     );
   }
 
@@ -1576,7 +1591,11 @@ export class AddCheckConstraintCall extends PostgresOpFactoryCallNode {
 
   #written(): WrittenCall {
     const sql = createSqlTextSources(MIGRATION_MODULE);
-    const source = `this.addCheckConstraint({ ${constraintCallOptions(this.schemaName, this.tableName, this.constraintName)}, expression: ${sql.source(this.expression)} })`;
+    const requiredColumn =
+      this.requiredColumn === undefined
+        ? ''
+        : `, requiredColumn: ${jsonToTsSource(this.requiredColumn)}`;
+    const source = `this.addCheckConstraint({ ${constraintCallOptions(this.schemaName, this.tableName, this.constraintName)}, expression: ${sql.source(this.expression)}${requiredColumn} })`;
     return { source, imports: sql.imports() };
   }
 }
@@ -1622,6 +1641,15 @@ export class DropCheckConstraintCall extends PostgresOpFactoryCallNode {
 // Indexes
 // ============================================================================
 
+function canonicalIndexColumn(column: IndexColumn): IndexColumn {
+  if (typeof column === 'string') return column;
+  return {
+    name: column.name,
+    ...(column.direction !== undefined && { direction: column.direction }),
+    ...(column.nulls !== undefined && { nulls: column.nulls }),
+  };
+}
+
 export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;
   readonly operationClass = 'additive' as const;
@@ -1629,7 +1657,7 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly tableName: string;
   readonly indexName: string;
   /** Column tuple when the index is column-based; absent for expression indexes. */
-  readonly columns: readonly string[] | undefined;
+  readonly columns: readonly IndexColumn[] | undefined;
   /** Opaque whole element list when the index is expression-based. */
   readonly expression: string | undefined;
   // Named indexType (not typeName): `locationForCall` in issue-planner.ts reads
@@ -1708,7 +1736,7 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
     opts.push(`table: ${jsonToTsSource(this.tableName)}`);
     opts.push(`index: ${jsonToTsSource(this.indexName)}`);
     if (this.columns !== undefined) {
-      opts.push(`columns: ${jsonToTsSource(this.columns)}`);
+      opts.push(`columns: ${jsonToTsSource(this.columns.map(canonicalIndexColumn))}`);
     } else {
       opts.push(`expression: ${sql.source(this.expression ?? '')}`);
     }
@@ -2900,6 +2928,134 @@ export class FillStoredKeyCall extends PostgresOpFactoryCallNode {
   }
 }
 
+/** The rows of variants a call names, refused when it names no discriminator column or no value: `IN ()` is no SQL, and a stored file must name at least one. */
+function requireVariants(
+  variants: RequiredInVariants,
+  factory: string,
+  location: readonly string[],
+): RequiredInVariants {
+  if (variants.discriminatorColumn === '') {
+    refusedArgument(factory, location, 'variants', 'variants names no discriminator column');
+  }
+  if (variants.values.length === 0) {
+    refusedArgument(factory, location, 'variants', 'variants lists no discriminator value');
+  }
+  return variants;
+}
+
+/**
+ * Sets a column in the rows of variants that share their base's table, where it holds NULL, before a check requires it there. The planner writes it for a `--backfill` of a variant's field, with the value unfilled: `migration.ts` writes `placeholder(slot)` where the value goes, and the user supplies only the value. Until then the call lowers to no operation.
+ */
+export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
+  readonly factoryName = 'fillVariantColumn' as const;
+  readonly operationClass = 'data' as const;
+  readonly schemaName: string;
+  readonly tableName: string;
+  readonly columnName: string;
+  readonly variants: RequiredInVariants;
+  readonly value: JsonValue | UnfilledValue;
+  readonly label: string;
+
+  constructor(
+    schemaName: string,
+    tableName: string,
+    columnName: string,
+    variants: RequiredInVariants,
+    value: JsonValue | UnfilledValue,
+  ) {
+    super();
+    this.schemaName = schemaName;
+    this.tableName = tableName;
+    this.columnName = columnName;
+    const location = columnCallLocation(schemaName, tableName, columnName);
+    this.variants = requireVariants(variants, this.factoryName, location);
+    if (value === null) {
+      refusedArgument(
+        this.factoryName,
+        location,
+        'value',
+        'value is null; the fill is for a required field, so give it a value other than null',
+      );
+    }
+    this.value =
+      value instanceof UnfilledValue ? value : requireJsonValue(value, this.factoryName, location);
+    this.label = `Fill "${columnName}" in the rows of "${tableName}" ${variantRowsText(this.variants)}`;
+    this.freeze();
+  }
+
+  toOp(): Op | Promise<Op> {
+    const fill = (value: unknown) =>
+      fillVariantColumn(this.schemaName, this.tableName, this.columnName, this.variants, value);
+    return this.value instanceof UnfilledValue
+      ? unfilledFillOperation(this.value.slot, fill(null))
+      : fill(this.value);
+  }
+
+  renderTypeScript(): string {
+    const value =
+      this.value instanceof UnfilledValue
+        ? `placeholder(${jsonToTsSource(this.value.slot)})`
+        : jsonToTsSource(this.value);
+    const opts = [
+      ...columnCallLocation(this.schemaName, this.tableName, this.columnName),
+      `variants: ${jsonToTsSource(this.variants)}`,
+      `value: ${value}`,
+    ];
+    return `this.fillVariantColumn({ ${opts.join(', ')} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return this.value instanceof UnfilledValue
+      ? [{ moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' }]
+      : [];
+  }
+}
+
+/**
+ * Sets a column to NULL in the rows of variants that share their base's table and no longer store a field in it, while other variants still do. The planner writes it when a variant's field leaves a column that another variant's field keeps, after `--delete` of that field.
+ */
+export class ClearVariantColumnCall extends PostgresOpFactoryCallNode {
+  readonly factoryName = 'clearVariantColumn' as const;
+  readonly operationClass = 'destructive' as const;
+  readonly schemaName: string;
+  readonly tableName: string;
+  readonly columnName: string;
+  readonly variants: RequiredInVariants;
+  readonly label: string;
+
+  constructor(
+    schemaName: string,
+    tableName: string,
+    columnName: string,
+    variants: RequiredInVariants,
+  ) {
+    super();
+    this.schemaName = schemaName;
+    this.tableName = tableName;
+    this.columnName = columnName;
+    const location = columnCallLocation(schemaName, tableName, columnName);
+    this.variants = requireVariants(variants, this.factoryName, location);
+    this.label = `Clear "${columnName}" in the rows of "${tableName}" ${variantRowsText(this.variants)}`;
+    this.freeze();
+  }
+
+  toOp(): Op {
+    return clearVariantColumn(this.schemaName, this.tableName, this.columnName, this.variants);
+  }
+
+  renderTypeScript(): string {
+    const opts = [
+      ...columnCallLocation(this.schemaName, this.tableName, this.columnName),
+      `variants: ${jsonToTsSource(this.variants)}`,
+    ];
+    return `this.clearVariantColumn({ ${opts.join(', ')} })`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [];
+  }
+}
+
 // ============================================================================
 // Data transform
 // ============================================================================
@@ -2941,7 +3097,7 @@ export class DataTransformCall extends PostgresOpFactoryCallNode {
 
   renderTypeScript(): string {
     return [
-      `this.dataTransform(endContract, ${jsonToTsSource(this.label)}, {`,
+      `this.dataTransform(this.endContract, ${jsonToTsSource(this.label)}, {`,
       ...(this.backfillsColumn === undefined
         ? []
         : [`  backfillsColumn: ${jsonToTsSource(this.backfillsColumn).replaceAll('\n', '\n  ')},`]),
@@ -2954,7 +3110,7 @@ export class DataTransformCall extends PostgresOpFactoryCallNode {
   override importRequirements(): readonly ImportRequirement[] {
     return [
       { moduleSpecifier: MIGRATION_MODULE, symbol: 'placeholder' },
-      // endContract is imported by the migration scaffold's contractImports; an op never renders outside it.
+      // this.endContract comes from PostgresMigration; no extra import is needed.
     ];
   }
 }
@@ -3249,6 +3405,8 @@ export type PostgresOpFactoryCall =
   | RenameStoredKeyCall
   | RemoveStoredKeyCall
   | FillStoredKeyCall
+  | FillVariantColumnCall
+  | ClearVariantColumnCall
   | DeleteRowsCall
   | CreatePostgresRlsPolicyCall
   | DropPostgresRlsPolicyCall

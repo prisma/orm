@@ -1,4 +1,8 @@
-import type { Contract, ContractWithDomain } from '@internal/contract/types';
+import {
+  type Contract,
+  type ContractWithDomain,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import {
   type AppliedMigrationStatement,
   describeMigrationStatement,
@@ -15,9 +19,10 @@ import {
   type ResolvedRenameStatement,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { handWrittenMigrationSteps } from './hand-written-migration';
 import {
   fieldColumn,
@@ -234,8 +239,9 @@ function plannedAt(operationIndexes: readonly number[]): StatementOperations {
 
 export interface PlannedStatements<TCall extends CallWithCompanions> {
   /**
-   * The calls, which a target puts first in its plan: each planned statement's `operationIndexes`
-   * count from the first operation of the first call.
+   * The calls, which a target puts first in its plan, after any checks it starts the plan with:
+   * each planned statement's `operationIndexes` count from the first operation of the first call,
+   * and {@link plannedStatementsAfter} moves them past those checks.
    */
   readonly calls: readonly TCall[];
   readonly tableRenames: readonly TableRename[];
@@ -263,7 +269,7 @@ function leaveOutShared(moving: string): string {
 }
 
 const HAND_WRITTEN_WITH_MIGRATION_PLAN =
-  'To keep the data with migration plan, write this change as a hand-written migration instead: ';
+  'To keep the data with `prisma migration plan`, write this change as a hand-written migration instead: ';
 
 function tableKey(table: ModelTable): string {
   return JSON.stringify([table.namespaceId, table.table]);
@@ -485,6 +491,10 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       case 'enumValue':
       case 'valueObjectField':
         return ok(PLANNED_WITH_DIFF);
+      default: {
+        const later: FutureCase = statement.entity;
+        throw new InvariantError(`A rename statement has the entity "${later}".`);
+      }
     }
   }
 
@@ -1106,14 +1116,51 @@ export function backfillOfDefaultedField(
 function operationsOutsideStatementPlanner(
   statement: ResolvedMigrationStatement,
 ): StatementOperations {
-  if (statement.kind === 'rename') return plannedAt([]);
+  switch (statement.kind) {
+    case 'rename':
+      return plannedAt([]);
+    case 'backfill':
+    case 'convert':
+      return operationsOfDataStatement(statement);
+    default: {
+      const later: FutureCase = statement.kind;
+      throw new InvariantError(`A migration statement has the kind "${later}".`);
+    }
+  }
+}
+
+function operationsOfDataStatement(
+  statement: Extract<ResolvedMigrationStatement, { readonly kind: 'backfill' | 'convert' }>,
+): StatementOperations {
   switch (statement.entity) {
     case 'field':
       return plannedAt([]);
     case 'valueObjectField':
     case 'model':
       return PLANNED_WITH_DIFF;
+    default: {
+      const later: FutureCase = statement.entity;
+      throw new InvariantError(
+        `A migration statement has the kind "${statement.kind}" and the entity "${later}".`,
+      );
+    }
   }
+}
+
+/** The planned statements of `planned` when a target puts `count` operations before the statements' calls, whose operation indexes then count from those operations. */
+export function plannedStatementsAfter(
+  planned: readonly PlannedStatement[],
+  count: number,
+): readonly PlannedStatement[] {
+  if (count === 0) return planned;
+  return planned.map((entry) =>
+    entry.operations.kind === 'planned'
+      ? {
+          ...entry,
+          operations: plannedAt(entry.operations.operationIndexes.map((index) => index + count)),
+        }
+      : entry,
+  );
 }
 
 /**

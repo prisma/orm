@@ -20,7 +20,7 @@ const contract = defineContract({}, ({ field, model, type }) => ({
 
 async function createWithValidator(db: Db, collection: 'notes' | 'tags'): Promise<void> {
   const validator =
-    contract.storage.namespaces['__unbound__']?.entries.collection?.[collection]?.validator;
+    contract.storage.namespaces['unbound']?.entries.collection?.[collection]?.validator;
   if (validator === undefined) expect.unreachable(`${collection} has a validator`);
   await db.createCollection(collection, {
     validator: { $jsonSchema: validator.jsonSchema },

@@ -34,7 +34,7 @@ describe('ports/prisma/functional/issues-28151-broken-nested-set', () => {
         await db.public.Post.create({ id: post3Id });
 
         // set() is not part of Prisma 8's RelationMutator — type error + runtime failure.
-        await db.public.User.where({ id: user.id }).update({
+        await db.public.User.where({ id: user.id }).updateFirst({
           posts: (p) =>
             // @ts-expect-error — set() is absent from RelationMutator in Prisma 8
             p.set([{ id: post1Id }, { id: post2Id }, { id: post3Id }]),

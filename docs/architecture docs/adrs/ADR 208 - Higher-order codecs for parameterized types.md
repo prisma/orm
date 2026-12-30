@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Higher-order codecs for parameterized types"
+description: "Every codec has one descriptor with its ID, traits, parameter schema, and a factory that builds the codec from a column's parameters. So `vector(1536)` gives the same type and behaviour everywhere. The schema can come from any library with Standard Schema. A JSON column with a schema comes from an extension, such as the one for arktype. Lookup by table and column no longer holds (ADR 212)."
+x-belongs-to: "/design/subjects/types-and-values.md"
+---
+
 # ADR 208 — Higher-order codecs for parameterized types
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Types and values](../../design/subjects/types-and-values.md). <!-- recall -->
 
 ## Context
 
@@ -141,7 +150,7 @@ Pack authors never construct it. The runtime synthesizes it at contract-load tim
 
 The split mirrors PR #400's `CodecCallContext` / `SqlCodecCallContext` precedent for the per-call context: SQL-domain vocabulary lives in `sql-relational-core`; framework-components stays family-agnostic.
 
-> **Update — a data type's parameters are an arktype schema** ([ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md)). A data type declares its parameters in `params`, an arktype object schema, which is the one place their bounds are written. A codec's `paramsSchema` is that schema, referenced rather than restated (or `params.and(ownKeys)` for a codec with keys of its own). The runtime still consumes `paramsSchema` through Standard Schema as described below. `DataType.params` is typed as arktype's `Type`, so `framework-components` now depends on arktype.
+> **Update — a data type's parameters are a Standard Schema with declared keys** ([ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md), amended 2026-12-01). A data type declares its parameters in `params`, a Standard Schema from any library, which is the one place their bounds are written, and lists their keys beside it in `paramKeys`. A codec's `paramsSchema` holds the data type's parameters plus any keys the codec keeps for itself; a codec joins its data type's exported arktype schema with its own keys (`pgCharacterLengthParams.and(ownKeys)`), since `dataType.params` is a Standard Schema with no `and`. The framework checks data-type parameters only through `~standard.validate`, so the consequence below that `framework-components` stays library-agnostic holds for data types too.
 
 `paramsSchema` is typed as **Standard Schema** (`StandardSchemaV1<P>`), not arktype-specific. The arktype `Type` already implements Standard Schema via its `~standard` getter, so existing arktype-typed descriptors satisfy the new shape transparently while `framework-components` itself takes no dependency on arktype. The runtime calls `paramsSchema['~standard'].validate(typeParams)` synchronously and rejects Promise-returning validators with `RUNTIME.TYPE_PARAMS_INVALID`.
 
@@ -230,7 +239,7 @@ The postgres adapter retains only the non-parameterized raw-JSON / raw-JSONB cod
 
 The transitional `paramsSchema?` and `init?` fields on the SQL `Codec` extension and the `renderOutputType?` field on the SQL `Codec` and Mongo `MongoCodec` extensions (introduced by [ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md)). All three migrated to `CodecDescriptor`. Pack-author column-descriptor factories (`vector(N)`, `charColumn(N)`, `numericColumn(p, s)`, …) are reshaped to return `ColumnTypeDescriptor & { type?: (ctx) => Codec<…> }` for codecs that need no-emit type-level access — the user-call site (`field.column(vector(1536))`) is unchanged.
 
-The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` instance constructor were the previous canonical author surface; they have been retired in favor of class-based codecs and descriptors (`CodecImpl`, `CodecDescriptorImpl`, per-codec column helpers, `satisfies`) as described above. The earlier ADRs that show `defineCodec({...})` examples ([ADR 184](ADR%20184%20-%20Codec-owned%20value%20serialization.md), [ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md), [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md), [ADR 204](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md), [ADR 205](ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)) are accurate as historical records of those decisions, but the authoring shape they show is no longer current — see the retrospective notes at the top of each.
+The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` instance constructor were the previous canonical author surface; they have been retired in favor of class-based codecs and descriptors (`CodecImpl`, `CodecDescriptorImpl`, per-codec column helpers, `satisfies`) as described above. The earlier ADRs that show `defineCodec({...})` examples ([ADR 186](ADR%20186%20-%20Codec-dispatched%20type%20rendering.md), [ADR 202](ADR%20202%20-%20Codec%20trait%20system.md), [ADR 204](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md), [ADR 205](ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)) are accurate as historical records of those decisions, but the authoring shape they show is no longer current — see the retrospective notes at the top of each.
 
 ## Resolves
 
@@ -243,14 +252,12 @@ The legacy `defineCodec({...})` factory and the family-side `mkCodec({...})` ins
 - [ADR 204 — Single-Path Async Codec Runtime](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md). The async codec interface this ADR composes with — `factory(params)(ctx)` returns a `Codec` whose `encode`/`decode` are Promise-returning at the public boundary, and the synthesis bridge wraps existing async codecs without touching their methods.
 - [ADR 206 — Operations as TypeScript functions](ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md). The "function is the signature" precedent applied here.
 - [ADR 212 — AST-bound codec resolution](ADR%20212%20-%20AST-bound%20codec%20resolution.md). Supersedes this ADR's `ParamRef.refs`-based dispatch (§ "Trade-offs") with `CodecRef`-based dispatch; dissolves eight runtime heuristics.
-- [ADR 184 — Codec-owned value serialization](ADR%20184%20-%20Codec-owned%20value%20serialization.md). Established the pattern of codecs owning their representations.
-- [ADR 171 — Parameterized native types in contracts](ADR%20171%20-%20Parameterized%20native%20types%20in%20contracts.md). Established `typeParams` on storage columns.
+- [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md). Says what a codec owns and what the data type it represents owns, including `typeParams` on storage columns.
 - [ADR 168 — Postgres JSON and JSONB typed columns](ADR%20168%20-%20Postgres%20JSON%20and%20JSONB%20typed%20columns.md). Introduced typed JSON columns with Standard Schema. Per-library extensions (`@internal/extension-arktype-json`) now own the typed JSON column shape.
 - [ADR 202 — Codec trait system](ADR%20202%20-%20Codec%20trait%20system.md). The trait system. The `'json-validator'` trait was a transitional gate for the now-deleted `JsonSchemaValidatorRegistry`; both the trait and the registry were retired — JSON-Schema validation lives uniformly inside the resolved codec's `decode` body.
 
 ## Future work
 
-- **`pgEnumCodec` factory audit.** The current factory is a placeholder (enum values aren't parameterized in the curried-factory sense). A separate ticket reshapes it.
 - **Mongo registration migration + Mongo runtime `forColumn`.** Separate follow-up for the Mongo family. Mongo demos don't use parameterized codecs today, so the gap is authoring-time only.
 - **Mongo control-plane unified `codecs:` registration surface.** Aligns Mongo with the SQL family's single-slot shape — separate ticket.
 - **Future schema libraries.** zod, valibot, etc. ship as parallel per-library extensions when each library has a clean serialize / rehydrate story. The arktype-json package is the structural template.

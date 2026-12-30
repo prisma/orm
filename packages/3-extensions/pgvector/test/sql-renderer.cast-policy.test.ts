@@ -1,5 +1,5 @@
 import type { PostgresContract } from '@internal/adapter-postgres/types';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   BinaryExpr,
   ColumnRef,
@@ -26,7 +26,7 @@ describe('pgvector cast policy', () => {
       targetFamily: 'sql',
       profileHash: 'vector-cast-policy',
       roots: {},
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       meta: {},
       storage: {

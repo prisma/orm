@@ -1,0 +1,9 @@
+// use prisma-8
+capabilities {
+  +postgres17
+  +postgresDriver
+}
+
+model User {
+  id Int @id
+}

@@ -19,7 +19,7 @@ const SQL_HOOKS = { normalizeStorage: sqlSortStorage };
 
 const emptyNamespacedStorage = () => ({
   namespaces: {
-    __unbound__: { id: '__unbound__' as const, entries: { table: {} } },
+    unbound: { id: 'unbound' as const, entries: { table: {} } },
   },
 });
 
@@ -45,8 +45,8 @@ describe('computeStorageHash', () => {
     const hash2 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 user: {
@@ -66,8 +66,8 @@ describe('computeStorageHash', () => {
     const hash1 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 a: { columns: { x: { codecId: 'pg/text@1', dataType: 'pg/text' } } },
@@ -82,8 +82,8 @@ describe('computeStorageHash', () => {
     const hash2 = computeStorageHash({
       storage: {
         namespaces: {
-          __unbound__: {
-            id: '__unbound__',
+          unbound: {
+            id: 'unbound',
             entries: {
               table: {
                 b: { columns: { y: { codecId: 'pg/text@1', dataType: 'pg/text' } } },
@@ -127,34 +127,26 @@ describe('computeStorageHash', () => {
 
 describe('computeProfileHash', () => {
   it('returns a bare hex string', () => {
-    const hash = computeProfileHash({
-      capabilities: { postgres: { jsonAgg: true } },
-    });
+    const hash = computeProfileHash({ requiredCapabilities: ['db.lateral'] });
     expect(hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('produces different hashes for different capabilities', () => {
-    const hash1 = computeProfileHash({ capabilities: {} });
-    const hash2 = computeProfileHash({
-      capabilities: { postgres: { jsonAgg: true } },
-    });
+    const hash1 = computeProfileHash({ requiredCapabilities: [] });
+    const hash2 = computeProfileHash({ requiredCapabilities: ['db.lateral'] });
     expect(hash1).not.toBe(hash2);
   });
 
-  it('gives a capability that is off the hash of one that is absent', () => {
-    expect({
-      offFlag: computeProfileHash({
-        capabilities: { postgres: { jsonAgg: true, lateral: false } },
+  it('gives a list the hash of the same keys sorted, without duplicates', () => {
+    expect(
+      computeProfileHash({
+        requiredCapabilities: ['db.returning', 'conn.interactiveTransactions', 'db.returning'],
       }),
-      emptyNamespace: computeProfileHash({
-        capabilities: { postgres: { jsonAgg: true }, sql: { returning: false }, pgvector: {} },
+    ).toBe(
+      computeProfileHash({
+        requiredCapabilities: ['conn.interactiveTransactions', 'db.returning'],
       }),
-    }).toEqual({
-      offFlag: computeProfileHash({ capabilities: { postgres: { jsonAgg: true } } }),
-      emptyNamespace: computeProfileHash({
-        capabilities: { postgres: { jsonAgg: true } },
-      }),
-    });
+    );
   });
 });
 
@@ -244,19 +236,19 @@ describe('the hash input', () => {
       }),
     ).toBe(
       sha256OfJsonText({
-        storage: { namespaces: { __unbound__: { entries: { table: {} }, id: '__unbound__' } } },
+        storage: { namespaces: { unbound: { entries: { table: {} }, id: 'unbound' } } },
       }),
     );
   });
 
-  it('is the capabilities that are on alone for the profile hash', () => {
+  it('is the sorted list of capability keys alone for the profile hash', () => {
     expect(
       computeProfileHash({
-        capabilities: { postgres: { lateral: false, jsonAgg: true }, sql: {} },
+        requiredCapabilities: ['db.returning', 'conn.interactiveTransactions', 'db.lateral'],
       }),
     ).toBe(
       sha256OfJsonText({
-        capabilities: { postgres: { jsonAgg: true } },
+        requiredCapabilities: ['conn.interactiveTransactions', 'db.lateral', 'db.returning'],
       }),
     );
   });
@@ -295,7 +287,7 @@ describe('the hash input', () => {
     expect(
       new Set([
         computeStorageHash({ storage: {}, ...SQL_HOOKS }),
-        computeProfileHash({ capabilities: {} }),
+        computeProfileHash({ requiredCapabilities: [] }),
         computeExecutionHash({ execution: {} }),
       ]).size,
     ).toBe(3);
@@ -307,7 +299,7 @@ describe('assertContractHashes', () => {
     target: 'postgres',
     targetFamily: 'sql',
     storage: { storageHash: 'stale', ...emptyNamespacedStorage() },
-    capabilities: { postgres: { jsonAgg: true } },
+    requiredCapabilities: ['db.lateral'],
     execution: {
       executionHash: 'stale',
       mutations: {
@@ -321,8 +313,8 @@ describe('assertContractHashes', () => {
     },
   };
   const hashes = {
-    storageHash: '97b90d149a4e10a2c6ff9fa84520683581f50206a0392cb8dcc3d1178481086f',
-    profileHash: 'c900606929d935ed17d86346644a9efc399965b0caf9d101157483e080dda590',
+    storageHash: 'e18f641821a143525753e504cec7a4a2f839527e8f37bfd0285810abafc21d9b',
+    profileHash: '70c7c4ec7247a87607a6259b13e84df3a190b4f2d4f9bf892f754db729071824',
     executionHash: '29b849dcefdb0dfe0eb8c99aa95bc8208624ca8e0824b569d36b0e82ec0fbc61',
   };
 

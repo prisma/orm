@@ -2,8 +2,11 @@ import type { BetterAuthOptions } from '@better-auth/core';
 import type { BetterAuthDBSchema, DBFieldAttribute } from '@better-auth/core/db';
 import { resolveStorageTable } from '@prisma/orm-family-sql/contract/resolve-storage-table';
 import type { SqlModelStorage } from '@prisma/orm-family-sql/contract/types';
-import { UNBOUND_DOMAIN_NAMESPACE_ID } from '@prisma/orm-framework/contract/default-namespace';
-import type { ContractField, ContractModelBase } from '@prisma/orm-framework/contract/types';
+import {
+  type ContractField,
+  type ContractModelBase,
+  UNBOUND_NAMESPACE_ID,
+} from '@prisma/orm-framework/contract/types';
 import {
   type BetterAuthModel,
   type BetterAuthReference,
@@ -271,7 +274,7 @@ function invalidNameProblems(models: readonly BetterAuthModel[]): ContractProble
 export function compareContract(input: ComparisonInput): ContractComparison {
   const { contract, betterAuthOptions, namespace } = input;
   const idStrategy = idStrategyOf(betterAuthOptions);
-  const defaultNamespace = defaultNamespaceByTarget[contract.target] ?? UNBOUND_DOMAIN_NAMESPACE_ID;
+  const defaultNamespace = defaultNamespaceByTarget[contract.target] ?? UNBOUND_NAMESPACE_ID;
   const storageNamesIgnoreCase = storageNamesIgnoreCaseByTarget[contract.target] ?? false;
   const expectedModelList = managedModels(input.tables, input);
   const nameProblems: ContractProblem[] = [

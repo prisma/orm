@@ -1,16 +1,25 @@
+---
+type: ADR
+title: "Advisors framework"
+description: "A common way for commands and CI to give advice on the state of a project's migrations, such as \"create a baseline\". Advice has a severity, evidence and suggested commands, and blocks nothing unless a project sets the mode `enforce`."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 101 — Advisors framework
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 
 ## Context
 
-We added a "squash advisor" concept to nudge teams toward keeping a small active migration graph. The same pattern appears in other areas like graph hygiene, preflight effectiveness, and drift hygiene. Rather than hard-coding warnings in individual commands, we want a thin, reusable Advisors framework that evaluates project state and emits actionable, low-noise suggestions
+We added a "squash advisor" concept to nudge teams toward keeping a small active migration graph. The same pattern appears in other areas like graph hygiene and drift hygiene. Rather than hard-coding warnings in individual commands, we want a thin, reusable Advisors framework that evaluates project state and emits actionable, low-noise suggestions
 
 ## Problem
 
 - Hygiene and safety guidance is scattered across commands and hard to tune
 - CI and PPg need consistent, machine-readable diagnostics with suggested actions
 - Teams have different appetites for advisory strictness and noise
-- We need a place for future hygiene checks without bloating lints or runtime hooks
+- We need a place for future hygiene checks without bloating runtime hooks
 
 ## Goals
 
@@ -22,7 +31,7 @@ We added a "squash advisor" concept to nudge teams toward keeping a small active
 
 ## Non-goals
 
-- Per-Plan linting or policy enforcement (covered by ADR 022)
+- Per-Plan policy enforcement
 - Heavy analyzers requiring full SQL parsing or deep DB introspection
 - Replacing human review with automated graph surgery
 
@@ -57,7 +66,6 @@ interface AdvisorContext {
   contract?: object                         // optional JSON contract
   graph?: MigrationGraphSummary             // reconstructed or from index
   ledger?: MigrationLedgerSummary
-  preflight?: PreflightSummary              // cached rollup, not raw artifacts
   config: AdvisorsConfig
   clock: () => Date
 }
@@ -89,7 +97,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 - `migrate graph status`
 - `migrate plan` and `migrate apply --dry-run`
-- Preflight in CI and PPg
+- CI and PPg
 
 ## Surfacing and UX
 
@@ -99,7 +107,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 ## Scope and performance guardrails
 
-- Advisors must run in O(V+E) over the active migration graph and use summaries for preflight
+- Advisors must run in O(V+E) over the active migration graph
 - No heavy SQL parsing, DB sampling, or network calls beyond local context
 - Advisors produce small JSON payloads and avoid logging raw params or PII
 
@@ -125,7 +133,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 ## Alternatives considered
 
 - **Hard-coded warnings in each command**
-- **Folding checks into lints or budgets**
+- **Folding checks into runtime middleware**
 - **Relying solely on documentation**
 
 ## Implementation notes
@@ -143,9 +151,7 @@ type Advisor = (ctx: AdvisorContext) => Promise<Advisory[]>
 
 ## References
 
-- ADR 022 — Lint rule taxonomy & configuration model
 - ADR 047 — Diagnostics artifacts & formats
-- ADR 051 — PPg preflight-as-a-service contract
 - ADR 028 — Migration structure & operations
 - ADR 039 — Migration graph path resolution & integrity
 

@@ -50,9 +50,9 @@ describe('migration new destination snapshot', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONTRACT.TYPES_RENDER_FAILED' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONTRACT.TYPES_RENDER_FAILED' },
     });
     expect(existsSync(project.appMigrationsDir)).toBe(false);
     expect(existsSync(contractSnapshotDir(project.migrationsDir, HASH_TO))).toBe(false);
@@ -69,9 +69,9 @@ describe('migration new without a migration module', () => {
     );
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: { ok: false, error: { code: 'CONFIG.MIGRATION_MODULE_MISSING' } },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG.MIGRATION_MODULE_MISSING' },
     });
     expect(existsSync(project.appMigrationsDir)).toBe(false);
     expect(existsSync(contractSnapshotDir(project.migrationsDir, HASH_TO))).toBe(false);
@@ -87,14 +87,11 @@ describe('migration new without a contract types module', () => {
     }).run(['migration', 'new', '--name', 'refused', '--json'], { cwd: project.dir });
 
     expect(run.exitCode).toBe(2);
-    expect(run.json.at(-1)).toMatchObject({
-      kind: 'result',
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING',
-          why: expect.stringContaining('contract.typesModule'),
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG.CONTRACT_TYPES_MODULE_MISSING',
+        why: expect.stringContaining('contract.typesModule'),
       },
     });
     expect(existsSync(project.appMigrationsDir)).toBe(false);

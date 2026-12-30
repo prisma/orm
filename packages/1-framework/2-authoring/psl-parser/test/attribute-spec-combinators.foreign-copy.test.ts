@@ -41,6 +41,7 @@ function foreignArg(source: string): { arg: ExpressionAst; ctx: ModelAttributeCt
   const value = node?.argList()?.args()[Symbol.iterator]().next().value?.value();
   if (value === undefined) throw new Error('expected one argument');
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: binderContext(),

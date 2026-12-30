@@ -1,7 +1,7 @@
 import type { PrismaConfig } from '@internal/config/config-types';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { spaceMigrationDirectory } from '@internal/migration-tools/spaces';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { relative, resolve } from 'pathe';
 
 /**
@@ -11,7 +11,7 @@ import { relative, resolve } from 'pathe';
  */
 export function baseDirFor(config: Pick<PrismaConfig, 'baseDir'>): string {
   if (config.baseDir === undefined) {
-    throw new InternalError('the orm config section reached a command without baseDir');
+    throw new InvariantError('the orm config section reached a command without baseDir');
   }
   return config.baseDir;
 }

@@ -138,6 +138,26 @@ describe('writeRef', () => {
     expect(content).toEqual({ formatVersion: 1, hash: HASH_B, invariants: ['split-user-name'] });
   });
 
+  it('writes invariants sorted, one per line', async () => {
+    await writeRef(refsDir, 'production', {
+      hash: HASH_B,
+      invariants: ['split-user-name', 'backfill-user-phone'],
+    });
+    const text = await readFile(join(refsDir, 'production.json'), 'utf-8');
+    expect(text).toContain(
+      '"invariants": [\n    "backfill-user-phone",\n    "split-user-name"\n  ]',
+    );
+  });
+
+  it('writes each invariant once', async () => {
+    await writeRef(refsDir, 'production', {
+      hash: HASH_B,
+      invariants: ['split-user-name', 'backfill-user-phone', 'split-user-name'],
+    });
+    const content = JSON.parse(await readFile(join(refsDir, 'production.json'), 'utf-8'));
+    expect(content.invariants).toEqual(['backfill-user-phone', 'split-user-name']);
+  });
+
   it('creates parent directories for slashed names', async () => {
     await writeRef(refsDir, 'envs/staging', ENTRY_A);
     const content = JSON.parse(await readFile(join(refsDir, 'envs', 'staging.json'), 'utf-8'));
@@ -165,7 +185,10 @@ describe('writeRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.INVALID_REF_NAME');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.INVALID_REF_NAME',
+        meta: { ref: { name: '../escape' } },
+      });
     }
   });
 
@@ -211,7 +234,10 @@ describe('readRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'nonexistent' }, filePath: join(refsDir, 'nonexistent.json') },
+      });
     }
   });
 
@@ -416,7 +442,10 @@ describe('deleteRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'nonexistent' }, filePath: join(refsDir, 'nonexistent.json') },
+      });
     }
   });
 
@@ -444,7 +473,10 @@ describe('resolveRef', () => {
       expect.fail('expected error');
     } catch (e) {
       expect(MigrationToolsError.is(e)).toBe(true);
-      expect((e as MigrationToolsError).code).toBe('MIGRATION.UNKNOWN_REF');
+      expect(e).toMatchObject({
+        code: 'MIGRATION.UNKNOWN_REF',
+        meta: { ref: { name: 'production' }, availableRefs: ['staging'] },
+      });
     }
   });
 
@@ -570,9 +602,11 @@ describe('ref file format version', () => {
     });
   });
 
-  it('readRefs reads a ref a release candidate wrote with no format version', async () => {
+  it('readRefs refuses a ref a release candidate wrote with no format version', async () => {
     await writeRefFile('staging', { ...ENTRY_A });
-    expect(await readRefs(refsDir)).toEqual({ staging: ENTRY_A });
+    await expect(readRefs(refsDir)).rejects.toMatchObject({
+      code: 'MIGRATION.FORMAT_VERSION_MISSING',
+    });
   });
 
   it('readRefs refuses a ref with the old schemaVersion field', async () => {

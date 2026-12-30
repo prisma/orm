@@ -1,0 +1,35 @@
+name: Kind of change
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  kind-of-change:
+    name: Kind of change stated
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A merge-queue event carries no description; the check ran on the pull request.
+      - name: Pass in the merge queue
+        if: github.event_name == 'merge_group'
+        run: echo "The description was checked on the pull request."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: github.event_name == 'pull_request'
+        with:
+          node-version-file: .tool-versions
+      - name: Check the description ticks a kind of change
+        if: github.event_name == 'pull_request'
+        run: node .github/workflows/scripts/kind-of-change.mjs

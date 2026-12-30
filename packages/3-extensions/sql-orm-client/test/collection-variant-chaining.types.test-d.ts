@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CollectionRowOf, CollectionTypeStateOf, Ordered } from '../src/collection-types';
+import { all } from '../src/filters';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 
 class TaskCollection extends Collection<PolyContract, 'Task'> {
@@ -55,9 +56,16 @@ describe('variant', () => {
     } | null>();
   });
 
-  test('records its discriminator filter', () => {
+  test('records no filter: a variant names a kind of row, so a write needs where', () => {
     const bugs = tasks.variant('bug');
-    expectTypeOf<CollectionTypeStateOf<typeof bugs>['hasWhere']>().toEqualTypeOf<true>();
+    expectTypeOf<CollectionTypeStateOf<typeof bugs>['hasWhere']>().toEqualTypeOf<boolean>();
+    // @ts-expect-error a variant is not a filter
+    bugs.deleteAll();
+    // @ts-expect-error a variant is not a filter
+    bugs.updateAll({ title: 'x' });
+    bugs.where(all()).deleteAll();
+    bugs.where({ id: 1 }).updateFirst({ title: 'x' });
+    tasks.where({ id: 1 }).variant('bug').deleteAll();
   });
 
   test('on a union of differently ordered collections, the fallback overload drops the order', () => {
@@ -113,9 +121,11 @@ describe('a write on a polymorphic base', () => {
     type TaskRow = CollectionRowOf<TaskCollection>;
     expectTypeOf<Extract<TaskRow, { type: 'bug' }>['severity']>().toEqualTypeOf<string>();
     const titled = tasks.titled('x');
-    expectTypeOf(await titled.update({ title: 'y' })).toEqualTypeOf<TaskRow | null>();
+    expectTypeOf(await titled.updateFirst({ title: 'y' })).toEqualTypeOf<TaskRow | null>();
     expectTypeOf(await titled.deleteAll().toArray()).toEqualTypeOf<TaskRow[]>();
-    expectTypeOf<Awaited<ReturnType<TaskCollection['update']>>>().toEqualTypeOf<TaskRow | null>();
+    expectTypeOf<
+      Awaited<ReturnType<TaskCollection['updateFirst']>>
+    >().toEqualTypeOf<TaskRow | null>();
 
     const withProject = titled.include('project');
     type TaskWithProjectRow = CollectionRowOf<typeof withProject>;
@@ -124,7 +134,7 @@ describe('a write on a polymorphic base', () => {
       Extract<TaskWithProjectRow, { type: 'bug' }>['severity']
     >().toEqualTypeOf<string>();
     expectTypeOf(
-      await withProject.update({ title: 'y' }),
+      await withProject.updateFirst({ title: 'y' }),
     ).toEqualTypeOf<TaskWithProjectRow | null>();
     expectTypeOf(await withProject.deleteAll().toArray()).toEqualTypeOf<TaskWithProjectRow[]>();
   });

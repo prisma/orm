@@ -4,10 +4,10 @@ to: "8.0.0-rc.1"
 changes:
   - id: codec-conformance-harness-moves-to-testkit-packages
     summary: |
-      The database-backed codec conformance harness moves into two dedicated dev-only packages,
-      `@internal/postgres-codec-testkit` and `@internal/sqlite-codec-testkit`. Like every
-      `@internal/*` package they are workspace-private — a published home under the `@prisma/*`
-      scope is a follow-up — so today's consumers are packs developed in this repository. A pack
+      The database-backed codec conformance harness moves into two dedicated dev-only packages
+      of the Prisma repository, one for PostgreSQL and one for SQLite. Prisma does not publish
+      them, so only packs developed in that repository use them; an extension outside it has
+      nothing to change. A pack
       that reached the in-repo harness through a relative cross-package import
       (`../../../3-targets/6-adapters/postgres/test/codec-conformance/harness`) adds the matching
       testkit as a workspace devDependency and imports `runPostgresCodecProjection` /
@@ -48,7 +48,7 @@ changes:
       anyMatch: true
   - id: rendered-ts-literals-are-double-quoted
     summary: |
-      `renderTsLiteral` (`@internal/framework-components/codec`) now returns a double-quoted
+      `renderTsLiteral` (`@prisma/orm-framework/components/codec`) now returns a double-quoted
       TypeScript literal — `"low"` where it used to return `'low'`. It delegates to a single
       shared renderer (`JSON.stringify` plus an explicit U+2028/U+2029 escape), which also
       closes escaping gaps the old implementation had: `\t`, `\v`, `\b`, `\f` and the remaining
@@ -68,7 +68,7 @@ changes:
       anyMatch: true
   - id: driver-spi-splits-query-and-execute
     summary: |
-      The relational driver contract (`SqlQueryable` in `@internal/sql-relational-core`) splits
+      The relational driver contract (`SqlQueryable` in `@prisma/orm-family-sql/relational-core`) splits
       into one streaming path and one statistics path: `query<Row>(request)` returns
       `AsyncIterable<Row>`, and `execute(request)` runs a statement without row output and
       resolves to `SqlStatementStats` (`{ affectedRows }`). The prepared-specific
@@ -92,27 +92,14 @@ changes:
 
 ## `codec-conformance-harness-moves-to-testkit-packages`
 
-The conformance harness that measures a codec's JSON projection against a real database lives in dedicated packages, `@internal/postgres-codec-testkit` and `@internal/sqlite-codec-testkit`. They are workspace-private like every `@internal/*` package (a published `@prisma/*` home is a follow-up), so packs developed in this repository that reached the harness by relative path across the adapter's `test/` directory declare the workspace dependency instead:
-
-```jsonc
-// package.json
-"devDependencies": {
-  "@internal/postgres-codec-testkit": "workspace:*"
-}
-```
-
-```ts
-import { runPostgresCodecProjection } from '@internal/postgres-codec-testkit';
-```
-
-The harness API is the same one the in-repo version had — you supply the connection and the cases; it encodes, stores, projects through your descriptor, executes, and compares the database's JSON against `encodeJson` and back through `decodeJson`. Cases move verbatim. If your `tsconfig.json` widened `rootDir` to make the cross-package relative import resolve, narrow it back to the pack.
+The conformance harness that measures a codec's JSON projection against a real database lives in two dedicated packages of the Prisma repository, one for PostgreSQL and one for SQLite. Prisma does not publish them. A pack developed in that repository that reached the harness by a relative path across the adapter's `test/` directory declares a workspace dependency on the matching package instead, and narrows a `rootDir` it widened for the old import. The harness API is unchanged: you supply the connection and the cases, and it encodes, stores, projects through your descriptor, executes, and compares the database's JSON against `encodeJson` and back through `decodeJson`. An extension outside the repository has nothing to change.
 
 ## `aggregate-result-codecs-are-target-declared`
 
 Aggregate result typing is now declared rather than inferred. A target (or an extension) contributes `SqlAggregateDescriptor`s on `types.aggregateDescriptors`, a sibling of `codecTypes`:
 
 ```ts
-import type { SqlAggregateDescriptor } from '@internal/sql-relational-core/aggregate-descriptor-registry';
+import type { SqlAggregateDescriptor } from '@prisma/orm-family-sql/relational-core/aggregate-descriptor-registry';
 
 const sumOverMoney: SqlAggregateDescriptor = {
   operation: 'sum',

@@ -1,4 +1,15 @@
+---
+type: ADR
+title: "Trait-targeted operation arguments"
+description: "A query operation such as `ilike` can apply to every type with a given trait, such as `textual`, and not only to codecs that it names. A PostgreSQL codec may declare `textual` only if the database accepts its column in `ILIKE`, in `to_tsvector` and in an index on it. Several traits mean all of them. ADR 206 replaced the argument lists: only the field of an operation is declared this way."
+x-belongs-to: "/design/subjects/queries.md"
+x-concerns:
+  - "/design/subjects/types-and-values.md"
+---
+
 # ADR 203 — Trait-targeted operation arguments
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 ## Context
 

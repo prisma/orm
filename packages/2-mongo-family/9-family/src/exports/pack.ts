@@ -8,7 +8,7 @@ import {
 
 const mongoFamilyAttributeSpecs: AuthoringAttributeSpecContributions = mongoAttributeSpecs;
 
-const mongoFamilyPack = {
+const mongoFamilyPackValue = {
   kind: 'family',
   id: 'mongo',
   familyId: 'mongo',
@@ -19,6 +19,13 @@ const mongoFamilyPack = {
     attributeSpecs: mongoFamilyAttributeSpecs,
   },
 } as const satisfies FamilyPackRef<'mongo'>;
+
+type MongoFamilyPackValue = typeof mongoFamilyPackValue;
+
+/** The Mongo family pack's type, by a name a contract's type can use. */
+export interface MongoFamilyPack extends MongoFamilyPackValue {}
+
+const mongoFamilyPack: MongoFamilyPack = mongoFamilyPackValue;
 
 export default mongoFamilyPack;
 export { mongoFamilyEntityTypes, mongoFamilyPslBlockDescriptors };

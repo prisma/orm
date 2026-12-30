@@ -4,6 +4,8 @@ import type { DiffableNode, NodeMismatchExplanation } from '@internal/framework-
 import { freezeNode } from '@internal/framework-components/ir';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import { type SqlDefaultValue, sqlDefaultValuesEqual } from './sql-default-value';
 import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
@@ -133,6 +135,10 @@ export class SqlColumnDefaultIR extends SqlSchemaIRNode implements DiffableNode 
       return node.raw !== undefined && sameExpression(expected.expression, node.raw);
     }
     if (actual.kind !== 'literal') return false;
+    if (expected.kind !== 'literal') {
+      const later: FutureCase = expected.kind;
+      throw new InvariantError(`A column default has the kind "${later}".`);
+    }
     if (this.value !== undefined && node.value !== undefined) {
       return sqlDefaultValuesEqual(this.value, node.value);
     }
@@ -182,6 +188,10 @@ function describeDefault(node: SqlColumnDefaultIR): string {
   const resolved = node.resolved;
   if (resolved === undefined) return node.raw ?? 'no default';
   if (resolved.kind === 'function') return resolved.expression;
+  if (resolved.kind !== 'literal') {
+    const later: FutureCase = resolved.kind;
+    throw new InvariantError(`A column default has the kind "${later}".`);
+  }
   const shown = JSON.stringify(
     node.value === undefined ? resolved.value : jsonOfDefaultValue(node.value),
   );

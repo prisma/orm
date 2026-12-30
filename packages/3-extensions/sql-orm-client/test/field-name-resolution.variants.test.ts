@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { Collection } from '../src/collection';
 import { mapSelectedFieldsToColumns } from '../src/collection-column-mapping';
 import { createCollectionTables } from '../src/collection-tables';
+import { fragmentMember } from '../src/fragments';
 import { createModelAccessor } from '../src/model-accessor';
-import { orm } from '../src/orm';
 import { compileSelect } from '../src/query-plan-select';
 import type { Contract as PolyContract } from './fixtures/polymorphism/generated/contract';
 import polyContractJson from './fixtures/polymorphism/generated/contract.json' with {
@@ -25,15 +25,21 @@ const poly = new PostgresContractSerializer().deserializeContract<PolyContract>(
 
 describe('a select of a field name two variants map to different columns', () => {
   it('reads every such column when the collection is not narrowed', () => {
-    expect(mapSelectedFieldsToColumns(poly, 'public', 'Task', undefined, ['assigneeId'])).toEqual([
-      'bug_assignee_person_id',
-      'feature_assignee_person_id',
-    ]);
+    expect(
+      mapSelectedFieldsToColumns(
+        poly,
+        'public',
+        'Task',
+        createCollectionTables(poly, 'public', 'Task'),
+        undefined,
+        ['assigneeId'],
+      ),
+    ).toEqual(['bug_assignee_person_id', 'features__feature_assignee_person_id']);
   });
 
   it('projects each column on its own table', () => {
     const state = tableState(poly, 'tasks', {
-      selectedFields: ['id', 'bug_assignee_person_id', 'feature_assignee_person_id'],
+      selectedFields: ['id', 'bug_assignee_person_id', 'features__feature_assignee_person_id'],
     });
     const sql = JSON.stringify(compileSelect(poly, 'Task', state).ast);
     expect(sql).toContain('"table":"tasks","column":"bug_assignee_person_id"');
@@ -41,9 +47,16 @@ describe('a select of a field name two variants map to different columns', () =>
   });
 
   it('reads only the narrowed variant column when the collection is narrowed', () => {
-    expect(mapSelectedFieldsToColumns(poly, 'public', 'Task', 'bug', ['assigneeId'])).toEqual([
-      'bug_assignee_person_id',
-    ]);
+    expect(
+      mapSelectedFieldsToColumns(
+        poly,
+        'public',
+        'Task',
+        createCollectionTables(poly, 'public', 'Task'),
+        'bug',
+        ['assigneeId'],
+      ),
+    ).toEqual(['bug_assignee_person_id']);
   });
 });
 
@@ -64,12 +77,9 @@ describe('a relation shorthand filter', () => {
 
 describe('a fragment', () => {
   it('applies to a collection of a variant through a field the variant inherits', () => {
-    const client = orm({
-      runtime: createMockRuntime(),
-      context: buildTestContextFromContract(poly),
-    });
-    const titled = client.fragment({ title: field.column(textColumn) }, (rows) =>
-      rows.where((r) => r.title.eq('x')),
+    const titled = fragmentMember<PolyContract>().fragment(
+      { title: field.column(textColumn) },
+      (rows) => rows.where((r) => r.title.eq('x')),
     );
     const bugs = new Collection(
       { runtime: createMockRuntime(), context: buildTestContextFromContract(poly) } as never,

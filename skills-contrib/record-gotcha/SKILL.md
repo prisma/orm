@@ -1,6 +1,6 @@
 ---
 name: record-gotchas
-description: Capture surprises, workarounds, and rough edges hit while *consuming* the public surface of Prisma 8, Prisma Compute, or Prisma Postgres — anything a real user of these products would experience. Fires whenever an operator (or agent) writes a workaround, hits a surprising failure mode, or finds undocumented behaviour while using one of these three products from the outside (extension authoring, example apps, integration tests, customer reproductions, internal demos, manual repros). Does NOT fire on bugs in code the operator's own team maintains — those are normal product-backlog bugs. In product-team repos (e.g. `prisma-8-ws`), surfaces the gotcha and offers the operator three paths (capture-as-gotcha, file a normal bug, or note-and-move-on). Outside product-team repos (pet projects, hackathon entries, customer codebases), silent-captures into the project's gotchas log AND a Triage-state Linear ticket in the matching gotchas project — no operator escalation. Do not skip the recording step.
+description: Capture surprises, workarounds, and rough edges hit while *consuming* the public surface of Prisma 8, Prisma Compute, or Prisma Postgres — anything a real user of these products would experience. Fires whenever an operator (or agent) writes a workaround, hits a surprising failure mode, or finds undocumented behaviour while using one of these three products from the outside (extension authoring, example apps, integration tests, customer reproductions, internal demos, manual repros). Does NOT fire on bugs in code the operator's own team maintains — those are normal product-backlog bugs. In product-team repos (e.g. prisma/orm for Prisma 8, `prisma-8-ws`), surfaces the gotcha and offers the operator three paths (capture-as-gotcha, file a normal bug, or note-and-move-on). Outside product-team repos (pet projects, hackathon entries, customer codebases), silent-captures into the project's gotchas log AND a Triage-state Linear ticket in the matching gotchas project — no operator escalation.
 ---
 
 # Record a gotcha
@@ -12,13 +12,23 @@ A gotcha is **not** a bug in code your team maintains. If you own the surface an
 This skill is the canonical workflow for capturing gotchas. When the trigger fires:
 
 1. Determine whether you're in a product-team repo or somewhere else — the escalation mode depends on it (see § Escalation mode).
-2. Write a short entry to the matching gotchas log (`gotchas.md` or a per-product file).
+2. Write a short entry to the matching gotchas log (a per-product file or `gotchas.md`; prisma/orm keeps none, as § In prisma/orm says).
 3. File a Triage-state ticket in the matching `*-gotchas` Linear project.
-4. Cross-link the two so future readers can navigate either way.
+4. Where there is a gotchas file, cross-link the entry and the ticket so future readers can navigate either way.
 
 When in doubt about whether something is gotcha-worthy, capture it. The cost of a near-duplicate entry is trivial; the cost of losing the learning is permanent.
 
 > **This skill is not optional for qualifying gotchas.** If you wrote a workaround, consulted source code, or hit a behaviour that didn't match the docs while consuming the product, run this skill before the conversation ends.
+
+## In prisma/orm
+
+prisma/orm keeps no gotchas file: each gotcha is a Linear ticket in the gotchas project of the product it is about (§ The three products; for Prisma 8, the [Prisma 8 gotchas project](https://linear.app/prisma-company/project/pn-gotchas-a6f6f5157a5c/overview)), and nothing else. prisma/orm is a product-team repository for Prisma 8 only. For a Prisma 8 gotcha, first offer the operator the three paths in § Escalation mode. A Prisma Postgres or Prisma Compute gotcha hit here is captured without asking, because the operator is consuming that product from outside. For a Prisma 8 gotcha the operator chose to capture, or any Prisma Postgres or Compute gotcha:
+
+1. **Search that product's gotchas project for a duplicate.** If an open one exists, add your evidence to it as a comment and stop. If the match is closed, compare the version you hit it on with the fix the ticket records. On a version without the fix, the ticket stays closed: comment which release has the fix, or that it is not released yet if no release contains it, and stop. On a version that has the fix, the gotcha has come back: reopen it to `Triage` with a comment saying where it recurred, so it is tracked as open again, and stop. File a new ticket only when there is no match.
+2. **File the ticket** in that project, status `Triage`, no priority, no labels. Its description follows the Linear ticket template below, with the title and each field written from what you observed, since there is no file entry to copy. The `**Source:**` line names where you hit it, for example `examples/prisma7-adoption at a1b2c3d`, so whoever picks the ticket up can reproduce it.
+3. **When it is fixed,** comment with what fixed it (the pull request or release) and close the ticket, so a later search that finds it knows whether the gotcha should still occur.
+
+The rest of this skill (the gotchas file, its entry template, `## Contents`, the commit-SHA permalinks, and the rule that a file entry needs its ticket) applies to repositories that keep a gotchas file.
 
 ---
 
@@ -77,8 +87,9 @@ If you find yourself wanting to file a gotcha for a fourth product (Eclipse, Sla
 
 **Where to record locally**, in priority order:
 
-1. If `docs/prisma-8-gotchas.md`, `docs/compute-gotchas.md`, or `docs/ppg-gotchas.md` exist — append to the matching one.
-2. Otherwise, append to `gotchas.md` at the repo root. Create it (using the bootstrap template below) if missing.
+1. In prisma/orm, follow § In prisma/orm: the ticket is the only record.
+2. Else, if `docs/prisma-8-gotchas.md`, `docs/compute-gotchas.md`, or `docs/ppg-gotchas.md` exist — append to the matching one.
+3. Otherwise, append to `gotchas.md` at the repo root. Create it (using the bootstrap template below) if missing.
 
 ---
 
@@ -86,7 +97,7 @@ If you find yourself wanting to file a gotcha for a fourth product (Eclipse, Sla
 
 How the agent behaves when the trigger fires depends on **which repo it's in**:
 
-- **Product-team repo** (e.g. `prisma-8-ws`, the Compute workspace, the PPg workspace) → **surface the gotcha and offer three paths.** The operator is likely on the affected product's team and is in a position to decide whether this is gotcha-worthy, a regular bug, or already known. Don't capture silently — ask.
+- **Product-team repo** (e.g. prisma/orm for Prisma 8 gotchas, `prisma-8-ws`, the Compute workspace, the PPg workspace) → **surface the gotcha and offer three paths.** The operator is likely on the affected product's team and is in a position to decide whether this is gotcha-worthy, a regular bug, or already known. Don't capture silently — ask.
 - **Any other repo** (customer pet projects, hackathon entries, internal demos, sandbox repos) → **silent capture.** Run the gotcha workflow without escalating. The operator is consuming the product as an outsider; the dogfood signal is exactly the friction they would otherwise not formalize.
 
 If you can't tell which kind of repo you're in, treat it as "other" — silent capture is the safer default for a dogfood pipeline.
@@ -178,7 +189,7 @@ Filed as <TML-XXXX> in <gotchas project name>.
 
 The commit lands alongside the workaround in the same PR. Don't gate the operator's primary work on this — record inline as you finish the workaround.
 
-If you cited a `working tree` path in the Linear ticket because you hadn't committed yet, update the ticket description after the commit lands (replace with a permalink to the committed line range).
+In a repository with a gotchas file: if you cited a `working tree` path in the Linear ticket because you hadn't committed yet, update the ticket description after the commit lands (replace with a permalink to the committed line range).
 
 ---
 
@@ -238,7 +249,7 @@ Used in `gotchas.md` (or the matching per-product file).
 - **Description (Markdown):**
 
 ```markdown
-**Source:** <link to the gotchas.md commit (or working-tree path if uncommitted), including file path and line range>
+**Source:** <with a gotchas file: link to the gotchas.md commit (or working-tree path if uncommitted), including file path and line range. In prisma/orm: the example, branch or commit where you hit it>
 **Product:** Prisma 8 | Prisma Compute | Prisma Postgres
 **Version:** <as in the file entry>
 
@@ -264,7 +275,7 @@ Used in `gotchas.md` (or the matching per-product file).
 <anything that didn't fit the file entry — environment specifics, near-misses, workarounds you tried that failed, etc.>
 ```
 
-After the gotcha-recording commit lands, update the ticket's `**Source:**` line to point at the permalink for the committed line range (Linear MCP supports issue editing).
+In a repository with a gotchas file, after the gotcha-recording commit lands, update the ticket's `**Source:**` line to point at the permalink for the committed line range (Linear MCP supports issue editing).
 
 ### `gotchas.md` (bootstrap, for fresh repos)
 
@@ -349,7 +360,7 @@ If the entry was wrong (rather than fixed), mark it `**Superseded — see <new-e
 - **Filing without searching for duplicates first.** The gotchas projects fill up fast; duplicate tickets dilute the signal.
 - **Recording your own misunderstanding as a product gotcha.** If the docs already cover it, skip. (Honest self-test: would you file a public ticket about this? If no, don't write a gotcha either.)
 - **Burying the workaround in a deeply-nested code comment** instead of the gotcha file. Code comments are for readers of that file. The gotcha file is for the next operator who hits the same trap from a different code path.
-- **Silent-capturing in a product-team repo.** In `prisma-8-ws` (and the Compute / PPg equivalents), surface the gotcha and let the operator pick the path. They may be about to file it as a normal bug or fix it directly.
+- **Silent-capturing in a product-team repo.** In prisma/orm for a Prisma 8 gotcha, `prisma-8-ws` (and the Compute / PPg equivalents), surface the gotcha and let the operator pick the path. They may be about to file it as a normal bug or fix it directly.
 - **Editing existing entries to "improve" them.** Append-mostly. If an entry is wrong, mark it `**Superseded**` and add a new entry; don't rewrite the original.
 - **Filing in the wrong project.** PN bugs go to PN, Compute bugs to Compute, PPg bugs to PPg. If straddling, pick one and mention the second in the body — don't file in two.
 - **Skipping the version field.** The team uses `Version` to know which release to test against when triaging. Without it, the ticket sits.

@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Contract.d.ts structure and relation typing"
+description: "Mostly replaced, although the record doesn't say so: the generated `contract.d.ts` has no `Tables`, `Relations` or `Mappings`, and ADR 250 decides how `Models` looks. What still holds: a model's type has its relations as fields, a relation to many is an array and never null, an optional relation to one can be null, and values of extensions have types of their own, such as `Vector<1536>`."
+x-belongs-to: "/design/subjects/data-contract.md"
+---
+
 # ADR 121 — Contract.d.ts structure and relation typing
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Data contract](../../design/subjects/data-contract.md). <!-- recall -->
 
 ## Context
 

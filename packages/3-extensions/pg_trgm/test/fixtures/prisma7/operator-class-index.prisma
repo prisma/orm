@@ -1,0 +1,16 @@
+generator client {
+  provider        = "prisma-client"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [pg_trgm]
+}
+
+model Post {
+  id    Int    @id
+  title String
+
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
+}

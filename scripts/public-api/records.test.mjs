@@ -79,6 +79,40 @@ describe('the reason of a record', () => {
   });
 });
 
+describe('a break recorded twice', () => {
+  it('is rejected: one record, whose reason names every cause, covers each break', () => {
+    throws(
+      () =>
+        validateRecords('breaks', [breakRecord, { ...breakRecord, reason: 'Another cause.' }], 'f'),
+      (error) =>
+        error instanceof RecordsError &&
+        /record 2 records the same break as record 1: write one record whose reason names every cause/.test(
+          error.message,
+        ),
+    );
+  });
+
+  it('is rejected when the second record has an outdated fingerprint', () => {
+    throws(
+      () =>
+        validateRecords(
+          'breaks',
+          [breakRecord, { ...breakRecord, fingerprint: 'fedcba9876543210' }],
+          'f',
+        ),
+      /record 2 records the same break as record 1/,
+    );
+  });
+
+  it('is accepted for another test of the same export, which is a different break', () => {
+    validateRecords('breaks', [breakRecord, { ...breakRecord, test: 'value' }], 'f');
+  });
+
+  it('is accepted for an earlier release, which a later record of the same export does not repeat', () => {
+    validateRecords('breaks', [breakRecord, { ...breakRecord, lastRelease: '8.0.0-rc.1' }], 'f');
+  });
+});
+
 describe('byLastRelease', () => {
   it('keeps records of the last release, lists earlier ones as removable, and fails later ones', () => {
     const at = (lastRelease) => ({ ...breakRecord, lastRelease });

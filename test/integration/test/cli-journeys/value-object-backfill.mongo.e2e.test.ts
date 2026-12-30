@@ -4,8 +4,8 @@
  * `User.home` holds an `Address` or `null` or nothing, and `User.addresses` a list of them whose elements may be `null`.
  *
  * - B1: `migration plan --backfill Address.zip` writes one `fillStoredKey` per place `Address` is stored, whose value is `placeholder('Address.zip:value')`, and `ops.json` stays empty. `db update` refuses the statement. Once the value is written, `node migration.ts` and `db migrate` fill every object and leave `null`, missing and empty values alone.
- * - B2: `db update` fills `Address.zip` and `Address.floor` with typed temporary values and reports them. A new `Address.seen DateTime` has no temporary value, so the document check stops the apply and names `--backfill Address.seen`.
- * - B3: when `Address` also loses `zip`, the question offers `--rename Address.zip:Address.country` first and says the new field gets a temporary value. `--rename` plans the rename and no fill. `--delete Address.zip --backfill Address.country` writes the placeholder, and once it is filled the apply removes `zip` and fills `country`. A new `DateTime` field has no temporary value, so there the question says it still needs `--backfill`.
+ * - B2: `db update` fills `Address.zip` and `Address.floor` with typed temporary values and reports them. A new `Address.seen Bytes` has no temporary value, so the document check stops the apply and names `--backfill Address.seen`.
+ * - B3: when `Address` also loses `zip`, the question offers `--rename Address.zip:Address.country` first and says the new field gets a temporary value. `--rename` plans the rename and no fill. `--delete Address.zip --backfill Address.country` writes the placeholder, and once it is filled the apply removes `zip` and fills `country`. A new `Bytes` field has no temporary value, so there the question says it still needs `--backfill`.
  * - B4: the same for a field of an embedded model, `Line.code`, in a one-to-many embed: `--backfill Line.code` with `migration plan`, and a temporary value with `db update`.
  *
  * Every journey that applies re-runs its `migration.ts` to reproduce `ops.json`, and ends with a clean `db verify --schema-only`, an empty further plan, and every document accepting an update.
@@ -58,10 +58,10 @@ const ADDRESS = usersPsl('  street String');
 const ADDRESS_WITH_ZIP = usersPsl('  street String\n  zip    String');
 const ADDRESS_WITH_FLOOR = usersPsl('  street String\n  zip    String\n  floor  Int');
 const ADDRESS_WITH_FLOOR_SEEN = usersPsl(
-  '  street String\n  zip    String\n  floor  Int\n  seen   DateTime',
+  '  street String\n  zip    String\n  floor  Int\n  seen   Bytes',
 );
 const ADDRESS_WITH_COUNTRY = usersPsl('  street  String\n  country String');
-const ADDRESS_WITH_SEEN = usersPsl('  street String\n  seen   DateTime');
+const ADDRESS_WITH_SEEN = usersPsl('  street String\n  seen   Bytes');
 
 /** Documents with an `Address` held once, in a list beside a `null` element, as `null`, missing, and in an empty list. */
 const DOCUMENTS: readonly Document[] = [
@@ -277,11 +277,12 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     expect(planned.exitCode, `B1.06: migration plan: ${planned.stdout}\n${planned.stderr}`).toBe(0);
     const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
     expect({
-      pending: parseJsonOutput<{ pendingPlaceholders?: boolean }>(planned).pendingPlaceholders,
+      placeholderPaths: parseJsonOutput<{ placeholderPaths?: readonly string[] }>(planned)
+        .placeholderPaths,
       calls: fillCalls(readFileSync(join(dir, 'migration.ts'), 'utf-8')),
       ops: JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')),
     }).toEqual({
-      pending: true,
+      placeholderPaths: [expect.any(String)],
       calls: [
         "fillStoredKey({collection:'users',field:'addresses',path:'$[*].zip',value:placeholder('Address.zip:value')})",
         "fillStoredKey({collection:'users',field:'home',path:'$.zip',value:placeholder('Address.zip:value')})",
@@ -342,7 +343,7 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     });
     await verifiedAndSettled(ctx, dbName, 'B2.06', async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
 
     await emit(ctx, { psl: ADDRESS_WITH_FLOOR_SEEN }, 'B2.07');
@@ -496,7 +497,7 @@ describe('Journeys (MongoDB): required fields new inside value objects and embed
     });
     await verifiedAndSettled(updateCtx, 'mongo_vo_b4_update', 'B4.15', async () => {
       const further = await runDbUpdate(updateCtx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
   });
 });

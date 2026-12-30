@@ -1,5 +1,5 @@
 import { normalizeSqlBody } from '@internal/sql-schema-ir/naming';
-import { computeContentHash } from '@internal/target-postgres/rls-canonicalize';
+import { computeContentHash } from '@internal/target-postgres/test';
 import {
   PostgresDatabaseSchemaNode,
   PostgresPolicySchemaNode,

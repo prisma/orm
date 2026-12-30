@@ -1,7 +1,5 @@
+export { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
 export {
-  type AuthoredIndexInput,
   type AuthoredIndexMethod,
   exactNameBodyWarning,
-  isAuthoredIndexInput,
-  lowerAuthoredIndex,
 } from '../index-naming';

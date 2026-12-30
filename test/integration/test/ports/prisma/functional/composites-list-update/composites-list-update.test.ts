@@ -58,7 +58,7 @@ describe('ports/prisma/functional/composites/list/update', () => {
   it(
     'set',
     run(async () => {
-      const comment = await db.comment_required_list.where({ id }).update({
+      const comment = await db.comment_required_list.where({ id }).updateFirst({
         country: 'Mars',
         contents: [
           {
@@ -86,7 +86,7 @@ describe('ports/prisma/functional/composites/list/update', () => {
     'set null',
     run(async () => {
       // @ts-expect-error required `contents` list cannot be null
-      const promise = db.comment_required_list.where({ id }).update({
+      const promise = db.comment_required_list.where({ id }).updateFirst({
         country: 'France',
         contents: null,
       });
@@ -98,7 +98,7 @@ describe('ports/prisma/functional/composites/list/update', () => {
   it(
     'set nested list',
     run(async () => {
-      const comment = await db.comment_required_list.where({ id }).update({
+      const comment = await db.comment_required_list.where({ id }).updateFirst({
         country: 'Mars',
         contents: [
           {
@@ -133,7 +133,7 @@ describe('ports/prisma/functional/composites/list/update', () => {
     run(async () => {
       const comment = await db.comment_required_list
         .where({ id })
-        .update((u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })]);
+        .updateFirst((u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })]);
 
       expect(comment).toMatchObject({
         country: 'France',

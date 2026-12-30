@@ -41,4 +41,10 @@ describe('dispositionForCategory', () => {
       expect(dispositionForCategory('observed', category)).toBe('warn');
     }
   });
+
+  it('fails every category under a policy this release does not know', () => {
+    for (const category of ALL_CATEGORIES) {
+      expect(dispositionForCategory('archived', category)).toBe('fail');
+    }
+  });
 });

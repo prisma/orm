@@ -51,7 +51,7 @@ model User {
 `;
 
 const MERGE_WHY = (model: string, collection: string) =>
-  `Drop collection ${collection} would lose the data of model "${model}". The destination stores models "Admin" and "User" in collection "people", and the origin stores them in different collections, so their storage is being merged. Keeping their documents is a data migration, which a plan does not write. With migration plan, write this change as a hand-written migration instead: run prisma migration new, and in the operations of the migration.ts it writes, rewrite the documents of models "Admin" and "User" into collection "people" yourself, with the other operations of the change. Then run that migration.ts to emit its ops.json.`;
+  `Drop collection ${collection} would lose the data of model "${model}". The destination stores models "Admin" and "User" in collection "people", and the origin stores them in different collections, so their storage is being merged. Keeping their documents is a data migration, which a plan does not write. With \`prisma migration plan\`, write this change as a hand-written migration instead: run \`prisma migration new\`; then, in the operations of the migration.ts it writes, rewrite the documents of models "Admin" and "User" into collection "people" yourself, with the other operations of the change; then run that migration.ts to emit its ops.json.`;
 
 describe('Journeys (MongoDB): shared collections', {
   timeout: timeouts.spinUpMongoMemoryServer,

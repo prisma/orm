@@ -37,6 +37,7 @@ function project(schema: string, modelName: string, namespaceName?: string) {
   const model = scope?.models[modelName];
   if (model === undefined) throw new Error(`model ${modelName} missing`);
   const { binder } = createBinder({
+    capabilityMixins: [],
     symbolTable: input.symbolTable,
     sources: input.sources,
     context: createPostgresTestContext(),
@@ -139,6 +140,7 @@ namespace scoped {
       model,
       sources: input.sources,
       binder: createBinder({
+        capabilityMixins: [],
         symbolTable: input.symbolTable,
         sources: input.sources,
         context: createPostgresTestContext(),

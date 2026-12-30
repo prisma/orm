@@ -35,6 +35,7 @@ function fields(
     generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
   });
   const { binder } = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable,
     context: {

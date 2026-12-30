@@ -8,6 +8,8 @@ import { SqlTableIR, type SqlTableIRInput } from './sql-table-ir';
 export interface SqlSchemaIRInput {
   readonly tables: Record<string, SqlTableIR | SqlTableIRInput>;
   readonly annotations?: SqlAnnotations;
+  /** The database's version text, as the database reported it. */
+  readonly databaseVersionText?: string | undefined;
 }
 
 /**
@@ -30,6 +32,8 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
 
   readonly tables: Readonly<Record<string, SqlTableIR>>;
   declare readonly annotations?: SqlAnnotations;
+  /** The database's version text as the database reported it, such as `8.4.3-log`, or `undefined` for a tree derived from a contract or when the database reported none. It is no part of the schema, so the diff never compares it. */
+  declare readonly databaseVersionText?: string | undefined;
 
   constructor(input: SqlSchemaIRInput) {
     super();
@@ -42,6 +46,8 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
       ),
     );
     if (input.annotations !== undefined) this.annotations = input.annotations;
+    if (input.databaseVersionText !== undefined)
+      this.databaseVersionText = input.databaseVersionText;
     freezeNode(this);
   }
 

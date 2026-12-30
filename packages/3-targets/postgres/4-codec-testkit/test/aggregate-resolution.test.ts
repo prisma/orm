@@ -11,7 +11,7 @@
  * server.
  */
 
-import { postgresCodecRegistry } from '@internal/target-postgres/codecs';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
 import { describe, expect, it } from 'vitest';
 import {
   COLUMN,

@@ -74,7 +74,9 @@ withTempDir(({ createTempDir }) => {
 
         expect(graph.exitCode, 'graph exit code').toBe(0);
         expect(graph.presented?.data).not.toHaveProperty('dot');
-        expect(graph.presented?.data).toMatchObject({ ok: true });
+        expect(graph.presented?.data).toMatchObject({
+          spaces: expect.arrayContaining([expect.objectContaining({ spaceId: 'app' })]),
+        });
       },
       timeouts.typeScriptCompilation,
     );
@@ -88,9 +90,7 @@ withTempDir(({ createTempDir }) => {
         expect(emit.exitCode, 'emit').toBe(0);
 
         const graph = await runMigrationGraph(ctx, ['--dot', '--legend', '--json']);
-        const terminal = graph.json.at(-1);
-        const envelope =
-          terminal !== undefined && terminal.kind === 'result' ? terminal.envelope : undefined;
+        const envelope = graph.envelope;
 
         expect(graph.exitCode, 'graph exit code').toBe(2);
         expect(envelope).toMatchObject({

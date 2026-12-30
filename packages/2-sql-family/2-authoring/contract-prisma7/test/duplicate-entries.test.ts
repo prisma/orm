@@ -4,7 +4,7 @@ import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-bindin
 import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { prisma7Contract } from '../src/provider';
-import { postgresSourceContext } from './support';
+import { postgresSourceContext, requiredCapabilities } from './support';
 
 let dir: string | undefined;
 
@@ -17,9 +17,10 @@ async function loadSchema(schema: string) {
   dir = await mkdtemp(join(tmpdir(), 'prisma7-duplicates-'));
   const schemaPath = join(dir, 'schema.prisma');
   await writeFile(schemaPath, schema);
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load(
-    postgresSourceContext([schemaPath]),
-  );
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities,
+  }).source.load(postgresSourceContext([schemaPath]));
 }
 
 describe('prisma7-owned duplicate block entries', () => {

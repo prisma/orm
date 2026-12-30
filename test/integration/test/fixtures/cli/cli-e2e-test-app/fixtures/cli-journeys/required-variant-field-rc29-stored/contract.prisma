@@ -1,0 +1,19 @@
+// use prisma-8
+
+model Task {
+  id    Int    @id
+  title String
+  type  String
+  @@discriminator(type)
+  @@map("task")
+}
+
+model Bug {
+  severity String
+  @@base(Task, "bug")
+}
+
+model Chore {
+  severity String?
+  @@base(Task, "chore")
+}

@@ -1,4 +1,5 @@
 import type { ContractSourceDiagnostic } from '@internal/config/config-types';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { BlockSymbol, PslSpan } from '@internal/psl-parser';
 import { nodePslSpan } from '@internal/psl-parser';
 import type {
@@ -25,7 +26,7 @@ export interface Prisma7SchemaBlock {
   readonly sources: PslSources;
 }
 
-/** A listed extension no pack declares, which the application's contract declares itself. */
+/** A listed extension, which the application's contract declares. */
 export interface DatasourceExtension {
   readonly name: string;
   readonly namespaceId: string;
@@ -37,10 +38,6 @@ export interface ReadDatasourceExtensionsInput {
   readonly datasource: Prisma7SchemaBlock;
   readonly generators: readonly Prisma7SchemaBlock[];
   readonly binding: Prisma7DatabaseExtensions;
-  readonly composedExtensions: ReadonlySet<string>;
-  /** Whether a composed pack's contract declares the extension. */
-  readonly declaredByPack: (extensionName: string) => boolean;
-  readonly defaultNamespaceId: string;
   readonly diagnostics: ContractSourceDiagnostic[];
 }
 
@@ -79,7 +76,7 @@ function text(node: { readonly syntax: SyntaxNode }): string {
 }
 
 /**
- * The datasource `extensions` list: each listed extension no composed pack's contract declares, in the namespace of its `schema:` argument or the default one. An extension a composed pack's contract declares is left to that pack; one the binding names a pack for that is not composed, and arguments the contract cannot describe, are reported.
+ * The datasource `extensions` list: each listed extension, in the namespace of its `schema:` argument, or in the unbound namespace when it names none, since Prisma 7 created such an extension wherever the connection's search path put it. Arguments the contract cannot describe are reported.
  */
 export function readDatasourceExtensions(
   input: ReadDatasourceExtensionsInput,
@@ -127,20 +124,7 @@ export function readDatasourceExtensions(
       invalid(`extensions lists ${text(element)}, which is not an extension name`, span);
       continue;
     }
-    const namespaceId = readArguments(name, call, input) ?? input.defaultNamespaceId;
-    if (input.declaredByPack(name)) continue;
-    const pack = Object.hasOwn(binding.packs, name) ? binding.packs[name] : undefined;
-    if (pack !== undefined && !input.composedExtensions.has(pack.id)) {
-      diagnostics.push(
-        prisma7Diagnostic(
-          'PSL.PRISMA7_EXTENSION_PACK_MISSING',
-          `Extension "${name}" is declared by the "${pack.id}" extension pack, which is not available. ${composePackAdvice(pack)}`,
-          sourceId,
-          span,
-        ),
-      );
-      continue;
-    }
+    const namespaceId = readArguments(name, call, input) ?? UNBOUND_NAMESPACE_ID;
     if (!extensions.has(name)) extensions.set(name, { name, namespaceId, span, sourceId });
   }
   return [...extensions.values()];

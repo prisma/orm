@@ -1,5 +1,7 @@
-import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/foreign-key-materialization';
-import { InternalError } from '@internal/utils/internal-error';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import type { TableProperties } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { ColumnSite } from './declaration-sites';
@@ -17,6 +19,7 @@ import {
   type TableDescription,
   tableKey,
 } from './storage-description';
+import { assertVariantColumnsFitBaseTable } from './variant-refusals';
 
 type VariantStorage = Extract<ModelStorage, { kind: 'baseTable' }>;
 
@@ -98,7 +101,12 @@ export function mergeTables(
     const table = tables.get(key);
     if (table === undefined) continue;
     assertVariantColumnsOnBaseTable(variant, table);
-    variantsByTable.set(key, [...(variantsByTable.get(key) ?? []), variant]);
+    const earlierVariants = variantsByTable.get(key) ?? [];
+    const baseModel = modelOfTable.get(key);
+    if (baseModel !== undefined) {
+      assertVariantColumnsFitBaseTable(variant, table, baseModel, earlierVariants);
+    }
+    variantsByTable.set(key, [...earlierVariants, variant]);
   }
   for (const [key, sharing] of variantsByTable) {
     const table = tables.get(key);
@@ -312,8 +320,8 @@ function refusalError(
     });
   }
   if (first.kind !== 'unique' && first.kind !== 'index') {
-    const later: '%future added value' = first.kind;
-    throw new InternalError(
+    const later: FutureCase = first.kind;
+    throw new InvariantError(
       `The table merge words every shared-table refusal of its own release, not "${later}".`,
     );
   }
@@ -327,7 +335,7 @@ function refusalError(
       refusal.kind === 'unique'
         ? refusal.unique.columns
         : refusal.kind === 'index'
-          ? (refusal.index.columns ?? [])
+          ? (refusal.index.columns ?? []).map(indexColumnName)
           : [],
     );
   const listed = unscoped.map((columns) => `(${columns.join(', ')})`).join(', ');

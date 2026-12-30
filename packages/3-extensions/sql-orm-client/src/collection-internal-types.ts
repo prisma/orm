@@ -1,9 +1,10 @@
 import type { Contract } from '@internal/contract/types';
 import type { ExtractAggregateTypes, SqlStorage } from '@internal/sql-contract/types';
 import type { Collection } from './collection';
-import type { CollectionRowOf, HasRow, RowType } from './collection-types';
+import type { CollectionRowOf, HasRow, HasTypeState, RowType } from './collection-types';
 import type {
   CollectionContext,
+  CollectionFieldsRow,
   CollectionTypeState,
   DefaultCollectionTypeState,
   DefaultModelRow,
@@ -32,10 +33,6 @@ export type CollectionConstructor<TContract extends Contract<SqlStorage>> = new 
   options?: CollectionInit<TContract>,
 ) => Collection<TContract, string, unknown, CollectionTypeState>;
 
-export type WithWhereState<State extends CollectionTypeState> = Omit<State, 'hasWhere'> & {
-  readonly hasWhere: true;
-};
-
 export type WithVariantState<State extends CollectionTypeState, V extends string> = Omit<
   State,
   'variantValue'
@@ -43,12 +40,20 @@ export type WithVariantState<State extends CollectionTypeState, V extends string
   readonly variantValue: V;
 };
 
+/** The type state of a root collection of a relation's target, narrowed when the target is a variant. */
+export type RelatedTypeState<VariantValue extends string | undefined> = [VariantValue] extends [
+  string,
+]
+  ? WithVariantState<DefaultCollectionTypeState, VariantValue>
+  : DefaultCollectionTypeState;
+
 export type IncludedRelationsForRow<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   Row,
   NsId extends string = never,
-> = Omit<Row, keyof DefaultModelRow<TContract, ModelName, NsId>>;
+  VariantValue extends string | undefined = undefined,
+> = Omit<Row, keyof CollectionFieldsRow<TContract, ModelName, VariantValue, NsId>>;
 
 export type IncludeRefinementTerminals =
   | 'all'
@@ -59,10 +64,10 @@ export type IncludeRefinementTerminals =
   | 'create'
   | 'createAll'
   | 'createAndCount'
-  | 'update'
+  | 'updateFirst'
   | 'updateAll'
   | 'updateAndCount'
-  | 'delete'
+  | 'deleteFirst'
   | 'deleteAll'
   | 'deleteAndCount'
   | 'upsert';
@@ -100,12 +105,11 @@ export type IsToManyRelation<
   NsId extends string = never,
 > = RelationCardinality<TContract, ModelName, RelName, NsId> extends '1:N' | 'N:M' ? true : false;
 
-export type IncludeRefinementResult<
-  TContract extends Contract<SqlStorage>,
-  RelatedName extends string,
-  IsToMany extends boolean,
-> =
-  | IncludeRefinementCollection<TContract, RelatedName, unknown, CollectionTypeState, IsToMany>
+export type IncludeRefinementCollectionResult<RelatedName extends string> = HasRow &
+  HasTypeState & { readonly modelName: RelatedName };
+
+export type IncludeRefinementResult<RelatedName extends string, IsToMany extends boolean> =
+  | IncludeRefinementCollectionResult<RelatedName>
   | (IsToMany extends true
       ? IncludeScalar<unknown> | IncludeCombine<Record<string, unknown>>
       : never);
@@ -157,9 +161,9 @@ export type WhereInput<
 > =
   | ((
       model: VariantAwareModelAccessor<TContract, ModelName, VariantValue, NsId>,
-      tools: ModelCallbackTools<TContract, ModelName, NsId>,
-    ) => WhereCallbackResult)
-  | ShorthandWhereFilter<TContract, NsId, ModelName>;
+      tools: ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
+    ) => WhereCallbackResult<TContract>)
+  | ShorthandWhereFilter<TContract, NsId, ModelName, VariantValue>;
 
 export interface IncludeRefinementEvaluation {
   readonly nestedState: import('./types').CollectionState;
@@ -179,4 +183,4 @@ export type IncludeRefinementHandler<
     DefaultCollectionTypeState,
     IsToMany
   >,
-) => IncludeRefinementResult<TContract, RelatedName, IsToMany>;
+) => IncludeRefinementResult<RelatedName, IsToMany>;

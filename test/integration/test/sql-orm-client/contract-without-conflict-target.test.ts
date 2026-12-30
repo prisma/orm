@@ -11,7 +11,7 @@ import { timeouts, withCollectionRuntime } from './integration-helpers';
 import type { PgIntegrationRuntime } from './runtime-helpers';
 
 /**
- * A contract whose required capabilities leave out `sql.insertOnConflictTarget`. The runtime keeps the contract's capabilities as listed, so conflict clauses that name columns are unavailable and a conflict clause that names none still works.
+ * A contract whose required capabilities leave out `db.insertOnConflictTarget`. The runtime keeps the contract's capabilities as listed, so conflict clauses that name columns are unavailable and a conflict clause that names none still works.
  */
 const contract = new PostgresContractSerializer().deserializeContract<Contract>(contractJson);
 const context = createExecutionContext<Contract>({
@@ -45,7 +45,7 @@ describe('integration/contract that does not require insertOnConflictTarget', ()
           users.select('id', 'name').upsert({
             create: { id: 2, name: 'Alice', email: 'alice@example.com', invitedById: null },
             update: { name: 'Alice Updated' },
-            conflictOn: { email: 'alice@example.com' },
+            conflictOn: ['email'],
           }),
         ).rejects.toThrow(missingConflictTarget('upsert()'));
 
@@ -60,7 +60,7 @@ describe('integration/contract that does not require insertOnConflictTarget', ()
         ).rejects.toThrow(missingConflictTarget('createAll()'));
 
         expect({
-          atRuntime: Object.hasOwn(context.contract.capabilities.sql, 'insertOnConflictTarget'),
+          atRuntime: context.contract.requiredCapabilities.includes('db.insertOnConflictTarget'),
           skipped: await users
             .select('id')
             .createAll(

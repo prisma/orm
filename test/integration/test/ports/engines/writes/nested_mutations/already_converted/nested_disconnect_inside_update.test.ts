@@ -18,7 +18,7 @@ describe('ports/engines/writes/nested_mutations/already_converted/nested_disconn
         });
 
         await expect(
-          db.public.Parent.where({ p: 'p1' }).update({
+          db.public.Parent.where({ p: 'p1' }).updateFirst({
             p: 'p2',
             // @ts-expect-error
             childrenOpt: (children) => children.disconnect(),

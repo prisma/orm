@@ -1,4 +1,13 @@
+---
+type: Research
+title: "MongoDB Idioms"
+description: "Which patterns experienced MongoDB developers use for modelling data, queries, updates and operation, each with an example, such as embedding what is read together, and what each would mean for Prisma 8. Written before most of the MongoDB support was built, so it doesn't say what Prisma 8 supports."
+x-belongs-to: "/design/subjects/databases/mongodb.md"
+---
+
 # MongoDB Idioms
+
+> **This page isn't binding.** It belongs to [MongoDB](../design/subjects/databases/mongodb.md), where you find what has been decided. <!-- recall -->
 
 What patterns do experienced MongoDB developers use, expect their tools to support, and consider "the right way to do things"? This doc catalogs the idioms — not the primitives (see [MongoDB primitives reference](mongodb-primitives-reference.md)) but the practices and patterns built on top of them.
 
@@ -282,7 +291,7 @@ db.posts.updateOne(
 )
 ```
 
-**PN implication**: The ORM's `update()` should support `$set` (implicit for plain data) and expose `$inc`, `$currentDate` as Mongo-native extensions.
+**PN implication**: The ORM's `updateFirst()` should support `$set` (implicit for plain data) and expose `$inc`, `$currentDate` as Mongo-native extensions.
 
 ### Atomic array mutations
 

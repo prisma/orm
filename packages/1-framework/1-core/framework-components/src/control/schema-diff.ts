@@ -1,5 +1,6 @@
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { DatabaseCapabilitiesNotProvided } from './database-capabilities-not-provided';
 
 /**
@@ -30,15 +31,6 @@ export interface SchemaDiffIssue<TNode extends DiffableNode = DiffableNode> {
   readonly explanation?: MismatchExplanation;
 }
 
-/**
- * The cause of a mismatch the expected node can name: the two sides hold different values
- * (`differs`), the database may hold the expected value in a form of its own, so the two may
- * mean the same (`possibly-equivalent`), or the database does not provide what the contract
- * requires of it, which no change to its schema fixes (`database-capabilities-not-provided`). A tool that
- * chooses actions from the cause maps every value.
- */
-export type MismatchCause = MismatchExplanation['cause'];
-
 /** Why an actual node is not equal to the expected one, as the expected node explains it. */
 export interface NodeMismatchExplanation {
   /** The explanation as text for people. */
@@ -54,9 +46,11 @@ export interface DatabaseCapabilitiesNotProvidedExplanation {
   readonly notProvided: DatabaseCapabilitiesNotProvided;
 }
 
-export type MismatchExplanation =
-  | NodeMismatchExplanation
-  | DatabaseCapabilitiesNotProvidedExplanation;
+export type MismatchExplanation = NonExhaustive<
+  NodeMismatchExplanation | DatabaseCapabilitiesNotProvidedExplanation,
+  'cause',
+  'text'
+>;
 
 /**
  * The three ways an actual state can fail an expectation: it lacks a node that
@@ -86,7 +80,7 @@ export function issueOutcome(issue: SchemaDiffIssue): ExpectationFailureReason {
   if (hasExpected && hasActual) return 'not-equal';
   if (hasExpected) return 'not-found';
   if (hasActual) return 'not-expected';
-  throw new InternalError(
+  throw new InvariantError(
     `issueOutcome: issue at "${issue.path.join('/')}" carries neither an expected nor an actual node`,
   );
 }
@@ -132,7 +126,7 @@ function siblingKey(node: DiffableNode): string {
 function insertNode(map: Map<string, DiffableNode>, node: DiffableNode): void {
   const key = siblingKey(node);
   if (map.has(key)) {
-    throw new InternalError(
+    throw new InvariantError(
       `diffSchemas: duplicate id among siblings: ${node.nodeKind}/${node.id}`,
     );
   }
@@ -291,28 +285,4 @@ function diffChildren(
   }
 
   return issues;
-}
-
-/**
- * The result of diffing a contract's expected schema against the introspected
- * actual schema: one node-typed issue list. Carries no verdict, verification
- * tree, or counts — those are the verifier's own presentation, built from the
- * same underlying comparison.
- *
- * `TNode` is the concrete schema-IR node the issues carry; it defaults to
- * `DiffableNode`, so this is purely additive — a caller that wants the
- * concrete node opts in (the Postgres planner uses the concrete node type),
- * everyone else keeps the default unchanged.
- */
-export class SchemaDiff<TNode extends DiffableNode = DiffableNode> {
-  readonly issues: readonly SchemaDiffIssue<TNode>[];
-
-  constructor(issues: readonly SchemaDiffIssue<TNode>[]) {
-    this.issues = issues;
-  }
-
-  /** Returns a new `SchemaDiff` narrowed to the issues `keep` returns true for. */
-  filter(keep: (issue: SchemaDiffIssue<TNode>) => boolean): SchemaDiff<TNode> {
-    return new SchemaDiff(this.issues.filter(keep));
-  }
 }

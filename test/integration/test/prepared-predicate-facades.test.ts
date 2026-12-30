@@ -64,7 +64,7 @@ it(
       contract: getTestContract(),
       pg: client,
       extensions: [pgvector],
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [
         {
           name: 'record',

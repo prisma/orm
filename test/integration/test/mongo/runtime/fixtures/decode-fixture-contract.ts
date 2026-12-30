@@ -82,8 +82,8 @@ type DecodeFixtureModels = {
 type DecodeFixtureStorage = {
   readonly storageHash: StorageHashBase<'decode-integration-test'>;
   readonly namespaces: {
-    readonly __unbound__: {
-      readonly id: '__unbound__';
+    readonly unbound: {
+      readonly id: 'unbound';
       readonly kind: 'mongo-namespace';
       readonly entries: {
         readonly collection: {
@@ -110,7 +110,7 @@ export type DecodeFixtureContract = Omit<MongoContract<DecodeFixtureStorage>, 'd
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: DecodeFixtureModels;
       };
     };
@@ -128,7 +128,7 @@ export type DecodeFixtureCodecTypes = {
 };
 
 export type DecodeFixtureFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly User: {
       readonly _id: string;
       readonly name: string;
@@ -162,7 +162,7 @@ export const decodeFixtureContractJson = {
   roots: { users: crossRef('User'), posts: crossRef('Post') },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           User: {
             storage: {
@@ -245,8 +245,8 @@ export const decodeFixtureContractJson = {
   },
   storage: {
     namespaces: {
-      __unbound__: {
-        id: '__unbound__' as const,
+      unbound: {
+        id: 'unbound' as const,
         kind: 'mongo-namespace' as const,
         entries: {
           collection: {

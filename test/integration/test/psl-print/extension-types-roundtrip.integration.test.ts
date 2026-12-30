@@ -126,4 +126,31 @@ model User {
     expect(serializedWithoutCapabilities(printed)).toEqual(serializedWithoutCapabilities(authored));
     expect(printed.storage.storageHash).toBe(authored.storage.storageHash);
   });
+
+  it.each([
+    ['postgis', postgisStack, 'location postgis.Geometry(4326)'],
+    ['citext', citextStack, 'email citext.Citext'],
+  ] as const)(
+    'reads a top-level extension %s {} beside the package type of the same name, and prints it back',
+    async (extension, extensionStack, field) => {
+      const authored = await readPsl(
+        `// use prisma-8
+extension ${extension} {}
+
+model Item {
+  id Int @id
+  ${field}
+}
+`,
+        { stack: extensionStack },
+      );
+      expect(authored.storage.namespaces['public']?.entries['extension']).toMatchObject({
+        [extension]: { name: extension },
+      });
+
+      const { text, sourceSettings } = printContract(authored, extensionStack);
+      const printed = await readPsl(text, { stack: extensionStack, sourceSettings });
+      expect(printed.storage.storageHash).toBe(authored.storage.storageHash);
+    },
+  );
 });

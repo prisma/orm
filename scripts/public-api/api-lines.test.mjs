@@ -25,6 +25,11 @@ describe('exportOfLine', () => {
       'everything from @prisma/orm-target-postgres/adapter',
     ],
     [
+      './contract-types: everything from @prisma/orm-framework/contract/types, as types',
+      './contract-types',
+      'everything from @prisma/orm-framework/contract/types',
+    ],
+    [
       './runtime: augments @prisma/orm-family-sql/c interface Registry, readonly required property x: X',
       './runtime',
       'augments @prisma/orm-family-sql/c interface Registry',

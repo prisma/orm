@@ -226,7 +226,7 @@ describe('Journeys (MongoDB): renames and removals inside value objects and embe
     const after = await documents(dbName);
     await verifiedAndSettled(ctx, dbName, label, async () => {
       const further = await runDbUpdate(ctx, ['--dry-run', '--no-interactive', '--json']);
-      return parseJsonOutput<{ plan: { operations: readonly unknown[] } }>(further).plan.operations;
+      return parseJsonOutput<{ operations: readonly unknown[] }>(further).operations;
     });
     return after;
   }

@@ -11,10 +11,10 @@ describe('postgresAdapterDescriptorMeta data types', () => {
 
 describe('postgresAdapterDescriptorMeta capabilities', () => {
   it('declares none, because every PostgreSQL flag is a fact about the database, which the target declares by version', () => {
-    expect([
-      postgresAdapterDescriptor.capabilities,
-      postgresRuntimeAdapterDescriptor.capabilities,
-    ]).toEqual([{}, {}]);
+    expect({
+      control: Object.hasOwn(postgresAdapterDescriptor, 'capabilities'),
+      runtime: postgresRuntimeAdapterDescriptor.capabilities,
+    }).toEqual({ control: false, runtime: [] });
   });
 });
 

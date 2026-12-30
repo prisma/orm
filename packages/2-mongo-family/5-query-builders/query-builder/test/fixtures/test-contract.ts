@@ -14,7 +14,7 @@ import { blindCast } from '@internal/utils/casts';
 type ValueObjectRef<Name extends string> = {
   readonly kind: 'valueObject';
   readonly plane: 'storage';
-  readonly namespaceId: '__unbound__';
+  readonly namespaceId: 'unbound';
   readonly entityKind: 'valueObject';
   readonly entityName: Name;
 };
@@ -23,7 +23,7 @@ function valueObjectRef<Name extends string>(entityName: Name): ValueObjectRef<N
   return {
     kind: 'valueObject',
     plane: 'storage',
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
     entityKind: 'valueObject',
     entityName,
   };
@@ -244,8 +244,8 @@ type TestValueObjects = {
 type TestStorage = {
   readonly storageHash: StorageHashBase<'test-hash'>;
   readonly namespaces: {
-    readonly __unbound__: {
-      readonly id: '__unbound__';
+    readonly unbound: {
+      readonly id: 'unbound';
       readonly kind: 'mongo-namespace';
       readonly entries: {
         readonly collection: {
@@ -271,13 +271,13 @@ export type TestContract = Omit<MongoContract<TestStorage>, 'domain'> & {
   };
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: {
+      readonly unbound: {
         readonly models: TestModels;
       };
     };
   };
   readonly profileHash: ProfileHashBase<'test-profile'>;
-  readonly capabilities: Record<string, never>;
+  readonly requiredCapabilities: readonly never[];
   readonly extensions: Record<string, never>;
   readonly meta: Record<string, never>;
 };
@@ -295,7 +295,7 @@ export type TestCodecTypes = {
 };
 
 type TestFieldOutputTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Order: {
       readonly _id: string;
       readonly status: string;
@@ -356,7 +356,7 @@ export const testContractJson = {
   },
   domain: {
     namespaces: {
-      __unbound__: {
+      unbound: {
         models: {
           Order: {
             fields: {
@@ -505,8 +505,8 @@ export const testContractJson = {
   storage: {
     storageHash: 'test-hash',
     namespaces: {
-      __unbound__: {
-        id: '__unbound__',
+      unbound: {
+        id: 'unbound',
         kind: 'mongo-namespace',
         collections: {
           orders: { kind: 'mongo-collection' },
@@ -573,7 +573,7 @@ export const testContractJson = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   profileHash: 'test-profile',
   meta: {},

@@ -1,9 +1,10 @@
 import postgresAdapterControl from '@internal/adapter-postgres/control';
 import type { Contract } from '@internal/contract/types';
 import postgresDriverControl from '@internal/driver-postgres/control';
-import sqlFamilyControl, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sqlFamilyControl from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import postgres from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
@@ -11,6 +12,7 @@ import postgresTargetControl from '@internal/target-postgres/control';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../../../../postgres-bootstrap';
 import type { Contract as PortContract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
@@ -71,6 +73,7 @@ async function pushContract(connectionString: string): Promise<void> {
       throw new Error(`Contract push planning failed: ${JSON.stringify(planResult)}`);
     }
     const plan = planResult.plan;
+    await createPrismaTables(driver);
     const runner = postgresTargetControl.createRunner(controlFamily);
     const executeResult = await runner.execute({
       driver,
@@ -80,7 +83,7 @@ async function pushContract(connectionString: string): Promise<void> {
           plan,
           migrationEdges: [
             buildFabricatedMigrationEdge({
-              currentMarkerStorageHash: plan.origin?.storageHash,
+              currentSignatureStorageHash: plan.origin?.storageHash,
               destinationStorageHash: plan.destination.storageHash,
               operationCount: plan.operations.length,
             }),
@@ -122,13 +125,10 @@ describe('ports/prisma/functional/issues-TML-1664-invalid-enum-value-error', () 
         const base = serializer.deserializeContract(
           JSON.parse(JSON.stringify(contractJson)),
         ) as PortContract;
-        const contract = {
-          ...base,
-          capabilities: { ...base.capabilities, returning: { enabled: true } },
-        } as PortContract;
+        const contract = base;
 
-        const db = postgres({ contract, url: connectionString, verifyMarker: false });
-        const runtime = await db.connect();
+        const db = postgres({ contract, url: connectionString, verifyContractSignature: false });
+        await db.connect();
         try {
           const error = await db.orm.public.User.create({
             id: '1',
@@ -139,7 +139,7 @@ describe('ports/prisma/functional/issues-TML-1664-invalid-enum-value-error', () 
           expect(error).toMatchObject({ sqlState: '22P02' });
           expect(error.message).toContain('invalid input value for enum');
         } finally {
-          await runtime.close();
+          await db.close();
         }
       }),
     timeouts.spinUpPpgDev,

@@ -2,7 +2,7 @@
 
 Loaded by `drive-specify-project` and `drive-specify-slice`. Holds prisma-next's spec-authoring conventions — template extensions and tracker / branch linkage.
 
-> **Trial period in effect (ends 2026-06-02).** When any drive-* skill in this category produces a finding, record it in [`findings.md`](./findings.md). Quality bar, tags, and format live in [`drive/trial.md`](../trial.md).
+> **Findings.** When a drive-* skill in this category runs into something a maintainer should act on, file a Linear ticket for it, as [Open process changes](../README.md#open-process-changes) in `drive/README.md` says. The quality bar is in [`drive/trial.md`](../trial.md).
 
 ## Calibration
 

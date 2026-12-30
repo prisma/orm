@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import pg from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pgConnectionConfig } from '../src/session-settings';
+import { createPgPool, pgConnectionConfig } from '../src/session-settings';
 
 const SETTINGS = { DateStyle: 'ISO' } as const;
 
@@ -207,5 +207,48 @@ describe('the connection settings of a connection Prisma opens', () => {
       max: new pg.Pool().options.max,
       idleTimeoutMillis: new pg.Pool().options.idleTimeoutMillis,
     });
+  });
+});
+
+describe('a client of a pool made by createPgPool', () => {
+  const token = async () => 'token';
+
+  it.each([
+    ['string', 'secret'],
+    ['function', token],
+  ])('logs in with the %s password the pool was given', async (_kind, password) => {
+    const pool = createPgPool({ host: '127.0.0.1', port: 1, password }, { DateStyle: 'ISO' });
+    const { Client } = pool as unknown as { readonly Client: typeof pg.Client };
+    const client = new Client(pool.options);
+
+    expect(client.password).toBe(password);
+    await pool.end();
+  });
+});
+
+describe('the password of a connection given a connection string', () => {
+  const token = async () => 'token';
+
+  it.each([
+    ['string', 'secret'],
+    ['function', token],
+  ])('is the %s password the config gives when the url has none', (_kind, password) => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app@db.example.com/app', password }, {})
+        .password,
+    ).toBe(password);
+  });
+
+  it('is the password of the url when the config gives none', () => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app:from-url@db.example.com/app' }, {})
+        .password,
+    ).toBe('from-url');
+  });
+
+  it('is the empty password pg reads from a url without one when the config gives none', () => {
+    expect(
+      pgConnectionConfig({ connectionString: 'postgres://app@db.example.com/app' }, {}).password,
+    ).toBe('');
   });
 });

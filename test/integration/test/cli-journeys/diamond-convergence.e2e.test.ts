@@ -139,8 +139,8 @@ withTempDir(({ createTempDir }) => {
         // Apply C1→C4 to production DB
         const applyProd1 = await runMigrate(production, ['--to', 'production', '--json']);
         expect(applyProd1.exitCode, 'D.06: apply C4 to production').toBe(0);
-        const applyProd1Result = parseJsonOutput<{ migrationsApplied: number }>(applyProd1);
-        expect(applyProd1Result.migrationsApplied, 'D.06: production applied 1').toBe(1);
+        const applyProd1Result = parseJsonOutput<{ migrations: readonly unknown[] }>(applyProd1);
+        expect(applyProd1Result.migrations.length, 'D.06: production applied 1').toBe(1);
 
         // --- Converge: both branches merge to C5 ---
 
@@ -182,25 +182,25 @@ withTempDir(({ createTempDir }) => {
         const applyStaging3 = await runMigrate(staging, ['--to', 'staging', '--json']);
         expect(applyStaging3.exitCode, 'D.08: apply merge to staging').toBe(0);
         const stagingResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          markerHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyStaging3);
-        expect(stagingResult.ok, 'D.08: staging ok').toBe(true);
-        expect(stagingResult.migrationsApplied, 'D.08: staging applied 1 merge').toBe(1);
-        expect(stagingResult.markerHash, 'D.08: staging marker at C5').toBe(c5Hash);
+        expect(stagingResult.mode, 'D.08: staging applied').toBe('apply');
+        expect(stagingResult.migrations.length, 'D.08: staging applied 1 merge').toBe(1);
+        expect(stagingResult.signature.storageHash, 'D.08: staging signature at C5').toBe(c5Hash);
 
         // D.09: apply merge to production DB (C4→C5)
         const applyProd2 = await runMigrate(production, ['--to', 'production', '--json']);
         expect(applyProd2.exitCode, 'D.09: apply merge to production').toBe(0);
         const prodResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          markerHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyProd2);
-        expect(prodResult.ok, 'D.09: production ok').toBe(true);
-        expect(prodResult.migrationsApplied, 'D.09: production applied 1 merge').toBe(1);
-        expect(prodResult.markerHash, 'D.09: production marker at C5').toBe(c5Hash);
+        expect(prodResult.mode, 'D.09: production applied').toBe('apply');
+        expect(prodResult.migrations.length, 'D.09: production applied 1 merge').toBe(1);
+        expect(prodResult.signature.storageHash, 'D.09: production signature at C5').toBe(c5Hash);
 
         // D.10: verify status shows distinct paths for each environment
         const statusStaging = await runMigrationStatus(staging, ['--to', 'staging', '--json']);
@@ -236,13 +236,13 @@ withTempDir(({ createTempDir }) => {
         const applyFresh = await runMigrate(fresh, ['--json']);
         expect(applyFresh.exitCode, 'apply to empty database').toBe(0);
         const freshResult = parseJsonOutput<{
-          ok: boolean;
-          migrationsApplied: number;
-          markerHash: string;
+          mode: string;
+          migrations: readonly unknown[];
+          signature: { storageHash: string };
         }>(applyFresh);
-        expect(freshResult.ok, 'apply to empty database ok').toBe(true);
-        expect(freshResult.markerHash, 'empty-database marker at C5').toBe(c5Hash);
-        expect(freshResult.migrationsApplied, 'shortest path = 3 steps').toBe(3);
+        expect(freshResult.mode, 'apply to empty database applied').toBe('apply');
+        expect(freshResult.signature.storageHash, 'empty-database signature at C5').toBe(c5Hash);
+        expect(freshResult.migrations.length, 'shortest path = 3 steps').toBe(3);
       },
       timeouts.spinUpPpgDev,
     );

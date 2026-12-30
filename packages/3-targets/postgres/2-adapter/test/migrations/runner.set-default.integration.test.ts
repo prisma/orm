@@ -1,9 +1,13 @@
 /**
  * A `setDefault` that changes an existing default runs, whatever its operation class: it carries no postcheck, so the runner never finds it already applied.
  */
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage } from '@internal/sql-contract/types';
 import { col, lit } from '@internal/sql-relational-core/contract-free';
 import { SetDefaultCall } from '@internal/target-postgres/op-factory-call';
@@ -59,7 +63,7 @@ const ticketClosedByDefault: Contract<SqlStorage> = {
   }),
   roots: {},
   domain: applicationDomainOf({ models: {} }),
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
 };

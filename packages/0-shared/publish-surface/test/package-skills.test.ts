@@ -133,7 +133,7 @@ describe.each(facades)('%s', (facade) => {
     expect(metadataValue(packedSkill, 'library_version')).toBe(manifestAt(packedRoot).version);
 
     // The tarball and the repository's tracked tree must serve the same
-    // instructions: the only difference is the package each copy names.
+    // instructions: the only differences are the package and version each copy names.
     const sourceDir = join(repoRoot, 'skills', SKILL_NAME);
     expect(filesUnder(packedSkillDir)).toEqual(filesUnder(sourceDir));
     for (const file of filesUnder(sourceDir)) {
@@ -143,6 +143,13 @@ describe.each(facades)('%s', (facade) => {
       );
     }
     const sourceSkill = readFileSync(join(sourceDir, 'SKILL.md'), 'utf8');
-    expect(packedSkill).toBe(sourceSkill.replace(/^(\s+)library:.*$/m, `$1library: '${facade}'`));
+    expect(packedSkill).toBe(
+      sourceSkill
+        .replace(/^(\s+)library:.*$/m, `$1library: '${facade}'`)
+        .replace(
+          /^(\s+)library_version:.*$/m,
+          `$1library_version: '${manifestAt(packageDir(facade)).version}'`,
+        ),
+    );
   }, 60_000);
 });

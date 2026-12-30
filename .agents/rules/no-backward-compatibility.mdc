@@ -1,43 +1,19 @@
 ---
-description: Do not add backward-compatibility shims or migration scaffolding
+description: Keep a replaced GA API working; change internal code and anything below GA outright
 globs: ["packages/**"]
 alwaysApply: false
 ---
 
-# No Backward Compatibility or Migration Paths
+# Backward compatibility: only for what is GA
 
-## Rule
+Users rely on what is Generally Available (GA): [What stays compatible](../../docs/oss/versioning.md#what-stays-compatible) promises that no 8.x release breaks it. Nobody outside this repository relies on internal code, and what is below GA may change in any release. [`levels.ts`](../../packages/0-shared/publish-surface/src/levels.ts) says which packages are GA; a name that starts with `ea_`, `preview_` or `rc_` is below GA in any package. The names in [`kept-level-names.json`](../../packages/9-public/kept-level-names.json) are the exception: treat them as GA.
 
-**This project has no external consumers. Do NOT add:**
-- Backward compatibility code or APIs
-- Migration paths or deprecation warnings
-- Comments explaining "legacy" or "old" vs "new" approaches
-- Test fixtures or examples showing old patterns alongside new ones
-- Code comments documenting what changed or why it changed
+**Something GA** (an exported name, a command or flag, an error code, a config key, a contract form, a stored file or table):
 
-## What to Do Instead
+- Add the new form beside the old one, mark the old one deprecated, and keep a test of it. It goes in the next major version.
+- Move our own code, examples and docs to the new form.
 
-**Directly change the implementation:**
-- Remove old code entirely
-- Update all references to use the new approach
-- Update design docs to reflect the current state (not the transition)
-- Update tests to only test the current approach
-- Delete obsolete examples or fixtures
+**Internal code and anything below GA:**
 
-## Rationale
-
-Since this project has no external consumers, maintaining backward compatibility creates unnecessary complexity and technical debt. The codebase should reflect the current design, not preserve history of how it evolved.
-
-## Examples
-
-**Bad:**
-- Adding "legacy" codecs alongside new ones
-- Keeping old test fixtures "for reference"
-- Comments like "Legacy support - will be removed in future"
-- Deprecation warnings or migration helpers
-
-**Good:**
-- Delete old code completely
-- Update all references immediately
-- Update design docs to show current state only
-- Tests only exercise current patterns
+- Change it, update every reference, and delete the old code, its tests and its fixtures. Add no alias, shim or deprecation warning.
+- Describe the current design in code and docs, not how it changed. What users of a package below GA must do goes in an [upgrade instruction](../../upgrade-instructions/README.md).

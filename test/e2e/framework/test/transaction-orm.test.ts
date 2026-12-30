@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import arktypeJson from '@prisma/orm-extension-arktype-json/runtime';
 import pgvector from '@prisma/orm-extension-pgvector/runtime';
-import type { Runtime } from '@prisma/orm-postgres/family-runtime';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
@@ -30,9 +29,8 @@ async function withPostgresClient(
       url: connectionString,
       extensions: [pgvector, arktypeJson],
     });
-    let runtime: Runtime | undefined;
     try {
-      runtime = await db.connect();
+      await db.connect();
 
       // Warm up the runtime so that contract verification (which acquires its
       // own connection) runs before the first transaction.  PGlite only allows
@@ -42,7 +40,7 @@ async function withPostgresClient(
 
       await callback(db);
     } finally {
-      await runtime?.close();
+      await db.close();
     }
   });
 }

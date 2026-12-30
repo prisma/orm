@@ -6,10 +6,10 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   autoincrement,
   createComposedAuthoringHelpers,
-  defineContract,
   field,
   model,
 } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { assemblePostgresCodecRegistryWithBuiltins } from '@internal/target-postgres/codecs';
 import postgresPack from '@internal/target-postgres/pack';
 import { postgresCreateNamespace } from '@internal/target-postgres/types';

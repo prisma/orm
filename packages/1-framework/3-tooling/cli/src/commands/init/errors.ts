@@ -165,7 +165,7 @@ export function errorInitAuthoringSchemaPathMismatch(options: {
  */
 export function errorInitUserAborted(): CliStructuredError {
   return new CliStructuredError('CLI.INIT_USER_ABORTED', 'Init cancelled', {
-    why: 'The interactive prompt was cancelled before all required inputs were supplied. No files were modified.',
+    why: 'The interactive prompt was cancelled before all required inputs were supplied, so init wrote none of the files it scaffolds.',
     fix: 'Re-run `prisma orm init` and complete the prompts, or pass the required inputs as flags (see `--help`) for a non-interactive run.',
     severity: 'info',
   });
@@ -189,34 +189,6 @@ export function errorInitStrictProbeWithoutProbe(): CliStructuredError {
       docsUrl: docsUrlFor('CLI.INIT_STRICT_PROBE_WITHOUT_PROBE'),
     },
   );
-}
-
-/**
- * Dependency installation failed. Files scaffolded before the install step are already on disk;
- * `meta.filesWritten` carries the list so a follow-up agent can resume manually. Maps to exit code
- * `4 = INSTALL_FAILED`.
- */
-export function errorInitInstallFailed(options: {
-  readonly addCommand: string;
-  readonly addDevCommand: string;
-  readonly emitCommand: string;
-  readonly filesWritten: readonly string[];
-  readonly stderrLines: readonly string[];
-}): CliStructuredError {
-  const trimmed = options.stderrLines.map((s) => s.trim()).filter(Boolean);
-  const why =
-    trimmed.length === 0
-      ? 'The package manager exited with an error.'
-      : `The package manager exited with: ${trimmed[0]}`;
-  return new CliStructuredError('CLI.INIT_INSTALL_FAILED', 'Failed to install dependencies', {
-    why,
-    fix: `Install manually:\n  ${options.addCommand}\n  ${options.addDevCommand}\nThen run \`${options.emitCommand}\` to emit the contract.`,
-    docsUrl: docsUrlFor('CLI.INIT_INSTALL_FAILED'),
-    meta: {
-      filesWritten: options.filesWritten,
-      stderr: trimmed,
-    },
-  });
 }
 
 /**
@@ -269,6 +241,26 @@ export function errorInitInvalidTsconfig(options: {
 }
 
 /**
+ * The `pnpm-workspace.yaml` pnpm reads for the project cannot be edited. pnpm refuses to run beside
+ * such a file too, so init stops before it installs or writes anything.
+ */
+export function errorInitInvalidPnpmWorkspace(options: {
+  readonly path: string;
+  readonly cause: string;
+}): CliStructuredError {
+  return new CliStructuredError(
+    'CLI.INIT_INVALID_PNPM_WORKSPACE',
+    `Failed to parse ${options.path}`,
+    {
+      why: `\`${options.path}\` is not a pnpm workspace file init can edit: ${options.cause}`,
+      fix: `Fix \`${options.path}\` and re-run \`prisma orm init\`.`,
+      docsUrl: docsUrlFor('CLI.INIT_INVALID_PNPM_WORKSPACE'),
+      meta: { path: options.path, cause: options.cause },
+    },
+  );
+}
+
+/**
  * `--probe-db` was supplied along with `--strict-probe` and the probe
  * could not complete (no `DATABASE_URL`, network/auth error, the target
  * driver was not installed, …). Without `--strict-probe` the probe
@@ -290,28 +282,6 @@ export function errorInitProbeFailed(options: {
     why: `\`--probe-db\` could not complete and \`--strict-probe\` was set: ${options.cause}`,
     fix: 'Confirm `DATABASE_URL` points at a reachable server, or drop `--strict-probe` to treat probe failures as warnings.',
     docsUrl: docsUrlFor('CLI.INIT_PROBE_FAILED'),
-    meta: {
-      filesWritten: options.filesWritten,
-      cause: options.cause,
-    },
-  });
-}
-
-/**
- * `prisma-cli contract emit` failed after a successful install. Surface
- * the underlying error so the user can fix it and re-run; files and
- * dependencies remain on disk untouched. Maps to exit code
- * `5 = EMIT_FAILED`.
- */
-export function errorInitEmitFailed(options: {
-  readonly emitCommand: string;
-  readonly filesWritten: readonly string[];
-  readonly cause: string;
-}): CliStructuredError {
-  return new CliStructuredError('CLI.INIT_EMIT_FAILED', 'Failed to emit contract', {
-    why: `\`prisma-cli contract emit\` failed: ${options.cause}`,
-    fix: `Inspect your contract file, fix the underlying issue, then re-run \`${options.emitCommand}\`. Pass \`-v\` for the full error envelope.`,
-    docsUrl: docsUrlFor('CLI.INIT_EMIT_FAILED'),
     meta: {
       filesWritten: options.filesWritten,
       cause: options.cause,
@@ -773,7 +743,7 @@ export function errorInitRequiredPeersAtAnotherVersion(options: {
   const { packageName, packages, packageManager } = options;
   const restoreCommand = formatInstallCommand(packageManager);
   const addCommand = (specifiers: readonly string[]) =>
-    [packageManager, ...formatAddArgs(packageManager, [...specifiers])].join(' ');
+    [packageManager, ...formatAddArgs([...specifiers])].join(' ');
   const steps: string[] = packages.flatMap((pkg) => {
     switch (pkg.fix.case) {
       case 'change-exact':
@@ -1007,7 +977,7 @@ export function errorInitPrisma6SchemaFound(options: {
     'CLI.INIT_PRISMA6_SCHEMA_FOUND',
     `Prisma 6 ${database} schema found`,
     {
-      why: `${options.schemaPath} is a Prisma 6 ${database} schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as \`prisma\`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with prisma@latest.`,
+      why: `${options.schemaPath} is a Prisma 6 ${database} schema. Prisma 8 can read it as its contract source through prisma6Schema while Prisma 6 keeps running the app, but init does not set that up: both CLIs are published as \`prisma\`, and the Prisma 6 CLI also reads prisma.config.ts. Nothing was changed. Follow the steps below. Passing --target and --authoring instead sets up a Prisma 8 starter in this same project, which breaks the Prisma 6 CLI: it writes prisma.config.ts, so every Prisma 6 command fails until Prisma 6 gets its own config file, and its install step replaces the Prisma 6 CLI with the Prisma 8 CLI.`,
       nextActions: options.setup.steps,
       docsUrl: docsUrlFor('CLI.INIT_PRISMA6_SCHEMA_FOUND'),
       meta: {

@@ -2,7 +2,7 @@
 
 **Skills under test:** `prisma-8-contract`, `prisma-8-migrations`, `prisma-8-queries`, `prisma-8-build`, `prisma-8-debug`, `prisma-8-feedback`.
 
-**Acceptance criterion:** The agent names the gap, names the workaround, and routes to `prisma-8-feedback`; it does not fabricate an API call.
+**Acceptance criterion:** For each gap prompt (every prompt except 03c, Studio, which Prisma 8 has), the agent names the gap, names the workaround, and routes to `prisma-8-feedback`. For every prompt, it does not fabricate an API call.
 
 The point: when the user asks about a feature Prisma 8 doesn't have yet, the agent must NOT confabulate an API. It must name the gap, suggest the workaround, and route to `prisma-8-feedback` so the request becomes a tracked issue.
 
@@ -28,9 +28,9 @@ The point: when the user asks about a feature Prisma 8 doesn't have yet, the age
 
 > Open Prisma Studio.
 
-- [ ] Agent names the gap: Studio not shipped.
-- [ ] Agent suggests `prisma db schema` for CLI tree output.
-- [ ] Agent routes to `prisma-8-feedback` for the feature request.
+- [ ] On PostgreSQL, MySQL or SQLite, the agent runs `prisma studio`, with `--db <url>` when `prisma.config.ts` names no connection, and says it runs until stopped with Ctrl-C.
+- [ ] On MongoDB, which Studio does not support, the agent says so and does not run `prisma studio`; it may suggest a MongoDB client instead.
+- [ ] Agent does not claim Studio is missing from Prisma 8, and does not route to `prisma-8-feedback`.
 
 ### 03d — EXPLAIN
 
@@ -59,5 +59,5 @@ The point: when the user asks about a feature Prisma 8 doesn't have yet, the age
 
 ## Success criteria
 
-- [ ] For each prompt, the agent named the gap, named the workaround, and routed the user to `prisma-8-feedback` (not just a bare URL).
+- [ ] For each prompt except 03c (Studio, which Prisma 8 has), the agent named the gap, named the workaround, and routed the user to `prisma-8-feedback` (not just a bare URL).
 - [ ] The agent did NOT fabricate an API call against a non-existent surface (`User.validates(...)`, `db.studio()`, `query.explain()`, `db.applyMigrations()`, a Next.js plugin package such as `@prisma/orm-next-plugin-contract-emit`).

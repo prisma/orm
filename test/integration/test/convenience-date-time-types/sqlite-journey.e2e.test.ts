@@ -10,9 +10,9 @@ import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
 import { withTempDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
+  dbVerifyIssues,
   type JourneyContext,
   latestMigrationDirName,
-  parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
   runDbVerify,
@@ -114,7 +114,7 @@ async function planAndMigrate(ctx: SqliteJourney, name: string, origin?: string)
 
 function emittedCodecs(ctx: SqliteJourney): Record<string, string | undefined> {
   const contract = JSON.parse(readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8'));
-  const columns = contract.storage.namespaces.__unbound__.entries.table.event.columns;
+  const columns = contract.storage.namespaces.unbound.entries.table.event.columns;
   return Object.fromEntries(
     Object.keys(COLUMN_CODECS).map((name) => [name, columns[name]?.codecId]),
   );
@@ -165,9 +165,7 @@ withTempDir(({ createTempDir }) => {
 
         const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
         expect(verify.exitCode, `db verify\n${output(verify)}`).toBe(0);
-        expect(
-          parseJsonOutput<{ schema: { issues: readonly unknown[] } }>(verify).schema.issues,
-        ).toEqual([]);
+        expect(dbVerifyIssues(verify)).toEqual([]);
 
         const db = client(ctx);
         const before = Date.now();
@@ -304,7 +302,7 @@ withTempDir(({ createTempDir }) => {
         const emittedExplicit = readFileSync(join(ctx.testDir, 'contract.json'), 'utf-8');
 
         expect(emittedBare).toBe(emittedExplicit);
-        const columns = JSON.parse(emittedBare).storage.namespaces.__unbound__.entries.table.event
+        const columns = JSON.parse(emittedBare).storage.namespaces.unbound.entries.table.event
           .columns as Record<string, { codecId: string; dataType: string }>;
         expect(
           Object.fromEntries(

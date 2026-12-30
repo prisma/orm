@@ -50,8 +50,8 @@ describe('extractSqlDdl', () => {
 
   it('skips non-DDL statements', () => {
     const ops = [
-      sqlOperation('marker.write', [
-        { description: 'write marker', sql: 'INSERT INTO _prisma_marker VALUES ($1)' },
+      sqlOperation('signature.write', [
+        { description: 'write signature', sql: 'INSERT INTO _prisma_marker VALUES ($1)' },
       ]),
     ];
     expect(extractSqlDdl(ops)).toEqual([]);
@@ -109,7 +109,7 @@ describe('SqlControlFamilyInstance OperationPreviewCapable', () => {
         kind: 'adapter',
         types: {},
         // biome-ignore lint/suspicious/noExplicitAny: minimal stub for capability test
-        create: () => ({ introspect: () => ({}), readMarker: () => null }) as any,
+        create: () => ({ introspect: () => ({}), readSignature: () => null }) as any,
       },
       extensions: [],
       codecTypeImports: [],

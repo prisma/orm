@@ -1,9 +1,14 @@
 import { DatabaseSync } from 'node:sqlite';
-import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import {
+  type Contract,
+  coreHash,
+  profileHash,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import type { SqlMigrationPlanOperation } from '@internal/family-sql/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, type StorageColumn } from '@internal/sql-contract/types';
+import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -57,7 +62,7 @@ function contractOf(columns: Record<string, StorageColumn>): Contract<SqlStorage
     }),
     roots: {},
     domain: applicationDomainOf({ models: {} }),
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -65,29 +70,45 @@ function contractOf(columns: Record<string, StorageColumn>): Contract<SqlStorage
 
 const introspector = createTestSqliteControlAdapter();
 
+/** Plans `to` from `from`, an empty database when null, applies the plan, and gives the ids of its operations. */
+async function migrate(
+  driver: ReturnType<typeof createMemoryDriver>,
+  from: Contract<SqlStorage> | null,
+  to: Contract<SqlStorage>,
+): Promise<readonly string[]> {
+  const result = sqliteTargetDescriptor.createPlanner(controlAdapter).plan({
+    contract: to,
+    schema:
+      from === null
+        ? emptySchema
+        : (sqliteTargetDescriptor.migrations.contractToSchema(
+            from,
+            frameworkComponents,
+          ) as SqlSchemaIR),
+    policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+    fromContract: from,
+    origin: null,
+    statements: [],
+    frameworkComponents,
+    spaceId: APP_SPACE_ID,
+    snapshotsImportPath: '../../snapshots',
+  });
+  if (result.kind !== 'success') throw new Error('expected planner success');
+  const operations = (await Promise.all(
+    result.plan.operations,
+  )) as SqlMigrationPlanOperation<unknown>[];
+  for (const operation of operations) {
+    for (const { sql, params } of operation.execute) await driver.query(sql, params);
+  }
+  return operations.map((operation) => operation.id);
+}
+
 describe('a raw column on SQLite', () => {
   it('is created with its text as written, and verifies with no findings', async () => {
     const driver = createMemoryDriver();
     try {
       const contract = contractOf({ shape: raw('circle'), label: raw('character varying(10)') });
-      const result = sqliteTargetDescriptor.createPlanner(controlAdapter).plan({
-        contract,
-        schema: emptySchema,
-        policy: { allowedOperationClasses: ['additive'] },
-        fromContract: null,
-        origin: null,
-        statements: [],
-        frameworkComponents,
-        spaceId: APP_SPACE_ID,
-        snapshotsImportPath: '../../snapshots',
-      });
-      if (result.kind !== 'success') throw new Error('expected planner success');
-      const operations = (await Promise.all(
-        result.plan.operations,
-      )) as SqlMigrationPlanOperation<unknown>[];
-      for (const operation of operations) {
-        for (const { sql } of operation.execute) await driver.query(sql);
-      }
+      await migrate(driver, null, contract);
 
       const schema = await introspector.introspect(driver);
       const verified = familyInstance.verifySchema({
@@ -113,6 +134,60 @@ describe('a raw column on SQLite', () => {
       await driver.close();
     }
   });
+
+  const varchar: StorageColumn = {
+    many: false,
+    dataType: 'sqlite/character-varying',
+    codecId: 'sql/varchar@1',
+    nullable: true,
+  };
+
+  it.each([
+    {
+      change: 'a varchar type to its declared text',
+      from: varchar,
+      to: raw('CHARACTER VARYING'),
+      planned: [],
+    },
+    {
+      change: 'the declared text of a varchar type to the type',
+      from: raw('CHARACTER VARYING'),
+      to: varchar,
+      planned: [],
+    },
+    {
+      change: 'a varchar type to its text in lower case, which SQLite reports as another type',
+      from: varchar,
+      to: raw('character varying'),
+      planned: ['recreateTable.item'],
+    },
+  ])(
+    'changes from $change with a plan the database verifies after',
+    async ({ from, to, planned }) => {
+      const driver = createMemoryDriver();
+      try {
+        await migrate(driver, null, contractOf({ size: from }));
+        const operations = await migrate(
+          driver,
+          contractOf({ size: from }),
+          contractOf({ size: to }),
+        );
+        const verified = familyInstance.verifySchema({
+          contract: contractOf({ size: to }),
+          schema: await introspector.introspect(driver),
+          strict: true,
+          frameworkComponents,
+        });
+
+        expect({ operations, issues: verified.schema.issues }).toEqual({
+          operations: planned,
+          issues: [],
+        });
+      } finally {
+        await driver.close();
+      }
+    },
+  );
 
   it('reports a type the database declares differently', async () => {
     const driver = createMemoryDriver();

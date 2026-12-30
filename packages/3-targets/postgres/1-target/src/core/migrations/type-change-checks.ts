@@ -95,7 +95,13 @@ export function withChecksAroundTypeChanges(input: {
       .filter(({ last }) => last === index)
       .map(
         ({ schemaName, tableName, check }) =>
-          new AddCheckConstraintCall(schemaName, tableName, check.name, check.expression),
+          new AddCheckConstraintCall(
+            schemaName,
+            tableName,
+            check.name,
+            check.expression,
+            undefined,
+          ),
       ),
   ]);
 }

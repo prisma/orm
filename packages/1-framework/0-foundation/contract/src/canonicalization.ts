@@ -1,6 +1,7 @@
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { JsonObject } from '@internal/utils/json';
+import { sortedCapabilityKeys } from './capability-keys';
 import type { Contract } from './contract-types';
 
 /**
@@ -27,7 +28,7 @@ const TOP_LEVEL_ORDER = [
   'domain',
   'storage',
   'execution',
-  'capabilities',
+  'requiredCapabilities',
   'extensions',
   'defaultControlPolicy',
   'meta',
@@ -102,9 +103,7 @@ export interface CanonicalizeContractOptions {
 }
 
 /**
- * Object-form variant of {@link canonicalizeContract}. Exported because the
- * emitter writes the canonical contract through a separate JSON-stringify
- * pass and consumes the structured object directly.
+ * The contract in its canonical form: every section normalised and every key sorted. The emitter writes it with its own JSON-stringify pass.
  */
 export function canonicalizeContractToObject(
   contract: Contract,
@@ -121,15 +120,21 @@ export function canonicalizeContractToObject(
     storage: serialized['storage'],
     ...ifDefined('execution', serialized['execution']),
     extensions: serialized['extensions'],
-    capabilities: serialized['capabilities'],
+    requiredCapabilities: sortedRequiredCapabilities(serialized['requiredCapabilities']),
     ...ifDefined('defaultControlPolicy', serialized['defaultControlPolicy']),
     meta: serialized['meta'],
   };
   return orderTopLevel(canonicalizeSections(normalized, options.normalizeStorage));
 }
 
+function sortedRequiredCapabilities(value: unknown): unknown {
+  return Array.isArray(value) && value.every((key) => typeof key === 'string')
+    ? sortedCapabilityKeys(value)
+    : value;
+}
+
 /**
- * Applies the canonicalization rules to top-level contract sections, keyed by their contract names (`storage`, `capabilities`, `execution`, ...): the family's `normalizeStorage` applied to `storage`, then every key sorted. No value is left out.
+ * Applies the canonicalization rules to top-level contract sections, keyed by their contract names (`storage`, `requiredCapabilities`, `execution`, ...): the family's `normalizeStorage` applied to `storage`, then every key sorted. No value is left out.
  */
 export function canonicalizeSections(
   sections: Record<string, unknown>,
@@ -142,11 +147,4 @@ export function canonicalizeSections(
   return blindCast<Record<string, unknown>, 'sorting a record preserves its outer object shape'>(
     sortObjectKeys(withNormalStorage),
   );
-}
-
-export function canonicalizeContract(
-  contract: Contract,
-  options: CanonicalizeContractOptions,
-): string {
-  return JSON.stringify(canonicalizeContractToObject(contract, options), null, 2);
 }

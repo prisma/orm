@@ -227,3 +227,19 @@ test('ContributedCollectionMethods names the model in its type arguments', () =>
     ContributedCollectionMethods<TestContract, 'User', 'public', typeof plain.User>
   >();
 });
+
+test('a variant with its own table has the methods and indexes of both tables', () => {
+  const articles = notes.Note.variant('article');
+  expectTypeOf<keyof typeof articles.using>().toEqualTypeOf<'notes_search' | 'articles_search'>();
+  expectTypeOf<keyof typeof notes.Article.using>().toEqualTypeOf<
+    'notes_search' | 'articles_search'
+  >();
+  expectTypeOf(notes.Article.using.articles_search(q)).toExtend<HasWhere & HasOrderBy>();
+  expectTypeOf<keyof typeof notes.Memo.using>().toEqualTypeOf<'notes_search'>();
+  notes.Article.where((article, { indexes }) => {
+    expectTypeOf<keyof typeof indexes>().toEqualTypeOf<
+      'notes_search' | 'notes_title' | 'articles_search'
+    >();
+    return article.title.eq('SQL');
+  });
+});

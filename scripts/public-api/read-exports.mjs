@@ -320,7 +320,7 @@ function readPath(checker, program, file, packageDir) {
       info.problems.push(`cannot resolve "${specifier}", which it forwards`);
       continue;
     }
-    info.starForwards.push(specifier);
+    info.starForwards.push({ specifier, typeOnly: statement.isTypeOnly });
     // A name a regular star forwards stays a value, whatever type-only star also forwards it.
     for (const exported of checker.getExportsOfModule(module)) {
       if (statement.isTypeOnly && starNames.get(exported.name)?.typeOnly === false) continue;

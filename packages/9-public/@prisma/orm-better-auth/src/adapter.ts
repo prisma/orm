@@ -12,10 +12,7 @@ import {
 } from '@better-auth/core/db/adapter';
 import { BetterAuthError } from '@better-auth/core/error';
 import { capabilityUnavailableMessage } from '@prisma/orm-family-sql/contract/capability-messages';
-import {
-  interactiveTransactionsAvailable,
-  type SqlRuntimeTargetDescriptor,
-} from '@prisma/orm-family-sql/runtime';
+import { interactiveTransactionsAvailable } from '@prisma/orm-family-sql/runtime';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 import { createModelCollections, type ModelCollections } from './collections';
 import { compareContract } from './contract/compare';
@@ -38,10 +35,6 @@ import { callMethod, hasMethod, type OrmCollection, type Row } from './orm';
 export interface PrismaClientLike {
   readonly contract: SqlContract;
   readonly orm: object;
-  /** The client's stack, whose target names the capabilities it retired. Prisma 8.0 removes this field. */
-  readonly stack?: {
-    readonly target: Pick<SqlRuntimeTargetDescriptor, 'retiredCapabilities'>;
-  };
 }
 
 /** A client that runs interactive transactions, which the `transaction` option needs. */
@@ -83,11 +76,11 @@ function assertClient(db: PrismaClientLike, adapterOptions: PrismaAdapterOptions
       "The transaction option runs Better Auth transactions through the client's transaction(), which this object does not have. Pass the Prisma client, or turn the option off.",
     );
   }
-  if (!interactiveTransactionsAvailable(contract, db.stack?.target.retiredCapabilities)) {
+  if (!interactiveTransactionsAvailable(contract)) {
     throw new BetterAuthError(
       capabilityUnavailableMessage(
         'The transaction option',
-        ['sql.interactiveTransactions'],
+        ['conn.interactiveTransactions'],
         "The option runs Better Auth transactions through the client's `transaction()`, which needs it.",
       ),
     );
@@ -217,6 +210,20 @@ function customAdapter({
       return whereFilter(found, where);
     };
 
+    const oneRecordFilterFor = (
+      method: 'update' | 'delete',
+      model: string,
+      found: FoundModel,
+      where: readonly CleanedWhere[] | undefined,
+    ) => {
+      if (where === undefined || where.length === 0) {
+        throw new BetterAuthError(
+          `Better Auth's ${method} on model "${model}" has no where clause. ${method} changes one record, which a where clause must name.`,
+        );
+      }
+      return filterFor(model, found, where);
+    };
+
     const selectionOf = (model: string): readonly string[] => {
       instance.defaultSelections ??= defaultSelections(schema, betterAuthOptions, usePlural);
       const fields = instance.defaultSelections.get(model);
@@ -288,7 +295,9 @@ function customAdapter({
       async update({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));
         const { found, collection } = resolve(model);
-        return collection.where(filterFor(model, found, where)).update(update);
+        return collection
+          .where(oneRecordFilterFor('update', model, found, where))
+          .updateFirst(update);
       },
       async updateMany({ model, where, update }) {
         assertFieldNames(model, Object.keys(update));
@@ -297,7 +306,7 @@ function customAdapter({
       },
       async delete({ model, where }) {
         const { found, collection } = resolve(model);
-        await collection.where(filterFor(model, found, where)).deleteAndCount();
+        await collection.where(oneRecordFilterFor('delete', model, found, where)).deleteAndCount();
       },
       async deleteMany({ model, where }) {
         const { found, collection } = resolve(model);

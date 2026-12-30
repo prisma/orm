@@ -1,14 +1,12 @@
 import type { LedgerEntryRecord } from '@internal/contract/types';
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
-import { APP_SPACE_ID } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
+import { APP_SPACE_ID, hasContractStore } from '@internal/framework-components/control';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import type { PostgresPlanTargetDetails } from '@internal/target-postgres/planner-target-details';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 import {
@@ -62,19 +60,30 @@ async function readLedgerRows(driver: PostgresControlDriver): Promise<LedgerRow[
     `select l.space, l.migration_name, l.migration_hash, l.origin_core_hash,
       l.destination_core_hash, l.operations,
       ca.contract_json, cb.contract_json as origin_contract_json
-     from prisma_contract.ledger l
-     left join prisma_contract.contract ca on ca.core_hash = l.destination_core_hash
-     left join prisma_contract.contract cb on cb.core_hash = l.origin_core_hash
+     from prisma.ledger l
+     left join prisma.contract ca on ca.core_hash = l.destination_core_hash
+     left join prisma.contract cb on cb.core_hash = l.origin_core_hash
+     where l.space <> '_prisma'
      order by l.id`,
   );
   return result.rows;
 }
 
-async function countContractRows(driver: PostgresControlDriver): Promise<number> {
-  const result = await driver.query<{ n: string | number }>(
-    'select count(*)::int as n from prisma_contract.contract',
+async function readContractRowHashes(driver: PostgresControlDriver): Promise<string[]> {
+  const result = await driver.query<{ core_hash: string }>(
+    `select core_hash from prisma.contract
+     where core_hash not in (
+       select destination_core_hash from prisma.ledger where space = '_prisma'
+       union
+       select origin_core_hash from prisma.ledger
+       where space = '_prisma' and origin_core_hash is not null
+     )`,
   );
-  return Number(result.rows[0]?.n ?? 0);
+  return result.rows.map((row) => row.core_hash).sort();
+}
+
+async function countContractRows(driver: PostgresControlDriver): Promise<number> {
+  return (await readContractRowHashes(driver)).length;
 }
 
 describe('PostgresMigrationRunner - per-edge ledger', { concurrent: false }, () => {
@@ -274,10 +283,13 @@ describe('PostgresMigrationRunner - per-edge ledger', { concurrent: false }, () 
     expect(rows[1]!.origin_contract_json).toEqual(midContract);
     // Content-addressed store: one row per distinct contract, keyed by hash.
     expect(await countContractRows(driver!)).toBe(2);
-    const stored = await driver!.query<{ core_hash: string }>(
-      'select core_hash from prisma_contract.contract order by core_hash',
-    );
-    expect(stored.rows.map((row) => row.core_hash).sort()).toEqual([midHash, destHash].sort());
+    expect(await readContractRowHashes(driver!)).toEqual([midHash, destHash].sort());
+
+    if (!hasContractStore(familyInstance)) throw new Error('PostgreSQL keeps a contract store');
+    expect({
+      stored: await familyInstance.readContract({ driver: driver!, storageHash: midHash }),
+      neverStored: await familyInstance.readContract({ driver: driver!, storageHash: 'other' }),
+    }).toEqual({ stored: midContract, neverStored: undefined });
   });
 
   it('throws when migrationEdges operationCount sum does not match plan.operations length', {
@@ -516,7 +528,7 @@ describe('PostgresMigrationRunner - per-edge ledger', { concurrent: false }, () 
 
     const synthEdges = [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: null,
+        currentSignatureStorageHash: null,
         destinationStorageHash: contract.storage.storageHash,
         operationCount: planResult.plan.operations.length,
       }),

@@ -7,8 +7,7 @@
  * Spec: agent-os/specs/2026-02-15-runtime-dx-ir-shaped-contract-mappings-on-executioncontext/spec.md
  */
 
-import type { ResultType } from '@prisma/orm-postgres/components/runtime';
-import type { Scalars, Shape } from '@prisma/orm-postgres/family-contract/types';
+import type { ResultType, Scalars, Shape } from '@prisma/orm-postgres/components/runtime';
 import { expectTypeOf, test } from 'vitest';
 import { ormClientGetUserProfile, type UserProfile } from '../src/orm-client/get-user-profile';
 import type {

@@ -14,7 +14,7 @@ import {
 } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import type { MigrationPlan } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
   describeUnsupportedMongoAttribute,
@@ -38,6 +38,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const mongoDataTypeLookup = createDataTypeLookup(mongoDataTypes);
 
@@ -84,6 +85,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 const mongoScalarTypeDescriptors: ReadonlyMap<string, string> = new Map([
@@ -149,7 +151,7 @@ function makeContractFromPsl(): MongoContract {
     sourceId: 'polymorphic-schema.prisma',
     context: {
       composedExtensions: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       composedExtensionContracts: new Map(),
       authoringContributions: {
         type: scalarTypeConstructors,
@@ -165,7 +167,6 @@ function makeContractFromPsl(): MongoContract {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       dataTypes: mongoDataTypeSupport,
       resolvedInputs: [],
-      capabilities: {},
     },
   });
   const result = withSeedDiagnostics(
@@ -197,6 +198,7 @@ function planForContract(
 ): MigrationPlan {
   const planner = new MongoMigrationPlanner();
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema: origin,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -234,7 +236,7 @@ async function applyPolymorphicMigration() {
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: plan.origin?.storageHash,
+        currentSignatureStorageHash: plan.origin?.storageHash,
         destinationStorageHash: plan.destination.storageHash,
         operationCount: plan.operations.length,
       }),

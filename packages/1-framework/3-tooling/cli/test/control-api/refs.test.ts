@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { readRefs, writeRef } from '@internal/migration-tools/refs';
+import { readRefs } from '@internal/migration-tools/ref-files';
+import { writeRef } from '@internal/migration-tools/refs';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readMigrationRefs } from '../../src/control-api/operations/refs';

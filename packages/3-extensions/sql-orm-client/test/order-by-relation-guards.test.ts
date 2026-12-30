@@ -6,6 +6,19 @@ import { baseContract, createCollectionFor } from './collection-fixtures';
 import { getTestAggregates } from './helpers';
 
 describe('cursor() after an order it cannot key on', () => {
+  it('rejects a collection with no order', () => {
+    const { collection } = createCollectionFor('Post');
+    const unordered = collection as unknown as { cursor(values: { id: number }): unknown };
+
+    expect(() => unordered.cursor({ id: 1 })).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: expect.stringContaining('cursor() needs an orderBy()'),
+        meta: { method: 'cursor' },
+      }),
+    );
+  });
+
   it('rejects a relation order and names its position', () => {
     const { collection } = createCollectionFor('Post');
     const ordered = collection.orderBy([(post) => post.id.asc(), (post) => post.author.name.asc()]);
@@ -27,6 +40,15 @@ describe('cursor() after an order it cannot key on', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: expect.stringContaining('orderBy item 1'),
       }),
+    );
+  });
+
+  it('refuses to build a keyset for a cursor with no order', () => {
+    const { collection } = createCollectionFor('Post');
+    const state = { ...collection.state, cursor: { id: 1 } };
+
+    expect(() => compileSelect(baseContract, 'Post', state)).toThrow(
+      expect.objectContaining({ code: 'ORM.ARGUMENT_INVALID', meta: { method: 'cursor' } }),
     );
   });
 
@@ -140,7 +162,9 @@ describe('distinctOn() and the orders it needs', () => {
       code: 'ORM.ARGUMENT_INVALID',
       message: expect.stringContaining('orderBy item 2'),
     });
-    const sum = { totalViews: { kind: 'aggregate' as const, fn: 'sum', column: 'views' } };
+    const sum = {
+      totalViews: { kind: 'aggregate' as const, fn: 'sum', column: ColumnRef.of('posts', 'views') },
+    };
 
     it('refuses to build the select', () => {
       expect(() => compileSelect(baseContract, 'Post', postsState())).toThrow(refusal);
@@ -158,7 +182,7 @@ describe('distinctOn() and the orders it needs', () => {
           baseContract,
           getTestAggregates(),
           postsState(),
-          ['user_id'],
+          [ColumnRef.of('posts', 'user_id')],
           sum,
           undefined,
         ),

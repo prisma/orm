@@ -62,7 +62,7 @@ describe('MongoRuntime execute param-mutator wiring', () => {
     const middleware: MongoMiddleware = {
       name: 'param-inspector',
       async beforeEncode(_plan, _ctx, params) {
-        for (const entry of params?.entries() ?? []) {
+        for (const entry of params.entries()) {
           observed.push({
             isParamRef: entry.ref instanceof MongoParamRef,
             codecId: entry.codecId,
@@ -95,7 +95,7 @@ describe('MongoRuntime execute param-mutator wiring', () => {
     const middleware: MongoMiddleware = {
       name: 'param-inspector',
       async beforeEncode(_plan, _ctx, params) {
-        for (const entry of params?.entries() ?? []) {
+        for (const entry of params.entries()) {
           observedCodecIds.push(entry.codecId);
         }
       },
@@ -130,11 +130,9 @@ describe('MongoRuntime execute param-mutator wiring', () => {
     const middleware: MongoMiddleware = {
       name: 'bulk-transform',
       async beforeEncode(_plan, _ctx, params) {
-        const targets = [...(params?.entries() ?? [])].filter(
-          (entry) => entry.codecId === BULK_CODEC_ID,
-        );
+        const targets = [...params.entries()].filter((entry) => entry.codecId === BULK_CODEC_ID);
         const transformed = await bulkTransform(targets.map((entry) => entry.value));
-        params?.replaceValues(
+        params.replaceValues(
           targets.map((entry, index) => ({
             ref: entry.ref,
             newValue: transformed[index],
@@ -227,11 +225,11 @@ describe('MongoRuntime execute param-mutator wiring', () => {
     const mutating: MongoMiddleware = {
       name: 'mutator',
       async beforeEncode(_plan, _ctx, params) {
-        const updates = [...(params?.entries() ?? [])].map((entry) => ({
+        const updates = [...params.entries()].map((entry) => ({
           ref: entry.ref,
           newValue: `mutated:${String(entry.value)}`,
         }));
-        params?.replaceValues(updates);
+        params.replaceValues(updates);
       },
     };
 

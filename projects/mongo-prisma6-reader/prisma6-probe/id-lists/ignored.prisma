@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./ignored-client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id      Int   @id @map("_id")
+  itemIDs Int[]
+  items   Item[] @relation(fields: [itemIDs], references: [id]) @ignore
+}
+
+model Item {
+  id      Int    @id @map("_id")
+  shopIDs Int[]
+  shops   Shop[] @relation(fields: [shopIDs], references: [id])
+}
+
+model Room {
+  id      Int     @id @map("_id")
+  deskIDs Int[]   @map("desk_ids")
+  desks   Desk[]  @relation(fields: [deskIDs], references: [id])
+}
+
+model Desk {
+  id      Int    @id @map("_id")
+  roomIDs Int[]
+  rooms   Room[] @relation(fields: [roomIDs], references: [id])
+}

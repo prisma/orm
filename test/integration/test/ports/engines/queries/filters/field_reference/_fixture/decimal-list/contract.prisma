@@ -2,8 +2,8 @@
 
 model TestModel {
   id        Int       @id
-  dec       Decimal?
-  dec_list  Decimal[]
-  dec_list2 Decimal[]
+  dec       Decimal(as: string)?
+  dec_list  Decimal(as: string)[]
+  dec_list2 Decimal(as: string)[]
   @@map("testModel")
 }

@@ -4,9 +4,9 @@ import {
   UniqueConstraint,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import { createTable } from '@internal/target-postgres/contract-free';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../src/core/types';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';

@@ -20,7 +20,7 @@ function createMockComponents(overrides?: { deserializeContract?: (json: unknown
 
   const mockFamilyInstance = {
     deserializeContract: overrides?.deserializeContract ?? ((json: unknown) => json as Contract),
-    readMarker: async () => null,
+    readSignature: async () => null,
   } as unknown as ControlFamilyInstance<string, unknown>;
 
   const mockFamily = {

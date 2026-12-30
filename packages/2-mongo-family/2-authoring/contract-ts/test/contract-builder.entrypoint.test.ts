@@ -26,7 +26,7 @@ const mongoTargetPack = {
   familyId: 'mongo',
   targetId: 'mongo',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
 } as const satisfies TargetPackRef<'mongo', 'mongo'>;
 
 const vectorExtensionPack = {

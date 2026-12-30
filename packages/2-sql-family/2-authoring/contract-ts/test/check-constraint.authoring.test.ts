@@ -16,8 +16,8 @@ import {
   computeCheckContentHash,
   formatWireName,
   parseNaming,
-  WIRE_NAME_PREFIX_MAX_BYTES,
 } from '@internal/sql-schema-ir/naming';
+import { WIRE_NAME_PREFIX_MAX_BYTES } from '@internal/sql-schema-ir/test';
 import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -1195,6 +1195,36 @@ describe('check() — Validation table', () => {
         code: 'CONTRACT.CHECK_NAME_RESERVED',
         message: expect.stringMatching(/column "tags" of this table/),
         meta: expect.objectContaining({ collidingColumns: ['tags'] }),
+      }),
+    );
+  });
+
+  it('rejects an authored name in the shape of the check a variant field derives, <table>_<column>_required', () => {
+    expect(() =>
+      defineContract(
+        {
+          ...testTypeLookups,
+          family: sqlFamilyPack,
+          target: postgresTargetPack,
+          createNamespace: createTestSqlNamespace,
+        },
+        ({ field: f, model: m }) =>
+          ({
+            models: {
+              User: m('User', {
+                fields: { id: f.column(pgText).id(), email: f.column(pgText) },
+              }).sql({
+                checks: [
+                  check({ expression: sql`email IS NOT NULL`, name: 'User_email_required' }),
+                ],
+              }),
+            },
+          }) as const,
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.CHECK_NAME_RESERVED',
+        meta: expect.objectContaining({ collidingColumns: ['email'] }),
       }),
     );
   });

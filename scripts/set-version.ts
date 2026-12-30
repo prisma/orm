@@ -5,10 +5,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { planWorkspace } from './release-plan-workspace.ts';
+import { planWorkspace, RELEASE_VERSIONS_PATH } from './release-plan-workspace.ts';
 import {
   manifestFollowingRootVersion,
-  restampExtensionVersion,
+  releaseVersionsFile,
+  restampTrackedArtefact,
   rewriteManifestByPlan,
   rewriteWorkspaceDepsByPlan,
   stampSkillMetadata,
@@ -70,6 +71,12 @@ for (const pkg of workspacePackages) {
   updatedCount++;
 }
 
+// `prisma orm init` installs our packages at the versions they have in the release that runs it,
+// which from the levels line on differ from the root version.
+const releaseVersionsPath = path.join(rootDir, RELEASE_VERSIONS_PATH);
+await fs.writeFile(releaseVersionsPath, releaseVersionsFile(plan));
+console.log(`Recorded the release's package versions in ${RELEASE_VERSIONS_PATH}`);
+
 // Project-boundary manifests (tracked package.json files that are not
 // workspace members but carry `workspace:` pins, e.g. the per-database
 // halves of examples/bundle-size) take the root version, as private packages
@@ -105,18 +112,17 @@ for (const manifestPath of trackedManifests) {
 // contribute to, so the tracked emitted artefacts (examples and extension
 // test fixtures) carry the old version after a bump and `fixtures:check`
 // diffs them. Restamping here is exactly the change a re-emit would make.
-// Migration snapshots are content-addressed and are never rewritten.
 const trackedArtefacts = execSync("git ls-files -- '*contract.json' '*contract.d.ts'", {
   cwd: rootDir,
   encoding: 'utf-8',
 })
   .split('\n')
-  .filter((rel) => rel && !/(^|\/)migrations\/snapshots\//.test(rel));
+  .filter(Boolean);
 
 for (const rel of trackedArtefacts) {
   const artefactPath = path.join(rootDir, rel);
   const before = await fs.readFile(artefactPath, 'utf-8');
-  const after = restampExtensionVersion(before, previousVersion, version);
+  const after = restampTrackedArtefact(rel, before, previousVersion, version);
   if (after === before) continue;
   await fs.writeFile(artefactPath, after);
   console.log(`Restamped extension version in ${rel}`);

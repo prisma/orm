@@ -1,10 +1,11 @@
 import {
   contractSnapshotJsonSpecifier,
   contractSnapshotTypesSpecifier,
+  type OpFactoryCall,
 } from '@internal/framework-components/control';
 import { detectScaffoldRuntime, shebangLineFor } from '@internal/migration-tools/migration-ts';
 import { type ImportRequirement, renderImports } from '@internal/ts-render';
-import { MIGRATION_MODULE, type OpFactoryCall } from './op-factory-call';
+import { MIGRATION_MODULE } from './op-factory-call';
 
 export interface RenderMigrationMeta {
   readonly from: string | null;

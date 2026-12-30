@@ -1,9 +1,9 @@
-import { defineConfig as ormConfig } from '@internal/mysql/config';
+import { mysql8_4, mysqlDriver, defineConfig as ormConfig } from '@internal/mysql/config';
 import { definePrismaConfig } from '@prisma/cli-engine';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: '../contract.prisma',
+    contract: { path: '../contract.prisma', requiredCapabilities: [...mysql8_4, ...mysqlDriver] },
     output: 'generated',
   }),
 });

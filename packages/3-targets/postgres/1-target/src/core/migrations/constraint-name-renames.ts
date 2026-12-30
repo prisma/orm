@@ -1,6 +1,6 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type { SqlMigrationPlannerPlanOptions } from '@internal/family-sql/control';
 import type { DiffableNode } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import {
   defaultForeignKeyName,
   defaultPrimaryKeyName,

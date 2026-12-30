@@ -94,7 +94,8 @@ withTempDir(({ createTempDir }) => {
         const applyBaseline = await runMigrate(ctx, ['--json']);
         expect(applyBaseline.exitCode, 'apply baseline').toBe(0);
         expect(parseJsonOutput(applyBaseline), 'baseline no-op').toMatchObject({
-          migrationsApplied: 0,
+          mode: 'apply',
+          migrations: [],
         });
 
         // switch to wire-name authoring — unnamed @@index + default
@@ -136,7 +137,8 @@ withTempDir(({ createTempDir }) => {
         const apply = await runMigrate(ctx, ['--json']);
         expect(apply.exitCode, `migrate\n${stripAnsi(apply.stderr)}`).toBe(0);
         expect(parseJsonOutput(apply), 'one migration applied').toMatchObject({
-          migrationsApplied: 1,
+          mode: 'apply',
+          migrations: [expect.anything()],
         });
 
         // verify clean; the live catalog carries the wire names.

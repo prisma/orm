@@ -1,9 +1,8 @@
 /**
  * All-external variant of the synthetic test extension: a contract space
- * that pins a head ref but ships NO migration packages, mirroring
- * `@internal/extension-supabase` (its `auth`/`storage` tables are
- * `external`, so the space emits no DDL and has nothing to author).
- * Exercises the declarative marker advancement path in `migrate`.
+ * that pins a head ref but ships NO migration packages. Its tables are
+ * `external`, so the space emits no DDL and has nothing to author.
+ * Exercises the declarative signature advancement path in `migrate`.
  */
 
 import { computeStorageHash } from '@internal/contract/hashing';
@@ -49,7 +48,7 @@ export const TEST_EXTERNAL_HEAD_HASH = computeStorageHash({
 const testExternalSpaceContract: Contract<SqlStorage> = {
   target: TARGET,
   targetFamily: TARGET_FAMILY,
-  // The property the declarative marker advance keys on: every element in
+  // The property the declarative signature advance keys on: every element in
   // this space resolves to the `external` control policy.
   defaultControlPolicy: 'external',
   roots: {},
@@ -60,7 +59,7 @@ const testExternalSpaceContract: Contract<SqlStorage> = {
       },
     },
   },
-  capabilities: {},
+  requiredCapabilities: [],
   extensions: {},
   meta: {},
   profileHash: profileHash('synthetic-test-external-space-profile-v1'),

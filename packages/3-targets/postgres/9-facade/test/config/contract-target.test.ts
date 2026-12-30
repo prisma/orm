@@ -1,5 +1,5 @@
 import { rm, writeFile } from 'node:fs/promises';
-import { executeContractEmit } from '@internal/cli/control-api';
+import { executeContractEmit } from '@internal/cli/contract-emit';
 import type { ContractConfig } from '@internal/config/config-types';
 import { prismaContract } from '@internal/sql-contract-psl/provider';
 import { typescriptContract } from '@internal/sql-contract-ts/config-types';
@@ -59,8 +59,8 @@ describe('a TypeScript contract built for another target', () => {
   });
 });
 
-describe('a Prisma schema source read for another target and given no capabilities', () => {
-  it('is refused at emit with the target error alone, with no capabilities warning', async () => {
+describe('a Prisma schema source read for another target', () => {
+  it('is refused at emit with the target error alone', async () => {
     const dir = await scratchDir('postgres-other-target-source-');
     try {
       const schemaPath = join(dir, 'contract.prisma');
@@ -69,6 +69,7 @@ describe('a Prisma schema source read for another target and given no capabiliti
         contract: prismaContract(schemaPath, {
           target: { ...postgresPackRef, id: 'mysql', targetId: 'mysql' },
           createNamespace: postgresCreateNamespace,
+          requiredCapabilities: ['db.returning'],
           enumInferenceCodecs: { text: PG_TEXT_CODEC_ID, int: PG_INT_CODEC_ID },
         }),
       });

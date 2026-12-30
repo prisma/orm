@@ -12,7 +12,7 @@ import { computePipelineResultShape } from '../src/pipeline-result-shape';
 import { contractModelToMongoResultShape } from '../src/result-shape';
 import { testContract } from './fixtures/test-contract';
 
-const orderModel = testContract.domain.namespaces.__unbound__!.models['Order'];
+const orderModel = testContract.domain.namespaces.unbound!.models['Order'];
 const orderShape = contractModelToMongoResultShape(orderModel);
 
 describe('computePipelineResultShape', () => {

@@ -4,11 +4,17 @@ The shipped contract (`contract.prisma` → emitted `contract.json` / `contract.
 
 **Reference version:** supabase/postgres:17.6.1.106 (PostgreSQL 17.6), gotrue v2.188.1, storage-api v1.54.1, captured 2026-07-12 with supabase CLI 2.95.4. Supabase-internal schema drifts across platform upgrades; refresh by re-capturing the fixture from a newer stack and rerunning `contract:generate`.
 
-## The safety asymmetry this file relies on
+## What a difference does
 
-Everything the pack declares is `control: 'external'`. Under `external`, `db verify` **fails on a declared shape the live database lacks** and **tolerates everything live that the contract does not declare** (extra schemas, tables, columns, indexes, defaults). So *under-declaring is safe and wrong-declaring is not* — every entry below is an omission, never an approximation. The round-trip test (`test/reference-fixture-verify.integration.test.ts`) pins that the shipped contract verifies clean against the restored reference, with the undeclared schemas (`realtime`, `vault`, …) present.
+| What differs from the contract | `db verify` | `db verify --strict` | `db sign` |
+| --- | --- | --- | --- |
+| A declared table, column, index, constraint or native enum is missing or has another shape | warning | warning | signs |
+| A declared role is missing | failure | failure | signs the application's contract but not this one, and exits 2 |
+| `auth` or `storage` has a table, column, index, constraint, native enum or row-level security policy the contract does not declare | not reported | warning | signs |
 
-The 43 `CHECK` constraints are a newly declared surface, read from the one pinned reference build below. They were previously a tolerated live extra; now they are a declared shape, so a consumer whose Supabase build declares a different constraint set fails verify and cannot repair it, because no plan may emit DDL against an `external` table. That is the same bet the pack already makes on tables, native enums and indexes, and it is the reason the reference version is pinned and the fixture refresh is a deliberate step. `db sign` signs a contract space only when its schema verifies, so such a database cannot be signed for this pack's space either: `db sign` signs the application's space, reports this one with its differences and exits 4.
+The first row follows from the contract's `defaultControlPolicy: 'observed'`, and the second from every Postgres role being `external` ([ADR 224](../../../../../docs/architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md)).
+
+The contract describes one pinned Supabase build, and other builds can differ. A user can neither repair such a difference nor avoid it, so it must not fail their check. It is still a line in their output. Declaring something wrongly gives every user a warning. Leaving it out gives one only under `--strict`. So what cannot be declared in a form that verifies cleanly is left out. The round-trip test (`test/reference-fixture-verify.integration.test.ts`) pins that the shipped contract verifies against the restored reference, with the undeclared schemas (`realtime`, `vault`, …) present, and `test/platform-differences.integration.test.ts` pins that this gives no warnings, and what each kind of difference does.
 
 ## What the contract deliberately does not declare
 
@@ -27,7 +33,7 @@ The machine-readable version of the default list lives in `scripts/generate-cont
 
 **Generated columns** (`auth.users.confirmed_at`, `auth.identities.email`, `storage.objects.path_tokens`): declared as ordinary columns. Introspection reports them identically on the authored and live sides, so verify is clean; the contract does not record the generation expression.
 
-**Check constraints:** all 43 live `CHECK` constraints on a declared table are declared — see "What is complete". The four `text[]` columns are written `String?[]`, which `contract infer` writes for any list column with no live check at the derived wire name: the database accepts null elements in them, so the contract says so and the client types each element as `string | null`. No derived check reaches the contract either way: the pack's `defaultControlPolicy: 'external'` runs `stripDerivedChecksFromNonManagedTables` over every table before emit.
+**Check constraints:** all 43 live `CHECK` constraints on a declared table are declared — see "What is complete". The four `text[]` columns are written `String?[]`, which `contract infer` writes for any list column with no live check at the derived wire name: the database accepts null elements in them, so the contract says so and the client types each element as `string | null`. No derived check reaches the contract either way: the pack's `defaultControlPolicy: 'observed'` runs `stripDerivedChecksFromNonManagedTables` over every table before emit.
 
 ## The named types are chosen by how a type is written
 
@@ -35,4 +41,4 @@ The machine-readable version of the default list lives in `scripts/generate-cont
 
 ## What is complete
 
-Every `auth` (23) and `storage` (10) table of the reference version, all 10 native enum types, the three platform roles, and all 43 `CHECK` constraints the reference declares on a table this pack owns. (The fixture has 45 `CHECK` constraints; the other two are on `_realtime.tenants` and `realtime.subscription`, in schemas the pack does not declare.) Schemas the pack does not own (`realtime`, `vault`, `pgsodium`, `extensions`, `graphql*`, `net`, `supabase_functions`, `_realtime`) are deliberately undeclared: they belong to Supabase subsystems and Postgres extensions this pack does not model, and under `external` control an undeclared live schema is a tolerated extra (the safety asymmetry above), so declaring them would add surface without changing what verifies.
+Every `auth` (23) and `storage` (10) table of the reference version, all 10 native enum types, the three platform roles, and all 43 `CHECK` constraints the reference declares on a table this pack owns. (The fixture has 45 `CHECK` constraints; the other two are on `_realtime.tenants` and `realtime.subscription`, in schemas the pack does not declare.) Schemas the pack does not own (`realtime`, `vault`, `pgsodium`, `extensions`, `graphql*`, `net`, `supabase_functions`, `_realtime`) are deliberately undeclared: they belong to Supabase subsystems and Postgres extensions this pack does not model, and an undeclared live schema is not reported, so declaring them would add surface without changing what verifies.

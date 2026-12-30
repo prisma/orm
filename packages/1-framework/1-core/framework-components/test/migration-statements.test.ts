@@ -1,4 +1,8 @@
-import { asNamespaceId, type ContractWithDomain } from '@internal/contract/types';
+import {
+  asNamespaceId,
+  type ContractWithDomain,
+  UNBOUND_NAMESPACE_ID,
+} from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import {
   describeMigrationStatement,
@@ -15,7 +19,6 @@ import {
   type ResolvedMigrationStatement,
   valueObjectFieldStatementText,
 } from '../src/control/migration-statements';
-import { UNBOUND_NAMESPACE_ID } from '../src/ir/namespace';
 
 function contractWith(models: Readonly<Record<string, readonly string[]>>): ContractWithDomain {
   return {

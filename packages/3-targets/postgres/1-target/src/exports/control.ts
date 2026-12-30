@@ -1,12 +1,24 @@
+import type { Contract } from '@internal/contract/types';
 import type { SqlControlTargetDescriptor } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
-import type {
-  ControlTargetInstance,
-  MigrationRunner,
+import {
+  type ControlTargetInstance,
+  type MigrationRunner,
+  PRISMA_CONTRACT_SPACE_ID,
 } from '@internal/framework-components/control';
+import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { setFallbackTemporal } from '@internal/type-implementations/temporal';
 import { blindCast } from '@internal/utils/casts';
 import { Temporal as fallbackTemporal } from 'temporal-polyfill/full/implementation';
+import createTablesMetadata from '../../migrations/20261126T1200_create_prisma_tables/migration.json' with {
+  type: 'json',
+};
+import createTablesOps from '../../migrations/20261126T1200_create_prisma_tables/ops.json' with {
+  type: 'json',
+};
+import headRef from '../../migrations/refs/head.json' with { type: 'json' };
+import contractJson from '../contract.json' with { type: 'json' };
 import { postgresDatabaseCapabilitiesNotProvidedByTable } from '../core/database-capabilities-not-provided';
 import { postgresTargetDescriptorMeta } from '../core/descriptor-meta';
 import { recordedAccessChangesOf } from '../core/migrations/access-changes';
@@ -18,13 +30,29 @@ import { PostgresSchemaVerifier } from '../core/migrations/postgres-schema-verif
 import { readPostgresOperations } from '../core/migrations/read-operations';
 import { createPostgresMigrationRunner } from '../core/migrations/runner';
 import { PostgresContractSerializer } from '../core/postgres-contract-serializer';
+import { withInferredCapabilities } from '../core/psl-infer/capabilities-block';
 import { inferPostgresPslContract } from '../core/psl-infer/infer-psl-contract';
 import { buildPostgresPslContract } from '../core/psl-print/psl-contract';
+import { postgresQueryOperations } from '../core/query-operations';
 import { PostgresDatabaseSchemaNode } from '../core/schema-ir/postgres-database-schema-node';
 import {
   postgresDiffSubjectEntityKind,
   postgresDiffSubjectGranularity,
 } from '../core/schema-ir/schema-node-kinds';
+import { postgresCapabilitiesByVersion } from '../core/server-version';
+
+const prismaTablesSpace = contractSpaceFromJson<Contract<SqlStorage>>({
+  spaceId: PRISMA_CONTRACT_SPACE_ID,
+  contractJson,
+  migrations: [
+    {
+      dirName: '20261126T1200_create_prisma_tables',
+      metadata: createTablesMetadata,
+      ops: createTablesOps,
+    },
+  ],
+  headRef,
+});
 
 function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
   'postgres',
@@ -34,10 +62,17 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
   return {
     ...postgresTargetDescriptorMeta,
     contractSerializer: new PostgresContractSerializer(),
+    contractSpace: prismaTablesSpace,
+    queryOperations: () => postgresQueryOperations(),
     schemaVerifier: new PostgresSchemaVerifier(),
-    inferPslContract(schema, context, describedContracts) {
+    async inferPslContract(schema, context, describedContracts, options) {
       PostgresDatabaseSchemaNode.assert(schema);
-      return inferPostgresPslContract(schema, context, describedContracts);
+      return withInferredCapabilities({
+        document: await inferPostgresPslContract(schema, context, describedContracts),
+        table: postgresCapabilitiesByVersion,
+        serverVersionNumber: schema.serverVersionNumber,
+        supplied: options?.capabilityMixins ?? [],
+      });
     },
     buildPslContract(contract, context) {
       return buildPostgresPslContract(contract, context);
@@ -48,7 +83,7 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
     databaseCapabilitiesNotProvided({ contract, schema }) {
       PostgresDatabaseSchemaNode.assert(schema);
       return postgresDatabaseCapabilitiesNotProvidedByTable(
-        contract.capabilities,
+        contract.requiredCapabilities,
         schema.serverVersionNumber,
       );
     },
@@ -94,9 +129,5 @@ function createPostgresTargetDescriptor(): SqlControlTargetDescriptor<
 }
 
 const postgresTargetDescriptor = createPostgresTargetDescriptor();
-
-export { postgresNowGeneratorControlDescriptors } from '../core/date-time-now-generators';
-export { decodePostgresListText, parsePostgresListText } from '../core/list-decoder';
-export { postgresExplicitTypes, postgresScalarTypes } from '../core/type-constructors';
 
 export default postgresTargetDescriptor;

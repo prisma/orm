@@ -173,7 +173,7 @@ describe('MongoMigrationPlanner, --convert of a field whose type changes', () =>
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: 'Cannot convert field "User.age": its type does not change',
         why: 'Leave out this statement.',
       },

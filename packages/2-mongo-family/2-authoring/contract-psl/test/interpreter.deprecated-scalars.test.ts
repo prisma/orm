@@ -38,7 +38,7 @@ const type = {
   Int: choice('int', 'Int32'),
   Float: choice('double', 'Double'),
   Boolean: choice('bool', 'Bool'),
-  Int64: scalar('mongo/int64@1', 'Int64BigInt'),
+  Long: scalar('mongo/int64@1', 'Int64BigInt'),
 };
 
 const scalarTypes: ReadonlyMap<string, string> = new Map([
@@ -71,7 +71,7 @@ const schemaWith = (typeName: string) =>
   `model Post {\n  id ObjectId @id @map("_id")\n  value ${typeName}?\n}\n`;
 
 describe('deprecated Mongo PSL scalar names', () => {
-  it.each([['Int64', 'Int64BigInt']])(
+  it.each([['Long', 'Int64BigInt']])(
     'accepts %s with a warning at the type, and gives the contract %s gives',
     (oldName, newName) => {
       const deprecated = interpret(schemaWith(oldName));
@@ -97,7 +97,7 @@ describe('deprecated Mongo PSL scalar names', () => {
   );
 
   describe('warns wherever a deprecated name is written', () => {
-    const deprecated = { name: 'Int64', replacement: 'Int64BigInt' };
+    const deprecated = { name: 'Long', replacement: 'Int64BigInt' };
 
     const warningAt = (line: number, column: number, name = deprecated.name) => ({
       code: 'PSL_DEPRECATED_SCALAR_NAME',
@@ -154,7 +154,7 @@ describe('deprecated Mongo PSL scalar names', () => {
   });
 
   it('accepts a deprecated name when no warning sink is supplied', () => {
-    const result = interpretMongoContract(schemaWith('Int64'), {
+    const result = interpretMongoContract(schemaWith('Long'), {
       scalarTypes,
       authoringContributions,
       codecLookup: mongoCodecLookup,

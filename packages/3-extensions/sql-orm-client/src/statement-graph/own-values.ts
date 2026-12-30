@@ -7,10 +7,11 @@ import type {
   ProjectionItem,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { hasContractCapability } from '../collection-contract';
 import { ormError } from '../orm-errors';
 import {
+  type GeneratedKey,
   generatedKey,
   generatedKeyColumn,
   type InsertedRows,
@@ -27,7 +28,7 @@ export function givesOwnValues(
   context: ExecutionContext,
   returns: readonly ProjectionItem[],
 ): boolean {
-  return returns.length > 0 && !hasContractCapability(context.contract, 'returning');
+  return returns.length > 0 && !hasContractCapability(context.contract, 'db.returning');
 }
 
 export function checkOwnValues(
@@ -52,7 +53,7 @@ export function checkOwnValues(
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${method}\` with onConflict "skip" on model "${owner.modelName}"`,
-        ['sql.returning'],
+        ['db.returning'],
         "Without it the rows are read back by key, which finds a skipped row's existing match. Use createAndCount() to skip conflicting rows.",
       ),
       { meta: { capability: 'returning', action: method } },
@@ -84,8 +85,8 @@ function refuseUpsertOfColumnsReadBack(
       'ORM.CAPABILITY_MISSING',
       capabilityUnavailableMessage(
         `\`${method}\` on model "${owner.modelName}"`,
-        ['sql.returning'],
-        `It ${problem}, and without \`sql.returning\` the row is read back by the create's values for the conflict columns.`,
+        ['db.returning'],
+        `It ${problem}, and without \`db.returning\` the row is read back by the create's values for the conflict columns.`,
       ),
       { meta: { capability: 'returning', action: method } },
     );
@@ -122,21 +123,28 @@ export function insertGivingOwnValues(
     first === undefined
       ? undefined
       : generatedKey(insertedRowsOf(run.context, first.table, asts, returns, owner, []));
-  const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-    for (const ast of asts) {
-      const stats = await run.execute(ast.withReturning(undefined));
-      const generatedValues =
-        generated === undefined
-          ? {}
-          : {
-              [generated.column]: await generated.decode(reportedInsertId(stats, generated, owner)),
-            };
-      for (const row of ast.rows) {
-        yield columnsOf(returns, { ...valuesOf(row), ...generatedValues });
-      }
+  return new AsyncIterableResult(insertedValues(asts, returns, owner, generated, run));
+}
+
+async function* insertedValues(
+  asts: readonly InsertAst[],
+  returns: readonly ProjectionItem[],
+  owner: WrittenRowOwner,
+  generated: GeneratedKey | undefined,
+  run: Run,
+): AsyncGenerator<StorageRow, void, unknown> {
+  for (const ast of asts) {
+    const stats = await run.execute(ast.withReturning(undefined));
+    const generatedValues =
+      generated === undefined
+        ? {}
+        : {
+            [generated.column]: await generated.decode(reportedInsertId(stats, generated, owner)),
+          };
+    for (const row of ast.rows) {
+      yield columnsOf(returns, { ...valuesOf(row), ...generatedValues });
     }
-  };
-  return new AsyncIterableResult(generator());
+  }
 }
 
 function insertedRowsOf(

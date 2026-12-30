@@ -54,22 +54,17 @@ withTempDir(({ createTempDir }) => {
         expect(plan.exitCode, 'H.02: migration plan --json').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
           noOp: boolean;
-          // Mirrors `MigrationPlanResult.from` (`string | null`); `null` is the
-          // baseline encoding produced by `migration plan` for an empty
-          // origin contract.
-          from: string | null;
+          from?: string;
           to: string;
-          dir: string;
+          path: string;
           operations: readonly { id: string; label: string; operationClass: string }[];
         }>(plan);
 
-        expect(result.ok, 'H.02: ok flag').toBe(true);
         expect(result.noOp, 'H.02: not a noop').toBe(false);
-        expect(result.from, 'H.02: from is null (baseline)').toBeNull();
+        expect(result, 'H.02: a baseline has no from').not.toHaveProperty('from');
         expect(result.to, 'H.02: to is defined').toBeDefined();
-        expect(result.dir, 'H.02: dir is defined').toBeDefined();
+        expect(result.path, 'H.02: path is defined').toBeDefined();
         expect(result.operations.length, 'H.02: has operations').toBeGreaterThan(0);
 
         const tableOp = result.operations.find((op) => op.id.includes('user'));
@@ -136,12 +131,10 @@ withTempDir(({ createTempDir }) => {
         expect(planDrop.exitCode, 'I.03: plan drop-email').toBe(0);
 
         const result = parseJsonOutput<{
-          ok: boolean;
           noOp: boolean;
           operations: readonly { id: string; label: string; operationClass: string }[];
         }>(planDrop);
 
-        expect(result.ok, 'I.03: ok flag').toBe(true);
         expect(result.noOp, 'I.03: not a noop').toBe(false);
 
         const dropOp = result.operations.find(

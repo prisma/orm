@@ -1,5 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { defineContract, field, gen, type } from '../../src/exports/contract-builder';
+import {
+  defineContract,
+  field,
+  gen,
+  sqlite3_38,
+  sqliteDriver,
+  type,
+} from '../../src/exports/contract-builder';
 
 describe('the type exported by contract-builder', () => {
   it('writes the rewrite the exported field names for a removed preset', () => {
@@ -7,7 +14,7 @@ describe('the type exported by contract-builder', () => {
       'Write field.column(type.sql.UuidString()).id().onCreate(gen.uuid()).',
     );
     const fromCallback = defineContract(
-      {},
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
       ({ field: callbackField, model, type: callbackType, gen: callbackGen }) => ({
         models: {
           Token: model('Token', {
@@ -18,13 +25,16 @@ describe('the type exported by contract-builder', () => {
         },
       }),
     );
-    const fromImport = defineContract({}, ({ model }) => ({
-      models: {
-        Token: model('Token', {
-          fields: { id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()) },
-        }),
-      },
-    }));
+    const fromImport = defineContract(
+      { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+      ({ model }) => ({
+        models: {
+          Token: model('Token', {
+            fields: { id: field.column(type.sql.Char(36)).id().onCreate(gen.uuid()) },
+          }),
+        },
+      }),
+    );
     expect(fromImport.storage).toEqual(fromCallback.storage);
     expect(fromImport.execution).toEqual(fromCallback.execution);
   });

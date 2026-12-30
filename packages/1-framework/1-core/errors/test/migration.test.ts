@@ -106,7 +106,7 @@ describe('Migration Errors', () => {
     expect(error.why).toContain('backfill-user-name');
     expect(error.why).toContain('aaa');
     expect(error.why).toContain('bbb');
-    expect(error.fix).toContain('createExecutionContext');
+    expect(error.fix).toContain('this.endContract');
     expect(error.toEnvelope().code).toBe('MIGRATION.DATA_TRANSFORM_CONTRACT_MISMATCH');
   });
 

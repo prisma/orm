@@ -28,13 +28,14 @@ export type StorageHash =
   StorageHashBase<'ba2a5069883b05c71003b8cdf0d20a5ec9a3366bfea9371ae3b7134a3b849835'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
-  ProfileHashBase<'8bf60124f2eff444303498058072094fc8493bc1cc217a5a75c45937e13b56c3'>;
+  ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
 export type CodecTypes = PgTypes & PgVectorTypes & PostgisTypes;
 export type LaneCodecTypes = CodecTypes;
-export type QueryOperationTypes = PgTargetQueryOps<CodecTypes> &
-  PgVectorQueryOperationTypes<CodecTypes> &
-  PostgisQueryOperationTypes<CodecTypes>;
+export type QueryOperationTypes =
+  | PgTargetQueryOps<CodecTypes>
+  | PgVectorQueryOperationTypes<CodecTypes>
+  | PostgisQueryOperationTypes<CodecTypes>;
 export type AggregateTypes = {
   readonly avg: {
     readonly byCodec: {
@@ -51,10 +52,15 @@ export type AggregateTypes = {
         readonly nullable: true;
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/time-string@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/time-temporal@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/unboundedint@1': { readonly output: 'pg/float8@1'; readonly nullable: true };
+      readonly 'pg/vector@1': { readonly output: 'pg/vector@1'; readonly nullable: true };
       readonly 'sql/float@1': { readonly output: 'pg/float8@1'; readonly nullable: true };
       readonly 'sql/int@1': { readonly output: 'pg/float8@1'; readonly nullable: true };
     };
@@ -66,6 +72,10 @@ export type AggregateTypes = {
       readonly 'pg/int8@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int8number@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/unboundedint@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'sql/int@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
@@ -105,6 +115,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/oid@1': { readonly output: 'pg/oid@1'; readonly nullable: true };
       readonly 'pg/text-array@1': { readonly output: 'pg/text-array@1'; readonly nullable: true };
@@ -179,6 +193,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/oid@1': { readonly output: 'pg/oid@1'; readonly nullable: true };
       readonly 'pg/text-array@1': { readonly output: 'pg/text-array@1'; readonly nullable: true };
@@ -229,6 +247,21 @@ export type AggregateTypes = {
       readonly 'sql/varchar@1': { readonly output: 'pg/text@1'; readonly nullable: true };
     };
   };
+  readonly stCollect: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly stExtent: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
+  readonly stUnion: {
+    readonly byCodec: {
+      readonly 'pg/geometry@1': { readonly output: 'pg/geometry@1'; readonly nullable: true };
+    };
+  };
   readonly sum: {
     readonly byCodec: {
       readonly 'pg/float4@1': { readonly output: 'pg/float4@1'; readonly nullable: true };
@@ -245,6 +278,10 @@ export type AggregateTypes = {
       };
       readonly 'pg/interval@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/money@1': { readonly output: 'pg/money@1'; readonly nullable: true };
+      readonly 'pg/numeric-bignumber@1': {
+        readonly output: 'pg/numeric-bignumber@1';
+        readonly nullable: true;
+      };
       readonly 'pg/numeric@1': { readonly output: 'pg/numeric@1'; readonly nullable: true };
       readonly 'pg/time-string@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
       readonly 'pg/time-temporal@1': { readonly output: 'pg/interval@1'; readonly nullable: true };
@@ -252,6 +289,7 @@ export type AggregateTypes = {
         readonly output: 'pg/unboundedint@1';
         readonly nullable: true;
       };
+      readonly 'pg/vector@1': { readonly output: 'pg/vector@1'; readonly nullable: true };
       readonly 'sql/float@1': { readonly output: 'pg/float8@1'; readonly nullable: true };
       readonly 'sql/int@1': { readonly output: 'pg/int8number@1'; readonly nullable: true };
     };
@@ -1668,38 +1706,53 @@ type ContractBase = Omit<
       };
     };
   };
-  readonly capabilities: {
-    readonly postgres: {
-      readonly distinctOn: true;
-      readonly forKeyShare: true;
-      readonly forNoKeyUpdate: true;
-    };
-    readonly sql: {
-      readonly checkConstraint: true;
-      readonly defaultInInsert: true;
-      readonly forShare: true;
-      readonly forUpdate: true;
-      readonly insertOnConflictSkip: true;
-      readonly insertOnConflictTarget: true;
-      readonly insertOnConflictWithoutTarget: true;
-      readonly interactiveTransactions: true;
-      readonly jsonAgg: true;
-      readonly jsonAggWithoutTruncation: true;
-      readonly lateral: true;
-      readonly lockNowait: true;
-      readonly lockOf: true;
-      readonly lockSkipLocked: true;
-      readonly outerReferencesInDerivedTables: true;
-      readonly returning: true;
-      readonly scalarList: true;
-    };
-  };
+  readonly requiredCapabilities: readonly (
+    | 'conn.interactiveTransactions'
+    | 'db.checkConstraint'
+    | 'db.defaultInInsert'
+    | 'db.distinctOn'
+    | 'db.forKeyShare'
+    | 'db.forNoKeyUpdate'
+    | 'db.forShare'
+    | 'db.forUpdate'
+    | 'db.fullJoin'
+    | 'db.indexNullsOrder'
+    | 'db.insertOnConflictSkip'
+    | 'db.insertOnConflictTarget'
+    | 'db.insertOnConflictWithoutTarget'
+    | 'db.jsonAgg'
+    | 'db.jsonAggWithoutTruncation'
+    | 'db.lateral'
+    | 'db.lockNowait'
+    | 'db.lockOf'
+    | 'db.lockSkipLocked'
+    | 'db.outerReferencesInDerivedTables'
+    | 'db.returning'
+    | 'db.rightJoin'
+    | 'db.scalarList'
+  )[];
   readonly extensions: {
     readonly pgvector: {
       readonly familyId: 'sql';
       readonly id: 'pgvector';
       readonly kind: 'extension';
       readonly targetId: 'postgres';
+      readonly types: {
+        readonly aggregateDescriptors: readonly [
+          {
+            readonly input: { readonly codecId: 'pg/vector@1'; readonly kind: 'codec' };
+            readonly nullable: true;
+            readonly operation: 'avg';
+            readonly output: { readonly kind: 'self' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/vector@1'; readonly kind: 'codec' };
+            readonly nullable: true;
+            readonly operation: 'sum';
+            readonly output: { readonly kind: 'self' };
+          },
+        ];
+      };
       readonly version: '0.0.1';
     };
     readonly postgis: {
@@ -1707,6 +1760,31 @@ type ContractBase = Omit<
       readonly id: 'postgis';
       readonly kind: 'extension';
       readonly targetId: 'postgres';
+      readonly types: {
+        readonly aggregateDescriptors: readonly [
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stExtent';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stUnion';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+          {
+            readonly input: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+            readonly lower: unknown;
+            readonly nullable: true;
+            readonly operation: 'stCollect';
+            readonly output: { readonly codecId: 'pg/geometry@1'; readonly kind: 'codec' };
+          },
+        ];
+      };
       readonly version: '0.0.1';
     };
   };

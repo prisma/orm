@@ -4,7 +4,11 @@ import type {
 } from '@internal/framework-components/psl-ast';
 import { escapePslString } from '@internal/sql-contract/data-type-support';
 import { printSqlExpressionLiteral } from '@internal/sql-contract/sql-expression';
-import { computeIndexContentHash, parseWireName } from '@internal/sql-schema-ir/naming';
+import {
+  computeIndexContentHash,
+  type IndexColumn,
+  parseWireName,
+} from '@internal/sql-schema-ir/naming';
 import { assertDefined } from '@internal/utils/assertions';
 import type { FullTextIndexDefinition } from '../full-text-index-definition';
 import { DEFAULT_FULL_TEXT_SEARCH_LANGUAGE } from '../text-search-languages';
@@ -29,7 +33,7 @@ export function buildModelConstraintAttribute(
 export interface IndexAttributeSource {
   readonly name: string;
   readonly unique: boolean;
-  readonly columns?: readonly string[];
+  readonly columns?: readonly IndexColumn[];
   readonly expression?: string;
   readonly where?: string;
   readonly type?: string;
@@ -61,6 +65,15 @@ export function detectIndexNaming(index: IndexAttributeSource): AttributeNaming 
     : { kind: 'exact' };
 }
 
+function indexFieldText(fieldName: string, column: IndexColumn | undefined): string {
+  if (column === undefined || typeof column === 'string') return fieldName;
+  const direction =
+    column.direction === undefined ? [] : [column.direction === 'desc' ? 'Desc' : 'Asc'];
+  const nulls =
+    column.nulls === undefined ? [] : [`nulls: ${column.nulls === 'first' ? 'First' : 'Last'}`];
+  return `sort(${[fieldName, ...direction, ...nulls].join(', ')})`;
+}
+
 function namingArg(naming: AttributeNaming, exactName: string): PslAttributeArgument {
   return naming.kind === 'wire'
     ? namedArg('name', `"${escapePslString(naming.prefix)}"`)
@@ -78,7 +91,11 @@ export function buildIndexAttribute(
 ): PslModelAttribute {
   const args: PslAttributeArgument[] = [];
   if (fieldNames !== undefined) {
-    args.push(positionalArg(`[${fieldNames.join(', ')}]`));
+    args.push(
+      positionalArg(
+        `[${fieldNames.map((fieldName, position) => indexFieldText(fieldName, index.columns?.[position])).join(', ')}]`,
+      ),
+    );
   } else {
     assertDefined(
       index.expression,

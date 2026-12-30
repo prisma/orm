@@ -88,7 +88,7 @@ const hang = { title: 'Hang', severity: 'low' };
 describe('integration/nested-variant-mutations', () => {
   describe('a variant stored in the base table', () => {
     it(
-      'create() and update() on a relation the child holds the key for write each row with the discriminator and the key of the parent',
+      'create() and updateFirst() on a relation the child holds the key for write each row with the discriminator and the key of the parent',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -102,7 +102,7 @@ describe('integration/nested-variant-mutations', () => {
             name: 'Polish',
             tasks: (tasks) => tasks.variant('bug').create(crash),
           });
-          const updated = await projects.where({ id: 1 }).update({
+          const updated = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('bug').create(crash),
               tasks.variant('bug').create([hang]),
@@ -127,7 +127,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a one-to-one relation write the row with the discriminator and the key of the parent',
+      'create() and updateFirst() on a one-to-one relation write the row with the discriminator and the key of the parent',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -138,7 +138,7 @@ describe('integration/nested-variant-mutations', () => {
             pinnedTask: (task) => task.variant('bug').create(crash),
           });
           await people.create({ name: 'Grace' });
-          const updated = await people.where({ id: 2 }).update({
+          const updated = await people.where({ id: 2 }).updateFirst({
             pinnedTask: (task) => task.variant('bug').create([hang]),
           });
 
@@ -156,7 +156,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a relation the parent holds the key for write the row with the discriminator and link the parent to it',
+      'create() and updateFirst() on a relation the parent holds the key for write the row with the discriminator and link the parent to it',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -167,7 +167,7 @@ describe('integration/nested-variant-mutations', () => {
             task: (task) => task.variant('bug').create(crash),
           });
           await comments.create({ body: 'Again' });
-          const updated = await comments.where({ id: 2 }).update({
+          const updated = await comments.where({ id: 2 }).updateFirst({
             task: (task) => task.variant('bug').create([hang]),
           });
 
@@ -185,7 +185,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a relation through a junction write each row with the discriminator and link it',
+      'create() and updateFirst() on a relation through a junction write each row with the discriminator and link it',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -199,7 +199,7 @@ describe('integration/nested-variant-mutations', () => {
             name: 'api',
             tasks: (tasks) => tasks.variant('bug').create(crash),
           });
-          const updated = await labels.where({ id: 1 }).update({
+          const updated = await labels.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('bug').create(crash),
               tasks.variant('bug').create([hang]),
@@ -233,7 +233,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() with a callback on a base relation in the row write the row with the discriminator and the rows of that relation',
+      'create() and updateFirst() with a callback on a base relation in the row write the row with the discriminator and the rows of that relation',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -247,7 +247,7 @@ describe('integration/nested-variant-mutations', () => {
                 comments: (comments) => comments.create({ body: 'Seen it' }),
               }),
           });
-          const updated = await projects.where({ id: 1 }).update({
+          const updated = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) =>
               tasks
                 .variant('bug')
@@ -280,7 +280,7 @@ describe('integration/nested-variant-mutations', () => {
 
   describe('a variant stored in its own table', () => {
     it(
-      'create() and update() on a relation the child holds the key for write both tables per row',
+      'create() and updateFirst() on a relation the child holds the key for write both tables per row',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -290,7 +290,7 @@ describe('integration/nested-variant-mutations', () => {
             name: 'Launch',
             tasks: (tasks) => tasks.variant('feature').create([darkMode, exportPdf]),
           });
-          const updated = await projects.where({ id: 1 }).update({
+          const updated = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => tasks.variant('feature').create(search),
           });
 
@@ -316,7 +316,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a one-to-one relation write both tables with the key of the parent',
+      'create() and updateFirst() on a one-to-one relation write both tables with the key of the parent',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -327,7 +327,7 @@ describe('integration/nested-variant-mutations', () => {
             pinnedTask: (task) => task.variant('feature').create(darkMode),
           });
           await people.create({ name: 'Grace' });
-          const updated = await people.where({ id: 2 }).update({
+          const updated = await people.where({ id: 2 }).updateFirst({
             pinnedTask: (task) => task.variant('feature').create([exportPdf]),
           });
 
@@ -349,7 +349,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a relation the parent holds the key for write both tables and link the parent',
+      'create() and updateFirst() on a relation the parent holds the key for write both tables and link the parent',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -359,7 +359,7 @@ describe('integration/nested-variant-mutations', () => {
             body: 'Seen it',
             task: (task) => task.variant('feature').create(darkMode),
           });
-          const updated = await comments.where({ id: 1 }).update({
+          const updated = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('feature').create([exportPdf]),
           });
 
@@ -383,7 +383,7 @@ describe('integration/nested-variant-mutations', () => {
     );
 
     it(
-      'create() and update() on a relation through a junction write both tables and link each row',
+      'create() and updateFirst() on a relation through a junction write both tables and link each row',
       async () => {
         await withCollectionRuntime(async (runtime) => {
           await setupSchema(runtime);
@@ -393,7 +393,7 @@ describe('integration/nested-variant-mutations', () => {
             name: 'ui',
             tasks: (tasks) => tasks.variant('feature').create([darkMode, exportPdf]),
           });
-          const updated = await labels.where({ id: 1 }).update({
+          const updated = await labels.where({ id: 1 }).updateFirst({
             tasks: (tasks) => tasks.variant('feature').create(search),
           });
 
@@ -475,10 +475,10 @@ describe('integration/nested-variant-mutations', () => {
           await runtime.query('insert into task_labels (task_id, label_id) values (1, 1)');
           const { comments, labels } = collectionsOf(runtime);
 
-          const comment = await comments.where({ id: 1 }).update({
+          const comment = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.connect({ id: 2 }),
           });
-          const label = await labels.where({ id: 1 }).update({
+          const label = await labels.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [tasks.connect({ id: 2 }), tasks.disconnect([{ id: 1 }])],
           });
 
@@ -535,7 +535,7 @@ describe('integration/nested-variant-mutations', () => {
           await seed(runtime);
           const { projects, people } = collectionsOf(runtime);
 
-          const connected = await projects.where({ id: 1 }).update({
+          const connected = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('bug').connect([{ id: 1 }, { id: 2 }]),
               tasks.variant('feature').connect({ id: 5 }),
@@ -543,17 +543,17 @@ describe('integration/nested-variant-mutations', () => {
             ],
           });
           const afterConnect = await linksOfTasks(runtime);
-          const disconnected = await projects.where({ id: 1 }).update({
+          const disconnected = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('feature').connect({ id: 2 }),
               tasks.variant('bug').disconnect(),
             ],
           });
-          const person = await people.where({ id: 1 }).update({
+          const person = await people.where({ id: 1 }).updateFirst({
             pinnedTask: (task) => task.variant('feature').disconnect(),
           });
           const afterFeature = await linksOfTasks(runtime);
-          await people.where({ id: 1 }).update({
+          await people.where({ id: 1 }).updateFirst({
             pinnedTask: (task) => task.variant('bug').disconnect(),
           });
 
@@ -595,19 +595,19 @@ describe('integration/nested-variant-mutations', () => {
           await seed(runtime);
           const { comments } = collectionsOf(runtime);
 
-          const bug = await comments.where({ id: 1 }).update({
+          const bug = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('bug').connect({ id: 1 }),
           });
           const wrongFeature = await rejectionShape(
-            comments.where({ id: 1 }).update({
+            comments.where({ id: 1 }).updateFirst({
               task: (task) => task.variant('feature').connect({ id: 3 }),
             }),
           );
-          const feature = await comments.where({ id: 1 }).update({
+          const feature = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('feature').connect({ id: 2 }),
           });
           const wrongBug = await rejectionShape(
-            comments.where({ id: 1 }).update({
+            comments.where({ id: 1 }).updateFirst({
               task: (task) => task.variant('bug').connect({ id: 4 }),
             }),
           );
@@ -634,20 +634,20 @@ describe('integration/nested-variant-mutations', () => {
           const { comments } = collectionsOf(runtime);
           await runtime.query('update task_comments set task_id = 1 where id = 1');
 
-          const otherVariant = await comments.where({ id: 1 }).update({
+          const otherVariant = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('feature').disconnect(),
           });
-          const otherRow = await comments.where({ id: 1 }).update({
+          const otherRow = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('bug').disconnect([{ id: 5 }]),
           });
-          const bug = await comments.where({ id: 1 }).update({
+          const bug = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('bug').disconnect([{ id: 5 }, { id: 1 }]),
           });
           await runtime.query('update task_comments set task_id = 2 where id = 1');
-          const otherFeature = await comments.where({ id: 1 }).update({
+          const otherFeature = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('bug').disconnect(),
           });
-          const feature = await comments.where({ id: 1 }).update({
+          const feature = await comments.where({ id: 1 }).updateFirst({
             task: (task) => task.variant('feature').disconnect(),
           });
 
@@ -671,17 +671,17 @@ describe('integration/nested-variant-mutations', () => {
           const { labels } = collectionsOf(runtime);
 
           const wrongConnect = await rejectionShape(
-            labels.where({ id: 1 }).update({
+            labels.where({ id: 1 }).updateFirst({
               tasks: (tasks) => tasks.variant('bug').connect({ id: 2 }),
             }),
           );
           const wrongDisconnect = await rejectionShape(
-            labels.where({ id: 1 }).update({
+            labels.where({ id: 1 }).updateFirst({
               tasks: (tasks) => tasks.variant('bug').disconnect([{ id: 4 }]),
             }),
           );
           const unchanged = await links(runtime);
-          const updated = await labels.where({ id: 1 }).update({
+          const updated = await labels.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('feature').connect({ id: 2 }),
               tasks.variant('feature').disconnect([{ id: 4 }]),
@@ -720,17 +720,17 @@ describe('integration/nested-variant-mutations', () => {
 
           const wrong = {
             childHeld: await rejectionShape(
-              projects.where({ id: 1 }).update({
+              projects.where({ id: 1 }).updateFirst({
                 tasks: (tasks) => tasks.variant('bug').create(asBug(2), { onConflict: 'connect' }),
               }),
             ),
             parentHeld: await rejectionShape(
-              comments.where({ id: 1 }).update({
+              comments.where({ id: 1 }).updateFirst({
                 task: (task) => task.variant('bug').create(asBug(2), { onConflict: 'connect' }),
               }),
             ),
             manyToMany: await rejectionShape(
-              labels.where({ id: 1 }).update({
+              labels.where({ id: 1 }).updateFirst({
                 tasks: (tasks) => tasks.variant('bug').create(asBug(2), { onConflict: 'connect' }),
               }),
             ),
@@ -741,13 +741,13 @@ describe('integration/nested-variant-mutations', () => {
             links: await links(runtime),
           };
           const linked = [
-            await projects.where({ id: 1 }).update({
+            await projects.where({ id: 1 }).updateFirst({
               tasks: (tasks) => tasks.variant('bug').create(asBug(1), { onConflict: 'connect' }),
             }),
-            await comments.where({ id: 1 }).update({
+            await comments.where({ id: 1 }).updateFirst({
               task: (task) => task.variant('bug').create(asBug(5), { onConflict: 'connect' }),
             }),
-            await labels.where({ id: 1 }).update({
+            await labels.where({ id: 1 }).updateFirst({
               tasks: (tasks) => tasks.variant('bug').create(asBug(5), { onConflict: 'connect' }),
             }),
           ];
@@ -844,7 +844,7 @@ describe('integration/nested-variant-mutations', () => {
           await seed(runtime);
           const { projects } = collectionsOf(runtime);
 
-          const updated = await projects.where({ id: 1 }).update({
+          const updated = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks
                 .variant('bug')
@@ -875,7 +875,7 @@ describe('integration/nested-variant-mutations', () => {
           await seed(runtime);
           const { projects } = collectionsOf(runtime);
 
-          const updated = await projects.where({ id: 1 }).update({
+          const updated = await projects.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks
                 .variant('feature')
@@ -910,7 +910,7 @@ describe('integration/nested-variant-mutations', () => {
           await seed(runtime);
           const { labels } = collectionsOf(runtime);
 
-          const updated = await labels.where({ id: 1 }).update({
+          const updated = await labels.where({ id: 1 }).updateFirst({
             tasks: (tasks) => [
               tasks.variant('bug').updateAll({ title: 'Labelled' }),
               tasks

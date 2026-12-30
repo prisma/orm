@@ -1,3 +1,4 @@
+import { all } from '@internal/sql-orm-client';
 import { describe, expect, it } from 'vitest';
 import { timeouts, withPostgresPort } from '../../../../_harness/postgres';
 import type { Contract } from './_fixture/generated/contract';
@@ -59,7 +60,7 @@ describe('ports/prisma/functional/methods-updateManyAndReturn-supported', () => 
           { email: email4 },
         ]);
 
-        const users = await db.public.User.where({}).updateAll({ name: updatedName });
+        const users = await db.public.User.where(all()).updateAll({ name: updatedName });
 
         expect(users).toMatchObject([
           { email: email1, id: expect.any(String), name: updatedName },
@@ -178,7 +179,7 @@ describe('ports/prisma/functional/methods-updateManyAndReturn-supported', () => 
         await db.public.User.create({ email: 'umar-select-count@example.com' });
         expect(() =>
           // @ts-expect-error `_count` is not a scalar field
-          db.public.User.select('_count').where({}).updateAll({ name: 'x' }),
+          db.public.User.select('_count').where(all()).updateAll({ name: 'x' }),
         ).toThrow(expect.objectContaining({ code: 'ORM.FIELD_UNKNOWN' }));
       }),
     timeouts.spinUpPpgDev,
@@ -191,7 +192,7 @@ describe('ports/prisma/functional/methods-updateManyAndReturn-supported', () => 
         await db.public.User.create({ email: 'umar-include-count@example.com' });
         await expect(
           // @ts-expect-error `_count` is not a relation
-          db.public.User.include('_count').where({}).updateAll({ name: 'y' }),
+          db.public.User.include('_count').where(all()).updateAll({ name: 'y' }),
         ).rejects.toThrow();
       }),
     timeouts.spinUpPpgDev,

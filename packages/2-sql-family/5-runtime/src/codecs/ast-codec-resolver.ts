@@ -4,7 +4,8 @@ import {
   resolveCodecDescriptorOrThrow,
 } from '@internal/framework-components/codec';
 import { canonicalizeJson } from '@internal/framework-components/utils';
-import type { Codec, SqlCodecInstanceContext } from '@internal/sql-relational-core/ast';
+import type { Codec } from '@internal/sql-relational-core/ast';
+import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/family-wiring';
 import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 
 /**

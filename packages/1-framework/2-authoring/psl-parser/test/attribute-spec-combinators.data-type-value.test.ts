@@ -9,7 +9,7 @@ import {
   dataType,
   dataTypeId,
 } from '@internal/framework-components/codec';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import type { AttributeCtx } from '../src/attribute-spec/types';
@@ -410,11 +410,11 @@ describe('dataTypeValue', () => {
     });
     const { expr, ctx } = argOf('"POINT(0 0)"');
     expect(() => type.parse(expr, ctx)).toThrow(
-      new InternalError(
+      new InvariantError(
         'An argument receives data type "postgis/geometry", which this stack does not register.',
       ),
     );
-    expect(() => type.parse(expr, ctx)).toThrow(InternalError);
+    expect(() => type.parse(expr, ctx)).toThrow(InvariantError);
   });
 
   it('throws an internal error when parsing for a registered type that nothing writes', () => {
@@ -426,7 +426,7 @@ describe('dataTypeValue', () => {
     };
     const { expr, ctx } = argOf('"x"');
     expect(() => dataTypeValue(pgBlob.id, withBlob).parse(expr, ctx)).toThrow(
-      new InternalError(
+      new InvariantError(
         'An argument receives data type "pg/blob", which nothing in this stack writes.',
       ),
     );
@@ -495,7 +495,7 @@ describe('dataTypeValue', () => {
 
   it('is refused as an arm of oneOf when the oneOf is built', () => {
     expect(() => oneOf(str(), dataTypeValue(pgInt4.id, support))).toThrow(
-      new InternalError(
+      new InvariantError(
         'oneOf was given an arm typed by data type "pg/int4" (a number). A value of a data type is a parameter of an attribute, a block or a function call, never an arm of oneOf.',
       ),
     );

@@ -1,4 +1,5 @@
 import type { SessionSettings } from '@internal/framework-components/components';
+import { ifDefined } from '@internal/utils/defined';
 import { Client, type ClientBase, type ClientConfig, Pool, type PoolConfig } from 'pg';
 import { parse } from 'pg-connection-string';
 import { timedStatement } from './timed-statement';
@@ -42,7 +43,9 @@ export function pgConnectionConfig(
     const parsed = parse(connectionString);
     for (const setting of CONNECTION_SETTINGS) {
       const value: unknown = Reflect.get(parsed, setting);
-      if (value !== undefined) Object.assign(merged, { [setting]: value });
+      const keepsGivenPassword =
+        setting === 'password' && value === '' && rest.password !== undefined;
+      if (value !== undefined && !keepsGivenPassword) Object.assign(merged, { [setting]: value });
     }
   }
   const startup = startupOptions(sessionSettings);
@@ -59,7 +62,12 @@ const startupSettingsOf = new WeakMap<object, SessionSettings>();
 function clientClassStartingWith(sessionSettings: SessionSettings): typeof Client {
   return class SessionSettingsClient extends Client {
     constructor(config?: ClientConfig) {
-      super(pgConnectionConfig({ ...config }, sessionSettings));
+      super(
+        pgConnectionConfig(
+          { ...config, ...ifDefined('password', config?.password) },
+          sessionSettings,
+        ),
+      );
     }
   };
 }

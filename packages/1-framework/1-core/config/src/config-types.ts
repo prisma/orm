@@ -101,6 +101,10 @@ export interface PrismaConfig<
      * For other drivers: may be a structured object.
      */
     readonly connection?: TConnection;
+    /**
+     * Whether commands that change the database store the contracts behind the migration ledger (each migration's destination contract) in the database, where Prisma Studio and the Console read them. Unset, contracts are stored where the target can store them. `false`: none are stored. `true`: every one is stored, and `db init`, `db update` and `db migrate`, with their dry runs, refuse before they change anything on a target that cannot store them.
+     */
+    readonly ledgerContracts?: boolean;
   };
   /**
    * Contract configuration. Specifies source and artifact locations.

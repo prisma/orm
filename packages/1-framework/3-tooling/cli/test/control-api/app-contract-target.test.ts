@@ -14,6 +14,7 @@ import { executeRun } from '../../src/control-api/operations/db-run';
 import { executeDbSign } from '../../src/control-api/operations/db-sign';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import { createTestProjectDir } from '../utils/test-project-dir';
+import { stubContractSerializer } from './contract-serializer-stub';
 
 const MYSQL_CONTRACT: Contract = createSqlContract({ target: 'mysql' });
 
@@ -50,6 +51,7 @@ const shared = () => ({
   migrationsDir: migrationsDir(),
   extensions: [],
   frameworkComponents: [],
+  contractSerializer: stubContractSerializer,
   targetId: 'mariadb' as const,
   invocation,
 });

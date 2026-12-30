@@ -3,11 +3,17 @@
  * Backs no command directly; consumed by db-run and migrate.
  */
 
+import { canonicalizeContractToObject } from '@internal/contract/hashing';
+import { carriesFormatVersion, isContractBuiltInMemory } from '@internal/contract/stored-format';
+import type { Contract } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
+  ContractSerializer,
   ControlDriverInstance,
   ControlFamilyInstance,
   FailedTypeChange,
+  LeftoverSignature,
+  LeftoverSignatureNotRemoved,
   MigrationOperationPolicy,
   MigrationRunner,
   MigrationRunnerFailure,
@@ -22,14 +28,14 @@ import {
   enumValueStatementText,
   modelStatementText,
 } from '@internal/framework-components/control';
-import type {
-  AggregateMigrationEdgeRef,
-  ContractSpaceAggregate,
-  PerSpacePlan,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import type { ContractSpaceAggregate } from '@internal/migration-tools/aggregate-loading';
+import type { PerSpacePlan } from '@internal/migration-tools/aggregate-planning';
+import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { FutureCase } from '@internal/utils/types';
 import { schemaCheckIssues } from '../../utils/schema-check-issues';
 import { subjectText } from '../statements/plan-questions';
 import { isDiscriminatorField } from '../statements/variants';
@@ -41,7 +47,9 @@ import type {
   RowsFailingCheckReport,
   RowsHoldingValueReport,
   RunnerFailureFacts,
+  SignatureNotRemovedReport,
 } from '../types';
+import type { ContractStoring } from './contract-storing';
 
 /**
  * Span id emitted via `onProgress` for the run phase. Stable
@@ -68,9 +76,16 @@ function edgeOfOperation(
 }
 
 function failedTypeChangeReport(change: FailedTypeChange, field: string): FailedTypeChangeReport {
-  return change.by === 'cast'
-    ? { field, by: 'cast', reason: change.reason }
-    : { field, by: 'conversion', reason: change.reason };
+  switch (change.by) {
+    case 'cast':
+      return { field, by: 'cast', reason: change.reason };
+    case 'conversion':
+      return { field, by: 'conversion', reason: change.reason };
+    default: {
+      const later: FutureCase = change.by;
+      return { field, by: later, reason: change.reason };
+    }
+  }
 }
 
 function rowsHoldingValueReport(
@@ -135,13 +150,14 @@ function failureReports(
     ),
     ...ifDefined(
       'rowsWithoutValue',
-      rowsWithoutValue?.map(({ field, reason, rows }) => ({
+      rowsWithoutValue?.map(({ field, reason, rows, dataTransformTakesInvariant }) => ({
         field: field === undefined ? undefined : fieldText(field),
         reason,
         rows,
         discriminator:
           field?.kind === 'field' &&
           isDiscriminatorField(resolution.entry.destinationContract, field),
+        ...ifDefined('dataTransformTakesInvariant', dataTransformTakesInvariant),
       })),
     ),
     ...ifDefined(
@@ -170,24 +186,29 @@ function failedPrecheckOf(
   return {
     operationId: check.operationId,
     description: check.description,
-    planStartsFromMarker: resolution !== undefined && resolution.entry.plan.origin !== null,
+    planStartsFromSignature: resolution !== undefined && resolution.entry.plan.origin !== null,
   };
 }
 
-/** The facts the advice for `failure` names, found in the plans of `resolutions`. */
+/** The facts the advice for `failure` names, found in the plans of `resolutions`, and whether the command brought the Prisma contract space up to date before the apply. */
 export function runnerFailureFacts(
   failure: MigrationRunnerFailure,
   resolutions: readonly OrderedResolution[],
+  prismaContractSpaceApplied?: boolean,
 ): RunnerFailureFacts {
   return {
     ...failureReports(failure, resolutions),
     ...ifDefined('failedPrecheck', failedPrecheckOf(failure, resolutions)),
+    ...(prismaContractSpaceApplied === true ? { prismaContractSpaceApplied } : {}),
   };
 }
 
 export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends string>
   extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>,
-    Pick<Parameters<MigrationRunner['execute']>[0], 'expectedDatabasePolicies'> {
+    Pick<
+      Parameters<MigrationRunner['execute']>[0],
+      'expectedDatabasePolicies' | 'leftoverSignatures'
+    > {
   readonly aggregate: ContractSpaceAggregate;
   /**
    * Per-space plans, keyed by `spaceId`. Produced by either the full
@@ -215,6 +236,10 @@ export interface RunMigrationInputs<TFamilyId extends string, TTargetId extends 
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<TFamilyId, TTargetId>>;
   readonly policy: MigrationOperationPolicy;
   readonly action: RunAction;
+  /** Under `none`, the runner is handed no destination contract, so it stores none. */
+  readonly contractStoring: ContractStoring;
+  /** Prints a destination contract built in memory as its contract document, the form the runner stores. */
+  readonly contractSerializer: ContractSerializer<Contract>;
   readonly onProgress?: OnControlProgress;
 }
 
@@ -235,13 +260,100 @@ export interface RunMigrationValue {
   readonly totalOpsExecuted: number;
   /**
    * Per-space breakdown ready to thread into action-specific success
-   * envelopes. Each entry carries the post-apply marker (live storage hash
+   * envelopes. Each entry carries the post-apply signature (live storage hash
    * plus invariants) so callers can render it directly without re-reading.
    */
   readonly perSpace: readonly PerSpaceExecutionEntry[];
+  /** The leftover signatures the runner says it removed. */
+  readonly removedSignatures: readonly LeftoverSignature[];
+  /** The leftover signatures it was given and did not remove: another process changed them after they were read, or removing them failed after the apply committed. */
+  readonly signaturesNotRemoved: readonly SignatureNotRemovedReport[];
+}
+
+/** Why a write that reports no removals at all left a leftover signature: it was written against a release whose writes do not remove them. */
+const WRITE_DOES_NOT_REMOVE =
+  'The migration runner for this database does not remove the signatures of extensions a project no longer uses.';
+
+/** Why a write that reports its removals left one it neither removed nor reported: it skips a signature that no longer holds the contract the command read. */
+const CHANGED_WHILE_RUNNING = 'Another process changed or removed it while this command ran.';
+
+/** The signatures of `given` that were not removed: those the write reports with their cause, and any other it did not remove, with why. */
+export function signaturesNotRemoved(
+  given: readonly LeftoverSignature[],
+  write: {
+    readonly removedSignatures?: readonly LeftoverSignature[];
+    readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
+  },
+): readonly SignatureNotRemovedReport[] {
+  const key = ({ space, storageHash }: LeftoverSignature) => `${space}\0${storageHash}`;
+  const removed = new Set((write.removedSignatures ?? []).map(key));
+  const reported = new Map((write.signaturesNotRemoved ?? []).map((left) => [key(left), left]));
+  const unreported: Pick<SignatureNotRemovedReport, 'reason' | 'next'> =
+    write.removedSignatures === undefined
+      ? { reason: WRITE_DOES_NOT_REMOVE, next: 'db-sign' }
+      : { reason: CHANGED_WHILE_RUNNING, next: 'db-verify' };
+  return given
+    .filter((signature) => !removed.has(key(signature)))
+    .map((signature) => {
+      const left = reported.get(key(signature));
+      return left === undefined
+        ? { ...signature, ...unreported }
+        : { ...left, next: 'db-verify' as const };
+    });
 }
 
 export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailure>;
+
+/** The edges as the runner receives them: under `none` without their contracts, otherwise each contract as its stored document. */
+function migrationEdgesToRun<
+  TEdge extends { readonly to: string; readonly destinationContractJson?: unknown },
+>(
+  edges: readonly TEdge[],
+  contractStoring: ContractStoring,
+  serializer: ContractSerializer<Contract>,
+): readonly (TEdge | Omit<TEdge, 'destinationContractJson'>)[] {
+  if (contractStoring === 'none') return edges.map(withoutDestinationContract);
+  return edges.map((edge) =>
+    isContractBuiltInMemory(edge.destinationContractJson)
+      ? {
+          ...edge,
+          destinationContractJson: contractDocumentAt(
+            edge.to,
+            canonicalizeContractToObject(
+              blindCast<Contract, 'isContractBuiltInMemory accepted it as a contract Prisma built'>(
+                edge.destinationContractJson,
+              ),
+              serializer,
+            ),
+          ),
+        }
+      : edge,
+  );
+}
+
+function contractDocumentAt(
+  storageHash: string,
+  document: Record<string, unknown>,
+): Record<string, unknown> {
+  const storage = document['storage'];
+  const documentHash =
+    typeof storage === 'object' && storage !== null
+      ? Reflect.get(storage, 'storageHash')
+      : undefined;
+  if (!carriesFormatVersion(document) || documentHash !== storageHash) {
+    throw new InvariantError(
+      `The contract to store for ${storageHash} serialized to a document ${carriesFormatVersion(document) ? `whose storage hash is ${String(documentHash)}` : 'without a format version'}.`,
+    );
+  }
+  return document;
+}
+
+function withoutDestinationContract<TEdge extends { readonly destinationContractJson?: unknown }>({
+  destinationContractJson: _notStored,
+  ...edge
+}: TEdge): Omit<TEdge, 'destinationContractJson'> {
+  return edge;
+}
 
 /**
  * Runner-driving tail shared by every run caller — `db init`,
@@ -249,9 +361,9 @@ export type RunMigrationResult = Result<RunMigrationValue, MigrationRunnerFailur
  * plans (the planner-vs-replay distinction is owned by the caller) and
  * dispatches them to the runner in canonical order.
  *
- * The runner writes each space's marker as the last step of applying that
- * space, so this primitive does not advance markers separately — by the time
- * `execute` returns ok, every space's marker has been advanced to its plan's
+ * The runner writes each space's signature as the last step of applying that
+ * space, so this primitive does not advance signatures separately — by the time
+ * `execute` returns ok, every space's signature has been advanced to its plan's
  * destination. A failure is returned as the runner reported it; its `why`
  * says whether the database changed.
  *
@@ -273,7 +385,10 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     databasePolicies,
     expectedDatabasePolicies,
+    leftoverSignatures,
     action,
+    contractStoring,
+    contractSerializer,
     onProgress,
   } = inputs;
 
@@ -296,7 +411,11 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     policy,
     ...(r.spaceId === aggregate.app.spaceId ? ifDefined('databasePolicies', databasePolicies) : {}),
     frameworkComponents,
-    migrationEdges: r.entry.migrationEdges,
+    migrationEdges: migrationEdgesToRun(
+      r.entry.migrationEdges,
+      contractStoring,
+      contractSerializer,
+    ),
     // Per-space post-apply schema verification is non-strict: each
     // space's `destinationContract` describes only its own slice; a
     // strict verifier would treat every other space's tables as
@@ -308,6 +427,9 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     driver,
     perSpaceOptions,
     ...ifDefined('expectedDatabasePolicies', expectedDatabasePolicies),
+    ...(leftoverSignatures === undefined || leftoverSignatures.length === 0
+      ? {}
+      : { leftoverSignatures }),
   });
 
   if (!runnerResult.ok) {
@@ -326,7 +448,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
   );
 
   const perSpace = buildPerSpaceBreakdown(orderedResolutions, aggregate.app.spaceId, {
-    includeMarkers: true,
+    includeSignatures: true,
   });
 
   return ok({
@@ -334,6 +456,8 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
     totalOpsPlanned,
     totalOpsExecuted,
     perSpace,
+    removedSignatures: runnerResult.value.removedSignatures ?? [],
+    signaturesNotRemoved: signaturesNotRemoved(leftoverSignatures ?? [], runnerResult.value),
   });
 }
 
@@ -341,10 +465,10 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
  * Project the planner's per-space resolutions into the
  * `PerSpaceExecutionEntry[]` shape the CLI surfaces.
  *
- * `includeMarkers` is `true` for apply-mode (each space's marker is
+ * `includeSignatures` is `true` for apply-mode (each space's signature is
  * the `destination.storageHash` of its plan, which the runner
  * advances as the last step of applying each space) and `false`
- * for plan-mode (no marker has been written yet).
+ * for plan-mode (no signature has been written yet).
  *
  * Exported alongside {@link runMigration} so plan-mode callers can
  * assemble the same per-space block without going through the runner.
@@ -352,7 +476,7 @@ export async function runMigration<TFamilyId extends string, TTargetId extends s
 export function buildPerSpaceBreakdown(
   orderedResolutions: readonly OrderedResolution[],
   appSpaceId: string,
-  options: { readonly includeMarkers: boolean },
+  options: { readonly includeSignatures: boolean },
 ): readonly PerSpaceExecutionEntry[] {
   return orderedResolutions.map((r) => {
     const operations = r.entry.displayOps.map((op) => ({
@@ -365,10 +489,10 @@ export function buildPerSpaceBreakdown(
       kind: r.spaceId === appSpaceId ? 'app' : 'extension',
       operations,
     };
-    if (!options.includeMarkers) return base;
+    if (!options.includeSignatures) return base;
     return {
       ...base,
-      marker: { storageHash: r.entry.plan.destination.storageHash },
+      signature: { storageHash: r.entry.plan.destination.storageHash },
     };
   });
 }
@@ -388,7 +512,7 @@ export function collectOrdered(
   return applyOrder.map((spaceId) => {
     const entry = perSpace.get(spaceId);
     if (!entry) {
-      throw new InternalError(`planner output missing per-space plan for "${spaceId}"`);
+      throw new InvariantError(`planner output missing per-space plan for "${spaceId}"`);
     }
     return { spaceId, entry };
   });

@@ -138,7 +138,7 @@ describe('nested variant-owned include correlation', () => {
       nested: selectedState('id'),
     });
     const nested = {
-      ...selectedState('id', 'priority'),
+      ...selectedState('id', 'features__priority'),
       distinct: ['id'],
       includes: [subtasks],
     };

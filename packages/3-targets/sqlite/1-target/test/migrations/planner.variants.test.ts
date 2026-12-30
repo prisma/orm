@@ -5,6 +5,7 @@ import {
   type ContractModelBase,
   coreHash,
   profileHash,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
@@ -12,7 +13,6 @@ import {
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -157,7 +157,7 @@ function tasksContract(
         },
       },
     },
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -347,6 +347,31 @@ describe('SQLite planner, variants', () => {
     );
     expect(renderedCalls(result).filter((call) => /renameColumn/.test(call))).toEqual([
       'this.renameColumn({ table: "features", column: "priority", to: "rank" })',
+    ]);
+  });
+
+  it("counts a statement's operations after the check a variant's move starts the plan with", async () => {
+    const rename: ResolvedMigrationStatement = {
+      kind: 'rename',
+      entity: 'field',
+      from: { ...feature, field: 'priority' },
+      to: { ...feature, field: 'rank' },
+    };
+    const result = plan(
+      origin,
+      tasksContract(
+        { Bug: { ...BUG, table: 'bugs' }, Feature: { ...FEATURE, fields: { rank: 'rank' } } },
+        'to',
+      ),
+      [rename],
+    );
+    const operations = await Promise.all(result.plan.operations);
+    const ids = operations.map(({ id }) => id);
+    const renameColumn = ids.findIndex((id) => id.startsWith('renameColumn'));
+    expect(ids[0]).toBe('requireNoVariantRows.tasks.bug');
+    expect(renameColumn).toBeGreaterThan(0);
+    expect(result.appliedStatements).toEqual([
+      { statement: rename, operationIndexes: [renameColumn] },
     ]);
   });
 });

@@ -1,1 +1,1 @@
-export { normalizeSqlDomain, normalizeSqlStorage } from '../normal-form';
+export { normalizeSqlStorage } from '../normal-form';

@@ -1,12 +1,16 @@
 import {
   convertedColumnMeta,
-  type MigrationOperationClass,
   requiredColumnMeta,
   type SqlMigrationPlanOperationStep,
 } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type { RowsWithoutValue, SchemaDiffIssue } from '@internal/framework-components/control';
-import { expectAbsent, expectPresent, issueOutcome } from '@internal/framework-components/control';
+import {
+  expectAbsent,
+  expectPresent,
+  issueOutcome,
+  type MigrationOperationClass,
+} from '@internal/framework-components/control';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { ReferentialAction } from '@internal/sql-contract/types';
 import {
@@ -231,7 +235,7 @@ export async function recreateTable(
 
   const indexStatements = indexes.map((idx) => ({
     description: `recreate index "${idx.name}" on "${tableName}"`,
-    sql: buildCreateIndexSql(tableName, idx.name, idx.columns),
+    sql: buildCreateIndexSql(tableName, idx.name, idx.columns, idx.unique),
   }));
 
   // If the contract retains no columns from the live table, an `INSERT INTO

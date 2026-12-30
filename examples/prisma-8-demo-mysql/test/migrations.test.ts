@@ -34,8 +34,8 @@ describe('the committed migrations against an empty MySQL database', () => {
     expect(run).toMatchObject({
       exitCode: 0,
       result: {
-        ok: true,
-        migrationsApplied: 3,
+        mode: 'apply',
+        migrations: [{ spaceId: 'app' }, { spaceId: 'app' }, { spaceId: 'app' }],
         perSpace: [
           {
             spaceId: 'app',
@@ -59,10 +59,10 @@ describe('the committed migrations against an empty MySQL database', () => {
     expect(run).toMatchObject({
       exitCode: 0,
       result: {
-        ok: true,
         mode: 'full',
-        target: { expected: 'mysql' },
-        schema: { summary: 'Database schema satisfies contract', warnings: [] },
+        outcome: 'match',
+        target: { familyId: 'sql', id: 'mysql' },
+        spaces: [{ spaceId: 'app', issues: [], warnings: [] }],
       },
     });
   });
@@ -72,7 +72,7 @@ describe('the committed migrations against an empty MySQL database', () => {
 
     expect(run).toMatchObject({
       exitCode: 0,
-      result: { ok: true, summary: 'Database signed' },
+      result: { spaces: [{ spaceId: 'app', outcome: 'unchanged' }] },
     });
   });
 
@@ -82,7 +82,7 @@ describe('the committed migrations against an empty MySQL database', () => {
 
     const run = await prisma(projectDir, database.url, ['migration', 'plan', '--name', 'again']);
 
-    expect(run).toMatchObject({ exitCode: 0, result: { ok: true, noOp: true, operations: [] } });
+    expect(run).toMatchObject({ exitCode: 0, result: { noOp: true, operations: [] } });
     expect(await listFiles(migrationsDir)).toEqual(before);
   });
 });

@@ -1,6 +1,5 @@
 import type { OpFactoryCall } from '@internal/framework-components/control';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   DisableRowLevelSecurityCall,
   DropCheckConstraintCall,
@@ -13,6 +12,7 @@ import {
   DropTableCall,
 } from '@internal/target-postgres/op-factory-call';
 import { renderOps } from '@internal/target-postgres/render-ops';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from '../helpers/test-control-adapter';
 

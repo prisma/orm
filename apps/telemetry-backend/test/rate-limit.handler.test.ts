@@ -33,7 +33,7 @@ describe('rate-limited POST /events', () => {
   });
 
   afterEach(async () => {
-    await db.runtime().close();
+    await db.close();
   });
 
   function postFrom(handler: ReturnType<typeof createHandler>, ip: string): Promise<Response> {

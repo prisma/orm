@@ -116,10 +116,10 @@ const startedReturns: ReadonlyArray<[...UnawaitedReturn, unknown]> = [
   ],
 ];
 
-const variants: ReadonlyArray<[string, { verifyMarker: boolean; warm: boolean }]> = [
-  ['the first query on the connection', { verifyMarker: true, warm: false }],
-  ['verifyMarker: false', { verifyMarker: false, warm: false }],
-  ['an earlier awaited query on the connection', { verifyMarker: true, warm: true }],
+const variants: ReadonlyArray<[string, { verifyContractSignature: boolean; warm: boolean }]> = [
+  ['the first query on the connection', { verifyContractSignature: true, warm: false }],
+  ['verifyContractSignature: false', { verifyContractSignature: false, warm: false }],
+  ['an earlier awaited query on the connection', { verifyContractSignature: true, warm: true }],
 ];
 
 function settled(promise: PromiseLike<unknown>) {
@@ -135,10 +135,10 @@ function expectOneEndAndNoQueryAfterIt(): void {
 }
 
 describe('a promise returned from an await using scope without await', () => {
-  describe.each(variants)('with %s', (_variant, { verifyMarker, warm }) => {
+  describe.each(variants)('with %s', (_variant, { verifyContractSignature, warm }) => {
     const serverless = postgresServerless({
       contract: fixtureContract,
-      ...(verifyMarker ? {} : { verifyMarker: false }),
+      ...(verifyContractSignature ? {} : { verifyContractSignature: false }),
     });
 
     async function returnWithoutAwait(run: (db: Connection) => PromiseLike<unknown>) {
@@ -200,7 +200,7 @@ describe('an unawaited started query that fails for its own reason', () => {
   it('is an ordinary unawaited failure: the caller gets its error, and Node reports it as unhandled while the close is pending', async () => {
     const serverless = postgresServerless({
       contract: fixtureContract,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const failure = new Error('simulated statement failure');
 
@@ -221,7 +221,7 @@ describe('an unawaited started query that fails for its own reason', () => {
   });
 });
 
-const ada = { email: 'ada@example.com', name: 'Ada' };
+const ada = { id: 1, email: 'ada@example.com', name: 'Ada' };
 const adaRow = { id: 1, email: 'ada@example.com', name: 'Ada', invitedById: null };
 
 async function countUsers(db: Connection): Promise<number> {

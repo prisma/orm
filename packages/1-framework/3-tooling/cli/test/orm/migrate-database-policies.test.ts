@@ -10,12 +10,13 @@ import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ControlClient } from '../../src/control-api/types';
 import { BIN_GROUPS, createBinCommands } from '../../src/orm/cli';
+import { databaseConfig } from '../helpers/database-config';
 import { createOrmTestCli } from '../helpers/orm-test-cli';
 import { createTestProjectDir } from '../utils/test-project-dir';
 
 const mocks = {
   connect: vi.fn(),
-  readAllMarkers: vi.fn(),
+  readAllSignatures: vi.fn(),
   migrate: vi.fn(),
   close: vi.fn(),
 };
@@ -24,7 +25,9 @@ const commands = createBinCommands(
   () =>
     ({
       connect: mocks.connect,
-      readAllMarkers: mocks.readAllMarkers,
+      bringPrismaContractSpaceUpToDate: async () => undefined,
+      readAllSignatures: mocks.readAllSignatures,
+      readDatabaseConfig: async () => databaseConfig(),
       migrate: mocks.migrate,
       renderContractDts: async () => ok({ contractDts: '' }),
       close: mocks.close,
@@ -59,14 +62,18 @@ afterEach(async () => {
 beforeEach(() => {
   mocks.connect.mockReset().mockResolvedValue(undefined);
   mocks.close.mockReset().mockResolvedValue(undefined);
-  mocks.readAllMarkers
+  mocks.readAllSignatures
     .mockReset()
     .mockResolvedValue(new Map([['app', { storageHash: C2, invariants: [], meta: {} }]]));
-  mocks.migrate
-    .mockReset()
-    .mockResolvedValue(
-      ok({ migrationsApplied: 1, markerHash: C1, applied: [], summary: 'applied', perSpace: [] }),
-    );
+  mocks.migrate.mockReset().mockResolvedValue(
+    ok({
+      migrationsApplied: 1,
+      signature: { storageHash: C1 },
+      applied: [],
+      summary: 'applied',
+      perSpace: [],
+    }),
+  );
 });
 
 async function writeBundle(
@@ -86,7 +93,7 @@ async function writeBundle(
   });
 }
 
-/** Applied state empty → C1 → C2 with the emitted contract and marker at C2. */
+/** Applied state empty → C1 → C2 with the emitted contract and signature at C2. */
 async function buildAppliedProject(): Promise<string> {
   const cwd = createTestProjectDir('orm-migrate-to');
   tempDirs.push(cwd);
@@ -196,7 +203,7 @@ describe('db migrate --permit-policy-change', () => {
     mocks.migrate.mockResolvedValue(
       ok({
         migrationsApplied: 0,
-        markerHash: C2,
+        signature: { storageHash: C2 },
         applied: [],
         summary: 'Policies updated: change: migrate',
         perSpace: [],
@@ -219,13 +226,12 @@ describe('db migrate --permit-policy-change', () => {
         permitPolicyChange: true,
         invocation: expect.objectContaining({
           rerunArgs: ['--to', 'production', '--permit-policy-change'],
+          targetRef: 'production',
+          refToAdvance: 'db',
         }),
       }),
     );
-    expect(run.presented?.data).toMatchObject({
-      summary: 'Policies updated: change: migrate',
-      databasePoliciesUpdated,
-    });
+    expect(run.presented?.data).toMatchObject({ databasePoliciesUpdated });
   });
 
   it('gives no consent when the flag is absent', async () => {
@@ -235,6 +241,7 @@ describe('db migrate --permit-policy-change', () => {
 
     expect(mocks.migrate.mock.calls[0]?.[0]).not.toHaveProperty('permitPolicyChange');
     expect(mocks.migrate.mock.calls[0]?.[0].invocation.rerunArgs).toEqual([]);
+    expect(mocks.migrate.mock.calls[0]?.[0].invocation).not.toHaveProperty('targetRef');
   });
 });
 
@@ -264,16 +271,14 @@ describe('db migrate --permit-policy-change without a ref', () => {
       exitCode: 2,
       connected: 0,
     });
-    expect(run.json.at(-1)).toMatchObject({
-      envelope: {
-        ok: false,
-        error: {
-          code: 'CLI.INVALID_ARGUMENTS',
-          summary: '--permit-policy-change needs --to <ref>',
-          why,
-          nextActions: [{ kind: 'user-choice', label: recovery }],
-          meta: { command: 'db migrate', ...(to === undefined ? {} : { to }) },
-        },
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI.INVALID_ARGUMENTS',
+        summary: '--permit-policy-change needs --to <ref>',
+        why,
+        nextActions: [{ kind: 'user-choice', label: recovery }],
+        meta: { command: 'db migrate', ...(to === undefined ? {} : { to }) },
       },
     });
   });

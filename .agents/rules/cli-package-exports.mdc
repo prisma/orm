@@ -10,8 +10,8 @@ alwaysApply: false
 
 The `@internal/cli` package exports several subpaths:
 
-- **`@internal/cli`** (main export): Exports `loadContractFromTs` and `createContractEmitCommand`
-- **`@internal/cli/config-types`**: Exports `defineConfig` and config types
+- **`@internal/cli`** (main export): Exports `ormCommandFamily`, `ormConfigSection` and `runOrmBin`
+- **`@internal/cli/test`**: Exports helpers for this repository's tests, such as `loadContractFromTs`
 - **`@internal/cli/commands/*`**: Exports command factory functions (e.g., `createDbIntrospectCommand`, `createDbVerifyCommand`)
 - **`@internal/cli/config-loader`**: Exports `loadConfig` function
 - **`@internal/cli/control-api`**: Exports control-plane API surface used by tooling
@@ -21,8 +21,8 @@ The `@internal/cli` package exports several subpaths:
 **✅ CORRECT: Import from correct subpath**
 
 ```typescript
-// loadContractFromTs is exported from the main package
-import { loadContractFromTs } from '@internal/cli';
+// loadContractFromTs is a test helper
+import { loadContractFromTs } from '@internal/cli/test';
 
 // Commands are exported from their specific subpaths
 import { createDbIntrospectCommand } from '@internal/cli/commands/db-introspect';

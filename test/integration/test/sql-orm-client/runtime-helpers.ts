@@ -2,11 +2,11 @@ import postgresAdapter from '@internal/adapter-postgres/runtime';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/runtime';
 import pgvectorRuntime from '@internal/extension-pgvector/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
 import type {
   AsyncIterableResult,
   RuntimeExecuteOptions,
 } from '@internal/framework-components/runtime';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Ea_PostgresRuntimeImpl } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeQueryable } from '@internal/sql-orm-client';
@@ -404,17 +404,13 @@ function preparedExecution(
 }
 
 export async function setupTestSchema(runtime: PgIntegrationRuntime): Promise<void> {
-  await runtime.query('create schema if not exists prisma_contract');
-  await runtime.query(`create table if not exists prisma_contract.marker (
-    space text not null primary key default 'app',
+  await runtime.query('create schema if not exists prisma');
+  await runtime.query(`create table if not exists prisma.signatures (
+    space text not null primary key,
     core_hash text not null,
     profile_hash text not null,
-    contract_json jsonb,
-    canonical_version int,
-    updated_at timestamptz not null default now(),
-    app_tag text,
-    meta jsonb not null default '{}',
-    invariants text[] not null default '{}'
+    invariants text[] not null default '{}',
+    signed_at timestamptz not null default now()
   )`);
   await runtime.query('create extension if not exists vector');
 

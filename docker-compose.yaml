@@ -7,6 +7,20 @@ services:
       POSTGRES_PASSWORD: postgres
     tmpfs:
       - /var/lib/postgresql/data
+  postgis:
+    image: postgis/postgis:15-3.5
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:5439:5432"
+    environment:
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    tmpfs:
+      - /var/lib/postgresql/data
   mysql:
     image: mysql:8.4
     ports:

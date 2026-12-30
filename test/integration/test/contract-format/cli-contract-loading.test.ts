@@ -31,11 +31,11 @@ const commands = [
 
 /** The code of the error a run settled with, and its summary and reason as one text. */
 function settledError(run: EngineRunResult): { readonly code: string; readonly text: string } {
-  const terminal = run.json.at(-1);
-  if (terminal === undefined || terminal.kind !== 'result' || terminal.envelope.ok) {
+  const envelope = run.envelope;
+  if (envelope === undefined || envelope.ok) {
     throw new Error(`the run did not settle as an error: ${run.stderr}`);
   }
-  const { code, summary, why } = terminal.envelope.error;
+  const { code, summary, why } = envelope.error;
   return { code, text: [summary, why].join('\n') };
 }
 

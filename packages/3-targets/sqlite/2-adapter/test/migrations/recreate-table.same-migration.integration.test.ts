@@ -1,10 +1,9 @@
-import { asNamespaceId, type Contract } from '@internal/contract/types';
+import { asNamespaceId, type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   APP_SPACE_ID,
   planOriginOf,
   type ResolvedMigrationStatement,
 } from '@internal/framework-components/control';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { createSqliteMigrationPlanner } from '@internal/target-sqlite/planner';
 import { timeouts } from '@repo/test-utils';
@@ -82,7 +81,7 @@ describe('a SQLite rebuild after other changes to its table in the same migratio
     destination: Contract<SqlStorage>,
     statements: readonly ResolvedMigrationStatement[] = [],
   ) {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await execute(plan(null, before), before);
     await testDb.driver.query('INSERT INTO "User" (id) VALUES (1)');
     await testDb.driver.query(`INSERT INTO "Post" (id, "authorId", title) VALUES (1, 1, 'Hello')`);

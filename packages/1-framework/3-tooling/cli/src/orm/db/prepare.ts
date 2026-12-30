@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { PrismaConfig } from '@internal/config/config-types';
-import { convertContractDocument } from '@internal/contract/internal/format-version';
+import { convertContractDocument } from '@internal/contract/format-version';
 import { ifDefined } from '@internal/utils/defined';
 import type { CliStructuredError, Result } from '@prisma/cli-engine/protocol';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
@@ -74,6 +74,46 @@ export async function readContractDocument(
   }
 }
 
+/** The emitted contract a migration run reads, refused when the config names none or it cannot be read. */
+export async function readRunContract(
+  config: PrismaConfig,
+  commandName: string,
+): Promise<
+  Result<
+    { readonly contractPath: string; readonly contractJson: Record<string, unknown> },
+    CliStructuredError
+  >
+> {
+  const contractPath = contractPathFor(config);
+  if (contractPath === undefined) {
+    return notOk(
+      normalizeError(
+        errorConfigValidation('contract.output', {
+          why: `${commandName} reads the emitted contract from config.contract.output; the config has no value to read.`,
+          section: 'contract',
+        }),
+      ),
+    );
+  }
+  const contract = await readContractDocument(contractPath);
+  if (!contract.ok) {
+    return contract;
+  }
+  return ok({ contractPath, contractJson: contract.value });
+}
+
+/** Refuses a target that cannot run migrations. */
+export function refuseTargetWithoutMigrations(
+  config: PrismaConfig,
+): CliStructuredError | undefined {
+  if (targetSupportsMigrations(config.target)) return undefined;
+  return normalizeError(
+    errorTargetMigrationNotSupported({
+      why: `Target "${config.target.id}" does not support migrations`,
+    }),
+  );
+}
+
 export async function prepareMigrationRun(inputs: {
   readonly config: PrismaConfig;
   readonly cwd: string;
@@ -87,22 +127,11 @@ export async function prepareMigrationRun(inputs: {
   readonly retryCommand?: string | (() => string);
 }): Promise<Result<PreparedMigrationRun, CliStructuredError>> {
   const { config, cwd, commandName } = inputs;
-  const contractPath = contractPathFor(config);
-  if (contractPath === undefined) {
-    return notOk(
-      normalizeError(
-        errorConfigValidation('contract.output', {
-          why: `${commandName} reads the emitted contract from config.contract.output; the config has no value to read.`,
-          section: 'contract',
-        }),
-      ),
-    );
-  }
-
-  const contract = await readContractDocument(contractPath);
+  const contract = await readRunContract(config, commandName);
   if (!contract.ok) {
-    return notOk(contract.failure);
+    return contract;
   }
+  const { contractPath, contractJson } = contract.value;
 
   const dbConnection = inputs.db ?? config.db?.connection;
   if (dbConnection === undefined) {
@@ -125,14 +154,9 @@ export async function prepareMigrationRun(inputs: {
       normalizeError(errorDriverRequired({ why: `Config.driver is required for ${commandName}` })),
     );
   }
-  if (!targetSupportsMigrations(config.target)) {
-    return notOk(
-      normalizeError(
-        errorTargetMigrationNotSupported({
-          why: `Target "${config.target.id}" does not support migrations`,
-        }),
-      ),
-    );
+  const unsupported = refuseTargetWithoutMigrations(config);
+  if (unsupported !== undefined) {
+    return notOk(unsupported);
   }
 
   return ok({
@@ -143,7 +167,7 @@ export async function prepareMigrationRun(inputs: {
       driver: config.driver,
       extensions: config.extensions ?? [],
     }),
-    contractJson: contract.value,
+    contractJson,
     contractPath,
     contractDisplayPath: displayPath(contractPath, cwd),
     dbConnection,
@@ -151,4 +175,12 @@ export async function prepareMigrationRun(inputs: {
     migrationsDir: migrationsDirFor(config),
     refsDir: appRefsDirFor(config),
   });
+}
+
+/** The storage hash a contract's JSON names, when it names one. */
+export function storageHashOf(contractJson: Record<string, unknown>): string | undefined {
+  const storage = contractJson['storage'];
+  if (typeof storage !== 'object' || storage === null) return undefined;
+  const hash = 'storageHash' in storage ? storage.storageHash : undefined;
+  return typeof hash === 'string' ? hash : undefined;
 }

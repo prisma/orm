@@ -98,6 +98,7 @@ export function bindProject(text: string) {
     defaultNamespaceId: 'public',
   });
   const { binder, diagnostics } = createBinder({
+    capabilityMixins: [],
     symbolTable,
     sources: pslSources,
     context: context(),

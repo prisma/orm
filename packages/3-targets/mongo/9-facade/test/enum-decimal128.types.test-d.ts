@@ -38,7 +38,7 @@ test("a mongo/decimal128 enum's members, has() and column keep the codec's type,
   expectTypeOf(enums.Ratio.members.Half).toEqualTypeOf<string>();
   expectTypeOf<Parameters<typeof enums.Ratio.nameOf>[0]>().toEqualTypeOf<string>();
   expectTypeOf<
-    ExtractMongoFieldOutputTypes<typeof contract>['__unbound__']['Reading']['ratio']
+    ExtractMongoFieldOutputTypes<typeof contract>['unbound']['Reading']['ratio']
   >().toEqualTypeOf<string>();
 });
 

@@ -2,8 +2,26 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { emitScaffoldedContract } from '../../src/orm/init-emit';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** What `createRequire(…).resolve` answers in this process; the real resolution when unset. */
+const processResolution = vi.hoisted((): { answer: string | undefined } => ({ answer: undefined }));
+
+vi.mock('node:module', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:module')>();
+  const createRequire: typeof real.createRequire = (from) => {
+    const require = real.createRequire(from);
+    const { answer } = processResolution;
+    return answer === undefined
+      ? require
+      : Object.assign(() => undefined, require, { resolve: () => answer });
+  };
+  return { ...real, createRequire, default: { ...real, createRequire } };
+});
+// Test files share loaded modules, so an earlier one may have loaded this module without the mock.
+vi.resetModules();
+const { emitScaffoldedContract } = await import('../../src/orm/init-emit');
+afterAll(() => vi.resetModules());
 
 let projectDir: string;
 
@@ -16,6 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  processResolution.answer = undefined;
   rmSync(projectDir, { recursive: true, force: true });
 });
 
@@ -79,17 +98,14 @@ describe('emitScaffoldedContract', () => {
     'reports the error envelope the child printed instead of whatever stderr said last',
     async () => {
       const envelope = {
-        kind: 'result',
-        envelope: {
-          ok: false,
-          commandId: 'contract.emit',
-          error: {
-            code: 'CLI.CONFIG_UNREADABLE',
-            summary: 'prisma.config.ts could not be evaluated: prisma7Schema is not a function',
-            why: 'The config imports prisma7Schema from a package that does not export it.',
-          },
-          exitCode: 2,
+        ok: false,
+        commandId: 'contract.emit',
+        error: {
+          code: 'CLI.CONFIG_UNREADABLE',
+          summary: 'prisma.config.ts could not be evaluated: prisma7Schema is not a function',
+          why: 'The config imports prisma7Schema from a package that does not export it.',
         },
+        exitCode: 2,
       };
       installFakePrismaCli(
         [
@@ -188,45 +204,45 @@ describe('emitScaffoldedContract', () => {
   it(
     'names the manifest path when the installed manifest is not valid JSON',
     async () => {
-      // Real resolution already rejects a corrupt package.json ("Invalid
-      // package config"), so the parse branch is reached via the seam, which
-      // hands back the corrupt manifest path directly.
-      const manifestPath = join(projectDir, 'package.json');
+      const manifestPath = join(projectDir, 'node_modules/prisma/package.json');
+      installFakePrismaCli('');
       writeFileSync(manifestPath, '{ not json');
 
-      const error = await emitScaffoldedContract(
-        { cwd: projectDir },
-        { resolveFromBaseDir: () => manifestPath },
-      ).catch((thrown: unknown) => thrown);
+      const error = await emitFailure();
 
-      expect(error).toBeInstanceOf(Error);
-      expect((error as Error).message).toContain(manifestPath);
-      expect((error as Error).message).toMatch(/not valid JSON/);
+      expect(error.message).toContain(manifestPath);
+      expect(error.message).toMatch(/not valid JSON/);
     },
     timeouts.databaseOperation,
   );
 
   it(
-    'reports that prisma is not installed when resolution fails',
+    'reports that prisma is not installed in the project or above it',
     async () => {
-      // vitest wraps `createRequire` and resolves the workspace prisma package
-      // package from any directory, so a genuinely missing install cannot be
-      // produced with real resolution here — the seam stands in for the
-      // MODULE_NOT_FOUND a real Node process raises.
-      const error = await emitScaffoldedContract(
-        { cwd: projectDir },
-        {
-          resolveFromBaseDir: () => {
-            throw new Error("Cannot find module 'prisma/package.json'");
-          },
-        },
-      ).catch((thrown: unknown) => thrown);
+      const error = await emitFailure();
 
-      expect(error).toBeInstanceOf(Error);
-      const message = (error as Error).message;
-      expect(message).toMatch(/`prisma` is not installed/);
-      expect(message).toContain(projectDir);
-      expect(message).toContain("Cannot find module 'prisma/package.json'");
+      expect(error.message).toMatch(/`prisma` is not installed/);
+      expect(error.message).toContain(projectDir);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'runs the installed prisma when the process resolves another copy, as Bun does after installing into a new folder',
+    async () => {
+      installFakePrismaCli("process.stderr.write('ran the installed copy'); process.exit(1);\n");
+      const cached = join(projectDir, 'cache/prisma/package.json');
+      mkdirSync(join(projectDir, 'cache/prisma'), { recursive: true });
+      writeFileSync(cached, JSON.stringify({ name: 'prisma', bin: './bin.mjs' }));
+      writeFileSync(
+        join(projectDir, 'cache/prisma/bin.mjs'),
+        "process.stderr.write('ran the cached copy'); process.exit(1);\n",
+      );
+      processResolution.answer = cached;
+
+      const error = await emitFailure();
+
+      expect(error.message).toContain('ran the installed copy');
     },
     timeouts.databaseOperation,
   );

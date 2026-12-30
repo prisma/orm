@@ -114,8 +114,7 @@ describe('ast/builders', () => {
         .withWhere(where)
         .withOrderBy([OrderByItem.asc(col('j', 'id'))])
         .withLimit(1)
-        .withOffset(2)
-        .withSelectAllIntent(undefined);
+        .withOffset(2);
 
       expect(ast).toMatchObject({
         where,

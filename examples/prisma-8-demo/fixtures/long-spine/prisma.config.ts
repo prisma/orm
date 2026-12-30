@@ -1,12 +1,9 @@
 import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@prisma/orm-postgres/config';
+import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: {
-      path: './contract.prisma',
-      requiredCapabilities: [...postgres18, ...postgresDriver],
-    },
+    contract: './contract.prisma',
     db: {
       connection: 'postgresql://long-spine:long-spine@localhost:5432/long-spine',
     },

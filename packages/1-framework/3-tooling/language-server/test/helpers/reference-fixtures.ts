@@ -1,3 +1,4 @@
+import type { CapabilityMixin } from '@internal/config/config-types';
 import type {
   AuthoringPslBlockDescriptorNamespace,
   DataTypeSupport,
@@ -129,6 +130,7 @@ export const sameName: Files = {
 export interface FixtureStack {
   readonly authoringContributions: AssembledAuthoringContributions;
   readonly pslBlockDescriptors: AuthoringPslBlockDescriptorNamespace;
+  readonly capabilityMixins?: readonly CapabilityMixin[];
 }
 
 const authoringContributions = assembleAuthoringContributions([

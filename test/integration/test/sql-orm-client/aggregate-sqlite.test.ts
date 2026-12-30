@@ -3,15 +3,21 @@ import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { integerNumberColumn, textColumn } from '@internal/adapter-sqlite/column-types';
 import sqliteAdapter from '@internal/adapter-sqlite/runtime';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import sqliteDriver from '@internal/driver-sqlite/runtime';
-import { instantiateExecutionStack } from '@internal/framework-components/execution';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { instantiateExecutionStack } from '@internal/framework-components/test/execution';
 import { Collection } from '@internal/sql-orm-client';
 import { createExecutionContext, createSqlExecutionStack } from '@internal/sql-runtime';
-import { defineContract, field, model } from '@internal/sqlite/contract-builder';
+import {
+  defineContract,
+  field,
+  model,
+  sqlite3_38,
+  sqliteDriver as sqliteDriverCapabilities,
+} from '@internal/sqlite/contract-builder';
 import { SqliteRuntimeImpl } from '@internal/sqlite/runtime';
 import sqliteTarget from '@internal/target-sqlite/runtime';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +31,10 @@ const Post = model('Post', {
   },
 }).sql({ table: 'agg_posts' });
 
-const contract = defineContract({ models: { Post } });
+const contract = defineContract({
+  requiredCapabilities: [...sqlite3_38, ...sqliteDriverCapabilities],
+  models: { Post },
+});
 const namespaceId = UNBOUND_NAMESPACE_ID;
 
 async function createRuntime(path: string) {
@@ -39,7 +48,7 @@ async function createRuntime(path: string) {
   const adapter = instance.adapter;
   const driver = instance.driver;
   if (adapter === undefined || driver === undefined) {
-    throw new InternalError('SQLite execution stack is missing its adapter or driver');
+    throw new InvariantError('SQLite execution stack is missing its adapter or driver');
   }
   await driver.connect({ kind: 'path', path });
   return {
@@ -93,7 +102,7 @@ async function withPostsRuntime(
 // silently stopped applying — or a ParamRef that desynced across the
 // derived-table boundary — would flip these numbers or error.
 //
-// `distinctOn` is out of scope here: it is gated on `postgres.distinctOn`,
+// `distinctOn` is out of scope here: it is gated on `db.distinctOn`,
 // which this contract does not declare, so the ORM refuses the call before
 // it ever reaches the renderer.
 describe('integration/aggregate (sqlite)', { timeout: timeouts.databaseOperation }, () => {

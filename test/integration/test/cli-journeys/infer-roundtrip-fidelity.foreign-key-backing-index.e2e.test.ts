@@ -170,9 +170,9 @@ withTempDir(({ createTempDir }) => {
         const dryRun = await runDbUpdate(ctx, ['--dry-run', '--json']);
         expect(dryRun.exitCode, `db update --dry-run\n${stripAnsi(dryRun.stderr)}`).toBe(0);
         const plan = parseJsonOutput<{
-          readonly plan: { readonly operations: readonly { readonly id: string }[] };
+          readonly operations: readonly { readonly id: string }[];
         }>(dryRun);
-        expect(plan.plan.operations).toEqual([]);
+        expect(plan.operations).toEqual([]);
       },
       timeouts.spinUpPpgDev,
     );

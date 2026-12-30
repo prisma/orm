@@ -29,14 +29,14 @@ describe('ports/prisma/functional/methods-upsert-native-atomic', () => {
         const user = await db.public.User.upsert({
           create: { id: 'native-atomic-upsert-id', name },
           update: { name: `${name}-updated` },
-          conflictOn: { name },
+          conflictOn: ['name'],
         });
         expect(user.name).toEqual(name);
 
         const userUpdated = await db.public.User.upsert({
           create: { id: 'native-atomic-upsert-id', name },
           update: { name: `${name}-updated` },
-          conflictOn: { name },
+          conflictOn: ['name'],
         });
         expect(userUpdated.name).toEqual(`${name}-updated`);
       }),
@@ -52,14 +52,14 @@ describe('ports/prisma/functional/methods-upsert-native-atomic', () => {
         const user = await db.public.User.upsert({
           create: { id: 'fixed-id-1', name },
           update: { name: `${name}-updated` },
-          conflictOn: { id: 'fixed-id-1' },
+          conflictOn: ['id'],
         });
         expect(user.name).toEqual(name);
 
         const userUpdated = await db.public.User.upsert({
           create: { id: 'fixed-id-1', name },
           update: { name: `${name}-updated` },
-          conflictOn: { id: 'fixed-id-1' },
+          conflictOn: ['id'],
         });
         expect(userUpdated.name).toEqual(`${name}-updated`);
       }),
@@ -73,14 +73,14 @@ describe('ports/prisma/functional/methods-upsert-native-atomic', () => {
         let compound = await db.public.Compound.upsert({
           create: { id1: 1, id2: '1', field1: 2, field2: '2', val: 1 },
           update: { val: 2 },
-          conflictOn: { id1: 1, id2: '1' },
+          conflictOn: ['id1', 'id2'],
         });
         expect(compound.val).toEqual(1);
 
         compound = await db.public.Compound.upsert({
           create: { id1: 1, id2: '1', field1: 2, field2: '2', val: 1 },
           update: { val: 2 },
-          conflictOn: { id1: 1, id2: '1' },
+          conflictOn: ['id1', 'id2'],
         });
         expect(compound.val).toEqual(2);
       }),
@@ -94,14 +94,14 @@ describe('ports/prisma/functional/methods-upsert-native-atomic', () => {
         let compound = await db.public.Compound.upsert({
           create: { id1: 1, id2: '1', field1: 2, field2: '2', val: 1 },
           update: { val: 2 },
-          conflictOn: { field1: 2, field2: '2' },
+          conflictOn: ['field1', 'field2'],
         });
         expect(compound.val).toEqual(1);
 
         compound = await db.public.Compound.upsert({
           create: { id1: 1, id2: '1', field1: 2, field2: '2', val: 1 },
           update: { val: 2 },
-          conflictOn: { field1: 2, field2: '2' },
+          conflictOn: ['field1', 'field2'],
         });
         expect(compound.val).toEqual(2);
       }),

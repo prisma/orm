@@ -7,7 +7,6 @@ export const mariadbAdapterDescriptorMeta = {
   ...mysqlAdapterDescriptorMeta,
   targetId: mariadbTargetDescriptorMetaRuntime.targetId,
   id: mariadbTargetDescriptorMetaRuntime.id,
-  capabilities: mariadbAdapterContractContributions.capabilities,
   types: {
     ...mysqlAdapterDescriptorMeta.types,
     aggregateDescriptors: mariadbAdapterContractContributions.types.aggregateDescriptors,

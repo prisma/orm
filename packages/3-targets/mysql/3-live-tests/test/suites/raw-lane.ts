@@ -9,7 +9,7 @@ export function describeRawLane(server: LiveServer): void {
   }, () => {
     it('compares and builds JSON from int values as integers, and adds bigint values, sent as decimal text, as integers once one is cast, as on Postgres', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const [row] = await db.query(
           db.raw
             .sql`SELECT ${10} < ${9} AS lt, GREATEST(${10}, ${9}) AS greatest, CAST(JSON_ARRAY(${5}) AS CHAR) AS arr, CAST(${9007199254740993n} AS SIGNED) + ${1n} AS sum`
@@ -30,7 +30,7 @@ export function describeRawLane(server: LiveServer): void {
         server,
         [...exampleDatabase, 'UPDATE `Post` SET `title` = CAST(`id` * 5 AS CHAR)'],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const rows = await db.query(
             db.raw.sql`SELECT id FROM Post WHERE title > ${9} ORDER BY id`
               .returnsRow({ id: 'mysql/int@1' })
@@ -43,7 +43,7 @@ export function describeRawLane(server: LiveServer): void {
 
     it('takes integer values as the operands of LIMIT and OFFSET', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const ids = (plan: Parameters<typeof db.query>[0]) => db.query(plan);
         expect({
           limit: await ids(
@@ -71,7 +71,7 @@ export function describeRawLane(server: LiveServer): void {
 
     it('runs a query awaited inside the loop over a large result in a transaction, because a query reads its whole result first, as on Postgres', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const seen = await db.transaction(async (tx) => {
           let total = 0;
           for await (const row of tx.query(
@@ -97,7 +97,7 @@ export function describeRawLane(server: LiveServer): void {
   }, () => {
     it('inserts the rows of an embedded select, with params before, inside and after it', async () => {
       await withSeededDatabase(server, exampleDatabase, async (url) => {
-        await using db = server.client({ url, verifyMarker: false });
+        await using db = server.client({ url, verifyContractSignature: false });
         const copies = db.sql.Post.innerJoin(db.sql.User, (f, fns) =>
           fns.eq(f.User.id, f.Post.authorId),
         )
@@ -139,7 +139,7 @@ export function describeRawLane(server: LiveServer): void {
         server,
         [...exampleDatabase, 'CREATE TABLE `Checked` (`n` INT NOT NULL, CHECK (`n` > 0))'],
         async (url) => {
-          await using db = server.client({ url, verifyMarker: false });
+          await using db = server.client({ url, verifyContractSignature: false });
           const failure = await db
             .execute(db.raw.sql`INSERT INTO Checked (n) VALUES (${-1})`.affectedCount().build())
             .catch((error: unknown) => error);

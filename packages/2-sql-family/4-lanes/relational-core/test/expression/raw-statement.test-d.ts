@@ -2,9 +2,9 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { assertType, test } from 'vitest';
 import type { RawSqlLiteral, SqlStatementStats } from '../../src/exports/ast';
-import type { AffectedCount } from '../../src/exports/expression';
-import { createRawSql, type RawSqlTag } from '../../src/exports/expression';
+import type { AffectedCount, RawSqlTag } from '../../src/exports/expression';
 import type { SqlQueryPlan } from '../../src/exports/plan';
+import { createRawSql } from '../../src/expression';
 
 const CONTRACT = {
   target: 'postgres',

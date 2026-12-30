@@ -14,10 +14,10 @@ const summary: RunSummary = {
   },
 };
 
-function collectingProc() {
+function collectingProc(env: Readonly<Record<string, string>> = {}) {
   const writes: string[] = [];
   return {
-    env: {},
+    env,
     cwd: () => '/project',
     stderr: {
       write: (chunk: string) => {
@@ -30,8 +30,20 @@ function collectingProc() {
 }
 
 describe('resolveTelemetryHooks', () => {
-  it('returns no hook in CI', () => {
-    expect(resolveTelemetryHooks(collectingProc(), { inCI: true })).toBeUndefined();
+  it('returns no hook when the CI variable is set', () => {
+    expect(resolveTelemetryHooks(collectingProc({ CI: 'true' }))).toBeUndefined();
+  });
+
+  it('returns no hook when a CI service variable is set without CI', () => {
+    expect(resolveTelemetryHooks(collectingProc({ BUILD_NUMBER: '17' }))).toBeUndefined();
+  });
+
+  it('returns a hook when the CI variable is false, whatever else is set', () => {
+    expect(
+      resolveTelemetryHooks(collectingProc({ CI: 'false', GITHUB_ACTIONS: 'true' }), {
+        fire: () => ({ spawned: true }),
+      }),
+    ).toBeDefined();
   });
 
   it('reports the settled exit code through the sender inputs', () => {
@@ -41,7 +53,6 @@ describe('resolveTelemetryHooks', () => {
       return { spawned: true };
     };
     const hooks = resolveTelemetryHooks(collectingProc(), {
-      inCI: false,
       fire,
       senderPath: '/unused/sender.mjs',
     });

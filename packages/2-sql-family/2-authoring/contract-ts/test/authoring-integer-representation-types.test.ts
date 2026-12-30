@@ -53,7 +53,7 @@ const sqliteTargetPackBase = {
   familyId: 'sql',
   targetId: 'sqlite',
   version: '0.0.1',
-  defaultNamespaceId: '__unbound__',
+  defaultNamespaceId: 'unbound',
   supportsNamespaces: false,
   displayName: 'SQLite',
   authoring: {
@@ -177,7 +177,7 @@ describe('integer representation type helpers', () => {
     expect(sqliteContract).toMatchObject({
       storage: {
         namespaces: {
-          __unbound__: {
+          unbound: {
             entries: {
               table: {
                 sample: {
@@ -192,8 +192,8 @@ describe('integer representation type helpers', () => {
       },
     });
 
-    type Output = ExtractFieldOutputTypes<typeof sqliteContract>['__unbound__']['Sample'];
-    type Input = ExtractFieldInputTypes<typeof sqliteContract>['__unbound__']['Sample'];
+    type Output = ExtractFieldOutputTypes<typeof sqliteContract>['unbound']['Sample'];
+    type Input = ExtractFieldInputTypes<typeof sqliteContract>['unbound']['Sample'];
     expectTypeOf<Output['bounded']>().toEqualTypeOf<number>();
     expectTypeOf<Input['bounded']>().toEqualTypeOf<number>();
   });

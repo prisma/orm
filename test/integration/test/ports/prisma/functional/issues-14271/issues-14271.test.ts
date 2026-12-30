@@ -54,7 +54,7 @@ describe('ports/prisma/functional/issues-14271', () => {
         ]);
 
         // Delete hub-1 — onDelete: SetNull nulls hubId on orphaned battery levels
-        await db.public.Hub.where({ name: 'hub-1' }).delete();
+        await db.public.Hub.where({ name: 'hub-1' }).deleteFirst();
 
         // Verify only hub-2 remains
         const remainingHubs = await db.public.Hub.all();

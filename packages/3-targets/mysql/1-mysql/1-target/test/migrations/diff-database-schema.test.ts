@@ -21,13 +21,13 @@ describe('mysqlContractToSchema and diffMysqlSchema constraint names', () => {
       uniques: [{ columns: ['slug'] }, { columns: ['code'], name: 'post_custom_code_uq' }],
       foreignKeys: [
         {
-          source: { namespaceId: '__unbound__', tableName: 'post', columns: ['authorId'] },
-          target: { namespaceId: '__unbound__', tableName: 'author', columns: ['id'] },
+          source: { namespaceId: 'unbound', tableName: 'post', columns: ['authorId'] },
+          target: { namespaceId: 'unbound', tableName: 'author', columns: ['id'] },
           index: false,
         },
         {
-          source: { namespaceId: '__unbound__', tableName: 'post', columns: ['reviewerId'] },
-          target: { namespaceId: '__unbound__', tableName: 'author', columns: ['id'] },
+          source: { namespaceId: 'unbound', tableName: 'post', columns: ['reviewerId'] },
+          target: { namespaceId: 'unbound', tableName: 'author', columns: ['id'] },
           name: 'post_custom_reviewer_fk',
           index: false,
         },

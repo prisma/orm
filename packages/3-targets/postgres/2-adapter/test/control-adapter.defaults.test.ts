@@ -1,6 +1,6 @@
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';

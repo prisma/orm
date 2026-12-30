@@ -5,13 +5,13 @@
 import type {
   AggregateContractSpace,
   ContractSpaceAggregate,
-} from '@internal/migration-tools/aggregate';
-import { HEAD_REF_NAME, refsByContractHash } from '@internal/migration-tools/refs';
+} from '@internal/migration-tools/aggregate-loading';
+import { HEAD_REF_NAME, refsByContractHash } from '@internal/migration-tools/ref-files';
 import {
-  APP_SPACE_ID,
   isValidSpaceId,
   listContractSpaceDirectories,
-} from '@internal/migration-tools/spaces';
+} from '@internal/migration-tools/space-directories';
+import { APP_SPACE_ID } from '@internal/migration-tools/spaces';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import {
   type CliStructuredError,

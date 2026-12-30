@@ -5,8 +5,8 @@ import type { CreateInput } from '../src/types';
 type CreateInputStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -104,7 +104,7 @@ type CreateInputModels = {
 type CreateInputContract = Omit<Contract<CreateInputStorage>, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: CreateInputModels };
+      readonly unbound: { readonly models: CreateInputModels };
     };
   };
 } & {
@@ -113,7 +113,7 @@ type CreateInputContract = Omit<Contract<CreateInputStorage>, 'domain'> & {
       readonly defaults: [
         {
           readonly ref: {
-            readonly namespace: '__unbound__';
+            readonly namespace: 'unbound';
             readonly entry: 'user';
             readonly field: 'slug';
           };

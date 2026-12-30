@@ -1,7 +1,7 @@
 import {
   asNamespaceId,
   type ContractModelBase,
-  UNBOUND_DOMAIN_NAMESPACE_ID,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import {
   type DomainContractShape,
@@ -10,7 +10,7 @@ import {
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 
-function crossRef(model: string, namespace: string = UNBOUND_DOMAIN_NAMESPACE_ID) {
+function crossRef(model: string, namespace: string = UNBOUND_NAMESPACE_ID) {
   return { namespace: asNamespaceId(namespace), model };
 }
 

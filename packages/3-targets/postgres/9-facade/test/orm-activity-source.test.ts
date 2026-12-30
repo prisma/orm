@@ -75,7 +75,7 @@ describe('the ORM objects a postgres client builds', () => {
     const db = postgres({
       contract: fixtureContract,
       url: 'postgres://localhost:5432/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [tracer(started)],
     });
     const [dbOrmRuntime] = ormRuntimes;
@@ -106,7 +106,7 @@ describe('the ORM objects a postgres client builds', () => {
     const db = postgres<Contract>({
       contract: fixtureContract,
       url: 'postgres://localhost:5432/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [tracer(started)],
     });
 
@@ -139,12 +139,12 @@ describe('the ORM objects a postgres client builds', () => {
     const quiet = postgres<Contract>({
       contract: fixtureContract,
       url: 'postgres://localhost:5432/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const asking = postgres<Contract>({
       contract: fixtureContract,
       url: 'postgres://localhost:5432/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
       middleware: [asker],
     });
     const quietHash = vi.spyOn(findActivitySource(quiet.runtime())!, 'planContentHash');
@@ -166,7 +166,7 @@ describe('the ORM objects a postgres client builds', () => {
     const db = postgres({
       contract: fixtureContract,
       url: 'postgres://localhost:5432/db',
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
 
     expect(findActivitySource(db.runtime())).toBeDefined();

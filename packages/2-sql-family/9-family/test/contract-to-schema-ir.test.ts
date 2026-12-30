@@ -3,6 +3,7 @@ import {
   type Contract,
   profileHash,
   type StorageHashBase,
+  UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import type {
   AnyCodecDescriptor,
@@ -10,7 +11,6 @@ import type {
   DataType,
 } from '@internal/framework-components/codec';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlDataType, sqlRawDataType } from '@internal/sql-contract/data-type';
 import {
   CheckConstraint,
@@ -35,10 +35,7 @@ import { applicationDomainOf } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
-import {
-  contractToSchemaIR as contractToSchemaIRImpl,
-  detectDestructiveChanges,
-} from '../src/core/migrations/contract-to-schema-ir';
+import { contractToSchemaIR as contractToSchemaIRImpl } from '../src/core/migrations/contract-to-schema-ir';
 
 const textType = sqlDataType('test/text', {
   read: (json) => json,
@@ -47,6 +44,7 @@ const textType = sqlDataType('test/text', {
 const characterType = sqlDataType('test/character', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true },
@@ -55,6 +53,7 @@ const characterType = sqlDataType('test/character', {
 const vectorType = sqlDataType('test/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true }],
 });
 const bareVectorType = sqlDataType('test/bare-vector', {
@@ -68,6 +67,7 @@ const timestamptzType = sqlDataType('test/timestamptz', {
 const numericType = sqlDataType('test/numeric', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 1', 'scale?': 'number.integer' }),
+  paramKeys: { precision: 'optional', scale: 'optional' },
   texts: [
     { text: 'numeric', written: true },
     { text: 'numeric({precision})', written: true },
@@ -79,6 +79,7 @@ const numericType = sqlDataType('test/numeric', {
 const fixedCharacterType = sqlDataType('test/fixed-character', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   texts: [
     { text: 'character', written: true },
     { text: 'character({length})', written: true },
@@ -88,6 +89,7 @@ const fixedCharacterType = sqlDataType('test/fixed-character', {
 const preciseTimestamptzType = sqlDataType('test/precise-timestamptz', {
   read: (json) => json,
   params: type({ 'precision?': 'number.integer >= 0 & number.integer <= 6' }),
+  paramKeys: { precision: 'optional' },
   texts: [
     { text: 'timestamptz', written: true },
     { text: 'timestamptz({precision})', written: true },
@@ -98,19 +100,39 @@ const preciseTimestamptzType = sqlDataType('test/precise-timestamptz', {
 const codeType = sqlDataType('test/code', {
   read: (json) => json,
   params: type({ 'length?': 'number.integer >= 1' }),
+  paramKeys: { length: 'optional' },
   storedAs: fixedCharacterType.id,
 });
 const enumType = sqlDataType('test/enum', {
   read: (json) => json,
   params: type({ typeName: 'string > 0' }),
+  paramKeys: { typeName: 'required' },
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
+});
+const reportedType = sqlDataType('test/reported', {
+  read: (json) => json,
+  params: type({ 'precision?': 'number.integer >= 0' }),
+  paramKeys: { precision: 'optional' },
+  texts: [
+    { text: 'time', written: true },
+    { text: 'time({precision})', written: true },
+    { text: 'time without time zone', catalog: true },
+    { text: 'time({precision}) without time zone', catalog: true },
+  ],
+});
+const storedAsReportedType = sqlDataType('test/stored-as-reported', {
+  read: (json) => json,
+  params: type({ 'precision?': 'number.integer >= 0' }),
+  paramKeys: { precision: 'optional' },
+  storedAs: reportedType.id,
 });
 
 /** A data type unrelated to sql/raw whose name is its catalog text too. */
 const verbatimType = sqlDataType<{ name: string }>('test/verbatim', {
   read: (json) => json,
   params: type({ name: 'string' }),
+  paramKeys: { name: 'required' },
   nameIsCatalogText: true,
   render: ({ name }) => name,
 });
@@ -128,6 +150,8 @@ const dataTypeOfCodec: Readonly<Record<string, DataType>> = {
   'test/code@1': codeType,
   'sql/raw@1': sqlRawDataType,
   'test/verbatim@1': verbatimType,
+  'test/reported@1': reportedType,
+  'test/stored-as-reported@1': storedAsReportedType,
 };
 
 /** The codec of `pg/timestamptz@1`, the one a test reads a `Date` default with; it holds years from 2000. */
@@ -172,6 +196,8 @@ const testDataTypes = createDataTypeLookup([
   enumType,
   sqlRawDataType,
   verbatimType,
+  reportedType,
+  storedAsReportedType,
 ]);
 
 function wrap(storage: SqlStorage): Contract<SqlStorage> {
@@ -182,7 +208,7 @@ function wrap(storage: SqlStorage): Contract<SqlStorage> {
     storage,
     domain: applicationDomainOf({ models: {} }),
     roots: {},
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
   };
@@ -231,7 +257,10 @@ function unboundStorage(
 
 function contractToSchemaIR(
   contract: Contract<SqlStorage> | null,
-  options?: Pick<Parameters<typeof contractToSchemaIRImpl>[1], 'resolveDefault'>,
+  options?: Pick<
+    Parameters<typeof contractToSchemaIRImpl>[1],
+    'resolveDefault' | 'resolveExpectedReportedText'
+  >,
 ): SqlSchemaIR {
   return contractToSchemaIRImpl(contract, {
     annotationNamespace: 'pg',
@@ -515,6 +544,49 @@ describe('contractToSchemaIR', () => {
       tags: { typeText: 'tsvector', storedType: 'sql/raw', catalogText: 'tsvector' },
       name: { typeText: 'text', storedType: 'test/text', catalogText: undefined },
       other: { typeText: 'MyType', storedType: 'test/verbatim', catalogText: 'MyType' },
+    });
+  });
+
+  it('gives a column compared by its data type the text the database would report, when the type has one', () => {
+    const storage = unboundStorage('test' as StorageHashBase<string>, {
+      T: table({
+        columns: {
+          precise: col({ codecId: 'test/reported@1', typeParams: { precision: 3 } }),
+          bare: col({ codecId: 'test/reported@1' }),
+          stored: col({ codecId: 'test/stored-as-reported@1', typeParams: { precision: 3 } }),
+          raw: col({ codecId: 'sql/raw@1', typeParams: { sql: 'tsvector' } }),
+          noCatalogText: col({ codecId: 'pg/text@1' }),
+          mood: col({ codecId: 'pg/enum@1', typeParams: { typeName: 'Mood' } }),
+        },
+      }),
+    });
+    const textsOf = (options?: Parameters<typeof contractToSchemaIR>[1]) =>
+      Object.fromEntries(
+        Object.entries(contractToSchemaIR(wrap(storage), options).tables['T']!.columns).map(
+          ([name, column]) => [name, column.expectedReportedText],
+        ),
+      );
+
+    expect({
+      catalog: textsOf(),
+      fromTarget: textsOf({ resolveExpectedReportedText: (type) => `reported ${type.id}` }),
+    }).toEqual({
+      catalog: {
+        precise: 'time(3) without time zone',
+        bare: 'time without time zone',
+        stored: 'time(3) without time zone',
+        raw: undefined,
+        noCatalogText: undefined,
+        mood: undefined,
+      },
+      fromTarget: {
+        precise: 'reported test/reported',
+        bare: 'reported test/reported',
+        stored: 'reported test/reported',
+        raw: undefined,
+        noCatalogText: 'reported test/text',
+        mood: 'reported test/enum',
+      },
     });
   });
 
@@ -1168,142 +1240,6 @@ describe('contractToSchemaIR — FK referenced-namespace identity', () => {
     expect(widget.primaryKey?.dependsOn).toEqual([pkCol]);
     expect(widget.uniques[0]?.dependsOn).toEqual([slugCol]);
     expect(widget.indexes[0]?.dependsOn).toEqual([slugCol]);
-  });
-});
-
-describe('detectDestructiveChanges', () => {
-  it('returns empty for null from', () => {
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: { a: col({}) } }),
-    });
-    expect(detectDestructiveChanges(null, to)).toEqual([]);
-  });
-
-  it('returns empty when no removals', () => {
-    const storage = new SqlStorage({
-      storageHash: 'test' as StorageHashBase<string>,
-      namespaces: {
-        [UNBOUND_NAMESPACE_ID]: createTestSqlNamespace({
-          id: UNBOUND_NAMESPACE_ID,
-          entries: {
-            table: {
-              T: table({ columns: { a: col({}) } }),
-            },
-          },
-        }),
-      },
-    });
-    expect(detectDestructiveChanges(storage, storage)).toEqual([]);
-  });
-
-  it('returns empty when columns are added', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: { a: col({}) } }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: { a: col({}), b: col({}) } }),
-    });
-    expect(detectDestructiveChanges(from, to)).toEqual([]);
-  });
-
-  it('detects removed column', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: { a: col({}), b: col({}) } }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: { a: col({}) } }),
-    });
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]).toEqual({
-      kind: 'columnRemoved',
-      summary: 'Column "T"."b" was removed',
-    });
-  });
-
-  it('detects removed table', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      A: table({ columns: { id: col({}) } }),
-      B: table({ columns: { id: col({}) } }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      A: table({ columns: { id: col({}) } }),
-    });
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]).toEqual({
-      kind: 'tableRemoved',
-      summary: 'Table "B" was removed',
-    });
-  });
-
-  it('does not report columns of a removed table individually', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({
-        columns: { a: col({}), b: col({}) },
-      }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {});
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]!.kind).toBe('tableRemoved');
-  });
-
-  it('detects multiple removals', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      A: table({
-        columns: { id: col({}), name: col({}) },
-      }),
-      B: table({ columns: { id: col({}) } }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      A: table({ columns: { id: col({}) } }),
-    });
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toHaveLength(2);
-    const kinds = conflicts.map((c) => c.kind);
-    expect(kinds).toContain('columnRemoved');
-    expect(kinds).toContain('tableRemoved');
-  });
-
-  it('detects removed table with prototype-name identifier', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      toString: table({ columns: { id: col({}) } }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {});
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toEqual([
-      {
-        kind: 'tableRemoved',
-        summary: 'Table "toString" was removed',
-      },
-    ]);
-  });
-
-  it('detects removed column with prototype-name identifier', () => {
-    const from = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({
-        columns: {
-          toString: col({}),
-        },
-      }),
-    });
-    const to = unboundStorage('test' as StorageHashBase<string>, {
-      T: table({ columns: {} }),
-    });
-
-    const conflicts = detectDestructiveChanges(from, to);
-    expect(conflicts).toEqual([
-      {
-        kind: 'columnRemoved',
-        summary: 'Column "T"."toString" was removed',
-      },
-    ]);
   });
 });
 

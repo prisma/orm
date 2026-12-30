@@ -8,33 +8,35 @@ import type {
 } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
-import type { SqlOperationEntry } from '@internal/sql-operations';
+import type { SqlQueryOperations } from '@internal/sql-operations';
 import {
   AndExpr,
   type AnyExpression as AstExpression,
   collectOrderedParamRefs,
   IdentifierRef,
-  isAggregateProjection,
-  isOrderByDirection,
-  isOrderByNulls,
   type LimitOffsetValue,
-  type LockConflict,
   type LockingClause,
-  lockIncompatible,
   OrderByItem,
   ProjectionItem,
-  refuseReservedResultColumn,
   SelectAst,
   type TableSource,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
-import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
+import type { ListScopeField, RawCodecInferer } from '@internal/sql-relational-core/expression';
+import {
+  codecRefForStorageColumn,
+  isAggregateProjection,
+  isOrderByDirection,
+  isOrderByNulls,
+  type LockConflict,
+  lockIncompatible,
+  refuseReservedResultColumn,
+} from '@internal/sql-relational-core/family-wiring';
 import { createFunctions } from '@internal/sql-relational-core/functions';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { type StructuredError, structuredError } from '@internal/utils/structured-error';
+import { structuredError } from '@internal/utils/structured-error';
 import type {
   AggregateFunctions,
   Expression,
@@ -52,6 +54,7 @@ import type {
   ScopeTable,
 } from '../scope';
 import { assertColumnsInScope } from './column-scope';
+import { columnScopeError } from './column-scope-error';
 import { projectionAstOf } from './expression-impl';
 import { createFieldProxy } from './field-proxy';
 import { createAggregateFunctions } from './functions';
@@ -65,7 +68,7 @@ export class BuilderBase<Capabilities = unknown> {
     this.ctx = ctx;
   }
 
-  protected _gate<Req extends Record<string, Record<string, boolean>>, Args extends unknown[], R>(
+  protected _gate<Req extends string, Args extends unknown[], R>(
     required: Req,
     methodName: string,
     method: (...args: Args) => R,
@@ -101,8 +104,8 @@ export interface BuilderState {
 }
 
 export interface BuilderContext {
-  readonly capabilities: Record<string, Record<string, boolean>>;
-  readonly queryOperationTypes: Readonly<Record<string, SqlOperationEntry>>;
+  readonly capabilities: readonly string[];
+  readonly queryOperationTypes: SqlQueryOperations;
   readonly target: string;
   readonly storageHash: string;
   /**
@@ -121,9 +124,10 @@ export interface BuilderContext {
    */
   readonly aggregates: SqlAggregateDescriptorRegistry;
   /**
-   * Whether the composed stack can build the codec from its id alone: a descriptor is registered and needs no type parameters. A computed result names its codec id but no codec ref; the lane stamps a ref from that id only when the runtime can resolve it.
+   * The codec ref a computed projection carries for its codec id: the id alone when its descriptor needs no type parameters, `undefined` when it needs some. Throws `RUNTIME.CODEC_DESCRIPTOR_MISSING` when the composed stack registers no descriptor for the id.
    */
-  readonly materializesWithoutTypeParams: (codecId: string) => boolean;
+  readonly projectionCodecOf: (codecId: string) => CodecRef | undefined;
+  readonly booleanCodecId: string;
 }
 
 /**
@@ -223,7 +227,6 @@ export function buildSelectAst(state: BuilderState): SelectAst {
     limit: state.limit,
     offset: state.offset,
     locking: state.locking,
-    selectAllIntent: undefined,
   });
 }
 
@@ -281,11 +284,14 @@ export function tableToScope(
       storage && lookupName && namespaceId !== undefined
         ? codecRefForStorageColumn(storage, namespaceId, lookupName, colName)
         : undefined;
+    const list: Pick<ListScopeField, 'many' | 'elementNullable'> | undefined = col.many
+      ? { many: true, elementNullable: col.many.elementNullable }
+      : undefined;
     fields[colName] = {
       codecId: col.codecId,
       nullable: col.nullable,
-      ...(col.many ? { many: true as const } : {}),
-      ...(codec !== undefined ? { codec } : {}),
+      ...list,
+      ...ifDefined('codec', codec),
     };
   }
   return { topLevel: { ...fields }, namespaces: { [alias]: fields } };
@@ -314,57 +320,6 @@ export function mergeScopes<A extends Scope, B extends Scope>(a: A, b: B): Merge
   );
 }
 
-function columnScopeError(
-  scope: Scope,
-  column: string,
-  method: string | undefined,
-): StructuredError {
-  const tables = Object.entries(scope.namespaces)
-    .filter(([, fields]) => Object.hasOwn(fields, column))
-    .map(([table]) => table);
-  if (tables.length < 2) {
-    const where = method === undefined ? '' : ` for ${method}`;
-    return structuredError('ORM.COLUMN_UNKNOWN', `Column "${column}" not found in scope${where}`, {
-      meta: { column },
-    });
-  }
-  const where = method === undefined ? '' : ` in ${method}`;
-  const tablePlaceholder = tables.every(isIdentifier) ? '.<table>' : "['<table>']";
-  const tableRead = `(f) => f${tablePlaceholder}${propertyAccess(column)}`;
-  const suggestion =
-    method === undefined
-      ? `select(${stringLiteral(column)}, ${tableRead})`
-      : `${method}(${tableRead})`;
-  const restOfCall =
-    method === 'orderBy'
-      ? 'keep its options'
-      : `name any other columns in a separate ${method ?? 'select'} call`;
-  return structuredError(
-    'ORM.COLUMN_AMBIGUOUS',
-    `Column "${column}"${where} is in more than one joined table (${tables.join(', ')})`,
-    {
-      fix: `Name the table the column comes from (${listOfAlternatives(tables)}); ${restOfCall}: ${suggestion}`,
-      meta: { column, candidates: tables },
-    },
-  );
-}
-
-function isIdentifier(name: string): boolean {
-  return /^[A-Za-z_$][\w$]*$/.test(name);
-}
-
-function stringLiteral(value: string): string {
-  return `'${value.replace(/['\\]/g, '\\$&')}'`;
-}
-
-function propertyAccess(name: string): string {
-  return isIdentifier(name) ? `.${name}` : `[${stringLiteral(name)}]`;
-}
-
-function listOfAlternatives(names: readonly string[]): string {
-  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
-}
-
 function scopeColumnNames(scope: Scope): ReadonlySet<string> {
   return new Set([
     ...Object.keys(scope.topLevel),
@@ -377,11 +332,7 @@ export function nullableScope<S extends Scope>(scope: S): NullableScope<S> {
   const toNullable = (field: ScopeField): ScopeField => {
     const existing = nullableFields.get(field);
     if (existing) return existing;
-    const nullable: ScopeField = {
-      codecId: field.codecId,
-      nullable: true,
-      ...(field.codec !== undefined ? { codec: field.codec } : {}),
-    };
+    const nullable: ScopeField = { ...field, nullable: true };
     nullableFields.set(field, nullable);
     return nullable;
   };
@@ -413,27 +364,17 @@ export function orderByScopeOf<S extends Scope, R extends Record<string, ScopeFi
   };
 }
 
-export function assertCapability(
-  ctx: BuilderContext,
-  required: Record<string, Record<string, boolean>>,
-  methodName: string,
-): void {
-  for (const [ns, keys] of Object.entries(required)) {
-    for (const key of Object.keys(keys)) {
-      if (!ctx.capabilities[ns]?.[key]) {
-        throw structuredError(
-          'ORM.CAPABILITY_MISSING',
-          capabilityUnavailableMessage(`\`${methodName}()\``, [`${ns}.${key}`]),
-          { meta: { method: methodName, capability: `${ns}.${key}` } },
-        );
-      }
-    }
-  }
+export function assertCapability(ctx: BuilderContext, required: string, methodName: string): void {
+  if (ctx.capabilities.includes(required)) return;
+  throw structuredError(
+    'ORM.CAPABILITY_MISSING',
+    capabilityUnavailableMessage(`\`${methodName}()\``, [required]),
+    { meta: { method: methodName, capability: required } },
+  );
 }
 
 export function codecRefOf(field: ScopeField, ctx: BuilderContext): CodecRef | undefined {
-  if (field.codec !== undefined) return field.codec;
-  return ctx.materializesWithoutTypeParams(field.codecId) ? { codecId: field.codecId } : undefined;
+  return field.codec ?? ctx.projectionCodecOf(field.codecId);
 }
 
 export function resolveSelectArgs(
@@ -468,6 +409,7 @@ export function resolveSelectArgs(
       ctx.queryOperationTypes,
       ctx.rawCodecInferer,
       ctx.aggregates,
+      ctx.booleanCodecId,
     );
     refuseReservedResultColumn(alias, 'select');
     const result = exprFn(createFieldProxy(scope), fns);
@@ -486,6 +428,7 @@ export function resolveSelectArgs(
       ctx.queryOperationTypes,
       ctx.rawCodecInferer,
       ctx.aggregates,
+      ctx.booleanCodecId,
     );
     const record = callbackFn(createFieldProxy(scope), fns);
     for (const [key, expr] of Object.entries(record)) {
@@ -532,8 +475,13 @@ export function resolveOrderBy(
   if (typeof arg === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
     const fns = useAggregateFns
-      ? createAggregateFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.aggregates)
-      : createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+      ? createAggregateFunctions(
+          ctx.queryOperationTypes,
+          ctx.rawCodecInferer,
+          ctx.aggregates,
+          ctx.booleanCodecId,
+        )
+      : createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (arg as ExprCallback)(createFieldProxy(combined), fns);
     return toOrderByItem(result.buildAst());
   }
@@ -558,7 +506,7 @@ export function resolveGroupBy(
 
   if (typeof args[0] === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
-    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (args[0] as ExprCallback)(createFieldProxy(combined), fns);
     return [result.buildAst()];
   }
@@ -574,7 +522,7 @@ export function resolveDistinctOn(
 ): AstExpression[] {
   if (args.length === 1 && typeof args[0] === 'function') {
     const combined = orderByScopeOf(scope, rowFields);
-    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer);
+    const fns = createFunctions(ctx.queryOperationTypes, ctx.rawCodecInferer, ctx.booleanCodecId);
     const result = (args[0] as ExprCallback)(createFieldProxy(combined), fns);
     return [result.buildAst()];
   }

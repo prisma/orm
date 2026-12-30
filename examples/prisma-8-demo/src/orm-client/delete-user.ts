@@ -5,7 +5,7 @@ import type { DemoOrm } from '../prisma/db';
 type UserId = DefaultModelRow<Contract, 'User'>['id'];
 
 export async function ormClientDeleteUser(id: string, orm: DemoOrm) {
-  return orm.User.where({ id: toUserId(id) }).delete();
+  return orm.User.where({ id: toUserId(id) }).deleteFirst();
 }
 
 function toUserId(value: string): UserId {

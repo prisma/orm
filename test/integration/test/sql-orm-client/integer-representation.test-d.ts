@@ -38,7 +38,7 @@ describe('column output types', () => {
     const rows = sqliteMeters.select('id', 'peak').all();
     type Row = Awaited<typeof rows>[number];
     expectTypeOf<Row['peak']>().toEqualTypeOf<number>();
-    expectTypeOf<SqliteFieldOutputTypes['__unbound__']['Meter']['peak']>().toEqualTypeOf<number>();
+    expectTypeOf<SqliteFieldOutputTypes['unbound']['Meter']['peak']>().toEqualTypeOf<number>();
   });
 
   test('an included Int8Number column reads as number', () => {

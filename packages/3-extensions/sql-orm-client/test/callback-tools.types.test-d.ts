@@ -3,12 +3,12 @@ import { describe, expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { Filtered, Ordered } from '../src/collection-types';
 import type { ModelAccessor, ModelCallbackTools } from '../src/exports/index';
-import { orm } from '../src/orm';
+import { fragmentMember } from '../src/fragments';
 import { createChainingOrm, type UserCollection } from './collection-chaining-fixture';
 import { createMockRuntime, getTestContext, type TestContract } from './helpers';
 
 const { db, plain } = createChainingOrm();
-const client = orm({ runtime: createMockRuntime(), context: getTestContext() });
+const client = fragmentMember<TestContract>();
 const q = websearchToTsquery('alice');
 
 class SearchableUsers extends Collection<TestContract, 'User'> {

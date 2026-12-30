@@ -19,7 +19,7 @@ const old = rename('OLD', 'Y');
 const cycle = [active, old];
 const other = rename('DONE', 'FINISHED');
 const conflict = {
-  kind: 'statementRefused',
+  kind: 'MIGRATION.STATEMENT_REFUSED',
   summary:
     'Cannot rename enum value "Status.ACTIVE" to "Status.X": the renames move stored values in a cycle',
   why: 'Leave out the renames in the cycle, and write the rewrites by hand.',
@@ -39,6 +39,7 @@ describe('a planning refusal that can be written by hand', () => {
         { verb: 'rename', text: 'Status.OLD:Status.Y' },
       ],
       resolved: [active, other, old],
+      targetId: 'postgres',
     });
 
     expect({
@@ -48,7 +49,7 @@ describe('a planning refusal that can be written by hand', () => {
       code: 'MIGRATION.PLANNING_FAILED',
       actions: [
         conflict.why,
-        'To write the rewrites by hand, plan the change without --rename Status.ACTIVE:Status.X and --rename Status.OLD:Status.Y with `{bin} migration plan --from sha256:0123 --rename Status.DONE:Status.FINISHED --delete Legacy`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`',
+        'To write the rewrites by hand, plan the change without --rename Status.ACTIVE:Status.X and --rename Status.OLD:Status.Y with `{bin} migration plan --from sha256:0123 --rename Status.DONE:Status.FINISHED --delete Legacy`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`',
       ],
     });
   });
@@ -59,11 +60,12 @@ describe('a planning refusal that can be written by hand', () => {
       migrationPlan: { from: reference('sha256:0123'), to: reference('staging') },
       statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
       resolved: [active],
+      targetId: 'postgres',
     });
 
     expect((error.nextActions ?? []).map(({ label }) => label)).toEqual([
       conflict.why,
-      'To write the rewrites by hand, plan the change without --rename Status.ACTIVE:Status.X with `{bin} migration plan --from sha256:0123 --to staging`, add the rewrites the message describes to the migration.ts it writes, run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate --to staging`',
+      'To write the rewrites by hand, plan the change without --rename Status.ACTIVE:Status.X with `{bin} migration plan --from sha256:0123 --to staging`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --to staging`',
     ]);
   });
 
@@ -75,7 +77,27 @@ describe('a planning refusal that can be written by hand', () => {
         migrationPlan: { from: NOT_RECORDED, to: { kind: 'default' } },
         statements: [],
         resolved: [],
+        targetId: 'postgres',
       }).nextActions ?? [],
     ).toEqual([]);
+  });
+});
+
+describe('a planning refusal whose conflict kind is not a code', () => {
+  it('is a bug in the target, which it names', () => {
+    expect(() =>
+      planningRefusedError([{ kind: 'statementRefused', summary: 'refused' }], {
+        invocation: PROJECT,
+        migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+        statements: [],
+        resolved: [],
+        targetId: 'mongo',
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: 'InvariantError',
+        message: expect.stringContaining('"statementRefused"'),
+      }),
+    );
   });
 });

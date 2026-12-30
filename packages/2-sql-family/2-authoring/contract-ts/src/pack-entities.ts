@@ -4,9 +4,9 @@ import type {
 } from '@internal/framework-components/authoring';
 import { isAuthoringEntityTypeDescriptor } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import { tableEntityKind, valueSetEntityKind } from '@internal/sql-contract/entity-kinds';
+import { tableEntityKind } from '@internal/sql-contract/entity-kinds';
+import { deriveValueSetFromEntity, valueSetEntityKind } from '@internal/sql-contract/family-wiring';
 import type { StorageValueSetInput } from '@internal/sql-contract/types';
-import { deriveValueSetFromEntity } from '@internal/sql-contract/value-set-derivation-hook';
 import type { ContractDefinition } from './contract-definition';
 import { contractError } from './contract-errors';
 import {

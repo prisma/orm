@@ -1,17 +1,26 @@
+---
+type: Reference
+title: "`prisma db init` and `prisma db update`"
+description: "What `db init` and `db update` do, how they differ, which flags they share, and how `db update` reacts if the database already matches the contract, lacks something or conflicts with it. Also how to call both from code. It lacks that both move the `db` ref (ADR 343), and the flags for this."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # `prisma db init` and `prisma db update`
+
+> **This page isn't binding.** It belongs to [Migrations](../design/subjects/migrations.md), where you find what has been decided. <!-- recall -->
 
 Two complementary commands for managing database schema lifecycle.
 
 ## Overview
 
-| Command | Purpose | Marker required? | Policy |
+| Command | Purpose | Contract signature required? | Policy |
 |---------|---------|-----------------|--------|
 | `db init` | Sign an existing database under contract management | No (creates one) | Additive only |
 | `db update` | Update your database schema to match your contract | No (creates if missing) | Additive + widening + destructive |
 
-**`db init`** is run once per database to sign it under contract management. It introspects the live schema, plans additive operations to fill any gaps, executes them, and writes a contract marker (signature).
+**`db init`** is run once per database to sign it under contract management. It introspects the live schema, plans additive operations to fill any gaps, executes them, and writes a contract signature (signature).
 
-**`db update`** is run after every contract change. It introspects the live schema, plans a full reconciliation (including destructive operations like dropping extra columns/tables), executes the plan, and writes the marker. It works on any database, whether or not it has been initialized with `db init`.
+**`db update`** is run after every contract change. It introspects the live schema, plans a full reconciliation (including destructive operations like dropping extra columns/tables), executes the plan, and writes the signature. It works on any database, whether or not it has been initialized with `db init`.
 
 ## Typical workflow
 
@@ -37,7 +46,7 @@ prisma db update --db $DATABASE_URL
 
 ### Scenario 1: Database already matches contract (no-op)
 
-**Behavior**: `db update` succeeds with 0 operations. The marker already matches the current contract, so the planner finds no differences between the introspected schema and the contract.
+**Behavior**: `db update` succeeds with 0 operations. The contract signature already matches the current contract, so the planner finds no differences between the introspected schema and the contract.
 
 ```
 ✔ Database already matches contract
@@ -105,11 +114,11 @@ If the runner detects that the resulting schema does not match the contract, it 
 
 | Aspect | `db init` | `db update` |
 |--------|-----------|-------------|
-| Requires marker | No | No |
-| Creates marker | Yes (on apply) | Creates or updates marker (on apply) |
+| Requires contract signature | No | No |
+| Creates signature | Yes (on apply) | Creates or updates signature (on apply) |
 | Operation policy | Additive only | Additive + widening + destructive |
 | Execution checks | Disabled (fresh introspection) | Disabled by default (same-session plan/apply) |
-| Existing marker handling | Idempotent if hash matches; error if mismatched | Ignored; marker is bookkeeping only |
+| Existing signature handling | Idempotent if hash matches; error if mismatched | Ignored; signature is bookkeeping only |
 | Use case | Conservative first-time signing (additive only) | General-purpose schema evolution |
 
 ## Flags

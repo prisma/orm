@@ -7,7 +7,7 @@ type UserId = DefaultModelRow<Contract, 'User'>['id'];
 export async function ormClientUpdateUserEmail(id: string, email: string, orm: DemoOrm) {
   return orm.User.where({ id: toUserId(id) })
     .select('id', 'email', 'kind')
-    .update({ email });
+    .updateFirst({ email });
 }
 
 function toUserId(value: string): UserId {

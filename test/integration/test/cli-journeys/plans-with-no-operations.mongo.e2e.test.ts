@@ -3,7 +3,7 @@
  *
  * `auth_users` is a collection the application does not manage (`controlPolicy: 'external'`): the planner plans nothing for it, but its indexes are part of the contract's storage. Adding an index the collection already has changes the storage hash and needs no operation.
  *
- * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the collection that changed, and `migrate` moves the marker to the new hash. Journey N2 applies the same change with `db update`.
+ * Journey N1 plans the change: `migration plan` writes a migration with no operations, names the collection that changed, and `migrate` moves the signature to the new hash. Journey N2 applies the same change with `db update`.
  */
 
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,7 +31,6 @@ const FIXTURES_DIR = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
 interface NoOperationsPlan {
   readonly operations: readonly unknown[];
   readonly changedStorageEntities: readonly unknown[];
-  readonly summary: string;
 }
 
 function withDatabase(baseUri: string, dbName: string): string {
@@ -73,11 +72,11 @@ async function seedAuthUsers(db: Db): Promise<void> {
   await db.collection('auth_users').createIndex({ email: 1 }, { unique: true });
 }
 
-async function markerHash(db: Db): Promise<unknown> {
-  const marker = await db
-    .collection('_prisma_migrations')
-    .findOne({ space: 'app', storageHash: { $exists: true } });
-  return marker?.['storageHash'];
+async function signatureHash(db: Db): Promise<unknown> {
+  const signature = await db
+    .collection<{ _id: string; storageHash: string }>('prisma_signatures')
+    .findOne({ _id: 'app' });
+  return signature?.storageHash;
 }
 
 describe('Journeys (MongoDB): a plan with no operations', {
@@ -110,7 +109,7 @@ describe('Journeys (MongoDB): a plan with no operations', {
     await replSet?.stop().catch(() => {});
   }, timeouts.spinUpMongoMemoryServer);
 
-  it('N1: migration plan names the changed collection, and migrate moves the marker', async () => {
+  it('N1: migration plan names the changed collection, and migrate moves the signature', async () => {
     const dbName = 'mongo_no_operations_plan';
     const db = client.db(dbName);
     await seedAuthUsers(db);
@@ -131,19 +130,20 @@ describe('Journeys (MongoDB): a plan with no operations', {
       changedStorageEntities: [
         expect.objectContaining({ entityKind: 'collection', entityName: 'auth_users' }),
       ],
-      summary: expect.stringContaining('collection "'),
     });
     const dir = join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
     expect(JSON.parse(readFileSync(join(dir, 'ops.json'), 'utf-8')), 'N1.05: ops.json').toEqual([]);
 
     const applied = await runMigrate(ctx);
     expect(applied.exitCode, `N1.06: migrate: ${applied.stderr}`).toBe(0);
-    expect(await markerHash(db), 'N1.06: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'N1.06: the signature').toBe(
+      readEmittedContractStorageHash(ctx),
+    );
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `N1.07: db verify: ${verify.stderr}`).toBe(0);
   });
 
-  it('N2: db update moves the marker to the new hash', async () => {
+  it('N2: db update moves the signature to the new hash', async () => {
     const dbName = 'mongo_no_operations_update';
     const db = client.db(dbName);
     await seedAuthUsers(db);
@@ -156,7 +156,9 @@ describe('Journeys (MongoDB): a plan with no operations', {
 
     const update = await runDbUpdate(ctx);
     expect(update.exitCode, `N2.04: db update: ${update.stderr}`).toBe(0);
-    expect(await markerHash(db), 'N2.04: the marker').toBe(readEmittedContractStorageHash(ctx));
+    expect(await signatureHash(db), 'N2.04: the signature').toBe(
+      readEmittedContractStorageHash(ctx),
+    );
     const verify = await runDbVerify(ctx);
     expect(verify.exitCode, `N2.05: db verify: ${verify.stderr}`).toBe(0);
   });

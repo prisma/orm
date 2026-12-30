@@ -24,20 +24,6 @@ model User {
 `;
 }
 
-/** A stand-in pgvector contract declaring `vector` in `schema`, read from a Prisma 7 schema with no pack for it. */
-function pgvectorDeclaringIn(schema: string) {
-  const packless = {
-    ...prisma7PostgresBinding,
-    extensions: { ...prisma7PostgresBinding.extensions, packs: {} },
-  };
-  const result = interpretSchemaTextResult(
-    schemaListing(`[vector(schema: "${schema}")]`),
-    packless,
-  );
-  if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-  return new Map([['pgvector', result.value]]);
-}
-
 function diagnosticsOf(text: string, composedPacks = new Map()) {
   const result = interpretSchemaTextResult(text, prisma7PostgresBinding, composedPacks);
   if (result.ok) throw new Error('The schema interpreted to a contract');
@@ -49,7 +35,7 @@ describe('the datasource extensions list', () => {
     const namespaces = serializedNamespaces(
       interpretSchemaText(schemaListing('[pg_trgm, pg_trgm(schema: "extensions")]')),
     );
-    expect(namespaces['public']?.entries['extension']).toEqual({
+    expect(namespaces['unbound']?.entries['extension']).toEqual({
       pg_trgm: { kind: 'extension', name: 'pg_trgm' },
     });
     expect(namespaces['extensions']).toBeUndefined();
@@ -124,53 +110,8 @@ generator other {
     ]);
   });
 
-  describe('which space declares a listed extension', () => {
-    const packless = {
-      ...prisma7PostgresBinding,
-      extensions: { ...prisma7PostgresBinding.extensions, packs: {} },
-    };
-
-    it('leaves an extension to a composed pack the binding does not name when its contract declares it', () => {
-      const result = interpretSchemaTextResult(
-        schemaListing('[vector]'),
-        packless,
-        pgvectorDeclaringIn('public'),
-      );
-      if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-      expect(
-        serializedNamespaces(result.value as Contract<SqlStorage>)['public']?.entries['extension'],
-      ).toBeUndefined();
-    });
-
-    it('declares an extension in the application when the composed pack the binding names does not declare it', () => {
-      const result = interpretSchemaTextResult(
-        schemaListing('[vector]'),
-        prisma7PostgresBinding,
-        new Map([['pgvector', interpretSchemaText(schemaListing('[]'))]]),
-      );
-      if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-      expect(
-        serializedNamespaces(result.value as Contract<SqlStorage>)['public']?.entries['extension'],
-      ).toEqual({ vector: { kind: 'extension', name: 'vector' } });
-    });
-
-    it('leaves an extension to a composed pack the binding does not name, whatever schema the entry names', () => {
-      const result = interpretSchemaTextResult(
-        schemaListing('[vector(schema: "extensions")]'),
-        packless,
-        pgvectorDeclaringIn('public'),
-      );
-      if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-      expect(
-        serializedNamespaces(result.value as Contract<SqlStorage>)['extensions']?.entries[
-          'extension'
-        ],
-      ).toBeUndefined();
-    });
-  });
-
   describe('an extension without schema:', () => {
-    it('is declared in the default namespace', () => {
+    it('is declared in the unbound namespace, not the default one', () => {
       const result = interpretSchemaTextResult(
         schemaListing('[pg_trgm]'),
         prisma7PostgresBinding,
@@ -179,47 +120,40 @@ generator other {
       );
       if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
       const namespaces = serializedNamespaces(result.value as Contract<SqlStorage>);
-      expect(namespaces['app']?.entries['extension']).toEqual({
-        pg_trgm: { kind: 'extension', name: 'pg_trgm' },
+      expect({
+        unbound: namespaces['unbound']?.entries['extension'],
+        app: namespaces['app']?.entries['extension'],
+      }).toEqual({
+        unbound: { pg_trgm: { kind: 'extension', name: 'pg_trgm' } },
+        app: undefined,
       });
-      expect(namespaces['public']?.entries['extension']).toBeUndefined();
     });
 
-    it('matches a pack that declares it in the default namespace', () => {
-      const result = interpretSchemaTextResult(
-        schemaListing('[vector]'),
-        prisma7PostgresBinding,
-        pgvectorDeclaringIn('app'),
-        'app',
-      );
-      expect(result.ok).toBe(true);
+    it('is declared by the application when the binding names a pack for it that is not composed', () => {
+      const result = interpretSchemaTextResult(schemaListing('[vector, postgis, citext]'));
+      if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+      expect(
+        serializedNamespaces(result.value as Contract<SqlStorage>)['unbound']?.entries['extension'],
+      ).toEqual({
+        vector: { kind: 'extension', name: 'vector' },
+        postgis: { kind: 'extension', name: 'postgis' },
+        citext: { kind: 'extension', name: 'citext' },
+      });
     });
   });
 
-  describe('an extension a composed pack declares', () => {
-    it('is accepted in the schema the pack declares it in', () => {
-      const result = interpretSchemaTextResult(
-        schemaListing('[vector(schema: "extensions")]'),
-        prisma7PostgresBinding,
-        pgvectorDeclaringIn('extensions'),
-      );
-      expect(result.ok).toBe(true);
+  describe('an extension with schema:', () => {
+    it("is declared in that schema's namespace", () => {
+      const result = interpretSchemaTextResult(schemaListing('[vector(schema: "extensions")]'));
+      if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+      const namespaces = serializedNamespaces(result.value as Contract<SqlStorage>);
+      expect({
+        extensions: namespaces['extensions']?.entries['extension'],
+        unbound: namespaces['unbound'],
+      }).toEqual({
+        extensions: { vector: { kind: 'extension', name: 'vector' } },
+        unbound: undefined,
+      });
     });
-
-    it.each([
-      ['names another schema', '[vector(schema: "public")]'],
-      ['names no schema', '[vector]'],
-    ])(
-      'is read without a finding when the entry %s, since verification checks where it is',
-      (_, listing) => {
-        expect(
-          interpretSchemaTextResult(
-            schemaListing(listing),
-            prisma7PostgresBinding,
-            pgvectorDeclaringIn('extensions'),
-          ).ok,
-        ).toBe(true);
-      },
-    );
   });
 });

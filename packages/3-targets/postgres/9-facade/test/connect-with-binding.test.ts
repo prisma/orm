@@ -85,3 +85,26 @@ describe('the pool connectWithBinding creates for a url binding', () => {
     expect(await poolConfigFor({ max: 0 })).toMatchObject({ max: 0 });
   });
 });
+
+describe('the pool connectWithBinding creates for a url binding with a password', () => {
+  it('hands pg the connection string and the password', async () => {
+    const url = 'postgres://app@db.example.com:5433/app?application_name=reporting';
+    const password = async () => 'token';
+    created.configs.length = 0;
+
+    await connectWithBinding(
+      { connect: vi.fn() },
+      { kind: 'url', url, password },
+      { poolOptions: { max: 3 } },
+    );
+
+    expect(created.configs[0]).toEqual({
+      connectionString: url,
+      password,
+      connectionTimeoutMillis: 20_000,
+      idleTimeoutMillis: 30_000,
+      max: 3,
+      Client: expect.any(Function),
+    });
+  });
+});

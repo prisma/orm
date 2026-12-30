@@ -3,17 +3,16 @@
  *
  * Each codec ships as three artifacts:
  *
- * 1. A `PgXCodec` class extending {@link CodecImpl} that wraps the module-level conversions exported from `codec-helpers.ts` (the single source of truth for non-trivial runtime conversions; trivial identity passthroughs are inlined). 2. A `PgXDescriptor` class extending {@link PostgresCodecDescriptor} declaring the codec id, traits, target types, params schema, native type, and canonical JSON projection. A column type that depends on type parameters, such as `Char<36>`, comes from the pack's type function in `exports/codec-types.ts`. 3. A per-codec column helper (`pgXColumn`) that calls `descriptor.factory(...)` directly and packages the result into a framework `ColumnSpec` via the framework {@link column} packager. The helper is tied to its descriptor with `satisfies ColumnHelperFor` (and `ColumnHelperForStrict` where the resolved codec type is well-defined).
+ * 1. A `PgXCodec` class extending {@link SyncCodecImpl} that wraps the module-level conversions exported from `codec-helpers.ts` (the single source of truth for non-trivial runtime conversions; trivial identity passthroughs are inlined). 2. A `PgXDescriptor` class extending {@link PostgresCodecDescriptor} declaring the codec id, traits, target types, params schema, native type, and canonical JSON projection. A column type that depends on type parameters, such as `Char<36>`, comes from the pack's type function in `exports/codec-types.ts`. 3. A per-codec column helper (`pgXColumn`) that calls `descriptor.factory(...)` directly and packages the result into a framework `ColumnSpec` via the framework {@link column} packager. The helper is tied to its descriptor with `satisfies ColumnHelperFor` (and `ColumnHelperForStrict` where the resolved codec type is well-defined).
  *
  * After TML-2357 this is the canonical source of Postgres codec metadata and runtime behaviour — the legacy `mkCodec` / `defineCodec` carriers (and the parallel `byScalar`/`codecDescriptorDefinitions`/ `codecDescriptorList` collection exports) retired with the deletion sweep.
  *
  * A parameterized codec is built with its column's parameters of its data type, and the data type, not the codec, refuses a value those parameters exclude (ADR 254).
  */
 
-import type { JsonValue } from '@internal/contract/types';
+import { type JsonValue, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -28,7 +27,6 @@ import {
   readJsonIntegerText,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { sqlRawDataType } from '@internal/sql-contract/data-type';
 import {
   CaseExpr,
@@ -43,6 +41,7 @@ import {
   SqlRawCodec,
   SqlTextCodec,
   SqlVarcharCodec,
+  SyncCodecImpl,
   sqlCharDescriptor,
   sqlFloatDescriptor,
   sqlIntDescriptor,
@@ -50,7 +49,9 @@ import {
   sqlTextDescriptor,
   sqlVarcharDescriptor,
 } from '@internal/sql-relational-core/ast';
+import { BigNumber } from '@internal/type-implementations/big-number';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
+import { describeValue } from '@internal/type-implementations/temporal-text';
 import { blindCast } from '@internal/utils/casts';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { definePostgresCodecs, PostgresCodecDescriptor, postgresCodec } from './codec-descriptor';
@@ -95,6 +96,7 @@ import {
   PG_JSON_CODEC_ID,
   PG_JSONB_CODEC_ID,
   PG_MONEY_CODEC_ID,
+  PG_NUMERIC_BIGNUMBER_CODEC_ID,
   PG_NUMERIC_CODEC_ID,
   PG_OID_CODEC_ID,
   PG_TEXT_ARRAY_CODEC_ID,
@@ -145,7 +147,7 @@ import {
 } from './data-types';
 import { pgTimestampDateDescriptor, pgTimestamptzDateDescriptor } from './date-codecs';
 import { type DateTimeWireReading, storedTextFromWire } from './date-time-wire-text';
-import { errorLcMonetaryNotC, postgresError } from './errors';
+import { errorBigNumberWrongType, errorLcMonetaryNotC, postgresError } from './errors';
 import { pgIntervalStringDescriptor } from './interval-string-codec';
 import { parsePostgresListText } from './list-decoder';
 import { DEFAULT_NAMESPACE_ID } from './namespace-ids';
@@ -286,16 +288,16 @@ export const postgresSqlRawDescriptor = postgresCodec(sqlRawDescriptor, {
   factory: (descriptor, dataType, params) => () => new SqlRawCodec(descriptor, dataType, params),
 });
 
-export class PgTextCodec extends CodecImpl<
+export class PgTextCodec extends SyncCodecImpl<
   typeof PG_TEXT_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -350,16 +352,16 @@ pgTextColumn satisfies ColumnHelperForStrict<PgTextDescriptor>;
  * Not `textual`, although its values are strings: Postgres has no `LIKE`,
  * `ILIKE` or `to_tsvector` over an enum type.
  */
-export class PgEnumCodec extends CodecImpl<
+export class PgEnumCodec extends SyncCodecImpl<
   typeof PG_ENUM_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -486,22 +488,23 @@ function readTextArrayWire(wire: string): readonly (string | null)[] {
  * user-facing scalar — it is not part of the authorable `CodecTypes` surface,
  * only the runtime codec registry.
  */
-export class PgTextArrayCodec extends CodecImpl<
+export class PgTextArrayCodec extends SyncCodecImpl<
   typeof PG_TEXT_ARRAY_CODEC_ID,
   readonly ['equality'],
-  string | readonly (string | null)[],
-  readonly (string | null)[]
+  readonly (string | null)[],
+  readonly (string | null)[],
+  string | readonly (string | null)[]
 > {
-  async toWire(
+  toWireSync(
     value: readonly (string | null)[],
     _ctx: CodecCallContext,
-  ): Promise<readonly (string | null)[]> {
+  ): readonly (string | null)[] {
     return value;
   }
-  async fromWire(
+  fromWireSync(
     wire: string | readonly (string | null)[],
     _ctx: CodecCallContext,
-  ): Promise<readonly (string | null)[]> {
+  ): readonly (string | null)[] {
     return typeof wire === 'string' ? readTextArrayWire(wire) : wire;
   }
   fromDataTypeValue(value: DataTypeValue<readonly (string | null)[]>): readonly (string | null)[] {
@@ -528,16 +531,17 @@ export class PgTextArrayDescriptor extends PostgresCodecDescriptor<void> {
 
 export const pgTextArrayDescriptor = new PgTextArrayDescriptor();
 
-export class PgInt4Codec extends CodecImpl<
+export class PgInt4Codec extends SyncCodecImpl<
   typeof PG_INT4_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return value;
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<number>): number {
@@ -573,16 +577,17 @@ export const pgInt4Column = () =>
 pgInt4Column satisfies ColumnHelperFor<PgInt4Descriptor>;
 pgInt4Column satisfies ColumnHelperForStrict<PgInt4Descriptor>;
 
-export class PgInt2Codec extends CodecImpl<
+export class PgInt2Codec extends SyncCodecImpl<
   typeof PG_INT2_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return value;
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<number>): number {
@@ -624,16 +629,17 @@ pgInt2Column satisfies ColumnHelperForStrict<PgInt2Descriptor>;
  * is decimal text; the wire form is the decimal string `pg` reads and writes for
  * this type.
  */
-export class PgInt8Codec extends CodecImpl<
+export class PgInt8Codec extends SyncCodecImpl<
   typeof PG_INT8_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number | bigint,
-  bigint
+  string,
+  bigint,
+  string | number | bigint
 > {
-  async toWire(value: bigint, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: bigint, _ctx: CodecCallContext): string {
     return pgBigintEncode(PG_INT8_CODEC_ID, value);
   }
-  async fromWire(wire: string | number | bigint, _ctx: CodecCallContext): Promise<bigint> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): bigint {
     return pgInt8Decode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): bigint {
@@ -677,16 +683,17 @@ pgInt8Column satisfies ColumnHelperForStrict<PgInt8Descriptor>;
  * `pg/int8` carries, which every codec of that data type shares. The descriptor
  * claims no target type, so `int8` in type position stays `pg/int8@1`.
  */
-export class PgInt8NumberCodec extends CodecImpl<
+export class PgInt8NumberCodec extends SyncCodecImpl<
   typeof PG_INT8_NUMBER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number | bigint,
-  number
+  string,
+  number,
+  string | number | bigint
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: number, _ctx: CodecCallContext): string {
     return pgInt8NumberEncode(value);
   }
-  async fromWire(wire: string | number | bigint, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): number {
     return pgInt8NumberDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): number {
@@ -722,16 +729,16 @@ export const pgInt8NumberColumn = () =>
 pgInt8NumberColumn satisfies ColumnHelperFor<PgInt8NumberDescriptor>;
 pgInt8NumberColumn satisfies ColumnHelperForStrict<PgInt8NumberDescriptor>;
 
-export class PgFloat4Codec extends CodecImpl<
+export class PgFloat4Codec extends SyncCodecImpl<
   typeof PG_FLOAT4_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   string | number,
   number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<string | number> {
+  toWireSync(value: number, _ctx: CodecCallContext): string | number {
     return pgFloatEncode(value);
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): number {
@@ -767,16 +774,16 @@ export const pgFloat4Column = () =>
 pgFloat4Column satisfies ColumnHelperFor<PgFloat4Descriptor>;
 pgFloat4Column satisfies ColumnHelperForStrict<PgFloat4Descriptor>;
 
-export class PgFloat8Codec extends CodecImpl<
+export class PgFloat8Codec extends SyncCodecImpl<
   typeof PG_FLOAT8_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   string | number,
   number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<string | number> {
+  toWireSync(value: number, _ctx: CodecCallContext): string | number {
     return pgFloatEncode(value);
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): number {
@@ -812,16 +819,17 @@ export const pgFloat8Column = () =>
 pgFloat8Column satisfies ColumnHelperFor<PgFloat8Descriptor>;
 pgFloat8Column satisfies ColumnHelperForStrict<PgFloat8Descriptor>;
 
-export class PgBoolCodec extends CodecImpl<
+export class PgBoolCodec extends SyncCodecImpl<
   typeof PG_BOOL_CODEC_ID,
   readonly ['equality', 'boolean'],
-  string | boolean,
-  boolean
+  boolean,
+  boolean,
+  string | boolean
 > {
-  async toWire(value: boolean, _ctx: CodecCallContext): Promise<boolean> {
+  toWireSync(value: boolean, _ctx: CodecCallContext): boolean {
     return value;
   }
-  async fromWire(wire: string | boolean, _ctx: CodecCallContext): Promise<boolean> {
+  fromWireSync(wire: string | boolean, _ctx: CodecCallContext): boolean {
     return decodePostgresBooleanWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<boolean>): boolean {
@@ -857,16 +865,17 @@ export const pgBoolColumn = () =>
 pgBoolColumn satisfies ColumnHelperFor<PgBoolDescriptor>;
 pgBoolColumn satisfies ColumnHelperForStrict<PgBoolDescriptor>;
 
-export class PgNumericCodec extends CodecImpl<
+export class PgNumericCodec extends SyncCodecImpl<
   typeof PG_NUMERIC_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number,
-  string
+  string,
+  string,
+  string | number
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): string {
     return pgNumericDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -900,22 +909,75 @@ export const pgNumericColumn = (params: NumericParams = {}) =>
 pgNumericColumn satisfies ColumnHelperFor<PgNumericDescriptor>;
 pgNumericColumn satisfies ColumnHelperForStrict<PgNumericDescriptor>;
 
+function numericBigNumberText(value: BigNumber): string {
+  if (value instanceof BigNumber) return value.toFixed();
+  throw errorBigNumberWrongType(PG_NUMERIC_BIGNUMBER_CODEC_ID, describeValue(value));
+}
+
+export class PgNumericBigNumberCodec extends SyncCodecImpl<
+  typeof PG_NUMERIC_BIGNUMBER_CODEC_ID,
+  readonly ['equality', 'order', 'numeric'],
+  string,
+  BigNumber,
+  string | number
+> {
+  toWireSync(value: BigNumber, _ctx: CodecCallContext): string {
+    return numericBigNumberText(value);
+  }
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): BigNumber {
+    return new BigNumber(pgNumericDecode(wire));
+  }
+  fromDataTypeValue(value: DataTypeValue<string>): BigNumber {
+    return new BigNumber(value.value);
+  }
+  toDataTypeValue(input: BigNumber): DataTypeValue {
+    return this.dataTypeValueOf(numericJson(numericBigNumberText(input)));
+  }
+}
+
+export class PgNumericBigNumberDescriptor extends PostgresCodecDescriptor<NumericParams> {
+  override readonly jsonType = 'string' as const;
+  protected override jsonProjection(expression: ProjectionExpr): ProjectionExpr {
+    return decimalTextJsonProjection(expression);
+  }
+  override readonly dataType = pgNumeric.id;
+  override readonly codecId = PG_NUMERIC_BIGNUMBER_CODEC_ID;
+  override readonly traits = ['equality', 'order', 'numeric'] as const;
+  override readonly paramsSchema = pgNumericParams satisfies StandardSchemaV1<NumericParams>;
+  override factory(params: NumericParams): (ctx: CodecInstanceContext) => PgNumericBigNumberCodec {
+    return () => new PgNumericBigNumberCodec(this, pgNumeric, params ?? {});
+  }
+}
+
+export const pgNumericBigNumberDescriptor = new PgNumericBigNumberDescriptor();
+
+export const pgNumericBigNumberColumn = (params: NumericParams = {}) =>
+  column(
+    pgNumericBigNumberDescriptor.factory(params),
+    pgNumericBigNumberDescriptor.codecId,
+    params,
+  );
+
+pgNumericBigNumberColumn satisfies ColumnHelperFor<PgNumericBigNumberDescriptor>;
+pgNumericBigNumberColumn satisfies ColumnHelperForStrict<PgNumericBigNumberDescriptor>;
+
 /**
  * A genuinely unbounded integer over unconstrained Postgres `numeric` storage.
  * Application values are `bigint` and the canonical JSON is decimal text, like
  * `pg/int8@1`; decode rejects non-integral values. The descriptor claims no
  * target type, so `numeric` and `decimal` in type position stay `pg/numeric@1`.
  */
-export class PgUnboundedIntCodec extends CodecImpl<
+export class PgUnboundedIntCodec extends SyncCodecImpl<
   typeof PG_UNBOUNDED_INT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  string | number | bigint,
-  bigint
+  string,
+  bigint,
+  string | number | bigint
 > {
-  async toWire(value: bigint, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: bigint, _ctx: CodecCallContext): string {
     return pgBigintEncode(PG_UNBOUNDED_INT_CODEC_ID, value);
   }
-  async fromWire(wire: string | number | bigint, _ctx: CodecCallContext): Promise<bigint> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): bigint {
     return pgUnboundedIntDecode(wire);
   }
   /** A `bigint` holds only a whole number, so a value with a fraction, or `NaN` or an infinity, is refused. */
@@ -958,16 +1020,16 @@ const TIMETZ_READING: DateTimeWireReading = {
   maxOffsetHours: 15,
 };
 
-export class PgTimetzCodec extends CodecImpl<
+export class PgTimetzCodec extends SyncCodecImpl<
   typeof PG_TIMETZ_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, TIMETZ_READING, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1003,16 +1065,16 @@ export const pgTimetzColumn = (params: PrecisionParams = {}) =>
 pgTimetzColumn satisfies ColumnHelperFor<PgTimetzDescriptor>;
 pgTimetzColumn satisfies ColumnHelperForStrict<PgTimetzDescriptor>;
 
-export class PgBitCodec extends CodecImpl<
+export class PgBitCodec extends SyncCodecImpl<
   typeof PG_BIT_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1048,16 +1110,16 @@ export const pgBitColumn = (params: LengthParams = {}) =>
 pgBitColumn satisfies ColumnHelperFor<PgBitDescriptor>;
 pgBitColumn satisfies ColumnHelperForStrict<PgBitDescriptor>;
 
-export class PgVarbitCodec extends CodecImpl<
+export class PgVarbitCodec extends SyncCodecImpl<
   typeof PG_VARBIT_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1093,11 +1155,11 @@ export const pgVarbitColumn = (params: LengthParams = {}) =>
 pgVarbitColumn satisfies ColumnHelperFor<PgVarbitDescriptor>;
 pgVarbitColumn satisfies ColumnHelperForStrict<PgVarbitDescriptor>;
 
-export class PgXmlCodec extends CodecImpl<typeof PG_XML_CODEC_ID, readonly [], string, string> {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+export class PgXmlCodec extends SyncCodecImpl<typeof PG_XML_CODEC_ID, readonly [], string, string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1132,13 +1194,14 @@ export const pgXmlColumn = () =>
 pgXmlColumn satisfies ColumnHelperFor<PgXmlDescriptor>;
 pgXmlColumn satisfies ColumnHelperForStrict<PgXmlDescriptor>;
 
-export class PgOidCodec extends CodecImpl<
+export class PgOidCodec extends SyncCodecImpl<
   typeof PG_OID_CODEC_ID,
   readonly ['equality', 'order'],
-  string | number,
-  number
+  number,
+  number,
+  string | number
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     if (isPgOid(value)) return value;
     throw postgresError(
       'RUNTIME.ENCODE_FAILED',
@@ -1146,7 +1209,7 @@ export class PgOidCodec extends CodecImpl<
       { meta: { codecId: PG_OID_CODEC_ID, received: value } },
     );
   }
-  async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+  fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<number>): number {
@@ -1212,13 +1275,13 @@ function pgMoneyDecode(wire: string): string {
   });
 }
 
-export class PgMoneyCodec extends CodecImpl<
+export class PgMoneyCodec extends SyncCodecImpl<
   typeof PG_MONEY_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     const stored = typeof value === 'string' ? pgMoneyStoredText(value) : undefined;
     if (stored !== undefined) return stored;
     throw postgresError(
@@ -1227,7 +1290,7 @@ export class PgMoneyCodec extends CodecImpl<
       { meta: { codecId: PG_MONEY_CODEC_ID, received: value } },
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return pgMoneyDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1266,16 +1329,17 @@ export const pgMoneyColumn = () =>
 pgMoneyColumn satisfies ColumnHelperFor<PgMoneyDescriptor>;
 pgMoneyColumn satisfies ColumnHelperForStrict<PgMoneyDescriptor>;
 
-export class PgByteaCodec extends CodecImpl<
+export class PgByteaCodec extends SyncCodecImpl<
   typeof PG_BYTEA_CODEC_ID,
   readonly ['equality'],
   Uint8Array,
-  Uint8Array
+  Uint8Array,
+  Uint8Array | string
 > {
-  async toWire(value: Uint8Array, _ctx: CodecCallContext): Promise<Uint8Array> {
+  toWireSync(value: Uint8Array, _ctx: CodecCallContext): Uint8Array {
     return value;
   }
-  async fromWire(wire: Uint8Array | string, _ctx: CodecCallContext): Promise<Uint8Array> {
+  fromWireSync(wire: Uint8Array | string, _ctx: CodecCallContext): Uint8Array {
     return pgByteaDecodeWire(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Uint8Array {
@@ -1310,16 +1374,16 @@ export const pgByteaColumn = () =>
 pgByteaColumn satisfies ColumnHelperFor<PgByteaDescriptor>;
 pgByteaColumn satisfies ColumnHelperForStrict<PgByteaDescriptor>;
 
-export class PgUuidCodec extends CodecImpl<
+export class PgUuidCodec extends SyncCodecImpl<
   typeof PG_UUID_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1355,16 +1419,16 @@ export const pgUuidColumn = () =>
 pgUuidColumn satisfies ColumnHelperFor<PgUuidDescriptor>;
 pgUuidColumn satisfies ColumnHelperForStrict<PgUuidDescriptor>;
 
-export class PgInetCodec extends CodecImpl<
+export class PgInetCodec extends SyncCodecImpl<
   typeof PG_INET_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -1408,16 +1472,16 @@ pgInetColumn satisfies ColumnHelperForStrict<PgInetDescriptor>;
  */
 type TsqueryValue = string & { readonly __tsquery: true };
 
-export class PgTsqueryCodec extends CodecImpl<
+export class PgTsqueryCodec extends SyncCodecImpl<
   typeof PG_TSQUERY_CODEC_ID,
   readonly [],
   string,
   TsqueryValue
 > {
-  async toWire(value: TsqueryValue, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: TsqueryValue, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<TsqueryValue> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): TsqueryValue {
     return blindCast<TsqueryValue, 'Postgres produced this text as a tsquery value'>(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): TsqueryValue {
@@ -1471,21 +1535,19 @@ export const pgTsqueryDescriptor = new PgTsqueryDescriptor();
  * ISO rendering normalises only in its own spelling — twelve months render as a
  * year — so `{months: 13}` renders `P1Y1M` and reads back as `{months: 13}`.
  */
-export class PgIntervalCodec extends CodecImpl<
+export class PgIntervalCodec extends SyncCodecImpl<
   typeof PG_INTERVAL_CODEC_ID,
   readonly ['equality', 'order'],
-  string | Record<string, unknown>,
-  PgInterval
+  string,
+  PgInterval,
+  string | Record<string, unknown>
 > {
-  async toWire(value: PgInterval, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: PgInterval, _ctx: CodecCallContext): string {
     // PostgreSQL accepts an ISO-8601 duration as interval input, so the
     // canonical rendering doubles as the wire form.
     return pgIntervalToIso(value);
   }
-  async fromWire(
-    wire: string | Record<string, unknown>,
-    _ctx: CodecCallContext,
-  ): Promise<PgInterval> {
+  fromWireSync(wire: string | Record<string, unknown>, _ctx: CodecCallContext): PgInterval {
     return pgIntervalDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): PgInterval {
@@ -1519,16 +1581,17 @@ export const pgIntervalColumn = (params: PrecisionParams = {}) =>
 pgIntervalColumn satisfies ColumnHelperFor<PgIntervalDescriptor>;
 pgIntervalColumn satisfies ColumnHelperForStrict<PgIntervalDescriptor>;
 
-export class PgJsonCodec extends CodecImpl<
+export class PgJsonCodec extends SyncCodecImpl<
   typeof PG_JSON_CODEC_ID,
   readonly [],
-  string | JsonValue,
-  JsonValue
+  string,
+  JsonValue,
+  string | JsonValue
 > {
-  async toWire(value: JsonValue, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: JsonValue, _ctx: CodecCallContext): string {
     return pgJsonEncode(value);
   }
-  async fromWire(wire: string | JsonValue, _ctx: CodecCallContext): Promise<JsonValue> {
+  fromWireSync(wire: string | JsonValue, _ctx: CodecCallContext): JsonValue {
     return pgJsonDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue {
@@ -1563,16 +1626,17 @@ export const pgJsonColumn = () =>
 pgJsonColumn satisfies ColumnHelperFor<PgJsonDescriptor>;
 pgJsonColumn satisfies ColumnHelperForStrict<PgJsonDescriptor>;
 
-export class PgJsonbCodec extends CodecImpl<
+export class PgJsonbCodec extends SyncCodecImpl<
   typeof PG_JSONB_CODEC_ID,
   readonly ['equality'],
-  string | JsonValue,
-  JsonValue
+  string,
+  JsonValue,
+  string | JsonValue
 > {
-  async toWire(value: JsonValue, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: JsonValue, _ctx: CodecCallContext): string {
     return pgJsonbEncode(value);
   }
-  async fromWire(wire: string | JsonValue, _ctx: CodecCallContext): Promise<JsonValue> {
+  fromWireSync(wire: string | JsonValue, _ctx: CodecCallContext): JsonValue {
     return pgJsonbDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue {
@@ -1613,14 +1677,14 @@ pgJsonbColumn satisfies ColumnHelperForStrict<PgJsonbDescriptor>;
 // `codec.id` resolves to the pg-alias codec id via `CodecImpl`'s
 // `descriptor.codecId` proxy.
 
-export class PgIntCodec extends SqlIntCodec {
-  override async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+export class PgIntCodec extends SqlIntCodec<string | number> {
+  override fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
 }
 
-export class PgFloatCodec extends SqlFloatCodec {
-  override async fromWire(wire: string | number, _ctx: CodecCallContext): Promise<number> {
+export class PgFloatCodec extends SqlFloatCodec<string | number> {
+  override fromWireSync(wire: string | number, _ctx: CodecCallContext): number {
     return decodePostgresNumberWire(wire);
   }
 }
@@ -1743,6 +1807,7 @@ export const codecDescriptors = definePostgresCodecs([
   pgFloat4Descriptor,
   pgFloat8Descriptor,
   pgNumericDescriptor,
+  pgNumericBigNumberDescriptor,
   pgUnboundedIntDescriptor,
   // PSL `Date` pins this codec by ID rather than activating a second target-type mapping.
   pgDateTemporalDescriptor,

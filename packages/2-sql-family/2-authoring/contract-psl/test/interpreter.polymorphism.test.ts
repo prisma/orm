@@ -2,7 +2,7 @@ import { crossRef } from '@internal/contract/types';
 import { validateContractDomain } from '@internal/contract/validate-domain';
 import type { SqlModelStorage, SqlStorage } from '@internal/sql-contract/types';
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
 import type { InterpretPslDocumentToSqlContractInput } from '../src/interpreter';
@@ -30,7 +30,7 @@ describe('interpretPslDocumentToSqlContract — polymorphism', () => {
       | 'scalarColumnDescriptors'
       | 'composedExtensionContracts'
       | 'createNamespace'
-      | 'capabilities'
+      | 'requiredCapabilities'
       | 'dataTypes'
       | 'codecLookup'
       | 'generatorFunctions'
@@ -48,7 +48,7 @@ describe('interpretPslDocumentToSqlContract — polymorphism', () => {
       composedExtensionContracts: new Map(),
       createNamespace: createTestSqlNamespace,
       ...fixtureInterpreterTypes,
-      capabilities: { sql: { scalarList: true } },
+      requiredCapabilities: ['db.scalarList'],
       ...input,
     });
 
@@ -1028,7 +1028,7 @@ model Bug {
           },
         ),
       ).toThrow(
-        new InternalError(
+        new InvariantError(
           'The stack names no text data types, so no field can be a discriminator; the target names its text types in its authoring contributions.',
         ),
       );

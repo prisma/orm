@@ -2,7 +2,7 @@
 
 Use [Better Auth](https://www.better-auth.com) with Prisma 8. The adapter stores Better Auth's users, sessions, accounts and verification tokens through your application's Prisma 8 client, on Postgres or SQLite.
 
-> **Maturity level: Generally Available.** From release 8.0, no later 8.x release breaks code that uses this package. Until release 8.0 it is published as `8.0.0-rc.N`, like every Prisma 8 package, and any of those versions may contain breaking changes. See [Versions and support](https://github.com/prisma/orm/blob/main/docs/oss/versioning.md#maturity-levels).
+> **Maturity level: Generally Available.** No later 8.x release breaks code that uses this package. See the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#maturity-levels).
 
 ```ts
 // src/lib/auth.ts
@@ -20,10 +20,9 @@ export const auth = betterAuth({
 
 Install the adapter from the same release as your Prisma 8 packages, together with Better Auth 1.7.22 or a later 1.7 release.
 
-- **Until release 8.0,** use the same exact `8.0.0-rc.N` as your database package.
-- **From release 8.0,** the adapter is Generally Available, so its version has no level suffix, even when your database package is below GA. Write its line the way your other Prisma lines are written: with a caret beside `@prisma/orm-postgres`, which is GA, and with a tilde beside `@prisma/orm-sqlite`, which is not. With a tilde, an update cannot move the adapter to a release that your database package cannot follow.
+The adapter is Generally Available, so its version has no level suffix, even when your database package is below GA. Write its line the way your other Prisma lines are written: with a caret beside `@prisma/orm-postgres`, which is GA, and with a tilde beside `@prisma/orm-sqlite`, which is not. With a tilde, an update cannot move the adapter to a release that your database package cannot follow.
 
-For release 8.0:
+For release 8.0, with pnpm (npm needs a setting first, see [With npm](#with-npm)):
 
 ```sh
 # beside @prisma/orm-postgres
@@ -33,6 +32,39 @@ pnpm add "@prisma/orm-better-auth@~8.0.1" "better-auth@~1.7.22"
 ```
 
 For a later release, such as 8.3, write `8.3.0` in place of `8.0.1`.
+
+### With npm
+
+npm refuses to install Better Auth 1.7 beside Prisma 8 and reports `ERESOLVE`, because `better-auth` accepts only versions 5, 6 and 7 of `prisma`. First add this to your `package.json`:
+
+```json
+"overrides": {
+  "better-auth": {
+    "prisma": "$prisma"
+  }
+}
+```
+
+It makes npm use your project's own `prisma` version for Better Auth, so `prisma` must be in the `dependencies` or `devDependencies` of the same file. In an npm workspace, put both in the root `package.json`, the only one whose `overrides` npm reads.
+
+Then install, here beside `@prisma/orm-postgres`:
+
+```sh
+npm install "@prisma/orm-better-auth@^8.0.1" "better-auth@~1.7.22"
+```
+
+### With pnpm or Bun
+
+Bun installs Better Auth without a setting. pnpm warns that `prisma` 8 is not a version `better-auth` accepts, and installs it. If you turned on pnpm's `strictPeerDependencies` setting, pnpm refuses instead, until you add this to `pnpm-workspace.yaml`:
+
+```yaml
+peerDependencyRules:
+  allowedVersions:
+    'better-auth>prisma': '8'
+    '@better-auth/prisma-adapter>prisma': '8'
+```
+
+### Keep the versions together
 
 The adapter uses the Prisma packages your database package already installs: `@prisma/orm-framework`, `@prisma/orm-family-sql` and `@prisma/orm-toolchain`. If the adapter needs a later release of them than you have, your package manager warns you, or refuses to install when it checks peer dependencies strictly. So install the adapter from the same release as those packages.
 
@@ -166,15 +198,17 @@ Pass the client itself, not a transaction, to `prismaAdapter`, as in the example
 The adapter compares your contract with what your Better Auth configuration needs. When your contract is written in PSL and lacks only models or fields, `auth generate` adds them. For example, after adding Better Auth's two-factor plugin to the configuration above:
 
 ```console
-$ npx auth@latest generate
+$ npx auth@1.7 generate
 Changes to prisma/contract.prisma: 2 fields added to User, model TwoFactor added. After the file is written, run `prisma contract emit` and update your database.
 ✔ The file /home/me/my-app/prisma/contract.prisma already exists. Do you want to overwrite the schema to the file? … yes
 🚀 Schema was overwritten successfully!
 ```
 
+`auth` is the package that holds Better Auth's command-line program. Run `auth@1.7`, not `auth@latest`: the adapter works with Better Auth 1.7 only, and `latest` can be a newer version.
+
 Better Auth asks before it writes the file, and `--yes` answers for you. Its question names the file by its full path. The new fields go after the last field of the model they belong to, before its `@@` lines, indented like that field. The new models go at the end of the file, indented like your other models, and inside `namespace <name> { ... }` when you set the adapter's `namespace` option. Every line you wrote stays as it was. When Better Auth asks for a foreign-key action the printed PSL cannot use, a `Note:` line after the first line says what is written instead. Then run `prisma contract emit` and `prisma db update`. After that, `auth generate` prints `Your schema is already up to date.` and `auth check` prints `Schema check passed against adapter "prisma-8".`, both with exit code 0.
 
-`auth generate` finds the contract files through `prisma.config.ts` in the directory the command runs in, and skips any file there that does not start with `// use prisma-8`, as `prisma contract emit` does. To name the file yourself, pass it with `--output`, for example `npx auth@latest generate --output prisma/contract.prisma`; the file must be one of your contract's files. With Better Auth's `--cwd` option, always pass `--output`: Better Auth does not tell the adapter the directory `--cwd` names, so the adapter would look for `prisma.config.ts` in the directory you run the command in. A contract split over several files works when everything to add belongs in one of them.
+`auth generate` finds the contract files through `prisma.config.ts` in the directory the command runs in, and skips any file there that does not start with `// use prisma-8`, as `prisma contract emit` does. To name the file yourself, pass it with `--output`, for example `npx auth@1.7 generate --output prisma/contract.prisma`; the file must be one of your contract's files. With Better Auth's `--cwd` option, always pass `--output`: Better Auth does not tell the adapter the directory `--cwd` names, so the adapter would look for `prisma.config.ts` in the directory you run the command in. A contract split over several files works when everything to add belongs in one of them.
 
 ### When nothing is written
 
@@ -187,7 +221,7 @@ In every other case the adapter tells you what to add or change, and writes noth
 For example, `auth check` with the two-factor plugin, before `auth generate` has added its models:
 
 ```text
-$ npx auth@latest check
+$ npx auth@1.7 check
 Your Prisma contract is missing models or fields that Better Auth needs.
 
 Add to your contract:
@@ -288,4 +322,4 @@ The package imports only published entrypoints, so it works outside the Prisma r
 
 ## Where this package lives
 
-The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository for now. The plan is to move it to its own repository when Prisma 8 reaches general availability, and not before: until then the Prisma 8 packages change in ways that the adapter has to follow in the same pull request, and its tests run against the unreleased packages in this repository. The package name, `@prisma/orm-better-auth`, stays the same after the move.
+The package is developed in the [prisma/orm](https://github.com/prisma/orm) repository, and its tests run against the unreleased packages there.

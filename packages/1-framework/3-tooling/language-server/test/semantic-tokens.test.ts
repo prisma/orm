@@ -386,6 +386,7 @@ policy Probe { on = auth.User\n other = Top.User }`,
       'string',
       'number',
       'comment',
+      'enumMember',
     ]);
     expect(semanticTokenModifiers).toEqual(['declaration', 'defaultLibrary']);
     expect(semanticTokensLegend).toEqual({
@@ -923,6 +924,38 @@ policy Probe { on = auth.User\n other = Top.User }`,
       ['User', 'class'],
       ['id', 'property'],
       ['Int', 'type'],
+    ]);
+  });
+});
+
+describe('collectSemanticTokenEvents given capabilities', () => {
+  it('tokenises the block keyword, its inclusions and its keys, and the keys of a capabilities mixin, in source order', () => {
+    const source = parseSemanticTokenSource(
+      [
+        'capabilities {',
+        '  +postgres17',
+        '  db.lateral // why',
+        '}',
+        'capabilities mixin Reporting {',
+        '  db.returning',
+        '}',
+        'model User {',
+        '  id Int',
+        '}',
+      ].join('\n'),
+    );
+
+    expect(collectDetails(source).filter((token) => token.line < 7)).toEqual([
+      { text: 'capabilities', tokenType: 'keyword', modifiers: [], line: 0, character: 0 },
+      { text: '+postgres17', tokenType: 'type', modifiers: [], line: 1, character: 2 },
+      { text: 'db', tokenType: 'enumMember', modifiers: [], line: 2, character: 2 },
+      { text: 'lateral', tokenType: 'enumMember', modifiers: [], line: 2, character: 5 },
+      { text: '// why', tokenType: 'comment', modifiers: [], line: 2, character: 13 },
+      { text: 'capabilities', tokenType: 'keyword', modifiers: [], line: 4, character: 0 },
+      { text: 'mixin', tokenType: 'keyword', modifiers: [], line: 4, character: 13 },
+      { text: 'Reporting', tokenType: 'type', modifiers: ['declaration'], line: 4, character: 19 },
+      { text: 'db', tokenType: 'enumMember', modifiers: [], line: 5, character: 2 },
+      { text: 'returning', tokenType: 'enumMember', modifiers: [], line: 5, character: 5 },
     ]);
   });
 });

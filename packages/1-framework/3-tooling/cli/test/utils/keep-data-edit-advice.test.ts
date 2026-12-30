@@ -43,7 +43,7 @@ describe('the advice that keeps the data of a removed member from the edits the 
     expect(migrationPlanKeepDataEditAdvice(PROJECT)(EDITED, [EDITED])).toEqual({
       lead: undefined,
       ways: [
-        `To keep that data, answer with --delete Status.ARCHIVED, then in the migration.ts this command writes ${EDITS_TEXT}, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\`.`,
+        `To keep that data, answer with --delete Status.ARCHIVED; then, in the migration.ts this command writes, ${EDITS_TEXT}; then run that migration.ts with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`.`,
       ],
     });
   });
@@ -54,10 +54,9 @@ describe('the advice that keeps the data of a removed member from the edits the 
       to: reference('production'),
     })(EDITED, [EDITED]).ways;
 
-    expect(way).toContain(
-      '`{bin} migration plan --from sha256:0123 --to production --delete Status.ARCHIVED`',
+    expect(way).toEqual(
+      `To keep it, plan the change with \`{bin} migration plan --from sha256:0123 --to production --delete Status.ARCHIVED\`; then, in the migration.ts that plan writes, ${EDITS_TEXT}; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --to production\`.`,
     );
-    expect(way).toContain('apply it with `{bin} db migrate --to production`');
   });
 
   it('under db update, leads with planning the change from the database contract, with the run statements', () => {
@@ -68,7 +67,7 @@ describe('the advice that keeps the data of a removed member from the edits the 
     ).toEqual({
       lead: 'db update cannot keep that data in one run, and --delete Status.ARCHIVED removes it.',
       ways: [
-        `To keep it, plan the change with \`{bin} migration plan --from sha256:0123 --rename Status.OLD:Status.STALE --delete Status.ARCHIVED\`, in the migration.ts it writes ${EDITS_TEXT}, run \`node <migration directory>/migration.ts\` for the directory it writes, and apply it with \`{bin} db migrate\`.`,
+        `To keep it, plan the change with \`{bin} migration plan --from sha256:0123 --rename Status.OLD:Status.STALE --delete Status.ARCHIVED\`; then, in the migration.ts that plan writes, ${EDITS_TEXT}; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate\`.`,
       ],
     });
   });
@@ -114,7 +113,7 @@ describe('the plan db update advises for kept members of several enums', () => {
       dbUpdateKeepDataEditAdvice(PROJECT, toEmitted(originOf('sha256:0123')))(archived, kept)
         .ways[0],
     ).toBe(
-      'To keep it, plan the change with `{bin} migration plan --from sha256:0123 --delete Status.ARCHIVED --delete Priority.LOW`, in the migration.ts it writes replace removeStoredValue(archived) with replaceStoredValue(archived), and replace removeStoredValue(low) with replaceStoredValue(low), run `node <migration directory>/migration.ts` for the directory it writes, and apply it with `{bin} db migrate`.',
+      'To keep it, plan the change with `{bin} migration plan --from sha256:0123 --delete Status.ARCHIVED --delete Priority.LOW`; then, in the migration.ts that plan writes, replace removeStoredValue(archived) with replaceStoredValue(archived), and replace removeStoredValue(low) with replaceStoredValue(low); then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate`.',
     );
   });
 });

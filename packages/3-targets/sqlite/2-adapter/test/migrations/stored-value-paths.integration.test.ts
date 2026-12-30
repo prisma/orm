@@ -47,7 +47,7 @@ describe('SQLite stored values at a path', { timeout: timeouts.databaseOperation
   let testDb: TestDatabase;
 
   beforeEach(async () => {
-    testDb = createTestDatabase();
+    testDb = await createTestDatabase();
     await testDb.driver.query('CREATE TABLE "issue" (id INTEGER PRIMARY KEY, doc TEXT)');
     for (const [index, doc] of DOCS.entries()) {
       await testDb.driver.query('INSERT INTO "issue" (id, doc) VALUES (?1, ?2)', [

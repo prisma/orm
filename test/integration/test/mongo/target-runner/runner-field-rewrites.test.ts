@@ -4,7 +4,7 @@ import type {
   MigrationOperationPolicy,
   MigrationPlan,
 } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { RawUpdateManyCommand } from '@internal/mongo-query-ast/execution';
@@ -21,6 +21,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const dbUpdatePolicy: MigrationOperationPolicy = {
@@ -51,7 +52,8 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
-  await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+  await createPrismaCollections(db);
+  await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
     storageHash: 'origin',
     profileHash: 'p1',
   });
@@ -71,7 +73,7 @@ function contractWith(collections: Record<string, MongoCollection>): MongoContra
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'p1',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -79,8 +81,8 @@ function contractWith(collections: Record<string, MongoCollection>): MongoContra
     storage: {
       storageHash: 'dest',
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: collections },
         },
@@ -132,7 +134,7 @@ async function run(
     plan,
     migrationEdges: [
       buildFabricatedMigrationEdge({
-        currentMarkerStorageHash: 'origin',
+        currentSignatureStorageHash: 'origin',
         destinationStorageHash: 'dest',
         operationCount: operations.length,
       }),
@@ -193,10 +195,15 @@ describe('MongoMigrationRunner - field rewrites', () => {
       await createClosedUsers();
       const first = await run(renameNamePlan, usersWithFullName);
       expect(first.ok).toBe(true);
-      await controlAdapter.updateMarker(new MongoControlDriver(db, client), 'app', 'dest', {
-        storageHash: 'origin',
-        profileHash: 'p1',
-      });
+      await controlAdapter.updateSignature(
+        new MongoControlDriver(db, client),
+        'app',
+        { storageHash: 'dest' },
+        {
+          storageHash: 'origin',
+          profileHash: 'p1',
+        },
+      );
 
       const second = await run(renameNamePlan, usersWithFullName);
 

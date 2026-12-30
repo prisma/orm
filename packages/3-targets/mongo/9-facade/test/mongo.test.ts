@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -502,7 +502,7 @@ describe('mongo() facade', () => {
     const contractWithEnum = {
       domain: {
         namespaces: {
-          __unbound__: { models: {}, enum: { Role: roleEnum } },
+          unbound: { models: {}, enum: { Role: roleEnum } },
         },
       },
     } as unknown as AnyMongoContract;

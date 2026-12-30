@@ -1,9 +1,9 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   ExtensionPackRef,
   FamilyPackRef,
   TargetPackRef,
 } from '@internal/framework-components/components';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import type {
   EntityHandleLoweringInput,
   LoweredPackEntity,

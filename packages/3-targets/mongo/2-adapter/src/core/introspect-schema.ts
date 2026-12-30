@@ -6,11 +6,10 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
-
-const PRISMA_MIGRATIONS_COLLECTION = '_prisma_migrations';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -43,7 +42,7 @@ function parseIndex(doc: Document): MongoSchemaIndex {
     partialFilterExpression: doc['partialFilterExpression'] as Record<string, unknown> | undefined,
     wildcardProjection: doc['wildcardProjection'] as Record<string, 0 | 1> | undefined,
     collation: doc['collation']
-      ? blindCast<CollationOptions, 'collation from mongodb listIndexes result has locale'>(
+      ? blindCast<MongoCollation, 'collation from mongodb listIndexes result has locale'>(
           doc['collation'],
         )
       : undefined,
@@ -78,7 +77,7 @@ function parseCollectionOptions(info: Document): MongoSchemaCollectionOptions | 
     | { timeField: string; metaField?: string; granularity?: 'seconds' | 'minutes' | 'hours' }
     | undefined;
   const collation = options['collation']
-    ? blindCast<CollationOptions, 'collation from mongodb listCollections result has locale'>(
+    ? blindCast<MongoCollation, 'collation from mongodb listCollections result has locale'>(
         options['collation'],
       )
     : undefined;
@@ -109,7 +108,7 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     const name = info['name'] as string;
     const type = info['type'] as string | undefined;
 
-    if (name === PRISMA_MIGRATIONS_COLLECTION) continue;
+    if (isReservedCollectionName(name)) continue;
     if (name.startsWith('system.')) continue;
     if (type === 'view') continue;
 

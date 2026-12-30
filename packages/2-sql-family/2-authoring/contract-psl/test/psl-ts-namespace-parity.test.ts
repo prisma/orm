@@ -1,13 +1,8 @@
 import type { Contract } from '@internal/contract/types';
 import { coreHash, profileHash } from '@internal/contract/types';
 import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';
-import {
-  defineContract,
-  extensionModel,
-  field,
-  model,
-  rel,
-} from '@internal/sql-contract-ts/contract-builder';
+import { extensionModel, field, model, rel } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
@@ -58,7 +53,7 @@ namespace public {
         controlMutationDefaults: createBuiltinLikeControlMutationDefaults(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
@@ -159,7 +154,7 @@ namespace public {
         },
       },
       storage: { storageHash: coreHash('test'), namespaces: {} },
-      capabilities: {},
+      requiredCapabilities: [],
       extensions: {},
       profileHash: profileHash('test-profile'),
       meta: {},
@@ -185,7 +180,7 @@ namespace public {
         composedExtensionContracts: new Map([['supabase', syntheticExtensionContract]]),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 
@@ -256,7 +251,7 @@ namespace public {
         composedExtensionContracts: new Map(),
         createNamespace: createTestSqlNamespace,
         ...fixtureInterpreterTypes,
-        capabilities: { sql: { scalarList: true } },
+        requiredCapabilities: ['db.scalarList'],
       },
     );
 

@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import type { CodecRef } from '@internal/framework-components/codec';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlAggregateLowering } from '@internal/sql-relational-core/aggregate-descriptor-registry';
 import {
@@ -7,7 +8,6 @@ import {
   type AnyJsonValueProjection,
   BinaryExpr,
   CodecJsonValueProjection,
-  type CodecRef,
   ColumnRef,
   DerivedTableSource,
   JoinAst,
@@ -23,12 +23,12 @@ import {
   SubqueryExpr,
   WindowFuncExpr,
 } from '@internal/sql-relational-core/ast';
-import { codecRefForStorageColumn } from '@internal/sql-relational-core/codec-descriptor-registry';
+import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import type { SqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { assertDefined, invariant } from '@internal/utils/assertions';
 import { ifDefined } from '@internal/utils/defined';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { plainAggregateExpr, resolveAggregate } from './aggregate-codecs';
 import {
   addressedModel,
@@ -38,15 +38,19 @@ import {
   getOwnColumnFields,
   POLYMORPHIC_DISCRIMINATOR_ALIAS,
   type PolymorphismInfo,
+  type PolymorphismVariantInfo,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
 } from './collection-contract';
 import {
   type CollectionTables,
+  columnKey,
   requireVariantTable,
+  storageOfColumn,
   variantColumnLabel,
 } from './collection-tables';
+import { combineBranchEntries } from './combine-branches';
 import { assertLockCompatible } from './lock-guards';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
@@ -60,7 +64,14 @@ import {
 } from './query-plan-source';
 import { augmentSelectionForJoinColumns } from './selection-shaping';
 import type { AliasedTable, TableScope } from './table-scope';
-import type { CollectionState, IncludeCombineBranch, IncludeExpr, IncludeScalar } from './types';
+import type {
+  CollectionState,
+  IncludeCombineBranch,
+  IncludeExpr,
+  IncludeRowsBranch,
+  IncludeScalar,
+  IncludeScalarBranch,
+} from './types';
 
 /**
  * The rule for which JSON projection variant an include entry carries. Every
@@ -137,6 +148,16 @@ function appendUnique(values: string[], value: string): void {
   }
 }
 
+function variantColumnKey(
+  tables: CollectionTables,
+  variant: PolymorphismVariantInfo,
+  column: string,
+): string {
+  return variant.strategy === 'sti'
+    ? column
+    : variantColumnLabel(requireVariantTable(tables, variant.value), column);
+}
+
 function resolvePolymorphicProjectionSelection(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -169,7 +190,10 @@ function resolvePolymorphicProjectionSelection(
 
     let isVariantColumn = false;
     for (const { variant, columnToField } of variantColumnMaps) {
-      if (!Object.hasOwn(columnToField, column)) {
+      const ownColumn = Object.keys(columnToField).find(
+        (own) => variantColumnKey(state.tables, variant, own) === column,
+      );
+      if (ownColumn === undefined) {
         continue;
       }
 
@@ -185,11 +209,11 @@ function resolvePolymorphicProjectionSelection(
         selectedColumns = new Set();
         selectedMtiColumnsByVariant.set(variant.value, selectedColumns);
       }
-      selectedColumns.add(column);
+      selectedColumns.add(ownColumn);
     }
 
     if (!isBaseColumn && !isVariantColumn) {
-      throw new InternalError(
+      throw new InvariantError(
         `Selected column "${column}" is mapped by no field of model "${modelName}" or its variants; select() resolves field names before they reach the projection`,
       );
     }
@@ -252,7 +276,7 @@ function buildIncludeOrderArtifacts(
   const aggregateOrderBy = hiddenOrderProjection.map((projection, index) => {
     const orderItem = childOrderBy[index];
     if (!orderItem) {
-      throw new InternalError(`Missing include order metadata at index ${index}`);
+      throw new InvariantError(`Missing include order metadata at index ${index}`);
     }
     return orderItem.withExpr(ColumnRef.of(rowAlias, projection.alias));
   });
@@ -275,7 +299,7 @@ function localColumnsForRowInclude(include: IncludeExpr): readonly string[] {
 
 function buildIncludeJoinExpr(
   include: IncludeExpr,
-  child: AliasedTable,
+  target: AliasedTable,
   parentLocalRefs: readonly ColumnRef[],
 ): AnyExpression {
   invariant(
@@ -285,7 +309,7 @@ function buildIncludeJoinExpr(
   const joinExprs = include.targetColumns.map((targetColumn, i) => {
     const parentLocalRef = parentLocalRefs[i];
     assertDefined(parentLocalRef, `Include '${include.relationName}': no local column at ${i}`);
-    return BinaryExpr.eq(child.column(targetColumn), parentLocalRef);
+    return BinaryExpr.eq(target.column(targetColumn), parentLocalRef);
   });
   const [firstExpr] = joinExprs;
   assertDefined(firstExpr, `Include '${include.relationName}' has no join columns`);
@@ -296,6 +320,13 @@ function localTable(tables: CollectionTables, include: IncludeExpr): AliasedTabl
   return include.localVariantValue === undefined
     ? tables.root
     : requireVariantTable(tables, include.localVariantValue);
+}
+
+/** The table of the related rows an include joins to its parent: a variant's own table when the relation joins on the variant's own field, else the root table. */
+function targetTable(tables: CollectionTables, include: IncludeExpr): AliasedTable {
+  return include.targetVariantValue === undefined
+    ? tables.root
+    : requireVariantTable(tables, include.targetVariantValue);
 }
 
 function resolveParentLocalRefs(
@@ -318,7 +349,7 @@ function resolveParentLocalRefs(
 
 function requireJunction(include: IncludeExpr): AliasedTable {
   if (include.junction === undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Include '${include.relationName}' goes through a junction table but carries no aliased table for it`,
     );
   }
@@ -459,12 +490,12 @@ function mergeProjectionByAlias(
  * Build the correlated WHERE and junction JOIN artifacts for a many-to-many
  * include. The resulting WHERE correlates the junction to the parent rows
  * (AND-ed across all column pairs for composite keys). The junction JOIN
- * connects child rows to the junction via the child columns.
+ * connects child rows, by their table `target` that holds the target columns, to the junction via the child columns.
  */
 function buildManyToManyJunctionArtifacts(
   contract: Contract<SqlStorage>,
   parentLocalRefs: readonly ColumnRef[],
-  child: AliasedTable,
+  target: AliasedTable,
   junction: AliasedTable,
   through: NonNullable<IncludeExpr['through']>,
 ): {
@@ -488,7 +519,7 @@ function buildManyToManyJunctionArtifacts(
       targetCol,
       `M:N junction '${junctionTable}': missing target column at index ${i}`,
     );
-    return BinaryExpr.eq(junction.column(junctionCol), child.column(targetCol));
+    return BinaryExpr.eq(junction.column(junctionCol), target.column(targetCol));
   });
   const firstJoinPair = joinOnPairs[0];
   const joinOn: AnyExpression =
@@ -563,14 +594,18 @@ function buildIncludeChildRowsSelect(
     const artifacts = buildManyToManyJunctionArtifacts(
       contract,
       parentLocalRefs,
-      child,
+      targetTable(childState.tables, include),
       requireJunction(include),
       include.through,
     );
     relationExpr = artifacts.whereExpr;
     junctionJoins = [artifacts.junctionJoin];
   } else {
-    relationExpr = buildIncludeJoinExpr(include, child, parentLocalRefs);
+    relationExpr = buildIncludeJoinExpr(
+      include,
+      targetTable(childState.tables, include),
+      parentLocalRefs,
+    );
   }
   const { whereExpr, parentJoins } = tied.relate(relationExpr, childWhere);
 
@@ -656,10 +691,7 @@ function buildIncludeChildRowsSelect(
 
   const partitionByParent = tied.parentKey.map((key) => key.expr);
   if (childState.distinctOn && childState.distinctOn.length > 0) {
-    childRows = childRows.withDistinctOn([
-      ...partitionByParent,
-      ...childState.distinctOn.map((column) => child.column(column)),
-    ]);
+    childRows = childRows.withDistinctOn([...partitionByParent, ...childState.distinctOn]);
     if (childOrderBy) {
       childRows = childRows.withOrderBy(childOrderBy);
     }
@@ -675,10 +707,7 @@ function buildIncludeChildRowsSelect(
     const rankedAlias = scope.alias(`${include.relationName}__distinct`);
     childRows = wrapWithRowNumberDedup({
       base: childRows,
-      distinctColumnRefs: [
-        ...partitionByParent,
-        ...childState.distinct.map((column) => child.column(column)),
-      ],
+      distinctColumnRefs: [...partitionByParent, ...childState.distinct],
       rankingOrderBy: childOrderBy ?? [],
       rankedAlias,
     });
@@ -1031,14 +1060,14 @@ function buildDistinctNonLeafChildRowsSelect(options: {
   // the partition expression list below is well-typed without a cast.
   const distinctColumns = childState.distinct;
   if (distinctColumns === undefined || distinctColumns.length === 0) {
-    throw new InternalError(
+    throw new InvariantError(
       'buildDistinctNonLeafChildRowsSelect requires a non-empty `distinct` selection',
     );
   }
   const rankedAlias = scope.alias(`${include.relationName}__ranked`);
   let innerSelect = wrapWithRowNumberDedup({
     base: baseInner,
-    distinctColumnRefs: distinctColumns.map((column) => child.column(column)),
+    distinctColumnRefs: distinctColumns,
     rankingOrderBy: childOrderBy ?? [],
     rankedAlias,
   });
@@ -1128,7 +1157,6 @@ function buildDistinctNonLeafChildRowsSelect(options: {
 function scalarAggregateOf(
   contract: Contract<SqlStorage>,
   aggregates: SqlAggregateDescriptorRegistry,
-  include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
 ) {
   const { state } = scalar;
@@ -1139,11 +1167,27 @@ function scalarAggregateOf(
   return resolveAggregate({
     aggregates,
     contract,
-    namespaceId: include.relatedNamespaceId,
-    tableName: include.relatedTableName,
+    ...storageOfColumn(scalar.state.tables, scalar.column),
     fn: scalar.fn,
-    column: scalar.column,
+    column: scalar.column?.column,
   });
+}
+
+/** The joins of the own table of the variant a scalar include's rows are narrowed to, which its condition and its column may read. */
+function scalarVariantJoins(
+  contract: Contract<SqlStorage>,
+  include: IncludeExpr,
+  state: CollectionState,
+): JoinAst[] {
+  if (state.variantValue === undefined) return [];
+  const polyInfo = resolvePolymorphismInfo(
+    contract,
+    include.relatedNamespaceId,
+    include.relatedModelName,
+  );
+  return polyInfo === undefined
+    ? []
+    : buildMtiJoins(contract, state.tables, polyInfo, state.variantValue, undefined).joins;
 }
 
 /** The statement of a scalar include read one query per relation: the aggregate of each parent's rows, grouped by the parent key. */
@@ -1159,7 +1203,7 @@ function relatedScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const rows = buildIncludeChildRowsSelect(
@@ -1171,7 +1215,7 @@ function relatedScalarSelect(
       ...include,
       nested: {
         ...state,
-        selectedFields: scalar.column === undefined ? [] : [scalar.column],
+        selectedFields: scalar.column === undefined ? [] : [columnKey(child, scalar.column)],
         includes: [],
       },
       scalar: undefined,
@@ -1181,12 +1225,7 @@ function relatedScalarSelect(
   );
   const { parentKey } = rows;
   if (!pagesOrRemovesDuplicates(state)) {
-    const aggregate = buildIncludeAggregateExpr(
-      scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregate = buildIncludeAggregateExpr(scalar, scalar.column, resultLowering, inputCodec);
     return rows.childRows
       .withProjection([
         ...parentKey,
@@ -1199,9 +1238,10 @@ function relatedScalarSelect(
   const groupKeys = parentKey.map((key) =>
     ProjectionItem.of(key.alias, ColumnRef.of(scalarAlias, key.alias), key.codec),
   );
+  const scalarRef = scalar.column;
   const aggregate = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(scalarAlias, scalar.column),
+    scalarRef === undefined ? undefined : ColumnRef.of(scalarAlias, columnKey(child, scalarRef)),
     resultLowering,
     inputCodec,
   );
@@ -1256,7 +1296,7 @@ function buildIncludeChildScalarSelect(
     codec: resultCodec,
     input: inputCodec,
     lower: resultLowering,
-  } = scalarAggregateOf(contract, aggregates, include, scalar);
+  } = scalarAggregateOf(contract, aggregates, scalar);
   const state = scalar.state;
   const child = state.tables.root;
   const parentLocalRefs = resolveParentLocalRefs(
@@ -1273,14 +1313,18 @@ function buildIncludeChildScalarSelect(
     const artifacts = buildManyToManyJunctionArtifacts(
       contract,
       parentLocalRefs,
-      child,
+      targetTable(state.tables, include),
       requireJunction(include),
       include.through,
     );
     whereExpr = childWhere ? AndExpr.of([artifacts.whereExpr, childWhere]) : artifacts.whereExpr;
     junctionJoins = [artifacts.junctionJoin];
   } else {
-    const joinExpr = buildIncludeJoinExpr(include, child, parentLocalRefs);
+    const joinExpr = buildIncludeJoinExpr(
+      include,
+      targetTable(state.tables, include),
+      parentLocalRefs,
+    );
     whereExpr = childWhere ? AndExpr.of([joinExpr, childWhere]) : joinExpr;
   }
 
@@ -1290,13 +1334,12 @@ function buildIncludeChildScalarSelect(
     (state.distinctOn !== undefined && state.distinctOn.length > 0);
   const needsInnerScoping = hasPagination || hasDistinct;
 
+  junctionJoins = [...scalarVariantJoins(contract, include, state), ...junctionJoins];
+  const scalarRef = scalar.column;
+  const innerColumn = scalarRef === undefined ? undefined : columnKey(child, scalarRef);
+
   if (!needsInnerScoping) {
-    const aggregateExpr = buildIncludeAggregateExpr(
-      scalar,
-      scalar.column === undefined ? undefined : child.column(scalar.column),
-      resultLowering,
-      inputCodec,
-    );
+    const aggregateExpr = buildIncludeAggregateExpr(scalar, scalarRef, resultLowering, inputCodec);
     const jsonObjectExpr = JsonObjectExpr.fromEntries([
       JsonObjectExpr.entry('value', jsonEntryProjection(aggregateExpr, { codec: resultCodec })),
     ]);
@@ -1335,8 +1378,8 @@ function buildIncludeChildScalarSelect(
       )
     : [];
   const innerProjection: ProjectionItem[] = [
-    ...(scalar.column !== undefined
-      ? [ProjectionItem.of(scalar.column, child.column(scalar.column))]
+    ...(scalarRef !== undefined && innerColumn !== undefined
+      ? [ProjectionItem.of(innerColumn, scalarRef)]
       : [ProjectionItem.of('__row', LiteralExpr.of(1))]),
     ...hiddenOrderProjection,
   ];
@@ -1349,7 +1392,7 @@ function buildIncludeChildScalarSelect(
   }
 
   if (state.distinctOn !== undefined && state.distinctOn.length > 0) {
-    inner = inner.withDistinctOn(state.distinctOn.map((column) => child.column(column)));
+    inner = inner.withDistinctOn(state.distinctOn);
     if (state.orderBy !== undefined && state.orderBy.length > 0) {
       inner = inner.withOrderBy(state.orderBy);
     }
@@ -1362,7 +1405,7 @@ function buildIncludeChildScalarSelect(
     const rankedAlias = scope.alias(`${include.relationName}__scalar_distinct`);
     inner = wrapWithRowNumberDedup({
       base: inner,
-      distinctColumnRefs: state.distinct.map((column) => child.column(column)),
+      distinctColumnRefs: state.distinct,
       rankingOrderBy: state.orderBy ?? [],
       rankedAlias,
     });
@@ -1387,7 +1430,7 @@ function buildIncludeChildScalarSelect(
   // Outer aggregating SELECT over the shaped inner row set.
   const outerAggregateExpr = buildIncludeAggregateExpr(
     scalar,
-    scalar.column === undefined ? undefined : ColumnRef.of(innerAlias, scalar.column),
+    innerColumn === undefined ? undefined : ColumnRef.of(innerAlias, innerColumn),
     resultLowering,
     inputCodec,
   );
@@ -1441,7 +1484,7 @@ function buildIncludeChildCombineSelect(
   include: IncludeExpr,
   branches: Readonly<Record<string, IncludeCombineBranch>>,
 ): SelectAst {
-  const branchEntries = Object.entries(branches);
+  const branchEntries = combineBranchEntries(branches);
   if (branchEntries.length === 0) {
     throw ormError(
       'ORM.INCLUDE_INVALID',
@@ -1478,7 +1521,7 @@ function buildIncludeChildCombineSelect(
   if (!firstBranch) {
     // Unreachable given the empty-branches guard above; keeps the
     // type-narrowing honest for the destructuring read below.
-    throw new InternalError(`combine() include "${include.relationName}" has no branches`);
+    throw new InvariantError(`combine() include "${include.relationName}" has no branches`);
   }
 
   const joins = restBranches.map((branch) =>
@@ -1502,7 +1545,7 @@ function buildIncludeChildCombineBranchSelect(
   scope: TableScope,
   parent: IncludeParent,
   include: IncludeExpr,
-  branch: IncludeCombineBranch,
+  branch: IncludeRowsBranch | IncludeScalarBranch,
 ): SelectAst {
   if (branch.kind === 'scalar') {
     return buildIncludeChildScalarSelect(
@@ -1588,7 +1631,7 @@ function buildCorrelatedIncludeProjection(
       include.scalar,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(scalarSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(scalarSelect)),
     };
   }
 
@@ -1602,7 +1645,7 @@ function buildCorrelatedIncludeProjection(
       include.combine,
     );
     return {
-      projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(combineSelect)),
+      projection: ProjectionItem.of(include.alias, SubqueryExpr.of(combineSelect)),
     };
   }
 
@@ -1614,7 +1657,7 @@ function buildCorrelatedIncludeProjection(
     include,
   );
   return {
-    projection: ProjectionItem.of(include.relationName, SubqueryExpr.of(aggregateQuery)),
+    projection: ProjectionItem.of(include.alias, SubqueryExpr.of(aggregateQuery)),
   };
 }
 
@@ -1649,6 +1692,7 @@ function buildSelectAst(
     state,
     where,
     modelColumnsProjection,
+    state.variantValue === undefined ? undefined : options.joins,
   );
 
   let ast = SelectAst.from(fromSource).withProjection(projection);
@@ -1658,11 +1702,8 @@ function buildSelectAst(
   if (state.orderBy) {
     ast = ast.withOrderBy(state.orderBy);
   }
-  if (state.selectedFields === undefined) {
-    ast = ast.withSelectAllIntent({ table: tableName });
-  }
   if (state.distinctOn && state.distinctOn.length > 0) {
-    ast = ast.withDistinctOn(state.distinctOn.map((column) => root.column(column)));
+    ast = ast.withDistinctOn(state.distinctOn);
   }
   // `state.distinct` is handled via the `usesRowNumberDistinct` wrap
   // above; we do not apply SQL `DISTINCT` here.
@@ -1813,7 +1854,7 @@ export function relatedRowsSelect(
   include: IncludeExpr,
 ): RelatedRowsSelect {
   if (include.combine !== undefined) {
-    throw new InternalError(
+    throw new InvariantError(
       `Include '${include.relationName}' is a combine(); each of its branches is read by a statement of its own`,
     );
   }

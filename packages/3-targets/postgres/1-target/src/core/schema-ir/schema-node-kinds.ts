@@ -4,13 +4,14 @@ import {
   relationalNodeGranularity,
   type SqlSchemaIRNode,
 } from '@internal/sql-schema-ir/types';
+import type { NonExhaustive } from '@internal/utils/types';
 
 /**
  * A Postgres schema-diff-tree node: a `SqlSchemaIRNode` that also implements
  * `DiffableNode` (the five `Postgres*SchemaNode` classes). `SqlSchemaIRNode`
  * alone is not a `DiffableNode` — its relational subclasses (`SqlColumnIR`, …)
  * carry no `id`/`isEqualTo`/`children` — so this intersection is the honest node
- * type the differ produces and the planner consumes (`SchemaDiff<SqlSchemaDiffNode>`).
+ * type the differ produces and the planner consumes (`SchemaDiffIssue<SqlSchemaDiffNode>`).
  */
 export type SqlSchemaDiffNode = SqlSchemaIRNode & DiffableNode;
 
@@ -30,9 +31,9 @@ export const PostgresSchemaNodeKind = {
   extension: 'postgres-extension',
 } as const;
 
-export type PostgresSchemaNodeKind =
-  | (typeof PostgresSchemaNodeKind)[keyof typeof PostgresSchemaNodeKind]
-  | (string & {});
+export type PostgresSchemaNodeKind = NonExhaustive<
+  (typeof PostgresSchemaNodeKind)[keyof typeof PostgresSchemaNodeKind]
+>;
 
 /**
  * The one real map from a Postgres-specific `nodeKind` to the

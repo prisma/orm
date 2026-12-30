@@ -11,7 +11,7 @@ export type TestCodecTypes = {
 };
 
 type TestFieldTypes = {
-  readonly __unbound__: {
+  readonly unbound: {
     readonly Lists: {
       readonly _id: string;
       readonly name: string;
@@ -42,13 +42,13 @@ export type ListsContract = MongoContractWithTypeMaps<
     readonly target: 'mongo';
     readonly targetFamily: 'mongo';
     readonly profileHash: ProfileHashBase<'test'>;
-    readonly capabilities: Record<string, never>;
+    readonly requiredCapabilities: readonly never[];
     readonly extensions: Record<string, never>;
     readonly meta: Record<string, never>;
     readonly roots: { readonly lists: CrossReference & { readonly model: 'Lists' } };
     readonly domain: {
       readonly namespaces: {
-        readonly __unbound__: {
+        readonly unbound: {
           readonly models: {
             readonly Lists: {
               readonly fields: {
@@ -69,7 +69,7 @@ export type ListsContract = MongoContractWithTypeMaps<
                   readonly type: {
                     readonly kind: 'valueObject';
                     readonly plane: 'storage';
-                    readonly namespaceId: '__unbound__';
+                    readonly namespaceId: 'unbound';
                     readonly entityKind: 'valueObject';
                     readonly entityName: 'Entry';
                   };
@@ -85,8 +85,8 @@ export type ListsContract = MongoContractWithTypeMaps<
     readonly storage: {
       readonly storageHash: StorageHashBase<'test-storage'>;
       readonly namespaces: {
-        readonly __unbound__: {
-          readonly id: '__unbound__';
+        readonly unbound: {
+          readonly id: 'unbound';
           readonly kind: 'mongo-namespace';
           readonly entries: {
             readonly collection: { readonly lists: MongoStorageCollection };

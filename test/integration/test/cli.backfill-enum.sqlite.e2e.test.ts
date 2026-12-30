@@ -66,7 +66,7 @@ async function readThroughOrm(ctx: SqliteJourney): Promise<unknown> {
   const client = sqlite({
     contract: contractFromJson(contractJson),
     path: ctx.dbPath,
-    verifyMarker: false,
+    verifyContractSignature: false,
   });
   try {
     await client.connect();

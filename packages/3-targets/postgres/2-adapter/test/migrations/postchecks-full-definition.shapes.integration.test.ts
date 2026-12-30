@@ -1,7 +1,7 @@
 /**
  * The structural postchecks, checked both ways (see `fixtures/postcheck-cases.ts`) on the input shapes where a catalog check can fail after a correct execute: quoted mixed-case names, a schema other than `public`, the unbound namespace, columns in order across several columns, enum, list and raw column types, index element lists of plain columns, and policy roles written as SQL keywords.
  */
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { col, fn } from '@internal/sql-relational-core/contract-free';
 import { parseNaming } from '@internal/sql-schema-ir/naming';
 import { postgresDataTypes } from '@internal/target-postgres/data-types';

@@ -176,7 +176,7 @@ export type PolyModels = {
     };
     readonly relations: {
       readonly subtasks: {
-        readonly to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
+        readonly to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
         readonly cardinality: '1:N';
         readonly on: {
           readonly localFields: readonly ['id'];
@@ -197,11 +197,11 @@ export type PolyModels = {
     readonly discriminator: { readonly field: 'type' };
     readonly variants: {
       readonly bug: {
-        readonly namespace: '__unbound__' & NamespaceId;
+        readonly namespace: 'unbound' & NamespaceId;
         readonly model: 'Bug';
       };
       readonly feature: {
-        readonly namespace: '__unbound__' & NamespaceId;
+        readonly namespace: 'unbound' & NamespaceId;
         readonly model: 'Feature';
       };
     };
@@ -222,7 +222,7 @@ export type PolyModels = {
     readonly relations: {
       readonly assignee: {
         readonly to: {
-          readonly namespace: '__unbound__' & NamespaceId;
+          readonly namespace: 'unbound' & NamespaceId;
           readonly model: 'Assignee';
         };
         readonly cardinality: 'N:1';
@@ -240,7 +240,7 @@ export type PolyModels = {
         readonly assigneeId: { readonly column: 'assignee_id' };
       };
     };
-    readonly base: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
+    readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
   };
   readonly Feature: {
     readonly fields: {
@@ -258,7 +258,7 @@ export type PolyModels = {
     readonly relations: {
       readonly assignee: {
         readonly to: {
-          readonly namespace: '__unbound__' & NamespaceId;
+          readonly namespace: 'unbound' & NamespaceId;
           readonly model: 'Assignee';
         };
         readonly cardinality: 'N:1';
@@ -276,7 +276,7 @@ export type PolyModels = {
         readonly assigneeId: { readonly column: 'assignee_id' };
       };
     };
-    readonly base: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
+    readonly base: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
   };
   readonly Assignee: {
     readonly fields: {
@@ -337,7 +337,7 @@ export type PolyModels = {
     };
     readonly relations: {
       readonly tasks: {
-        readonly to: { readonly namespace: '__unbound__' & NamespaceId; readonly model: 'Task' };
+        readonly to: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
         readonly cardinality: '1:N';
         readonly on: {
           readonly localFields: readonly ['id'];
@@ -358,7 +358,7 @@ export type PolyModels = {
 export type PolyContract = Omit<Contract<PolyStorage & SqlStorage>, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: PolyModels };
+      readonly unbound: { readonly models: PolyModels };
     };
   };
 };

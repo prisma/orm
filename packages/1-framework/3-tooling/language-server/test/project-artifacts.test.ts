@@ -4,10 +4,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ContractSourceContext } from '@internal/config/config-types';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
-import {
-  assembleAuthoringContributions,
-  assembleControlMutationDefaults,
-} from '@internal/framework-components/control';
+import { assembleAuthoringContributions } from '@internal/framework-components/control';
+import { assembleControlMutationDefaults } from '@internal/framework-components/test/control';
 import {
   buildSymbolTable,
   createBinder,
@@ -94,6 +92,7 @@ function describeUnsupportedTestAttribute(
 ): DescribeUnsupportedAttribute {
   return ({ attribute, level, owner, field }) => {
     if (level === 'model') {
+      if (!('node' in owner)) return undefined;
       return {
         code: 'PSL_UNSUPPORTED_MODEL_ATTRIBUTE',
         message: `Model "${owner.name}" uses unsupported attribute "@@${attribute.name}"`,
@@ -154,6 +153,56 @@ function projectWithSnapshots(
 }
 
 describe('ProjectArtifacts binder', () => {
+  it("resolves an inclusion to a mixin the config's contract source supplies", () => {
+    const postgres17 = {
+      name: 'postgres17',
+      keys: ['db.returning'],
+      description: 'The capabilities PostgreSQL 17 provides',
+    };
+    const { interpretation } = interpretationDouble(() => ok({} as never));
+    const { project, set } = projectWithSnapshots({
+      ...interpretation,
+      source: { ...interpretation.source, capabilityMixins: [postgres17] },
+    });
+    set(schemaUri, `${directive}capabilities {\n  +postgres17\n}\n`);
+
+    expect(project.binder().capabilityMixins).toEqual([postgres17]);
+    expect(project.symbolTable().capabilities?.keys.map(({ key }) => key)).toEqual([
+      'db.returning',
+    ]);
+    const [inclusion] = project.symbolTable().capabilities?.node.inclusions() ?? [];
+    expect(project.binder().suppliedMixinOf(inclusion!.name()!.syntax)).toBe(postgres17);
+  });
+
+  it('reports an error in a capabilities block at the line that has it', () => {
+    const postgres17 = {
+      name: 'postgres17',
+      keys: ['db.returning'],
+      description: 'The capabilities PostgreSQL 17 provides',
+    };
+    const { interpretation } = interpretationDouble(() => ok({} as never));
+    const { project, set } = projectWithSnapshots({
+      ...interpretation,
+      source: { ...interpretation.source, capabilityMixins: [postgres17] },
+    });
+    set(schemaUri, `${directive}capabilities {\n  +postgres71\n}\n`);
+
+    expect(
+      project.diagnostics(schemaUri).map(({ code, message, range }) => ({
+        code,
+        message,
+        line: range.start.line,
+      })),
+    ).toEqual([
+      {
+        code: 'PSL_UNRESOLVED_REFERENCE',
+        message:
+          'Cannot find mixin "postgres71"; the mixins this schema\'s source supplies are postgres17',
+        line: 2,
+      },
+    ]);
+  });
+
   it('rebuilds the binder on edits and takes contributed types from the configuration', () => {
     const first = projectWithSnapshots();
     first.set(schemaUri, cleanSource);
@@ -201,7 +250,10 @@ describe('ProjectArtifacts binder', () => {
     expect(third).not.toBe(second);
     expect(third.declaredSymbol(user.node.syntax)).toBeUndefined();
     const changed = project.symbolTable().defaultNamespace.models['Changed']!;
-    expect(third.scopeAt(changed.node.syntax).lookup('Changed')?.symbol).toBe(changed);
+    expect(third.scopeAt(changed.node.syntax).lookup('Changed')).toMatchObject({
+      kind: 'model',
+      symbol: changed,
+    });
     expect(third.scopeAt(changed.node.syntax).lookup('User')).toBeUndefined();
     project.documentClosed(schemaUri);
     expect(project.binder()).not.toBe(third);
@@ -696,6 +748,7 @@ describe('ProjectArtifacts binder', () => {
       defaultNamespaceId: 'public',
     });
     const { diagnostics: expected } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources,
       context: interpretContextWithUnsupportedAttribute,
@@ -718,6 +771,7 @@ describe('ProjectArtifacts binder', () => {
       defaultNamespaceId: 'public',
     });
     const { diagnostics: expected } = createBinder({
+      capabilityMixins: [],
       symbolTable,
       sources,
       context: interpretContext,

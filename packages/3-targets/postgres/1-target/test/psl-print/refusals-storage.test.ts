@@ -158,7 +158,7 @@ describe('parts of the contract no model carries', () => {
 describe('row-level security', () => {
   const RLS = { Widget: { kind: 'rls', namespaceId: 'public', tableName: 'Widget' } };
   const ROLES = {
-    app_user: { kind: 'role', name: 'app_user', namespaceId: '__unbound__', control: 'external' },
+    app_user: { kind: 'role', name: 'app_user', namespaceId: 'unbound', control: 'external' },
   };
 
   function policy(overrides: Record<string, unknown> = {}) {
@@ -182,7 +182,7 @@ describe('row-level security', () => {
     return printingWidget({
       entries,
       storageNamespaces: {
-        __unbound__: { id: '__unbound__', entries: { table: {}, role: unboundRoles } },
+        unbound: { id: 'unbound', entries: { table: {}, role: unboundRoles } },
       },
     });
   }
@@ -230,7 +230,7 @@ describe('row-level security', () => {
           'app user': {
             kind: 'role',
             name: 'app user',
-            namespaceId: '__unbound__',
+            namespaceId: 'unbound',
             control: 'external',
           },
         },

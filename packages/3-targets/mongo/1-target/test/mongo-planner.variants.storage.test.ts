@@ -108,7 +108,7 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
     Note: { collection: 'tasks', fields: ['_id', 'type', 'text'] },
   };
   const SHARED_WHY = (change: string, route: string) =>
-    `Collection "tasks" stores several models and no discriminator tells their documents apart, so ${change} of "Note" too. To change only the documents of variant "Bug", move the models to separate collections, or ${route}.`;
+    `Collection "tasks" stores several models and no discriminator tells their documents apart, so ${change} of "Note" too. To change only the documents of variant "Bug", ${route}.`;
 
   it('refuses deleting the documents of a removed variant', () => {
     expect(
@@ -121,12 +121,12 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
       ),
     ).toEqual([
       {
-        kind: 'unsupportedOperation',
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot delete the documents of variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'deleting the documents with that value would delete the documents',
-          'keep variant "Bug" in the contract',
+          'move the models to separate collections in the contract source; then run `prisma contract emit`; then plan again. Or put variant "Bug" back in the contract source; then run `prisma contract emit`; then run the command again',
         ),
       },
     ]);
@@ -144,12 +144,12 @@ describe('MongoMigrationPlanner, a variant sharing its collection with another r
       ),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot convert variant "Bug": the documents of model "Note" in collection "tasks" can hold type "bug"',
         why: SHARED_WHY(
           'replacing the value would replace it in the documents',
-          'carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh',
+          'move the models to separate collections, or carry out the change yourself, with a filter that selects only their documents, in a dataTransform operation of the migration.ts that migration plan writes or in mongosh',
         ),
       },
     ]);
@@ -213,7 +213,7 @@ describe('MongoMigrationPlanner, an enum-typed discriminator', () => {
       kind: 'failure',
       conflicts: [
         {
-          kind: 'statementRefused',
+          kind: 'MIGRATION.STATEMENT_REFUSED',
           summary:
             'Cannot rename enum value "Kind.BUG" to "Kind.DEFECT": collection "tasks" has control policy "external"',
           why: 'Statements rename only collections, and fields of collections, whose control policy is "managed". Make the change in the database yourself and leave out this statement.',
@@ -266,7 +266,7 @@ describe('MongoMigrationPlanner, an enum-typed discriminator', () => {
       })),
     ).toEqual([
       {
-        kind: 'statementRefused',
+        kind: 'MIGRATION.STATEMENT_REFUSED',
         summary: `Cannot rename enum value "Kind.EPIC" to "Kind.ISSUE": the migration writes a value that another of its operations reads (${deleteLabel('bug')}; ${replaceLabel('epic', 'bug')})`,
         why: TWO_MIGRATIONS,
         refusedStatement: renameEpic,

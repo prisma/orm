@@ -552,6 +552,10 @@ function writeIsolatedNpmrc(dir: string): void {
     'auto-install-peers=true',
     'strict-peer-dependencies=false',
     'prefer-workspace-packages=false',
+    // pnpm 11 and later fail an install on any unapproved build script. This
+    // catches one brought by a package this repository publishes; `prisma` is
+    // a stand-in here, so the published package's dependencies go unchecked.
+    'strict-dep-builds=true',
     // The scratch project is outside the workspace, so it does not inherit
     // the repo's release-age exemption for first-party Prisma packages.
     'minimum-release-age-exclude[]=@prisma/cli-engine',

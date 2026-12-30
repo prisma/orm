@@ -58,7 +58,7 @@ export function storageWithValueObjects(
   valueObjects: Record<string, ContractValueObject>,
 ): Pick<StorageBase, 'namespaces'> {
   return {
-    namespaces: { __unbound__: { id: '__unbound__', entries: { valueObject: valueObjects } } },
+    namespaces: { unbound: { id: 'unbound', entries: { valueObject: valueObjects } } },
   };
 }
 

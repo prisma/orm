@@ -35,12 +35,13 @@ import {
   UpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { MongoValue } from '@internal/mongo-value';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
-import { ormError } from './orm-errors';
+import { ormError, unknownRootMessage } from './orm-errors';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
+import { modelDocumentResultShape } from './result-shape';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
 
@@ -177,12 +178,11 @@ export class CollectionHandle<
 
   /**
    * Insert a single document. Document fields are passed straight through to
-   * the wire `InsertOneCommand` — codec normalisation happens at the
-   * adapter/driver boundary, identically to the SQL builder (see Open Item
-   * #14 confirmation in the design conversation).
+   * the wire `InsertOneCommand`: only a `MongoParamRef` with a `codecId` is
+   * encoded.
    *
    * Returns a `MongoQueryPlan<InsertOneResult>` whose row stream yields a
-   * single result document with the server-assigned `insertedId`.
+   * single result document with the `insertedId`, which the driver generates when the document has no `_id`.
    */
   insertOne(
     document: Record<string, MongoValue>,
@@ -345,11 +345,11 @@ export class FilteredCollection<
     filters: ReadonlyArray<MongoFilterExpr>,
   ) {
     if (filters.length === 0) {
-      throw new InternalError('FilteredCollection requires at least one accumulated filter');
+      throw new InvariantError('FilteredCollection requires at least one accumulated filter');
     }
     const first = filters[0];
     if (first === undefined) {
-      throw new InternalError('FilteredCollection: unreachable empty-filters branch');
+      throw new InvariantError('FilteredCollection: unreachable empty-filters branch');
     }
     const leading = filters.length === 1 ? first : foldAnd(filters);
     super(ctx.contract, {
@@ -427,7 +427,7 @@ export class FilteredCollection<
   #foldedFilter(): MongoFilterExpr {
     const first = this.#filters[0];
     if (first === undefined) {
-      throw new InternalError('FilteredCollection: invariant violated — empty filter accumulator');
+      throw new InvariantError('FilteredCollection: invariant violated — empty filter accumulator');
     }
     return this.#filters.length === 1 ? first : foldAnd(this.#filters);
   }
@@ -579,6 +579,7 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
+      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
     };
   }
 
@@ -599,6 +600,7 @@ export class FilteredCollection<
       collection: this.#ctx.collection,
       command,
       meta: writeMeta(this.#ctx.storageHash),
+      resultShape: modelDocumentResultShape(asMongoContract(this.#ctx.contract), this.#modelName),
     };
   }
 }
@@ -646,8 +648,9 @@ export function createCollectionHandle<
   const c = asMongoContract(contract);
   const modelName = c.roots[rootName]?.model;
   if (!modelName) {
-    const validRoots = Object.keys(c.roots).join(', ');
-    throw ormError('ORM.MODEL_UNKNOWN', `Unknown root: "${rootName}". Valid roots: ${validRoots}`);
+    throw ormError('ORM.MODEL_UNKNOWN', unknownRootMessage('from()', rootName, c.roots), {
+      meta: { root: rootName },
+    });
   }
   const model = domainModelsAtDefaultNamespace(c.domain)[modelName] as
     | ContractModel<MongoModelStorage>

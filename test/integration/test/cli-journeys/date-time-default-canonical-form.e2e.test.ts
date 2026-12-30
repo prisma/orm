@@ -45,7 +45,7 @@ const STANDARD_DEFAULTS = {
 };
 
 interface SchemaVerifyResult {
-  readonly schema: { readonly issues: readonly unknown[] };
+  readonly spaces: readonly { readonly issues: readonly unknown[] }[];
 }
 
 function output(result: { stdout: string; stderr: string }): string {
@@ -71,7 +71,7 @@ function printedDefaultFields(ctx: JourneyContext): readonly string[] {
 
 async function schemaIssues(ctx: JourneyContext): Promise<readonly unknown[]> {
   const verify = await runDbVerify(ctx, ['--schema-only', '--strict', '--json']);
-  return parseJsonOutput<SchemaVerifyResult>(verify).schema.issues;
+  return parseJsonOutput<SchemaVerifyResult>(verify).spaces.flatMap((space) => space.issues);
 }
 
 withTempDir(({ createTempDir }) => {

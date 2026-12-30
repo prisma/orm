@@ -1,5 +1,5 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';

@@ -2,27 +2,30 @@ import type { DefaultModelRow } from '@internal/sql-orm-client';
 import type { CodecTypes } from '@internal/target-sqlite/codec-types';
 import type { Temporal } from 'temporal-spec';
 import { expectTypeOf, test } from 'vitest';
-import { defineContract } from '../../src/exports/contract-builder';
+import { defineContract, sqlite3_38, sqliteDriver } from '../../src/exports/contract-builder';
 
-const contract = defineContract({}, ({ type, field, model }) => ({
-  models: {
-    Event: model('Event', {
-      fields: {
-        id: field.column(type.Int()).id(),
-        at: field.column(type.DateTime()),
-        exactAt: field.column(type.DateTime({ as: 'temporal' })),
-        textAt: field.column(type.DateTime({ as: 'string' })),
-        day: field.column(type.Date()),
-        dayT: field.column(type.Date({ as: 'temporal' })),
-        opensAt: field.column(type.Time()),
-        opensAtT: field.column(type.Time({ as: 'temporal', storage: 'text' })),
-        lasts: field.column(type.Duration()),
-        atExplicit: field.column(type.DatetimeJsDate()),
-        textAtExplicit: field.column(type.DatetimeString()),
-      },
-    }),
-  },
-}));
+const contract = defineContract(
+  { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+  ({ type, field, model }) => ({
+    models: {
+      Event: model('Event', {
+        fields: {
+          id: field.column(type.Int()).id(),
+          at: field.column(type.DateTime()),
+          exactAt: field.column(type.DateTime({ as: 'temporal' })),
+          textAt: field.column(type.DateTime({ as: 'string' })),
+          day: field.column(type.Date()),
+          dayT: field.column(type.Date({ as: 'temporal' })),
+          opensAt: field.column(type.Time()),
+          opensAtT: field.column(type.Time({ as: 'temporal', storage: 'text' })),
+          lasts: field.column(type.Duration()),
+          atExplicit: field.column(type.DatetimeJsDate()),
+          textAtExplicit: field.column(type.DatetimeString()),
+        },
+      }),
+    },
+  }),
+);
 
 type EventRow = DefaultModelRow<typeof contract, 'Event'>;
 
@@ -54,7 +57,7 @@ test('every Temporal codec names its type through an import', () => {
 });
 
 test('each convenience type call has the type of the explicit type helper it chooses', () => {
-  defineContract({}, ({ type }) => {
+  defineContract({ requiredCapabilities: [...sqlite3_38, ...sqliteDriver] }, ({ type }) => {
     expectTypeOf(type.DateTime()).toEqualTypeOf(type.DatetimeJsDate());
     expectTypeOf(type.DateTime({ as: 'jsDate', storage: 'text' })).toEqualTypeOf(
       type.DatetimeJsDate(),
@@ -71,21 +74,24 @@ test('each convenience type call has the type of the explicit type helper it cho
 });
 
 test('a convenience type helper refuses a combination with no explicit type', () => {
-  defineContract({}, ({ type, field, model }) => ({
-    models: {
-      Event: model('Event', {
-        fields: {
-          id: field.column(type.Int()).id(),
-          // @ts-expect-error a calendar date is never a JavaScript Date
-          day: field.column(type.Date({ as: 'jsDate' })),
-          // @ts-expect-error SQLite stores every date and time type as text
-          at: field.column(type.DateTime({ storage: 'timestamptz' })),
-          // @ts-expect-error a duration is read only as a string
-          lasts: field.column(type.Duration({ as: 'temporal' })),
-          // @ts-expect-error SQLite's date and time types take no precision
-          opens: field.column(type.Time({ precision: 3 })),
-        },
-      }),
-    },
-  }));
+  defineContract(
+    { requiredCapabilities: [...sqlite3_38, ...sqliteDriver] },
+    ({ type, field, model }) => ({
+      models: {
+        Event: model('Event', {
+          fields: {
+            id: field.column(type.Int()).id(),
+            // @ts-expect-error a calendar date is never a JavaScript Date
+            day: field.column(type.Date({ as: 'jsDate' })),
+            // @ts-expect-error SQLite stores every date and time type as text
+            at: field.column(type.DateTime({ storage: 'timestamptz' })),
+            // @ts-expect-error a duration is read only as a string
+            lasts: field.column(type.Duration({ as: 'temporal' })),
+            // @ts-expect-error SQLite's date and time types take no precision
+            opens: field.column(type.Time({ precision: 3 })),
+          },
+        }),
+      },
+    }),
+  );
 });

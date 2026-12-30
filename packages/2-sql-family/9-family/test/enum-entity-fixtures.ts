@@ -15,7 +15,7 @@ import type {
 } from '@internal/framework-components/codec';
 import { createDataTypeLookup, dataType } from '@internal/framework-components/codec';
 import { sqlDataType } from '@internal/sql-contract/data-type';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { type } from 'arktype';
 import { sqlFamilyEnumEntityDescriptor } from '../src/core/authoring-entity-types';
 
@@ -96,6 +96,7 @@ export const jsonType = sqlDataType('test/json', {
 export const vectorType = sqlDataType('test/vector', {
   read: (json) => json,
   params: type({ length: 'number.integer >= 1' }),
+  paramKeys: { length: 'required' },
   texts: [{ text: 'vector({length})', written: true }],
 });
 const unregisteredType = dataType('test/unregistered', { read: (json) => json });
@@ -145,7 +146,7 @@ export const encodeFoldingCodec: Codec = fixtureCodec(
 );
 
 export const brokenCodec: Codec = fixtureCodec(BROKEN_CODEC_ID, textType, () => {
-  throw new InternalError('a codec broke an invariant');
+  throw new InvariantError('a codec broke an invariant');
 });
 
 export const VECTOR_CODEC_ID = 'test/vector@1';

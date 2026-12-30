@@ -16,7 +16,6 @@ import {
   crossReferenceCoordinate,
   type ModelWithTable,
   modelCoordinate,
-  pslNamespaceName,
   type VariantInfo,
 } from './contract-model-index';
 import {
@@ -228,9 +227,7 @@ function buildRelationField(input: {
   const { entry, target, name } = input;
   const { relation } = entry;
   const typeNamespaceId =
-    target.namespaceId === entry.owner.namespaceId
-      ? undefined
-      : pslNamespaceName(target.namespaceId);
+    target.namespaceId === entry.owner.namespaceId ? undefined : target.namespaceId;
 
   const args: PslAttributeArgument[] = [];
   if (name !== undefined) {

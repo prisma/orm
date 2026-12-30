@@ -15,6 +15,7 @@ function bind(defaultNamespaceId: string, source: string) {
   const { document, sources } = parse(source, 'schema.prisma');
   const table = buildSymbolTable({ documents: [document], sources, defaultNamespaceId });
   const bound = createBinder({
+    capabilityMixins: [],
     sources,
     symbolTable: table.symbolTable,
     context: binderContext({ contributedTypes: { Int: scalar } }),
@@ -53,9 +54,8 @@ describe('binding against the default namespace', () => {
     ['public', 'public', ''],
     ['public', 'public', 'public.'],
     ['public', undefined, 'public.'],
-    ['__unbound__', 'unbound', 'unbound.'],
-    ['__unbound__', '__unbound__', 'unbound.'],
-    ['__unbound__', undefined, '__unbound__.'],
+    ['unbound', 'unbound', 'unbound.'],
+    ['unbound', undefined, 'unbound.'],
   ])(
     'with default %s and block %s, resolves "%sName" to top-level and block-declared members from every scope',
     (id, block, qualifier) => {
@@ -110,13 +110,13 @@ describe('binding against the default namespace', () => {
     });
   });
 
-  it('lists each namespace once under its name and looks it up under every spelling', () => {
+  it('lists each namespace once under its name and looks up the late-bound one only as unbound', () => {
     const { symbolTable, binder, document } = bind(
       'public',
-      `${schema('public', '')}\nnamespace __unbound__ {\n  model Tenant {\n    id Int\n  }\n}`,
+      `${schema('public', '')}\nnamespace unbound {\n  model Tenant {\n    id Int\n  }\n}`,
     );
     const { defaultNamespace } = symbolTable;
-    const unbound = symbolTable.namespaces['__unbound__']!;
+    const unbound = symbolTable.namespaces['unbound']!;
     const scope = binder.scopeAt(document.syntax);
 
     expect([...scope.entries()].map(([name]) => name).join(' ')).toBe(
@@ -124,6 +124,6 @@ describe('binding against the default namespace', () => {
     );
     expect(scope.lookup('public')).toEqual({ kind: 'namespace', symbol: defaultNamespace });
     expect(scope.lookup('unbound')).toEqual({ kind: 'namespace', symbol: unbound });
-    expect(scope.lookup('__unbound__')).toEqual({ kind: 'namespace', symbol: unbound });
+    expect(scope.lookup('__unbound__')).toBeUndefined();
   });
 });

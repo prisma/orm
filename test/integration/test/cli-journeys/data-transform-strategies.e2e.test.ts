@@ -20,8 +20,10 @@
  * asserts the post-apply data and column shape.
  */
 
+import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
@@ -40,6 +42,9 @@ import {
   timeouts,
   useDevDatabase,
 } from '../utils/journey-test-helpers';
+
+const execFileAsync = promisify(execFile);
+const tscPath = resolve(__dirname, '../../node_modules/.bin/tsc');
 
 const BACKFILLED_NAME = 'unknown';
 
@@ -246,11 +251,11 @@ withTempDir(({ createTempDir }) => {
         expect(colInfo.rows).toEqual(scenario.expectedColumnInfo);
 
         if (scenario.assertReapplyNoop) {
-          // Re-apply must be a no-op: the marker advanced past this
+          // Re-apply must be a no-op: the signature advanced past this
           // migration and the dataTransform op is idempotency-skipped
           // because its `check` query now returns 0 rows (all NULLs
           // were backfilled by the first apply). Pins both the
-          // runner's marker-CAS ledger advance and the data-transform
+          // runner's signature-CAS ledger advance and the data-transform
           // check-driven skip path (spec AC4.2 idempotency half).
           const reapply = await runMigrate(ctx);
           expect(reapply.exitCode, `reapply: ${reapply.stdout}\n${reapply.stderr}`).toBe(0);
@@ -290,7 +295,7 @@ withTempDir(({ createTempDir }) => {
           '--json',
         ]);
         expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
-        expect(parseJsonOutput(planResult)).not.toHaveProperty('pendingPlaceholders');
+        expect(parseJsonOutput(planResult)).not.toHaveProperty('placeholderPaths');
 
         const migrationsDir = join(ctx.testDir, 'migrations', 'app');
         const [dirName] = readdirSync(migrationsDir).filter((d) => d.includes('add_required_name'));
@@ -368,8 +373,12 @@ withTempDir(({ createTempDir }) => {
         ]);
         expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
         expect(parseJsonOutput(planResult)).toMatchObject({
-          pendingPlaceholders: true,
-          appliedStatements: [{ verb: 'convert', description: 'convert field "User.score"' }],
+          placeholderPaths: [expect.any(String)],
+          appliedStatements: [
+            {
+              statement: { kind: 'convert', coordinate: { model: 'User', field: 'score' } },
+            },
+          ],
         });
 
         const migrationsDir = join(ctx.testDir, 'migrations', 'app');
@@ -422,6 +431,73 @@ withTempDir(({ createTempDir }) => {
         expect(column.rows).toEqual([{ data_type: 'integer' }]);
       },
       timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe('Journey: dataTransform scaffold typechecking', () => {
+    it(
+      'planner scaffold type-checks as rendered',
+      async () => {
+        const ctx: JourneyContext = setupJourney({ createTempDir });
+
+        const emit0 = await runContractEmit(ctx);
+        expect(emit0.exitCode, `emit base: ${emit0.stderr}`).toBe(0);
+        const plan0 = await planMigrationAndSelfEmit(ctx, ['--name', 'initial']);
+        expect(plan0.exitCode, `plan initial: ${plan0.stderr}`).toBe(0);
+
+        swapContract(ctx, 'contract-additive-required-name');
+        const emit1 = await runContractEmit(ctx);
+        expect(emit1.exitCode, `emit target: ${emit1.stderr}`).toBe(0);
+
+        const planResult = await runMigrationPlan(ctx, [
+          '--name',
+          'add-required-name',
+          '--from',
+          latestMigrationDirName(ctx),
+          '--backfill',
+          'User.name',
+        ]);
+        expect(planResult.exitCode, `plan: ${planResult.stderr}`).toBe(0);
+
+        const migrationsDir = join(ctx.testDir, 'migrations', 'app');
+        const [dirName] = readdirSync(migrationsDir).filter((d) => d.includes('add_required_name'));
+        expect(dirName, 'planned migration dir exists').toBeDefined();
+        const migrationTsPath = join(migrationsDir, dirName ?? '', 'migration.ts');
+
+        writeFileSync(
+          join(ctx.testDir, 'tsconfig.json'),
+          JSON.stringify(
+            {
+              compilerOptions: {
+                target: 'ES2022',
+                module: 'preserve',
+                moduleResolution: 'bundler',
+                lib: ['ES2022'],
+                strict: true,
+                exactOptionalPropertyTypes: true,
+                noUncheckedIndexedAccess: true,
+                noImplicitOverride: true,
+                noPropertyAccessFromIndexSignature: true,
+                resolveJsonModule: true,
+                noEmit: true,
+                skipLibCheck: true,
+                types: ['node'],
+              },
+              include: ['migrations/app/*/migration.ts'],
+            },
+            null,
+            2,
+          ),
+        );
+
+        await execFileAsync(tscPath, ['--noEmit', '--project', 'tsconfig.json'], {
+          cwd: ctx.testDir,
+        });
+        expect(readFileSync(migrationTsPath, 'utf-8')).toContain(
+          'this.dataTransform(this.endContract,',
+        );
+      },
+      timeouts.typeScriptCompilation,
     );
   });
 });

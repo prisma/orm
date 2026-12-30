@@ -14,6 +14,8 @@ import {
 } from '@internal/framework-components/codec';
 import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
+import { BigNumber } from '@internal/type-implementations/big-number';
+import { describeValue } from '@internal/type-implementations/temporal-text';
 import { ifDefined } from '@internal/utils/defined';
 import type { Binary, Decimal128, Double, Long, ObjectId } from 'bson';
 import { bsonToJson, decodeBsonValue, encodeBsonValue, readBsonJson } from './bson-codec-helpers';
@@ -28,6 +30,7 @@ import {
   decimal128Decode,
   decimal128Encode,
   decimal128ToJson,
+  decimal128Wire,
   doubleEncode,
   int32Encode,
   int32ToJson,
@@ -48,6 +51,7 @@ import {
   MONGO_BOOLEAN_CODEC_ID,
   MONGO_BSON_CODEC_ID,
   MONGO_DATE_CODEC_ID,
+  MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
   MONGO_DECIMAL128_CODEC_ID,
   MONGO_DOUBLE_CODEC_ID,
   MONGO_INT32_CODEC_ID,
@@ -82,6 +86,7 @@ import {
   mongoTimeTemporalCodec,
 } from './date-time-codecs';
 import { decodeJsonValue, encodeJsonValue } from './json-codec-helpers';
+import { errorBigNumberWrongType } from './mongo-target-errors';
 
 export const mongoObjectIdCodec = mongoCodec({
   typeId: MONGO_OBJECTID_CODEC_ID,
@@ -191,6 +196,26 @@ export const mongoDecimal128Codec = mongoCodec({
   fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
 });
 
+function bigNumberText(value: BigNumber): string {
+  if (value instanceof BigNumber) return value.toFixed();
+  throw errorBigNumberWrongType(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, describeValue(value));
+}
+
+export const mongoDecimal128BigNumberCodec = mongoCodec({
+  typeId: MONGO_DECIMAL128_BIGNUMBER_CODEC_ID,
+  dataType: mongoDecimal128,
+  fromWire: (wire: Decimal128): BigNumber =>
+    new BigNumber(decimal128Wire(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, wire).toString()),
+  toWire: (value: BigNumber) =>
+    decimal128Encode(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, bigNumberText(value)),
+  toDataTypeValue: (value: BigNumber) =>
+    mongoDecimal128.valueFrom(
+      decimal128ToJson(MONGO_DECIMAL128_BIGNUMBER_CODEC_ID, bigNumberText(value)),
+      {},
+    ),
+  fromDataTypeValue: (value: DataTypeValue<string>) => new BigNumber(value.value),
+});
+
 /**
  * BSON `binData`. The application value is a `Uint8Array`; its stored form is unwrapped base64.
  */
@@ -272,6 +297,9 @@ export const mongoCodecDescriptors: ReadonlyArray<CodecDescriptor> = [
   mongoCodecDescriptor(mongoDecimal128Codec, {
     traits: ['equality', 'order', 'numeric'],
     keepsWrittenForm: true,
+  }),
+  mongoCodecDescriptor(mongoDecimal128BigNumberCodec, {
+    traits: ['equality', 'order', 'numeric'],
   }),
   mongoCodecDescriptor(mongoBinaryCodec, {
     traits: ['equality'],

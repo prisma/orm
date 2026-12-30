@@ -1,1 +1,1 @@
-export { deriveProvidedInvariants, validateInvariantId } from '../invariants';
+export { deriveProvidedInvariants } from '../invariants';

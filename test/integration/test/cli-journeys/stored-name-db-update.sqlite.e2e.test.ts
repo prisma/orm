@@ -96,8 +96,7 @@ withTempDir(({ createTempDir }) => {
               },
             ],
           },
-          docsUrl:
-            'https://docs.prisma.io/docs/orm/v8/reference/error-reference/CLI.CONSENT_REQUIRED',
+          docsUrl: 'https://www.prisma.io/docs/orm/reference/error-reference/CLI.CONSENT_REQUIRED',
         });
 
         const planned = await planAndApply(

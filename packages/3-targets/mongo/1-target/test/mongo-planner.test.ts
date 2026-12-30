@@ -3,6 +3,7 @@ import type { MigrationOperationPolicy } from '@internal/framework-components/co
 import { planOriginOf } from '@internal/framework-components/control';
 import {
   buildMongoNamespace,
+  type MongoCollationOptionsInput,
   MongoCollection,
   type MongoCollectionOptions,
   type MongoCollectionOptionsInput,
@@ -26,6 +27,7 @@ import {
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
+  type MongoSchemaCollectionOptionsInput,
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
@@ -67,7 +69,7 @@ function makeContract(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -75,8 +77,8 @@ function makeContract(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: builtCollections },
         },
@@ -112,6 +114,7 @@ function planSuccess(
   policy = ALL_CLASSES_POLICY,
 ) {
   const result = planner.plan({
+    spaceId: 'app',
     contract,
     schema,
     policy,
@@ -360,6 +363,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({ users: {} });
       const origin = irWithCollection('users', [ascIndex('email')]);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -373,7 +377,7 @@ describe('MongoMigrationPlanner', () => {
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
       expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]!.kind).toBe('policy-violation');
+      expect(result.conflicts[0]!.kind).toBe('MIGRATION.POLICY_VIOLATION');
     });
 
     it('allows additive operations with additive-only policy', () => {
@@ -396,6 +400,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -422,6 +427,7 @@ describe('MongoMigrationPlanner', () => {
       });
       const origin = irWithCollection('users', []);
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ADDITIVE_ONLY_POLICY,
@@ -1672,7 +1678,7 @@ describe('MongoMigrationPlanner', () => {
       expect(cmd.collection).toBe('events');
     });
 
-    it('reports conflict for immutable option change (capped)', () => {
+    it('reports conflict for a changed capped size', () => {
       const contract = makeContract({
         events: {
           options: { capped: { size: 2097152 } },
@@ -1690,6 +1696,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1701,7 +1708,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'capped' on events",
+        },
+      ]);
     });
 
     it('reports conflict when adding collation to existing collection without options', () => {
@@ -1714,6 +1726,7 @@ describe('MongoMigrationPlanner', () => {
         fromDatabase: false,
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1725,7 +1738,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'collation' on users",
+        },
+      ]);
     });
 
     it('reports conflict when removing capped from existing collection', () => {
@@ -1742,6 +1760,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1753,7 +1772,12 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result.conflicts.map(({ kind, summary }) => ({ kind, summary }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: "Cannot change collection option 'capped' on events",
+        },
+      ]);
     });
 
     it('reports conflict when clusteredIndex changes', () => {
@@ -1774,6 +1798,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1789,7 +1814,13 @@ describe('MongoMigrationPlanner', () => {
     });
 
     function liveClusteredIndex(name: string) {
-      const clusteredIndex = { v: 2, key: { _id: 1 }, unique: true, name };
+      const clusteredIndex = {
+        v: 2,
+        key: { _id: 1 },
+        unique: true,
+        name,
+        keyOfALaterVersion: 'on',
+      };
       return clusteredIndex;
     }
 
@@ -1807,6 +1838,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1833,6 +1865,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1867,6 +1900,7 @@ describe('MongoMigrationPlanner', () => {
         { fromDatabase: false },
       );
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: origin,
         policy: ALL_CLASSES_POLICY,
@@ -1889,6 +1923,7 @@ describe('MongoMigrationPlanner', () => {
         },
       });
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: { allowedOperationClasses: [] },
@@ -1927,6 +1962,301 @@ describe('MongoMigrationPlanner', () => {
       );
       const plan = planSuccess(planner, contract, origin);
       expect(plan.operations).toHaveLength(0);
+    });
+
+    describe('a collation, of which the server reports every field', () => {
+      const reported = {
+        locale: 'en',
+        caseLevel: false,
+        caseFirst: 'off',
+        strength: 3,
+        numericOrdering: false,
+        alternate: 'non-ignorable',
+        maxVariable: 'punct',
+        normalization: false,
+        backwards: false,
+        version: '57.1',
+      } as const;
+      type Collation = MongoCollationOptionsInput | undefined;
+      const planFrom = (live: Collation, written: Collation) =>
+        planner.plan({
+          spaceId: 'app',
+          contract: makeContract({
+            users: written === undefined ? {} : { options: { collation: written } },
+          }),
+          schema: new MongoSchemaIR(
+            [
+              new MongoSchemaCollection({
+                name: 'users',
+                ...(live === undefined
+                  ? {}
+                  : { options: new MongoSchemaCollectionOptions({ collation: live }) }),
+              }),
+            ],
+            { fromDatabase: true },
+          ),
+          policy: ALL_CLASSES_POLICY,
+          fromContract: null,
+          origin: null,
+          statements: [],
+          frameworkComponents: [],
+          snapshotsImportPath: '../../snapshots',
+        });
+
+      it.each<[string, Collation, Collation]>([
+        ['states the strength', { ...reported, strength: 2 }, { locale: 'en', strength: 2 }],
+        ['leaves out the default strength', reported, { locale: 'en' }],
+        [
+          'leaves out what the locale vi sets',
+          { ...reported, locale: 'vi', normalization: true },
+          { locale: 'vi' },
+        ],
+        [
+          'leaves out what the locale fr_CA sets',
+          { ...reported, locale: 'fr_CA', backwards: true },
+          { locale: 'fr_CA' },
+        ],
+        ['states the collation simple', undefined, { locale: 'simple' }],
+      ])('plans nothing when the contract %s', (_name, live, written) => {
+        const result = planFrom(live, written);
+        expect(result.kind === 'success' ? result.plan.operations : result.conflicts).toEqual([]);
+      });
+
+      it.each<[string, Collation, Collation]>([
+        ['changes the strength', { ...reported, strength: 2 }, { locale: 'en', strength: 1 }],
+        [
+          'removes a strength other than the default',
+          { ...reported, strength: 2 },
+          { locale: 'en' },
+        ],
+        [
+          'changes a field whose default depends on the locale',
+          { ...reported, locale: 'fr_CA', backwards: true },
+          { locale: 'fr_CA', backwards: false },
+        ],
+        ['changes to the collation simple', reported, { locale: 'simple' }],
+        ['adds a collation', undefined, { locale: 'en' }],
+        ['removes the collation', reported, undefined],
+      ])('reports a conflict when the contract %s', (_name, live, written) => {
+        const result = planFrom(live, written);
+        expect(
+          result.kind === 'failure' ? result.conflicts.map(({ summary }) => summary) : [],
+        ).toEqual([expect.stringContaining('collation')]);
+      });
+    });
+
+    /** Collection options that a contract and a schema both take. */
+    type Options = Omit<MongoSchemaCollectionOptionsInput, 'collation'> & {
+      readonly collation?: MongoCollationOptionsInput;
+    };
+
+    describe('options in the form MongoDB reports them', () => {
+      const planFrom = (origin: Options, written: Options, fromDatabase: boolean) => {
+        const result = planner.plan({
+          spaceId: 'app',
+          contract: makeContract({ items: { options: written } }),
+          schema: new MongoSchemaIR(
+            [
+              new MongoSchemaCollection({
+                name: 'items',
+                options: new MongoSchemaCollectionOptions(origin),
+              }),
+            ],
+            { fromDatabase },
+          ),
+          policy: ALL_CLASSES_POLICY,
+          fromContract: null,
+          origin: null,
+          statements: [],
+          frameworkComponents: [],
+          snapshotsImportPath: '../../snapshots',
+        });
+        return result.kind === 'success'
+          ? settledOperations(result.plan as PlannerProducedMongoMigration).map(
+              ({ label }) => label,
+            )
+          : result.conflicts.map(({ summary }) => summary);
+      };
+      const refused = (option: string) => [`Cannot change collection option '${option}' on items`];
+
+      it.each<[string, Options, Options]>([
+        [
+          'a capped collection with no limit on its documents',
+          { capped: { size: 4096, max: 2147483647 } },
+          { capped: { size: 4096, max: 0 } },
+        ],
+        [
+          'a capped collection with a fractional size',
+          { capped: { size: 4096 } },
+          { capped: { size: 4096.5 } },
+        ],
+        [
+          'change stream images turned off',
+          {},
+          { changeStreamPreAndPostImages: { enabled: false } },
+        ],
+      ])('plans nothing for %s', (_name, live, written) => {
+        expect(planFrom(live, written, true)).toEqual([]);
+        expect(planFrom(written, written, false)).toEqual([]);
+      });
+
+      it.each<[string, Options, Options]>([
+        ['the size of a capped collection', { capped: { size: 4096 } }, { capped: { size: 8192 } }],
+        [
+          'the document limit of a capped collection',
+          { capped: { size: 4096, max: 10 } },
+          { capped: { size: 4096, max: 0 } },
+        ],
+      ])('refuses a change to %s', (_name, live, written) => {
+        expect(planFrom(live, written, true)).toEqual(refused('capped'));
+        expect(planFrom(live, written, false)).toEqual(refused('capped'));
+      });
+
+      it('turns change stream images off when the contract does', () => {
+        const on = { changeStreamPreAndPostImages: { enabled: true } };
+        const off = { changeStreamPreAndPostImages: { enabled: false } };
+        expect(planFrom(on, off, true)).toEqual(['Update mutable options on items']);
+      });
+
+      it.each<[string, Options, Options]>([
+        [
+          'the granularity seconds',
+          { timeseries: { timeField: 'at', granularity: 'seconds' } },
+          { timeseries: { timeField: 'at' } },
+        ],
+        [
+          'the clustered index name _id_',
+          { clusteredIndex: { name: '_id_' } },
+          { clusteredIndex: {} },
+        ],
+        [
+          'a collation field with the default every locale has',
+          {
+            collation: {
+              locale: 'en',
+              strength: 3,
+              caseLevel: false,
+              numericOrdering: false,
+              maxVariable: 'punct',
+            },
+          },
+          { collation: { locale: 'en' } },
+        ],
+        ['the collation simple', { collation: { locale: 'simple' } }, {}],
+      ])(
+        'plans nothing between two contracts when only one states %s',
+        (_name, stated, omitted) => {
+          expect(planFrom(stated, omitted, false)).toEqual([]);
+          expect(planFrom(omitted, stated, false)).toEqual([]);
+        },
+      );
+
+      it.each<[string, Options, Options]>([
+        [
+          'caseFirst',
+          { collation: { locale: 'en', caseFirst: 'upper' } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'alternate',
+          { collation: { locale: 'en', alternate: 'shifted' } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'backwards',
+          { collation: { locale: 'en', backwards: true } },
+          { collation: { locale: 'en' } },
+        ],
+        [
+          'normalization',
+          { collation: { locale: 'en', normalization: true } },
+          { collation: { locale: 'en' } },
+        ],
+      ])(
+        'refuses to add or remove %s between two contracts, since its default depends on the locale',
+        (_name, stated, omitted) => {
+          expect(planFrom(stated, omitted, false)).toEqual(refused('collation'));
+          expect(planFrom(omitted, stated, false)).toEqual(refused('collation'));
+        },
+      );
+
+      it.each<[string, Options, Options]>([
+        ['timeField', { timeseries: { timeField: 'at' } }, { timeseries: { timeField: 'seen' } }],
+        [
+          'granularity',
+          { timeseries: { timeField: 'at', granularity: 'minutes' } },
+          { timeseries: { timeField: 'at', granularity: 'hours' } },
+        ],
+      ])('refuses a changed %s', (_name, before, after) => {
+        expect(planFrom(before, after, true)).toEqual(refused('timeseries'));
+        expect(planFrom(before, after, false)).toEqual(refused('timeseries'));
+      });
+
+      it.each<[string, Options, Options]>([
+        ['locale', { collation: { locale: 'en' } }, { collation: { locale: 'fr' } }],
+        [
+          'caseLevel',
+          { collation: { locale: 'en', caseLevel: false } },
+          { collation: { locale: 'en', caseLevel: true } },
+        ],
+        [
+          'numericOrdering',
+          { collation: { locale: 'en', numericOrdering: false } },
+          { collation: { locale: 'en', numericOrdering: true } },
+        ],
+        [
+          'maxVariable',
+          { collation: { locale: 'en', maxVariable: 'punct' } },
+          { collation: { locale: 'en', maxVariable: 'space' } },
+        ],
+      ])('refuses a changed %s of a collation', (_name, before, after) => {
+        expect(planFrom(before, after, true)).toEqual(refused('collation'));
+        expect(planFrom(before, after, false)).toEqual(refused('collation'));
+      });
+    });
+
+    it.each<[string, Options, Options, string]>([
+      [
+        'a changed value',
+        { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'minutes' } },
+        { timeseries: { timeField: 'at', metaField: 'sensor', granularity: 'hours' } },
+        '\'timeseries\' option of a collection that exists: granularity from "minutes" to "hours".',
+      ],
+      [
+        'two changes, one of them a key left out',
+        { collation: { locale: 'en', strength: 2 } },
+        { collation: { locale: 'fr' } },
+        '\'collation\' option of a collection that exists: locale from "en" to "fr", strength from 2 to unset.',
+      ],
+      [
+        'an added option',
+        {},
+        { capped: { size: 4096 } },
+        '\'capped\' option of a collection that exists: from unset to {"size":4096}.',
+      ],
+    ])('says which values differ in the refusal of %s', (_name, before, after, differs) => {
+      const result = planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ items: { options: after } }),
+        schema: new MongoSchemaIR(
+          [
+            new MongoSchemaCollection({
+              name: 'items',
+              options: new MongoSchemaCollectionOptions(before),
+            }),
+          ],
+          { fromDatabase: true },
+        ),
+        policy: ALL_CLASSES_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: [],
+        snapshotsImportPath: '../../snapshots',
+      });
+      expect(result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : []).toEqual([
+        `Prisma cannot plan a change to the ${differs} Give the option its old value in the contract again.`,
+      ]);
     });
 
     it('classifies enabling changeStreamPreAndPostImages as widening', () => {
@@ -2057,7 +2387,7 @@ describe('MongoMigrationPlanner', () => {
       expect(calls[0]!.factoryName).toBe('dropIndex');
     });
 
-    it('returns failure with conflicts for immutable option changes', () => {
+    it('returns failure with conflicts for option changes', () => {
       const contract = makeContract({
         users: { options: { capped: { size: 2048 } } },
       });
@@ -2255,6 +2585,7 @@ describe('MongoMigrationPlanner', () => {
       const contract = makeContract({}, 'destination-only');
       const fromContract = makeContract({}, 'from-only');
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,
@@ -2272,6 +2603,7 @@ describe('MongoMigrationPlanner', () => {
     it('is null when fromContract is null', () => {
       const contract = makeContract({});
       const result = planner.plan({
+        spaceId: 'app',
         contract,
         schema: emptyIR(),
         policy: ALL_CLASSES_POLICY,
@@ -2367,12 +2699,12 @@ describe('MongoMigrationPlanner', () => {
         builtCollections[name] = makeStorageCollection(data);
       }
       const namespace = buildMongoNamespace({
-        id: '__unbound__',
+        id: 'unbound',
         entries: { collection: builtCollections, valueSet: valueSets },
       });
       const storage = new MongoStorage({
         storageHash: coreHash('test-storage'),
-        namespaces: { __unbound__: namespace },
+        namespaces: { unbound: namespace },
       });
       return { ...base, storage };
     }

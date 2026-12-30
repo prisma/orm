@@ -16,7 +16,7 @@ const lookups = {
 function indexesOf(schema: string, collection = 'users'): unknown {
   const result = interpretMongoContract(schema, lookups);
   if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
-  return JSON.parse(JSON.stringify(result.value.storage)).namespaces.__unbound__.entries.collection[
+  return JSON.parse(JSON.stringify(result.value.storage)).namespaces.unbound.entries.collection[
     collection
   ].indexes;
 }
@@ -280,6 +280,22 @@ model Feature {
         line: 4,
         message:
           '@@unique([a], map: "User_a_key") on model "User" has the same keys and options as @unique on field "User.a", in collection "users", but another name. MongoDB cannot hold both. Remove one of them, or give them the same `map`.',
+      },
+    ],
+    [
+      'an index without a collation beside a simple one',
+      `model User {
+  id ObjectId @id @map("_id")
+  a  String
+  @@index([a], map: "a1")
+  @@index([a], map: "a2", collationLocale: "simple")
+  @@map("users")
+}
+`,
+      {
+        line: 5,
+        message:
+          '@@index([a], map: "a2", collationLocale: "simple") on model "User" has the same keys and options as @@index([a], map: "a1") on model "User", in collection "users", but another name. MongoDB cannot hold both. An index without a collation gets the collection\'s default collation, or simple when the collection has none, so their collations are the same. Remove one of them, or give them the same `map`.',
       },
     ],
     [

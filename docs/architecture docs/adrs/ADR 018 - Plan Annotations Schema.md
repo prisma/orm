@@ -1,11 +1,22 @@
+---
+type: ADR
+title: "Plan Annotations Schema and Validation"
+description: "Hardly anything of this is in force. A plan can carry annotations, but these are namespaced values made with `defineAnnotation`, such as the `cache` annotation of the cache middleware. The JSON schema, the reserved keys such as `intent` and `sensitivity`, and their validation in strict and permissive mode have no code that produces or reads them."
+x-belongs-to: "/design/subjects/queries.md"
+---
+
 # ADR 018 — Plan Annotations Schema and Validation
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Queries](../../design/subjects/queries.md). <!-- recall -->
 
 > **Update — the hook is removed.** The middleware hook `beforeExecute` this ADR describes no longer exists. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) replaced it with lifecycle events and interceptors on a tree of activities.
 
+> **Update — no reader for the reserved keys.** No lane produces the reserved keys this ADR defines and no runtime code reads or validates them. `Plan.meta.annotations` carries namespaced annotation values created with `defineAnnotation`, such as the cache middleware's `cache` annotation.
+
 ## Context
 
-- Raw SQL Plans intentionally do not carry an AST, so guardrails must rely on explicit annotations
-- Even AST-backed lanes benefit from standardized annotations for policy routing, sensitivity, and budgets
+- Raw SQL Plans intentionally do not carry an AST, so anything that needs to know what a raw statement does must rely on explicit annotations
+- Even AST-backed lanes benefit from standardized annotations for policy routing and sensitivity
 - Without a canonical schema and validation rules, plugins would diverge, weakening safety guarantees
 
 ## Decision
@@ -43,10 +54,6 @@
     "isMutation": {
       "type": "boolean"
     },
-    "requiresWhereForMutation": {
-      "type": "boolean",
-      "default": true
-    },
     "hasWhere": {
       "type": "boolean"
     },
@@ -62,15 +69,6 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9._:-]{1,64}$"
     },
-    "budget": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "maxRows": { "type": "integer", "minimum": 1 },
-        "maxLatencyMs": { "type": "integer", "minimum": 1 },
-        "maxSqlLength": { "type": "integer", "minimum": 1 }
-      }
-    },
     "ext": {
       "type": "object",
       "description": "Extension namespace for custom claims",
@@ -82,12 +80,6 @@
     {
       "if": { "properties": { "intent": { "const": "read" } } },
       "then": { "properties": { "isMutation": { "const": false } } }
-    },
-    {
-      "if": { "properties": { "isMutation": { "const": true } } },
-      "then": {
-        "properties": { "requiresWhereForMutation": { "const": true } }
-      }
     }
   ]
 }
@@ -111,9 +103,7 @@
 
 - The runtime validates annotations again before `beforeExecute`
 - Cross-field rules are enforced regardless of lane
-  - **Examples**:
-    - `intent = read` implies `isMutation = false`
-    - `isMutation = true` and `requiresWhereForMutation = true` requires `hasWhere = true`
+  - **Example**: `intent = read` implies `isMutation = false`
 - Policy modules map annotations to rule decisions
   - **Example**: `sensitivity: pii` may require a limit or server-side redaction
 
@@ -126,28 +116,25 @@
 
 - **intent**: read, write, or admin operation routing
 - **isMutation**: data or schema changing
-- **requiresWhereForMutation**: policy expectation for mutation predicates
 - **hasWhere**: author's declaration of predicate presence
 - **hasLimit**: author's declaration of row limiting
 - **sensitivity**: data classification for policy routing
 - **ownerTag**: short tag for ownership, cost center, or service mapping
-- **budget**: soft limits for rows, latency, and SQL length
 - **ext**: namespaced custom claims
 
 ## Extension guidance
 
 - Namespacing in `ext` should follow `vendor.pluginName.key` or a nested object per plugin
-  - **Example**: `ext: { "acme.guardrails": { rowset: "large" } }` or `ext: { acme: { guardrails: { rowset: "large" } } }`
+  - **Example**: `ext: { "acme.audit": { team: "billing" } }` or `ext: { acme: { audit: { team: "billing" } } }`
 - Do not duplicate reserved keys inside `ext`
 - Extension claims should be pure JSON values and reasonably small to avoid telemetry bloat
 
 ## Interactions with other ADRs
 
 - **ADR 011**: annotations live under `Plan.meta.annotations`
-- **ADR 012**: raw Plans must provide the minimal set so guardrails can function without an AST
+- **ADR 012**: raw Plans must provide the minimal set because they carry no AST
 - **ADR 013**: annotations are excluded from plan identity and hashing to avoid churn across lanes
-- **ADR 014**: hooks may read and enrich annotations but must not mutate in place
-  - Plugins return a derived Plan with updated annotations if needed
+- **ADR 271**: a middleware reads an activity's annotations through the annotation's handle, and doesn't change them
 
 ## Error semantics
 
@@ -190,4 +177,4 @@
 
 - Adopt a canonical JSON schema for plan annotations with validation at build time and runtime
 - Reserve a small set of core keys and route all custom claims to `annotations.ext`
-- Keep annotations out of plan identity while using them for policy and guardrails
+- Keep annotations out of plan identity while using them for policy

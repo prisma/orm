@@ -6,11 +6,7 @@ import type { Contract } from '@internal/contract/types';
 import postgresDriverDescriptor from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import {
   defineContract,
   enumType,
@@ -130,13 +126,13 @@ async function initAndVerify(
       migrationsDir,
       strict: true,
       skipSchema: false,
-      skipMarker: false,
+      skipSignature: false,
     });
     if (!verified.ok) return { init: 'applied', verify: verified.failure };
     return {
       init: 'applied',
       verify: {
-        markerDrift: verified.value.markerDrift,
+        signatureDrift: verified.value.signatureDrift,
         unclaimed: verified.value.unclaimed,
         issues: [...verified.value.schemaResults.values()].flatMap(
           (result) => result.schema.issues,
@@ -190,7 +186,7 @@ function emitPsl(testDir: string, source: string) {
   return createClient().emit({
     contractConfig: {
       source: prismaContract(schemaPath, {
-        capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+        requiredCapabilities: [...postgres18, ...postgresDriver],
         target: postgresPackRef,
         createNamespace: postgresCreateNamespace,
       }).source,
@@ -250,7 +246,7 @@ const accessorAgreeing = {
 
 const initializedAndVerified = {
   init: 'applied',
-  verify: { markerDrift: null, unclaimed: [], issues: [] },
+  verify: { signatureDrift: null, unclaimed: [], issues: [] },
 };
 
 describe(

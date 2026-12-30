@@ -1,8 +1,19 @@
+---
+type: ADR
+title: "Planner IR with two renderers (OpFactoryCall pattern)"
+description: "The planner produces a list of calls to operation factories, and not operations. From the same list come the runnable operations and the source of `migration.ts`, so users edit the calls that the planner makes. Each call carries its class, such as `widening`. The published interface is open, so that factories can be added. In SQL files, `sql` values may stand where the list holds strings."
+x-belongs-to: "/design/subjects/migrations.md"
+---
+
 # ADR 195 — Planner IR with two renderers (OpFactoryCall pattern)
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Migrations](../../design/subjects/migrations.md). <!-- recall -->
 
 > **Note (2026-10-07).** A MongoDB validator change and a change-stream image setting are now classed `widening` whatever they change, because neither removes a document; the planner no longer runs `classifyValidatorUpdate`. The planner still chooses the class where it depends on the origin: a Postgres type change is `widening` when it keeps every value and `destructive` otherwise, so `AlterColumnTypeCall` carries a computed `operationClass` too.
 
 > **Note (2026-10-16).** The planner is no longer the only site with origin context. A migration carries its start contract ([ADR 232](ADR%20232%20-%20A%20migration%20is%20authored%20against%20its%20start%20and%20end%20contract%20snapshots.md)), and a hand-written Postgres migration reads the column there, after renames made earlier in the same migration. `this.setDefault` takes no `operationClass` and derives it the way the planner does: `widening` when the column has a default, and `additive` otherwise. `this.alterColumnType` reads whether the column has an `autoincrement()` default, so it also changes the sequence the column owns, and refuses a conversion with `using` to the type the column already has. See [ADR 038](ADR%20038%20-%20Operation%20idempotency%20classification%20&%20enforcement.md).
+
+> **Note (2026-12-01).** The published face of the IR is the framework's `OpFactoryCall` interface (`@prisma/orm-framework/components/control`): a call has a `factoryName` that is any string, an `operationClass`, a `label`, `renderTypeScript()`, `importRequirements()` and `toOp()`. Each target's union of call classes, and the visitor this record describes, are internal to the target. MongoDB's `planCalls()`, `renderOps()`, `renderCallsToTypeScript()` and `PlannerProducedMongoMigration` take and return the framework interface, as the SQL targets' already did, and `renderOps()` lowers a call it does not know, such as an extension's, through that call's own `toOp()`. So a later 8.x release may add a factory without changing a published type ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)). The sections below describe the design as it was first built.
 
 ## At a glance
 

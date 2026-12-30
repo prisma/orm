@@ -1,5 +1,6 @@
 import type { PostgresTsqueryArgument } from '@internal/target-postgres/full-text';
 import { Collection } from '../src/collection';
+import { fragmentMember } from '../src/fragments';
 import { orm } from '../src/orm';
 import { contextWithTestMethods, notesContext } from './collection-methods-fixture';
 import { createMockRuntime, getTestContext, type TestContract } from './helpers';
@@ -27,6 +28,6 @@ export function createCollectionMethodsOrm() {
     plain: plain.public,
     notes: notes.public,
     extended: extended.public,
-    fragment: plain.fragment,
+    fragment: fragmentMember<TestContract>().fragment,
   };
 }

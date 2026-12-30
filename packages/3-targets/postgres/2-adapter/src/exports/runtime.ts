@@ -7,13 +7,11 @@ import { builtinGeneratorIds } from '@internal/ids';
 import { generateId } from '@internal/ids/runtime';
 import type { Adapter, AnyQueryAst } from '@internal/sql-relational-core/ast';
 import type { SqlRuntimeAdapterDescriptor } from '@internal/sql-runtime';
-import {
-  assemblePostgresCodecRegistry,
-  postgresCodecRegistry,
-} from '@internal/target-postgres/codecs';
-import { postgresNowGenerators } from '@internal/target-postgres/runtime';
+import { assemblePostgresCodecRegistry } from '@internal/target-postgres/codec-registry';
+import { postgresNowGenerators } from '@internal/target-postgres/date-time-now-generators';
+import { postgresCodecRegistry } from '@internal/target-postgres/registry';
 import { createPostgresAdapterWithCodecRegistry, postgresRawCodecInferer } from '../core/adapter';
-import type { postgresAdapterCapabilities } from '../core/capabilities';
+import { postgresAdapterCapabilities } from '../core/capabilities';
 import { postgresAdapterDescriptorMeta } from '../core/descriptor-meta';
 import type { PostgresContract, PostgresLoweredStatement } from '../core/types';
 
@@ -49,6 +47,7 @@ const postgresRuntimeAdapterDescriptor: Omit<
   'capabilities'
 > & { readonly capabilities: typeof postgresAdapterCapabilities } = {
   ...postgresAdapterDescriptorMeta,
+  capabilities: postgresAdapterCapabilities,
   codecs: () => Array.from(postgresCodecRegistry.values()),
   mutationDefaultGenerators: createPostgresMutationDefaultGenerators,
   rawCodecInferer: postgresRawCodecInferer,
@@ -56,11 +55,7 @@ const postgresRuntimeAdapterDescriptor: Omit<
     const components = [stack.target, stack.adapter, ...stack.extensions];
     const dataTypes = assembleDataTypes(components);
     const codecRegistry = assemblePostgresCodecRegistry(components, dataTypes.lookup);
-    return createPostgresAdapterWithCodecRegistry(
-      codecRegistry,
-      dataTypes.lookup,
-      dataTypes.declared.map(({ type }) => type),
-    );
+    return createPostgresAdapterWithCodecRegistry(codecRegistry, dataTypes.lookup);
   },
 };
 

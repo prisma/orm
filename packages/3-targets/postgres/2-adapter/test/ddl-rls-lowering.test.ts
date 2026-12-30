@@ -1,12 +1,12 @@
 import { opaqueSql } from '@internal/sql-relational-core/ast';
-import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codecs';
-import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/data-types';
+import { createPostgresBuiltinCodecLookup } from '@internal/target-postgres/codec-registry';
 import {
   PostgresAlterPolicyRename,
   PostgresCreatePolicy,
   PostgresDisableRowLevelSecurity,
   PostgresDropPolicy,
 } from '@internal/target-postgres/ddl';
+import { createPostgresBuiltinDataTypeLookup } from '@internal/target-postgres/test';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../src/core/types';
 import { createTestPostgresControlAdapter } from './helpers/test-control-adapter';

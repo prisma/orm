@@ -1,11 +1,10 @@
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import {
-  CONTRACT_FORMAT,
   NEWEST_CONTRACT_FORMAT_VERSION,
   type NewestContractFormatVersion,
-  readStoredDocument,
-} from '@internal/contract/internal/format-version';
+} from '@internal/contract/format-version';
 import { isPlainRecord } from '@internal/contract/is-plain-record';
+import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
 import type { Contract } from '@internal/contract/types';
 import { withDerivedToOneRelationNullability } from '@internal/contract-authoring';
 import type { DataTypeLookup } from '@internal/framework-components/codec';
@@ -16,7 +15,8 @@ import {
   type Namespace,
 } from '@internal/framework-components/ir';
 import { composeSqlEntityKinds } from '@internal/sql-contract/entity-kinds';
-import { normalizeSqlDomain, normalizeSqlStorage } from '@internal/sql-contract/normal-form';
+import { normalizeSqlDomain } from '@internal/sql-contract/family-wiring';
+import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
   type SqlModelStorage,
@@ -29,6 +29,7 @@ import {
   createSqlContractSchema,
   resolveSqlToOneRelationStorage,
   validateSqlContractFully,
+  validateSqlFieldsAndVariantStorage,
 } from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -141,6 +142,13 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
       T,
       'target serializer constructTargetContract returns the requested contract subtype'
     >(this.contractFormats[formatVersion].parse(document));
+  }
+
+  /** Reads a contract to run, as a target's `contractFromJson` and client validation do: {@link deserializeContract}, then the field types and polymorphic storage the runtime can honour, which a contract source also refuses as it builds a contract. A stored migration snapshot is read with {@link deserializeContract} alone: it records a contract that was valid when it was written. */
+  deserializeContractAndCheckStorage<T extends TContract = TContract>(json: unknown): T {
+    const contract = this.deserializeContract<T>(json);
+    validateSqlFieldsAndVariantStorage(contract);
+    return contract;
   }
 
   serializeContract(contract: TContract): JsonObject {

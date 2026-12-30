@@ -37,6 +37,7 @@ describe('subjectsOfCalls for models that share a table', () => {
             storageRenames: renamesBetween(tasks, tasks),
             byHand,
             removedVariants: [bug],
+            movedVariants: [],
             origins: NO_RENAMED_ORIGINS,
           },
         ).dataLoss.map(({ subject }) => subject),
@@ -69,6 +70,7 @@ describe('subjectsOfCalls for models that share a table', () => {
             storageRenames: renamesBetween(tasks, tasks),
             byHand,
             removedVariants: [],
+            movedVariants: [],
             origins: NO_RENAMED_ORIGINS,
           },
         ).dataLoss,
@@ -91,6 +93,7 @@ describe('subjectsOfCalls for models that share a table', () => {
           storageRenames: renamesBetween(tasks, tasks),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         }).dataLoss.map(({ subject }) => subject),
       ).toEqual([{ kind: 'field', ...bug, field: 'severity' }]);
@@ -112,6 +115,7 @@ describe('subjectsOfCalls for models that share a table', () => {
           storageRenames: renamesBetween(sharing, sharing),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         }).dataLoss.map(({ subject }) => subject),
       ).toEqual([
@@ -128,9 +132,39 @@ describe('subjectsOfCalls for models that share a table', () => {
           storageRenames: renamesBetween(sharing, sharing),
           byHand,
           removedVariants: [],
+          movedVariants: [],
           origins: NO_RENAMED_ORIGINS,
         }).dataLoss.map(({ subject }) => subject),
       ).toEqual([{ kind: 'field', namespaceId: app, model: 'Admin', field: 'level' }]);
+    });
+  });
+
+  describe('a variant that moves to a table of its own', () => {
+    const tasks = contractOf({
+      Task: { table: 'tasks', fields: { id: 'id', type: 'type' } },
+      Bug: { table: 'tasks', fields: { note: 'note', severity: 'severity' }, base: 'Task' },
+      Chore: { table: 'tasks', fields: { note: 'note' }, base: 'Task' },
+    });
+    const bug = { namespaceId: app, model: 'Bug' };
+    const subjects = (call: ReturnType<typeof losing>) =>
+      subjectsOfCalls([call], {
+        fromContract: tasks,
+        contract: tasks,
+        storageRenames: renamesBetween(tasks, tasks),
+        byHand,
+        removedVariants: [],
+        movedVariants: [bug],
+        origins: NO_RENAMED_ORIGINS,
+      }).dataLoss.map(({ subject }) => subject);
+
+    it('names another variant that stores a dropped column with it', () => {
+      expect(subjects(losing(column('tasks', 'note')))).toEqual([
+        { kind: 'field', namespaceId: app, model: 'Chore', field: 'note' },
+      ]);
+    });
+
+    it('asks nothing about a dropped column only the moving variant stores', () => {
+      expect(subjects(losing(column('tasks', 'severity')))).toEqual([]);
     });
   });
 });

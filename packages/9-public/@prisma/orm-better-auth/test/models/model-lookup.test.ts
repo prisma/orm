@@ -54,7 +54,7 @@ describe('findModel', () => {
     expect(findModel(sqliteContract, 'user', undefined)).toMatchObject({
       kind: 'found',
       name: 'user',
-      namespaceId: '__unbound__',
+      namespaceId: 'unbound',
     });
   });
 

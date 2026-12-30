@@ -1,0 +1,11 @@
+// use prisma-8
+
+model Post {
+  id        Int      @id
+  userId    Int
+  createdAt DateTime
+  title     String?
+
+  @@index([userId, sort(createdAt, Desc)])
+  @@index([sort(title, Asc)], unique: true)
+}

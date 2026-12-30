@@ -2,9 +2,9 @@
 
 A minimal demo showing how to use `@prisma/orm-mariadb`, the package a MariaDB application installs for its database, beside the platform packages it names as peer dependencies. It has the same PSL contract as the MySQL example, with four models, a relation, an enum, the convenience date and time types and the scalar convenience types, and two committed migrations written by `prisma migration plan` against MariaDB 10.11.
 
-`@prisma/orm-mariadb` is Early Access from release 8.0 (see [maturity levels](../../docs/oss/versioning.md#maturity-levels)), and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MariaDB database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. The reads and writes are the MySQL example's, run with `mariadb()`.
+`@prisma/orm-mariadb` is Early Access (see [maturity levels](https://www.prisma.io/docs/versioning-and-support#maturity-levels)), and this example grows with it. Today it shows the control plane, reads and writes: the contract emits, the committed migration applies to an empty MariaDB database, `db verify` and `db sign` pass, planning again from the unchanged contract writes nothing, the ORM writes the seed rows, and the ORM and the SQL builder read them, includes among them. The reads and writes are the MySQL example's, run with `mariadb()`.
 
-MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json`, its hashes and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
+MariaDB has its own target, `mariadb`, built on MySQL's. The target id is part of `contract.json` and every migration, so the MariaDB example keeps its own contract and migrations instead of sharing the MySQL example's.
 
 ## Reading and writing
 
@@ -30,7 +30,7 @@ const db = mariadb({ contract: contractFromJson<Contract>(contractJson), url });
 model Product {
   id        Int                              @id @default(autoincrement())
   name      String                           // varchar(191)
-  price     Decimal(precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
+  price     Decimal(as: string, precision: 10, scale: 2) // decimal(10,2), read as decimal text such as "19.90"
   rating    Float                            // double
   sold      BigInt(as: number)               @default(0) // bigint, read as a number
   inStock   Boolean                          @default(true) // tinyint(1), 0 or 1
@@ -40,7 +40,7 @@ model Product {
 }
 ```
 
-`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
+`src/orm-client/products.ts` creates products, updates their stock and reads the products in stock at a price. A `Decimal(as: string)` reads as the server prints it, padded to the column's scale, so `"19.9"` is read back as `"19.90"`, and a filter on `"19.9"` finds it; a bare `Decimal` reads a `BigNumber` instead. See [Scalar types](../../docs/reference/scalar-types.md#mysql-and-mariadb) for what each type reads, filters and refuses.
 
 ## Setup
 
@@ -67,7 +67,7 @@ pnpm db:sign                                # records the contract the database 
 | `emit:check` | `emit`, then `git diff` | Fails when the committed contract is out of date |
 | `migration:plan` | `prisma migration plan` | Writes a new migration under `migrations/app/` when the contract has changed; name it with `pnpm migration:plan --name <name>` |
 | `db:migrate` | `prisma db migrate` | Applies the migrations the database does not have yet |
-| `db:verify` | `prisma db verify` | Checks the database's marker and schema against the contract |
+| `db:verify` | `prisma db verify` | Checks the database's contract signature and schema against the contract |
 | `db:sign` | `prisma db sign` | Signs a database whose schema satisfies the contract |
 | `test` | `vitest run` | The whole flow against a fresh database at `MARIADB_URL` |
 

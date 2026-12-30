@@ -48,7 +48,7 @@ describe('SqlStorage.namespaces population', () => {
     const publicNamespace = contract.storage.namespaces['public']!;
     expect(publicNamespace.id).toBe('public');
     expect(publicNamespace.entries.table?.['app_user']).toBeDefined();
-    expect(contract.storage.namespaces['__unbound__']).toBeUndefined(); // TML-2916
+    expect(contract.storage.namespaces['unbound']).toBeUndefined(); // TML-2916
   });
 
   it('creates declared namespace slots (initially empty tables) alongside the public default coordinate', () => {
@@ -103,7 +103,7 @@ describe('SqlStorage.namespaces population', () => {
     expect(Object.keys(contract.storage.namespaces).sort()).toEqual(['public']);
     expect(contract.storage.namespaces['public']!.id).toBe('public');
     expect(Object.keys(contract.storage.namespaces['public']!.entries.table ?? {})).toHaveLength(0);
-    expect(contract.storage.namespaces['__unbound__']).toBeUndefined(); // TML-2916
+    expect(contract.storage.namespaces['unbound']).toBeUndefined(); // TML-2916
   });
 
   it('accepts declared namespaces with a createNamespace factory', () => {

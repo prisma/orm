@@ -1,5 +1,5 @@
 import type { ContractField, ContractModel, ContractValueObject } from '@internal/contract/types';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { MongoModelStorage } from './contract-types';
 import { modelAndBasesOf } from './mongo-models';
 
@@ -22,7 +22,7 @@ export function ownStoredNamesOf(model: StoredNamesModel): Readonly<Record<strin
     Object.keys(model.fields).map((name) => {
       const entry = Object.hasOwn(storageFields, name) ? storageFields[name] : undefined;
       if (entry === undefined) {
-        throw new InternalError(`Field "${name}" has no entry in its model's storage.fields`);
+        throw new InvariantError(`Field "${name}" has no entry in its model's storage.fields`);
       }
       return [name, entry.field];
     }),
@@ -41,7 +41,7 @@ export function ownStoredNameOf(model: StoredNamesModel, fieldName: string): str
   const storedNames = ownStoredNamesOf(model);
   const storedName = Object.hasOwn(storedNames, fieldName) ? storedNames[fieldName] : undefined;
   if (storedName === undefined) {
-    throw new InternalError(`Model has no field "${fieldName}"`);
+    throw new InvariantError(`Model has no field "${fieldName}"`);
   }
   return storedName;
 }

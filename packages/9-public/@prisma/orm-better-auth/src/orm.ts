@@ -1,8 +1,10 @@
-import type { and } from '@prisma/orm-family-sql/orm-client';
+import type { SqlStorage } from '@prisma/orm-family-sql/contract/types';
+import type { Condition as OrmCondition } from '@prisma/orm-family-sql/orm-client';
+import type { Contract } from '@prisma/orm-framework/contract/types';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 
 /** A filter the ORM client's `and`, `or` and `where` accept. */
-export type Condition = Parameters<typeof and>[number];
+export type Condition = OrmCondition<Contract<SqlStorage>>;
 
 export type Row = Record<string, unknown>;
 
@@ -40,7 +42,7 @@ export interface OrmCollection {
     build: (aggregates: { count(): unknown }) => Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
   create(data: Row): Promise<Row>;
-  update(data: Row): Promise<Row | null>;
+  updateFirst(data: Row): Promise<Row | null>;
   updateAndCount(data: Row): Promise<number>;
   deleteAndCount(): Promise<number>;
 }
@@ -56,7 +58,7 @@ const collectionMethods = [
   'all',
   'aggregate',
   'create',
-  'update',
+  'updateFirst',
   'updateAndCount',
   'deleteAndCount',
 ] as const satisfies readonly (keyof OrmCollection)[];

@@ -1,14 +1,10 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import { enrichContract } from '@internal/cli/control-api';
+import { enrichContract } from '@internal/cli/test';
 import sql from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
-import {
-  postgres18,
-  postgresContractCapabilities,
-  postgresDriver,
-} from '@internal/postgres/config';
+import { postgres18, postgresDriver } from '@internal/postgres/config';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { sqlEmission } from '@internal/sql-contract-emitter';
 import { prisma7Contract } from '@internal/sql-contract-prisma7/provider';
@@ -27,7 +23,7 @@ async function load(schema: string) {
   const schemaPath = join(mkdtempSync(join(tmpdir(), 'psl-block-comments-')), 'schema.prisma');
   writeFileSync(schemaPath, schema, 'utf-8');
   return prismaContract(schemaPath, {
-    capabilities: postgresContractCapabilities([...postgres18, ...postgresDriver]),
+    requiredCapabilities: [...postgres18, ...postgresDriver],
     target: postgresPackRef,
     createNamespace: postgresCreateNamespace,
   }).source.load({
@@ -40,7 +36,6 @@ async function load(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
 }
 
@@ -50,7 +45,10 @@ async function loadPrisma7(schema: string) {
     'schema.prisma',
   );
   writeFileSync(schemaPath, schema, 'utf-8');
-  return prisma7Contract(schemaPath, { binding: prisma7PostgresBinding }).source.load({
+  return prisma7Contract(schemaPath, {
+    binding: prisma7PostgresBinding,
+    requiredCapabilities: [...postgres18, ...postgresDriver],
+  }).source.load({
     composedExtensions: [],
     defaultNamespaceId: stack.target.defaultNamespaceId,
     composedExtensionContracts: new Map(),
@@ -60,7 +58,6 @@ async function loadPrisma7(schema: string) {
     controlMutationDefaults: stack.controlMutationDefaults,
     generatorFunctions: stack.generatorFunctions,
     resolvedInputs: [schemaPath],
-    capabilities: stack.capabilities,
   });
 }
 

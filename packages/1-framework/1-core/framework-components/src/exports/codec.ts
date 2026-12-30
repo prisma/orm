@@ -41,12 +41,18 @@ export type {
   ScalarFieldDeclarationBuilder,
 } from '../shared/column-spec';
 export { column } from '../shared/column-spec';
+export type { ValidatorDescription } from '../shared/contributed-schema-issues';
+export { contributedSchemaIssues } from '../shared/contributed-schema-issues';
 export type {
   Cast,
   DataType,
   DataTypeId,
   DataTypeLookup,
+  DataTypeParamKeys,
+  DataTypeParamKeysOf,
+  DataTypeParamKind,
   DataTypeParams,
+  DataTypeParamsDeclaration,
   DataTypeParamsProblem,
   DataTypeReader,
   DataTypeSpec,
@@ -63,11 +69,8 @@ export {
   dataTypeParams,
   dataTypeParamsProblem,
   dataTypeValuesEqual,
-  objectSchemaKeys,
   requiredParamKeys,
-  requiredSchemaKeys,
   requireValueOf,
-  schemaKeysAllowing,
 } from '../shared/data-type';
 export { DATA_TYPE_ID_PATTERN } from '../shared/data-type-id-pattern';
 export type { DateTimeShape, DateTimeStoredTextOptions } from '../shared/date-time-stored-form';
@@ -98,9 +101,7 @@ export type {
 } from '../shared/number-classifier';
 export {
   createNumberClassifier,
-  isNumeralText,
   signedRange,
-  storedNumeralText,
 } from '../shared/number-classifier';
 export { numeralText } from '../shared/numeral-text';
 export {
@@ -110,7 +111,6 @@ export {
   renderTsLiteral,
 } from '../shared/render-ts-literal';
 export {
-  CONTRACT_CODEC_DESCRIPTOR_MISSING,
   codecForRef,
   materializeCodec,
   resolveCodecDescriptorOrThrow,

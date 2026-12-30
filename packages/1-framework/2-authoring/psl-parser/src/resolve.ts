@@ -1,4 +1,5 @@
 import type { PslSpan } from '@internal/framework-components/psl-ast';
+import type { NonExhaustive } from '@internal/utils/types';
 import type { PslSources } from './source-file';
 import type {
   AttributeArgListAst,
@@ -12,7 +13,7 @@ import { printSyntax } from './syntax/ast-helpers';
 import type { SyntaxNode } from './syntax/red';
 
 export interface ResolvedAttributeArg {
-  readonly kind: 'positional' | 'named';
+  readonly kind: NonExhaustive<'positional' | 'named'>;
   readonly name?: string;
   readonly value: string;
   readonly expression?: ExpressionAst;

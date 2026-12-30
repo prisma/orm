@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, index, model } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
@@ -451,5 +451,42 @@ describe('mongo contract builder — discriminator values', () => {
         },
       }),
     );
+  });
+});
+
+describe('mongo contract builder — the document id of a variant', () => {
+  const shapes = (baseHasId: boolean) =>
+    defineContract({ family: mongoFamilyPack, target: mongoTargetPack }, ({ field, model }) => {
+      const id = field.scalar(type.Int32()).mongo({ field: '_id' });
+      const kind = field.scalar(type.String());
+      const Shape = model('Shape', {
+        collection: 'shapes',
+        fields: baseHasId ? { id, kind } : { kind },
+        discriminator: { field: 'kind', variants: { Circle: { value: 'circle' } } },
+      });
+      const Circle = model('Circle', {
+        collection: 'shapes',
+        base: Shape,
+        fields: { id, radius: field.scalar(type.Int32()) },
+      });
+      return { models: { Shape, Circle } };
+    });
+
+  it('is refused when the base declares none', () => {
+    expect(() => shapes(false)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.COLLECTION_INVALID',
+        meta: {
+          modelName: 'Circle',
+          fieldName: 'id',
+          baseModel: 'Shape',
+          reason: 'document-id-on-variant',
+        },
+      }),
+    );
+  });
+
+  it('may restate the one its base declares', () => {
+    expect(() => shapes(true)).not.toThrow();
   });
 });

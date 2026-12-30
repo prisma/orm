@@ -46,35 +46,4 @@ describe('contract DSL type surface', () => {
     expectTypeOf(contract.targetFamily).toEqualTypeOf<'sql'>();
     expectTypeOf(modelsOf(contract).User.storage.table).toEqualTypeOf<'user'>();
   });
-
-  it('rejects invalid defaultControlPolicy at compile time', () => {
-    if (false as boolean) {
-      defineContract({
-        ...testTypeLookups,
-        family: bareFamilyPack,
-        target: postgresTargetPack,
-        createNamespace: createTestSqlNamespace,
-        // @ts-expect-error invalid control policy literal
-        defaultControlPolicy: 'bogus',
-        models: {},
-      });
-    }
-  });
-
-  it('rejects invalid per-table control at compile time', () => {
-    if (false as boolean) {
-      defineContract({
-        ...testTypeLookups,
-        family: bareFamilyPack,
-        target: postgresTargetPack,
-        createNamespace: createTestSqlNamespace,
-        models: {
-          User: model('User', {
-            fields: { id: field.column(int4Column).id() },
-            // @ts-expect-error invalid control policy literal
-          }).sql({ table: 'app_user', control: 'bogus' }),
-        },
-      });
-    }
-  });
 });

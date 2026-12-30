@@ -98,13 +98,20 @@ describe('an extension pack installed next to the facade it extends', () => {
     ).toContain('variable dimensions ok');
   });
 
-  it('requires its target shell as an exact-pinned peer, not a dependency', () => {
+  it('requires its target shell as a peer at the planned range, not a dependency', () => {
     const manifest: unknown = JSON.parse(readFileSync(join(installedDir, 'package.json'), 'utf8'));
     const { dependencies, peerDependencies } = Object(manifest) as {
       dependencies?: Record<string, string>;
       peerDependencies?: Record<string, string>;
     };
-    expect(peerDependencies?.[targetShell]).toBe(workspaceVersion);
+    const { peerDependencies: committedPeers }: { peerDependencies: Record<string, string> } =
+      JSON.parse(
+        readFileSync(
+          join(repoRoot, 'packages/9-public/@prisma/orm-extension-pgvector/package.json'),
+          'utf8',
+        ),
+      );
+    expect(`workspace:${peerDependencies?.[targetShell]}`).toBe(committedPeers[targetShell]);
     expect(dependencies?.[targetShell]).toBeUndefined();
   });
 

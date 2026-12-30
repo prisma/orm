@@ -1,8 +1,6 @@
 import type { StorageTable } from '@internal/sql-contract/types';
 import type { TableProxy } from './table-proxy';
 
-export type CapabilitiesBase = Record<string, Record<string, boolean>>;
-
 type NamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 // The application-domain models the table-proxy helpers read to map a storage
@@ -22,7 +20,7 @@ export type TableProxyContract = {
   readonly storage: {
     readonly namespaces: Readonly<Record<string, { readonly entries: NamespaceEntries }>>;
   };
-  readonly capabilities: CapabilitiesBase;
+  readonly requiredCapabilities: readonly string[];
 };
 
 type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =
@@ -31,7 +29,7 @@ type TablesInNamespace<NS extends { readonly entries: NamespaceEntries }> =
     : Readonly<Record<string, StorageTable>>;
 
 // Union of every table name declared in any namespace of `C`. Replaces
-// the prior `UnboundTables<C>` indexing (which only saw `__unbound__`).
+// the prior `UnboundTables<C>` indexing (which only saw the `unbound` namespace).
 export type UnboundTables<C extends TableProxyContract> = {
   readonly [Name in TableNamesAcrossNamespaces<C>]: TableInAnyNamespace<C, Name>;
 };

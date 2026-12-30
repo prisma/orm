@@ -5,14 +5,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import postgresAdapter from '@internal/adapter-postgres/control';
 import postgresControlDriver from '@internal/driver-postgres/control';
-import sql, { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import sql from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
-import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import postgres from '@internal/target-postgres/control';
 import { prisma7PostgresBinding } from '@internal/target-postgres/prisma7-binding';
 import { createDevDatabase, type DevDatabase, timeouts, withClient } from '@repo/test-utils';
 import { join } from 'pathe';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPrismaTables } from '../postgres-bootstrap';
 import { postgresFrameworkComponents } from '../scalar-lists/psl-list-authoring';
 import { loadPrisma7Schema } from './load-prisma7-schema';
 
@@ -72,6 +74,7 @@ describe('a Prisma 7 default a Date cannot hold, migrated by Prisma 8', {
           snapshotsImportPath: '../../snapshots',
         });
         if (planned.kind !== 'success') throw new Error(JSON.stringify(planned));
+        await createPrismaTables(driver);
         const run = await postgres.createRunner(familyInstance).execute({
           driver,
           perSpaceOptions: [
@@ -80,7 +83,7 @@ describe('a Prisma 7 default a Date cannot hold, migrated by Prisma 8', {
               plan: planned.plan,
               migrationEdges: [
                 buildFabricatedMigrationEdge({
-                  currentMarkerStorageHash: planned.plan.origin?.storageHash,
+                  currentSignatureStorageHash: planned.plan.origin?.storageHash,
                   destinationStorageHash: planned.plan.destination.storageHash,
                   operationCount: planned.plan.operations.length,
                 }),

@@ -1,5 +1,5 @@
 import type { JsonValue } from '@internal/contract/types';
-import type { BsonValue } from '@internal/target-mongo/codec-types';
+import type { BsonValue } from '@internal/mongo-value';
 import { Binary, type Code, DBRef, Decimal128, Long, type MinKey, ObjectId } from 'mongodb';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { timeouts, withMongoPort } from '../../_harness/mongo';

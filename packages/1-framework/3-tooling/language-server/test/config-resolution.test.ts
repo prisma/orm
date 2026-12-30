@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import type { PrismaConfig } from '@internal/config-loader';
+import type { PrismaConfig } from '@internal/config/config-types';
 import * as configLoader from '@internal/config-loader';
 import {
   type CliStructuredError,
@@ -17,7 +17,8 @@ import {
 } from '@internal/framework-components/components';
 import type { ControlStack } from '@internal/framework-components/control';
 import * as control from '@internal/framework-components/control';
-import { jsonValue, mapBlock } from '@internal/psl-parser';
+import { mapBlock } from '@internal/psl-parser';
+import { jsonValue } from '@internal/psl-parser/test';
 import { notOk, ok } from '@internal/utils/result';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
@@ -76,7 +77,6 @@ function stubStackWithContext(): ControlStack {
       generatorDescriptors: [],
     },
     generatorFunctions: stubGeneratorFunctions,
-    capabilities: { demo: { scalarList: true } },
   } as unknown as ControlStack;
 }
 
@@ -172,7 +172,7 @@ describe('resolveConfigInputs', { timeout: timeouts.coldTransformImport }, () =>
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });
@@ -212,7 +212,7 @@ describe('resolveConfigInputs', { timeout: timeouts.coldTransformImport }, () =>
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });
@@ -284,7 +284,7 @@ describe('control-stack input derivation', () => {
 
     expect(result.controlStack).toEqual({
       scalarTypes: [],
-      defaultNamespaceId: '__unbound__',
+      defaultNamespaceId: 'unbound',
       pslBlockDescriptors: {},
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
     });
@@ -370,7 +370,6 @@ describe('interpretation resolution', () => {
     expect(context?.codecLookup).toBe(stack.codecLookup);
     expect(context?.controlMutationDefaults).toBe(stack.controlMutationDefaults);
     expect(context?.generatorFunctions).toBe(stack.generatorFunctions);
-    expect(context?.capabilities).toBe(stack.capabilities);
     expect(context?.resolvedInputs).toEqual([pathToFileURL('/abs/schema.prisma').toString()]);
     expect(context?.defaultNamespaceId).toBe('demo_default');
   });

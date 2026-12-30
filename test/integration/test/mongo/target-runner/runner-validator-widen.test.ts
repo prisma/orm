@@ -1,10 +1,8 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import type { MigrationPlan } from '@internal/framework-components/control';
-import {
-  type AggregateMigrationEdgeRef,
-  buildFabricatedMigrationEdge,
-} from '@internal/migration-tools/aggregate';
+import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import {
@@ -21,6 +19,7 @@ import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
 
 const controlAdapter = new MongoControlAdapterImpl();
 
@@ -46,7 +45,7 @@ afterAll(async () => {
 function synthEdges(plan: MigrationPlan): readonly AggregateMigrationEdgeRef[] {
   return [
     buildFabricatedMigrationEdge({
-      currentMarkerStorageHash: plan.origin?.storageHash,
+      currentSignatureStorageHash: plan.origin?.storageHash,
       destinationStorageHash: plan.destination.storageHash,
       operationCount: plan.operations.length,
     }),
@@ -58,6 +57,7 @@ beforeEach(async () => {
   for (const col of collections) {
     await db.dropCollection(col['name'] as string);
   }
+  await createPrismaCollections(db);
 });
 
 function makeContractWithValidator(
@@ -76,7 +76,7 @@ function makeContractWithValidator(
     target: 'mongo',
     targetFamily: 'mongo',
     profileHash: 'test-profile',
-    capabilities: {},
+    requiredCapabilities: [],
     extensions: {},
     meta: {},
     roots: {},
@@ -84,8 +84,8 @@ function makeContractWithValidator(
     storage: {
       storageHash,
       namespaces: {
-        __unbound__: {
-          id: '__unbound__',
+        unbound: {
+          id: 'unbound',
           kind: 'mongo-namespace',
           entries: { collection: { [collectionName]: collection } },
         },
@@ -136,7 +136,7 @@ describe('MongoMigrationRunner - validator widen', () => {
       validationAction: 'error',
     });
 
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -159,6 +159,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -202,9 +203,9 @@ describe('MongoMigrationRunner - validator widen', () => {
     expect(liveProperties).toBeDefined();
     expect(liveProperties).toHaveProperty('avatarUrl');
 
-    // Marker must have advanced to the destination hash.
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    // Signature must have advanced to the destination hash.
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
   });
 
   it('emits no operations when origin and destination validators are identical', async () => {
@@ -234,6 +235,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: originIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -257,7 +259,7 @@ describe('MongoMigrationRunner - validator widen', () => {
       validationAction: 'error',
     });
 
-    await controlAdapter.initMarker(new MongoControlDriver(db, client), 'app', {
+    await controlAdapter.initSignature(new MongoControlDriver(db, client), 'app', {
       storageHash: 'origin',
       profileHash: 'p1',
     });
@@ -285,6 +287,7 @@ describe('MongoMigrationRunner - validator widen', () => {
 
     const planner = new MongoMigrationPlanner();
     const planResult = planner.plan({
+      spaceId: 'app',
       contract: destContract,
       schema: staleOriginIR,
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
@@ -324,8 +327,8 @@ describe('MongoMigrationRunner - validator widen', () => {
     expect(result.value.operationsExecuted).toBe(0);
 
     // The apply still succeeds: live schema already satisfies the contract, so verify
-    // passes and the marker advances to the destination hash.
-    const marker = await controlAdapter.readMarker(new MongoControlDriver(db, client), 'app');
-    expect(marker?.storageHash).toBe('dest');
+    // passes and the signature advances to the destination hash.
+    const signature = await controlAdapter.readSignature(new MongoControlDriver(db, client), 'app');
+    expect(signature?.storageHash).toBe('dest');
   });
 });

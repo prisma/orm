@@ -61,7 +61,7 @@ import {
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { computeMigrationHash } from '@internal/migration-tools/hash';
-import { readMigrationPackage } from '@internal/migration-tools/io';
+import { readMigrationPackage } from '@internal/migration-tools/migration-reading';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 

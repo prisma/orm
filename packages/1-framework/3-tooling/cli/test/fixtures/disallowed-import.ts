@@ -1,4 +1,5 @@
-import { defineContract, field, model } from '@internal/sql-contract-ts/contract-builder';
+import { field, model } from '@internal/sql-contract-ts/contract-builder';
+import { defineContract } from '@internal/sql-contract-ts/test';
 // @ts-expect-error - This import is intentionally disallowed for testing
 import { something } from 'some-other-package';
 import { createTestSqlNamespace } from '../../../../../2-sql-family/1-core/contract/test/test-support';

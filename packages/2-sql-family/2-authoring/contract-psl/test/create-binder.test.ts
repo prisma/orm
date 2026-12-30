@@ -124,10 +124,14 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       ...fixtureInterpreterTypes,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     };
 
-    const { binder, diagnostics } = createBinder({ symbolTable, sources, context });
+    const { binder, diagnostics } = createBinder({
+      capabilityMixins: [],
+      symbolTable,
+      sources,
+      context,
+    });
 
     expect(diagnostics).toEqual([
       {
@@ -234,10 +238,9 @@ describe('createBinder', () => {
       generatorFunctions: EMPTY_GENERATOR_FUNCTIONS,
       ...fixtureInterpreterTypes,
       resolvedInputs: [],
-      capabilities: { sql: { scalarList: true } },
     };
 
-    const { diagnostics } = createBinder({ symbolTable, sources, context });
+    const { diagnostics } = createBinder({ capabilityMixins: [], symbolTable, sources, context });
 
     expect(diagnostics).toEqual([
       {

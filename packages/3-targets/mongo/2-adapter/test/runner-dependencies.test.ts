@@ -54,6 +54,18 @@ describe('extractDb', () => {
   });
 });
 
+describe('MongoControlAdapterImpl', () => {
+  it('names the missing db when a driver with execute() has none', async () => {
+    await expect(
+      new MongoControlAdapterImpl().deleteSignature(fakeControlDriver(null), 'app', 'sha256:x'),
+    ).rejects.toMatchObject({
+      code: 'CONFIG.VALIDATION_FAILED',
+      message:
+        'Expected a Mongo control driver with an execute() method and a db, as create() of `@prisma/orm-target-mongo/driver/control` returns.',
+    });
+  });
+});
+
 describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
   it('uses the control driver as the runner driver', () => {
     const driver = fakeControlDriver();
@@ -61,14 +73,14 @@ describe('MongoControlAdapterImpl.createRunnerDependencies', () => {
     expect(deps.driver).toBe(driver);
   });
 
-  it('routes marker operations through the control adapter with the control driver', async () => {
+  it('routes signature operations through the control adapter with the control driver', async () => {
     const adapter = new MongoControlAdapterImpl();
-    const readMarker = vi.spyOn(adapter, 'readMarker').mockResolvedValue(null);
+    const readSignature = vi.spyOn(adapter, 'readSignature').mockResolvedValue(null);
     const driver = fakeControlDriver();
 
-    await adapter.createRunnerDependencies(driver).markerOps.readMarker('app');
+    await adapter.createRunnerDependencies(driver).prismaCollectionOps.readSignature('app');
 
-    expect(readMarker).toHaveBeenCalledWith(driver, 'app');
+    expect(readSignature).toHaveBeenCalledWith(driver, 'app');
   });
 
   it('routes introspection through the control adapter with the control driver', async () => {

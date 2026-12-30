@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { CrossReferenceSchema, crossRef } from '../src/cross-reference';
 
 describe('crossRef', () => {
-  it('defaults the namespace to __unbound__ when omitted', () => {
-    expect(crossRef('User')).toStrictEqual({ namespace: '__unbound__', model: 'User' });
+  it('defaults the namespace to unbound when omitted', () => {
+    expect(crossRef('User')).toStrictEqual({ namespace: 'unbound', model: 'User' });
   });
 
   it('uses the provided namespace when supplied', () => {

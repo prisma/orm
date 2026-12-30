@@ -7,7 +7,7 @@ import { type MongoContract, validateMongoStorage } from '@internal/mongo-contra
 import type { ParseDiagnostic, SourceFile } from '@internal/psl-parser/syntax';
 import { parse } from '@internal/psl-parser/syntax';
 import { blindCast } from '@internal/utils/casts';
-import { InternalError } from '@internal/utils/internal-error';
+import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { dirname, extname, join, normalize } from 'pathe';
@@ -94,7 +94,7 @@ export function prisma6Contract(
       async load(context) {
         const [absolutePath] = context.resolvedInputs;
         if (absolutePath === undefined) {
-          throw new InternalError(
+          throw new InvariantError(
             'prisma6Contract: context.resolvedInputs is empty. The CLI config loader should populate it from source.inputs.',
           );
         }

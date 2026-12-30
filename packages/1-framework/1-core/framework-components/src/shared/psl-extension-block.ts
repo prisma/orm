@@ -23,6 +23,8 @@ export type PslDiagnosticCode =
   | 'PSL_INVALID_DEFAULT_VALUE'
   | 'PSL_INVALID_ENUM_MEMBER'
   | 'PSL_INVALID_TYPES_MEMBER'
+  /** A line inside a `capabilities` block, or a `capabilities` mixin, that is neither a capability key such as `db.returning` nor an inclusion `+Name`. */
+  | 'PSL_INVALID_CAPABILITIES_MEMBER'
   | 'PSL_INVALID_QUALIFIED_TYPE'
   /**
    * A qualified name (e.g. a dotted type or attribute reference) is structurally
@@ -104,7 +106,8 @@ export type PslDiagnosticCode =
    * are first-wins and anchored on later name spans.
    */
   | 'PSL_DUPLICATE_DECLARATION'
-  | 'PSL_UNRESOLVED_REFERENCE';
+  | 'PSL_UNRESOLVED_REFERENCE'
+  | (`PSL_${string}` & {});
 
 /**
  * A PSL diagnostic code contributed by a family or target package (e.g. an

@@ -38,7 +38,7 @@ function sampleContractIR(storageHash: string = HASH_A): ContractIR {
             },
           },
           relations: {},
-          storage: { namespaceId: '__unbound__', table: 'users', namespace: 'public' },
+          storage: { namespaceId: 'unbound', table: 'users', namespace: 'public' },
         },
       },
       roots: {},

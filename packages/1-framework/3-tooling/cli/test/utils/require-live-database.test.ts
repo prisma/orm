@@ -22,14 +22,17 @@ describe('requireLiveDatabase', () => {
     expect(error?.meta?.['missingFlags']).toEqual(['--db']);
   });
 
-  it('reports an empty missingFlags list when only the driver is missing', () => {
+  it('asks for a driver when only the driver is missing, as a run does', () => {
     const error = requireLiveDatabase({
       dbConnection: 'postgres://localhost/test',
       hasDriver: false,
       why: 'needs driver',
+      commandName: 'db migrate --dry-run',
     });
-    expect(error?.code).toBe('CONFIG.DB_CONNECTION_REQUIRED');
-    expect(error?.meta?.['missingFlags']).toEqual([]);
+    expect({ code: error?.code, why: error?.why }).toEqual({
+      code: 'CONFIG.DRIVER_REQUIRED',
+      why: 'Config.driver is required for db migrate --dry-run',
+    });
   });
 
   it('flags --db when both are missing', () => {

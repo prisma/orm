@@ -650,9 +650,9 @@ SQL ORM client:
 ```diff
 - import type { DefaultModelRow } from '@prisma/orm-postgres/orm-client';
 - function touchAll<M extends 'User' | 'Post'>(rows: Collection<Contract, M>, data: Partial<DefaultModelRow<Contract, M>>) {
-+ import type { ScalarUpdateInput } from '@prisma/orm-postgres/orm-client';
++ import { all, type ScalarUpdateInput } from '@prisma/orm-postgres/orm-client';
 + function touchAll<M extends 'User' | 'Post'>(rows: Collection<Contract, M>, data: ScalarUpdateInput<Contract, M>) {
-    return rows.where({}).updateAndCount(data);
+    return rows.where(all()).updateAndCount(data);
   }
 ```
 
@@ -866,6 +866,8 @@ The interceptors move under one `intercept` object:
 ### Rename the context type and the execution id
 
 `RuntimeMiddlewareContext` is now `ActivityContext`, and `SqlMiddlewareContext` and `MongoMiddlewareContext` extend it. A SQL middleware imports `SqlMiddleware` and `SqlMiddlewareContext` from `@prisma/orm-postgres/family-runtime` (or `@prisma/orm-sqlite/family-runtime`), a Mongo middleware imports `MongoMiddleware` and `MongoMiddlewareContext` from `@prisma/orm-mongo/family-runtime`, and a cross-family middleware imports `CrossFamilyMiddleware` and `ActivityContext` from `@prisma/orm-framework/components/runtime`. `ctx.planExecutionId` is removed; use `activity.id`, a fresh id for each activity that every hook of the activity sees. A log detail or field that carried `planExecutionId: ctx.planExecutionId` becomes `activityId: activity.id`. Keep per-statement state in `ctx.state(key)` instead of a `WeakMap` keyed by the plan: each activity has its own state, and middleware that use the same key share the object. `AfterQueryResult`, `AfterExecuteResult` and `AfterTransactionResult` are removed; use `ActivityEndedResult` and `ActivityFinalizedResult`.
+
+Prisma 8.0 no longer passes on `ActivityEndedResult` or `ActivityFinalizedResult` through `@prisma/orm-postgres/family-runtime` or `@prisma/orm-sqlite/family-runtime`. Import them from the facade's `components/runtime`, such as `@prisma/orm-postgres/components/runtime`.
 
 ### Abort phases and already-aborted calls
 

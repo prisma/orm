@@ -159,6 +159,7 @@ describe('flattenPackage', () => {
         './named: export norm = normalize from pathe',
         './default: export paths = default from pathe',
         './named: export res = resolve from pathe',
+        './type-star: everything from pathe/utils, as types',
         './types: export type join from pathe',
         './types: export type norm = normalize from pathe',
         './types: export type res = resolve from pathe',

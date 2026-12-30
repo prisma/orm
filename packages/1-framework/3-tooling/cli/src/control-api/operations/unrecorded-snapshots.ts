@@ -4,7 +4,7 @@ import {
   type SnapshotContentVerifier,
 } from '@internal/migration-tools/contract-snapshot-store';
 import { MigrationToolsError } from '@internal/migration-tools/errors';
-import { isInternalError } from '@internal/utils/internal-error';
+import { isInvariantError } from '@internal/utils/invariant-error';
 import { join } from 'pathe';
 import type { UnrecordedSnapshot } from '../types';
 import { reasonOf } from './caught-errors';
@@ -29,23 +29,6 @@ export async function unrecordedSnapshotsOnPath(
   return found;
 }
 
-/** Hands `listener` each migration on the path whose snapshot the run cannot record; nothing is read without a listener. */
-export async function reportUnrecordedSnapshots(
-  resolutions: readonly OrderedResolution[],
-  migrationsDir: string,
-  verifySnapshotContent: SnapshotContentVerifier | undefined,
-  listener: ((unrecorded: UnrecordedSnapshot) => void) | undefined,
-): Promise<void> {
-  if (listener === undefined) return;
-  for (const unrecorded of await unrecordedSnapshotsOnPath(
-    resolutions,
-    migrationsDir,
-    verifySnapshotContent,
-  )) {
-    listener(unrecorded);
-  }
-}
-
 async function snapshotProblem(
   migrationsDir: string,
   hash: string,
@@ -55,7 +38,7 @@ async function snapshotProblem(
     await readContractSnapshotJson(migrationsDir, hash, verifySnapshotContent);
     return undefined;
   } catch (error) {
-    if (isInternalError(error)) return undefined;
+    if (isInvariantError(error)) return undefined;
     if (MigrationToolsError.is(error) && error.code === 'MIGRATION.CONTRACT_SNAPSHOT_MISSING') {
       return undefined;
     }

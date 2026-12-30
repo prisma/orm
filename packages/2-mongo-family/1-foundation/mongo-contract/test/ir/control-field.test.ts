@@ -51,9 +51,8 @@ describe('Mongo contract schema control fields', () => {
   });
 
   it('rejects a collection carrying a non-ControlPolicy string', () => {
-    expect(schema(minimalContract({ collectionControl: 'bogus' })) instanceof type.errors).toBe(
-      true,
-    );
+    const result = schema(minimalContract({ collectionControl: 'bogus' }));
+    expect(result instanceof type.errors ? result.summary : 'accepted').toMatch(/bogus/);
   });
 
   it('accepts a contract carrying defaultControlPolicy', () => {
@@ -63,8 +62,7 @@ describe('Mongo contract schema control fields', () => {
   });
 
   it('rejects a contract carrying a non-ControlPolicy defaultControlPolicy', () => {
-    expect(schema(minimalContract({ defaultControlPolicy: 'bogus' })) instanceof type.errors).toBe(
-      true,
-    );
+    const result = schema(minimalContract({ defaultControlPolicy: 'bogus' }));
+    expect(result instanceof type.errors ? result.summary : 'accepted').toMatch(/bogus/);
   });
 });

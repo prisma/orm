@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "Raw SQL is a value of the data type `sql/expression`"
+description: "Every place in a schema that holds raw SQL, such as a default, an index condition, a check, a policy or `Raw(...)`, takes a `sql` literal and refuses a plain string. So does the TypeScript builder, except in `.default({ kind: 'function', … })`. `${…}` takes only `sql` values. The only tag is `sql`, without a prefix for the database. Prisma never parses the SQL; only `@default` checks its text."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 268 — Raw SQL is a value of the data type `sql/expression`
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted. Built: the data type, the `sql` tag, the six PSL places, the TypeScript builder's `sql` values and `sql` values in generated migration files.
 **Date:** 2026-09-30
@@ -135,7 +144,7 @@ The `sql` template tag returns a `SqlExpression`, a value of `sql/expression` wh
 
 The tag accepts other `sql` values inside `${…}` and refuses anything else there (`CONTRACT.SQL_EXPRESSION_INTERPOLATION`). Each line of an interpolated value after its first takes the indentation of the template line it sits on, so the joined text is what the author sees. The tag then canonicalizes the whole text once, and a multi-line value inside an indented template stores the same text as the PSL literal of the same SQL. The `SqlExpression` constructor canonicalizes too, so no way of making a value skips it; a NUL character or an oversize text is `CONTRACT.SQL_EXPRESSION_INVALID`. `SqlExpression` is a class, so an object literal such as `{ text: 'x' }` is not assignable to it and is not mistaken for a literal default. Lowering reads each field through `requireSqlExpression`, which refuses anything else with `CONTRACT.ARGUMENT_INVALID` for JavaScript that is not type-checked.
 
-The tag interpolates only `sql` values, unlike the query lane's `db.raw.sql` (ADR 247), which binds `${…}` values as parameters. Contract SQL becomes DDL, and DDL has no parameters, so a value interpolated into it would have to be pasted into the text. Two deprecated forms still take a string: `.defaultSql()`, which TML-3286 removes at 8.0.0, and `.default({ kind: 'function', expression })`. Both store the string as written, without canonicalization.
+The tag interpolates only `sql` values, unlike the query lane's `db.raw.sql` (ADR 247), which binds `${…}` values as parameters. Contract SQL becomes DDL, and DDL has no parameters, so a value interpolated into it would have to be pasted into the text. The two tags also read backslashes differently: this one sends `\n` as a backslash and an "n", and `db.raw.sql` sends a line break ([ADR 247](<./ADR 247 - Whole-query raw SQL is the fragment mechanism at statement position.md#amendment-2026-12-24-how-a-raw-template-reads-backslashes>), "Amendment 2026-12-24"). One form still takes a string: `.default({ kind: 'function', expression })`, which stores the string as written, without canonicalization and without the checks `.default()` makes on a `sql` value. `.defaultSql()` took a string the same way until it was removed before release 8.0.
 
 Why: PSL removes the common indentation of a multi-line literal, and a TypeScript template string keeps it. Without the tag, the same SQL would get the same wire name but different text in `contract.json`, and PSL and TypeScript would stop emitting byte-identical contracts (ADR 129). Interpolation exists because TypeScript contracts reuse a predicate across policies; without it, authors would build SQL some other way and skip the canonicalization.
 

@@ -8,8 +8,8 @@ import testExternalSpaceExtension from '../../../../contract-space-fixture/exter
 import { contract } from './contract';
 
 // Declares an all-external contract-space extension (head ref, zero
-// migration packages) alongside a normal app contract — the Supabase
-// shape. Used by the migrate external-space e2e tests.
+// migration packages) alongside a normal app contract. Used by the
+// migrate external-space e2e tests.
 export default definePrismaConfig({
   orm: ormConfig({
     family: sql,

@@ -33,6 +33,13 @@ describe('the MariaDB target descriptor', () => {
     });
   });
 
+  it("states MySQL's query operation types at its own operation-types subpath", () => {
+    expect(mariadbTargetDescriptorMeta.types.queryOperationTypes.import).toEqual({
+      ...mysqlPack.types.queryOperationTypes.import,
+      package: '@internal/target-mariadb/operation-types',
+    });
+  });
+
   it('builds a control target whose instance and descriptor carry the MariaDB target id', () => {
     expect({
       instance: mariadbControlTarget.create(),

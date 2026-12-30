@@ -1,6 +1,6 @@
 import type { Contract, StorageHashBase } from '@internal/contract/types';
 import type { ContractWithTypeMaps, TypeMaps } from '@internal/sql-contract/types';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { expectTypeOf, test } from 'vitest';
 import { Collection } from '../src/collection';
 import type { CreateInput, DefaultModelRow } from '../src/types';
@@ -23,7 +23,7 @@ type EnumCodecTypes = {
 };
 
 type EnumFieldOutputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -32,7 +32,7 @@ type EnumFieldOutputTypes = {
 };
 
 type EnumFieldInputTypes = {
-  __unbound__: {
+  unbound: {
     User: {
       role: 'user' | 'admin';
       status: 'active' | 'inactive' | null;
@@ -50,8 +50,8 @@ type EnumTypeMaps = TypeMaps<
 type EnumStorage = {
   storageHash: StorageHashBase<string>;
   namespaces: {
-    __unbound__: {
-      id: '__unbound__';
+    unbound: {
+      id: 'unbound';
       kind: 'schema';
       entries: {
         table: {
@@ -109,7 +109,7 @@ type EnumModels = {
 type EnumContractBase = Omit<Contract<EnumStorage>, 'domain'> & {
   readonly domain: {
     readonly namespaces: {
-      readonly __unbound__: { readonly models: EnumModels };
+      readonly unbound: { readonly models: EnumModels };
     };
   };
 };
@@ -144,7 +144,7 @@ test('ORM write input: non-nullable enum field rejects out-of-union literal', ()
   const runtime = createMockRuntime();
   const context = {} as unknown as ExecutionContext<EnumContract>;
   const collection = new Collection<EnumContract, 'User'>({ runtime, context }, 'User', {
-    namespaceId: '__unbound__',
+    namespaceId: 'unbound',
   });
 
   // @ts-expect-error 'nope' is not in the 'user' | 'admin' union

@@ -25,17 +25,13 @@ import { createMigrationPlanCommand } from './migration/plan';
 import { migrationShowCommand } from './migration/show';
 import { migrationStatusCommand } from './migration/status';
 import { refDeleteCommand } from './ref/delete';
+import { refInvariantAddCommand } from './ref/invariant/add';
+import { refInvariantDeleteCommand } from './ref/invariant/delete';
 import { refListCommand } from './ref/list';
 import { refPolicyDeleteCommand } from './ref/policy/delete';
 import { refPolicySetCommand } from './ref/policy/set';
 import { refPolicyShowCommand } from './ref/policy/show';
 import { refSetCommand } from './ref/set';
-
-/**
- * The engine derives each diagnostic's docs link from this base plus the
- * dotted code.
- */
-const DOCS_BASE_URL = `${DOCS_BASE}/`;
 
 /**
  * The ORM's commands by name, with the control client factory the database commands use, so tests can mount the
@@ -63,6 +59,8 @@ export function createOrmCommands(
     'migration new': createMigrationNewCommand(createClient),
     'migration plan': createMigrationPlanCommand(createClient),
     'migration ref delete': refDeleteCommand,
+    'migration ref invariant add': refInvariantAddCommand,
+    'migration ref invariant delete': refInvariantDeleteCommand,
     'migration ref list': refListCommand,
     'migration ref policy delete': refPolicyDeleteCommand,
     'migration ref policy set': refPolicySetCommand,
@@ -103,13 +101,19 @@ function v7Command(
 /**
  * The invocations the ORM retired, and the Prisma 7 commands, so an old command line gets the replacement or a link to the docs rather than a spelling suggestion. Replacements name the binary as `{bin}`; the engine substitutes the shell's own name.
  *
- * The four flag redirects name `migration status`, which the engine requires to be a mounted command.
+ * The flag redirects name `db migrate` and `migration status`, which the engine requires to be mounted commands.
  */
 const redirects: readonly RedirectSpec[] = [
   {
     from: 'migration apply',
     replacement: '{bin} db migrate --to <contract>',
     reason: 'Applying a migration is a move to a target contract, not a verb of its own.',
+  },
+  {
+    from: 'db migrate',
+    flag: 'show',
+    replacement: '{bin} db migrate --dry-run',
+    reason: 'A read-only preview is --dry-run, as in db init and db update.',
   },
   {
     from: 'migration status',
@@ -135,10 +139,24 @@ const redirects: readonly RedirectSpec[] = [
     replacement: '{bin} migration status --to <contract>',
     reason: 'One flag names the target contract, whether it is a ref, a hash or a migration.',
   },
+  {
+    from: 'db migrate',
+    flag: 'from',
+    replacement: '{bin} db migrate --dry-run [--to <contract>] --db <url>',
+    reason:
+      'A dry run previews the run db migrate would make, which always starts where the database is, so it reads the database it previews. Point --db at that database, and use --to for another target.',
+  },
+  {
+    from: 'migration status',
+    flag: 'from',
+    replacement: '{bin} migration status [--to <contract>] --db <url>',
+    reason:
+      'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target. For the migration graph alone, run migration graph.',
+  },
   v7Command('migrate dev', {
     replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
     reason:
-      'Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them.',
+      'Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`.',
     whileMigrationsStayOnPrisma7: true,
     help: 'contract emit',
   }),
@@ -164,14 +182,14 @@ const redirects: readonly RedirectSpec[] = [
   v7Command('migrate reset', {
     replacement: '{bin} db update',
     reason:
-      'Prisma 8 has no reset: `db update` moves the database to the contract without a reset and asks before losing data, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
+      'Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
     whileMigrationsStayOnPrisma7: true,
     help: 'db update',
   }),
   v7Command('migrate resolve', {
     replacement: '{bin} db sign <migration>',
     reason:
-      "`db sign <migration>` checks that the database already has that migration's schema and moves the database marker to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
+      "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
     whileMigrationsStayOnPrisma7: true,
     prisma7Invocation: 'migrate resolve --applied <migration>',
     help: 'db sign',
@@ -192,10 +210,6 @@ const redirects: readonly RedirectSpec[] = [
     help: 'contract format',
     reason:
       '`contract format` formats the PSL schema files your prisma.config.ts names as the contract source, in place. It leaves a schema written in TypeScript untouched.',
-  }),
-  v7Command('studio', {
-    docsUrl: CLI_DOCS_URL,
-    reason: 'Prisma 8 has no Studio command for browsing and editing your data in a browser.',
   }),
   v7Command('db pull', {
     replacement: '{bin} contract infer',
@@ -228,6 +242,6 @@ const redirects: readonly RedirectSpec[] = [
 export const ormCommandFamily = defineCommandFamily({
   configSection: ormConfigSection,
   commands: createOrmCommands(createControlClient),
-  docsBaseUrl: DOCS_BASE_URL,
+  docsBaseUrl: DOCS_BASE,
   redirects,
 });

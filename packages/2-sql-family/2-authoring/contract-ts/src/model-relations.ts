@@ -4,6 +4,7 @@ import {
   crossRef,
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
+import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { ModelNode, RelationNode } from './contract-definition';
 import { contractError } from './contract-errors';
@@ -63,7 +64,7 @@ function uniqueColumnSets(model: ModelNode): readonly (readonly string[])[] {
     ...(model.uniques ?? []).map((unique) => unique.columns),
     ...(model.indexes ?? []).flatMap((index) =>
       index.unique === true && index.columns !== undefined && index.where === undefined
-        ? [index.columns]
+        ? [index.columns.map(indexColumnName)]
         : [],
     ),
   ];

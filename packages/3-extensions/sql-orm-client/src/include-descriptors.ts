@@ -8,7 +8,7 @@ interface CollectionStateCarrier {
 export function createIncludeScalar<Result>(
   fn: IncludeScalar<Result>['fn'],
   state: CollectionState,
-  column?: string,
+  column?: IncludeScalar<Result>['column'],
 ): IncludeScalar<Result> {
   return {
     kind: 'includeScalar',

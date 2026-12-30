@@ -1,5 +1,12 @@
-import type { SqlPlannerConflict } from '@internal/family-sql/control';
-import type { SchemaDiffIssue } from '@internal/framework-components/control';
+import {
+  changeInContractSource,
+  type SqlPlannerConflict,
+  thenEmit,
+} from '@internal/family-sql/control';
+import type {
+  MigrationOperationClass,
+  SchemaDiffIssue,
+} from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
 import {
   type PrimaryKey,
@@ -139,7 +146,7 @@ function foreignKeyName(at: ForeignKeyAt): string {
 }
 
 const migrationNewAdvice =
-  'write the change as its own migration with prisma migration new, dropping that foreign key before the key change and adding it back after it.';
+  'write the change as its own migration with `prisma migration new`, dropping that foreign key before the key change and adding it back after it.';
 
 function quotedTable(at: ForeignKeyAt): string {
   return `"${at.ddlSchemaName}"."${at.tableName}"`;
@@ -150,11 +157,14 @@ function blockedKeyChange(
   at: ForeignKeyAt,
   reason: string,
   why: string,
+  refusedOperationClass?: MigrationOperationClass,
 ): SqlPlannerConflict {
   const keyName = change.oldKey.name ?? defaultPrimaryKeyName(change.tableName);
   const name = foreignKeyName(at);
   return {
-    kind: 'foreignKeyConflict',
+    ...(refusedOperationClass === undefined
+      ? { kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED' }
+      : { kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass }),
     summary: `Primary key "${keyName}" on "${change.ddlSchemaName}"."${change.tableName}" cannot change while foreign key "${name}" on ${quotedTable(at)} references it, and ${reason}.`,
     why,
     location: { entityKind: 'table', entityName: at.tableName, constraint: name },
@@ -164,13 +174,13 @@ function blockedKeyChange(
 function controlPolicyRefusal(change: KeyChange, at: ForeignKeyAt, declared: boolean) {
   const table = quotedTable(at);
   const dbUpdateAdvice = declared
-    ? 'With db update, drop that foreign key yourself and leave it out of the contract, run db update, then add the foreign key back to both if you still want it and run db update again.'
-    : 'With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.';
+    ? `With \`prisma db update\`, drop that foreign key yourself; then ${thenEmit('leave it out of the contract source')}; then run \`prisma db update\`. Then, if you still want the foreign key, ${thenEmit('add it back to the database yourself and to the contract source')}; then run \`prisma db update\` again.`
+    : 'With `prisma db update`, drop that foreign key yourself; then run `prisma db update`; then add the foreign key back if you still want it.';
   return blockedKeyChange(
     change,
     at,
     `the control policy does not let this plan change ${table}`,
-    `With migration plan, give ${table} a control policy that lets this plan change it and plan again, or ${migrationNewAdvice} ${dbUpdateAdvice}`,
+    `With \`prisma migration plan\`, ${thenEmit(`in the contract source, give ${table} a control policy that lets this plan change it`)}; then plan again. Or ${migrationNewAdvice} ${dbUpdateAdvice}`,
   );
 }
 
@@ -190,7 +200,8 @@ function undeclaredTableRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract does not declare ${table}`,
-    `This plan allows only additive changes, as db init does, so it cannot change a primary key. Run db update instead, which drops ${table} together with its foreign key; add ${table} to the contract first if you want to keep it.`,
+    `This plan allows only additive changes, as \`prisma db init\` does, so it cannot change a primary key. Run \`prisma db update\` instead, which drops ${table} together with its foreign key. To keep ${table}, first ${thenEmit(`add ${table} to the contract source`)}; then run \`prisma db update\`.`,
+    'destructive',
   );
 }
 
@@ -199,7 +210,8 @@ function removedForeignKeyRefusal(change: KeyChange, at: ForeignKeyAt) {
     change,
     at,
     `the contract leaves that foreign key out of ${quotedTable(at)}`,
-    'This plan allows only additive changes, as db init does, so it can neither drop that foreign key nor change a primary key. Run db update instead, which drops that foreign key before the key change.',
+    'This plan allows only additive changes, as `prisma db init` does, so it can neither drop that foreign key nor change a primary key. Run `prisma db update` instead, which drops that foreign key before the key change.',
+    'widening',
   );
 }
 
@@ -208,8 +220,8 @@ function undeclaredSchemaRefusal(change: KeyChange, at: ForeignKeyAt) {
   return blockedKeyChange(
     change,
     at,
-    `the contract does not declare schema "${at.ddlSchemaName}", whose tables a plan never drops`,
-    `With migration plan, declare ${table} in the contract and plan again, or ${migrationNewAdvice} With db update, drop that foreign key yourself, run db update, then add the foreign key back if you still want it.`,
+    `no plan drops tables in schema "${at.ddlSchemaName}", which the plan does not own`,
+    `With \`prisma migration plan\`, ${changeInContractSource(`declare ${table}`)}; then plan again. Or ${migrationNewAdvice} With \`prisma db update\`, drop that foreign key yourself; then run \`prisma db update\`; then add the foreign key back if you still want it.`,
   );
 }
 
@@ -300,7 +312,7 @@ export function primaryKeyChangeStrategy(
         changeConflicts.push(
           tableInEndTree(ctx.endTree, at)
             ? removedForeignKeyRefusal(change, at)
-            : allowsOnlyAdditive(ctx)
+            : allowsOnlyAdditive(ctx) && ctx.ownedSchemas.has(at.ddlSchemaName)
               ? undeclaredTableRefusal(change, at)
               : undeclaredSchemaRefusal(change, at),
         );

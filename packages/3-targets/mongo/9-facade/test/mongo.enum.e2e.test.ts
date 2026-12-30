@@ -1,10 +1,10 @@
+import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import {
   type CodecLookupWithDescriptors,
   createDataTypeLookup,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import { UNBOUND_NAMESPACE_ID } from '@internal/framework-components/ir';
 import { assembleMongoCodecRegistry } from '@internal/mongo-codec';
 import {
   deriveCollectionValidators,
@@ -112,12 +112,6 @@ describe('mongo enum — end-to-end (replica set)', {
   // TS-DSL contract, so `where({ _id })` narrows `_id` to `never`. Narrowing
   // `where` needs a separate mechanism (route it through FieldInputTypes too);
   // until that follow-up lands, cast the read predicate narrowly here.
-  const byId = (id: unknown) =>
-    blindCast<
-      Parameters<typeof db.orm.accounts.where>[0],
-      'where filter narrows scalar fields via ExtractMongoCodecTypes (never for TS-DSL contracts); D10 narrows create input only, where is a noted follow-up'
-    >({ _id: id });
-
   beforeAll(async () => {
     replSet = await MongoMemoryReplSet.create({
       replSet: { count: 1, storageEngine: 'wiredTiger' },
@@ -176,7 +170,7 @@ describe('mongo enum — end-to-end (replica set)', {
       expect(created._id).toBeTruthy();
       expect(created.role).toBe('user');
 
-      const found = await db.orm.accounts.where(byId(created._id)).first();
+      const found = await db.orm.accounts.where({ _id: created._id }).first();
       expect(found?.role).toBe('user');
     });
   });
@@ -190,7 +184,7 @@ describe('mongo enum — end-to-end (replica set)', {
       });
       expect(created._id).toBeTruthy();
 
-      const found = await db.orm.accounts.where(byId(created._id)).first();
+      const found = await db.orm.accounts.where({ _id: created._id }).first();
       expect(found?.mood).toBeNull();
     });
 
@@ -286,7 +280,7 @@ describe('mongo enum — end-to-end (replica set)', {
       // F14: MongoDomainNamespaceFromDefinition now carries enum?, so the
       // namespace enum entries are accessible without a RuntimeNs cast.
       // The members tuple preserves the literal value union via EnumTypeHandle.
-      type Ns = (typeof contract)['domain']['namespaces']['__unbound__'];
+      type Ns = (typeof contract)['domain']['namespaces']['unbound'];
       type RoleEntry = NonNullable<Ns['enum']>['Role'];
       type MemberValue = RoleEntry['members'][number]['value'];
       expectTypeOf<MemberValue>().toEqualTypeOf<'user' | 'admin'>();

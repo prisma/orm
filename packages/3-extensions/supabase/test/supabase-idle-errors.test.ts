@@ -41,7 +41,7 @@ describe('supabase() idle connection errors', () => {
       contract,
       url: 'postgres://localhost:5432/db',
       jwtSecret: fixtureJwtSecret,
-      verifyMarker: false,
+      verifyContractSignature: false,
     });
     const anon = db.asAnon();
     await anon.execute(anon.raw.sql`SELECT 1`.affectedCount().build());

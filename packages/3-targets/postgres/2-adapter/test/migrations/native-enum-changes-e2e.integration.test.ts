@@ -8,7 +8,7 @@
  *  - Member-change refusal (R9): rename/removal/reorder each plan zero ops and leave the database
  *    untouched.
  */
-import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/control';
+import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
 import { issueOutcome } from '@internal/framework-components/control';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -267,7 +267,7 @@ describe('managed native-enum member-change refusal end-to-end (R9)', { concurre
         if (result.kind !== 'failure') return;
         expect(result.conflicts).toEqual([
           {
-            kind: 'unsupportedOperation',
+            kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
             summary: orderStatusRefusalMessage(expectedMembers, actualMembers!),
             why: 'Use `migration new` to author a custom migration for this change.',
           },
@@ -302,7 +302,7 @@ describe('managed native-enum member-change refusal end-to-end (R9)', { concurre
 
       expect(result.kind === 'failure' && result.conflicts).toEqual([
         {
-          kind: 'unsupportedOperation',
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: orderStatusRefusalMessage(
             ['draft', 'reviewed', 'done'],
             ['draft', 'review', 'done'],

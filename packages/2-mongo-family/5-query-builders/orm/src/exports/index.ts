@@ -3,7 +3,7 @@ export type {
   MongoQueryExecutor,
   MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
-export type { SimplifyDeep } from '@internal/utils/simplify-deep';
+export { all } from '../all';
 export type { MongoCollection, MongoCollectionContext } from '../collection';
 export { createMongoCollection } from '../collection';
 export { compileMongoQuery } from '../compile';
@@ -23,6 +23,7 @@ export { mongoRaw } from '../mongo-raw';
 export type { MongoPreparedCollection } from '../prepared-collection';
 export type { RawMongoCollection } from '../raw-collection';
 export type {
+  CheckedWhereFilter,
   CreateInput,
   DefaultModelRow,
   DiscriminatorValues,

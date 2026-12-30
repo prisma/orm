@@ -121,7 +121,7 @@ describe('a relation callback that returns an array of operations', () => {
     expect(() => createGraph(target, parsed('User', input))).toThrow(
       expect.objectContaining({
         code: 'ORM.OPERATION_UNSUPPORTED',
-        message: 'disconnect() is only supported in update() nested mutations',
+        message: 'disconnect() is only supported in updateFirst() nested mutations',
         meta: { kind: 'disconnect', relation: 'posts' },
       }),
     );

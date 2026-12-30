@@ -1,12 +1,13 @@
 import { validateSqlContractFully } from '@internal/sql-contract/validators';
 import type { InsertAst } from '@internal/sql-relational-core/ast';
-import type { ExecutionContext } from '@internal/sql-relational-core/query-lane-context';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it } from 'vitest';
 import { mergeScopes } from '../../src/runtime/builder-base';
 import { sql } from '../../src/runtime/sql';
 import type { ScopeField } from '../../src/scope';
 import { contract as contractJson } from '../fixtures/contract';
 import type { Contract } from '../fixtures/generated/contract';
+import { booleanCodecDescriptors } from './boolean-codec-descriptors';
 
 const sqlContract = validateSqlContractFully<Contract>(contractJson);
 
@@ -15,7 +16,8 @@ function db() {
     context: {
       operations: {},
       codecs: {},
-      queryOperations: { entries: () => ({}) },
+      codecDescriptors: booleanCodecDescriptors,
+      queryOperations: { byCodecId: new Map(), byName: new Map(), fnsFallback: new Map() },
       aggregateDescriptors: { resolve: () => undefined, values: function* () {} },
       types: {},
       applyMutationDefaults: () => [],

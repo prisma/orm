@@ -94,13 +94,13 @@ describe('auth generate when other kinds of declaration have the name of a model
 });
 
 describe('the check of the edited source', () => {
-  it('refuses an edit Prisma would reject that the other checks do not foresee', async () => {
+  it('refuses an enum with the name in a block of the default namespace', async () => {
     const comparison = await comparisonOver(appPsl);
     const text = `${appPsl}\nnamespace unbound {\n  enum TwoFactor {\n    A\n  }\n}\n`;
     expect(() => editContractSource([{ path: contractPath, text }], comparison)).toThrow(
       refusal(
         comparison,
-        `${notChanged} Prisma would not accept the edited ${contractPath}: Duplicate declaration of "TwoFactor" (line 85).`,
+        `${notChanged} ${contractPath} declares the enum TwoFactor, and Better Auth's model twoFactor needs that name. Rename the enum, then run \`auth generate\` again.`,
       ),
     );
   });
