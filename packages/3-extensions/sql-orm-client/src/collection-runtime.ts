@@ -50,19 +50,19 @@ export function createStorageRowMapper(
   namespaceId: string,
   modelName: string,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  return columnRenamer(getModelColumnFields(contract, namespaceId, modelName));
+  return createColumnRenamer(getModelColumnFields(contract, namespaceId, modelName));
 }
 
 /** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
-function columnRenamer(
+function createColumnRenamer(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  let known: readonly string[] = [];
+  let previousColumns: readonly string[] = [];
   let renames: readonly { readonly column: string; readonly field: string }[] = [];
   return (row) => {
     const columns = Object.keys(row);
-    if (!sameNames(columns, known)) {
-      known = columns;
+    if (!sameNames(columns, previousColumns)) {
+      previousColumns = columns;
       renames = columns.flatMap((column) => {
         const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
         return field === undefined ? [] : [{ column, field }];
@@ -167,7 +167,7 @@ function captureColumnMapper(
   resolve: () => Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   try {
-    return columnRenamer(resolve());
+    return createColumnRenamer(resolve());
   } catch (error) {
     return () => {
       throw error;
@@ -205,9 +205,11 @@ export function mapModelDataToStorageRow(
   return mapped;
 }
 
-/** The rows that `read` resolves to. It runs on the first read. */
-export function rowsReadBy<Row>(read: () => Promise<readonly Row[]>): AsyncIterableResult<Row> {
-  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: read });
+/** Calls `load` on the first read, and gives the rows that it resolves to. */
+export function rowsLoadedOnFirstRead<Row>(
+  load: () => Promise<readonly Row[]>,
+): AsyncIterableResult<Row> {
+  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: load });
 }
 
 export async function acquireRuntimeScope(

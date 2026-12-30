@@ -80,7 +80,7 @@ function startOrmCall<Result>(
 }
 
 /** Ends a call whose work failed. The runtime has ended the activity `failed` even when `end` rejects, so the caller gets the error that failed the call; the error from `end`, such as one an `activityEnded` hook threw, becomes its `cause` when it has none. */
-async function endFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
+async function endAsFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
   try {
     await handle.end({ outcome: 'failed' });
   } catch (endError) {
@@ -102,7 +102,7 @@ async function interceptedResult<Result>(
       `A middleware answered ${call.method}() with a value that is not a result of ${call.method}()`,
       { meta: { method: call.method } },
     );
-    await endFailed(handle, invalid);
+    await endAsFailed(handle, invalid);
     throw invalid;
   }
   await handle.end({ outcome: 'succeeded' });
@@ -137,7 +137,7 @@ export async function runOrmCall<Result>(
   try {
     result = await run(handle);
   } catch (error) {
-    await endFailed(handle, error);
+    await endAsFailed(handle, error);
     throw error;
   }
   await handle.end({ outcome: 'succeeded', result });
@@ -157,7 +157,7 @@ export function streamOrmCall<Row>(
 
 const done = { done: true, value: undefined } as const;
 
-function endRead<Row>(
+function endAsSucceeded<Row>(
   handle: ActivityHandle<'orm-call'>,
   collected: Row[] | undefined,
 ): Promise<void> {
@@ -194,7 +194,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
     this.#run = run;
   }
 
-  // It waits as often as a loop does before it sends, so that calls that start together are sent in the order they start. `await` on a result instead of `toArray()` would wait once more.
+  // Before it sends, it awaits as many promises as a loop does, so that calls that start together send in the order in which they started. `await` on a result instead of `toArray()` would take one more microtask.
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     if (this.#state !== 'idle') throw new InvariantError('The rows of a call are read once');
     await this.#start();
@@ -216,11 +216,11 @@ class OrmCallRows<Row> implements RowSource<Row> {
         return mapped;
       }).toArray();
     } catch (error) {
-      if (failedAs === 'failed') await endFailed(handle, error);
+      if (failedAs === 'failed') await endAsFailed(handle, error);
       else await handle.end({ outcome: 'stopped' }).catch(() => undefined);
       throw error;
     }
-    await endRead(handle, collected);
+    await endAsSucceeded(handle, collected);
     return read;
   }
 
@@ -305,7 +305,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       try {
         await this.#inner?.return?.();
       } catch (error) {
-        await endFailed(handle, error);
+        await endAsFailed(handle, error);
         throw error;
       }
       await handle.end({ outcome: 'stopped' });
@@ -328,7 +328,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       } catch {
         // As when a generator closes its iterator because of a throw, the thrown error is the one kept.
       }
-      await endFailed(handle, error);
+      await endAsFailed(handle, error);
       throw error;
     } finally {
       this.#release();
@@ -361,7 +361,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
       this.#rows = this.#run(handle);
     } catch (error) {
       this.#state = 'finished';
-      await endFailed(handle, error);
+      await endAsFailed(handle, error);
       throw error;
     }
     this.#state = 'running';
@@ -389,7 +389,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
           return result;
         }
         this.#state = 'finished';
-        return endRead(handle, this.#collected).then(
+        return endAsSucceeded(handle, this.#collected).then(
           () => {
             this.#release();
             return done;
@@ -407,7 +407,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
   async #fail(handle: ActivityHandle<'orm-call'>, error: unknown): Promise<never> {
     try {
       this.#state = 'finished';
-      await endFailed(handle, error);
+      await endAsFailed(handle, error);
       throw error;
     } finally {
       this.#release();

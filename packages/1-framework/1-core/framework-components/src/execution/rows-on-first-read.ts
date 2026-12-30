@@ -1,9 +1,9 @@
 import { blindCast } from '@internal/utils/casts';
 import { AsyncIterableResult, takeRows } from './async-iterable-result';
 import {
-  ignore,
   iteratorConsumedError,
   noMoreRows,
+  noop,
   ReadQueue,
   type RowResult,
   RowSource,
@@ -12,14 +12,14 @@ import {
 
 type Rows<Row> = AsyncIterableResult<Row> | readonly Row[];
 
-/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A function that maps the result afterwards and throws ends the reading as `stopped`, as in a loop, or as `failed` with the closing error when closing the rows fails then. */
+/** How the reading ended. `failed` has the first error. When a function passed to `mapRows` throws, the outcome is `stopped`, as when a loop stops early. If closing the rows then fails, too, it is `failed` with that error. */
 type RowsEnd =
   | { readonly outcome: 'succeeded' | 'stopped' }
   | { readonly outcome: 'failed'; readonly error: unknown };
 
-interface Holding<Held> {
-  open(): Promise<Held>;
-  close?(held: Held, end: RowsEnd): Promise<void>;
+interface ResourceLifecycle<Resource> {
+  open(): Promise<Resource>;
+  close?(resource: Resource, end: RowsEnd): Promise<void>;
 }
 
 function isArray<Row>(rows: Rows<Row>): rows is readonly Row[] {
@@ -31,10 +31,10 @@ function sourceOf<Row>(rows: Rows<Row>): AsyncGenerator<Row, void, unknown> {
 }
 
 class ArrayRows<Row> implements RowSource<Row> {
-  #left: Iterator<Row> | undefined;
+  #remaining: Iterator<Row> | undefined;
 
   constructor(rows: readonly Row[]) {
-    this.#left = rows.values();
+    this.#remaining = rows.values();
   }
 
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
@@ -50,12 +50,12 @@ class ArrayRows<Row> implements RowSource<Row> {
   }
 
   async return(): Promise<RowResult<Row>> {
-    this.#left = undefined;
+    this.#remaining = undefined;
     return noMoreRows;
   }
 
   async throw(error: unknown): Promise<RowResult<Row>> {
-    this.#left = undefined;
+    this.#remaining = undefined;
     throw error;
   }
 
@@ -68,35 +68,35 @@ class ArrayRows<Row> implements RowSource<Row> {
   }
 
   #next(): RowResult<Row> {
-    const next = this.#left?.next();
+    const next = this.#remaining?.next();
     if (next !== undefined && next.done !== true) return next;
-    this.#left = undefined;
+    this.#remaining = undefined;
     return noMoreRows;
   }
 }
 
-/** Adds nothing to a read but the first call of `open`: the rows queue overlapping reads and end by themselves. */
-class OpenedRows<Row> implements RowSource<Row> {
-  #open: (() => Rows<Row>) | undefined;
+/** The rows of the result that `getRows` returns. `getRows` is called on the first read. This class has no queue of its own, because that result already runs overlapping reads one after another. */
+class LazyRows<Row> implements RowSource<Row> {
+  #getRows: (() => Rows<Row>) | undefined;
   #rows: AsyncGenerator<Row, void, unknown> | undefined;
 
-  constructor(open: () => Rows<Row>) {
-    this.#open = open;
+  constructor(getRows: () => Rows<Row>) {
+    this.#getRows = getRows;
   }
 
   async [RowSource]<Out>(
     map: (row: Row) => Out,
-    closingFailed?: (error: unknown) => void,
+    onCloseError?: (error: unknown) => void,
   ): Promise<Out[]> {
-    if (this.#open === undefined) throw iteratorConsumedError('iterator');
-    return readAll(this.#opened(this.#open), map, closingFailed);
+    if (this.#getRows === undefined) throw iteratorConsumedError('iterator');
+    return readAll(this.#openRows(this.#getRows), map, onCloseError);
   }
 
   next(): Promise<RowResult<Row>> {
     if (this.#rows !== undefined) return this.#rows.next();
-    if (this.#open === undefined) return Promise.resolve(noMoreRows);
+    if (this.#getRows === undefined) return Promise.resolve(noMoreRows);
     try {
-      this.#rows = this.#opened(this.#open);
+      this.#rows = this.#openRows(this.#getRows);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -104,13 +104,13 @@ class OpenedRows<Row> implements RowSource<Row> {
   }
 
   async return(): Promise<RowResult<Row>> {
-    this.#open = undefined;
+    this.#getRows = undefined;
     await this.#rows?.return();
     return noMoreRows;
   }
 
   throw(error: unknown): Promise<RowResult<Row>> {
-    this.#open = undefined;
+    this.#getRows = undefined;
     return this.#rows?.throw(error) ?? Promise.reject(error);
   }
 
@@ -123,60 +123,66 @@ class OpenedRows<Row> implements RowSource<Row> {
   }
 
   // Opened once, so that no read can send the statement again.
-  #opened(open: () => Rows<Row>): AsyncGenerator<Row, void, unknown> {
-    this.#open = undefined;
-    return sourceOf(open());
+  #openRows(getRows: () => Rows<Row>): AsyncGenerator<Row, void, unknown> {
+    this.#getRows = undefined;
+    return sourceOf(getRows());
   }
 }
 
-interface Held<Resource, Row> {
+/** The resource while it is open, and the rows that are read with it. */
+interface OpenedResource<Resource, Row> {
   readonly resource: Resource;
   rows: AsyncGenerator<Row, void, unknown> | undefined;
 }
 
-class HeldRows<Resource, Row> implements RowSource<Row> {
-  readonly #rowsOf: (held: Resource) => Rows<Row>;
-  readonly #holding: Holding<Resource>;
+/** Rows that need something open while they are read, such as a connection. */
+class RowsWithResource<Resource, Row> implements RowSource<Row> {
+  readonly #getRows: (resource: Resource) => Rows<Row>;
+  readonly #lifecycle: ResourceLifecycle<Resource>;
   readonly #queue = new ReadQueue<Row>();
   #started = false;
-  #held: Held<Resource, Row> | undefined;
+  #openedResource: OpenedResource<Resource, Row> | undefined;
 
-  constructor(rowsOf: (held: Resource) => Rows<Row>, holding: Holding<Resource>) {
-    this.#rowsOf = rowsOf;
-    this.#holding = holding;
+  constructor(getRows: (resource: Resource) => Rows<Row>, lifecycle: ResourceLifecycle<Resource>) {
+    this.#getRows = getRows;
+    this.#lifecycle = lifecycle;
   }
 
   async [RowSource]<Out>(
     map: (row: Row) => Out,
-    closingFailed: (error: unknown) => void = ignore,
+    onCloseError: (error: unknown) => void = noop,
   ): Promise<Out[]> {
     if (this.#started) throw iteratorConsumedError('iterator');
     this.#started = true;
     this.#queue.hold();
-    let mapping = false;
-    let closingFailure: RowsEnd | undefined;
+    let mapFailed = false;
+    let closeError: { readonly error: unknown } | undefined;
     try {
-      const held = await this.#holding.open();
-      this.#held = { resource: held, rows: undefined };
+      const resource = await this.#lifecycle.open();
+      this.#openedResource = { resource, rows: undefined };
       let read: Out[];
       try {
         read = await readAll(
-          sourceOf(this.#rowsOf(held)),
+          sourceOf(this.#getRows(resource)),
           (row) => {
-            mapping = true;
-            const mapped = map(row);
-            mapping = false;
-            return mapped;
+            try {
+              return map(row);
+            } catch (error) {
+              mapFailed = true;
+              throw error;
+            }
           },
           (error) => {
-            closingFailure = { outcome: 'failed', error };
-            closingFailed(error);
+            closeError = { error };
+            onCloseError(error);
           },
         );
       } catch (error) {
-        if (!mapping) return await this.#endAfter(error);
-        if (closingFailure !== undefined) return await this.#endAfter(error, closingFailure);
-        return await this.#endAfter(error, { outcome: 'stopped' }, closingFailed);
+        if (!mapFailed) return await this.#endAndThrow(error);
+        if (closeError !== undefined) {
+          return await this.#endAndThrow(error, { outcome: 'failed', error: closeError.error });
+        }
+        return await this.#endAndThrow(error, { outcome: 'stopped' }, onCloseError);
       }
       await this.#end({ outcome: 'succeeded' });
       return read;
@@ -193,9 +199,9 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
     return this.#queue.run(async () => {
       this.#started = true;
       try {
-        await this.#held?.rows?.return();
+        await this.#openedResource?.rows?.return();
       } catch (error) {
-        return this.#endAfter(error);
+        return this.#endAndThrow(error);
       }
       await this.#end({ outcome: 'stopped' });
       return noMoreRows;
@@ -205,7 +211,7 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
   throw(error: unknown): Promise<RowResult<Row>> {
     return this.#queue.run(async () => {
       this.#started = true;
-      const rows = this.#held?.rows;
+      const rows = this.#openedResource?.rows;
       try {
         const thrown = await rows?.throw(error);
         // A generator that somebody wrote may catch the error and go on.
@@ -213,7 +219,7 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
       } catch {
         // The caller gets the first error.
       }
-      return this.#endAfter(error);
+      return this.#endAndThrow(error);
     });
   }
 
@@ -226,22 +232,22 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
   }
 
   readonly #read = (): RowResult<Row> | Promise<RowResult<Row>> => {
-    if (!this.#started) return this.#start();
-    const rows = this.#held?.rows;
+    if (!this.#started) return this.#openAndReadFirst();
+    const rows = this.#openedResource?.rows;
     return rows === undefined ? noMoreRows : this.#nextOf(rows);
   };
 
-  async #start(): Promise<RowResult<Row>> {
+  async #openAndReadFirst(): Promise<RowResult<Row>> {
     this.#started = true;
-    const resource = await this.#holding.open();
-    const held: Held<Resource, Row> = { resource, rows: undefined };
-    this.#held = held;
+    const resource = await this.#lifecycle.open();
+    const opened: OpenedResource<Resource, Row> = { resource, rows: undefined };
+    this.#openedResource = opened;
     try {
-      held.rows = sourceOf(this.#rowsOf(resource));
+      opened.rows = sourceOf(this.#getRows(resource));
     } catch (error) {
-      return this.#endAfter(error);
+      return this.#endAndThrow(error);
     }
-    return this.#nextOf(held.rows);
+    return this.#nextOf(opened.rows);
   }
 
   // An iterator that somebody wrote may throw instead of returning a promise that rejects.
@@ -250,59 +256,66 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
     try {
       row = await rows.next();
     } catch (error) {
-      return this.#endAfter(error);
+      return this.#endAndThrow(error);
     }
-    return this.#pass(row);
+    return this.#endIfDone(row);
   }
 
-  readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
+  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
     result.done === true ? this.#end({ outcome: 'succeeded' }).then(() => noMoreRows) : result;
 
-  async #endAfter(
+  async #endAndThrow(
     error: unknown,
     end: RowsEnd = { outcome: 'failed', error },
-    closingFailed: (error: unknown) => void = ignore,
+    onCloseError: (error: unknown) => void = noop,
   ): Promise<never> {
-    await this.#end(end).catch(closingFailed);
+    await this.#end(end).catch(onCloseError);
     throw error;
   }
 
   async #end(end: RowsEnd): Promise<void> {
-    const held = this.#held;
-    this.#held = undefined;
-    if (held !== undefined) await this.#holding.close?.(held.resource, end);
+    const opened = this.#openedResource;
+    this.#openedResource = undefined;
+    if (opened !== undefined) await this.#lifecycle.close?.(opened.resource, end);
   }
 }
 
 /**
- * A result whose rows are opened on its first read: `rows` is called then, once, and never when the caller stops before. When it throws, that read rejects. An awaited result takes the rows of the one it opens in one call.
+ * A result that gets its rows when it is first read. `getRows` is called then, once. It is never called when the caller stops before. When it throws, that read rejects. `await` reads all rows in one call, and not one by one.
  *
- * With `holding`, that read first waits for `open`, and `rows` gets what it resolved to. `rows` stays a function of its own because a promise can't hold a result: it would read the rows of it. When `open` rejects, so does the read, and `close` is not called.
+ * With `lifecycle`, the first read waits for `open`, and `getRows` gets what `open` resolved to. `open` can't return the result itself, because a promise that resolves to a result would await it, and so read its rows. When `open` rejects, so does the read, and `close` is not called.
  *
- * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps this result afterwards threw, and `failed` with the error when anything else failed, also closing the rows after such a function threw, or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
+ * `close` is called once, when the reading has ended:
+ * - `succeeded`: after the last row.
+ * - `stopped`: the caller stopped, or a function that the caller passed to `mapRows` threw.
+ * - `failed`: anything else failed, or the caller threw an error in. Also when closing the rows failed after the caller stopped or such a function threw.
+ *
+ * The caller gets the first error. When nothing failed before, that is the error of `close`.
  */
 export function rowsOnFirstRead<Row>(
-  rows: () => AsyncIterableResult<Row> | readonly Row[],
+  getRows: () => AsyncIterableResult<Row> | readonly Row[],
 ): AsyncIterableResult<Row>;
-export function rowsOnFirstRead<Row, Held>(
-  rows: (held: Held) => AsyncIterableResult<Row> | readonly Row[],
-  holding: {
-    open(): Promise<Held>;
+export function rowsOnFirstRead<Row, Resource>(
+  getRows: (resource: Resource) => AsyncIterableResult<Row> | readonly Row[],
+  lifecycle: {
+    open(): Promise<Resource>;
     close?(
-      held: Held,
+      resource: Resource,
       end:
         | { readonly outcome: 'succeeded' | 'stopped' }
         | { readonly outcome: 'failed'; readonly error: unknown },
     ): Promise<void>;
   },
 ): AsyncIterableResult<Row>;
-export function rowsOnFirstRead<Row, Held>(
-  rows: (held: Held) => Rows<Row>,
-  holding?: Holding<Held>,
+export function rowsOnFirstRead<Row, Resource>(
+  getRows: (resource: Resource) => Rows<Row>,
+  lifecycle?: ResourceLifecycle<Resource>,
 ): AsyncIterableResult<Row> {
   return new AsyncIterableResult(
-    holding === undefined
-      ? new OpenedRows(blindCast<() => Rows<Row>, 'without holding, rows takes nothing'>(rows))
-      : new HeldRows(rows, holding),
+    lifecycle === undefined
+      ? new LazyRows(
+          blindCast<() => Rows<Row>, 'without a lifecycle, getRows takes nothing'>(getRows),
+        )
+      : new RowsWithResource(getRows, lifecycle),
   );
 }

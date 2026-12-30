@@ -15,7 +15,7 @@ import {
   consumeRowsWithAttachedIncludes,
   type DescribeCollectionRowsOptions,
 } from '../collection-dispatch';
-import { rowsReadBy, stripHiddenMappedFields } from '../collection-runtime';
+import { rowsLoadedOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -54,7 +54,7 @@ export function queryGraph<Row>(
     );
     return shapeRows<Row>(graph, id, storageRows, callerRows);
   }
-  return rowsReadBy(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
+  return rowsLoadedOnFirstRead(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
 }
 
 export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlStatementStats> {

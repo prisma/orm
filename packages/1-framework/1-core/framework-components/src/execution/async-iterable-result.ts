@@ -12,7 +12,7 @@ async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown
   yield* await Promise.reject<readonly Row[]>(error);
 }
 
-/** The rows of `result`, which counts as read from now on. Throws when it was read before. */
+/** Takes the rows out of `result` and marks it as read. Throws when it was read before. */
 export let takeRows: <Row>(result: AsyncIterableResult<Row>) => AsyncGenerator<Row, void, unknown>;
 
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {

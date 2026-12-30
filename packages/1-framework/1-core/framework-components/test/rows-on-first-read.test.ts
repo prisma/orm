@@ -24,14 +24,14 @@ function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
   const rows = {
     async [RowSource]<Out>(
       map: (value: number) => Out,
-      closingFailed?: (error: unknown) => void,
+      onCloseError?: (error: unknown) => void,
     ): Promise<Out[]> {
       trace.push('read whole');
       if (rowFailure) throw rowFailure;
       try {
         return [map(1), map(2)];
       } catch (error) {
-        if (returnFailure) closingFailed?.(returnFailure);
+        if (returnFailure) onCloseError?.(returnFailure);
         throw error;
       }
     },
@@ -59,13 +59,13 @@ function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
   return new AsyncIterableResult<number>(rows);
 }
 
-interface HeldOptions extends Options {
+interface ResourceTestOptions extends Options {
   readonly openFailure?: Error;
   readonly rowsFailure?: Error;
   readonly closeFailure?: Error;
 }
 
-function held(options: HeldOptions = {}) {
+function withResource(options: ResourceTestOptions = {}) {
   const trace: string[] = [];
   const result = rowsOnFirstRead(
     (name: string) => {
@@ -222,7 +222,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray(), ['read whole']],
     ['looped over', collect, ['next', 'next', 'next']],
   ])('opens first and closes after the last row, %s', async (_name, read, reads) => {
-    const { result, trace } = held();
+    const { result, trace } = withResource();
     expect(trace).toEqual([]);
 
     expect(await read(result)).toEqual([1, 2]);
@@ -235,7 +235,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     ['looped over', collect],
   ])('%s', (_name, read) => {
     it('closes nothing when open rejects', async () => {
-      const { result, trace } = held({ openFailure: new Error('not opened') });
+      const { result, trace } = withResource({ openFailure: new Error('not opened') });
 
       await expect(read(result)).rejects.toThrow('not opened');
       expect(trace).toEqual(['open']);
@@ -247,7 +247,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     ])(
       'tells close when %s, and keeps that error when closing fails too',
       async (_case, failure) => {
-        const { result, trace } = held({ ...failure, closeFailure: new Error('close') });
+        const { result, trace } = withResource({ ...failure, closeFailure: new Error('close') });
 
         await expect(read(result)).rejects.toThrow('failed');
         expect(trace.filter((event) => event.startsWith('close'))).toEqual([
@@ -257,14 +257,14 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     );
 
     it('rejects with what close rejects with after the last row', async () => {
-      const { result } = held({ closeFailure: new Error('close') });
+      const { result } = withResource({ closeFailure: new Error('close') });
 
       await expect(read(result)).rejects.toThrow('close');
     });
 
     it('closes as when a loop stops when a mapping throws, and keeps its error', async () => {
       for (const closeFailure of [undefined, new Error('close')]) {
-        const { result, trace } = held(closeFailure ? { closeFailure } : {});
+        const { result, trace } = withResource(closeFailure ? { closeFailure } : {});
         const mapped = mapRows(result, (value) => {
           if (value === 2) throw new Error('mapping');
           return value;
@@ -278,7 +278,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     });
 
     it('tells close when a mapping throws and ending the rows fails too, through every layer', async () => {
-      const { result, trace } = held({ returnFailure: new Error('ending') });
+      const { result, trace } = withResource({ returnFailure: new Error('ending') });
       const ends: string[] = [];
       const outer = rowsOnFirstRead(() => rowsOnFirstRead(() => result), {
         open: async () => undefined,
@@ -298,7 +298,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
 
   it('opens and closes nothing when the caller stops before the first read', async () => {
     for (const stop of ['return', 'throw'] as const) {
-      const { result, trace } = held();
+      const { result, trace } = withResource();
       const iterator = iteratorOf(result);
 
       await iterator[stop](new Error('caller')).catch(() => undefined);
@@ -308,7 +308,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   });
 
   it('answers overlapping calls in order, opens once and closes once', async () => {
-    const { result, trace } = held();
+    const { result, trace } = withResource();
     const iterator = iteratorOf(result);
 
     expect(
@@ -327,7 +327,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   it.each(['return', 'throw'] as const)(
     'closes after a reading of every row and not before, when %s() comes during it',
     async (stop) => {
-      const { result, trace } = held();
+      const { result, trace } = withResource();
       const rows = takeRows(result);
       assertRowSource(rows);
 
@@ -340,7 +340,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   );
 
   it('ends the rows before it closes when the caller stops, once', async () => {
-    const { result, trace } = held();
+    const { result, trace } = withResource();
     const iterator = iteratorOf(result);
 
     expect(await Promise.all([iterator.next(), iterator.return(), iterator.return()])).toEqual([
@@ -353,7 +353,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   });
 
   it('reports an error from ending the rows, and tells close', async () => {
-    const { result, trace } = held({ returnFailure: new Error('ending') });
+    const { result, trace } = withResource({ returnFailure: new Error('ending') });
     const iterator = iteratorOf(result);
     await iterator.next();
 
@@ -362,7 +362,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
   });
 
   it('passes on an error that the caller throws in, and tells close', async () => {
-    const { result, trace } = held({ closeFailure: new Error('close') });
+    const { result, trace } = withResource({ closeFailure: new Error('close') });
     const iterator = iteratorOf(result);
     await iterator.next();
 

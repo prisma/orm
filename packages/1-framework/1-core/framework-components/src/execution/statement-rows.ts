@@ -2,9 +2,9 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
 import type { ExecutionPlan } from './query-plan';
 import {
-  ignore,
   iteratorConsumedError,
   noMoreRows,
+  noop,
   ReadQueue,
   type RowResult,
   RowSource,
@@ -81,7 +81,7 @@ export class StatementRows<
 
   async [RowSource]<Out>(
     map: (row: Row) => Out,
-    closingFailed: (error: unknown) => void = ignore,
+    onCloseError: (error: unknown) => void = noop,
   ): Promise<Out[]> {
     if (this.#state !== 'idle') {
       throw iteratorConsumedError(this.#readWhole ? 'bufferedArray' : 'iterator');
@@ -101,7 +101,7 @@ export class StatementRows<
         failedAs = 'failed';
       }
     } catch (error) {
-      return this.#endAfter(error, failedAs, closingFailed);
+      return this.#endAndThrow(error, failedAs, onCloseError);
     }
     await this.#end('succeeded');
     return read;
@@ -144,15 +144,17 @@ export class StatementRows<
     try {
       step = steps.next();
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
-    return isThenable(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
+    return isThenable(step)
+      ? Promise.resolve(step).then(this.#endIfDone, this.#fail)
+      : this.#endIfDone(step);
   };
 
-  readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
+  readonly #endIfDone = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
     result.done === true ? this.#end('succeeded').then(() => noMoreRows) : result;
 
-  readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
+  readonly #fail = (error: unknown): Promise<never> => this.#endAndThrow(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
     const body = this.#body;
@@ -179,7 +181,7 @@ export class StatementRows<
       this.#steps = await body.open(run);
       return this.#steps;
     } catch (error) {
-      return this.#endAfter(error, 'failed');
+      return this.#endAndThrow(error, 'failed');
     }
   }
 
@@ -190,12 +192,12 @@ export class StatementRows<
   }
 
   /** Ends the activity because of `error` and rejects with it, also when closing the rows fails. */
-  async #endAfter(
+  async #endAndThrow(
     error: unknown,
     outcome: 'failed' | 'stopped',
-    closingFailed: (error: unknown) => void = ignore,
+    onCloseError: (error: unknown) => void = noop,
   ): Promise<never> {
-    await this.#end(outcome).catch(closingFailed);
+    await this.#end(outcome).catch(onCloseError);
     throw error;
   }
 
