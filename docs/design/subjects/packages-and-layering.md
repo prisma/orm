@@ -181,7 +181,7 @@ So such a tree is built on three levels. The ADRs call this the *three-layer* IR
 
 **Don't use it** in these cases:
 
-- **Every target produces the same shape.** The [plan](queries.md#a-plan-has-two-levels) is the example: each family has its own, every target of the family lowers into it, and none extends it ([ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
+- **Every target produces the same shape.** The [plan](queries/plans.md#a-query-plan-says-what-a-query-means-and-an-execution-plan-has-the-sql-text) is the example: each family has its own, every target of the family lowers into it, and none extends it ([ADR 011](../../architecture%20docs/adrs/ADR%20011%20-%20Unified%20Plan%20Model.md)).
 - **Types that only the framework has, or that never leave a target.** The other levels would add nothing.
 - **Services.** And if what varies is behavior and not the shape of data, it is an [adapter](databases.md#how-the-framework-gets-behavior-that-only-a-target-knows).
 

@@ -7,7 +7,7 @@ x-belongs-to: "/README.md"
 
 # Glossary
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 User-facing terminology for Prisma 8. This is the **source of truth** for how we name things in documentation, CLI output, error messages, and public APIs.
 
@@ -195,16 +195,17 @@ The terminology used instead of "inheritance" or "subclassing" for polymorphic m
 
 ### Query Builder
 
-A type-safe interface for constructing queries that compile to plans. Each query builder is subject to the **one-query-one-statement rule**: a single builder call produces exactly one SQL statement. Prisma 8 provides several query builders:
-
-- **SQL query builder** — composable, relational query construction via chained method calls (`sql().from(...).select(...).limit(...)`)
-- **Raw SQL query builder** — write SQL directly when the DSL doesn't cover your use case. Raw SQL queries still go through the same middleware as builder queries.
+A type-safe interface for constructing queries that compile to plans. Each query builder is subject to the **one-query-one-statement rule**: a query in a builder is always exactly one statement. The query builder for SQL databases composes a SQL statement from tables and columns, via chained method calls (`db.sql.public.users.select(...).limit(...).build()`). The one for MongoDB builds aggregation pipelines and writes to one MongoDB collection. See [Queries](subjects/queries.md).
 
 > **Divergence:** Currently named "query lane" / "lane" in code and architecture docs. The desired user-facing term is "query builder". **Status: pending refactor.**
 
+### Raw SQL
+
+SQL that the user writes as text, with `db.raw.sql`, when it is clearest in SQL or the query builder can't express it. It isn't a query builder. A raw statement is a plan like any other, and goes through the same middleware as queries from the builder and the ORM client. See [Queries](subjects/queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql-or-that-the-builder-cant-express).
+
 ### ORM Client
 
-A higher-level query interface that coordinates multiple queries on your behalf. Unlike query builders, the ORM client is **not** bound by the one-query-one-statement rule — operations like `findMany` with `include` may issue several queries behind the scenes to load related data. Provides `findMany`, `create`, `update`, `delete` and relation loading (`include`, `select`).
+A higher-level query interface that coordinates multiple queries on your behalf. Unlike query builders, the ORM client is **not** bound by the one-query-one-statement rule — a call such as `.include(...).all()` may issue several queries behind the scenes to load related data. Its methods stand on a [Collection](#collection): queries are chained, such as `.where(...).all()`, and there is no `findMany`.
 
 ### Collection
 

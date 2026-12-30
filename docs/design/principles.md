@@ -7,7 +7,7 @@ x-belongs-to: /README.md
 
 # Principles
 
-> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
+> **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. [The documents of Prisma ORM](../README.md) leads to all other pages. <!-- recall -->
 
 Prisma ORM is built on the ideas on this page. Each section says what we do because of one idea, and why. Some also say what we gave up for it.
 

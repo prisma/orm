@@ -100,6 +100,7 @@ A key names what the database or connection can do, not how Prisma uses it, and 
 
 **Subject Page**
 
+- [Capabilities](databases/capabilities.md): What a capability is, who declares it, and what uses the list in the contract.
 - [MongoDB](databases/mongodb.md): What users of MongoDB are promised as a whole, what they give up, and how Prisma 8 compares with the `mongodb` driver, Mongoose and Prisma ORM 6. For example: Prisma 8 is meant to support transactions on MongoDB, and it does not enforce referential integrity there. Not here: how MongoDB differs in one respect, such as its indexes in migrations or what its queries can express. This belongs to the subject of that respect. Which versions of MongoDB are supported is in Supported platforms.
 - [MySQL and MariaDB](databases/mysql-and-mariadb.md): What is true of MySQL and MariaDB as a whole, such as what their users are promised. For example: MariaDB is its own target. How they differ in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
 - [PostgreSQL](databases/postgresql.md): What is true of PostgreSQL as a whole, such as what its users are promised. For example: PostgreSQL is the reference for all other databases. How it differs in one respect belongs to the subject of this respect, and which versions are supported belongs to "Supported platforms".
