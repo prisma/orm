@@ -17,10 +17,10 @@ A *ref* is a named, persisted, file-backed pointer to a contract. It stands in t
 
 - **Refs are environment-named** (`production`, `staging`, ...).[^POS-93170] A ref is a *promise* the repo makes about the next CD run. The PR is the moment that promise is staked.
 
-  *Explanation:* CD is continuous delivery, which deploys to the environment. Such a ref says what the database of this environment *should* have: the contract, and also the data invariants and the policies.[^POS-24573]
+  CD is continuous delivery, which deploys to the environment. Such a ref says what the database of this environment *should* have: the contract, and also the data invariants and the policies.[^POS-24573]
 - **The `db` ref differs in meaning, not mechanics.** It has two roles: it is the default origin of `migration plan`, and it is the checkpoint of the contract the project's dev database was last brought to.[^POS-13214] A default name, not a magic one.
 
-  *Explanation:* `migration new` starts there, too. `--from` names another start for both, and `--advance` one for `migration plan`. They work offline, so this file is all that they know about the database.
+  `migration new` starts there, too. `--from` names another start for both, and `--advance` one for `migration plan`. They work offline, so this file is all that they know about the database.
 
 [^POS-93170]: **POS-93170.** A ref should be named after the environment whose database a deploy migrates to its contract. *Applies to:* Every ref that users create. No command enforces it. The names `db`, for the development database, and `head`, which the tools keep, are exceptions.
 [^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have. *Why:* [Migrations](../migrations.md#migration-plan-compares-two-contracts-and-writes-the-migration)
@@ -226,7 +226,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 
 ### `migration ref set`
 
-**`migration ref set <ref> <contract>` points a ref to a contract in the migration graph.**[^POS-96249] The user always has to name the contract,[^POS-52602] because a default could change `production` by mistake. The command is called `set` and not `move`, because a ref is a stored value that somebody writes, and nothing that moves through the migration graph. That is what a database does, with `migrate`. If these pages say that a command *moves* a ref, they mean only that it writes another contract into the file.
+**`migration ref set <ref> <contract>` points a ref to a contract in the migration graph.**[^POS-96249] The user always has to name the contract,[^POS-52602] because a default could change `production` by mistake. The command is called `set` and not `move`, because a ref is a stored value that somebody writes, and nothing that moves through the migration graph. That is what a database does, with `migrate`. (For what *moving* a ref means on these pages, see [above](#which-commands-move-a-ref).)
 
 [^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 [^POS-52602]: **POS-52602.** `migration ref set` must not have a default for the contract. *Applies to:* Every ref.
