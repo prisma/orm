@@ -295,7 +295,11 @@ function dropByHand(change: string): Advice {
         label: 'Run the file',
         command: 'node <migration folder>/migration.ts',
       },
-      { kind: 'run-command', label: 'Apply the migration', command: '{bin} db migrate' },
+      {
+        kind: 'user-choice',
+        label:
+          'Once ops.json is written, run the migration with db migrate, with the same --db and --config as this command',
+      },
       {
         kind: 'user-choice',
         label: 'If you wrote this dropIndex in migration.ts yourself, take these steps instead',

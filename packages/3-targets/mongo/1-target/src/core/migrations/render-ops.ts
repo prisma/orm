@@ -28,15 +28,17 @@ function checkedMongoOperation(op: MigrationPlanOperation, factoryName: string) 
 }
 
 /**
- * The refusal of a value, without the steps about a `migration.ts`. The factories don't know whether a `migration.ts` or the planner calls them, so their advice begins with the steps for the contract, up to the one after `contract emit`, and goes on with those for a `migration.ts`. A call of the planner comes from the contract, and no `migration.ts` has the operation yet.
+ * The refusal of a value, without the steps about a `migration.ts`. The factories don't know whether a `migration.ts` or the planner calls them, so their advice begins with the steps for the contract and goes on with those for a `migration.ts`, after the step that follows `contract emit`, or, for an index to drop, from the step that asks whether the user wrote the drop. A call of the planner comes from the contract, and no `migration.ts` has the operation yet.
  */
 function forContract(error: StructuredError): StructuredError {
   const steps = error.nextActions ?? [];
   const emit = steps.findIndex(({ command }) => command === '{bin} contract emit');
-  if (error.code !== 'MIGRATION.INVALID_OPERATION_ENTRY' || emit === -1) return error;
+  const ownDrop = steps.findIndex(({ label }) => label.startsWith('If you wrote this dropIndex'));
+  const end = emit === -1 ? ownDrop : emit + 2;
+  if (error.code !== 'MIGRATION.INVALID_OPERATION_ENTRY' || end === -1) return error;
   const refused = mongoTargetError(error.code, error.message, {
     ...ifDefined('why', error.why),
-    ...adviceOfSteps(steps.slice(0, emit + 2)),
+    ...adviceOfSteps(steps.slice(0, end)),
     ...ifDefined('meta', error.meta),
     ...ifDefined('cause', error.cause),
   });

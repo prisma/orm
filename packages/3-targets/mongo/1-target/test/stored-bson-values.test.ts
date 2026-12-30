@@ -23,6 +23,7 @@ import {
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
+import { isStructuredError } from '@internal/utils/structured-error';
 import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
@@ -55,6 +56,7 @@ import {
   CreateCollectionCall,
   CreateIndexCall,
   callInSentence,
+  DropIndexCall,
   RemoveStoredValueCall,
 } from '../src/core/migrations/op-factory-call';
 import { renderOps } from '../src/core/migrations/render-ops';
@@ -334,6 +336,30 @@ describe('the documents an operation factory is given', () => {
       );
     },
   );
+
+  it('ends before the steps for a dropIndex that the user wrote when the planner builds the drop', () => {
+    const filter = { a: { $oid: '64b000000000000000000001' } };
+    const drop = new DropIndexCall('events', [{ field: 'a', direction: 1 }], {
+      name: 'a_1',
+      partialFilterExpression: filter,
+    });
+    const labelsOf = (build: () => unknown): readonly string[] => {
+      try {
+        build();
+      } catch (error) {
+        if (isStructuredError(error)) return (error.nextActions ?? []).map(({ label }) => label);
+      }
+      return [];
+    };
+    const written = labelsOf(() => drop.toOp());
+    const own = written.findIndex((label) => label.startsWith('If you wrote this dropIndex'));
+
+    expect(own).toBeGreaterThan(0);
+    expect(labelsOf(() => renderOps([drop]))).toEqual(written.slice(0, own));
+    expect(written[own - 1]).toBe(
+      'Once ops.json is written, run the migration with db migrate, with the same --db and --config as this command',
+    );
+  });
 
   it('refuses a field named like a key of Extended JSON, and points at the contract', () => {
     expect(() => setValidation(collection, { properties: { $date: {} } })).toThrow(
