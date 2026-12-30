@@ -176,6 +176,8 @@ createRunner({
 - **"Marker", the release candidates' name for the record.** Rejected: it says nothing to someone who finds the table in their database.
 - **"State" for the record.** Rejected: everything Prisma stores is state, so the word tells the reader nothing.
 - **"History" for the ledger.** Rejected: a ledger means exactly what the table is, an append-only record of what was applied.
+- **Recording the migrations of a run together, after the last,** as MySQL and MariaDB still do. Rejected: on MongoDB a run that stops then repeats finished migrations, and before a migration that can't run in a transaction, the ones before it have to be recorded.
+- **No exception to the rule that only the runner and `db sign` write the signature.** Rejected: `db sign` can't record invariants, and refuses a database that the stopped migration has half changed, so such a database would have no way out.
 - **Recording a full migration history as the source of truth**: retained as an optional ledger for audit, but the signature remains the authoritative state
 
 ## Consequences

@@ -87,10 +87,10 @@ Runner B gets a `MIGRATION.CONCURRENT_CHANGE` error, and the signature never mov
 
 A migration drops collection `a`, and a later one renames `b` to `a` and then stops. If the first was not recorded, as by `8.0.1`, the next run would drop `a` again, now with the documents that were in `b`. One migration that does both can get there with any release. So `db migrate` looks for this before its first operation, and stops with `MIGRATION.PRECHECK_FAILED`.
 
-- **The certain sign:** a pending rename to a dropped name can't succeed, because its source is missing and no pending operation can make it.
+- **The certain sign:** a pending rename to a dropped name can't succeed, because its source is missing and no pending operation can make it. In a chain, where a further rename gives `b` to a collection `c`, the missing source can be `c`.
 - **The likely sign:** the source exists, but looks as MongoDB makes a collection for a write, without an option, a validator or an index of its own, while the collection to drop has a validator. After a stop the old application keeps running, and one write to the old name brings `b` back.
 
-The likely sign can be wrong, for example when a large collection is rebuilt in two deploys and the copy has no validator. We accept that, because the two mistakes don't cost the same: a run stopped by mistake goes on once a collection has another name, and a run that isn't stopped deletes a collection. The states that the runner doesn't see are in the error reference.
+The likely sign can be wrong, for example when a large collection is rebuilt in two deploys and the copy has no validator. We accept that, because the two mistakes don't cost the same: a run stopped by mistake goes on once a collection has another name, or, when a pending migration still reads `a`, once `b` has an index, and a run that isn't stopped deletes a collection. The states that the runner doesn't see are in the error reference.
 
 ### The database's policies
 
@@ -153,6 +153,18 @@ The release candidates kept signatures, policies and ledger entries in one colle
 ### The policies on the application signature
 
 The release candidates kept the policies under the application signature's `meta.policies`, and guarded the signature's compare-and-swap with them. Replaced: the policies describe the database, not one space, and deleting the application's signature reset them.
+
+### One signature write for a run, after the schema is verified
+
+The signature would then always stand for a schema that was compared with its contract. Rejected, because a run that stops repeats finished migrations, which can delete documents. Skipping them by their ledger entries instead is ruled out, because users may shorten the ledger ([ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md)). Comparing the schema with each contract in between isn't possible, because the runner is given only the last one, and a project may have deleted the snapshot of an earlier one.
+
+### Stopping before a drop on the certain sign alone
+
+No healthy run would then stop. Rejected, because one write of the old application to the old name brings the source back, and the run then deletes the documents and reports success.
+
+### Asking the ledger whether the source was filled on purpose
+
+An entry shows that a migration once filled the collection, not that the one there now is still that copy: after a stop past the rename, a write to the copy's name leaves the same entry.
 
 ### Retry on CAS failure
 

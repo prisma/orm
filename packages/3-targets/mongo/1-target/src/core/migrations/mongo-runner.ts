@@ -155,6 +155,7 @@ import {
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
 import {
+  changedSinceUnsignedStart,
   recordedMigrationsText,
   stopAfterUnsignedStart,
   unrecordedStop,
@@ -582,7 +583,7 @@ function renameTargetExistsRefusal(
       : []),
     ASIDE_TEXT,
   ].join(' ');
-  const look = `Look at ${to}. If it holds the documents that were in ${from}`;
+  const look = `${readsAgain ? `Only once no operation that ran before the rename reads ${from} without a check: look` : 'Look'} at ${to}. If it holds the documents that were in ${from}`;
   const temporary = `If ${to} is a temporary name that a refused rename suggested`;
   const steps: readonly NextAction[] =
     kind === 'contract'
@@ -611,17 +612,17 @@ function renameTargetExistsRefusal(
             : []),
           {
             kind: 'user-choice',
-            label: `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. Then run the command again`,
+            label: `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. If it does not, rename ${to} to an unused name. Then run the command again`,
           },
           ...(kind === 'appMigration'
             ? [
                 {
                   kind: 'edit-file' as const,
-                  label: `If an earlier operation of this migration created ${to}, as a createIndex on ${to} does, and no database has applied the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run that file with node, drop ${to}, and run the command again`,
+                  label: `If an earlier operation of this migration created ${to}, as a createIndex on ${to} does, ${to} holds no documents, and no database has applied the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run that file with node, drop ${to}, and run the command again`,
                 },
                 {
                   kind: 'user-choice' as const,
-                  label: `${temporary}, and no database has applied this migration, you can instead delete it; then ${thenEmit(newTemporaryName(to))}; then plan again`,
+                  label: `${temporary}, and no database has applied this migration, you can instead delete the migration; then ${thenEmit(newTemporaryName(to))}; then plan again`,
                 },
               ]
             : []),
@@ -780,10 +781,11 @@ function uncheckedCreateOf(
 /**
  * The way past a create with no after-check that leaves the migration as it is: apply what did not
  * run by hand, then sign. `db sign` needs `reconcile`, so the way is left out on a database whose
- * policies permit only migrations (ADR 320).
+ * policies permit only migrations (ADR 320), and `offered` is false for a run that began without a
+ * signature and has changed the database, where `db sign` is not offered at all (ADR 038).
  */
-function signedByHandText(policies: DatabasePolicies | undefined): string {
-  if (policies !== undefined && !policies.change.includes('reconcile')) return '';
+function signedByHandText(policies: DatabasePolicies | undefined, offered: boolean): string {
+  if (!offered || (policies !== undefined && !policies.change.includes('reconcile'))) return '';
   return " Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.";
 }
 
@@ -797,6 +799,7 @@ function uncheckedCreateTargetExistsRefusal(
   create: CreateCollectionCommand,
   before: Ran,
   policies: DatabasePolicies | undefined,
+  signingOffered: boolean,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
   const name = create.collection;
@@ -816,7 +819,7 @@ function uncheckedCreateTargetExistsRefusal(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
     {
-      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies) : ''}${NEXT_STOP_TEXT}`,
+      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies, signingOffered) : ''}${NEXT_STOP_TEXT}`,
       meta: { operationId: op.id },
     },
   );
@@ -831,11 +834,19 @@ function uncheckedCreateRefusal(
   failed: MongoMigrationCheck,
   before: Ran,
   policies: DatabasePolicies | undefined,
+  signingOffered: boolean,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult | undefined {
   const create = uncheckedCreateOf(op);
   if (create === undefined || failed.expect !== 'notExists') return undefined;
-  return uncheckedCreateTargetExistsRefusal(op, create, before, policies, migration);
+  return uncheckedCreateTargetExistsRefusal(
+    op,
+    create,
+    before,
+    policies,
+    signingOffered,
+    migration,
+  );
 }
 
 /**
@@ -2603,7 +2614,14 @@ export class MongoMigrationRunner {
           failure:
             renameTargetExistsRefusal(operation, failing, before, source) ??
             createTargetExistsRefusal(operation, failing, before, source) ??
-            uncheckedCreateRefusal(operation, failing, before, options.policiesInForce, source) ??
+            uncheckedCreateRefusal(
+              operation,
+              failing,
+              before,
+              options.policiesInForce,
+              !changedSinceUnsignedStart(progress),
+              source,
+            ) ??
             (await this.documentsFailingValidatorRefusal(
               operation,
               failing,

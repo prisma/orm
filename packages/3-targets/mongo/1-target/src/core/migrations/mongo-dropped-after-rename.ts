@@ -295,10 +295,11 @@ export async function dropOfRenamedCollection(
   const stillToRename = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}`;
   const sourceMissing = (source: string) =>
     `${stillToRename}, but the database has no ${source}, and nothing before that can make one.`;
-  const undo = (inTheWay?: string) =>
+  const holdsThem = `${name} holds the documents that were in ${from}`;
+  const undo = (condition: string, inTheWay?: string) =>
     dropping === renaming
-      ? sameMigrationSteps(renames, ofApplication, inTheWay)
-      : [followStep(`${name} holds the documents that were in ${from}`)];
+      ? sameMigrationSteps(renames, ofApplication, condition, inTheWay)
+      : [followStep(condition)];
   const mayHold = `Nothing was dropped: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`;
   const stop: Stop =
     made !== undefined
@@ -310,7 +311,7 @@ export async function dropOfRenamedCollection(
             from,
             made,
             counts: { dropped: await countDocuments(name), made: await countDocuments(made) },
-            undo: undo(made),
+            undo: undo(`an earlier run renamed the real ${made}`, made),
           }),
         }
       : exists(name)
@@ -321,9 +322,9 @@ export async function dropOfRenamedCollection(
               choice(
                 `Look at what ${name} holds, and run neither db sign nor db update before you know whether it holds the documents that were in ${from}`,
               ),
-              ...undo(),
+              ...undo(holdsThem),
               choice(
-                `Only if ${name} does not hold them, restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
+                `Only if ${name} does not hold the documents that were in ${from}, restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}`,
               ),
             ],
           }
@@ -336,7 +337,7 @@ export async function dropOfRenamedCollection(
               ),
               followStep('a db migrate has stopped on this database'),
               choice(
-                `Otherwise restore ${from}, and run the command again. Only if you know that ${from} held nothing, create it empty instead`,
+                `If no db migrate has stopped on this database, restore ${from}, and run the command again. Only if you know that ${from} held nothing, create it empty instead`,
               ),
             ],
           };
@@ -441,17 +442,18 @@ function madeByWriteStop(stop: {
           ]
         : []),
       choice(
-        `If ${made} was filled on purpose, keep it. If a pending migration reads or changes ${name} before the drop, follow MIGRATION.PRECHECK_FAILED in the error reference. Otherwise rename ${name} to an unused name and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop it`,
+        `Only if ${made} was filled on purpose, keep it. If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions. If a pending migration reads or changes ${name} before the drop, follow MIGRATION.PRECHECK_FAILED in the error reference. If none does, rename ${name} to an unused name and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop it`,
       ),
       ...undo,
     ],
   };
 }
 
-/** How to undo the renames of the one migration that also drops, so that it can run again. `madeByWrite` is the collection that took a freed name since, and is in the way. */
+/** How to undo the renames of the one migration that also drops, so that it can run again. Somebody may read only one of the steps, so each names `condition`, the sign that the renames ran. `madeByWrite` is the collection that took a freed name since, and is in the way. */
 function sameMigrationSteps(
   renames: readonly [Rename, ...Rename[]],
   ofApplication: boolean,
+  condition: string,
   madeByWrite?: string,
 ): readonly NextAction[] {
   const { from, to } = renames[0];
@@ -467,14 +469,16 @@ function sameMigrationSteps(
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
   return [
-    followStep(`${to} holds them, and db migrate of Prisma 8.0.1 stopped on this database`),
+    followStep(`${condition}, and db migrate of Prisma 8.0.1 stopped on this database`),
     choice(
-      `If ${to} holds them after a stop of another release, this migration runs again from its first operation. First look at its data transforms without a check: one that must not change the documents twice needs a check, and one that fills ${from} from ${to} with $out needs one that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}. ${
+      `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms without a check: one that must not change the documents twice needs a check, and one that fills ${from} from ${to} with $out needs one that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}. ${
         ofApplication
           ? 'If no database has applied the migration, add the check in migration.ts and run that file with node. If one has, stop here and go around the migration'
           : `${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check`
       }`,
     ),
-    choice(`Then ${aside}rename it back in mongosh with ${back}, and run the command again`),
+    choice(
+      `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check: ${aside}undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}, and run the command again`,
+    ),
   ];
 }

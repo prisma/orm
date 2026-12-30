@@ -231,7 +231,7 @@ describe('dropOfRenamedCollection', () => {
       why: expect.stringContaining('the database has no c'),
     });
     expect(stepsOf(await stopOf([[DROP, ...chain]], ['a', 'b'])).join('\n')).toContain(
-      'rename it back in mongosh with db.getCollection("b").renameCollection("c"), then db.getCollection("a").renameCollection("b")',
+      'undo the renames in mongosh with db.getCollection("b").renameCollection("c"), then db.getCollection("a").renameCollection("b")',
     );
   });
 
@@ -267,8 +267,13 @@ describe('dropOfRenamedCollection', () => {
       expect(steps[0]).toMatch(/^Look at what a holds, and run neither db sign nor db update/);
       expect(steps[1]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
       expect(steps.at(-1)).toBe(
-        'Only if a does not hold them, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
+        'Only if a does not hold the documents that were in b, restore b, or create it empty if it held nothing, and run the command again, which then drops a',
       );
+      const goOn = steps.filter((step) => step.includes('run the command again'));
+      expect(goOn).toHaveLength(steps.length === 3 ? 1 : 2);
+      for (const step of goOn) {
+        expect(step).toMatch(/^Only if a (holds|does not hold) the documents that were in b, /);
+      }
       expect(stop?.nextActions?.some(({ command }) => command !== undefined)).toBe(false);
     },
   );
@@ -277,6 +282,7 @@ describe('dropOfRenamedCollection', () => {
     const steps = stepsOf(await stopOf([[DROP], [RENAME]], []));
 
     expect(steps[0]).toMatch(/^Look for b in a backup .* neither db sign nor db update$/);
+    expect(steps.at(-1)).toMatch(/^If no db migrate has stopped on this database, restore b, /);
     expect(steps.at(-1)).toMatch(/Only if you know that b held nothing, create it empty instead$/);
   });
 
@@ -304,9 +310,11 @@ describe('dropOfRenamedCollection', () => {
         /^Find out which cause it is, and count the documents in mongosh, .*If you cannot tell, change nothing, and run neither db sign nor db update$/,
       );
       expect(steps[1]).toMatch(
-        /^If b was filled on purpose, keep it\. .*Otherwise rename a to an unused name .*compare the two/,
+        /^Only if b was filled on purpose, keep it\. .*8\.0\.1 ever stopped .*If none does, rename a to an unused name .*compare the two/,
       );
-      expect(steps[2]).toMatch(/^If a holds .* follow "mongo-recorded-migrations"/);
+      expect(steps[2]).toMatch(
+        /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
+      );
     });
 
     it.each<[string, Readonly<Record<string, Collection>>]>([
@@ -346,7 +354,7 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
       expect(stepsOf(stop).at(-1)).toMatch(
-        /^Then rename b to an unused name, .*; then rename it back in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
+        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check: rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
       );
     });
   });
@@ -360,7 +368,7 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.why).toMatch(
       /rename collection b to a, which the pending migrations make from x\. But x has no validator /,
     );
-    expect(stepsOf(stop)[1]).toMatch(/^If x was filled on purpose, keep it\. /);
+    expect(stepsOf(stop)[1]).toMatch(/^Only if x was filled on purpose, keep it\. /);
     expect(stop?.why).not.toContain('the database has no b');
   });
 
@@ -425,7 +433,7 @@ describe('dropOfRenamedCollection', () => {
 
     const steps = stepsOf(stop).join('\n');
     expect(steps).toContain(
-      'only a new version of the extension can change its operations: stop here until you have a version that adds the check\nThen rename it back in mongosh',
+      'only a new version of the extension can change its operations: stop here until you have a version that adds the check\nOnly if a holds the documents that were in b, no db migrate',
     );
     expect(`${stop?.why}${steps}`).not.toContain('migration.ts');
   });

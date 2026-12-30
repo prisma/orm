@@ -847,15 +847,18 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['user-choice', expect.stringContaining('adopt it with db sign')],
       [
         'user-choice',
-        'Look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. Otherwise rename occasions to an unused name. Then run the command again',
+        'If no db migrate ever stopped part way on this database: look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. If it does not, rename occasions to an unused name. Then run the command again',
       ],
       [
         'edit-file',
         expect.stringMatching(
-          /^If an earlier operation of this migration created occasions, .*and no database has applied the migration, change its migration\.ts: /,
+          /: if an earlier operation of this migration created occasions, .*occasions holds no documents, and no database has applied the migration, change its migration\.ts: /,
         ),
       ],
-      ['user-choice', expect.stringMatching(/no database has applied this migration, .*delete it/)],
+      [
+        'user-choice',
+        expect.stringMatching(/no database has applied this migration, .*delete the migration/),
+      ],
     ]);
   });
 
@@ -873,7 +876,9 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     expect(why).toBe(
       `${ofSpace('audit', NO_SIGNATURE)} After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first operation of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
     );
-    expect(nextActions?.at(-1)?.label).toMatch(/^Look at occasions\. If it holds the documents/);
+    expect(nextActions?.at(-1)?.label).toMatch(
+      /^If no db migrate ever stopped part way on this database: look at occasions\. If it holds the documents/,
+    );
     expect(JSON.stringify(nextActions)).not.toContain('migration.ts');
   });
 

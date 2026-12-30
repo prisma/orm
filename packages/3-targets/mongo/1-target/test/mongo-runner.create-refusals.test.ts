@@ -239,6 +239,22 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(why).not.toMatch(/users|tags|notes|items|logs|archive/);
   });
 
+  it('leaves out the db sign way once a run that began without a signature has changed the database', async () => {
+    const whyOf = async (operations: readonly ReturnType<typeof unchecked>[]) => {
+      const harness = makeHarness();
+      harness.inspectionExecutor.collections = [{ name: 'orders' }];
+      const result = await executeFromMigrationDirectory(harness, operations, {
+        dirName: '20261127T0000_orders',
+      });
+      return result.assertNotOk().why;
+    };
+
+    expect(await whyOf([unchecked('orders')])).toContain('then run db sign with the name');
+    const changed = await whyOf([unchecked('users'), unchecked('orders')]);
+    expect(changed).not.toContain('then run db sign');
+    expect(changed).toContain('Drop orders only if it holds nothing you need');
+  });
+
   it("names no other collection for an extension's migration either", async () => {
     const result = await executeMigrations(
       [[unchecked('orders')], [unchecked('users'), unchecked('items')]],

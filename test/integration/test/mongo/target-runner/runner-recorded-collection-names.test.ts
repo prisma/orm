@@ -211,7 +211,9 @@ describe('two pending migrations, the first dropping a collection and the second
       expect(nextActions?.map(({ label }) => label)).toEqual([
         expect.stringMatching(/^Look at what notes holds, and run neither db sign nor db update/),
         expect.stringContaining('follow "mongo-recorded-migrations" in the upgrade instructions'),
-        expect.stringMatching(/^Only if notes does not hold them, restore memos/),
+        expect.stringMatching(
+          /^Only if notes does not hold the documents that were in memos, restore memos/,
+        ),
       ]);
       expect(await database()).toEqual(before);
 

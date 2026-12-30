@@ -77,7 +77,9 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     expect(steps[checkFirst]).toMatch(
       /needs a check before you rename events: if no database has applied the migration, .*otherwise go around the migration$/,
     );
-    expect(steps[checkFirst + 1]).toMatch(/^Look at occasions\. If it holds the documents/);
+    expect(steps[checkFirst + 1]).toMatch(
+      /^Only once no operation that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
+    );
   });
 
   it('says that every operation runs again when idempotency checks are off', async () => {
