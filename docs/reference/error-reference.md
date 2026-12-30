@@ -2764,7 +2764,7 @@ This gives a stopped migration another contract to end at. It is only for an app
 
 - **It renamed a field that a later migration renames again,** such as `nick` to `alias`, and later `alias` to `handle`. The documents hold `alias`, which the new plan doesn't know. Step 3 then adds a rename. That is safe only if the new contract has no field stored as `alias` in this collection, in any model. Otherwise a run that stops and is repeated can move the values of the new `alias` into `handle`, and nobody can tell them apart afterwards.
 - **It changed something else that a later migration changes again,** such as the name of a collection, a key or an enum value. Don't plan again.
-- **It ran a `dataTransform` without a `check`.** The copy in the new migration would run it a second time. Give the copy a `check` that finds only the documents still to change. If nothing in a document shows that, don't plan again.
+- **It ran an operation without a check,** such as a `dropCollection`, or a `dataTransform` without a `check`. A copy of it in the new migration would run it a second time. Leave out a `dropCollection` whose collection is gone or has been replaced, for example by a rename: the copy would delete the documents that the collection holds now. Give a `dataTransform` a `check` that finds only the documents still to change. If nothing in a document shows that, don't plan again.
 
 If you can't plan again, drop the index that is in the way, where the section above gives that choice. Otherwise, as for an index on only `_id`, [open an issue](https://github.com/prisma/orm/issues). Don't force the migration through by turning off a check.
 
