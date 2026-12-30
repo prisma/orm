@@ -1,6 +1,6 @@
 # Architecture decision records
 
-An ADR records a decision, why it was made, and which designs lost. The page of each [subject](../../README.md) lists the ADRs on it. The [governance page](../../design/policies/governance.md#where-a-decision-is-written-down) says when to write one, and [how to change a decision](../../design/policies/governance.md#changing-a-decision).
+An ADR records a decision as it is now, why it was made, and which designs lost. If the decision changes, its ADR is corrected in place, and no new one is written. The page of each [subject](../../README.md) lists the ADRs on it. The [governance page](../../design/policies/governance.md#where-a-decision-is-written-down) says when to write one, and [how to change a decision](../../design/policies/governance.md#changing-a-decision).
 
 **Some ADRs hold only in part, or describe something that was never built.** A note at the top of an ADR or a section wins over the text below it. Not every such ADR has a note yet, so before you rely on a command, a setting or an API that an ADR names, check that it exists.
 
@@ -29,3 +29,14 @@ These ADRs were deleted because nothing in them holds any more. The ADR on the r
 | 220 | [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) |
 | 246 | [ADR 275](ADR%20275%20-%20Client%20generators%20are%20field%20attributes%2C%20and%20a%20type%20alias%20is%20expanded%20into%20each%20column.md) |
 | 260 | [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) |
+
+These ADRs weren't about architecture, so the page of their subject states their decisions now, with the reasons and the designs that were turned down. Their numbers aren't used again, either.
+
+| Merged | Stands now in |
+| --- | --- |
+| 287 | Its rule was dropped, because no command knows whether a database is production. When to use migrations: [Changing a database: The two strategies](../../design/subjects/migrations/changing-a-database.md#the-two-strategies) |
+| 327 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
+| 334 | [Changing a database: How the policies change](../../design/subjects/migrations/changing-a-database.md#how-the-policies-change), and [Refs: Who changes what a ref declares](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) |
+| 343 | [Refs: Which commands move a ref](../../design/subjects/migrations/refs.md#which-commands-move-a-ref) |
+| 349 | [Changing a database: What a dry run shows](../../design/subjects/migrations/changing-a-database.md#what-a-dry-run-shows) |
+| 350 | [Refs: `migration ref set`](../../design/subjects/migrations/refs.md#migration-ref-set), and [Refs: Invariants](../../design/subjects/migrations/refs.md#invariants) |
