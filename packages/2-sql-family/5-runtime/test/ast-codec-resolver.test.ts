@@ -103,6 +103,20 @@ describe('createAstCodecResolver', () => {
     expect(resolver.forCodecRef(refA)).toBe(resolver.forCodecRef(refB));
   });
 
+  it('gives other type parameters, and none, a codec of their own', () => {
+    const resolver = createAstCodecResolver(buildRegistry(), instanceContextFactory);
+    const refs: CodecRef[] = [
+      { codecId: 'pg/vector@1', typeParams: { length: 768 } },
+      { codecId: 'pg/vector@1', typeParams: { length: 1536 } },
+      { codecId: 'test/scalar@1' },
+    ];
+
+    const codecs = refs.map((ref) => resolver.forCodecRef(ref));
+
+    expect(new Set(codecs).size).toBe(3);
+    expect(refs.map((ref) => resolver.forCodecRef(ref))).toEqual(codecs);
+  });
+
   it('shares one Codec instance across calls for non-parameterized codec ids', () => {
     const resolver = createAstCodecResolver(buildRegistry(), instanceContextFactory);
     const ref: CodecRef = { codecId: 'test/scalar@1' };

@@ -67,7 +67,7 @@ interface AstCodecResolver {
 }
 ```
 
-The cache key is `${codecId}:${canonicalizeJson(typeParams)}`, where `canonicalizeJson` is a sorted-keys recursive `JSON.stringify` (lifted from `migration` to `framework-components/utils` for runtime use). Non-parameterized codecs key as `${codecId}:undefined` and share one instance. The contract walk pre-populates the cache at context construction time, so the first `forCodecRef` call for any contract-known ref is a cache hit.
+The cache key is `${codecId}:${canonicalizeJson(typeParams)}`, where `canonicalizeJson` is a sorted-keys recursive `JSON.stringify` (lifted from `migration` to `framework-components/utils` for runtime use). Non-parameterized codecs are found by `codecId` alone and share one instance. The contract walk pre-populates the cache at context construction time, so the first `forCodecRef` call for any contract-known ref is a cache hit.
 
 ### `forColumn` survives as a build-time helper
 
