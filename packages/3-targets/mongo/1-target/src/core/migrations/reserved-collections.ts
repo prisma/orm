@@ -7,6 +7,7 @@ import {
 import { collectionOfModel, type MongoContract, mongoModelsOf } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
+import type { Advice } from '../mongo-target-errors';
 import {
   holdsPrismaRecords,
   isReservedCollectionName,
@@ -63,9 +64,55 @@ export function reservedCollectionWhy(
   return `${reserved} If the contract a database is at maps a model to collection "${name}", ${throughMigration}. Otherwise, ${remap}; if a database has a collection "${name}" that the application created itself, ${byHand}.`;
 }
 
+const PREFIX_RESERVED = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so that a later release can add a collection of its own. This command has changed none of the project's collections.`;
+
+/** What the runner's refusal of a migration to a contract that declares the collection `name` says: the reason, and the steps apart from it, because a thrown error keeps typed steps. The planner's conflicts carry only a `why`, {@link reservedCollectionWhy}. */
+export function reservedCollectionRefusal(
+  name: string,
+  spaceId: string,
+): { readonly why: string } & Partial<Advice> {
+  if (holdsPrismaRecords(name)) return { why: reservedCollectionWhy(name, undefined, spaceId) };
+  if (spaceId !== APP_SPACE_ID) {
+    const ask = `Ask the author of extension "${spaceId}" for a version that stores its documents in a collection of another name`;
+    return {
+      why: `${PREFIX_RESERVED} The contract is that of extension "${spaceId}", so only its author can change it.`,
+      fix: `${ask}. Install that version, run contract emit, and run the command again.`,
+      nextActions: [
+        { kind: 'user-choice', label: ask },
+        { kind: 'user-choice', label: 'Install that version' },
+        {
+          kind: 'run-command',
+          label: 'Write its new migration into your project, and then run the command again',
+          command: '{bin} contract emit',
+        },
+      ],
+    };
+  }
+  const map =
+    'If the contract source still maps a model to this collection, map it to another collection name';
+  const rename = `Plan a migration that renames collection "${name}", if the project has none yet, and apply it. The documents move with the collection`;
+  const destination =
+    'If the command was given an earlier contract as its destination, give it one that has the new name';
+  return {
+    why: PREFIX_RESERVED,
+    fix: `${map}, and run contract emit. ${rename}. ${destination}.`,
+    nextActions: [
+      { kind: 'edit-file', label: map },
+      { kind: 'run-command', label: 'Emit the contract', command: '{bin} contract emit' },
+      { kind: 'user-choice', label: rename },
+      { kind: 'user-choice', label: destination },
+      {
+        kind: 'open-url',
+        label: 'The upgrade instructions, which have the steps for each database',
+        url: APP_UPGRADE_GUIDES_URL,
+      },
+    ],
+  };
+}
+
 /** {@link reservedCollectionWhy} for a name that is reserved only for a later release: no release keeps records there, so this one can move the project's documents out of it. */
 function prefixWhy(name: string, mappedBefore: boolean | undefined, spaceId: string): string {
-  const reserved = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so that a later release can add a collection of its own. This command has changed none of the project's collections.`;
+  const reserved = PREFIX_RESERVED;
   if (spaceId !== APP_SPACE_ID) {
     return `${reserved} The contract is that of extension "${spaceId}": ask its author for a version that stores its documents in a collection of another name.`;
   }

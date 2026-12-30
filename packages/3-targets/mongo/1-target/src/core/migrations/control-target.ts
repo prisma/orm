@@ -52,9 +52,9 @@ import {
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
 import {
+  reservedCollectionRefusal,
   reservedCollectionSummary,
   reservedCollectionUses,
-  reservedCollectionWhy,
 } from './reserved-collections';
 import { entityNamesDeclaredBy, scopeVerifyResultToSpace } from './scope-verify-result';
 
@@ -162,7 +162,7 @@ function ensureNoSpaceDeclaresReservedCollection(
       'MIGRATION.CONTRACT_SPACE_VIOLATION',
       reservedCollectionSummary(collection),
       {
-        why: reservedCollectionWhy(collection, undefined, space),
+        ...reservedCollectionRefusal(collection, space),
         meta: { spaceId: space, collection },
       },
     );

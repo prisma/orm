@@ -1,6 +1,7 @@
 import { coreHash } from '@internal/contract/types';
 import type { MongoControlFamilyInstance } from '@internal/family-mongo/control';
 import {
+  APP_SPACE_ID,
   type MigrationPlan,
   type MigrationRunnerPerSpaceOptions,
   PRISMA_CONTRACT_SPACE_ID,
@@ -12,6 +13,7 @@ import {
   MongoStorage,
 } from '@internal/mongo-contract';
 import { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { describe, expect, it } from 'vitest';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
@@ -20,6 +22,9 @@ import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { reservedCollectionUses } from '../src/core/migrations/reserved-collections';
 import { unreadCollectionWhy } from '../src/core/prisma-collections';
 import { contract, renameModel, schemaCollection } from './mongo-statement-fixtures';
+
+const RESERVED =
+  'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own. This command has changed none of the project\'s collections.';
 
 function contractWith(collection: string): MongoContract {
   return {
@@ -99,18 +104,16 @@ describe("collections of Prisma's names in a contract", () => {
   describe('a name that begins with prisma_ and holds no records yet', () => {
     const whyOf = (result: ReturnType<typeof plan>) =>
       result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : undefined;
-    const reserved =
-      'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own. This command has changed none of the project\'s collections.';
 
     it('is refused in the application, with how its documents move', () => {
       expect(whyOf(plan('prisma_locks', 'app', contractWith('prisma_locks')))).toEqual([
-        `${reserved} So map the model to another collection name in the contract source, run \`prisma contract emit\`, and run the command again. If a database already holds documents in "prisma_locks", \`prisma migration plan\` and \`prisma db migrate\` rename the collection with them, and \`prisma db update\` says how to rename it by hand first.`,
+        `${RESERVED} So map the model to another collection name in the contract source, run \`prisma contract emit\`, and run the command again. If a database already holds documents in "prisma_locks", \`prisma migration plan\` and \`prisma db migrate\` rename the collection with them, and \`prisma db update\` says how to rename it by hand first.`,
       ]);
     });
 
     it('is refused in an extension, whose author has to change it', () => {
       expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
-        `${reserved} The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.`,
+        `${RESERVED} The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.`,
       ]);
     });
 
@@ -123,40 +126,82 @@ describe("collections of Prisma's names in a contract", () => {
     expect(plan('prisma_config', PRISMA_CONTRACT_SPACE_ID).kind).toBe('success');
   });
 
-  it('the runner refuses, before any space runs, a migration that declares one in another space', async () => {
-    const commands: unknown[] = [];
-    const family = {
-      createRunnerDependencies: () => ({
-        executeDdl: async (command: unknown) => {
-          commands.push(command);
-        },
-      }),
-    } as unknown as MongoControlFamilyInstance;
-    const migrationPlan: MigrationPlan = {
-      targetId: 'mongo',
-      spaceId: 'audit',
-      destination: { storageHash: 'dest' },
-      operations: JSON.parse(serializeMongoOps([createCollection('prisma_config')])),
-    };
-    const perSpace = {
-      space: 'audit',
-      plan: migrationPlan,
-      driver: {},
-      destinationContract: contractWith('prisma_config'),
-      policy: { allowedOperationClasses: ['additive'] },
-      frameworkComponents: [],
-      migrationEdges: [],
-    } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
-
-    await expect(
-      mongoTargetDescriptor.migrations
+  describe('the runner', () => {
+    async function refusalOf(collection: string, space: string) {
+      const commands: unknown[] = [];
+      const family = {
+        createRunnerDependencies: () => ({
+          executeDdl: async (command: unknown) => {
+            commands.push(command);
+          },
+        }),
+      } as unknown as MongoControlFamilyInstance;
+      const migrationPlan: MigrationPlan = {
+        targetId: 'mongo',
+        spaceId: space,
+        destination: { storageHash: 'dest' },
+        operations: JSON.parse(serializeMongoOps([createCollection(collection)])),
+      };
+      const perSpace = {
+        space,
+        plan: migrationPlan,
+        driver: {},
+        destinationContract: contractWith(collection),
+        policy: { allowedOperationClasses: ['additive'] },
+        frameworkComponents: [],
+        migrationEdges: [],
+      } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+      const error: unknown = await mongoTargetDescriptor.migrations
         .createRunner(family)
-        .execute({ driver: {} as never, perSpaceOptions: [perSpace] }),
-    ).rejects.toMatchObject({
-      code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
-      meta: { spaceId: 'audit', collection: 'prisma_config' },
+        .execute({ driver: {} as never, perSpaceOptions: [perSpace] })
+        .then(
+          () => undefined,
+          (thrown: unknown) => thrown,
+        );
+      return { error, commands };
+    }
+
+    it('refuses, before any space runs, a migration that declares one in another space', async () => {
+      const { error, commands } = await refusalOf('prisma_config', 'audit');
+
+      expect(error).toMatchObject({
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        meta: { spaceId: 'audit', collection: 'prisma_config' },
+      });
+      expect(commands).toEqual([]);
     });
-    expect(commands).toEqual([]);
+
+    it('gives the steps for a name that holds no records yet', async () => {
+      const { error, commands } = await refusalOf('prisma_locks', APP_SPACE_ID);
+
+      expect(error).toMatchObject({
+        code: 'MIGRATION.CONTRACT_SPACE_VIOLATION',
+        why: RESERVED,
+        fix: 'If the contract source still maps a model to this collection, map it to another collection name, and run contract emit. Plan a migration that renames collection "prisma_locks", if the project has none yet, and apply it. The documents move with the collection. If the command was given an earlier contract as its destination, give it one that has the new name.',
+        nextActions: [
+          { kind: 'edit-file' },
+          { kind: 'run-command', command: '{bin} contract emit' },
+          { kind: 'user-choice' },
+          { kind: 'user-choice' },
+          { kind: 'open-url', url: APP_UPGRADE_GUIDES_URL },
+        ],
+      });
+      expect(commands).toEqual([]);
+    });
+
+    it('sends the user of an extension to its author', async () => {
+      const { error } = await refusalOf('prisma_locks', 'audit');
+
+      expect(error).toMatchObject({
+        why: `${RESERVED} The contract is that of extension "audit", so only its author can change it.`,
+        fix: 'Ask the author of extension "audit" for a version that stores its documents in a collection of another name. Install that version, run contract emit, and run the command again.',
+        nextActions: [
+          { kind: 'user-choice' },
+          { kind: 'user-choice', label: 'Install that version' },
+          { kind: 'run-command', command: '{bin} contract emit' },
+        ],
+      });
+    });
   });
 });
 
