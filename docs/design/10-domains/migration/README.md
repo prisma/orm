@@ -199,6 +199,7 @@ These don't fit it, so don't take them as examples:
 
 - On PostgreSQL and SQLite, a new required column of a simple type, such as text or a number, writes a temporary value into the rows that exist, for example an empty string. On PostgreSQL, `db init` also switches on row-level security for a table that exists, which can hide rows from a role that saw them. Whether `db init` should stop in both cases is open (TML-4616).
 - On SQLite, some additions rebuild the table, such as a new required column without a default. The rebuild loses the indexes and triggers that the contract doesn't declare, and `db init` doesn't say so. That is a defect (TML-4618). A column that only the database has is safe: `db init` then refuses the rebuild.
+- On PostgreSQL, one text still advises to change the database. When a column becomes `autoincrement()` and another table or sequence has the name that its new sequence would get, the description of the check that fails ends with "(rename that relation, or write this migration with migration new)". The description is part of the hash of every migration that has the check, so changing it would give those migrations another hash when their `migration.ts` runs again. The next actions of `db init` say to change the contract.
 
 ### Anti-patterns (rejected by name)
 
