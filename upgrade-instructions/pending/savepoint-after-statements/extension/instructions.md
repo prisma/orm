@@ -48,7 +48,7 @@ changes:
 
 The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeCompile`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`, and at the functions they call, also in other files. If one awaits `transaction()` on the transaction or connection its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered.
 
-`activityEnded` can't rely on `activity.plan` for the SQL. That is the plan that the caller sent, and it has `sql` and `params` only if the caller sent a `SqlExecutionPlan`; the plan of a builder query or an ORM call has neither. So keep what the work needs from `plan` in `ctx.state()` while the earlier hook runs. Both hooks of a statement get the same state:
+`activityEnded` can't rely on `activity.plan` for the SQL: a statement from the query builder or the ORM has no `sql` there, unless it was prepared. So keep what the work needs in `ctx.state()` while an earlier hook runs. The first hook that gets the SQL is `beforeEncode`, as `plan.sql`. All hooks of a statement get the same state:
 
 ```ts
 // before
