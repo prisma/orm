@@ -23,7 +23,7 @@ export interface CodecDescriptorRegistry {
    * Resolution rules over `storage.namespaces[namespaceId].tables[table].columns[column]`:
    *
    * - `typeParams` column → emit `{codecId, typeParams}` from the column itself.
-   * - non-parameterized column → emit `{codecId}` with `typeParams` undefined (keys as `${codecId}:undefined` → one shared codec).
+   * - non-parameterized column → emit `{codecId}` with `typeParams` undefined (found by `codecId` alone → one shared codec).
    *
    * The `namespaceId` coordinate leads and is always supplied — the table is resolved strictly within that namespace, so two same-bare-named tables in different namespaces resolve to their own per-namespace columns/codecs without colliding.
    *

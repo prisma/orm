@@ -817,26 +817,51 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       ...options,
       activityParent: run,
     });
-    const source: ActivitySource = {
-      startActivity: <Nested extends ClientActivityKind>(
-        activity: StartActivity<Nested>,
-      ): Promise<ActivityHandle<Nested>> => {
-        try {
-          run.assertAcceptsChildren();
-        } catch (error) {
-          return Promise.reject(error);
-        }
-        return this.ea_startActivityOnRoute(route, activity, run);
-      },
-      planContentHash: (plan: HashablePlan): Promise<string> =>
-        this.ea_planContentHashFor(plan, route.scope, run),
+    const startActivity = <Nested extends ClientActivityKind>(
+      activity: StartActivity<Nested>,
+    ): Promise<ActivityHandle<Nested>> => {
+      try {
+        run.assertAcceptsChildren();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return this.ea_startActivityOnRoute(route, activity, run);
     };
-    const handle: ActivityHandle<K> &
-      PreparedStatementQueryTarget &
-      PreparedStatementExecuteTarget = {
-      [activitySource]: source,
-      startActivity: source.startActivity,
-      planContentHash: source.planContentHash,
+    const planContentHash = (plan: HashablePlan): Promise<string> =>
+      this.ea_planContentHashFor(plan, route.scope, run);
+    const queryPrepared = <Params, Row>(
+      ps: PreparedStatement<Params, Row>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): AsyncIterableResult<Row> =>
+      rowsBeneath(run, () =>
+        route.preparedQuery<Params, Row>(
+          blindCast<
+            PreparedStatementImpl<Params, Row>,
+            'prepared statements are created by this runtime implementation'
+          >(ps),
+          params,
+          beneath(options),
+        ),
+      );
+    const executePrepared = async <Params>(
+      ps: PreparedExecution<Params>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): Promise<SqlStatementStats> => {
+      run.assertAcceptsChildren();
+      return route.preparedExecute<Params>(
+        blindCast<
+          PreparedExecutionImpl<Params>,
+          'prepared statements are created by this runtime implementation'
+        >(ps),
+        params,
+        beneath(options),
+      );
+    };
+    const members: Omit<ActivityHandle<K>, typeof activitySource> = {
+      startActivity,
+      planContentHash,
       activity: run.activity,
       intercepted: run.intercepted,
       query<Row>(
@@ -851,37 +876,6 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       ): Promise<SqlStatementStats> {
         run.assertAcceptsChildren();
         return route.execute(plan, beneath(options));
-      },
-      [preparedStatementQuery]<Params, Row>(
-        ps: PreparedStatement<Params, Row>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): AsyncIterableResult<Row> {
-        return rowsBeneath(run, () =>
-          route.preparedQuery<Params, Row>(
-            blindCast<
-              PreparedStatementImpl<Params, Row>,
-              'prepared statements are created by this runtime implementation'
-            >(ps),
-            params,
-            beneath(options),
-          ),
-        );
-      },
-      async [preparedStatementExecute]<Params>(
-        ps: PreparedExecution<Params>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): Promise<SqlStatementStats> {
-        run.assertAcceptsChildren();
-        return route.preparedExecute<Params>(
-          blindCast<
-            PreparedExecutionImpl<Params>,
-            'prepared statements are created by this runtime implementation'
-          >(ps),
-          params,
-          beneath(options),
-        );
       },
       inTransaction: () => run.ctx.inTransaction(),
       async transaction<R>(
@@ -905,6 +899,14 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
         });
       },
     };
+    // Assigned and not written in the literal: V8 defines a member with a computed key at run time, which cost more than the rest of the handle.
+    const handle = blindCast<
+      Writable<ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
+      'the three members it lacks are assigned next'
+    >(members);
+    handle[activitySource] = { startActivity, planContentHash };
+    handle[preparedStatementQuery] = queryPrepared;
+    handle[preparedStatementExecute] = executePrepared;
     return handle;
   }
 
@@ -1869,6 +1871,8 @@ function transactionAlreadyOpenError(
 
 function noWork(): void {}
 
+type Writable<T> = { -readonly [Member in keyof T]: T[Member] };
+
 type SqlRecord = Record<string, unknown>;
 
 /** What a driver answers a query with: records from `query()`, or lists of values or records from `queryAll()`. */
@@ -2047,7 +2051,7 @@ function guardedTransactionContext(
   function guardedQueryable(
     target: RuntimeScope,
   ): RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
-    return {
+    const members: RuntimeScope = {
       query<Row>(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
@@ -2063,24 +2067,31 @@ function guardedTransactionContext(
         if (isClosed()) throw transactionClosedError();
         return target.execute(plan, options);
       },
-      [preparedStatementQuery]<Params, Row>(
-        ps: PreparedStatement<Params, Row>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(
-          new TransactionRows(isClosed, () => runPreparedQuery(target, ps, params, options)),
-        );
-      },
-      async [preparedStatementExecute]<Params>(
-        ps: PreparedExecution<Params>,
-        params: Params,
-        options?: RuntimeExecuteOptions,
-      ): Promise<SqlStatementStats> {
-        if (isClosed()) throw transactionClosedError();
-        return runPreparedExecute(target, ps, params, options);
-      },
     };
+    const queryPrepared = <Params, Row>(
+      ps: PreparedStatement<Params, Row>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): AsyncIterableResult<Row> =>
+      new AsyncIterableResult(
+        new TransactionRows(isClosed, () => runPreparedQuery(target, ps, params, options)),
+      );
+    const executePrepared = async <Params>(
+      ps: PreparedExecution<Params>,
+      params: Params,
+      options?: RuntimeExecuteOptions,
+    ): Promise<SqlStatementStats> => {
+      if (isClosed()) throw transactionClosedError();
+      return runPreparedExecute(target, ps, params, options);
+    };
+    // Assigned and not written in the literal, as in `activityHandle`.
+    const guarded = blindCast<
+      Writable<RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
+      'the members it lacks are assigned next'
+    >(members);
+    guarded[preparedStatementQuery] = queryPrepared;
+    guarded[preparedStatementExecute] = executePrepared;
+    return guarded;
   }
 
   function guardedSource(target: RuntimeScope): ActivitySource {
@@ -2101,10 +2112,12 @@ function guardedTransactionContext(
     handle: ActivityHandle<K>,
   ): ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
     const source = guardedSource(handle);
-    return {
-      ...source,
-      ...guardedQueryable(handle),
-      [activitySource]: source,
+    const queryable = guardedQueryable(handle);
+    const members: Omit<ActivityHandle<K>, typeof activitySource> = {
+      startActivity: source.startActivity,
+      planContentHash: source.planContentHash,
+      query: queryable.query,
+      execute: queryable.execute,
       activity: handle.activity,
       intercepted: handle.intercepted,
       inTransaction: () => handle.inTransaction(),
@@ -2114,6 +2127,14 @@ function guardedTransactionContext(
       },
       end: (end) => handle.end(end),
     };
+    const guarded = blindCast<
+      Writable<ActivityHandle<K> & PreparedStatementQueryTarget & PreparedStatementExecuteTarget>,
+      'the members it lacks are assigned next'
+    >(members);
+    guarded[activitySource] = source;
+    guarded[preparedStatementQuery] = queryable[preparedStatementQuery];
+    guarded[preparedStatementExecute] = queryable[preparedStatementExecute];
+    return guarded;
   }
 
   return withInvalidated(

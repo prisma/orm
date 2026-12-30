@@ -949,6 +949,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/postgres/3-driver/src/pg-result-rows.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/postgres/3-driver/src/postgres-driver.ts",
       "domain": "targets",
       "layer": "drivers",
