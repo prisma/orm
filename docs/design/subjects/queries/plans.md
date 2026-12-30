@@ -56,8 +56,8 @@ A database can have a table `users` in two schemas. In `db.sql.public.users`, th
 
 On PostgreSQL, a query always names the schema, even if the contract has only one.[^POS-66817] Whether it has to depends on the database, and never on the contract.[^POS-17899] On a database with a single namespace, such as SQLite, it is left out: `db.sql.users` ([ADR 238](../../../architecture%20docs/adrs/ADR%20238%20-%20Always-qualified%20builder%20surface%20with%20per-facade%20default-namespace%20projection.md)).[^POS-17899]
 
-[^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Databases](../databases.md#databases)
-[^POS-17899]: **POS-17899.** Whether a query has to name the schema must depend on the database, and never on the contract. *Applies to:* Every SQL database. On one with a single namespace, such as SQLite, the schema is left out: `db.sql.users`.
+[^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Data contract](../data-contract.md#two-models-can-have-the-same-name-if-they-are-in-different-namespaces), [Databases](../databases.md#databases)
+[^POS-17899]: **POS-17899.** Whether a query has to name the schema must depend on the database, and never on the contract. *Applies to:* Every SQL database. On one with a single namespace, such as SQLite, the schema is left out: `db.sql.users`. *Why:* [Data contract](../data-contract.md#two-models-can-have-the-same-name-if-they-are-in-different-namespaces)
 
 ## SQL and MongoDB each have their own kind of plan
 

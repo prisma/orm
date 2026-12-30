@@ -23,7 +23,7 @@ Each capability is declared by the part of Prisma ORM that knows the fact, and b
 
 | Key | What it is about | Declared by |
 | --- | --- | --- |
-| `db.…`, such as `db.lateral` | What the database can do | The [target descriptor](../databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver), in a table with a list for each version |
+| `db.…`, such as `db.lateral` | What the database can do | The [target descriptor](../databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver), in a table with lists for the versions of the database |
 | `conn.…`, such as `conn.interactiveTransactions` | What the connection can do | The driver |
 
 The adapter declares none, because there is no such fact about an adapter.[^POS-58086] Neither does an extension.[^POS-58086] What an extension adds, such as functions and types, is simply there when it is installed.[^POS-58086]
@@ -37,7 +37,7 @@ A connection is the whole way to the database.[^POS-61980] If a *pooler* stands 
 
 ## Whoever writes the contract lists the capabilities that the application requires
 
-The list stands beside the models: in a `capabilities` block in the Prisma schema, or in `requiredCapabilities` in TypeScript.[^POS-90451]
+The list stands beside the models: in a `capabilities` block in the Prisma schema, or in `requiredCapabilities` in TypeScript.[^POS-90451] With a schema of Prisma 7, it stands in the config.[^POS-90451]
 
 [^POS-90451]: **POS-90451.** The capabilities must be listed beside the models: in a `capabilities` block in the Prisma schema, or in `requiredCapabilities` in TypeScript. *Applies to:* Contracts for SQL databases. There are three exceptions: a Prisma 7 schema has its list in the options of `prisma7Schema`, until Prisma 9 a Prisma schema may have it in the config instead, but not in both places, and a source that the config builds itself may have it in its options.
 
@@ -70,7 +70,7 @@ Before Prisma ORM *signs* a database, which means recording in it that it satisf
 [^POS-61587]: **POS-61587.** The client must check the capabilities of its connection against the contract: if one is missing, creating the client is a type error, and at run time it logs a warning. *Applies to:* Keys that begin with `conn.`, on SQL databases, when the client is first used. The type error needs TypeScript to know the type of the contract. The application can turn the warning off with `verifyContractSignature: false`. *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
 [^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Applies to:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
 
-**The commands check the `db.` keys.** `db verify`, `db sign` and every command that changes the schema for a contract read the version of the database.[^POS-24456] They refuse if this version doesn't provide everything that the contract requires:[^POS-88275]
+**The commands check the `db.` keys.** `db sign`, every command that changes the schema for a contract, and `db verify`, unless it is to check only the signature, read the version of the database.[^POS-24456] They refuse if this version doesn't provide everything that the contract requires:[^POS-88275]
 
 [^POS-88275]: **POS-88275.** A command must refuse a database whose server lacks a capability that the contract requires, before it runs the first operation on the user's schema. *Applies to:* `db migrate`, `db init`, `db update` and `db sign`, on every SQL database and for every contract space. `db migrate --dry-run` doesn't check it (POS-79473). *Why:* [Data contract](../data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Databases](../databases.md#the-contract-lists-the-features-that-a-database-must-have-for-the-application)
 
@@ -121,12 +121,14 @@ Your contract requires database capabilities first available in PostgreSQL 17 (d
 
 Not everything that varies is a capability:
 
-- **What every supported database can do** has no key.[^POS-78433] A check that always succeeds tells nobody anything.
+- **What every supported database can do** normally has no key.[^POS-78433] A check that always succeeds tells nobody anything.
 - **What the contract itself needs in order to be valid** is required by its TypeScript type.[^POS-18380] A capability is for features that an application can do without.
-- **A mere choice** is an option of the adapter, such as whether rows are fetched with a cursor or all at once.[^POS-45670] No fact about the database stands behind it. In the same way, the number of values that the ORM client puts into one statement at most is a fixed number of its own.[^POS-45670]
+- **A new function or data type** isn't one either.[^POS-91696] The target or the extension that brings it registers the function, and has a codec for the type.[^POS-91696]
+- **A mere choice** is an option, such as whether rows are fetched with a cursor or all at once.[^POS-45670] No fact about the database stands behind it. In the same way, the number of values that the ORM client puts into one statement at most is a fixed number of its own.[^POS-45670]
 
-[^POS-78433]: **POS-78433.** What every supported database can do must not be a capability. *Applies to:* Every feature. A check that always succeeds tells nobody anything. `db.jsonAgg` is a key although every supported SQL database provides it, because an author can leave it out to turn off loading related records in one statement.
+[^POS-78433]: **POS-78433.** What every supported database can do should not be a capability. *Applies to:* Every feature. A check that always succeeds tells nobody anything. `db.jsonAgg` is a key although every supported SQL database provides it, because an author can leave it out to turn off loading related records in one statement.
 [^POS-18380]: **POS-18380.** What a contract needs in order to be valid must be required by its TypeScript type, and not by a capability. *Applies to:* Every contract. A capability is for a feature that an application can do without.
+[^POS-91696]: **POS-91696.** A new function or data type must not be a capability: the target or the extension that brings it registers the function, and has a codec for the type. *Applies to:* Every function and every data type of a target or an extension.
 [^POS-45670]: **POS-45670.** A mere choice, behind which no fact about the database or the connection stands, must not be a capability. *Applies to:* For example whether rows are fetched with a cursor or all at once, which is an option, or how many values the ORM client puts into one statement at most, which is a fixed number.
 
 The keys and the lists of each database are in the [capabilities reference](../../../reference/capabilities.md), and the reasons for this design, with what was tried before, in [ADR 335](../../../architecture%20docs/adrs/ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md).

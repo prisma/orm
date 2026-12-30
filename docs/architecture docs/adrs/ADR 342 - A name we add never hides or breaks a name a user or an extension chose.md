@@ -113,7 +113,7 @@ The extensions this repository releases for SQL stacks, pgvector, PostGIS, citex
 
 ### Where a space must stay shared
 
-A contract source's type names are one: a schema's own `model Ulid` means that model, and the built-in type is written `sql.Ulid` ([ADR 310](ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)). The same rule holds there: the name the schema declares wins, and ours has a qualified spelling.
+A contract source's type names are one: a schema's own `model Ulid` means that model, and the built-in type is written `sql.Ulid` ([ADR 310](ADR%20310%20-%20Each%20generated%20identifier%20has%20a%20type%20alias%20for%20its%20column.md)). The same rule holds there: the name the schema declares wins, and ours has a qualified spelling. It holds for MongoDB's types too, which have no qualified spelling yet and get one before MongoDB is generally available.
 
 ## Consequences
 

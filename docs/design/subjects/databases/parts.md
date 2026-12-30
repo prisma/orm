@@ -26,7 +26,7 @@ Each part has two descriptors, in entry points of their own: one for the command
 [^POS-35739]: **POS-35739.** Each part of a target must have two descriptors in entry points of their own: `/control` for the commands and `/runtime` for queries. *Applies to:* Target descriptors, adapters and drivers.
 [^POS-88731]: **POS-88731.** Parts of different databases must not be combinable: this must be a type error. *Applies to:* Target descriptors, adapters and drivers, whose descriptors name their target by an ID with a literal type. *Why:* [Databases](../databases.md#an-application-names-its-database-in-two-files-and-a-mismatch-is-refused)
 
-An instance is known only by its interface.[^POS-23428] The class behind it isn't exported, so it can be exchanged.[^POS-23428]
+An instance is known only by its interface.[^POS-23428] The class behind it isn't exported, so it can be exchanged.[^POS-23428] One exception is a class that another package has to extend.[^POS-23428]
 
 [^POS-23428]: **POS-23428.** An instance must be known only by its interface, and the class behind it must not be exported. *Applies to:* Every part of a target. A class that another package has to extend is exported for that alone, and never to depend on it as a type.
 
@@ -120,10 +120,10 @@ Libraries such as `pg` and `mongodb` are *peer dependencies*: the application li
 [^POS-56197]: **POS-56197.** The library for a database, such as `pg` or `mongodb`, must be a peer dependency, which the application lists itself. *Applies to:* Every such library, so that the application sees and chooses the version.
 [^POS-22820]: **POS-22820.** Prisma ORM must support one major version of each database library at a time, and support for a new one is a breaking release. *Applies to:* Every library that is a peer dependency.
 
-The application exchanges some objects of these libraries with Prisma ORM, such as an `ObjectId`. Prisma ORM exports these classes again, as they are, so that the application imports them from the package for its database.[^POS-67159] A few have no such export yet, such as `Pool` and `Client` of `pg`, and are imported from the library.[^POS-67159] Prisma ORM doesn't wrap the classes, because then each value would have to be converted at the boundary.[^POS-67159] This works only with a single major version, because classes of two versions aren't the same for `instanceof`. Types for the options of a library aren't exported again, and no public type of Prisma ORM is built from them, because they would change with the installed version.[^POS-66459]
+The application exchanges some objects of these libraries with Prisma ORM, such as an `ObjectId`. Prisma ORM exports these classes again, as they are, so that the application imports them from the package for its database.[^POS-67159] A few have no such export yet, such as `Pool` and `Client` of `pg`, and are imported from the library.[^POS-67159] Prisma ORM doesn't wrap the classes, because then each value would have to be converted at the boundary.[^POS-67159] This works only with a single major version, because classes of two versions aren't the same for `instanceof`. Types for the options of a library aren't exported again, and no public type of Prisma ORM is meant to be built from them, because they would change with the installed version.[^POS-66459]
 
 [^POS-67159]: **POS-67159.** Prisma ORM must export the classes of a database library whose objects the application exchanges with it, as they are and without wrapping them. *Applies to:* For example `ObjectId`. A few have no such export yet, such as `Pool` and `Client` of `pg`.
-[^POS-66459]: **POS-66459.** Prisma ORM must not export the types for the options of a database library, and build no public type from them. *Applies to:* Every library that is a peer dependency, because these types change with the installed version. The exceptions are `createPgPool` and `createPgClient` of PostgreSQL's driver.
+[^POS-66459]: **POS-66459.** Prisma ORM must not export the types for the options of a database library, and is meant to build no public type from them. *Applies to:* Every library that is a peer dependency, because these types change with the installed version. The exceptions are `createPgPool` and `createPgClient` of PostgreSQL's driver.
 
 ## A command such as `contract infer` asks whether the family supports it
 

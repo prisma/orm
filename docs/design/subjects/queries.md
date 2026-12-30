@@ -152,7 +152,7 @@ Raw SQL and the builder can be mixed, so that only the part that needs SQL is wr
 
 ## A plan describes exactly one statement, and can be read before it runs
 
-A plan describes the statement, and also has its parameters and the hash of the contract for which it was built.[^POS-88755] The adapter writes the SQL text from it, as the application's database wants it.[^POS-25954] What the statement does, and that it is only one, is fixed by the plan ([Databases](databases.md), [ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).[^POS-83517] Here is a plan for the ten newest users, without their posts:
+A plan describes the statement, and also has its parameters and the hash of the contract for which it was built.[^POS-88755] The adapter writes the SQL text from it, as the application's database wants it.[^POS-25954] What the statement does, and that it is only one, is fixed by the plan ([Databases](databases.md), [ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).[^POS-83517] Here is a plan for the users of a country, the newest first and without their posts:
 
 [^POS-88755]: **POS-88755.** A plan must name the contract for which it was built, by its hash. *Applies to:* Every plan on every database, whatever builds it. *Why:* [Data contract](data-contract.md#prisma-orm-verifies-a-database-by-the-contracts-hashes-and-db-verify-also-compares-the-schema), [Plans, and new ways to write a query: A query plan says what a query means, and an execution plan has the SQL text](queries/plans.md#a-query-plan-says-what-a-query-means-and-an-execution-plan-has-the-sql-text), [Plans, and new ways to write a query: SQL and MongoDB each have their own kind of plan](queries/plans.md#sql-and-mongodb-each-have-their-own-kind-of-plan), [Plans, and new ways to write a query: A new way to write queries is free in its form, but its plans follow the rules of all plans](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
 [^POS-25954]: **POS-25954.** The adapter must write the statement that the database receives, and what builds the plan must leave this to the adapter. *Applies to:* Every plan, from the ORM client, the query builder or a way to write queries that a package adds. The statement is SQL text on SQL databases, and a command on MongoDB. In raw SQL, and in a raw command on MongoDB, the user writes it. *Why:* [Databases](databases.md), [Databases: The target of a database consists of a target descriptor, an adapter and a driver](databases.md#the-target-of-a-database-consists-of-a-target-descriptor-an-adapter-and-a-driver), [Databases: The adapter writes each plan as one statement in the language of its database](databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [The ORM client](queries/orm-client.md#the-orm-client), [Plans, and new ways to write a query](queries/plans.md), [Plans, and new ways to write a query: A new way to write queries is free in its form, but its plans follow the rules of all plans](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
@@ -163,7 +163,6 @@ const plan = db.sql.public.users
   .select('id', 'email')
   .where((f, fns) => fns.eq(f.country, country))
   .orderBy('createdAt', { direction: 'desc' })
-  .limit(10)
   .build();
 
 console.log(db.toSql(plan));
@@ -175,7 +174,7 @@ console.log(db.toSql(plan));
 
 ```sql
 SELECT "id" AS "id", "email" AS "email" FROM "public"."users"
-WHERE "users"."country" = $1 ORDER BY "createdAt" DESC LIMIT 10
+WHERE "users"."country" = $1 ORDER BY "createdAt" DESC
 ```
 
 Building a plan sends nothing, so a test can look at one without a database.[^POS-99491] And a plan never changes: whoever wants another query makes a new plan.[^POS-90397] Otherwise nobody could rely on what they had read in one, or on a hash of it ([ADR 002](../../architecture%20docs/adrs/ADR%20002%20-%20Plans%20are%20Immutable.md)).

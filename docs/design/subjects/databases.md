@@ -46,7 +46,7 @@ const user = await db.orm.User.upsert({
 
 An application writes this on MySQL and on SQLite. On PostgreSQL, a database can have several schemas, so the application names the schema as well: `db.orm.public.User`.[^POS-66817] The rest of the call is the same. But PostgreSQL and MySQL need different SQL for it, and MySQL even needs two statements.
 
-[^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Plans, and new ways to write a query](queries/plans.md#the-schema-of-a-table-is-chosen-when-the-query-is-written-and-never-looked-up-again)
+[^POS-66817]: **POS-66817.** On PostgreSQL, a query must always name the schema of a table, even if the contract has only one. *Applies to:* Every query in the ORM client and the query builder on PostgreSQL, such as `db.sql.public.users`. *Why:* [Data contract](data-contract.md#two-models-can-have-the-same-name-if-they-are-in-different-namespaces), [Plans, and new ways to write a query](queries/plans.md#the-schema-of-a-table-is-chosen-when-the-query-is-written-and-never-looked-up-again)
 
 ## The target of a database consists of a target descriptor, an adapter and a driver
 
@@ -129,7 +129,7 @@ Each capability has a key. If the key begins with `db.`, the database has to pro
 
 [^POS-26265]: **POS-26265.** The key of a capability must begin with `db.` if the database has to provide it, and with `conn.` if the connection has to. *Applies to:* Every capability that Prisma ORM publishes. A contract may contain a key with another beginning, and nothing checks it. *Why:* [The contents of contract.json](data-contract/contract-json.md#the-prefix-of-a-capability-says-whether-the-database-or-the-connection-must-provide-it), [Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)
 
-The author of the contract writes the list of the capabilities that the application requires.[^POS-60726] Two lines are usually enough, because Prisma ORM supplies a list for each version and for each driver:[^POS-89890]
+The author of the contract writes the list of the capabilities that the application requires.[^POS-60726] Two lines are usually enough, because Prisma ORM supplies lists for the versions of each database and for each driver:[^POS-89890]
 
 [^POS-60726]: **POS-60726.** The contract must list the capabilities that the application requires. *Applies to:* Every contract for a SQL database. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#capabilities), [Queries](queries.md#what-only-some-databases-can-do-is-available-only-if-the-contract-lists-it)
 [^POS-89890]: **POS-89890.** Prisma ORM must supply lists of capabilities, for versions of a database and for each driver, which the author of a contract can include. *Applies to:* SQL databases, for example `postgres18` and `postgresDriver`. PostgreSQL has a list for each supported version. The others have one for their oldest supported version, and a further one only when a feature needs a newer version, so MySQL has only `mysql8_4`. *Why:* [Data contract](data-contract.md#the-team-lists-which-features-of-the-database-and-the-connection-the-application-requires), [Capabilities](databases/capabilities.md#whoever-writes-the-contract-lists-the-capabilities-that-the-application-requires)
@@ -302,9 +302,9 @@ The framework stays as it is.[^POS-75993] A new target implements the same inter
 
 How much there is to write depends on the new database. If it resembles one that has a target, only the differences are written.[^POS-64716] If it is another SQL database, it needs a full target, and uses the SQL family. If it has another data model or query language, it also needs a family.[^POS-75993]
 
-For a full target, the target descriptor needs types and codecs, the capabilities of each version, and the operations and the planner for migrations.[^POS-40031] The adapter has to write statements, and bring the answer to `EXPLAIN` into the common form. The driver has to connect, to send, to handle transactions and to pass on an `EXPLAIN`, and declares the capabilities of its connection.[^POS-40031] The errors of the database have to be brought into the common form.[^POS-99698] Tests compare the exact statements and the form of the `EXPLAIN`.[^POS-40031] And a facade puts all of this together for applications.[^POS-46241]
+For a full target, the target descriptor needs types and codecs, the capabilities of each version, and the operations and the planner for migrations.[^POS-40031] The adapter has to write statements, and bring the answer to `EXPLAIN` into the common form. The driver has to connect, to send and to handle transactions, and declares the capabilities of its connection.[^POS-40031] It can also pass on an `EXPLAIN`.[^POS-40031] The errors of the database have to be brought into the common form.[^POS-99698] Tests compare the exact statements and the form of the `EXPLAIN`.[^POS-40031] And a facade puts all of this together for applications.[^POS-46241] [Target descriptor, adapter and driver in detail](databases/parts.md) has the interfaces.
 
-[^POS-40031]: **POS-40031.** A full target must provide types and codecs, the capabilities of each version, the operations and the planner for migrations, an adapter, a driver, the errors of the database in the common form, tests of the exact statements and of the form of the `EXPLAIN`, and a facade. *Applies to:* Every SQL database that doesn't build on another target.
+[^POS-40031]: **POS-40031.** A full target must provide types and codecs, the capabilities of each version, the operations and the planner for migrations, an adapter, a driver, the errors of the database in the common form, tests of the exact statements and of the form of the `EXPLAIN`, and a facade. *Applies to:* Every SQL database that doesn't build on another target. The driver may also pass on an `EXPLAIN`.
 
 A family needs its own way to describe storage in a contract, its own form of plans, a way to write queries, operations for migrations, and the interfaces for its adapters and drivers.[^POS-34415] Its plans carry the same accompanying information as those of other families, so *middleware*, code that users add to observe or change queries, works with them, too.[^POS-14724]
 
@@ -314,14 +314,6 @@ A family needs its own way to describe storage in a contract, its own form of pl
 MongoDB was added in this way, although it has documents instead of rows, and no foreign keys. In its contract, only the part on storage has another form than for a SQL database.[^POS-86568] So a tool can read the models of any contract without knowing the database.[^POS-86568]
 
 [^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Applies to:* Every contract. A tool can read the models of any contract without knowing the database. *Why:* [The contents of contract.json](data-contract/contract-json.md#contractjson-has-separate-sections-for-the-models-their-storage-and-the-required-capabilities), [MongoDB](databases/mongodb.md#mongodb)
-
-## More on this subject
-
-- [PostgreSQL](databases/postgresql.md): the reference for all other databases, and how row-level security comes from its target alone.
-- [MySQL and MariaDB](databases/mysql-and-mariadb.md): what differs between the two, and what they have in common.
-- [MongoDB](databases/mongodb.md): how a database with documents fits into the same design.
-- [Capabilities](databases/capabilities.md): how they are declared, listed and checked, and what becomes one.
-- [Target descriptor, adapter and driver in detail](databases/parts.md): what somebody who writes one has to provide.
 
 <!-- recall:begin -->
 

@@ -52,7 +52,7 @@ Entries in `domain` can refer to `storage`, but not the reverse.[^POS-85625] So 
 
 [^POS-85625]: **POS-85625.** Entries in `domain` may refer to `storage`, but never the reverse. *Applies to:* Every contract, so that a migration can work with `storage` alone.
 
-To understand an entry, nobody has to look for a setting elsewhere in the file.[^POS-33249] The team can state in TypeScript, for example, that no relation gets a foreign key in the database. In `contract.json`, there is no such setting: the foreign keys simply aren't there. There is one exception.[^POS-33249] The *control policy* of a table says whether Prisma ORM may change it, and how strictly `db verify` checks it ([Migrations](../migrations.md)). A table that states none has the one in `defaultControlPolicy`.[^POS-33249] If this is `external`, which means that somebody else changes the tables, it applies to every table, whatever the table itself says.[^POS-33249]
+To understand an entry, nobody has to look for a setting elsewhere in the file.[^POS-33249] The team can state in TypeScript, for example, that no relation gets a foreign key in the database. In `contract.json`, there is no such setting: the foreign keys simply aren't there. There is one exception.[^POS-33249] The *control policy* of a table, or of another object in the database, says whether Prisma ORM may change it, and how strictly `db verify` checks it ([Migrations](../migrations.md)). What states none has the one in `defaultControlPolicy`.[^POS-33249] If this is `external`, which means that somebody else changes the database, it applies to everything, whatever the single table says.[^POS-33249]
 
 [^POS-33249]: **POS-33249.** To understand an entry of `contract.json`, nobody must have to look for a setting elsewhere in the file. *Applies to:* Every entry. The one exception is `defaultControlPolicy`, which applies to every table, collection or other stored object that states no control policy, and if it is `external`, to all of them.
 
@@ -74,7 +74,7 @@ A value object can contain others, and also itself, as an item of a menu contain
 
 ## A model has only the relations that the team has written on it
 
-A *relation* leads from a model to another one, such as from an order to its customer, and has a name on the model where it starts. It says how many records there can be on each side, and which fields connect the two models.[^POS-49494]
+A *relation* leads from a model to another one, such as from an order to its customer, and has a name on the model where it starts. It says how many records there can be on each side, and which fields connect the two models.[^POS-49494] A relation to a model that is stored inside the other names no such fields.[^POS-49494]
 
 [^POS-49494]: **POS-49494.** A relation must state its name on the model where it starts, how many records there can be on each side, and which fields connect the two models. *Applies to:* Every relation. One to an owned model states no fields.
 
@@ -177,7 +177,7 @@ The foreign key then names what is left.[^POS-21912] None of this is done if the
 
 [^POS-21912]: **POS-21912.** If an index was left out, the foreign key must name the index or key that is left. *Applies to:* Foreign keys on SQL databases.
 
-## `db verify` recognizes an index in the database by its name, and a key by its columns
+## On SQL databases, `db verify` recognizes an index by its name, and a key by its columns
 
 The name of the index above ends in a hash of its content.[^POS-12536] An index with another condition thus has another name, and so do two versions of a check constraint. `db verify` and `migration plan` look for the name.[^POS-12536] The reason is PostgreSQL: it rewrites the SQL text of a condition or a check when it stores it, so this text can't be compared with the one in the contract. What isn't such a text, the columns, the type, the options and whether the index is unique, is also compared.[^POS-12536]
 
@@ -210,7 +210,7 @@ What an extension writes in the section `extensions` is in no hash.[^POS-91903] 
 
 No hash covers the family or the target.[^POS-62493] Prisma ORM only compares hashes within one project, which has only one target, or with those of its extensions. If a contract is used for the wrong database, a separate check refuses it.[^POS-93258]
 
-[^POS-62493]: **POS-62493.** A contract must have three hashes, each computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Applies to:* Every contract. One without the section `execution` has no execution hash, and nothing compares this hash. No hash covers anything else, such as `domain`, `meta`, `_generated`, `extensions`, `formatVersion`, the family or the target. *Why:* [Data contract](../data-contract.md#prisma-orm-verifies-a-database-by-the-contracts-hashes-and-db-verify-also-compares-the-schema)
+[^POS-62493]: **POS-62493.** Each hash of a contract must be computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Applies to:* Every contract. One without the section `execution` has no execution hash, and nothing compares this hash. No hash covers anything else, such as `domain`, `meta`, `_generated`, `extensions`, `formatVersion`, the family or the target. *Why:* [Data contract](../data-contract.md#prisma-orm-verifies-a-database-by-the-contracts-hashes-and-db-verify-also-compares-the-schema)
 [^POS-93258]: **POS-93258.** A client and every command must refuse a contract that names another target than their own. *Applies to:* Every client, and every command for the contract of the application and those of its extensions. This says nothing about the snapshots of contracts in migrations. *Why:* [Databases: An application names its database in two files, and a mismatch is refused](../databases.md#an-application-names-its-database-in-two-files-and-a-mismatch-is-refused), [Databases: MariaDB's target reuses MySQL's and replaces only what differs](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs), [MySQL and MariaDB](../databases/mysql-and-mariadb.md#mariadb-has-its-own-target-so-that-a-contract-says-which-of-the-two-databases-it-is-for)
 
 ## The prefix of a capability says whether the database or the connection must provide it
