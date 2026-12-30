@@ -4,7 +4,7 @@ import {
   type StructuredError,
 } from '@internal/utils/structured-error';
 
-/** What to do about a failure, as prose and as steps. */
+/** What to do about a failure, as prose and as steps. Somebody may read and do one step alone, so each begins with the condition it is right under. The terminal prints no `reason`, so a warning belongs in the label. */
 export interface Advice {
   readonly fix: string;
   readonly nextActions: readonly NextAction[];
@@ -44,14 +44,19 @@ function edit(label: string): NextAction {
 }
 
 const GO_AROUND = choice(
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it',
+  'If a database has applied this migration, leave its files as they are, and write a new migration that goes around it',
 );
+
+const PLAN_AGAIN =
+  'again by the steps under "Planning a stopped MongoDB migration again" in the error reference';
 
 /** After a change of the contract source: an application migration that stopped has to end at the new contract. Both ways need the change first, or the new migration stops at the same check. */
 const NEW_CONTRACT_WAYS = [
-  choice('Then, if no database has applied this migration or a later one, plan it again'),
   choice(
-    'If a database has applied it or a later one, leave its files as they are, and write a new migration that goes around it',
+    `Once the contract has changed, and if no database has applied this migration or a later one, plan it ${PLAN_AGAIN}`,
+  ),
+  choice(
+    'Once the contract has changed, and if a database has applied this migration or a later one, leave its files as they are, and write a new migration that goes around it',
   ),
 ];
 
@@ -79,16 +84,16 @@ function changeContract(
     : [edit(`${change}, and run contract emit`), ...NEW_CONTRACT_WAYS];
 }
 
-function dropIndex(drop: string, creates: string, unique: boolean): NextAction {
+function dropIndex(when: string, found: string, creates: string, unique: boolean): NextAction {
+  const first = unique
+    ? `stop writes to the collection first, because nothing refuses repeated values until ${creates} is built; then `
+    : '';
   return choice(
-    `${drop}, and run the command again, which creates ${creates}`,
-    unique
-      ? `Nothing refuses repeated values until ${creates} is built, so stop writes to the collection first.`
-      : undefined,
+    `${when}, ${first}drop ${found}, and run the command again, which creates ${creates}`,
   );
 }
 
-const REMOVE_ID_INDEX = 'Remove this index from the contract source';
+const REMOVE_ID_INDEX = 'Remove the index on only _id from the contract source';
 
 /** For a `createIndex` on only `_id`, whose index MongoDB makes itself. */
 export function idIndexSteps(source: OperationSource, inContract: boolean): Advice {
@@ -99,7 +104,7 @@ export function idIndexSteps(source: OperationSource, inContract: boolean): Advi
         ? changeContract(REMOVE_ID_INDEX, source)
         : [
             edit(
-              'If no database has applied this migration, remove the createIndex call from its migration.ts, run that file with node, and run the command again',
+              'If no database has applied this migration, remove the createIndex call on only _id from its migration.ts, run that file with node, and run the command again',
             ),
             GO_AROUND,
           ];
@@ -117,7 +122,7 @@ export function otherNameSteps(index: {
   readonly droppedLater: boolean;
 }): Advice {
   const { source, found, creates, unique, inContract, wrongName, droppedLater } = index;
-  const keep = `Or keep ${found}: give the index that name in the contract source`;
+  const rename = 'give the index that name in the contract source, run contract emit, and';
   const steps =
     wrongName && source === 'extensionMigration'
       ? [ASK_EXTENSION_AUTHOR]
@@ -129,14 +134,14 @@ export function otherNameSteps(index: {
             GO_AROUND,
           ]
         : [
-            dropIndex(`Drop ${found}`, creates, unique),
+            dropIndex(`To have the index as ${creates}`, found, creates, unique),
             ...(source === 'extensionMigration' || inContract
               ? []
               : [
                   source === 'contract'
-                    ? edit(`${keep}, run contract emit, and run the command again`)
+                    ? edit(`To keep ${found}, ${rename} run the command again`)
                     : choice(
-                        `${keep}, run contract emit, and plan this migration again, but only if no database has applied it or a later one`,
+                        `To keep ${found}, and if no database has applied this migration or a later one, ${rename} plan this migration ${PLAN_AGAIN}`,
                       ),
                 ]),
           ];
@@ -158,13 +163,13 @@ export function collationSteps(index: {
     source === 'extensionMigration'
       ? [ASK_EXTENSION_AUTHOR]
       : changeContract(
-          `${asInContract ? 'Write' : 'Or keep both: write'} ${fields}, or the value you mean, in the collation of ${creates} in the contract source`,
+          `${asInContract ? 'Write' : 'To keep both, write'} ${fields}, or the value you mean, in the collation of ${creates} in the contract source`,
           source,
         );
   const steps = asInContract
     ? both
     : [
-        dropIndex(`If you need only ${creates}, drop ${found}`, creates, unique),
+        dropIndex(`If you need only ${creates}`, found, creates, unique),
         ...(inContract || source === 'extensionMigration' ? [] : both),
       ];
   return adviceOf([
@@ -173,19 +178,28 @@ export function collationSteps(index: {
   ]);
 }
 
+function giveCreateIndexRight(database: string): string {
+  return `give the database user a role that includes createIndex on ${database}, or have somebody else build the index; then run the command again`;
+}
+
 /** For a user who may not create an index in `database`. */
 export function createIndexRightSteps(database: string): Advice {
+  const label = giveCreateIndexRight(database);
   return adviceOf([
     choice(
-      `Give the database user a role that includes createIndex on ${database}, or have somebody else build the index; then run the command again`,
+      `${label.charAt(0).toUpperCase()}${label.slice(1)}`,
       'The built-in role readWrite includes it.',
     ),
   ]);
 }
 
-const REPAIR_VALUES = choice(
-  'If its build failed because documents hold the same value, repair them first',
-);
+function onceRepaired(step: string): Advice {
+  return adviceOf([
+    choice(
+      `First repair the documents that hold the same value, if the build of the index failed because of them; then ${step}`,
+    ),
+  ]);
+}
 
 /** For an index that is not finished, and that MongoDB refuses to finish for this run. */
 export function unfinishedIndexSteps(
@@ -194,19 +208,15 @@ export function unfinishedIndexSteps(
 ): Advice {
   switch (state) {
     case 'gone':
-      return adviceOf([
-        REPAIR_VALUES,
-        ...(lacksRightOn === undefined
-          ? [choice('Run the command again, which creates the index')]
-          : createIndexRightSteps(lacksRightOn).nextActions),
-      ]);
+      return onceRepaired(
+        lacksRightOn === undefined
+          ? 'run the command again, which creates the index'
+          : giveCreateIndexRight(lacksRightOn),
+      );
     case 'missingOnShards':
-      return adviceOf([
-        REPAIR_VALUES,
-        choice(
-          'Create the index in mongosh, connected to mongos, with the options it has on the other shards; then run the command again',
-        ),
-      ]);
+      return onceRepaired(
+        'create the index in mongosh, connected to mongos, with the options it has on the other shards; then run the command again',
+      );
     case 'building':
       return adviceOf([choice('Run the command again when the build has ended')]);
   }

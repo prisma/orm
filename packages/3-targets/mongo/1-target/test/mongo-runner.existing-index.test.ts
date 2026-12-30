@@ -986,7 +986,8 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'the index has another name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex], [later]]),
-      first: 'Drop users_email, and run the command again, which creates email_1',
+      first:
+        'To have the index as email_1, drop users_email, and run the command again, which creates email_1',
     },
     {
       when: 'the call has the wrong name',
