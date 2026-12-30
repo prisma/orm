@@ -71,7 +71,7 @@ If the `migration.json` or `ops.json` of an applied group 2 migration is damaged
 
 ### Migrations of an extension
 
-A folder `migrations/<extension id>/` holds copies of the migrations that the extension ships, without a `migration.ts`. If one of them has a problem described on this page, report it to the extension's author, and do not run `prisma db migrate` on a database that has not applied it, before the author's release is in your project: `db migrate` always runs the extensions' migrations, too. Install the release, run `prisma contract emit`, and commit the result. Before the real run, `prisma db migrate --dry-run --db <url>`, with the same `--to` as the real run, has to show a route without the old migration.
+A folder `migrations/<extension id>/` holds copies of the migrations that the extension ships, without a `migration.ts`. If one of them has a problem described on this page, report it to the extension's author, and do not run `prisma db migrate`, `prisma db update` or `prisma db init` on a database that has not applied it, before the author's release is in your project: all three run the extensions' migrations, too. Install the release, run `prisma contract emit`, and commit the result. Before the real run, `prisma db migrate --dry-run --db <url>`, with the same `--to` as the real run, has to show a route without the old migration.
 
 If the author repaired a migration that 8.0.1 refused (group 1), so that no database has applied it, the repaired one does not replace the copy you have. Then delete `migrations/<extension id>/<migration folder>` before you run `prisma contract emit`.
 

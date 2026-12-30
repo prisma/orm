@@ -238,6 +238,28 @@ function changeMigrationTs(change: string): Advice {
   };
 }
 
+const EMIT_CONTRACT: NextAction = {
+  kind: 'run-command',
+  label: 'Emit the contract, and then run the command again',
+  command: '{bin} contract emit',
+};
+
+const CONTRACT_FILTER =
+  'If this is the filter of an index in your contract, write it there without such a value, or take the index out: a contract cannot hold the value yet';
+
+/** The planner gives `createIndex` the filter of an index in the contract, which can hold Extended JSON but not the value it means. */
+function changeIndexFilter(change: string): Advice {
+  const inMigration = changeMigrationTs(change);
+  return {
+    fix: `${CONTRACT_FILTER}. Then emit the contract, and run the command again. If you wrote the filter in migration.ts instead: ${inMigration.fix}`,
+    nextActions: [
+      { kind: 'edit-file', label: CONTRACT_FILTER },
+      EMIT_CONTRACT,
+      ...inMigration.nextActions,
+    ],
+  };
+}
+
 const RENAME_IN_VALIDATOR =
   'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there';
 
@@ -249,11 +271,7 @@ const RENAME_FIELD: Advice = {
       label: 'In the contract, give the field another stored name (@map in a Prisma schema)',
       reason: 'Prisma does not move the values stored under the old name.',
     },
-    {
-      kind: 'run-command',
-      label: 'Emit the contract, and then run the command again',
-      command: '{bin} contract emit',
-    },
+    EMIT_CONTRACT,
     { kind: 'edit-file', label: RENAME_IN_VALIDATOR },
     ...AFTER_CORRECTION,
   ],
@@ -261,6 +279,9 @@ const RENAME_FIELD: Advice = {
 
 function adviceOn(place: string, refusal: ExtendedJsonRefusal): Advice {
   if (refusal.kind === 'fieldName') return RENAME_FIELD;
+  if (refusal.kind === 'extendedJsonKey' && place === 'partialFilterExpression') {
+    return changeIndexFilter(refusal.fix);
+  }
   const isWholeFilter =
     refusal.kind === 'undefined' && refusal.path === '' && /(?:^|\.)filter$/.test(place);
   const instead = isWholeFilter
