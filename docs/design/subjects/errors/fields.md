@@ -78,7 +78,7 @@ A command prints its error as data if it is called with `--json` ([Command line]
 - **`severity` is always there,** because data has no default.[^POS-33970]
 - **`docsUrl` can be there although the error had none.** The command line then works it out from the code.[^POS-85289]
 
-[^POS-58640]: **POS-58640.** In JSON, an error must not have `cause`. *Applies to:* Every error that a command prints with `--json`. The original error is meant for the program in which it came up, and for its log.
+[^POS-58640]: **POS-58640.** In JSON, an error or a finding must not have `cause`. *Applies to:* Every error, finding and warning that a command prints with `--json`. The original error is meant for the program in which it came up, and for its log.
 [^POS-31691]: **POS-31691.** In JSON, the field `summary` must take the place of `message`. *Applies to:* Every error and finding that a command prints with `--json`.
 [^POS-55750]: **POS-55750.** In JSON, `nextActions` must always be there, and be an empty list if there is nothing to suggest. *Applies to:* The document of every command, and every error and finding in it. Inside a program, an error may have no `nextActions`. *Why:* [What a script can rely on](../command-line/what-a-script-can-rely-on.md#with---json-every-command-prints-the-same-envelope-around-its-result)
 [^POS-33970]: **POS-33970.** In JSON, `severity` must always be there. *Applies to:* Every error and finding that a command prints with `--json`.
@@ -119,7 +119,7 @@ The three severities and the five kinds of next steps are closed sets: a new val
 
 An error of Prisma ORM with a code must be recognized in three places where its class doesn't help:[^POS-42660]
 
-[^POS-42660]: **POS-42660.** A program must be able to recognize an error with a code of Prisma ORM by its code and message, without its class. *Applies to:* `isStructuredError`, for example in a project with two copies of a package, or after an error was sent over a network. It checks only that there is a message and a code of the right form, so it also accepts an object like this that somebody else has built. *Why:* [Errors: Prisma ORM has errors with a code, errors from a SQL database, and errors that report a bug](../errors.md#prisma-orm-has-errors-with-a-code-errors-from-a-sql-database-and-errors-that-report-a-bug), [Errors: Programs compare an error's code, and never its text](../errors.md#programs-compare-an-errors-code-and-never-its-text)
+[^POS-42660]: **POS-42660.** A program must be able to recognize an error with a code of Prisma ORM by its code and message, without its class. *Applies to:* `isStructuredError`, for example in a project with two copies of a package, or after an error was sent over a network with its `message`. It checks only that there is a message and a code of the right form, so it also accepts an object like this that somebody else has built. It doesn't recognize the JSON of a command, which has a `summary` and no `message`: there, a program reads `code` directly. *Why:* [Errors: Prisma ORM has errors with a code, errors from a SQL database, and errors that report a bug](../errors.md#prisma-orm-has-errors-with-a-code-errors-from-a-sql-database-and-errors-that-report-a-bug), [Errors: Programs compare an error's code, and never its text](../errors.md#programs-compare-an-errors-code-and-never-its-text)
 
 - between the *control plane* and the *execution plane*, the code of Prisma ORM for commands and the code for queries, because the two don't share a runtime,
 - after it was sent over a network, because JSON has no classes,

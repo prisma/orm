@@ -55,7 +55,7 @@ Properties:
 
 Recommended handling:
 - **Throw through lower layers** (drivers/adapters typically throw).
-- **Catch at boundaries** when we can translate to a stable, actionable envelope (while still retaining stack/context where available).
+- **A command reports such a fault as an error with a code,** and keeps the original in `cause`. A query on a SQL database normally throws a `SqlQueryError` or a `SqlConnectionError`.
 
 ### Bug (unexpected fault)
 
@@ -87,17 +87,17 @@ import type { Result, Ok, NotOk } from '@internal/utils/result';
 import { ok, notOk, okVoid } from '@internal/utils/result';
 
 // Success with a value - both T and F must be specified
-function divide(a: number, b: number): Result<number, { code: string; message: string }> {
+function divide(a: number, b: number): Result<number, string> {
   if (b === 0) {
-    return notOk({ code: 'DIVISION_BY_ZERO', message: 'Cannot divide by zero' });
+    return notOk('Cannot divide by zero');
   }
   return ok(a / b);
 }
 
 // Validation that returns void on success
-function validateInput(input: string): Result<void, { code: string; message: string }> {
+function validateInput(input: string): Result<void, string> {
   if (input.length === 0) {
-    return notOk({ code: 'EMPTY_INPUT', message: 'Input cannot be empty' });
+    return notOk('Input cannot be empty');
   }
   return okVoid();
 }
@@ -107,7 +107,7 @@ const result = divide(10, 2);
 if (result.ok) {
   console.log('Result:', result.value);
 } else {
-  console.log('Error:', result.failure.code);
+  console.log('Error:', result.failure);
 }
 ```
 
@@ -177,7 +177,7 @@ Boundaries include:
 
 ### 2) Only catch what you intend to handle
 
-- Catch structured failures that you can handle, and return them unchanged.
+- Catch only errors that you can handle, and pass a structured failure on as the same object. Code that understands an error may put one of its own around it, with the first in `cause`. A command adds the next steps to the failure of a migration run.
 - Do not broadly catch and wrap unknown errors; let them fail fast.
 
 ### 3) Provide stable codes for “expected failures”
@@ -188,12 +188,12 @@ Boundaries include:
 ### 4) Preserve stacks where they matter
 
 - Bug paths must retain stacks.
-- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why` and `nextActions` and treat stacks as “trace/verbose”.
+- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why` and `nextActions` and show stacks only with `--trace`.
 
 ## Practical heuristics
 
-- If a caller can **reasonably continue** or present an actionable fix → model as a **failure** and return/convert to `Result` at the boundary.
+- If a caller can **reasonably continue** or present an actionable fix → model as a **failure**, and return the same error object in a `Result` at the boundary.
 - If the system is **not in a valid state** or behavior is undefined → it’s a **bug**; throw and fail fast.
-- If it comes from a **driver/network/DB** → it’s usually an **operational error**; throw through, translate at the boundary when helpful.
+- If it comes from a **driver/network/DB** → it’s usually an **operational error**; throw through the lower layers; a command reports it with a code.
 
 

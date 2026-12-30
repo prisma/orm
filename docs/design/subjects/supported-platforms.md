@@ -121,7 +121,7 @@ Migrations, which change the schema of the database, are run by `prisma db migra
 
 The command should connect to the database itself, and not through a service that answers queries from a cache, as Hyperdrive can.[^POS-21336] For many reads of an application, such a cache is welcome. But with an old answer about which migrations have been applied, one could be applied twice, or be left out. So the team's Worker connects through Hyperdrive, and its CI directly.
 
-[^POS-21336]: **POS-21336.** The commands that change the schema of a database, or read or write its contract signature, should not connect through a service that answers queries from a cache. *Applies to:* `db migrate`, `db init`, `db update`, `db sign` and `db verify`, wherever they run, for example not through Hyperdrive. With an old answer about which migrations have been applied, one could be applied twice or be left out. A pooler that caches nothing isn't meant.
+[^POS-21336]: **POS-21336.** The commands that change the schema of a database, or read or write its contract signature or its ledger, should not connect through a service that answers queries from a cache. *Applies to:* `db migrate`, also with `--dry-run`, `db init`, `db update`, `db sign`, `db verify`, `migration status` and `migration log`, wherever they run, for example not through Hyperdrive. With an old answer about which migrations have been applied, one could be applied twice or be left out. A pooler that caches nothing isn't meant, and neither are the queries of an application.
 
 ## The emitted contract is the same on every operating system and Node.js version
 

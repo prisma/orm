@@ -53,7 +53,7 @@ packages/
 
 The numbered prefixes serve two purposes:
 1. **Visual hierarchy**: Makes domain/layer relationships clear at a glance
-2. **Dependency direction**: Lower numbers can be imported by higher numbers, never the reverse
+2. **Dependency direction**: Lower numbers can be imported by higher numbers if the planes of the two allow it, never the reverse
 
 The direction rule exists to prevent cycles between packages. It adapts Clean Architecture's rule that dependencies point one way: if a package imports only from lower-numbered folders, no chain of imports can lead back to where it started. Numbers compare only between folders in the same parent.
 
@@ -167,7 +167,7 @@ The targets domain (`packages/3-targets/`) holds one folder per database, for ev
 
 ### Extensions Domain
 
-The extensions domain (`packages/3-extensions/`) contains ecosystem extensions and compatibility layers:
+The extensions domain (`packages/3-extensions/`) contains what is optional and built on top of the other domains, such as the ORM client for SQL and the extension for pgvector:
 
 ```
 * 3-extensions
@@ -253,7 +253,7 @@ The two innermost layers, `foundation` and `core`, containing target-family agno
 - `packages/1-framework/1-core/errors/` → `@internal/errors` - CLI/runtime error factories and error types (`./control`)
 - `packages/1-framework/1-core/config/` → `@internal/config` - Config authoring types and validation
 
-**Dependency Rules:** `foundation` imports from no other layer. `core` can import from `foundation`, and a family's innermost layer from the framework.
+**Dependency Rules:** `foundation` imports from no other layer. `core` can import from `foundation`, and a family's innermost layer from the framework, if the planes allow it.
 
 ### Authoring Layer
 
@@ -261,7 +261,7 @@ Contract authoring surfaces for creating contracts programmatically.
 
 **Framework Domain (Migration Plane):**
 - `packages/1-framework/2-authoring/contract/` → `@internal/contract-authoring` - shared target-neutral authoring descriptors (`ColumnTypeDescriptor`, `IndexDef`, FK metadata)
-- `packages/1-framework/2-authoring/psl-parser/` → `@internal/psl-parser` - PSL parser + IR (future)
+- `packages/1-framework/2-authoring/psl-parser/` → `@internal/psl-parser` - PSL parser, shared by all families
 
 **SQL Domain (Migration Plane):**
 - `packages/2-sql-family/2-authoring/contract-ts/` → `@internal/sql-contract-ts` - SQL TS authoring surface, composed helper DSL, and lowering pipeline
@@ -270,7 +270,7 @@ Contract authoring surfaces for creating contracts programmatically.
 - `packages/2-mongo-family/2-authoring/contract-psl/` → `@internal/mongo-contract-psl` - PSL interpretation into Mongo contract input
 - `packages/2-mongo-family/2-authoring/contract-ts/` → `@internal/mongo-contract-ts` - Mongo TS authoring surface for `defineContract(...)`
 
-**Dependency Rules:** Can import from its own layer and from layers further in, and in a family also from the framework, if the planes allow it. It can't import from `tooling`.
+**Dependency Rules:** Can import from its own layer and from layers further in, and in a family also from the framework, if the planes allow it. It can't import from the `tooling` layer of its own domain.
 
 ### Tooling Layer (Family Domains, Migration Plane)
 
@@ -287,7 +287,7 @@ Target-family specific emitter hooks and family-provided helpers for CLI assembl
 
 ### Lanes Layer (SQL Domain, Runtime Plane)
 
-Lanes use the helpers of relational-core to produce AST plans. Packages in this layer may depend laterally on other lane utilities (e.g., shared relational helpers) and on inner layers, but not on runtime/adapter layers.
+Lanes use the helpers of relational-core to produce AST plans. Packages in this layer may depend laterally on other lane utilities (e.g., shared relational helpers) and on inner layers if the planes allow it, but not on the runtime layer, and never on an adapter.
 
 - `packages/2-sql-family/4-lanes/relational-core/` → `@internal/sql-relational-core` – shared schema/column builders, operation attachment, AST factories
 - `packages/2-sql-family/4-lanes/sql-builder/` → `@internal/sql-builder` – the SQL query builder and raw SQL lane
@@ -390,19 +390,20 @@ In `architecture.config.json` the target pack and facade are registered in the `
 2. **Domains** - The framework imports from no other domain, a family only from the framework, targets from the framework and the families, and extensions from every domain ([ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)).
 3. **Migration plane must not import runtime plane code** - Authoring and tooling, for example, cannot import from the ways to write a query or the runtime
 4. **Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports** - Runtime packages can read contract.json and manifest.json files, but cannot import TypeScript code from migration plane packages
-5. **Directory placement dictates allowed dependencies** (domain + layer + plane); package name dictates how consumers import
+5. **Domain, layer and plane decide the allowed dependencies.** The folders show the domain and the layer of code in the framework and the families, and `architecture.config.json` records all three; package name dictates how consumers import
 
 ### Specific Rules by Layer
 
-- **`foundation`** → cannot import from any other layer, and `core` only from `foundation`
+- **`1-framework/0-foundation`** → can import only from its own layer, and **`1-framework/1-core`** also from `foundation`
+- **`2-sql-family/1-core`** and **`2-mongo-family/1-foundation`** → can import from their own layer and the framework, if the planes allow it
 - **`authoring/*`** → can import from its own layer, the layers further in and the framework, if the planes allow it
 - **`3-tooling/*`** of a family → can import from its own layer, the layers further in and the framework, if the planes allow it
 - **`9-family`** → can import from all layers of its family and the framework, if the planes allow it
-- **`2-sql-family/4-lanes/*`** → can import from its own layer, `2-sql-family/1-core/*` and the framework, but not from `2-authoring` or `3-tooling`, which belong to the migration plane
+- **`2-sql-family/4-lanes/*`** → can import from its own layer, `2-sql-family/1-core/*` and the framework's shared and runtime code, but not from `2-authoring` or `3-tooling`, which belong to the migration plane
 - **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`) and the framework's other shared and runtime code, `2-sql-family/1-core/*`, and `2-sql-family/4-lanes/*`; it never imports from `3-tooling` or a concrete database's packages
 - **`2-mongo-family/4-query/*`, `5-query-builders/*`, `6-transport/*`, `7-runtime`** → follow the same downward-only rule within the Mongo family plus allowed framework imports (notably `1-framework/1-core/framework-components` for the runtime SPI)
-- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework, the SQL family (lanes included, where the interface for adapters stands) and its own database's `1-target`
-- **`3-targets/mongo/2-adapter`** → can import from the framework, the Mongo family's shared and runtime layers and `3-targets/mongo/1-target`, not SQL family packages
+- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework, the SQL family (lanes included, where the interface for adapters stands) , its own database's `1-target` and `3-targets/0-shared`. MariaDB's adapter can also import from MySQL's packages
+- **`3-targets/mongo/2-adapter`** → can import from the framework, the Mongo family, as the planes allow, `3-targets/mongo/1-target` and `3-targets/0-shared`, not SQL family packages
 
 ### Domain Rules
 
@@ -490,7 +491,7 @@ Dependency Cruiser:
 When adding a new package:
 
 1. **Choose the correct domain** (the framework, a family such as `sql`, `targets` for the support of a database, or `extensions` for what is optional)
-2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import. Code that only one family can use, such as code that builds SQL expressions, goes in that family's packages. Code that several targets share and that depends on no database and no family goes in `packages/3-targets/0-shared/`, not in the framework ([ADR 314](adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets'%20type%20implementations%20lives%20in%20one%20package.md))
+2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import. Code that only one family can use, such as code that builds SQL expressions, goes in that family's packages. Code that several targets share and that depends on no database and no family goes in `packages/3-targets/0-shared/`, not in the framework, unless it is an interface or a base class that each of them fills in ([ADR 314](adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets'%20type%20implementations%20lives%20in%20one%20package.md))
 3. **Choose the correct plane** (migration, runtime, or shared)
 4. **Follow naming conventions** - use hyphenated names, encode family in prefix
 5. **Add package mapping** to `architecture.config.json` with domain/layer/plane
@@ -523,7 +524,7 @@ This structure allows the same package to provide both control plane configurati
 **Directory Structure Status:** ✅ Complete
 
 The package layering structure uses numbered directory prefixes for visual hierarchy:
-- All domain directories created with numbered prefixes (`1-framework/`, `2-sql-family/`, `2-mongo-family/`, `3-targets/`, `3-extensions/`, `9-public/`)
+- All domain directories created with numbered prefixes (`1-framework/`, `2-sql-family/`, `2-mongo-family/`, `3-targets/`, `3-extensions/`). `9-public/` holds the published packages, and is no domain
 - Each database's packages live in one folder under `3-targets/` (ADR 278)
 - All layer directories created with numbered prefixes (e.g., `1-core/`, `2-authoring/`, `3-tooling/`, `4-lanes/`, `5-runtime/`)
 - Plane subdirectories removed (`shared/`, `migration/`, `runtime/` intermediate directories flattened)
@@ -539,12 +540,13 @@ The package layering structure uses numbered directory prefixes for visual hiera
 - `packages/2-mongo-family/` - Mongo family domain
 - `packages/2-sql-family/` - SQL family domain
 - `packages/3-targets/` - Targets domain, one folder per database (target, adapter, driver, codec testkit, facade)
-- `packages/3-extensions/` - Extensions domain (compat layers, extension packs)
+- `packages/3-extensions/` - Extensions domain (what is optional and built on top of the others)
+- `packages/9-public/` - The published packages, and nothing else
 
 The numbered prefixes ensure:
 1. Packages appear in dependency order when browsing the filesystem
 2. Visual reinforcement of the architecture hierarchy
-3. Lower numbers can be imported by higher numbers, never the reverse
+3. Lower numbers can be imported by higher numbers if the planes of the two allow it, never the reverse
 
 ## References
 
