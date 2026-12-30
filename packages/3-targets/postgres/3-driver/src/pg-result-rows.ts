@@ -13,7 +13,14 @@ function rowsTakenError(): DriverRuntimeError {
     {
       why: 'Code that replaces `Client.prototype.query` of pg read the rows after it had returned the result, or returned the same result twice.',
       fix,
-      nextActions: [{ kind: 'edit-file' as const, label: fix }],
+      nextActions: [
+        { kind: 'edit-file' as const, label: fix },
+        {
+          kind: 'edit-file' as const,
+          label:
+            'If the code is in a package that you installed, let it replace `query` on each client instead, for example in the `connect` event of your pool. Prisma then leaves the rows in the results.',
+        },
+      ],
     },
   );
 }
@@ -39,7 +46,7 @@ const takenRows: QueryResult['rows'] = new Proxy(
 );
 
 /**
- * Takes the rows out of a result that pg made. A client of pg that is asked for a promise keeps the result of a finished statement alive until a full garbage collection: see docs/reference/freeing-query-memory.md. This file can go once the lowest supported pg no longer assigns a function straight to `query.callback` in `Client.query()`.
+ * Takes the rows out of a result that pg made. A client of pg that is asked for a promise can keep the result of a finished statement alive until a full garbage collection: see docs/reference/freeing-query-memory.md. This file can go once the lowest supported pg no longer assigns a function straight to `query.callback` in `Client.query()`.
  *
  * The rows stay where somebody may still want them: in the result of a client whose own `query` was replaced, and in one that is not of pg's `Result` class, which `addRow` tells, such as the object that a mocked `Client.prototype.query` gives for every statement.
  */

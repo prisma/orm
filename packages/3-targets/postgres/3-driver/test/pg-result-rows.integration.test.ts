@@ -213,7 +213,10 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
                 code: 'DRIVER.RESULT_ROWS_TAKEN',
                 category: 'DRIVER',
                 why: expect.stringContaining('Client.prototype.query'),
-                nextActions: [expect.objectContaining({ kind: 'edit-file' })],
+                nextActions: [
+                  { kind: 'edit-file', label: expect.stringContaining('copy the result') },
+                  { kind: 'edit-file', label: expect.stringContaining('on each client') },
+                ],
               }),
             );
           }

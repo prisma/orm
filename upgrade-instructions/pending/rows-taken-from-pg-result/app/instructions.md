@@ -16,7 +16,7 @@ This applies only to code that replaces the `query` method of `pg`'s `Client` cl
 
 Prisma now takes the rows out of a result when it has read them, so that they don't stay in memory. The array that held the rows is not changed. Reading `result.rows` afterwards throws an error with the code `DRIVER.RESULT_ROWS_TAKEN`. Change code that does one of these:
 
-- **It reads the rows of a result after it has returned it,** such as in a timer, or from the results that a spy recorded in a test. Keep the array instead:
+- **It reads the rows of a result after it has returned it,** such as in a timer, or from the results that a spy recorded in a test. If nothing catches the error, as in a timer or in a promise that nobody awaits, it ends the process. Keep the array instead:
 
 ```ts
 // Before

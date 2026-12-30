@@ -88,7 +88,7 @@ The policies are scoped to each driver query; caller-owned clients and the globa
 
 ### Rows are taken out of pg's result
 
-`client.query()` of `pg`, asked for a promise, keeps the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/reference/freeing-query-memory.md)). So when `queryAll()`, `execute()`, `explain()`, or `query()` without a cursor has the result, the driver takes the rows out of it. The array with the rows itself is not changed. Three rules keep this away from code that uses the results itself:
+`client.query()` of `pg`, asked for a promise, can keep the result of a finished statement in memory until a full garbage collection ([why](../../../../docs/reference/freeing-query-memory.md)). So when `queryAll()`, `execute()`, `explain()`, or `query()` without a cursor has the result, the driver takes the rows out of it. The array with the rows itself is not changed. The results of a text with several statements keep their rows. Three rules keep this away from code that uses the results itself:
 
 - **A client whose own `query` was replaced keeps its rows,** whether a function was set on the client, or a subclass or a `Proxy` stands before it. Such code may cache results.
 - **A result that `pg` didn't make keeps its rows,** which the driver knows by `addRow`, a method of `pg`'s `Result` class. A test may mock `Client.prototype.query` and give one object for every statement. The results of `pg`'s native client have no such method either.
