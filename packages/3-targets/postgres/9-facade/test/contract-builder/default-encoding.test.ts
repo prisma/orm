@@ -155,7 +155,13 @@ describe('postgres defineContract encodes literal defaults through the column co
         code: 'CONTRACT.ENUM_INVALID',
         message:
           'enumType("Code") member "Long" has a value its codec pg/char@1 refuses: pg/char JSON value must be a string of at most 1 character before any trailing spaces',
-        fix: 'Give the member a value the codec takes, or type the enum with a codec that takes it.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Give the member a value the codec takes, or type the enum with a codec that takes it.',
+          },
+        ],
         meta: {
           enumName: 'Code',
           member: 'Long',

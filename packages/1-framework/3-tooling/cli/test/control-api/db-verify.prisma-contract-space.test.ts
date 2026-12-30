@@ -81,14 +81,30 @@ describe('db verify and the Prisma contract space', () => {
       code: drift?.code,
       message: drift?.message,
       why: drift?.why,
-      fix: drift?.fix,
+      nextActions: drift?.nextActions,
       meta: drift?.meta,
     }).toEqual({
       code: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
       message:
         'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
       why: 'The records Prisma keeps for itself in this database are at contract first, and the installed release keeps them at contract second.',
-      fix: expect.stringContaining('`{bin} db update`'),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that applies migrations, run `{bin} db migrate` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that changes its database with db update, run `{bin} db update` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that only signs its database, run `{bin} db sign` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+      ],
       meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },
     });
   });

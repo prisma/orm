@@ -44,8 +44,13 @@ describe('contractSpaceFromJson', () => {
       code: 'CONTRACT.FORMAT_VERSION_NEWER',
       message:
         'The contract file "contract.json" of the extension "vectors" was written by a newer release of Prisma',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Upgrade Prisma, or use a release of the extension "vectors" built for this one',
+        },
+      ],
     });
-    expect(error['fix']).toContain('extension "vectors"');
   });
 
   it('refuses a bundled contract with no version field at all, and says the extension must be upgraded or republished', () => {
@@ -54,7 +59,13 @@ describe('contractSpaceFromJson', () => {
     expect(error).toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
       message: 'The contract file "contract.json" of the extension "vectors" has no format version',
-      fix: 'The extension "vectors" ships this file in its package, so the upgrade instructions cannot change it in your project. Upgrade the extension to a release built for this release of Prisma; if there is none, ask its author to republish it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Upgrade the extension "vectors" to a release built for this release of Prisma; if there is none, ask its author to republish it',
+        },
+      ],
     });
   });
 
@@ -79,7 +90,21 @@ describe('contractSpaceFromJson', () => {
         migrations: [{ dirName: 'm', metadata: { formatVersion: 1, ...metadata, x: 1 }, ops: [] }],
       }),
     );
-    expect(error).toMatchObject({ code: 'MIGRATION.INVALID_MANIFEST' });
+    expect(error).toMatchObject({
+      code: 'MIGRATION.INVALID_MANIFEST',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Install another version of the extension, or ask its author to publish a correct one',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or, if you are the extension's author, run its contract-space build again and publish a new version",
+        },
+      ],
+    });
     expect(JSON.stringify(error)).toContain('the extension \\"vectors\\"');
   });
 

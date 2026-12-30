@@ -2444,7 +2444,13 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-        why: 'Connection terminated',
+        why: "Connection terminated. Could not read the database's policies from the table prisma.config.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Verify read permissions, connectivity, and locks, then retry.',
+          },
+        ],
       });
     });
 
@@ -2454,7 +2460,13 @@ describe('PostgresControlAdapter', () => {
 
       await expect(adapter.readDatabaseConfig(driver)).rejects.toMatchObject({
         code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-        why: 'canceling statement due to lock timeout',
+        why: "canceling statement due to lock timeout. Could not read the database's policies from the table prisma.config.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Verify read permissions, connectivity, and locks, then retry.',
+          },
+        ],
         cause,
       });
     });

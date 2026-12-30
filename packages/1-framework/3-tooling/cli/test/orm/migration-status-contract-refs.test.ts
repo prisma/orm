@@ -215,9 +215,15 @@ describe('migration status with reserved contract references', () => {
         why: expect.stringContaining('@db'),
         meta: { missingFlags: ['--db'] },
         nextActions: [
-          expect.objectContaining({
-            label: expect.stringContaining('migration status --to @db --db $DATABASE_URL'),
-          }),
+          {
+            kind: 'run-command',
+            label: 'Run this command',
+            command: 'prisma-test migration status --to @db --db $DATABASE_URL',
+          },
+          {
+            kind: 'edit-file',
+            label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+          },
         ],
       },
     });

@@ -473,13 +473,17 @@ withTempDir(({ createTempDir }) => {
         expect(settledError(run)).toMatchObject({
           code: 'CONFIG.DB_CONNECTION_REQUIRED',
           summary: 'Database connection is required',
-          nextActions: expect.arrayContaining([
-            expect.objectContaining({
-              label: expect.stringContaining(
-                'Run `prisma-test db verify --schema-only --strict --db <url>`',
-              ),
-            }),
-          ]),
+          nextActions: [
+            {
+              kind: 'run-command',
+              label: 'Run this command',
+              command: 'prisma-test db verify --schema-only --strict --db <url>',
+            },
+            {
+              kind: 'edit-file',
+              label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+            },
+          ],
         });
       },
       timeouts.spinUpPpgDev,

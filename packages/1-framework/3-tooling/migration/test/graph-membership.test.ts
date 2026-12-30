@@ -100,8 +100,18 @@ describe('assertHashIsGraphNode', () => {
       const err = error as MigrationToolsError;
       expect(err.code).toBe('MIGRATION.HASH_NOT_IN_GRAPH');
       expect(err.why).toContain('missing');
-      expect(err.fix).toMatch(/plan a migration that ends at it/i);
-      expect(err.fix).toMatch(/--from/i);
+      expect(err.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a hash that is the from-or-to of an on-disk migration bundle, or use --from with a graph-node hash',
+          reason: 'Graph nodes: aaa, bbb, zzz.',
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or introduce "missing" by planning a migration that ends at it',
+        },
+      ]);
       expect(err.meta?.['storageHash']).toBe('missing');
       expect(err.meta?.['reachableHashes']).toEqual(['aaa', 'bbb', 'zzz']);
     }

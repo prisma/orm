@@ -57,7 +57,15 @@ describe('migration.json format version', () => {
     await writeManifest({ ...createTestMetadata({}, createTestOps()) });
     await expect(readMigrationPackage(packageDir, { migrationsDir })).rejects.toMatchObject({
       code: 'MIGRATION.FORMAT_VERSION_MISSING',
-      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+      why: expect.stringMatching(/ A pre-release of Prisma 8 wrote this file\.$/),
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'Follow the upgrade guide of each release since the one that wrote the file; the `stored-files-format-version` script of the 8.0.0-rc.25 to 8.0.0-rc.26 guide adds the format version',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        },
+      ],
       where: { path: manifestPath() },
     });
   });

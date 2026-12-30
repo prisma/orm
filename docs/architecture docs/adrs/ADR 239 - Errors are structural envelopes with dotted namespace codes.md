@@ -11,7 +11,7 @@ x-concerns:
 
 > This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Errors](../../design/subjects/errors.md). <!-- recall -->
 
-Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation.
+Status: **Accepted**. Amended 2026-08-11: completed-with-findings settlement (`Diagnostic` values in completed envelopes with documented exit codes) and typed `nextActions` remediation. Amended 2026-12-27: a converted error carries only `nextActions`, not `fix` as well.
 
 Related: [Error Handling: Failures, Operational Errors, and Bugs](../../Error%20Handling.md).
 
@@ -24,7 +24,7 @@ Three snippets carry most of this ADR. First, the shared shapes:
 export interface StructuredError extends Error {
   readonly code: `${string}.${string}`; // NAMESPACE.SUBCODE
   readonly why?: string;
-  readonly fix?: string; // retired prose — set alongside nextActions until the last raise site converts
+  readonly fix?: string; // retired prose — only on an error that has not been converted to nextActions yet
   readonly nextActions?: readonly NextAction[]; // optional on the raise side; the serialized envelope always carries it
   readonly where?: { readonly path?: string; readonly line?: number };
   readonly severity?: 'error' | 'warn' | 'info';
@@ -273,7 +273,7 @@ Removing or renaming a dotted code breaks every consumer that matches on it. Wit
 
 The `API compatibility` job enforces the record with `pnpm api:compat:error-codes`: a code that appears in the last release's published JavaScript and not in the build's fails unless it is recorded. The check finds a code wherever its text appears, so a code that is no longer raised but is still compared somewhere passes. [Public API Compatibility](../../Public%20API%20Compatibility.md#an-error-code-is-no-longer-in-the-published-code) says how to record a removal.
 
-The `fix` → `nextActions` field migration trails the same way as the sweep: the target shape is frozen here, and the call sites that still pass a `fix` string convert cluster by cluster under a ratchet. A converted site sets **both** fields — `fix` for the surfaces that still render prose, `nextActions` for the ones that read structure — so the sweep never regresses what a user sees. Carrying both is the transition cost, not the destination; `fix` leaves the type when the last site converts (see [Alternatives considered](#alternatives-considered)). The same trail carries the completed-envelope JSON shape — commands whose JSON output predates this ADR converge on the one contract (a `diagnostics` array and the documented exit code on the envelope) as they convert. Freezing the shape before the sweep is what keeps `Diagnostic` and the error envelope aligned — converting first and settling the shape afterwards would let the two drift while half the tree used each spelling.
+The `fix` → `nextActions` field migration trails the same way as the sweep: the target shape is frozen here, and the call sites that still pass a `fix` string convert cluster by cluster under a ratchet. A converted error carries only `nextActions`; `fix` stays only on the errors that have not been converted yet. The sweep does not regress what a user sees, because the surfaces that rendered only `fix` were made to render `nextActions` first. `fix` leaves the type when the last site converts (see [Alternatives considered](#alternatives-considered)). The same trail carries the completed-envelope JSON shape — commands whose JSON output predates this ADR converge on the one contract (a `diagnostics` array and the documented exit code on the envelope) as they convert. Freezing the shape before the sweep is what keeps `Diagnostic` and the error envelope aligned — converting first and settling the shape afterwards would let the two drift while half the tree used each spelling.
 
 ## Crosswalk (retired → dotted)
 
@@ -427,7 +427,7 @@ The `migration check` failure catalogue (`PN-MIG-CHECK-NNN`) converts to self-de
 
 **Support `fix` prose alongside `nextActions` permanently.** Rejected as an end state: two indefinitely-supported remediation fields guarantee they eventually disagree. Every factory would have to keep a sentence and a structured list in sync by hand, and consumers would have to decide which one wins when they differ. If prose is wanted around an action, it is that action's `reason`.
 
-What is rejected is the permanent dual surface, not a period in which both exist. The transition is the stated adoption path: `fix` stays on the type, a converted factory sets both fields, and a ratchet drives the count of prose-only sites down cluster by cluster (see [Adoption and freeze scope](#adoption-and-freeze-scope)). During that window the two fields *are* maintained by hand at converted sites, which is exactly the cost this alternative names — it is accepted as bounded and paid down, rather than accepted as the design. `fix` is deleted from the type when the last raise site converts, and that deletion is what closes the alternative out.
+What is rejected is the permanent dual surface, not a period in which both exist. The transition is the stated adoption path: `fix` stays on the type, a converted factory sets only `nextActions`, and a ratchet drives the count of prose-only sites down cluster by cluster (see [Adoption and freeze scope](#adoption-and-freeze-scope)). A converted error has no second field to keep in sync, so the cost this alternative names ends with each conversion. `fix` is deleted from the type when the last raise site converts, and that deletion is what closes the alternative out.
 
 **Trim severity to `'error' | 'warn'`.** Rejected on evidence: `CLI.INIT_USER_ABORTED` ships with `severity: 'info'`, and the migration-status diagnostics publish `'warn' | 'info'` in their JSON schema. See [The severity scale](#the-severity-scale).
 

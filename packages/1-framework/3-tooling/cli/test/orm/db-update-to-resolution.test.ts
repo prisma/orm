@@ -225,11 +225,15 @@ describe('db update --to bundle resolution', () => {
           code: 'CONFIG.DB_CONNECTION_REQUIRED',
           meta: { missingFlags: ['--db'] },
           nextActions: [
-            expect.objectContaining({
-              label: expect.stringContaining(
-                `Run \`prisma-test ${command} --to ${to}${after} --db $DATABASE_URL\``,
-              ),
-            }),
+            {
+              kind: 'run-command',
+              label: 'Run this command',
+              command: `prisma-test ${command} --to ${to}${after} --db $DATABASE_URL`,
+            },
+            {
+              kind: 'edit-file',
+              label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+            },
           ],
         },
       });

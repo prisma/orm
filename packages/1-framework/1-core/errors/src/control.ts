@@ -164,7 +164,6 @@ export function errorConfigFileNotFound(
 ): CliStructuredError {
   return new CliStructuredError('CONFIG.FILE_NOT_FOUND', 'Config file not found', {
     ...(options?.why ? { why: options.why } : { why: 'Config file not found' }),
-    fix: "Run '{bin} orm init' to create a config file",
     nextActions: [
       { kind: 'run-command', label: 'Create a config file', command: '{bin} orm init' },
     ],
@@ -185,7 +184,13 @@ export function errorConfigEvaluationFailed(
 ): CliStructuredError {
   return new CliStructuredError('CONFIG.EVALUATION_FAILED', 'Config file could not be evaluated', {
     why: options.why,
-    fix: 'Fix the error in your prisma.config.ts so the module evaluates, then rerun the command',
+    nextActions: [
+      {
+        kind: 'edit-file',
+        label:
+          'Fix the error in your prisma.config.ts so the module evaluates, then rerun the command',
+      },
+    ],
     docsUrl: docsUrlFor('CONFIG.EVALUATION_FAILED'),
     ...(configPath ? { where: { path: configPath } } : {}),
     ...(options.cause !== undefined ? { cause: options.cause } : {}),
@@ -203,7 +208,13 @@ export function errorConfigVersionMarkerMissing(configPath?: string): CliStructu
     'Config is not a definePrismaConfig result',
     {
       why: 'The config module evaluated, but its default export was not created by a current definePrismaConfig',
-      fix: "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
+        },
+      ],
       docsUrl: docsUrlFor('CONFIG.VERSION_MARKER_MISSING'),
       ...(configPath ? { where: { path: configPath } } : {}),
     },
@@ -218,7 +229,9 @@ export function errorContractConfigMissing(options?: {
 }): CliStructuredError {
   return new CliStructuredError('CONFIG.CONTRACT_MISSING', 'Contract configuration missing', {
     why: options?.why ?? 'The contract configuration is required for emit',
-    fix: 'Add contract configuration to your prisma.config.ts',
+    nextActions: [
+      { kind: 'edit-file', label: 'Add contract configuration to your prisma.config.ts' },
+    ],
     docsUrl: docsUrlFor('CONFIG.CONTRACT_MISSING'),
   });
 }
@@ -247,15 +260,6 @@ export function errorContractValidationFailed(
     const rewrite = options.rewrittenBy;
     return new CliStructuredError('CONTRACT.VALIDATION_FAILED', 'Contract validation failed', {
       why: reason,
-      fix: [
-        'If the file was edited by hand, restore it from version control.',
-        `If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots: ${APP_UPGRADE_GUIDES_URL}.`,
-        ...(rewrite === undefined
-          ? []
-          : [
-              `Or delete ${rewrite.snapshotDirectory} and run \`${rewrite.command}\`, which ${rewrite.effect}.`,
-            ]),
-      ].join(' '),
       nextActions: [
         {
           kind: 'user-choice',
@@ -263,7 +267,8 @@ export function errorContractValidationFailed(
         },
         {
           kind: 'open-url',
-          label: 'If an earlier release wrote the snapshot, follow the app upgrade instructions',
+          label:
+            'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
           url: APP_UPGRADE_GUIDES_URL,
         },
         ...(rewrite === undefined
@@ -284,21 +289,22 @@ export function errorContractValidationFailed(
   }
   return new CliStructuredError('CONTRACT.VALIDATION_FAILED', 'Contract validation failed', {
     why: reason,
-    fix: `If an earlier release emitted this contract, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots: ${APP_UPGRADE_GUIDES_URL}. If this release emitted it, re-run \`{bin} contract emit\`, or fix the contract file if you edited it, and try again`,
     nextActions: [
       {
         kind: 'open-url',
-        label: 'If an earlier release emitted the contract, follow the app upgrade instructions',
+        label:
+          'If an earlier release emitted this contract, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
         url: APP_UPGRADE_GUIDES_URL,
       },
       {
         kind: 'run-command',
-        label: 'If this release emitted the contract, re-emit it',
+        label: 'If this release emitted the contract, re-emit it, then try again',
         command: '{bin} contract emit',
       },
       {
         kind: 'edit-file',
-        label: 'Fix the contract file, then re-run the command',
+        label:
+          'Or, if this release emitted the contract and you edited contract.json by hand, fix contract.json, and try again',
         reason: reason,
       },
     ],
@@ -325,7 +331,7 @@ export function errorFileNotFound(
 ): CliStructuredError {
   return new CliStructuredError('CLI.FILE_NOT_FOUND', 'File not found', {
     why: options?.why ?? `File not found: ${filePath}`,
-    ...adviceOr(options, 'Check that the file path is correct'),
+    ...adviceOr(options, [{ kind: 'user-choice', label: 'Check that the file path is correct' }]),
     where: { path: filePath },
     ...(options?.docsUrl ? { docsUrl: options.docsUrl } : {}),
     ...ifDefined('cause', options?.cause),
@@ -341,17 +347,25 @@ export function errorDatabaseConnectionRequired(options?: {
   readonly retryCommand?: string;
   readonly missingFlags?: readonly string[];
 }): CliStructuredError {
-  const runHint = options?.retryCommand
-    ? `Run \`${options.retryCommand}\``
-    : options?.commandName
-      ? `Run \`{bin} ${options.commandName} --db <url>\``
-      : 'Provide `--db <url>`';
+  const command =
+    options?.retryCommand ??
+    (options?.commandName ? `{bin} ${options.commandName} --db <url>` : undefined);
+  const provide: NextAction =
+    command === undefined
+      ? { kind: 'user-choice', label: 'Provide `--db <url>`' }
+      : { kind: 'run-command', label: 'Run this command', command };
   return new CliStructuredError(
     'CONFIG.DB_CONNECTION_REQUIRED',
     'Database connection is required',
     {
       why: options?.why ?? 'Database connection is required for this command',
-      fix: `${runHint}, or set \`db: { connection: "postgres://…" }\` in prisma.config.ts`,
+      nextActions: [
+        provide,
+        {
+          kind: 'edit-file',
+          label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+        },
+      ],
       ...(options?.missingFlags !== undefined
         ? { meta: { missingFlags: [...options.missingFlags] } }
         : {}),
@@ -370,7 +384,7 @@ export function errorQueryRunnerFactoryRequired(options?: {
     'Query runner factory is required',
     {
       why: options?.why ?? 'Config.db.queryRunnerFactory is required for db verify',
-      fix: 'Add db.queryRunnerFactory to prisma.config.ts',
+      nextActions: [{ kind: 'edit-file', label: 'Add db.queryRunnerFactory to prisma.config.ts' }],
       docsUrl: docsUrlFor('CONFIG.QUERY_RUNNER_FACTORY_REQUIRED'),
     },
   );
@@ -385,7 +399,13 @@ export function errorDriverRequired(options?: { readonly why?: string }): CliStr
     'Driver is required for DB-connected commands',
     {
       why: options?.why ?? 'Config.driver is required for DB-connected commands',
-      fix: 'Add a control-plane driver to prisma.config.ts (e.g. import a driver descriptor and set `driver: postgresDriver`)',
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label:
+            'Add a control-plane driver to prisma.config.ts (e.g. import a driver descriptor and set `driver: postgresDriver`)',
+        },
+      ],
       docsUrl: docsUrlFor('CONFIG.DRIVER_REQUIRED'),
     },
   );
@@ -407,7 +427,12 @@ export function errorContractMissingExtensions(options: {
         missing.length === 1
           ? `Contract requires extension pack '${missing[0]}', but CLI config does not provide a matching descriptor.`
           : `Contract requires extension packs ${missing.map((p) => `'${p}'`).join(', ')}, but CLI config does not provide matching descriptors.`,
-      fix: 'Add the missing extension descriptors to `extensions` in prisma.config.ts',
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label: 'Add the missing extension descriptors to `extensions` in prisma.config.ts',
+        },
+      ],
       docsUrl: docsUrlFor('CONFIG.MISSING_EXTENSION_PACKS'),
       meta: {
         missingExtensions: missing,
@@ -446,17 +471,27 @@ export function errorMigrationPlanningFailed(options: {
   const conflictSummaries = options.conflicts.map((c) => c.summary);
   const computedWhy = options.why ?? conflictSummaries.join('\n');
 
-  const conflictFixes = options.conflicts
-    .map((c) => c.why)
-    .filter((why): why is string => typeof why === 'string');
-  const computedFix =
-    conflictFixes.length > 0
-      ? conflictFixes.join('\n')
-      : 'Use `db verify --schema-only` to inspect conflicts, or ensure the database is empty';
+  const conflictActions = options.conflicts.flatMap(({ why }): readonly NextAction[] =>
+    (why ?? '')
+      .split('\n')
+      .map((line) => line.trimEnd())
+      .filter((line) => line.length > 0)
+      .map((label) => ({ kind: 'user-choice', label })),
+  );
+  const nextActions: readonly NextAction[] =
+    conflictActions.length > 0
+      ? conflictActions
+      : [
+          {
+            kind: 'run-command',
+            label: 'Inspect conflicts',
+            command: '{bin} db verify --schema-only',
+          },
+        ];
 
   const error = new CliStructuredError('MIGRATION.PLANNING_FAILED', 'Migration planning failed', {
     why: computedWhy,
-    fix: computedFix,
+    nextActions,
     meta: { conflicts: options.conflicts.map(conflictJson) },
     docsUrl: docsUrlFor('MIGRATION.PLANNING_FAILED'),
   });
@@ -474,7 +509,13 @@ export function errorTargetMigrationNotSupported(options?: {
     'Target does not support migrations',
     {
       why: options?.why ?? 'The configured target does not provide migration planner/runner',
-      fix: 'Select a target that provides migrations (it must export `target.migrations` for db init)',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Select a target that provides migrations (it must export `target.migrations` for db init)',
+        },
+      ],
       docsUrl: docsUrlFor('MIGRATION.TARGET_UNSUPPORTED'),
     },
   );
@@ -508,7 +549,13 @@ export function errorMigrationCliConfigNotFound(options: {
         found.length === 0
           ? `${rule} There is neither.`
           : `${rule} None of them does: ${found.join('; ')}.`,
-      fix: 'Run it again with `--config <path to the config of the project this migration belongs to>`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Run it again with `--config <path to the config of the project this migration belongs to>`.',
+        },
+      ],
       meta: {
         migrationDir: options.migrationDir,
         checked: options.checked.map(({ configPath }) => configPath),
@@ -536,7 +583,12 @@ export function errorMigrationCliInvalidConfigArg(options?: {
     '--config flag requires a path argument',
     {
       why,
-      fix: 'Pass a config path: `--config <path>` or `--config=<path>`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Pass a config path: `--config <path>` or `--config=<path>`.',
+        },
+      ],
       meta: options?.nextToken !== undefined ? { nextToken: options.nextToken } : {},
     },
   );
@@ -557,8 +609,8 @@ export function errorMigrationCliUnknownFlag(options: {
 }): CliStructuredError {
   const knownList = options.knownFlags.join(', ');
   return new CliStructuredError('CLI.UNKNOWN_FLAG', 'Unknown migration CLI flag', {
-    why: `Unknown flag \`${options.flag}\`.`,
-    fix: `Known flags: ${knownList}. Run with \`--help\` to see the full list.`,
+    why: `Unknown flag \`${options.flag}\`. Known flags: ${knownList}.`,
+    nextActions: [{ kind: 'user-choice', label: 'Run with `--help` to see the full list.' }],
     meta: { flag: options.flag, knownFlags: options.knownFlags },
   });
 }
@@ -599,7 +651,12 @@ export function errorConfigValidation(
 ): CliStructuredError {
   return new CliStructuredError('CONFIG.VALIDATION_FAILED', 'Config validation error', {
     why: options?.why ?? `Config must have a "${field}" field`,
-    fix: 'Check your prisma.config.ts and ensure all required fields are provided',
+    nextActions: [
+      {
+        kind: 'edit-file',
+        label: 'Check your prisma.config.ts and ensure all required fields are provided',
+      },
+    ],
     docsUrl: docsUrlFor('CONFIG.VALIDATION_FAILED'),
     meta: { field, ...(options?.section !== undefined ? { section: options.section } : {}) },
   });
@@ -623,7 +680,13 @@ export function errorEnumCodecNotInPackStack(options: {
     `Enum codec "${options.codecId}" is not part of the contract's pack stack`,
     {
       why: `An enum uses codec "${options.codecId}", but no family, target, or extension pack in the contract provides it.`,
-      fix: "Use a codec provided by the contract's target/extension packs, or add the pack that supplies this codec.",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Use a codec provided by the contract's target/extension packs, or add the pack that supplies this codec.",
+        },
+      ],
       meta: { codecId: options.codecId },
     },
   );
@@ -645,30 +708,28 @@ export function errorUnexpected(
 ): CliStructuredError {
   return new CliStructuredError('CLI.UNEXPECTED', 'Unexpected error', {
     why: options?.why ?? message,
-    ...adviceOr(options, 'Check the error message and try again'),
+    ...adviceOr(options, [{ kind: 'user-choice', label: 'Check the error message and try again' }]),
     ...ifDefined('meta', options?.meta),
     ...ifDefined('cause', options?.cause),
   });
 }
 
 /**
- * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found.
+ * The Prisma contract space in the database is behind the installed release, which every command that changes the database brings up to date first. `why` says what was found. Whoever raises it doesn't know the `--db` and `--config` of the run, so each command stands in the label of a choice: a program that runs it bare could change another database.
  */
 export function errorPrismaContractSpaceBehind(options: {
   readonly why: string;
   readonly meta: { readonly spaceId: string };
 }): CliStructuredError {
   const action = (project: string, command: string): NextAction => ({
-    kind: 'run-command',
-    label: `Bring the records Prisma keeps for itself up to date, in a project that ${project}`,
-    command,
+    kind: 'user-choice',
+    label: `In a project that ${project}, run \`${command}\` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work`,
   });
   return new CliStructuredError(
     'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
     'The records Prisma keeps for itself in this database are behind the installed release of Prisma',
     {
       why: options.why,
-      fix: 'Run the command the project already uses to change its database: `{bin} db migrate` in a project that applies migrations, `{bin} db update` in one that changes its database with `db update`, or `{bin} db sign` in one that only signs it. Each brings the records Prisma keeps for itself up to date before it does its usual work.',
       nextActions: [
         action('applies migrations', '{bin} db migrate'),
         action('changes its database with db update', '{bin} db update'),

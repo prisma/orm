@@ -1,4 +1,5 @@
 import { APP_SPACE_ID, PRISMA_CONTRACT_SPACE_ID } from '@internal/framework-components/control';
+import type { NextAction } from '@internal/utils/structured-error';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   controlAdapter,
@@ -15,7 +16,11 @@ const headHash = postgresTargetDescriptor.contractSpace?.headRef.hash;
 const outcome = async (read: () => Promise<unknown>) =>
   read().then(
     (value) => ({ read: value }),
-    (error: { code?: string; fix?: string }) => ({ failed: error.code, fix: error.fix }),
+    (error: { code?: string; fix?: string; nextActions?: readonly NextAction[] }) => ({
+      failed: error.code,
+      fix: error.fix,
+      nextActions: error.nextActions,
+    }),
   );
 
 const refusedConfig = {
@@ -216,7 +221,23 @@ describe("reading the signature as a role with no privilege on a release candida
   }, async () => {
     expect(await outcome(() => controlAdapter.readSignature(driver, APP_SPACE_ID))).toEqual({
       failed: 'CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND',
-      fix: expect.any(String),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that applies migrations, run `{bin} db migrate` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that changes its database with db update, run `{bin} db update` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'In a project that only signs its database, run `{bin} db sign` with the --db and --config that you gave, if any; it brings the records Prisma keeps for itself up to date before it does its usual work',
+        },
+      ],
     });
   });
 });

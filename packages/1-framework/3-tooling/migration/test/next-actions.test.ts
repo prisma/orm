@@ -23,9 +23,6 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
   it('errorInvalidRefValue', () => {
     const error = errorInvalidRefValue('not-a-hash');
 
-    expect(error.fix).toBe(
-      'Use a valid storage hash from `{bin} contract emit` output or an existing migration.',
-    );
     expect(error.nextActions).toEqual([
       {
         kind: 'run-command',
@@ -34,7 +31,7 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
       },
       {
         kind: 'run-command',
-        label: 'List existing migrations to reuse one of their hashes',
+        label: 'Or list existing migrations to reuse one of their hashes',
         command: '{bin} migration list',
       },
     ]);
@@ -50,13 +47,13 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
         command: '{bin} migration ref set staging <hash>',
       },
       {
-        kind: 'run-command',
-        label: 'Advance the ref "staging" as part of an update',
-        command: '{bin} db update --advance-ref staging',
+        kind: 'user-choice',
+        label:
+          'Or advance the ref "staging" as part of an update with `{bin} db update --advance-ref staging`, and the --db and --config that you gave, if any',
       },
       {
         kind: 'user-choice',
-        label: 'Pass a hash that is already a node in the migration graph',
+        label: 'Or pass a hash that is already a node in the migration graph',
       },
     ]);
   });
@@ -81,23 +78,28 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
   it('errorContractSnapshotMissing', () => {
     const error = errorContractSnapshotMissing('abc123', 'migrations/snapshots/abc123.json');
 
-    expect(error.fix).toContain(
-      'then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays',
-    );
     expect(error.nextActions).toEqual([
       {
-        kind: 'user-choice',
+        kind: 'run-command',
         label:
-          'For an app-space migration planned to the emitted contract, emit that contract again and re-run the migration plan that wrote the migration ending at that contract, with its --from and no --to, to re-emit the snapshot. Then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with --to reads the snapshot, so it cannot re-emit it',
+          'For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again, then run this command, the `migration plan` that wrote the migration ending at abc123, with its `--from` and no `--to`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with `--to` reads the snapshot, so it cannot re-emit it',
+        command: '{bin} migration plan --from <contract>',
+      },
+      {
+        kind: 'run-command',
+        label:
+          "For an extension's snapshot in an application, run this command without `--output-path`, which writes the head snapshot of each installed extension again",
+        command: '{bin} contract emit',
       },
       {
         kind: 'user-choice',
         label:
-          "For an extension's snapshot in an application, run prisma contract emit without --output-path, which writes the head snapshot of each installed extension again. In an extension package, re-run its contract-space build instead",
+          "For an extension's snapshot in an extension package, re-run its contract-space build",
       },
       {
         kind: 'user-choice',
-        label: 'Restore migrations/snapshots/ from version control',
+        label:
+          'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of an extension can only be restored from version control',
       },
     ]);
   });
@@ -149,6 +151,7 @@ describe('refs.ts — converted raise sites carry typed nextActions', () => {
     }
 
     expect(thrown?.code).toBe('MIGRATION.UNKNOWN_REF');
+    expect(thrown?.why).toBe('No ref named "staging" exists. Available refs: production.');
     expect(thrown?.nextActions).toEqual([
       {
         kind: 'run-command',

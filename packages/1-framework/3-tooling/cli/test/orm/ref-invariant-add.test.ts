@@ -146,10 +146,25 @@ describe('ref invariant add', () => {
       },
       nextActions: [
         {
-          kind: 'user-choice',
+          kind: 'run-command',
           label:
-            "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run prisma-test migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node, then run prisma-test migration ref invariant add production backfill-user-fone split-user-name again. If an id is misspelt, name the id a migration provides.",
+            'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run this command again',
+          command:
+            'prisma-test migration ref invariant add production backfill-user-fone split-user-name',
         },
+        {
+          kind: 'run-command',
+          label:
+            "Or, if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run this command, add a dataTransform with the id to the migration.ts it writes, and run that file with node",
+          command: 'prisma-test migration new --from production --name <name>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Then, if a database has applied that migration, run this command again',
+          command:
+            'prisma-test migration ref invariant add production backfill-user-fone split-user-name',
+        },
+        { kind: 'user-choice', label: 'If an id is misspelt, name the id a migration provides.' },
       ],
     });
     expect(await readText(path)).toBe(before);
@@ -160,15 +175,10 @@ describe('ref invariant add', () => {
 
     const run = await runInvariant(dir, ['add', 'production', "user's-phone", '--json']);
 
+    const QUOTED = "prisma-test migration ref invariant add production 'user'\\''s-phone'";
     expect(run.envelope).toMatchObject({
       error: { code: 'MIGRATION.UNKNOWN_INVARIANT' },
-      nextActions: [
-        {
-          label: expect.stringContaining(
-            "then run prisma-test migration ref invariant add production 'user'\\''s-phone' again;",
-          ),
-        },
-      ],
+      nextActions: [{ command: QUOTED }, {}, { command: QUOTED }, {}],
     });
   });
 

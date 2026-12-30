@@ -775,6 +775,11 @@ describe('migration plan', () => {
           kind: 'user-choice',
           label: `To write the rewrites by hand, plan the change without --rename Legacy:Archive with \`{bin} migration plan --from ${HASH_FROM} --delete audit_log\`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with \`node <migration directory>/migration.ts\`; then run \`{bin} db migrate --db <url>\``,
         },
+        {
+          kind: 'run-command',
+          label: 'Or inspect conflicts',
+          command: '{bin} db verify --schema-only --db <url>',
+        },
       ]);
     });
 
@@ -807,6 +812,11 @@ describe('migration plan', () => {
           kind: 'user-choice',
           label:
             'To write the rewrites by hand, plan the change without --rename Legacy:Archive with `{bin} migration plan --from db --delete audit_log`; then add the rewrites the message describes to the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts`; then run `{bin} db migrate --db <url>`',
+        },
+        {
+          kind: 'run-command',
+          label: 'Or inspect conflicts',
+          command: '{bin} db verify --schema-only --db <url>',
         },
       ]);
     });

@@ -732,7 +732,7 @@ throw error;
 const error = new Error('extension pack refused to load');
 error.code = 'EXTENSION.LOAD_FAILED';
 error.why = 'the pack entrypoint is missing';
-error.fix = 'reinstall the extension package';
+error.nextActions = [{ kind: 'user-choice', label: 'Reinstall the extension package' }];
 error.where = { path: 'extensions/pack.ts' };
 error.meta = { pack: 'demo' };
 throw error;
@@ -747,7 +747,7 @@ throw error;
         code: 'EXTENSION.LOAD_FAILED',
         message: 'extension pack refused to load',
         why: 'the pack entrypoint is missing',
-        fix: 'reinstall the extension package',
+        nextActions: [{ kind: 'user-choice', label: 'Reinstall the extension package' }],
         where: { path: 'extensions/pack.ts' },
         meta: { pack: 'demo' },
       });

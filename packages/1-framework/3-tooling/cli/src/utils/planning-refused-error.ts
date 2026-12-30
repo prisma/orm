@@ -11,13 +11,19 @@ import {
   type CliStructuredError,
   errorMigrationPlanningFailed,
 } from './cli-errors';
-import { chooseAction } from './next-actions';
+import { chooseAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
-import { type CliInvocation, printedWayToTarget, quotedPlan } from './printed-command';
+import { type CliInvocation, cliCommand, printedWayToTarget, quotedPlan } from './printed-command';
+
+/** The general advice that `errorMigrationPlanningFailed` in `control.ts` of the errors package gives, as an alternative to the plan. Change both together. */
+const generalAdvice = (invocation: CliInvocation) => [
+  runCommandAction('Or inspect conflicts', cliCommand(invocation, 'db verify', ['--schema-only'])),
+];
 
 /**
  * The planner's refusal as the CLI reports it. When a conflict can be written by hand, its next
- * actions are the conflicts' own advice, which says what to write, then the plan to write it in:
+ * actions are the conflicts' own advice, which says what to write, then the plan to write it in. Without
+ * own advice, the general advice of a planning failure follows the plan as an alternative. The plan is
  * the run's statements without the ones the conflict leaves out, from and to where
  * `context.migrationPlan` says, or why no such plan exists.
  */
@@ -60,11 +66,12 @@ export function planningRefusedError(
         ? `The rewrites cannot be written by hand in a migration. ${plan.reason}`
         : `To write the rewrites by hand, plan the change without ${left.map(statementFlag).join(' and ')} with ${quotedPlan(plan)}; then add the rewrites the message describes to the migration.ts that plan writes; then ${plan.afterPlan}`,
   );
-  const reasons = conflicts.flatMap(({ why }) => (why === undefined ? [] : [why]));
+  const hasOwnAdvice = conflicts.some(({ why }) => (why ?? '').trim() !== '');
   return new ActionableCliError(refused.code, refused.message, {
     why: refused.why,
-    fix: refused.fix ?? action.label,
-    nextActions: [...(reasons.length === 0 ? [] : [chooseAction(reasons.join('\n'))]), action],
+    nextActions: hasOwnAdvice
+      ? [...(refused.nextActions ?? []), action]
+      : [action, ...generalAdvice(context.invocation)],
     ...ifDefined('meta', refused.meta),
     ...ifDefined('docsUrl', refused.docsUrl),
   });

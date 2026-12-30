@@ -77,8 +77,6 @@ describe('createSnapshotContentVerifier', () => {
     const tamperedStorage = { namespaces: { sneaky: { entries: {} } } };
     const tampered = { ...contractJson, storage: { ...tamperedStorage, storageHash } };
     const { storageHash: computedHash } = genuineContract(tamperedStorage);
-    const rewriteRecipe =
-      'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
 
     const verifier = createSnapshotContentVerifier(storageAsGiven);
 
@@ -86,17 +84,32 @@ describe('createSnapshotContentVerifier', () => {
       verifier.assertSnapshotContentMatches(tampered, storageHash, '/store/abc/contract.json'),
     ).toThrow(
       expect.objectContaining({
-        why: `The contract snapshot at "/store/abc/contract.json" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
-        fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${rewriteRecipe}`,
+        why: `The contract snapshot at "/store/abc/contract.json" is addressed by storage hash ${storageHash}, but its content recomputes to ${computedHash}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written. A command writes a snapshot only where none exists.`,
+
         nextActions: [
           {
             kind: 'open-url',
             label:
-              'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+              'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash',
             url: APP_UPGRADE_GUIDES_URL,
           },
           { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
-          { kind: 'user-choice', label: rewriteRecipe },
+          {
+            kind: 'user-choice',
+            label:
+              'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this first applies any pending migrations to the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
+          },
+          {
+            kind: 'user-choice',
+            label:
+              'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this first checks that the database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db sign`, and the --db and --config that you gave, if any',
+          },
+          {
+            kind: 'run-command',
+            label:
+              'Or, if it is the head snapshot of an extension, delete its folder and write it again; this also emits contract.json from the contract source',
+            command: '{bin} contract emit',
+          },
         ],
       }),
     );

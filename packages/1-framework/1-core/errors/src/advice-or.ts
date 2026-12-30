@@ -7,8 +7,7 @@ interface Advice {
 }
 
 /** The advice a caller gave a factory, or the factory's own when the caller gave none. */
-export function adviceOr(given: Advice | undefined, own: string): Advice {
-  return given?.nextActions === undefined
-    ? { fix: given?.fix ?? own }
-    : { ...ifDefined('fix', given.fix), nextActions: given.nextActions };
+export function adviceOr(given: Advice | undefined, own: readonly NextAction[]): Advice {
+  if (given?.fix !== undefined && given.nextActions === undefined) return { fix: given.fix };
+  return { ...ifDefined('fix', given?.fix), nextActions: given?.nextActions ?? own };
 }

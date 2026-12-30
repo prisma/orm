@@ -159,7 +159,7 @@ describe('values in a Postgres contract decode to the value a query returns', ()
       expect.objectContaining({
         code: 'CONTRACT.ENUM_INVALID',
         message: `enumType("Stamp"): an enum cannot use the codec ${codecId}. ${reason}`,
-        fix: 'Type the enum with another codec.',
+        nextActions: [{ kind: 'user-choice', label: 'Type the enum with another codec.' }],
         meta: { enumName: 'Stamp', codecId, reason: 'codec-not-for-enums' },
       }),
     );

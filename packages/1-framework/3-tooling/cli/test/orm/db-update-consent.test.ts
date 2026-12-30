@@ -659,11 +659,16 @@ describe('db update questions', () => {
       error: {
         code: 'CONFIG.DB_CONNECTION_REQUIRED',
         nextActions: [
-          expect.objectContaining({
-            label: expect.stringContaining(
+          {
+            kind: 'run-command',
+            label: 'Run this command',
+            command:
               'prisma-test db update --rename Profile:User --delete Legacy --allow User --db $DATABASE_URL',
-            ),
-          }),
+          },
+          {
+            kind: 'edit-file',
+            label: 'Or set `db: { connection: "postgres://…" }` in prisma.config.ts',
+          },
         ],
       },
     });

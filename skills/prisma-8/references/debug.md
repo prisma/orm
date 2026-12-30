@@ -39,7 +39,7 @@ An error arrives in one of **three shapes**, depending on where it was raised. F
     "why": "...",
     "nextActions": [
       {
-        "kind": "user-choice",
+        "kind": "edit-file",
         "label": "Open migration.ts and replace the `placeholder(...)` call with your actual query."
       }
     ],

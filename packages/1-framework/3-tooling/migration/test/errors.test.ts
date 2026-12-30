@@ -3,7 +3,7 @@ import { ContractValidationError } from '@internal/contract/contract-validation-
 import { CliStructuredError } from '@internal/errors/control';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { APP_UPGRADE_GUIDES_URL, UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
-import { join } from 'pathe';
+import { join, relative } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import {
   errorBundleNotFoundForGraphNode,
@@ -11,6 +11,7 @@ import {
   errorContractSnapshotContentMismatch,
   errorContractSnapshotHashMismatch,
   errorContractSnapshotMissing,
+  errorContractSnapshotReplaceFailed,
   errorDescribeInvalidMetadata,
   errorDescribeMissingEndContract,
   errorDescriptorHeadHashMismatch,
@@ -20,11 +21,13 @@ import {
   errorDuplicateSpaceId,
   errorHashNotInGraph,
   errorInstalledSpaceUnreachable,
+  errorInvalidBundledManifest,
   errorInvalidDestName,
   errorInvalidInvariantId,
   errorInvalidJson,
   errorInvalidManifest,
   errorInvalidOperationEntry,
+  errorInvalidPackageJson,
   errorInvalidRefFile,
   errorInvalidRefName,
   errorInvalidRefs,
@@ -45,6 +48,43 @@ import {
   MigrationToolsError,
 } from '../src/errors';
 import type { MigrationGraph } from '../src/graph';
+
+const RESTORE = {
+  kind: 'user-choice',
+  label: 'Restore the migration package from version control',
+};
+const rerun = (dir: string) => ({
+  kind: 'run-command',
+  label:
+    'Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any',
+  command: `node "${dir}/migration.ts"`,
+});
+const rerunWithoutManifest = (dir: string) => ({
+  kind: 'run-command',
+  label:
+    'Or, if no database has applied the migration, delete its migration.json and run this command, which writes migration.json and ops.json again with a new creation time, so the migration gets a new hash; add the `--config <path>` that you gave the command that failed, if any',
+  command: `node "${dir}/migration.ts"`,
+});
+const REWRITE_SNAPSHOT = [
+  {
+    kind: 'user-choice',
+    label:
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this first applies any pending migrations to the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
+  },
+  {
+    kind: 'user-choice',
+    label:
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this first checks that the database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot from it) with `{bin} db sign`, and the --db and --config that you gave, if any',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the head snapshot of an extension, delete its folder and write it again; this also emits contract.json from the contract source',
+    command: '{bin} contract emit',
+  },
+];
+
+const ADD_MIGRATION = { kind: 'user-choice', label: 'Add a migration.' } as const;
 
 describe('errorNoInvariantPath', () => {
   const structuralPath = [
@@ -68,10 +108,10 @@ describe('errorNoInvariantPath', () => {
     structuralPath,
   };
 
-  it("says which data changes no path provides and which migrations provide them, with the caller's fix", () => {
+  it("says which data changes no path provides and which migrations provide them, with the caller's advice", () => {
     const err = errorNoInvariantPath(
       { ...path, refName: 'production' },
-      { fix: 'Add a migration.' },
+      { nextActions: [ADD_MIGRATION] },
     );
 
     expect({
@@ -79,14 +119,14 @@ describe('errorNoInvariantPath', () => {
       code: err.code,
       message: err.message,
       why: err.why,
-      fix: err.fix,
+      nextActions: err.nextActions,
       meta: err.meta,
     }).toEqual({
       isToolsError: true,
       code: 'MIGRATION.NO_INVARIANT_PATH',
       message: 'No migration path to `production` provides every data change it requires',
       why: 'Ref `production` requires data changes the database\'s contract signature does not record: "backfill-user-phone", "normalize-email". No path from the database\'s contract ("a94b") to `production` ("c3d0") provides "backfill-user-phone". Migration 20260425T0900_backfill_phone provides "backfill-user-phone", but it is not on any such path.',
-      fix: 'Add a migration.',
+      nextActions: [ADD_MIGRATION],
       meta: { ...path, ref: { name: 'production' } },
     });
   });
@@ -94,7 +134,7 @@ describe('errorNoInvariantPath', () => {
   it('says when no migration provides a data change, and omits the ref when there is none', () => {
     const err = errorNoInvariantPath(
       { ...path, providedBy: [{ invariantId: 'backfill-user-phone', migrations: [] }] },
-      { fix: 'Add a migration.' },
+      { nextActions: [ADD_MIGRATION] },
     );
 
     expect({ why: err.why, hasRef: 'ref' in (err.meta ?? {}) }).toEqual({
@@ -107,20 +147,18 @@ describe('errorNoInvariantPath', () => {
     const nextActions = [{ kind: 'user-choice', label: 'Install another version' }] as const;
     const err = errorNoInvariantPath(
       { ...path, spaceId: 'audit' },
-      { extension: { why: 'Why for audit' }, fix: 'Fix for audit', nextActions },
+      { extension: { why: 'Why for audit' }, nextActions },
     );
 
     expect({
       message: err.message,
       why: err.why,
-      fix: err.fix,
       nextActions: err.nextActions,
       spaceId: err.meta?.['spaceId'],
     }).toEqual({
       message:
         'The migrations of extension space "audit" have no path that provides every data change the extension requires',
       why: 'Why for audit',
-      fix: 'Fix for audit',
       nextActions,
       spaceId: 'audit',
     });
@@ -186,9 +224,29 @@ describe('errorUnknownInvariant', () => {
       unknown: ['backfill-user-status'],
       declared: ['backfill-user-phone'],
     });
-    expect(err.fix).toBe(
-      "If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node. If an id is misspelt, replace it: {bin} migration ref invariant delete production <misspelt-id>, then {bin} migration ref invariant add production <id>.",
-    );
+    expect(err.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'If you wrote a dataTransform with this invariantId in a migration no database has applied, run its migration.ts with node so its migration.json lists it',
+      },
+      {
+        kind: 'run-command',
+        label:
+          "Or, if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run this command, add a dataTransform with the id to the migration.ts it writes, and run that file with node",
+        command: '{bin} migration new --from production --name <name>',
+      },
+      {
+        kind: 'run-command',
+        label: 'If an id is misspelt, replace it: first delete the misspelt id',
+        command: '{bin} migration ref invariant delete production <misspelt-id>',
+      },
+      {
+        kind: 'run-command',
+        label: 'Then, if an id is misspelt, add the id that replaces it',
+        command: '{bin} migration ref invariant add production <id>',
+      },
+    ]);
   });
 
   it('says when no migration provides any invariant', () => {
@@ -211,11 +269,27 @@ describe('errorUnknownInvariantToAdd', () => {
     expect(err.why).toBe(
       'No migration provides "backfill-user-status", so the ref cannot require it. Migrations provide "backfill-user-phone".',
     );
-    expect(err.fix).toBe(
-      "If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run {bin} migration ref invariant add production backfill-user-status again; if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run {bin} migration new --from production --name <name>, add a dataTransform with the id to the migration.ts it writes, and run that file with node, then run {bin} migration ref invariant add production backfill-user-status again. If an id is misspelt, name the id a migration provides.",
-    );
+    expect(err.nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label:
+          'If you just wrote the dataTransform in a migration no database has applied, run its migration.ts with node, then run this command again',
+        command: '{bin} migration ref invariant add production backfill-user-status',
+      },
+      {
+        kind: 'run-command',
+        label:
+          "Or, if a database has applied that migration, provide the id in a new migration from the ref's contract to itself: while the emitted contract is the ref's contract, run this command, add a dataTransform with the id to the migration.ts it writes, and run that file with node",
+        command: '{bin} migration new --from production --name <name>',
+      },
+      {
+        kind: 'run-command',
+        label: 'Then, if a database has applied that migration, run this command again',
+        command: '{bin} migration ref invariant add production backfill-user-status',
+      },
+      { kind: 'user-choice', label: 'If an id is misspelt, name the id a migration provides.' },
+    ]);
     expect(err.code).toBe('MIGRATION.UNKNOWN_INVARIANT');
-    expect(err.fix).not.toMatch(/delete/);
   });
 });
 
@@ -252,9 +326,10 @@ describe('MigrationToolsError base type', () => {
 
   const factoryInstances: ReadonlyArray<MigrationToolsError> = [
     errorDirectoryExists('/tmp/m/20260101_init'),
-    errorMissingFile('ops.json', '/tmp/m/20260101_init'),
+    errorMissingFile('ops.json', '/tmp/m/20260101_init', true),
     errorInvalidJson('/tmp/m/20260101_init/migration.json', 'Unexpected token'),
-    errorInvalidManifest('/tmp/m/20260101_init/migration.json', 'missing to'),
+    errorInvalidManifest('/tmp/m/20260101_init/migration.json', 'missing to', true),
+    errorInvalidBundledManifest('m/migration.json of the extension "vectors"', 'missing to'),
     errorDescribeMissingEndContract(),
     errorDescribeInvalidMetadata('bad shape'),
     errorOperationsNotArray(),
@@ -277,7 +352,7 @@ describe('MigrationToolsError base type', () => {
     errorDuplicateMigrationHash('mh:abc'),
     errorInvalidInvariantId('has a space'),
     errorDuplicateInvariantInEdge('shared'),
-    errorProvidedInvariantsMismatch('/tmp/m/20260101_init/migration.json', ['a'], ['b']),
+    errorProvidedInvariantsMismatch('/tmp/m/20260101_init/migration.json', ['a'], ['b'], true),
     errorNoInvariantPath(
       {
         spaceId: 'app',
@@ -288,7 +363,7 @@ describe('MigrationToolsError base type', () => {
         providedBy: [],
         structuralPath: [structuralEdge],
       },
-      { fix: 'Add a migration.' },
+      { nextActions: [ADD_MIGRATION] },
     ),
     errorUnknownInvariant({ refName: 'prod', unknown: ['x'], declared: [] }),
     errorUnknownInvariantToAdd({
@@ -297,7 +372,7 @@ describe('MigrationToolsError base type', () => {
       declared: [],
       addCommand: '{bin} migration ref invariant add prod x',
     }),
-    errorMigrationHashMismatch('/tmp/m/20260101_init', 'a'.repeat(64), 'b'.repeat(64)),
+    errorMigrationHashMismatch('/tmp/m/20260101_init', 'a'.repeat(64), 'b'.repeat(64), true),
     errorRefNotResolvable('prod'),
     errorBundleNotFoundForGraphNode('a'.repeat(64)),
     errorContractDeserializationFailed('/tmp/m/snapshots/x/contract.json', 'bad shape'),
@@ -315,14 +390,53 @@ describe('MigrationToolsError base type', () => {
     expect(MigrationToolsError.is(err)).toBe(true);
   });
 
-  it('tells the user to repeat --config when re-emitting a package', () => {
-    const err = errorMissingFile('ops.json', join(process.cwd(), 'db/migrations/app/0001_init'));
-    expect(err.fix).toBe(
-      'Re-emit the package by running `node "db/migrations/app/0001_init/migration.ts"`, adding the `--config <path>` you gave this command, if any, or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+  it('says how to write a missing file again when the package has its migration.ts, and does not offer to delete the package', () => {
+    const err = errorMissingFile(
+      'ops.json',
+      join(process.cwd(), 'db/migrations/app/0001_init'),
+      true,
     );
+    expect(err.nextActions).toEqual([RESTORE, rerun('db/migrations/app/0001_init')]);
   });
 
-  it('exposes toEnvelope() with code, summary, why, fix, nextActions, and meta', () => {
+  it("offers to delete an application's package that has lost its migration.ts", () => {
+    const err = errorMissingFile(
+      'ops.json',
+      join(process.cwd(), 'db/migrations/app/0001_init'),
+      false,
+    );
+    expect(err.nextActions).toEqual([
+      RESTORE,
+      {
+        kind: 'user-choice',
+        label:
+          'Or delete the directory if the migration is unwanted and the source TypeScript is gone.',
+      },
+    ]);
+  });
+
+  it("writes an extension's package again with contract emit, and does not offer to delete it for good", () => {
+    const err = errorMissingFile(
+      'ops.json',
+      join(process.cwd(), 'db/migrations/pgvector/0001_init'),
+      false,
+    );
+    expect(err.nextActions).toEqual([
+      RESTORE,
+      {
+        kind: 'run-command',
+        label:
+          'Or delete the folder db/migrations/pgvector/0001_init and run this command, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration',
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or install a version of the extension that ships its migrations',
+      },
+    ]);
+  });
+
+  it('exposes toEnvelope() with code, summary, why, nextActions, and meta', () => {
     const err = errorDirectoryExists('/tmp/m/20260101_init');
     expect(err.toEnvelope()).toEqual({
       ok: false,
@@ -330,8 +444,13 @@ describe('MigrationToolsError base type', () => {
       severity: 'error',
       summary: 'Migration directory already exists',
       why: err.why,
-      fix: err.fix,
-      nextActions: [],
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Use --name to pick a different name, or delete the existing directory and re-run.',
+        },
+      ],
       meta: { dir: '/tmp/m/20260101_init' },
     });
   });
@@ -341,18 +460,142 @@ describe('MigrationToolsError base type', () => {
     expect(MigrationToolsError.is(err)).toBe(false);
   });
 
-  it('no factory passes identical why and fix, so the parent never drops fix', () => {
-    // `CliStructuredError` normalizes `fix` to undefined when it equals
-    // `why`; the `declare` narrows on this class assume that never fires.
+  it('every factory gives a why and at least one next action, and no fix', () => {
     for (const err of factoryInstances) {
       expect(err.why).toBeTypeOf('string');
-      expect(err.fix).toBeTypeOf('string');
-      expect(err.fix).not.toBe(err.why);
+      expect(err.nextActions?.length).toBeGreaterThan(0);
+      expect(err).not.toHaveProperty('fix');
     }
   });
 });
 
+describe('a migration package whose files are wrong', () => {
+  const app = 'db/migrations/app/0001_init';
+  const at = (path: string) => join(process.cwd(), path);
+  const actionsWith = (dir: string, hasMigrationTs: boolean) => {
+    const manifest = at(`${dir}/migration.json`);
+    const ops = at(`${dir}/ops.json`);
+    return {
+      hashMismatch: errorMigrationHashMismatch(at(dir), 'a', 'b', hasMigrationTs).nextActions,
+      invariants: errorProvidedInvariantsMismatch(manifest, ['a'], ['b'], hasMigrationTs)
+        .nextActions,
+      opsNotJson: errorInvalidPackageJson(ops, 'x', hasMigrationTs).nextActions,
+      opsInvalid: errorInvalidManifest(ops, 'x', hasMigrationTs).nextActions,
+      manifestNotJson: errorInvalidPackageJson(manifest, 'x', hasMigrationTs).nextActions,
+      manifestInvalid: errorInvalidManifest(manifest, 'x', hasMigrationTs).nextActions,
+    };
+  };
+
+  it('is restored first, and emitted again only when no database has applied it, without a migration.json that cannot be read', () => {
+    expect(actionsWith(app, true)).toEqual({
+      hashMismatch: [RESTORE, rerun(app)],
+      invariants: [RESTORE, rerun(app)],
+      opsNotJson: [RESTORE, rerun(app)],
+      opsInvalid: [RESTORE, rerun(app)],
+      manifestNotJson: [RESTORE, rerunWithoutManifest(app)],
+      manifestInvalid: [RESTORE, rerunWithoutManifest(app)],
+    });
+  });
+
+  it('is only restored when the application lost its migration.ts', () => {
+    for (const actions of Object.values(actionsWith(app, false)))
+      expect(actions).toEqual([RESTORE]);
+  });
+
+  it('is written again by contract emit when it came with an extension, which ships no migration.ts', () => {
+    for (const actions of Object.values(actionsWith('migrations/vectors/0001_install', false))) {
+      expect(actions).toEqual([
+        RESTORE,
+        {
+          kind: 'run-command',
+          label:
+            'Or delete the folder migrations/vectors/0001_install and run this command, which emits contract.json from the contract source and writes the folder again from the installed extension when that version of the extension ships this migration',
+          command: '{bin} contract emit',
+        },
+        {
+          kind: 'user-choice',
+          label: 'Or install a version of the extension that ships its migrations',
+        },
+      ]);
+    }
+  });
+
+  it('is left to the extension when it is in the package of one', () => {
+    const error = errorInvalidBundledManifest('m/migration.json of the extension "vectors"', 'x');
+    expect(error.nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Install another version of the extension, or ask its author to publish a correct one',
+      },
+      {
+        kind: 'user-choice',
+        label:
+          "Or, if you are the extension's author, run its contract-space build again and publish a new version",
+      },
+    ]);
+  });
+});
+
+describe('errorInvalidJson', () => {
+  it('deletes the migration.json that the running migration.ts cannot read', () => {
+    const error = errorInvalidJson(
+      join(process.cwd(), 'migrations/app/0001_init/migration.json'),
+      'x',
+    );
+    expect(error.nextActions).toEqual([RESTORE, rerunWithoutManifest('migrations/app/0001_init')]);
+  });
+
+  it('names what writes a contract snapshot again, and no migration.ts', () => {
+    expect(errorInvalidJson('/m/snapshots/x/contract.json', 'x').nextActions).toEqual([
+      { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+      ...REWRITE_SNAPSHOT,
+    ]);
+  });
+
+  it('names what writes a head ref again, and no migration.ts', () => {
+    expect(errorInvalidJson('/m/vectors/refs/head.json', 'x').nextActions).toEqual([
+      { kind: 'user-choice', label: 'Restore refs/head.json from version control' },
+      {
+        kind: 'run-command',
+        label:
+          "Or, in an application, run this command without `--output-path`, which emits contract.json from the contract source and writes each installed extension's refs/head.json again",
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or, in an extension package, re-run its contract-space build',
+      },
+    ]);
+  });
+});
+
 describe('errorContractDeserializationFailed', () => {
+  it('names what writes a contract snapshot again, and no migration.ts', () => {
+    expect(
+      errorContractDeserializationFailed('/m/snapshots/x/contract.json', 'x').nextActions,
+    ).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'If the file was edited by hand, restore it from version control',
+      },
+      {
+        kind: 'open-url',
+        label:
+          'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
+        url: APP_UPGRADE_GUIDES_URL,
+      },
+      ...REWRITE_SNAPSHOT,
+    ]);
+  });
+
+  it('emits the emitted contract again', () => {
+    expect(errorContractDeserializationFailed('/p/contract.json', 'x').nextActions).toEqual([
+      { kind: 'run-command', label: 'Emit the contract again', command: '{bin} contract emit' },
+      { kind: 'user-choice', label: 'Or restore the file from version control' },
+    ]);
+  });
+
   const refusedDefaults = [{ namespaceId: 'public', table: 'Token', column: 'value' }];
 
   it('keeps the refused defaults of a contract the family refused', () => {
@@ -373,41 +616,49 @@ describe('errorContractDeserializationFailed', () => {
 
 describe('errorInvalidRefFile', () => {
   it('describes the ref file when no policy is at fault', () => {
-    expect(errorInvalidRefFile('/m/app/refs/prod.json', 'bad').fix).toBe(
-      'Make the ref file valid JSON of the form { "formatVersion": 1, "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.',
-    );
+    expect(errorInvalidRefFile('/m/app/refs/prod.json', 'bad').nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label:
+          'Make the ref file valid JSON of the form { "formatVersion": 1, "hash": "<64 hex chars>", "invariants": ["..."] }, with an optional "policies" object.',
+      },
+    ]);
   });
 
   it.each([
     {
       path: 'change[0]',
-      fix: 'Set policies.change[0] to "migrate" or "reconcile".',
+      label: 'Set policies.change[0] to "migrate" or "reconcile".',
     },
     {
       path: 'change',
-      fix: 'Set policies.change to a non-empty list whose items are "migrate" or "reconcile".',
+      label: 'Set policies.change to a non-empty list whose items are "migrate" or "reconcile".',
     },
     {
       path: 'dataProtection.dataLoss',
-      fix: 'Set policies.dataProtection.dataLoss to "data-loss-forbidden", "data-loss-with-consent" or "data-loss-permitted".',
+      label:
+        'Set policies.dataProtection.dataLoss to "data-loss-forbidden", "data-loss-with-consent" or "data-loss-permitted".',
     },
     {
       path: 'dataProtection.accessWidening',
-      fix: 'Set policies.dataProtection.accessWidening to "access-widening-forbidden", "access-widening-with-consent" or "access-widening-permitted".',
+      label:
+        'Set policies.dataProtection.accessWidening to "access-widening-forbidden", "access-widening-with-consent" or "access-widening-permitted".',
     },
     {
       path: 'dataProtection',
-      fix: 'Set policies.dataProtection to an object with "dataLoss" and "accessWidening", each optional.',
+      label:
+        'Set policies.dataProtection to an object with "dataLoss" and "accessWidening", each optional.',
     },
     {
       path: '',
-      fix: 'Set policies to an object with "change" and "dataProtection", each optional.',
+      label: 'Set policies to an object with "change" and "dataProtection", each optional.',
     },
-    { path: 'dataProtection.dataloss', fix: 'Remove policies.dataProtection.dataloss.' },
-  ])('names the policy key at fault and its allowed values: $path', ({ path, fix }) => {
+    { path: 'dataProtection.dataloss', label: 'Remove policies.dataProtection.dataloss.' },
+  ])('names the policy key at fault and its allowed values: $path', ({ path, label }) => {
     expect(
-      errorInvalidRefFile('/m/app/refs/prod.json', 'bad', [{ path, problem: 'is wrong' }]).fix,
-    ).toBe(fix);
+      errorInvalidRefFile('/m/app/refs/prod.json', 'bad', [{ path, problem: 'is wrong' }])
+        .nextActions,
+    ).toEqual([{ kind: 'user-choice', label }]);
   });
 
   it('gives one sentence per policy key at fault', () => {
@@ -415,8 +666,13 @@ describe('errorInvalidRefFile', () => {
       errorInvalidRefFile('/m/app/refs/prod.json', 'bad', [
         { path: 'change[1]', problem: 'is wrong' },
         { path: 'extra', problem: 'must be removed' },
-      ]).fix,
-    ).toBe('Set policies.change[1] to "migrate" or "reconcile". Remove policies.extra.');
+      ]).nextActions,
+    ).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'Set policies.change[1] to "migrate" or "reconcile". Remove policies.extra.',
+      },
+    ]);
   });
 });
 
@@ -427,21 +683,26 @@ describe('errorDescriptorHeadHashMismatch', () => {
       recomputedHash: 'a'.repeat(64),
       headRefHash: 'b'.repeat(64),
     });
-    expect({ why: error.why, fix: error.fix, nextActions: error.nextActions }).toEqual({
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
       why: `The extension "vectors" names its contract by the hash ${'b'.repeat(64)}, but this release of Prisma computes ${'a'.repeat(64)} for it. The extension was most likely built for an earlier release of Prisma 8, whose hash rules differ; otherwise its contract changed without its build running again.`,
-      fix: `In an application, upgrade "vectors" to its version for this release of Prisma, as the app upgrade instructions say (${APP_UPGRADE_GUIDES_URL}); if there is none, ask its author to publish one. Its author follows the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash (${UPGRADE_GUIDES_URL}/extension), or, if it was built for this release, runs its build again, and publishes a new version.`,
+
       nextActions: [
         {
           kind: 'open-url',
           label:
-            'In an application, upgrade the extension to its version for this release, as the app upgrade instructions say',
+            'In an application, upgrade "vectors" to its version for this release of Prisma, as the app upgrade instructions say; if there is none, ask its author to publish one',
           url: APP_UPGRADE_GUIDES_URL,
         },
         {
           kind: 'open-url',
           label:
-            "If you are the extension's author, follow the extension upgrade instructions, which rewrite every contract hash, and publish a new version",
+            "If you are the extension's author, follow the extension upgrade instructions of each release since the one it was built for, which rewrite every contract hash, and publish a new version",
           url: `${UPGRADE_GUIDES_URL}/extension`,
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or, if you are the extension's author and it was built for this release, run its build again and publish a new version",
         },
       ],
     });
@@ -457,31 +718,42 @@ describe('errorContractSnapshotContentMismatch', () => {
       computedHash: 'b'.repeat(64),
       jsonPath,
     });
-    const recipe =
-      'If it is the snapshot of the emitted contract or the head snapshot of an extension, you can instead delete its folder and write it again, since a command writes a snapshot only where none exists. For the emitted contract, run `{bin} db migrate --advance-ref db` when a migration ends at it, which first applies any pending migrations to the configured database, or `{bin} db sign` when none does, which first checks that the configured database matches contract.json and records that in the database; each then moves the db ref to contract.json and writes the snapshot from it. For an extension, run `{bin} contract emit`, which also emits contract.json from the contract source.';
 
-    expect({ why: error.why, fix: error.fix, nextActions: error.nextActions }).toEqual({
-      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${hash}, but its content recomputes to ${'b'.repeat(64)}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written.`,
-      fix: `If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash: ${APP_UPGRADE_GUIDES_URL}. Otherwise restore the snapshot from version control. ${recipe}`,
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
+      why: `The contract snapshot at "${jsonPath}" is addressed by storage hash ${hash}, but its content recomputes to ${'b'.repeat(64)}. Either the project was upgraded from an earlier release of Prisma 8 without the upgrade step that rewrites every contract hash, or the file has been edited (or corrupted) since it was written. A command writes a snapshot only where none exists.`,
+
       nextActions: [
         {
           kind: 'open-url',
           label:
-            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions, which rewrite every contract hash',
+            'If the project was upgraded from an earlier release of Prisma 8, follow the app upgrade instructions of each release since, which rewrite every contract hash',
           url: APP_UPGRADE_GUIDES_URL,
         },
         { kind: 'user-choice', label: 'Otherwise restore the snapshot from version control' },
-        { kind: 'user-choice', label: recipe },
+        ...REWRITE_SNAPSHOT,
       ],
     });
   });
 });
 
 describe('errorSameSourceAndTarget', () => {
-  it('names the migration and the contract it starts and ends at', () => {
+  it('names the migration and the contract it starts and ends at, and puts the change before the re-emit', () => {
     const error = errorSameSourceAndTarget('/tmp/m/20260101_init', 'a'.repeat(64));
-    expect({ code: error.code, meta: error.meta }).toEqual({
+    expect({ code: error.code, nextActions: error.nextActions, meta: error.meta }).toEqual({
       code: 'MIGRATION.SAME_SOURCE_AND_TARGET',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Either change the contract so from ≠ to, or add a dataTransform op.',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Then re-emit the package, adding the `--config <path>` you gave this command, if any',
+          command: `node "${relative(process.cwd(), '/tmp/m/20260101_init')}/migration.ts"`,
+        },
+        { kind: 'user-choice', label: 'Or delete the directory if the migration is unwanted.' },
+      ],
       meta: { dirName: '20260101_init', storageHash: 'a'.repeat(64) },
     });
   });
@@ -524,17 +796,29 @@ describe('errorInstalledSpaceUnreachable', () => {
   it('says why for each reason', () => {
     const advice = (reason: string) => {
       const error = errorInstalledSpaceUnreachable({ ...args, reason });
-      return { why: error.why, fix: error.fix, reason: error.meta?.['reason'] };
+      return { why: error.why, nextActions: error.nextActions, reason: error.meta?.['reason'] };
     };
     expect([advice('laterMajor'), advice('unknownContract')]).toEqual([
       {
         why: `${recorded} They also record an invariant that no migration of the installed packages provides, which only a release of a later major version of Prisma writes. That release changed these records in a way this release cannot read.`,
-        fix: 'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use the release of the later major version that changed this database, or a newer one, for every command against it.',
+          },
+        ],
         reason: 'laterMajor',
       },
       {
         why: `${recorded} Their ledger never recorded sha256:b, so no release of this major version brought the database there from this release's form; a release of another major version, or a change by hand, did.`,
-        fix: 'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Use the Prisma release that last changed this database, or a newer one, and run the command again.',
+          },
+        ],
         reason: 'unknownContract',
       },
     ]);
@@ -544,5 +828,62 @@ describe('errorInstalledSpaceUnreachable', () => {
     expect(() => errorInstalledSpaceUnreachable({ ...args, reason: 'movedAway' })).toThrow(
       InvariantError,
     );
+  });
+});
+
+describe('errorSpaceHeadRefMissing', () => {
+  it('gives the command that writes the head refs again, and the other ways', () => {
+    expect(errorSpaceHeadRefMissing('app').nextActions).toEqual([
+      {
+        kind: 'run-command',
+        label:
+          "In an application, run this command without `--output-path`, which writes each installed extension's refs/head.json again",
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'user-choice',
+        label: 'In an extension package, re-run its contract-space build',
+      },
+      {
+        kind: 'user-choice',
+        label: 'Or restore refs/head.json from version control.',
+      },
+    ]);
+  });
+});
+
+describe('errorBundleNotFoundForGraphNode', () => {
+  it('says what to name, or which command lists it', () => {
+    expect(errorBundleNotFoundForGraphNode('a'.repeat(64)).nextActions).toEqual([
+      {
+        kind: 'user-choice',
+        label: 'Provide a ref or hash that corresponds to an existing migration package',
+      },
+      {
+        kind: 'run-command',
+        label: 'Or see available migrations',
+        command: '{bin} migration list',
+      },
+    ]);
+  });
+});
+
+describe('errorContractSnapshotReplaceFailed', () => {
+  it('gives the command that writes the snapshot again, or the folder to move back', () => {
+    expect(
+      errorContractSnapshotReplaceFailed({
+        storageHash: 'a'.repeat(64),
+        dir: 'm/snapshots/a',
+        previousDir: 'm/snapshots/a.old',
+        cause: new Error('busy'),
+      }).nextActions,
+    ).toEqual([
+      {
+        kind: 'run-command',
+        label: 'Write the snapshot again, then delete "m/snapshots/a.old"',
+        command: '{bin} contract emit',
+      },
+      { kind: 'user-choice', label: 'Or move "m/snapshots/a.old" back to "m/snapshots/a".' },
+    ]);
   });
 });

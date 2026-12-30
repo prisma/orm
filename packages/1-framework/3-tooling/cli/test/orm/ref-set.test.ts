@@ -446,7 +446,33 @@ describe('ref set', () => {
     });
 
     expect(run.exitCode).toBe(2);
-    expect(run.envelope).toMatchObject({ ok: false, error: { code: 'CLI.FILE_NOT_FOUND' } });
+    expect(run.envelope).toMatchObject({
+      ok: false,
+      error: { code: 'CLI.FILE_NOT_FOUND' },
+      nextActions: [
+        {
+          kind: 'run-command',
+          label: `For an app-space migration planned to the emitted contract, re-emit the contract snapshot: emit that contract again, then run this command, the \`migration plan\` that wrote the migration ending at ${HASH_A}, with its \`--from\` and no \`--to\`, then delete the new migration directory it writes, which repeats the existing migration; the snapshot stays. A plan with \`--to\` reads the snapshot, so it cannot re-emit it`,
+          command: 'prisma-test migration plan --from <contract>',
+        },
+        {
+          kind: 'run-command',
+          label:
+            "For an extension's snapshot in an application, run this command without `--output-path`, which writes the head snapshot of each installed extension again",
+          command: 'prisma-test contract emit',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "For an extension's snapshot in an extension package, re-run its contract-space build",
+        },
+        {
+          kind: 'user-choice',
+          label:
+            'Or restore migrations/snapshots/ from version control; a snapshot of an earlier version of an extension can only be restored from version control',
+        },
+      ],
+    });
     expect(existsSync(refPointerPath(dir, 'staging'))).toBe(false);
   });
 

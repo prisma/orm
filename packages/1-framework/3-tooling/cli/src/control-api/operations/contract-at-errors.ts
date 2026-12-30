@@ -104,6 +104,7 @@ export function mapContractAtError(
                 ? `Target migration is missing its contract snapshot at ${expectedPath}`
                 : `Predecessor migration is missing its contract snapshot at ${expectedPath}`,
             ...ifDefined('fix', error.fix),
+            ...ifDefined('nextActions', error.nextActions),
             cause: error,
           }),
         );

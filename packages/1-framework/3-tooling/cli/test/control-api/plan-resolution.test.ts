@@ -575,9 +575,18 @@ describe('resolveFromForPlan', () => {
       expect(result.failure.why).toBe(
         `Predecessor contract at ${snapshotPath} failed to deserialize: Unexpected token`,
       );
-      expect(result.failure.fix).toContain('follow the app upgrade instructions');
-      expect(result.failure.fix).not.toContain('contract emit');
-      expect(result.failure.fix).not.toContain('db migrate');
+      expect(result.failure.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: 'If the file was edited by hand, restore it from version control',
+        },
+        {
+          kind: 'open-url',
+          label:
+            'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app',
+        },
+      ]);
     }
   });
 
@@ -602,9 +611,27 @@ describe('resolveFromForPlan', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.fix).toContain(
-        `/snapshots/${HASH_A} and run \`{bin} db migrate --advance-ref db\`, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it.`,
-      );
+      expect(result.failure.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: 'If the file was edited by hand, restore it from version control',
+        },
+        {
+          kind: 'open-url',
+          label:
+            'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app',
+        },
+        {
+          kind: 'run-command',
+          label: expect.stringMatching(
+            new RegExp(
+              `^Or delete .*/snapshots/${HASH_A} and run this command, which applies any pending migrations to the configured database, then moves the db ref to contract\\.json and writes the snapshot again from it$`,
+            ),
+          ),
+          command: '{bin} db migrate --advance-ref db',
+        },
+      ]);
     }
   });
 

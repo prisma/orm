@@ -278,6 +278,13 @@ describe('fillStoredKey', () => {
     ]);
     await expect(call.toOp()).rejects.toMatchObject({
       code: 'MIGRATION.UNFILLED_PLACEHOLDER',
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label:
+            'Open migration.ts and replace the `placeholder(...)` call with your actual query.',
+        },
+      ],
       meta: {
         slot: 'GeoPoint.country:value',
         operation: {

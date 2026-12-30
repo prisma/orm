@@ -20,6 +20,11 @@ const nextActions: readonly NextAction[] = [
   { kind: 'user-choice', label: 'Or restore the file, then run `{bin} db verify`' },
 ];
 
+const READ_AGAIN: NextAction = {
+  kind: 'user-choice',
+  label: 'Verify read permissions, connectivity, and locks, then retry.',
+};
+
 interface Advice {
   readonly fix?: string;
   readonly nextActions?: readonly NextAction[];
@@ -28,7 +33,10 @@ interface Advice {
 const factories: Readonly<
   Record<
     string,
-    { readonly own: string | undefined; readonly raise: (advice: Advice) => CliStructuredError }
+    {
+      readonly own: readonly NextAction[] | undefined;
+      readonly raise: (advice: Advice) => CliStructuredError;
+    }
   >
 > = {
   errorRuntime: {
@@ -36,15 +44,15 @@ const factories: Readonly<
     raise: (advice) => errorRuntime('RUNTIME.EXAMPLE', 'Failed', advice),
   },
   errorUnexpected: {
-    own: 'Check the error message and try again',
+    own: [{ kind: 'user-choice', label: 'Check the error message and try again' }],
     raise: (advice) => errorUnexpected('boom', advice),
   },
   errorFileNotFound: {
-    own: 'Check that the file path is correct',
+    own: [{ kind: 'user-choice', label: 'Check that the file path is correct' }],
     raise: (advice) => errorFileNotFound('contract.json', advice),
   },
   errorSignatureReadFailed: {
-    own: 'Could not read the contract signature at prisma.signatures for space "app". Verify read permissions, connectivity, and locks, then retry.',
+    own: [READ_AGAIN],
     raise: (advice) =>
       errorSignatureReadFailed({
         why: 'denied',
@@ -54,7 +62,7 @@ const factories: Readonly<
       }),
   },
   errorLedgerReadFailed: {
-    own: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
+    own: [READ_AGAIN],
     raise: (advice) =>
       errorLedgerReadFailed({
         why: 'denied',
@@ -64,7 +72,7 @@ const factories: Readonly<
       }),
   },
   errorDatabasePoliciesReadFailed: {
-    own: "Could not read the database's policies from prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+    own: [READ_AGAIN],
     raise: (advice) =>
       errorDatabasePoliciesReadFailed({
         why: 'denied',
@@ -81,11 +89,7 @@ describe.each(Object.entries(factories))('%s', (_name, { own, raise }) => {
   };
 
   it('gives its own advice when the caller gives none', () => {
-    expect(adviceOf({})).toEqual({ fix: own, nextActions: undefined });
-  });
-
-  it("gives the caller's fix in place of its own advice", () => {
-    expect(adviceOf({ fix: 'Do this.' })).toEqual({ fix: 'Do this.', nextActions: undefined });
+    expect(adviceOf({})).toEqual({ fix: undefined, nextActions: own });
   });
 
   it("gives the caller's next actions in place of its own advice", () => {
@@ -97,6 +101,28 @@ describe.each(Object.entries(factories))('%s', (_name, { own, raise }) => {
     expect(adviceOf({ fix: 'Do this.', nextActions })).toEqual({ fix: 'Do this.', nextActions });
   });
 });
+
+it.each([
+  [
+    'errorSignatureReadFailed',
+    'denied. Could not read the contract signature at prisma.signatures for space "app".',
+  ],
+  ['errorLedgerReadFailed', 'denied. Could not read the ledger at prisma.ledger for space "app".'],
+  [
+    'errorDatabasePoliciesReadFailed',
+    "denied. Could not read the database's policies from prisma.config.",
+  ],
+] as const)(
+  '%s says in its why what could not be read, only beside its own advice',
+  (name, ownWhy) => {
+    const whyGiven = (advice: Advice) => factories[name]?.raise(advice).why;
+    expect([whyGiven({}), whyGiven({ fix: 'Do this.' }), whyGiven({ nextActions })]).toEqual([
+      ownWhy,
+      'denied',
+      'denied',
+    ]);
+  },
+);
 
 describe.each(
   Object.entries({

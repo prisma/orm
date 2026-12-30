@@ -21,7 +21,13 @@ export function errorUnfilledPlaceholder(slot: string): CliStructuredError {
     'Unfilled migration placeholder',
     {
       why: `The migration contains a placeholder that has not been filled in: ${slot}`,
-      fix: 'Open migration.ts and replace the `placeholder(...)` call with your actual query.',
+      nextActions: [
+        {
+          kind: 'edit-file',
+          label:
+            'Open migration.ts and replace the `placeholder(...)` call with your actual query.',
+        },
+      ],
       meta: { slot },
     },
   );
@@ -72,7 +78,13 @@ export function errorDataTransformContractMismatch(options: {
     'dataTransform query plan built against wrong contract',
     {
       why: `Data transform "${options.dataTransformName}" produced a query plan whose storage hash (${options.actual}) does not match the migration's contract (${options.expected}). The query builder was built over a different contract than the one passed to this.dataTransform(...).`,
-      fix: 'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract the migration imports.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Keep `this.endContract` as the first argument of `this.dataTransform`, and build the queries with a client over the same end contract the migration imports.',
+        },
+      ],
       meta: {
         dataTransformName: options.dataTransformName,
         expected: options.expected,
@@ -90,12 +102,11 @@ export function errorDataTransformContractMismatch(options: {
 export function errorMigrationFileMissing(dir: string): CliStructuredError {
   return new CliStructuredError('MIGRATION.FILE_MISSING', 'migration.ts not found', {
     why: `No migration.ts file was found at "${dir}"`,
-    fix: 'Scaffold one with `{bin} migration new` or `{bin} migration plan`.',
     nextActions: [
       { kind: 'run-command', label: 'Scaffold an empty migration', command: '{bin} migration new' },
       {
         kind: 'run-command',
-        label: 'Scaffold a migration from a contract diff',
+        label: 'Or scaffold a migration from a contract diff',
         command: '{bin} migration plan',
       },
     ],
@@ -124,7 +135,13 @@ export function errorMigrationInvalidDefaultExport(
         actualExportDescription !== undefined
           ? `migration.ts at "${dir}" must default-export a Migration subclass or a factory function returning a MigrationPlan-shaped object; got ${actualExportDescription}`
           : `migration.ts at "${dir}" must default-export a Migration subclass or a factory function returning a MigrationPlan-shaped object.`,
-      fix: 'Use `export default class extends Migration { ... }` or `export default () => ({ targetId, destination, operations })`.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Use `export default class extends Migration { ... }` or `export default () => ({ targetId, destination, operations })`.',
+        },
+      ],
       meta: {
         dir,
         ...(actualExportDescription !== undefined ? { actualExport: actualExportDescription } : {}),
@@ -150,7 +167,13 @@ export function errorMigrationTargetMismatch(options: {
     'Migration target does not match config target',
     {
       why: `This migration is for target "${options.migrationTargetId}" but the loaded prisma.config.ts declares target "${options.configTargetId}". The migration script can only be run against a config that targets the same database.`,
-      fix: "Switch to a config whose `target` matches the migration's target, or pass `--config <path>` to point at the right config file.",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Switch to a config whose `target` matches the migration's target, or pass `--config <path>` to point at the right config file.",
+        },
+      ],
       meta: {
         migrationTargetId: options.migrationTargetId,
         configTargetId: options.configTargetId,
@@ -175,7 +198,13 @@ export function errorMigrationPlanNotArray(
         actualValueDescription !== undefined
           ? `Migration.operations for migration.ts at "${dir}" was ${actualValueDescription}; an array of operations is required.`
           : `Migration.operations for migration.ts at "${dir}" is not an array of operations.`,
-      fix: 'Ensure your `operations` getter returns an array of operations; see the data-migrations authoring guide.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Ensure your `operations` getter returns an array of operations; see the data-migrations authoring guide.',
+        },
+      ],
       meta: {
         dir,
         ...(actualValueDescription !== undefined ? { actualValue: actualValueDescription } : {}),
@@ -200,7 +229,19 @@ export function errorMigrationOperationOptionRemoved(options: {
     `\`${operation}\` in migration.ts passes \`${option}\`, which this version no longer reads, for ${options.subject}`,
     {
       why: 'An earlier version wrote this migration.ts. `node migration.ts` does not check its types, so the file runs, and this version would leave out what the option carries.',
-      fix: `${options.rewrite} Or, if the migration is not applied, delete its package and run \`migration plan\` again. The upgrade entry \`${upgradeEntry}\` shows the new shape: ${UPGRADE_GUIDES_URL}`,
+      nextActions: [
+        { kind: 'user-choice', label: options.rewrite },
+        {
+          kind: 'run-command',
+          label: 'Or, if the migration is not applied, delete its package and plan it again',
+          command: '{bin} migration plan',
+        },
+        {
+          kind: 'open-url',
+          label: `The upgrade entry \`${upgradeEntry}\` shows the new shape`,
+          url: UPGRADE_GUIDES_URL,
+        },
+      ],
       meta: { operation, option, upgradeEntry },
     },
   );

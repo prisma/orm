@@ -122,7 +122,6 @@ export async function readRef(refsDir: string, name: string): Promise<RefEntry> 
     if (error instanceof Error && (error as { code?: string }).code === 'ENOENT') {
       throw new MigrationToolsError('MIGRATION.UNKNOWN_REF', `Unknown ref "${name}"`, {
         why: `No ref file found at "${filePath}".`,
-        fix: `Create the ref with: {bin} migration ref set ${name} <hash>`,
         nextActions: [
           {
             kind: 'run-command',
@@ -340,7 +339,6 @@ export async function deleteRef(refsDir: string, name: string): Promise<void> {
     if (error instanceof Error && (error as { code?: string }).code === 'ENOENT') {
       throw new MigrationToolsError('MIGRATION.UNKNOWN_REF', `Unknown ref "${name}"`, {
         why: `No ref file found at "${filePath}".`,
-        fix: 'Run `{bin} migration ref list` to see available refs.',
         nextActions: [
           {
             kind: 'run-command',
@@ -410,8 +408,7 @@ export function resolveRef(refs: Refs, name: string): RefEntry {
   // UNKNOWN_REF throw. validateRefName accepts `"constructor"` as a name shape.
   if (!Object.hasOwn(refs, name)) {
     throw new MigrationToolsError('MIGRATION.UNKNOWN_REF', `Unknown ref "${name}"`, {
-      why: `No ref named "${name}" exists.`,
-      fix: `Available refs: ${Object.keys(refs).join(', ') || '(none)'}. Create a ref with: {bin} migration ref set ${name} <hash>`,
+      why: `No ref named "${name}" exists. Available refs: ${Object.keys(refs).join(', ') || '(none)'}.`,
       nextActions: [
         {
           kind: 'run-command',

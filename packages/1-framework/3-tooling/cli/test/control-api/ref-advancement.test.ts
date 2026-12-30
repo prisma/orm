@@ -278,8 +278,18 @@ describe('preflightRefAdvancement', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.failure.fix).toContain('follow the app upgrade instructions');
-      expect(result.failure.fix).not.toContain('contract emit');
+      expect(result.failure.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: 'If the file was edited by hand, restore it from version control',
+        },
+        {
+          kind: 'open-url',
+          label:
+            'If an earlier release wrote this snapshot, follow the app upgrade instructions of each release since, which rewrite the contract and its migration snapshots',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading/app',
+        },
+      ]);
     }
   });
 

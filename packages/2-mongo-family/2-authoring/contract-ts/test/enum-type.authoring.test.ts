@@ -470,7 +470,7 @@ describe('an enum whose codec does not declare the equality trait', () => {
         code: 'CONTRACT.ENUM_INVALID',
         message:
           'enumType("Shape"): an enum cannot use the codec test/unequal@1. The codec does not declare the equality trait, so no value can be compared with a member. Use a codec that declares it.',
-        fix: 'Type the enum with another codec.',
+        nextActions: [{ kind: 'user-choice', label: 'Type the enum with another codec.' }],
         meta: { enumName: 'Shape', codecId: 'test/unequal@1', reason: 'codec-not-for-enums' },
       }),
     );

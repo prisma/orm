@@ -319,7 +319,7 @@ describe('executeMigrate, database policies', () => {
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
         },
       ],
       meta: { databaseConfigLocation: 'the table prisma.config' },

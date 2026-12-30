@@ -39,8 +39,15 @@ describe('runtime SQLite adapter readSignature', () => {
     await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
       code: 'CONTRACT.SIGNATURE_READ_FAILED',
       message: 'Could not read the contract signature',
-      why: expect.stringContaining('no such column'),
-      fix: 'Could not read the contract signature at prisma_signatures for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      why: expect.stringMatching(
+        /no such column.*\. Could not read the contract signature at prisma_signatures for space "app"\.$/,
+      ),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Verify read permissions, connectivity, and locks, then retry.',
+        },
+      ],
       meta: { spaceId: 'app' },
     });
   });
@@ -85,11 +92,20 @@ describe('runtime SQLite adapter readSignature', () => {
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         message: 'Contract signature row is corrupt or incompatible',
         why: expect.stringMatching(
-          /^Invalid contract signature row: invariants is not valid JSON: /,
+          /^Invalid contract signature row: invariants is not valid JSON: .* The prisma_signatures row for space "app" contains invalid data\.$/,
         ),
-        fix: expect.stringContaining(
-          'The prisma_signatures row for space "app" contains invalid data.',
-        ),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
+          },
+        ],
         meta: { spaceId: 'app' },
       });
     });
@@ -104,10 +120,21 @@ describe('runtime SQLite adapter readSignature', () => {
       await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
         message: 'Contract signature row is corrupt or incompatible',
-        why: expect.stringContaining('Invalid contract signature row: invariants must be an array'),
-        fix: expect.stringContaining(
-          'The prisma_signatures row for space "app" contains invalid data.',
+        why: expect.stringMatching(
+          /^Invalid contract signature row: invariants must be an array.* The prisma_signatures row for space "app" contains invalid data\.$/,
         ),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
+          },
+          {
+            kind: 'user-choice',
+            label:
+              "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
+          },
+        ],
         meta: { spaceId: 'app' },
       });
     });

@@ -179,6 +179,7 @@ function toConfigLoadFailure(error: unknown, configPath?: string): CliStructured
     return new CliStructuredError(error.code, error.message, {
       ...ifDefined('why', error.why),
       ...ifDefined('fix', error.fix),
+      ...ifDefined('nextActions', error.nextActions),
       ...ifDefined('where', error.where),
       ...ifDefined('meta', error.meta),
       cause: error,

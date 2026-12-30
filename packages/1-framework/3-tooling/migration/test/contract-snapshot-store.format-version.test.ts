@@ -10,6 +10,26 @@ import {
 
 const STORAGE_HASH = 'e'.repeat(64);
 
+const RESTORE_OR_REWRITE = [
+  { kind: 'user-choice', label: 'Restore the snapshot from version control' },
+  {
+    kind: 'user-choice',
+    label:
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this applies any pending migrations to the database and moves the db ref to that contract) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
+  },
+  {
+    kind: 'user-choice',
+    label:
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this checks that the database matches contract.json, records that in the database, and moves the db ref to that contract) with `{bin} db sign`, and the --db and --config that you gave, if any',
+  },
+  {
+    kind: 'run-command',
+    label:
+      'Or, if it is the head snapshot of an extension, delete its folder and write it again from the installed extension; this also emits contract.json from the contract source',
+    command: '{bin} contract emit',
+  },
+];
+
 describe('contract snapshot format version', () => {
   let migrationsDir: string;
   const jsonPath = () => join(contractSnapshotDir(migrationsDir, STORAGE_HASH), 'contract.json');
@@ -43,7 +63,15 @@ describe('contract snapshot format version', () => {
     await writeSnapshot(releaseCandidate);
     await expect(readContractSnapshotJson(migrationsDir, STORAGE_HASH)).rejects.toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
-      fix: expect.stringMatching(/^A pre-release of Prisma 8 wrote this file\./),
+      why: expect.stringMatching(/ A pre-release of Prisma 8 wrote this file\.$/),
+      nextActions: [
+        {
+          kind: 'open-url',
+          label:
+            'Follow the upgrade guide of each release since the one that wrote the file; the 8.0.0-rc.25 to 8.0.0-rc.26 guide says what to do before and after its `stored-files-format-version` script, which adds the format version, and its `contract-hash-inputs` script, which is also needed when 8.0.0-rc.25 or an earlier release wrote the contract',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        },
+      ],
       where: { path: jsonPath() },
     });
   });
@@ -53,7 +81,7 @@ describe('contract snapshot format version', () => {
     await expect(readContractSnapshotJson(migrationsDir, STORAGE_HASH)).rejects.toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
       message: `The contract snapshot "${jsonPath()}" has no format version`,
-      nextActions: [{ kind: 'user-choice', label: 'Restore the snapshot from version control' }],
+      nextActions: RESTORE_OR_REWRITE,
     });
   });
 
@@ -80,7 +108,7 @@ describe('contract snapshot format version', () => {
       readContractSnapshotJsonTolerant(migrationsDir, STORAGE_HASH),
     ).rejects.toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_MISSING',
-      nextActions: [{ kind: 'user-choice', label: 'Restore the snapshot from version control' }],
+      nextActions: RESTORE_OR_REWRITE,
     });
   });
 });

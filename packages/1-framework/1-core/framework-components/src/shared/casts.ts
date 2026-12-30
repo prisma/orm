@@ -18,7 +18,12 @@ export function refuseWrongShape(value: JsonValue, expected: string): never {
     `Expected ${expected}, got ${JSON.stringify(value)}.`,
     {
       why: 'A cast reads the stored form of the type it takes values of.',
-      fix: 'Hand the cast a value in the shape its source type stores.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Hand the cast a value in the shape its source type stores.',
+        },
+      ],
     },
   );
 }
@@ -44,7 +49,12 @@ export const asFloat: Cast = (value) => {
     `${value} is out of range: no double holds a number that large.`,
     {
       why: 'The floating-point types store a double, which holds magnitudes up to about 1.8e308.',
-      fix: 'Use a number a double holds, or a decimal type.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Use a number a double holds, or a decimal type.',
+        },
+      ],
     },
   );
 };

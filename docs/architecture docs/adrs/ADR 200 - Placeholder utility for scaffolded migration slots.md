@@ -32,7 +32,7 @@ If the author runs `migration emit` without replacing those calls, each `placeho
 ```text
 MIGRATION.UNFILLED_PLACEHOLDER  Unfilled migration placeholder
   The migration contains a placeholder that has not been filled in: backfill-product-status:check.source
-  Fix: Open migration.ts and replace the `placeholder(...)` call with your actual query.
+  → Open migration.ts and replace the `placeholder(...)` call with your actual query.
 ```
 
 No silent nonsense, no generic stack trace — a precise diagnostic that flows through the CLI's existing error envelope.

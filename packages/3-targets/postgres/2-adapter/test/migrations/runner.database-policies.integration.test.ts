@@ -368,7 +368,13 @@ describe('PostgresMigrationRunner database policies', { concurrent: false }, () 
       }),
     ).rejects.toMatchObject({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
-      fix: expect.stringContaining('the policies recorded in the table prisma.config'),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
+        },
+      ],
       meta: { databaseConfigLocation: 'the table prisma.config' },
     });
   });

@@ -188,9 +188,13 @@ describe('assertDescriptorSelfConsistency', () => {
         code: 'CONTRACT.FORMAT_VERSION_MISSING',
         message:
           'The contract file "contract.json" of the extension "test-extension" has no format version',
-        fix: expect.stringContaining(
-          'Upgrade the extension to a release built for this release of Prisma',
-        ),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Upgrade the extension "test-extension" to a release built for this release of Prisma; if there is none, ask its author to republish it',
+          },
+        ],
       }) as unknown as Error,
     );
   });

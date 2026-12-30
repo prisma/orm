@@ -305,7 +305,23 @@ describe('a column spec an earlier version wrote', () => {
     expect.objectContaining({
       code: 'MIGRATION.OPERATION_OPTION_REMOVED',
       message: `\`${operation}\` in migration.ts passes \`defaultSql\`, which this version no longer reads, for column "added" of table "Note"`,
-      fix: "Write the column's default as `default: { kind: 'literal', value }` or `default: { kind: 'function', expression }`, with the column's `codecRef`, in place of `defaultSql`, and delete an empty `defaultSql`. Or, if the migration is not applied, delete its package and run `migration plan` again. The upgrade entry `migration-ts-column-defaults` shows the new shape: https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Write the column's default as `default: { kind: 'literal', value }` or `default: { kind: 'function', expression }`, with the column's `codecRef`, in place of `defaultSql`, and delete an empty `defaultSql`.",
+        },
+        {
+          kind: 'run-command',
+          label: 'Or, if the migration is not applied, delete its package and plan it again',
+          command: '{bin} migration plan',
+        },
+        {
+          kind: 'open-url',
+          label: 'The upgrade entry `migration-ts-column-defaults` shows the new shape',
+          url: 'https://github.com/prisma/orm/tree/main/skills/prisma-8/upgrading',
+        },
+      ],
       meta: {
         operation,
         option: 'defaultSql',

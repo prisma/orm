@@ -18,6 +18,11 @@ import {
   withSignatureReadErrorHandling,
 } from '../src/execution';
 
+const READ_AGAIN = {
+  kind: 'user-choice',
+  label: 'Verify read permissions, connectivity, and locks, then retry.',
+};
+
 describe('Runtime Errors', () => {
   it('errorSignatureMissing creates correct error', () => {
     const error = errorSignatureMissing();
@@ -114,19 +119,18 @@ describe('Runtime Errors', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
       nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
       code: 'CONTRACT.DATABASE_POLICIES_CORRUPT',
       message: "The database's policies are not valid",
       why: 'The policies the database records are not a valid policy declaration',
-      fix: 'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
+
       nextActions: [
         {
           kind: 'user-choice',
           label:
-            'Ask whoever owns this database to correct the policies recorded in the table prisma.config.',
+            'Ask whoever owns this database to correct the policies recorded in the table prisma.config. Do not delete them: the database would then read as having the default policies.',
         },
       ],
       meta: { databaseConfigLocation: 'the table prisma.config' },
@@ -144,14 +148,14 @@ describe('Runtime Errors', () => {
       code: error.code,
       message: error.message,
       why: error.why,
-      fix: error.fix,
+      nextActions: error.nextActions,
       meta: error.meta,
       cause: error.cause,
     }).toEqual({
       code: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
       message: "Could not read the database's policies",
-      why: 'The role may not read the table prisma.config.',
-      fix: "Could not read the database's policies from the table prisma.config. Verify read permissions, connectivity, and locks, then retry.",
+      why: "The role may not read the table prisma.config. Could not read the database's policies from the table prisma.config.",
+      nextActions: [READ_AGAIN],
       meta: { databaseConfigLocation: 'the table prisma.config' },
       cause,
     });
@@ -177,9 +181,21 @@ describe('Runtime Errors', () => {
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_ROW_CORRUPT');
     expect(error.message).toBe('Contract signature row is corrupt or incompatible');
-    expect(error.fix).toBe(
-      'The prisma.signatures row for space "app" contains invalid data. Where the database\'s change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature; where it does not, report the row to whoever owns the database.',
-    );
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
+      why: 'Invalid contract signature row: invariants must be string[]. The prisma.signatures row for space "app" contains invalid data.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Where the database's change policy does not permit reconcile, report the row to whoever owns the database.",
+        },
+      ],
+    });
   });
 
   it('errorSignatureRowCorrupt offers neither --force nor --permit-policy-change', () => {
@@ -199,8 +215,10 @@ describe('Runtime Errors', () => {
     });
     expect(error.toEnvelope().code).toBe('CONTRACT.SIGNATURE_READ_FAILED');
     expect(error.message).toBe('Could not read the contract signature');
-    expect(error.fix).toContain('space "app"');
-    expect(error.fix).toContain('prisma.signatures');
+    expect({ why: error.why, nextActions: error.nextActions }).toEqual({
+      why: 'permission denied for table signature. Could not read the contract signature at prisma.signatures for space "app".',
+      nextActions: [READ_AGAIN],
+    });
     expect(error.meta).toEqual({ spaceId: 'app' });
   });
 
@@ -213,12 +231,14 @@ describe('Runtime Errors', () => {
     expect({
       code: error.code,
       summary: error.message,
-      fix: error.fix,
+      why: error.why,
+      nextActions: error.nextActions,
       meta: error.meta,
     }).toEqual({
       code: 'CONTRACT.LEDGER_READ_FAILED',
       summary: 'Could not read the ledger of applied migrations',
-      fix: 'Could not read the ledger at prisma.ledger for space "app". Verify read permissions, connectivity, and locks, then retry.',
+      why: 'permission denied for table ledger. Could not read the ledger at prisma.ledger for space "app".',
+      nextActions: [READ_AGAIN],
       meta: { spaceId: 'app' },
     });
   });
@@ -229,8 +249,9 @@ describe('Runtime Errors', () => {
       space: undefined,
       ledgerLocation: 'prisma_ledger',
     });
-    expect({ fix: error.fix, meta: error.meta }).toEqual({
-      fix: 'Could not read the ledger at prisma_ledger. Verify read permissions, connectivity, and locks, then retry.',
+    expect({ why: error.why, nextActions: error.nextActions, meta: error.meta }).toEqual({
+      why: 'connection reset. Could not read the ledger at prisma_ledger.',
+      nextActions: [READ_AGAIN],
       meta: {},
     });
   });
@@ -259,7 +280,7 @@ describe('Runtime Errors', () => {
     ).rejects.toMatchObject({
       code: 'CONTRACT.LEDGER_READ_FAILED',
       message: 'Could not read the ledger of applied migrations',
-      why: 'connection reset',
+      why: 'connection reset. Could not read the ledger at prisma.ledger for space "app".',
     });
     await expect(
       withLedgerReadErrorHandling(async () => {
@@ -279,7 +300,7 @@ describe('Runtime Errors', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.SIGNATURE_ROW_CORRUPT',
-        why: 'the signature is broken',
+        why: 'the signature is broken. The prisma.signatures row for space "app" contains invalid data.',
         cause: corrupt,
       }),
     );
