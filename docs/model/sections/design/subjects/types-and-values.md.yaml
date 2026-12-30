@@ -38,5 +38,5 @@
   hash: "6d82a474"
   entries: "POS-39212 a328f573, POS-55133 1f31e4ac, POS-58788 f1fd81e1"
 - heading: "Column types come from targets and extensions, and not from the core"
-  hash: "7cf4ad5e"
-  entries: "POS-32364 5067776e, POS-38374 22482105, POS-58262 3645da1f, POS-64305 5a26ee10, POS-64506 9b3dc73c, POS-71403 cd996bb5, POS-78413 9a02db3e, POS-98244 47cba167"
+  hash: "72d3af73"
+  entries: "POS-32364 5067776e, POS-38374 22482105, POS-58262 3645da1f, POS-64305 5a26ee10, POS-64506 9b3dc73c, POS-71403 b5959c5e, POS-78413 9a02db3e, POS-98244 47cba167"

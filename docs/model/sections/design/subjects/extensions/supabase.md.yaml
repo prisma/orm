@@ -7,7 +7,7 @@
   hash: "52d89621"
   entries: "POS-14625 d4d264bd, POS-23525 9e26cb9f, POS-35425 358a7916, POS-44128 00419176, POS-78096 cb74b4d8, POS-83060 f87f876f"
 - heading: "The role and the user are set on the connection before a query, and reset afterwards"
-  hash: "b9839238"
+  hash: "5c783432"
   entries: "POS-15984 b2e8ee42, POS-31955 ae7b6b63, POS-47677 770b84ba, POS-48659 63467013, POS-56913 6bc56ef9, POS-61901 d165dc94, POS-81174 31e174e7, POS-82572 445d05dc, POS-91226 ab43b646"
 - heading: "`asServiceRole` also gives access to Supabase's own tables"
   hash: "12bb16eb"
