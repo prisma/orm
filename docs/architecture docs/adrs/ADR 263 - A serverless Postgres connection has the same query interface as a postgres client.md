@@ -194,9 +194,9 @@ A client has a pool. A connection has one database connection. Three rules follo
 | Call through `db` inside `db.transaction(fn)` | Result on a connection |
 | --- | --- |
 | a `db.orm` read | runs inside the open transaction |
-| a `db.orm` write of one statement, such as a create of one row, `updateAll(...)`, `deleteAll()`, or `updateFirst(...)` or `deleteFirst()` by a unique key | runs inside the open transaction |
+| a `db.orm` write of one statement, such as a create of one row, `updateAll(...)`, `deleteAll()`, or `updateFirst(...)` or `deleteFirst()` by a unique key alone | runs inside the open transaction |
 | `db.query(...)` | runs inside the open transaction |
-| a `db.orm` write of several statements, such as a create or update that also writes related rows, `updateFirst(...)` or `deleteFirst()` by another filter, or a write that loads includes | waits forever, and the request hangs |
+| a `db.orm` write of several statements, such as a create or update that also writes related rows or a variant's own table, `updateFirst(...)` or `deleteFirst()` by another filter or with `distinct()`, `distinctOn()`, `offset()` or `cursor()`, or a write that loads includes | waits forever, and the request hangs |
 | `db.runtime().connection()` | waits forever, and the request hangs |
 | a nested `db.transaction(...)` | waits forever, and the request hangs |
 
