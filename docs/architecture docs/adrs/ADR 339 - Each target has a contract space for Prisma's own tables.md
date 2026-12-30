@@ -87,6 +87,8 @@ One thing must stay fixed for longer than a major: where a release finds the spa
 
 The migrating role must own Prisma's tables, since a later migration that adds a column needs ownership of the table; it needs only `USAGE` and `CREATE` on the schema itself. Renaming a release candidate's schema is the exception: it needs ownership of `prisma_contract`. The first migration checks that before it renames, and a later migration that alters a table checks it in its own precheck, so the role gets a message with the statement that fixes it rather than a database error.
 
+On PostgreSQL, SQLite and MongoDB the runner writes the signature and the ledger between two migrations of this space, too, so it may write a column or field that a later migration of the space adds only once that migration has run.
+
 ### Its released hashes never change
 
 A database records the hash of each migration of this space it ran and of the contract each one reached. A later release finds the database's form only through those hashes. So once a release has shipped a migration of this space, its hash and the hash of the contract it reaches stay as they are for every later release. A change to the emitter or to the hashing rules that would change them must keep the released ones.

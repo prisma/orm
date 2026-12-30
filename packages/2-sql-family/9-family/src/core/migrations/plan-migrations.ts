@@ -1,7 +1,6 @@
-import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
+import type { ContractSignatureRecord } from '@internal/contract/types';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
-import type { SqlStorage } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import type { Result } from '@internal/utils/result';
@@ -20,56 +19,61 @@ export interface PlanMigration {
   readonly edge: AggregateMigrationEdgeRef | undefined;
   readonly start: number;
   readonly end: number;
+  /** Whether the plan ends with it. */
+  readonly last: boolean;
 }
 
-/** The migrations of a plan in the order they are applied. A plan whose edges do not cover its operations is one entry with all of them: {@link recordMigration} refuses it. */
+/** The migrations of a plan in the order they are applied. A plan with none is one entry without operations. Throws when the migrations do not cover the plan's operations. */
 export function planMigrationsOf(
   operationCount: number,
   edges: readonly AggregateMigrationEdgeRef[],
 ): readonly PlanMigration[] {
   let end = 0;
-  const migrations = edges.map((edge) => {
+  const migrations = edges.map((edge, index) => {
     const start = end;
     end += edge.operationCount;
-    return { edge, start, end };
+    return { edge, start, end, last: index === edges.length - 1 };
   });
-  return migrations.length === 0 || end !== operationCount
-    ? [{ edge: undefined, start: 0, end: operationCount }]
-    : migrations;
+  if (end !== operationCount) {
+    throw new InvariantError(
+      `plan.operations length (${operationCount}) does not match sum of migrationEdges operationCount (${end})`,
+    );
+  }
+  return migrations.length === 0 ? [{ edge: undefined, start: 0, end: 0, last: true }] : migrations;
 }
 
-/** A migration whose operations have run, and those operations as they ran. */
-export interface AppliedMigration<TTargetDetails> {
+/** A migration whose operations have run, and what {@link recordMigration} needs to record it. */
+export interface MigrationToRecord<TTargetDetails> {
+  readonly family: SqlControlFamilyInstance;
+  /** The options of the run. */
+  readonly options: SqlMigrationRunnerExecuteOptions<TTargetDetails>;
+  /** Every operation of the plan. */
+  readonly operations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
   readonly migration: PlanMigration;
+  /** The migration's operations as they ran, which the ledger keeps. */
   readonly executedOperations: readonly SqlMigrationPlanOperation<TTargetDetails>[];
+  /** The signature of the space as the run last read or wrote it, `null` for none. */
+  readonly signature: Pick<ContractSignatureRecord, 'storageHash'> | null;
 }
-
-type StoredSignature = Pick<ContractSignatureRecord, 'storageHash'>;
 
 /**
- * Records a migration whose operations have run: writes its ledger entry, then moves the signature of the space from `signature` to the contract the migration ends at, and returns the signature written. This is the one place at which a migration of a run is finished. The run's transaction stays open.
+ * Records a migration whose operations have run: writes its ledger entry, then moves the signature of the space to the contract the migration ends at, and returns the signature written. This is the one place at which a migration of a run is finished. The run's transaction stays open.
  *
  * The last migration ends at the contract of the plan, and the database's policies are written with it. The signature of one before it carries the profile hash of the plan's contract too, since the runner is given no other.
  */
-export async function recordMigration<TTargetDetails>(
-  family: SqlControlFamilyInstance,
-  options: Pick<
-    SqlMigrationRunnerExecuteOptions<TTargetDetails>,
-    'plan' | 'driver' | 'migrationEdges' | 'databasePolicies'
-  > & { readonly destinationContract: Pick<Contract<SqlStorage>, 'profileHash'> },
-  operations: readonly SqlMigrationPlanOperation<TTargetDetails>[],
-  { migration, executedOperations }: AppliedMigration<TTargetDetails>,
-  signature: StoredSignature | null,
-): Promise<Result<StoredSignature, SqlMigrationRunnerFailure>> {
-  const { driver, plan, migrationEdges } = options;
+export async function recordMigration<TTargetDetails>({
+  family,
+  options,
+  operations,
+  migration,
+  executedOperations,
+  signature,
+}: MigrationToRecord<TTargetDetails>): Promise<
+  Result<Pick<ContractSignatureRecord, 'storageHash'>, SqlMigrationRunnerFailure>
+> {
+  const { driver, plan, destinationContract } = options;
+  const { edge, start, end, last } = migration;
   const space = plan.spaceId;
-  const edgeOperations = migrationEdges.reduce((sum, edge) => sum + edge.operationCount, 0);
-  if (edgeOperations !== operations.length) {
-    throw new InvariantError(
-      `Ledger write: plan.operations length (${operations.length}) does not match sum of migrationEdges operationCount (${edgeOperations})`,
-    );
-  }
-  const { edge, start, end } = migration;
   if (edge !== undefined) {
     await family.writeLedgerEntry({
       driver,
@@ -85,43 +89,21 @@ export async function recordMigration<TTargetDetails>(
       },
     });
   }
-  const last = edge === undefined || edge === migrationEdges.at(-1);
-  return moveSignature(family, options, signature, {
-    storageHash: last ? plan.destination.storageHash : edge.to,
-    invariants: last
-      ? (plan.providedInvariants ?? [])
-      : deriveProvidedInvariants(operations.slice(start, end)),
-    ...ifDefined('databasePolicies', last ? options.databasePolicies : undefined),
-  });
-}
-
-/** Writes the signature of the plan's space, unless another process has moved it from `signature`. */
-async function moveSignature<TTargetDetails>(
-  family: SqlControlFamilyInstance,
-  {
-    driver,
-    plan,
-    destinationContract,
-  }: Pick<SqlMigrationRunnerExecuteOptions<TTargetDetails>, 'plan' | 'driver'> & {
-    readonly destinationContract: Pick<Contract<SqlStorage>, 'profileHash'>;
-  },
-  signature: StoredSignature | null,
-  to: Pick<
-    Parameters<SqlControlFamilyInstance['initSignature']>[0]['destination'],
-    'storageHash' | 'invariants' | 'databasePolicies'
-  >,
-): Promise<Result<StoredSignature, SqlMigrationRunnerFailure>> {
-  const space = plan.spaceId;
+  const storageHash = last || edge === undefined ? plan.destination.storageHash : edge.to;
   const destination = {
-    ...to,
+    storageHash,
     profileHash:
       plan.destination.profileHash ??
       destinationContract.profileHash ??
       plan.destination.storageHash,
+    invariants: last
+      ? (plan.providedInvariants ?? [])
+      : deriveProvidedInvariants(operations.slice(start, end)),
+    ...ifDefined('databasePolicies', last ? options.databasePolicies : undefined),
   };
   if (signature === null) {
     await family.initSignature({ driver, space, destination });
-    return ok({ storageHash: to.storageHash });
+    return ok({ storageHash });
   }
   const updated = await family.updateSignature({
     driver,
@@ -129,7 +111,7 @@ async function moveSignature<TTargetDetails>(
     expectedFrom: signature.storageHash,
     destination,
   });
-  if (updated) return ok({ storageHash: to.storageHash });
+  if (updated) return ok({ storageHash });
   const found = await family.readSignature({ driver, space });
   return runnerFailure(
     'MIGRATION.CONCURRENT_CHANGE',

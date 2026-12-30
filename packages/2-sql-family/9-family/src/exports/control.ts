@@ -89,7 +89,7 @@ export {
   runnerFailure,
   runnerSuccess,
 } from '../core/migrations/plan-helpers';
-export type { AppliedMigration, PlanMigration } from '../core/migrations/plan-migrations';
+export type { MigrationToRecord, PlanMigration } from '../core/migrations/plan-migrations';
 export {
   planMigrationsOf,
   recordMigration,

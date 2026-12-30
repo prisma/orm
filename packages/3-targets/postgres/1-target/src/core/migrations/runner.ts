@@ -1,6 +1,6 @@
 import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import type {
-  AppliedMigration,
+  MigrationToRecord,
   PlanMigration,
   SqlControlFamilyInstance,
   SqlMigrationPlanContractInfo,
@@ -263,7 +263,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     let signature: Pick<ContractSignatureRecord, 'storageHash'> | null = existingSignature;
     let operationsExecuted = 0;
     // Migrations that found nothing to do in a run whose signature already holds what the plan leads to: they are recorded only once an operation has run.
-    let unrecorded: AppliedMigration<PostgresPlanTargetDetails>[] = [];
+    let unrecorded: Pick<
+      MigrationToRecord<PostgresPlanTargetDetails>,
+      'migration' | 'executedOperations'
+    >[] = [];
     for (const migration of migrations) {
       const applied: Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure> = skipOperations
         ? ok({ operationsExecuted: 0, executedOperations: [] })
@@ -271,7 +274,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       if (!applied.ok) return applied;
       operationsExecuted += applied.value.operationsExecuted;
 
-      if (migration === migrations.at(-1)) {
+      if (migration.last) {
         const verified = await this.verifySpaceSchema(options, space);
         if (!verified.ok) return verified;
       }
@@ -279,7 +282,13 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
       unrecorded.push({ migration, executedOperations: applied.value.executedOperations });
       if (operationsExecuted === 0 && signatureHoldsPlan) continue;
       for (const done of unrecorded) {
-        const recorded = await recordMigration(this.family, options, planOps, done, signature);
+        const recorded = await recordMigration({
+          family: this.family,
+          options,
+          operations: planOps,
+          signature,
+          ...done,
+        });
         if (!recorded.ok) return recorded;
         signature = recorded.value;
       }
