@@ -2405,7 +2405,7 @@ This is for a database that still has to run the migration, where it stops or do
 4. If it still lists the old one, the ref requires an invariant that the new migration lacks, or both routes are equally long, and then the older one wins. For the first, copy the data step that provides it. For the second, the ref has to require a new invariant:
    - If your deploy uses no ref, first make one (`prisma migration ref set <ref> <new migration>`), and add the ids of the skipped migrations' data steps to it.
    - Give the new migration another data step with a new `invariantId`, which only repeats the right change. Don't correct wrong data there, because the other database runs it, too.
-   - If the new migration starts and ends at different contracts, write a second one with `prisma migration new --from <ref>`, with a data step that has the same new id. Only databases that have applied the old migration run it, so correct their wrong data there.
+   - If the new migration starts and ends at different contracts, write a second one with `prisma migration new --from <ref>`, with a data step that has the same new id. It can correct the wrong data. But every database at that contract runs it, also one that `prisma db update` brought there without the old migration, so check first that the correction would change nothing on such a database.
    - Let the ref require the new id (`prisma migration ref invariant add <ref> <invariantId>`), and do the dry run again. From then on, run each `db migrate` with `--to <ref>`, on a new database, too. Without it, or with the hash of a contract, the old migration still runs there, or, if that changes only data, neither of the two does.
 5. If it still lists the old one, don't run `db migrate` on that database.
 

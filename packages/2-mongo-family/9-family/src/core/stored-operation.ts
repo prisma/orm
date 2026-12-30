@@ -262,14 +262,18 @@ function changeIndexFilter(change: string): Advice {
 
 const ONLY_THIS_INDEX = 'Let taking this index out be the only change of the contract, and emit it';
 
+const DROP_IN_MONGOSH =
+  'If your project has no migrations, drop the index in mongosh, and run db update again';
+
 const DROP_BY_NAME =
   'In its migration.ts, return { ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter';
 
 /** For an index an earlier release made with a filter that is refused now. The check before the drop compares the filter, so it has to go, too. */
 const DROP_BY_HAND: Advice = {
-  fix: `Write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new. ${DROP_BY_NAME}, run the file, and then run db migrate.`,
+  fix: `${DROP_IN_MONGOSH}. Otherwise write the drop of this index by hand. ${ONLY_THIS_INDEX}. Run migration new. ${DROP_BY_NAME}, run the file, and then run db migrate.`,
   nextActions: [
-    { kind: 'edit-file', label: ONLY_THIS_INDEX },
+    { kind: 'user-choice', label: DROP_IN_MONGOSH },
+    { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
     {
       kind: 'run-command',
       label: 'Write an empty migration',

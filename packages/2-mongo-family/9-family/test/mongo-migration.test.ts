@@ -294,6 +294,7 @@ describe('Extended JSON in the documents a factory is given', () => {
           '{ ...dropIndex(collection, keys, { name }), precheck: [] }, without the filter',
         ),
         nextActions: [
+          { kind: 'user-choice', label: expect.stringContaining('drop the index in mongosh') },
           { kind: 'edit-file', label: expect.stringContaining('the only change of the contract') },
           expect.objectContaining({ command: '{bin} migration new --name drop-index' }),
           { kind: 'edit-file', label: expect.stringContaining('precheck: []') },
