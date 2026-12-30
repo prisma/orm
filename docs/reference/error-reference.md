@@ -2651,9 +2651,17 @@ Go by the contract that the database is at, which `prisma migration status --db 
 
 This gives a stopped migration another contract to end at. It is only for an application migration that [no database has applied](#whether-a-database-has-applied-a-migration), nor any later one.
 
+**First look at what the stopped migration has already changed in the database,** because the new migration starts from the contract before it:
+
+- **It renamed a field that a later migration renames again,** such as `nick` to `alias`, and later `alias` to `handle`. The documents hold `alias`, which the new plan doesn't know. Step 3 then adds a rename. That is safe only if the new contract has no field stored as `alias` in this collection, in any model. Otherwise a run that stops and is repeated can move the values of the new `alias` into `handle`, and nobody can tell them apart afterwards.
+- **It changed something else that a later migration changes again,** such as the name of a collection, a key or an enum value. Don't plan again.
+- **It ran a `dataTransform` without a `check`.** The copy in the new migration would run it a second time. Give the copy a `check` that finds only the documents still to change. If nothing in a document shows that, don't plan again.
+
+If you can't plan again, drop the index that is in the way, where the section above gives that choice. Otherwise, as for an index on only `_id`, [open an issue](https://github.com/prisma/orm/issues). Don't force the migration through by turning off a check.
+
 1. Change the contract source and run `prisma contract emit`.
 2. Run `prisma migration plan --from <stopped>^ --name <name>`, where `<stopped>` is the folder of the stopped migration (`--from @empty`, if `from` in its `migration.json` is `null`). Give the same answers as before, such as `--rename`. This writes one migration for the stopped one and all later ones. If the plan is refused because no migration ends at that contract, give `--from` a ref that names it, such as `--from db`.
-3. Copy what you wrote by hand in the old migrations, such as a `dataTransform`, into the new `migration.ts`. If the stopped migration has already renamed a field that a later one renames again, the documents hold the name in between, which the plan doesn't know: for `nick`, then `alias`, then `handle`, add `renameField('users', 'alias', 'handle')` before the rename that the plan has. Then run the file with `node`.
+3. Copy what you wrote by hand in the old migrations, such as a `dataTransform`, into the new `migration.ts`. For the renamed field above, add `renameField('users', 'alias', 'handle')` before every other operation. If the plan's own rename has a `filter`, because several models share the collection, give yours the same one, so that it reaches the same documents. Then run the file with `node`.
 4. Only now delete the stopped migration and the later ones, but not the new one, and run `prisma db migrate` again.
 
 The payload of these three stops is `operationId`, `collection`, and `index`, the name found. Unlike most failed checks, it carries no `failedCheck`, because the commands would then add their general advice for a database that has drifted.
