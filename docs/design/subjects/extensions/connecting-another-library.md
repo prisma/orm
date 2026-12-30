@@ -14,7 +14,7 @@ Many libraries keep data in the application's database. A library for authentica
 
 A *library integration* is a package that builds this object from the application's Prisma ORM client. The first is `@prisma/orm-better-auth`. Every such package follows two rules, whoever writes it: it uses only packages that Prisma publishes, and the library's tables are described by models in the application's contract ([ADR 328](../../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md)).[^POS-35368][^POS-15032]
 
-[^POS-35368]: **POS-35368.** A library integration must use, of Prisma ORM, only packages that Prisma publishes, and import none of the private packages in its repository. *Applies to:* Every library integration, whoever writes it, also Prisma's own.
+[^POS-35368]: **POS-35368.** A library integration must use, of Prisma ORM, only packages that Prisma publishes, and import none of the private packages in its repository. *Applies to:* Every library integration, whoever writes it, also Prisma's own. One that is developed in Prisma ORM's repository may use the shared configuration for the build and for TypeScript there.
 [^POS-15032]: **POS-15032.** A library integration must bring no contract, no models and no migrations of its own: the tables of the library are described by models in the application's contract. *Applies to:* Every library integration. The decision is to be looked at again for a library whose tables are the same in every application, and which the application never changes and never queries through its own client. *Why:* [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client)
 
 ## A library integration uses only packages that Prisma publishes
@@ -58,7 +58,7 @@ model Post {
 
 [Extensions](../extensions.md#a-library-integration-connects-a-library-such-as-better-auth-to-the-applications-client) gives the four reasons. The first is enough by itself: the integration sends every call of the library through the application's client, and this client can't query the contract of another package.[^POS-35911]
 
-[^POS-35911]: **POS-35911.** A library integration must send every storage call of the library through the application's ORM client, and no SQL of its own beside it. *Applies to:* Every library integration. The client checks models and fields against the contract, converts the values, and runs inside the application's transactions.
+[^POS-35911]: **POS-35911.** A library integration must send every storage call of the library through the application's ORM client, and no SQL statements of its own beside it. *Applies to:* Every library integration. The client checks models and fields against the contract, converts the values, and runs inside the application's transactions. A filter of the ORM client may contain a piece of raw SQL.
 
 The decision is to be looked at again for a library whose tables are the same in every application, and which the application never changes and never queries through its own client.[^POS-15032] Tables that a package brings with a contract of its own may fit this case better, as they do for the tables in which Supabase keeps its users.
 
@@ -70,7 +70,7 @@ The decision is to be looked at again for a library whose tables are the same in
 
 **It reports** a problem wherever the library gives it an opportunity to run the check. The library then stops, with a message that says what to add or to change, and shows the lines for the Prisma schema.[^POS-48672]
 
-[^POS-48672]: **POS-48672.** If the contract doesn't fit the library, the integration must stop the library with a message that says what to add or change, and shows the lines to add to the Prisma schema. *Applies to:* Every library integration, wherever the library gives it an opportunity to run the check. The lines are in the Prisma Schema Language, also if the contract is written in TypeScript.
+[^POS-48672]: **POS-48672.** If the contract doesn't fit the library, the integration must stop the library with a message that says what to add or change, and shows the lines to add to the Prisma schema. *Applies to:* Every library integration, wherever the library gives it an opportunity to run the check. The exception is the command with which the developer asks for the missing models: if the integration can add everything, it does so instead. The lines are in the Prisma Schema Language, also if the contract is written in TypeScript.
 
 **It adds what is missing** if the developer asks for it.[^POS-16727] Libraries of this kind usually have a command that generates their tables. Under this command, the integration writes into the Prisma schema. It only adds lines, and leaves every line that the developer has written as it is. If something other than an addition is needed, or if it can't find the right place for all of them, it writes nothing, and says what has to be changed.[^POS-58227] This works only if the contract is written in the Prisma Schema Language of Prisma 8. For a contract in TypeScript, or one read from the schema of an earlier version, it writes nothing and shows what to add.[^POS-58227]
 
@@ -98,5 +98,5 @@ The integration compares with the emitted contract, but edits the source. Until 
 
 An integration names Prisma ORM's packages as *peer dependencies*, so it uses the copies that the application has installed.[^POS-47923] It needs the tools of Prisma ORM only to find the files of the contract, and loads them only when it is asked to add models.[^POS-88171] So an application that serves requests doesn't load them.
 
-[^POS-47923]: **POS-47923.** A library integration must name Prisma ORM's packages as peer dependencies. *Applies to:* Every library integration, so that it uses the copies that the application has installed.
+[^POS-47923]: **POS-47923.** A library integration must name the packages of Prisma ORM that it uses as peer dependencies. *Applies to:* Every library integration, so that it uses the copies that the application has installed.
 [^POS-88171]: **POS-88171.** A library integration must load the tools of Prisma ORM only when it is asked to add models, so that an application that serves requests doesn't load them. *Applies to:* Every library integration.
