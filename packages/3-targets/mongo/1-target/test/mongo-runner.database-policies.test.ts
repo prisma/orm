@@ -302,7 +302,7 @@ describe('MongoMigrationRunner database policies', () => {
 
     expect(result.assertNotOk().code).toBe('MIGRATION.PRECHECK_FAILED');
     expect({ storageHash: store.signature?.storageHash, config: store.config }).toEqual({
-      storageHash: 'start',
+      storageHash: 'mid',
       config: MIGRATE_ONLY,
     });
   });

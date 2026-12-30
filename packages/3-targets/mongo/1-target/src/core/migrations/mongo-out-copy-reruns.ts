@@ -8,6 +8,7 @@ import { RawAggregateCommand, RawDeleteManyCommand } from '@internal/mongo-query
 import {
   type ApplyProgress,
   type CopyCounts,
+  currentMigrationStart,
   operationsThatMayHaveRun,
 } from './mongo-apply-progress';
 import { joinedList } from './mongo-plan-text';
@@ -290,11 +291,14 @@ function interruptedCopyText(
  * that follows it finished. The copy has no check, so a re-run adds the documents still in its
  * source a second time. For a copy that was running when the apply stopped, the counts read before
  * it started show whether it finished; without them the user settles it by hand. Any other copy
- * gets no text: the runner cannot tell what its re-run does.
+ * gets no text: the runner cannot tell what its re-run does. Nor does a copy of a recorded
+ * migration, which no run repeats.
  */
 export function outCopyRerunText(progress: Readonly<ApplyProgress>): string | undefined {
   const { operations, finished, inFlight, copyCounts } = progress;
-  const texts = operationsThatMayHaveRun(progress).flatMap((operation, index) => {
+  const start = currentMigrationStart(progress);
+  const texts = operationsThatMayHaveRun(progress).flatMap((operation, position) => {
+    const index = start + position;
     const copy = unionCopyOf(operation);
     if (copy === undefined) return [];
     const pending = (removalsOf(operations, index, copy) ?? []).filter(

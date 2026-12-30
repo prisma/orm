@@ -33,7 +33,12 @@ import {
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { collectionControlPolicy } from './mongo-control-policy';
-import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
+import {
+  type NotFilledReason,
+  requiredFieldNotFilledWarning,
+  temporaryValueOf,
+  valueRouteOf,
+} from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';
 import { changeInContractSource } from './mongo-plan-text';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
@@ -441,6 +446,29 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
   const holdsDocuments = (place: { readonly collection: string }) =>
     input.schema.collection(place.collection) !== undefined &&
     collectionControlPolicy(contract, place.collection) === 'managed';
+  const refusalsOf = (fill: PlannedFill) =>
+    rewriteRefusals(
+      plannedRewriteOf(fill, contract),
+      contract,
+      rewriteCollectionOf(input.schema, fill.place.collection),
+      input.arrivalOf,
+    );
+  const acceptsBackfill = (each: RequiredField) => {
+    const places = placesOf(each.type);
+    if (!places.ok) return false;
+    const planned = fillPlaces(each, places.value, input, contracts);
+    return planned.ok && planned.value.every((fill) => refusalsOf(fill).length === 0);
+  };
+  const notFilledWarning = (each: RequiredField, reason: NotFilledReason) =>
+    requiredFieldNotFilledWarning(
+      statementText(each, contract),
+      reason,
+      valueRouteOf({
+        fromContract: true,
+        acceptsBackfill: acceptsBackfill(each),
+        fromDatabase: input.schema.fromDatabase,
+      }),
+    );
   const fills: StoredKeyFill[] = [];
   const warnings: MongoPlannerConflict[] = [];
   for (const each of required) {
@@ -453,9 +481,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
         each.isNew &&
         [...collectionsOf(each.type)].some((collection) => holdsDocuments({ collection }));
       if (stored) {
-        warnings.push(
-          requiredFieldNotFilledWarning(statementText(each, contract), 'noTemporaryValue'),
-        );
+        warnings.push(notFilledWarning(each, 'noTemporaryValue'));
       }
       continue;
     }
@@ -469,9 +495,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
       places.value.some((place) => underUniqueIndex(input.destination, place, each.key))
     ) {
       if (places.value.some(holdsDocuments)) {
-        warnings.push(
-          requiredFieldNotFilledWarning(statementText(each, contract), 'underUniqueIndex'),
-        );
+        warnings.push(notFilledWarning(each, 'underUniqueIndex'));
       }
       continue;
     }
@@ -481,14 +505,7 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
       continue;
     }
     for (const fill of planned.value) {
-      conflicts.push(
-        ...rewriteRefusals(
-          plannedRewriteOf(fill, contract),
-          contract,
-          rewriteCollectionOf(input.schema, fill.place.collection),
-          input.arrivalOf,
-        ),
-      );
+      conflicts.push(...refusalsOf(fill));
       fills.push({
         call: new FillStoredKeyCall({
           collection: fill.place.collection,

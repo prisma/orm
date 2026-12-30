@@ -58,7 +58,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'Once the documents are fixed, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'Once the documents are fixed, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
@@ -69,7 +69,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
@@ -118,14 +118,14 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.',
     );
   });
 
   const mongoError = (code: number, codeName: string, extra: Record<string, unknown> = {}) =>
     new MongoServerError({ ok: 0, code, codeName, errmsg: `${codeName} error`, ...extra });
   const runsAgain =
-    'An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
+    'An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.';
   const stillMatching = [[{ _id: 1 }], [], [{ _id: 1 }], [{ documents: 1, documentId: 3 }]];
 
   it.each<{
@@ -276,9 +276,9 @@ describe("MongoMigrationRunner, a data transform's failure in an extension's mig
       failureFields((await fromExtension(failing, [update])).assertNotOk()).why,
       failureFields((await fromExtension(stillMatching, [copy, checked])).assertNotOk()).why,
     ]).toEqual([
-      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
-      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
-      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
+      "MongoDB stopped the data transform's update: ConversionFailure error. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the value MongoDB names in the database; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      'It has _id 3. Find them all with db.getCollection("users").find({"status":"old"}) in mongosh. This migration belongs to an extension, so only a new version of the extension can change its operations. Change them in mongosh so the check no longer finds them; then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
     ]);
   });
 });
@@ -292,7 +292,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       run: () => makeRunPlan(),
     });
   const runsAgain =
-    '. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.';
+    '. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.';
   const skipped = '; operations that already ran are skipped.';
   const changesTheRest =
     'When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again.';

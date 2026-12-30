@@ -20,6 +20,11 @@ const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** What a stopped run says of the next one when it recorded no migration. */
+export function nextRunText(dirName: string, from = 'origin') {
+  return `The database is recorded at contract ${from}, so the next run starts at migration "${dirName}" again.`;
+}
+
 /** A closed validator of a `users` collection whose documents require every one of `properties`. */
 export function usersSchema(properties: Record<string, Record<string, unknown>>) {
   return {
@@ -147,6 +152,13 @@ export function useUsersDatabase(dbName: string) {
     contract: MongoContract,
     directory?: { readonly dirName: string; readonly spaceId?: string },
   ) {
+    if (directory?.spaceId !== undefined) {
+      await controlAdapter.initSignature(
+        new MongoControlDriver(live(), connected()),
+        directory.spaceId,
+        { storageHash: 'origin', profileHash: 'p1' },
+      );
+    }
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
