@@ -1,5 +1,6 @@
 /**
  * A unique index that the documents of a MongoDB collection do not fit. `db init` keeps what the database has, so it says to change the contract; `db update` and `db migrate` leave it to the user what to change.
+ * An index that the database has under another name than the contract gets the same treatment from `db init`.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -147,4 +148,31 @@ describe('Journey: a unique index that the documents of a MongoDB collection do 
       expect(await items.countDocuments()).toBe(2);
     },
   );
+
+  it('db init says to change the contract when the database has the index under another name, and then succeeds and keeps the index', async () => {
+    const { ctx, items, declare } = await setup([{ code: 'a' }]);
+    await items.createIndex({ code: 1 }, { unique: true, name: 'by_code' });
+    const indexNames = async () => (await items.indexes()).map(({ name }) => name).sort();
+
+    const refused = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    const summary = 'widening operation disallowed: Drop index by_code on items (code:1)';
+    expect(engineError(refused)).toMatchObject({
+      code: 'MIGRATION.PLANNING_FAILED',
+      why: summary,
+      meta: { conflicts: [{ kind: 'MIGRATION.POLICY_VIOLATION', summary }] },
+      nextActions: [
+        { kind: 'edit-file', label: expect.stringContaining('the name of an index') },
+        { kind: 'run-command', command: 'prisma-test contract emit' },
+        { kind: 'run-command', command: 'prisma-test db init' },
+      ],
+    });
+    expect(engineError(refused)?.meta).not.toHaveProperty('conflicts.0.why');
+    expect(refused.stdout).not.toMatch(/db update|migration (plan|new)/);
+    expect(await indexNames()).toEqual(['_id_', 'by_code']);
+
+    await declare('@unique(map: "by_code")');
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'db init with the index as it is');
+    expect(await indexNames()).toEqual(['_id_', 'by_code']);
+  });
 });

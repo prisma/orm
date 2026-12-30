@@ -66,11 +66,21 @@ withTempDir(({ createTempDir }) => {
             {
               kind: 'edit-file',
               label:
-                '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows for each conflict listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+                '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
             },
             {
               kind: 'run-command',
               command: 'prisma-test contract infer --output database-contract.psl',
+            },
+            {
+              kind: 'run-command',
+              label: 'Once the contract source matches the database, emit the contract',
+              command: 'prisma-test contract emit',
+            },
+            {
+              kind: 'run-command',
+              label: 'Once the changed contract is emitted, run `db init` again',
+              command: 'prisma-test db init',
             },
           ],
         });
@@ -138,9 +148,19 @@ model User {
             {
               kind: 'edit-file',
               label:
-                'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+                'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index another name',
             },
             { command: 'prisma-test contract infer --output database-contract.psl' },
+            {
+              kind: 'run-command',
+              label: 'Once the contract source matches the database, emit the contract',
+              command: 'prisma-test contract emit',
+            },
+            {
+              kind: 'run-command',
+              label: 'Once the changed contract is emitted, run `db init` again',
+              command: 'prisma-test db init',
+            },
           ],
         });
 

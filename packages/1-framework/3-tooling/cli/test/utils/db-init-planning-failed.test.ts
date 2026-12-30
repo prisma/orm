@@ -21,8 +21,16 @@ const reservedName = {
   why: 'Rename the namespace in the contract source.',
 };
 
-const matchDatabase = (conflicts: string) =>
-  `\`db init\` only adds what the database lacks. Change the contract source to match what the database has or allows for each ${conflicts}; then run \`{bin} contract emit\`; then run \`{bin} db init\` again`;
+const matchDatabase =
+  '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index';
+const emitLabel = 'Once the contract source matches the database, emit the contract';
+const rerunLabel = 'Once the changed contract is emitted, run `db init` again';
+const changeContract = { kind: 'edit-file', label: matchDatabase };
+const emitAndRerun = [
+  { kind: 'run-command', label: emitLabel, command: '{bin} contract emit' },
+  { kind: 'run-command', label: rerunLabel, command: '{bin} db init' },
+];
+const matchDatabaseText = `${matchDatabase}. ${emitLabel}. ${rerunLabel}.`;
 
 describe('dbInitPlanningFailedError', () => {
   let cwd: string;
@@ -51,8 +59,8 @@ describe('dbInitPlanningFailedError', () => {
 
     expect({ code: error.code, fix: error.fix, nextActions: error.nextActions }).toEqual({
       code: 'MIGRATION.PLANNING_FAILED',
-      fix: `${matchDatabase('conflict listed')}.`,
-      nextActions: [{ kind: 'edit-file', label: matchDatabase('conflict listed') }],
+      fix: matchDatabaseText,
+      nextActions: [changeContract, ...emitAndRerun],
     });
   });
 
@@ -60,13 +68,14 @@ describe('dbInitPlanningFailedError', () => {
     const error = dbInitPlanningFailedError([refused('widening')], context(true));
 
     expect(error.nextActions).toEqual([
-      { kind: 'edit-file', label: matchDatabase('conflict listed') },
+      changeContract,
       {
         kind: 'run-command',
         label:
           'To see what the database has, write a contract from it to database-contract.psl, and copy from there what your contract source needs to match',
         command: '{bin} contract infer --output database-contract.psl',
       },
+      ...emitAndRerun,
     ]);
   });
 
@@ -90,16 +99,11 @@ describe('dbInitPlanningFailedError', () => {
       },
     });
 
-    expect(error.nextActions).toMatchObject([
-      {
-        label: expect.stringContaining(
-          'then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db init --advance-ref staging --config app/prisma.config.ts --db <url>` again',
-        ),
-      },
-      {
-        command:
-          '{bin} contract infer --output database-contract.psl --config app/prisma.config.ts --db <url>',
-      },
+    expect(error.nextActions?.map(({ command }) => command)).toEqual([
+      undefined,
+      '{bin} contract infer --output database-contract.psl --config app/prisma.config.ts --db <url>',
+      '{bin} contract emit --config app/prisma.config.ts',
+      '{bin} db init --advance-ref staging --config app/prisma.config.ts --db <url>',
     ]);
   });
 
@@ -107,11 +111,26 @@ describe('dbInitPlanningFailedError', () => {
     const error = dbInitPlanningFailedError([reservedName, refused('widening')], context());
 
     expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-      fix: `${reservedName.why}\n${matchDatabase('other conflict listed')}.`,
+      fix: `${reservedName.why}\n${matchDatabaseText}`,
       nextActions: [
         { kind: 'user-choice', label: reservedName.why },
-        { kind: 'edit-file', label: matchDatabase('other conflict listed') },
+        changeContract,
+        ...emitAndRerun,
       ],
+    });
+  });
+
+  it("leaves out a planner's why for a conflict with the database, and keeps it for the others", () => {
+    const { why: _policy, ...refusedWithoutWhy } = refused('widening');
+    const { why: _migrationNew, ...cannotBePlannedWithoutWhy } = cannotBePlanned;
+
+    const error = dbInitPlanningFailedError(
+      [reservedName, refused('widening'), cannotBePlanned],
+      context(),
+    );
+
+    expect(error.meta).toEqual({
+      conflicts: [reservedName, refusedWithoutWhy, cannotBePlannedWithoutWhy],
     });
   });
 

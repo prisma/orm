@@ -128,7 +128,7 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit`; then run `{bin} db init` again.',
+      'Make field "Item.code" optional in the contract source. Once field "Item.code" is optional in the contract source, emit the contract. Once the changed contract is emitted, run `db init` again.',
     );
   });
 
@@ -147,7 +147,7 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'Make fields "Item.code", "Item.kind" and "Item.size" optional in the contract source; then run `{bin} contract emit`; then run `{bin} db init` again.',
+      'Make fields "Item.code", "Item.kind" and "Item.size" optional in the contract source. Once fields "Item.code", "Item.kind" and "Item.size" are optional in the contract source, emit the contract. Once the changed contract is emitted, run `db init` again.',
     );
   });
 
@@ -162,10 +162,20 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
-      ).fix,
-    ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit`; then run `{bin} db init --advance-ref staging` again.',
-    );
+      ).nextActions,
+    ).toEqual([
+      { kind: 'edit-file', label: 'Make field "Item.code" optional in the contract source' },
+      {
+        kind: 'run-command',
+        label: 'Once field "Item.code" is optional in the contract source, emit the contract',
+        command: '{bin} contract emit',
+      },
+      {
+        kind: 'run-command',
+        label: 'Once the changed contract is emitted, run `db init` again',
+        command: '{bin} db init --advance-ref staging',
+      },
+    ]);
   });
 
   it('when --to named a migration and not a ref, says the re-run goes to the emitted contract and not to that --to, on db update and db migrate', () => {
@@ -267,10 +277,14 @@ describe('the advice for rows a required field has no value for', () => {
           ],
         },
         withConfig,
-      ).fix,
+      ).nextActions?.map(({ command }) => command),
     ]).toEqual([
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db init --config app/prisma.config.ts` again.',
+      [
+        undefined,
+        '{bin} contract emit --config app/prisma.config.ts',
+        '{bin} db init --config app/prisma.config.ts',
+      ],
     ]);
   });
 

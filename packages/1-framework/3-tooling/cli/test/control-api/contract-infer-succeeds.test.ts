@@ -1,4 +1,5 @@
 import type { ControlFamilyInstance } from '@internal/framework-components/control';
+import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it, vi } from 'vitest';
 import { contractInferSucceeds } from '../../src/control-api/operations/contract-infer-succeeds';
 
@@ -18,9 +19,18 @@ describe('contractInferSucceeds', () => {
     expect(await contractInferSucceeds(family({}), schema)).toBe(false);
   });
 
-  it('is false, and does not throw, when the inference fails for any reason', async () => {
-    const inferPslContract = vi.fn().mockRejectedValue(new TypeError('boom'));
+  it('is false when the inference refuses with a structured error', async () => {
+    const inferPslContract = vi
+      .fn()
+      .mockRejectedValue(structuredError('CONTRACT.INFER_UNSUPPORTED', 'not supported'));
 
     expect(await contractInferSucceeds(family({ inferPslContract }), schema)).toBe(false);
+  });
+
+  it('passes on an error that is not structured, since it is a bug', async () => {
+    const bug = new TypeError('boom');
+    const inferPslContract = vi.fn().mockRejectedValue(bug);
+
+    await expect(contractInferSucceeds(family({ inferPslContract }), schema)).rejects.toBe(bug);
   });
 });

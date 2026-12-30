@@ -29,8 +29,8 @@ const live = (collation: MongoCollationOptionsInput, name = 'words') =>
 const refused = (collection: string, change: string) => [
   {
     kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-    summary: `Cannot change collection option 'collation' on ${collection}`,
-    why: `Prisma cannot plan a change to the 'collation' option of a collection that exists: ${change}. Give the option its old value in the contract again.`,
+    summary: `Cannot change collection option 'collation' on ${collection}: ${change}`,
+    why: `Prisma cannot plan a change to the 'collation' option of a collection that exists. Give the option its old value in the contract again.`,
   },
 ];
 

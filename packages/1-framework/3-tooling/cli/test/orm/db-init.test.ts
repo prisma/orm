@@ -532,7 +532,17 @@ describe('db init', () => {
           {
             kind: 'edit-file',
             label:
-              '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows for each conflict listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+              '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
+          },
+          {
+            kind: 'run-command',
+            label: 'Once the contract source matches the database, emit the contract',
+            command: 'prisma-test contract emit',
+          },
+          {
+            kind: 'run-command',
+            label: 'Once the changed contract is emitted, run `db init` again',
+            command: 'prisma-test db init',
           },
         ],
       },
@@ -692,7 +702,17 @@ describe('db init', () => {
           {
             kind: 'edit-file',
             label:
-              'Change the contract source to match what the database has or allows for each issue listed; then run `prisma-test contract emit`; then run `prisma-test db init` again',
+              'Change the contract source to match what the database has or allows, wherever the two differ',
+          },
+          {
+            kind: 'run-command',
+            label: 'Once the contract source matches the database, emit the contract',
+            command: 'prisma-test contract emit',
+          },
+          {
+            kind: 'run-command',
+            label: 'Once the changed contract is emitted, run `db init` again',
+            command: 'prisma-test db init',
           },
         ],
         meta: { schemaIssues: [{ path: ['public', 'event', 'id'] }], failingSpace: 'app' },

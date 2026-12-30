@@ -262,7 +262,7 @@ describe('a failed schema check after apply', () => {
       const error = dbInitError(schemaCheckFailure([explained, plain]));
       expect({ why: error.why, fix: error.fix }).toEqual({
         why: LISTED,
-        fix: 'Change the contract source to match what the database has or allows for each issue listed; then run `{bin} contract emit`; then run `{bin} db init` again.',
+        fix: 'Change the contract source to match what the database has or allows, wherever the two differ. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
       });
     });
 
@@ -274,7 +274,7 @@ describe('a failed schema check after apply', () => {
       );
 
       expect(dbInitError(failure).fix).toBe(
-        'Contract space "audit" comes with an extension, so a change to your own contract does not help. Resolve what the message names; then run `{bin} db init` again. If the extension\'s contract conflicts with the database, or its migrations do more than add, install another version of the extension; then run `{bin} contract emit` before that.',
+        'Contract space "audit" comes with an extension, so a change to your own contract does not help. If the extension\'s contract conflicts with the database, or its migrations do more than add, install another version of the extension. Once another version of the extension of contract space "audit" is installed, emit the contract. Once the changed contract is emitted, run `db init` again.',
       );
     });
 
@@ -295,7 +295,7 @@ describe('a failed schema check after apply', () => {
       const error = dbInitError(withoutIssues);
       expect({ why: error.why, fix: error.fix }).toEqual({
         why: RUNNER_WHY,
-        fix: 'If the contract conflicts with what the database has, change the contract source to match the database; then run `{bin} contract emit`; then run `{bin} db init` again.',
+        fix: 'If the contract conflicts with what the database has, change the contract source to match the database. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
       });
     });
   });

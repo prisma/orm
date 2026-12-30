@@ -6,17 +6,14 @@ import {
 } from '@internal/framework-components/control';
 import { ifDefined } from '@internal/utils/defined';
 import { join } from 'pathe';
-import type { RunnerFailureFacts } from '../control-api/types';
+import type { RowsWithoutValueReport, RunnerFailureFacts } from '../control-api/types';
 import type { CliStructuredError } from './cli-errors';
 import { ActionableCliError, errorMigrationPlanningFailed } from './cli-errors';
 import { chooseAction, editFileAction, runCommandAction } from './next-actions';
 import { plannerConflictCode } from './planner-conflict-code';
 import { type CliInvocation, cliCommand } from './printed-command';
-import { adviceText, type RunnerAdvice } from './runner-advice';
-import {
-  dbInitRowsWithoutValueAdvice,
-  refusedForDatabaseCapabilities,
-} from './runner-failure-advice';
+import { type RunnerAdvice, stepsText } from './runner-advice';
+import { refusedForDatabaseCapabilities } from './runner-failure-advice';
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
@@ -38,16 +35,28 @@ export interface DbInitFailureContext {
   readonly canInferContract: boolean;
 }
 
+/** The commands that follow a change to the contract source. Each step names what has to be done before it, since it may be read alone. */
+function afterContractChange(invocation: CliInvocation, contractChanged: string): RunnerAdvice {
+  return [
+    runCommandAction(
+      `Once ${contractChanged}, emit the contract`,
+      cliCommand(invocation, 'contract emit'),
+    ),
+    runCommandAction(
+      'Once the changed contract is emitted, run `db init` again',
+      cliCommand(invocation, 'db init', invocation.rerunArgs ?? []),
+    ),
+  ];
+}
+
 /**
  * The way out when the contract and the database conflict: `db init` sets up a new database or adopts an existing one, and changes nothing that is there, so the contract is what gives way.
  */
 function matchDatabaseAdvice(changeContract: string, context: DbInitFailureContext): RunnerAdvice {
   const { invocation, canInferContract } = context;
-  const emit = cliCommand(invocation, 'contract emit');
-  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   const inferredFile = newInferredContractFile(invocation.cwd);
   return [
-    editFileAction(`${changeContract}; then run \`${emit}\`; then run \`${rerun}\` again`),
+    editFileAction(changeContract),
     ...(canInferContract
       ? [
           runCommandAction(
@@ -56,6 +65,27 @@ function matchDatabaseAdvice(changeContract: string, context: DbInitFailureConte
           ),
         ]
       : []),
+    ...afterContractChange(invocation, 'the contract source matches the database'),
+  ];
+}
+
+/** The way out of rows without a value: the rows are the database's, so the contract lets them lack one. */
+function rowsWithoutValueAdvice(
+  reports: readonly RowsWithoutValueReport[],
+  invocation: CliInvocation,
+): RunnerAdvice {
+  const fields = [...new Set(reports.flatMap(({ field }) => field ?? []))].map(
+    (field) => `"${field}"`,
+  );
+  const [subject, verb] =
+    fields.length === 0
+      ? ['the field', 'is']
+      : fields.length === 1
+        ? [`field ${fields[0]}`, 'is']
+        : [`fields ${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}`, 'are'];
+  return [
+    editFileAction(`Make ${subject} optional in the contract source`),
+    ...afterContractChange(invocation, `${subject} ${verb} optional in the contract source`),
   ];
 }
 
@@ -67,6 +97,12 @@ function isDatabaseConflict(conflict: MigrationPlannerConflict): boolean {
   );
 }
 
+/** A conflict with the database without its `why`. A planner writes that text for every command that plans, so it can advise what `db init` does not: a migration, or a change to the database. The cause is in the `summary`. */
+function withoutPlannerAdvice(conflict: MigrationPlannerConflict): MigrationPlannerConflict {
+  const { why: _why, ...rest } = conflict;
+  return rest;
+}
+
 /** `db init`'s planning failure: when the contract conflicts with the database, it says to change the contract. */
 export function dbInitPlanningFailedError(
   conflicts: readonly MigrationPlannerConflict[],
@@ -76,7 +112,11 @@ export function dbInitPlanningFailedError(
   },
 ): CliStructuredError {
   for (const { kind } of conflicts) plannerConflictCode(kind, context.targetId, 'refusal');
-  const planningFailed = errorMigrationPlanningFailed({ conflicts });
+  const planningFailed = errorMigrationPlanningFailed({
+    conflicts: conflicts.map((conflict) =>
+      isDatabaseConflict(conflict) ? withoutPlannerAdvice(conflict) : conflict,
+    ),
+  });
   if (!conflicts.some(isDatabaseConflict)) {
     return planningFailed;
   }
@@ -85,12 +125,12 @@ export function dbInitPlanningFailedError(
     .flatMap(({ why }) => (why === undefined ? [] : [why]))
     .join('\n');
   const advice = matchDatabaseAdvice(
-    `\`db init\` only adds what the database lacks. Change the contract source to match what the database has or allows for each ${ownAdvice === '' ? '' : 'other '}conflict listed`,
+    '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
     context,
   );
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
     why: planningFailed.why,
-    fix: ownAdvice === '' ? adviceText(advice) : `${ownAdvice}\n${adviceText(advice)}`,
+    fix: ownAdvice === '' ? stepsText(advice) : `${ownAdvice}\n${stepsText(advice)}`,
     nextActions: ownAdvice === '' ? advice : [chooseAction(ownAdvice), ...advice],
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
@@ -99,10 +139,13 @@ export function dbInitPlanningFailedError(
 
 /** The way out when the run stops in an extension's contract space, whose contract is not the user's to change. */
 function extensionSpaceAdvice(spaceId: string, invocation: CliInvocation): RunnerAdvice {
-  const rerun = cliCommand(invocation, 'db init', invocation.rerunArgs ?? []);
   return [
     chooseAction(
-      `Contract space "${spaceId}" comes with an extension, so a change to your own contract does not help. Resolve what the message names; then run \`${rerun}\` again. If the extension's contract conflicts with the database, or its migrations do more than add, install another version of the extension; then run \`${cliCommand(invocation, 'contract emit')}\` before that`,
+      `Contract space "${spaceId}" comes with an extension, so a change to your own contract does not help. If the extension's contract conflicts with the database, or its migrations do more than add, install another version of the extension`,
+    ),
+    ...afterContractChange(
+      invocation,
+      `another version of the extension of contract space "${spaceId}" is installed`,
     ),
   ];
 }
@@ -123,20 +166,20 @@ export function dbInitRunnerFailureError(
       : failingSpace !== APP_SPACE_ID
         ? extensionSpaceAdvice(failingSpace, invocation)
         : facts.rowsWithoutValue !== undefined
-          ? dbInitRowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
+          ? rowsWithoutValueAdvice(facts.rowsWithoutValue, invocation)
           : schemaCheckIssues(failure) !== undefined
             ? matchDatabaseAdvice(
-                'Change the contract source to match what the database has or allows for each issue listed',
+                'Change the contract source to match what the database has or allows, wherever the two differ',
                 context,
               )
             : facts.failedPrecheck !== undefined
               ? matchDatabaseAdvice(
-                  'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name',
+                  'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index another name',
                   context,
                 )
               : matchDatabaseAdvice(
                   'If the contract conflicts with what the database has, change the contract source to match the database',
                   context,
                 );
-  return runnerFailureError(failure, advice, facts);
+  return runnerFailureError(failure, advice, facts, stepsText);
 }

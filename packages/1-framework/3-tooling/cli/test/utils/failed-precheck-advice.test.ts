@@ -98,7 +98,7 @@ describe('the advice for a check that fails before an operation runs', () => {
     ]);
   });
 
-  it('on db init, points to db sign', () => {
+  it('on db init, says to change the contract so that nothing collides', () => {
     const error = dbInitError(
       {
         ...runnerFailed,
@@ -109,7 +109,7 @@ describe('the advice for a check that fails before an operation runs', () => {
     );
 
     expect(error.fix).toBe(
-      'The database already has something that the check named does not allow. Change the contract source so that it does not need it, such as by giving an index another name; then run `{bin} contract emit`; then run `{bin} db init` again.',
+      'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index another name. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
     );
   });
 

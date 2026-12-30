@@ -309,7 +309,7 @@ describe('executeDbInit', () => {
       code: 'MIGRATION.SCHEMA_VERIFY_FAILED',
       message: 'Database schema does not satisfy contract',
       why: 'The schema check after apply found: missing: public/event/id.',
-      fix: 'Change the contract source to match what the database has or allows for each issue listed; then run `{bin} contract emit`; then run `{bin} db init` again.',
+      fix: 'Change the contract source to match what the database has or allows, wherever the two differ. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
       meta: runnerFailure.meta,
     });
     expect(failure.cause).toBe(runnerFailure);
