@@ -69,7 +69,7 @@ await db.transaction(async (tx) => {
 await db.orm.public.User.create(bob); // rejects with DRIVER.NOT_CONNECTED, and is not sent
 ```
 
-This client has only one connection, so the application creates a new one. With a pool, the driver takes another connection for Bob.
+This client has only one connection, so the application has to create a new client. With a pool, the driver takes another connection for Bob.
 
 What to use instead:
 

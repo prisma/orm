@@ -693,8 +693,10 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         yield* all;
         return;
       }
-      if (Array.isArray(cursor)) throw multipleStatementsError(cursor.length);
       await closeCursor(client, query);
+      if (Array.isArray(cursor) && cursor.length > 0 && cursor.every(hasRows)) {
+        throw multipleStatementsError(cursor.length);
+      }
       throw cursorNotReturnedError();
     }
 

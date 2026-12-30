@@ -405,6 +405,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
   it.each([
     ['a promise of the cursor', async (cursor: unknown) => cursor],
     ['nothing', () => undefined],
+    ['a list with the cursor', async (cursor: unknown) => [cursor, undefined]],
   ])(
     'when something wraps query() and returns %s',
     async (what, change) => {
@@ -425,7 +426,7 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
       } as typeof query);
       const driver = open('pool', { batchSize: 1 });
 
-      if (what === 'nothing') {
+      if (what !== 'a promise of the cursor') {
         await expect(insert(driver)).rejects.toMatchObject({
           code: 'DRIVER.CURSOR_NOT_RETURNED',
           message: expect.stringContaining('returned neither the cursor nor a result'),
