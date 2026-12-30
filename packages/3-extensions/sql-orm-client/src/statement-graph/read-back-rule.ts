@@ -29,7 +29,7 @@ export interface ReadOfWrittenRows {
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  *
- * No builder reaches this rule: each asks `writeOfUnchangedRowsReadByKey` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps-cases.ts` in the tests, which runs every write with and without building its read-back, and expects the same from both.
+ * At present this rule never applies in production. The builders in `model-statements.ts` first ask `writeToFoldReadInto`, and don't add a read-back that this rule would remove. The rule stays for two reasons: it catches a later builder that adds one without asking, and `skipped-steps-cases.ts` in the tests uses it to check that every write gives the same with and without its read-back built.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {
@@ -65,7 +65,7 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
 }
 
 /** The write that `read` names, if the read is by a unique key of the table written to and no later node can have changed that table. Such a write can return the rows itself with `RETURNING`, so no read is needed. The caller has to check first that the contract requires `db.returning`. */
-export function writeOfUnchangedRowsReadByKey(
+export function writeToFoldReadInto(
   graph: Graph,
   contract: Contract<SqlStorage>,
   read: ReadOfWrittenRows,

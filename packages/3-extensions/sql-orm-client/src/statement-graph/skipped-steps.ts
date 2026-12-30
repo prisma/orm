@@ -5,11 +5,7 @@ import { hasContractCapability } from '../collection-contract';
 import { columnsReadWithoutJoins } from '../query-plan-select';
 import type { CollectionState } from '../types';
 import type { Graph } from './graph';
-import {
-  type ReadOfWrittenRows,
-  type Write,
-  writeOfUnchangedRowsReadByKey,
-} from './read-back-rule';
+import { type ReadOfWrittenRows, type Write, writeToFoldReadInto } from './read-back-rule';
 import { clausesBesidesCondition } from './rule-patterns';
 
 /** The write that `readBackRule` would fold a read of its rows into, so that the read is never built. */
@@ -19,7 +15,7 @@ export function writeReadBackBy(
   read: ReadOfWrittenRows,
 ): Write | undefined {
   return hasContractCapability(contract, 'db.returning')
-    ? writeOfUnchangedRowsReadByKey(graph, contract, read)
+    ? writeToFoldReadInto(graph, contract, read)
     : undefined;
 }
 

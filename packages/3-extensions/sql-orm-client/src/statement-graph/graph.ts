@@ -43,7 +43,7 @@ interface WriteWithoutStates {
 /**
  * The nodes of one call of the ORM, and the edges between them. An edge says what a node needs from another one. The nodes run in the order in which they were added.
  *
- * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names, whether it reads that table or writes to it. A write also has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
+ * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names, whether it reads that table or writes to it. In the names below, both count as reading. A write also has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
  *
  * Most writes are a single statement, so no rule has to know whether another write came in between. When the first node is an insert or an update, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
  */
@@ -77,7 +77,7 @@ export class Graph {
     this.#result = this.#present(node);
   }
 
-  /** Adds an insert. An upsert is an `Insert`, too, but it is added with `add`: its `State` nodes are never left out. */
+  /** Adds an insert. An upsert is an `Insert`, too, but its builder calls `add`, which gives it its `State` nodes at once. Leaving them out for an upsert has not been tried. */
   addInsert(
     node: Insert,
     inputs: InputEdges<{ payload: PayloadData[]; requires: Requires[] }>,
@@ -248,7 +248,7 @@ export class Graph {
     }));
   }
 
-  /** The same as {@link entries}, but `State` nodes that were left out stay out. The write they belong to is then the only entry. */
+  /** The same as {@link entries}, which first adds `State` nodes that were left out, but without adding them. When some are left out, the write they belong to is the only entry. */
   entriesWithoutAddingStates(): readonly Entry[] {
     const id = this.#writeWithoutStates?.id;
     const node = id === undefined ? undefined : this.#nodes[id];

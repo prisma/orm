@@ -471,7 +471,7 @@ export async function compareRoutes(
           const full = await outcomeOf(call, chain);
           if (route.ranWithoutStates)
             expect.fail(
-              `${name}; call ${index}: this test runs each call twice, as in production and with every State node added, and compares the results. The second run left State nodes out, too, so the comparison proves nothing. Check that this file still replaces every method of Graph that leaves State nodes out`,
+              `${name}; call ${index}: this test compares two runs of each call. The first is the same as in production, where Graph can leave State nodes out. The second must add every State node, but it left some out, so the comparison proves nothing. Probably a method of Graph that leaves them out is not mocked: add a mock for it in skipped-steps-cases.ts, next to those for addInsert and addUpdate.`,
             );
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
