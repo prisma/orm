@@ -135,7 +135,7 @@ $ prisma db update --db $PROD
 **The database records the policies in force,** in a table or collection of its own[^POS-92096] ([ADR 339](ADR%20339%20-%20Each%20target%20has%20a%20contract%20space%20for%20Prisma%27s%20own%20tables.md)). They hold for every contract space.[^POS-27439] A signature belongs to one contract space, so it is the wrong place for them.
 
 [^POS-92096]: **POS-92096.** A database must store its policies in a table or collection of its own, and never in a contract signature. *Applies to:* The `policies` column of the one row in `prisma.config` on PostgreSQL and in `prisma_config` on SQLite, MySQL and MariaDB, and the field of the one document in `prisma_config` on MongoDB.
-[^POS-27439]: **POS-27439.** The policies of a database hold for every contract space that a command changes. *Applies to:* Every target. The signature of an extension's contract space carries no policies.
+[^POS-27439]: **POS-27439.** The policies of a database apply to every contract space that a command changes. *Applies to:* Every target. The signature of an extension's contract space carries no policies.
 
 
 **A ref declares the policies its database should have.** Each setting is optional, and one that is left out isn't compared.[^POS-60968] [Refs](../../design/subjects/migrations/refs.md#who-changes-what-a-ref-declares) says who changes them, and how.

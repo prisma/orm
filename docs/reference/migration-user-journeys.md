@@ -21,7 +21,7 @@ The journeys are grouped by the user's *posture*, not by namespace:
 - **Adopting** — bringing pre-existing state into the migration graph
 - **Recovering** — undoing or reconciling history
 
-The CLI verb taxonomy ([namespacing rule](../design/subjects/migrations.md#what-every-command-has-to-respect)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
+The CLI verb taxonomy ([namespacing rule](../design/subjects/migrations/commands.md#the-first-word-names-the-subject)) intentionally cuts across postures: a single posture pulls verbs from several namespaces. That is correct — the namespaces describe what a verb's *subject* is, not what the user's posture is.
 
 ---
 

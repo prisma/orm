@@ -23,12 +23,12 @@ A *ref* is a named, persisted, file-backed pointer to a contract. It stands in t
   *Explanation:* `migration new` starts there, too. `--from` names another start for both, and `--advance` one for `migration plan`. They work offline, so this file is all that they know about the database.
 
 [^POS-93170]: **POS-93170.** A ref should be named after the environment whose database a deploy migrates to its contract. *Applies to:* Every ref that users create. No command enforces it. The names `db`, for the development database, and `head`, which the tools keep, are exceptions.
-[^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have.
+[^POS-24573]: **POS-24573.** A ref for an environment must say what its database should have: the contract, the data invariants and the policies. *Applies to:* Every ref of the application except `db`. `db init`, `db update`, `db migrate` and `db sign`, for example with `--advance-ref production`, write the contract with which they signed the database into the `hash` of a ref, and leave its invariants and policies, which go on saying what the database should have. *Why:* [Migrations](../migrations.md#migration-plan-compares-two-contracts-and-writes-the-migration)
 [^POS-13214]: **POS-13214.** The `db` ref records the contract with which the development database was last signed, and `migration plan` and `migration new` must start from it unless `--from` names another start, or `migration plan` gets one from `--advance`. *Applies to:* Every project that has a `db` ref. On an empty migration graph, `migration new` refuses to start there.
 
 Each contract space has its refs. Users name only those of the application.[^POS-79266] The tools write those of extensions, among them `head`.
 
-[^POS-79266]: **POS-79266.** Planning a migration and every argument that names a contract or a ref concern only the contract space of the application. *Applies to:* `migration plan`, `migration new`, `migration ref`, `--from`, `--to` and `--advance-ref`. `db sign` is the exception: it moves the ref in each contract space that it signs. *Why:* [Migrations](../migrations.md#contract-spaces)
+[^POS-79266]: **POS-79266.** Planning a migration and every argument that names a contract or a ref concern only the contract space of the application. *Applies to:* `migration plan`, `migration new`, `migration ref`, `--from`, `--to` and `--advance-ref`. `db sign` is the exception: it moves the ref in each contract space that it signs. *Why:* [Migrations](../migrations.md#an-extension-of-prisma-orm-can-bring-its-own-contract-and-migrations), [Contract spaces](contract-spaces.md#an-extension-is-changed-only-by-its-own-migrations)
 
 ```json
 // migrations/app/refs/production.json
@@ -178,7 +178,7 @@ In the control API, by which programs such as Prisma Composer, our deployment to
 
 #### The empty contract
 
-**No command writes a ref at the empty contract.**[^POS-50036] With `--advance-ref <name>`, a `db migrate` that would end there is refused before it applies anything. Without the flag, it runs, and `db` keeps a contract that the signature no longer names. So the run warns, and names `migration ref delete db`, unless there is no `db` ref, or `--db` or `--no-advance-ref` is given. It doesn't delete the file itself, because nobody asked for this change to the repository. In CI, the warning takes the place of the notice about CI.
+**No command writes a ref at the empty contract.**[^POS-50036] With `--advance-ref <name>`, a `db migrate` that would end there is refused before it runs anything. Without the flag, it runs, and `db` keeps a contract that the signature no longer names. So the run warns, and names `migration ref delete db`, unless there is no `db` ref, or `--db` or `--no-advance-ref` is given. It doesn't delete the file itself, because nobody asked for this change to the repository. In CI, the warning takes the place of the notice about CI.
 
 [^POS-50036]: **POS-50036.** No command may write a ref that points to the empty contract, or delete a ref because a run ended there. *Applies to:* `migration ref set` and `db migrate --advance-ref <name>` refuse it. Without this flag, `db migrate` leaves `db` as it is. It warns if a `db` ref exists, the connection comes from `prisma.config.ts` and `--no-advance-ref` isn't given.
 
@@ -216,7 +216,7 @@ Git tracks `db.json`, so after a `git pull` it can name the contract of a collea
 
 **With `--advance <ref>`, `migration plan` starts at the contract of this ref, and points the ref to the contract at which the new migration ends.**[^POS-51225] `migration plan --advance production`, for example, plans what leads from the contract that `production` names to the emitted one, wherever the development database is. Producing the migration package and writing the ref pointer are one act, committed in one PR. So this is the normal way to move such a ref, and `migration ref set` is rarely used by hand. Without the flag, `migration plan` moves no ref.
 
-[^POS-51225]: **POS-51225.** With `--advance <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act. *Applies to:* The refs of environments. Without the flag, `migration plan` moves no ref.
+[^POS-51225]: **POS-51225.** With `--advance <ref>`, `migration plan` must start at the contract of the ref, write the migration, and point the ref to the contract at which it ends, as one act. *Applies to:* The refs of environments. Without the flag, `migration plan` moves no ref. *Why:* [Migrations](../migrations.md#migration-plan-compares-two-contracts-and-writes-the-migration)
 
 ### `migration ref set`
 
