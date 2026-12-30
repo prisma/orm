@@ -5,6 +5,8 @@
 
 When a Prisma 8 call fails, the framework returns a **structured envelope**. The agent's job is to read the envelope, route on the `code`, and chain to the right authoring skill for the actual fix. This skill teaches the envelope shapes and the routing — it does not duplicate sibling-skill workflows.
 
+With `prisma7Schema` as the contract source, first find out who owns the database, Prisma 7 or Prisma 8: see *An existing Prisma schema, during adoption* in `references/contract.md`. While Prisma 7 owns it, never run `db init` or `db update`, also when an error or a table below suggests it.
+
 ## When to Use
 
 - User pastes an error envelope (CLI failure, runtime exception, `--json` output).
