@@ -156,13 +156,19 @@ function isHeldByShape(
 function joinsWithoutLoss(root: ValidatorShape, variant: ValidatorShape): boolean {
   const declares = (shape: ValidatorShape, other: ValidatorShape) =>
     Object.keys(other.properties).every((name) => Object.hasOwn(shape.properties, name));
-  const discriminator = discriminatorOf(variant.properties)?.field;
+  const discriminator = discriminatorOf(variant.properties);
+  /** The variant's value replaces the root's schema of the discriminator, so the root has to allow it. */
+  const allowsValue = (schema: unknown) => {
+    const listed = isRecord(schema) ? schema['enum'] : undefined;
+    const value = canonicalize(discriminator?.value);
+    return !Array.isArray(listed) || listed.some((member) => canonicalize(member) === value);
+  };
   return (
     (!root.closed || declares(root, variant)) &&
     (!variant.closed || declares(variant, root)) &&
     Object.entries(variant.properties).every(
       ([name, schema]) =>
-        name === discriminator ||
+        (name === discriminator?.field && allowsValue(root.properties[name])) ||
         !Object.hasOwn(root.properties, name) ||
         canonicalize(root.properties[name]) === canonicalize(schema),
     )

@@ -162,8 +162,8 @@ function pairKinds(
     );
     const sameKind = sameValue.find((each) => each.discriminator?.field === discriminator.field);
     if (sameKind !== undefined) return [{ before: sameKind, after: shape, matchedBy: 'kind' }];
-    const [byValue] = sameValue;
-    return byValue === undefined
+    const [byValue, ...others] = sameValue;
+    return byValue === undefined || others.length > 0
       ? []
       : [{ before: byValue, after: shape, matchedBy: 'discriminatorValue' }];
   });

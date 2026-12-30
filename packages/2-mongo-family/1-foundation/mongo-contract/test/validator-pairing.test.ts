@@ -242,6 +242,32 @@ describe('pairValidators, variants', () => {
   });
 });
 
+describe('pairValidators, a new discriminator field', () => {
+  it('pairs a variant with the only old one of its value, and with none of two', () => {
+    const variant = (field: string) => ({
+      required: [field],
+      properties: { ...ID, [field]: { enum: ['x'] } },
+      additionalProperties: false,
+    });
+    const task = (...fields: readonly string[]) => ({
+      bsonType: 'object',
+      required: ['_id'],
+      properties: ID,
+      oneOf: fields.map(variant),
+    });
+    const matched = (before: object, after: object) =>
+      pairValidators(parseValidator(before), parseValidator(after)).documentShapes.map(
+        ({ matchedBy }) => matchedBy,
+      );
+
+    expect([
+      matched(task('a'), task('c')),
+      matched(task('a', 'b'), task('c')),
+      matched(task('b', 'a'), task('c')),
+    ]).toEqual([['discriminatorValue'], [], []]);
+  });
+});
+
 describe('isSameValidatorSchema', () => {
   it('compares BSON scalars in any keyword by what they say', () => {
     const atLeast = (minimum: unknown) => root({ size: { bsonType: 'long', minimum } });

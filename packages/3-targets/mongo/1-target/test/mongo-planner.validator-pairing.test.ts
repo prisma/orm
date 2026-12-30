@@ -71,7 +71,8 @@ function planWithoutOrigin(...change: Parameters<typeof resultWithoutOrigin>) {
 
 function warningsWithoutOrigin(...change: Parameters<typeof resultWithoutOrigin>) {
   const result = resultWithoutOrigin(...change);
-  return result.kind === 'success' ? (result.warnings ?? []) : [];
+  if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
+  return result.warnings ?? [];
 }
 
 /** The new required fields the plan warns that it does not fill. */
@@ -103,6 +104,34 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
         summary: 'New required field "Ticket.state" gets no value in the existing documents',
         why: 'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator. Set the value yourself, only in the documents of this model, before you apply the change: with an update in mongosh that sets bypassDocumentValidation: true, because the old validator may refuse the field.',
       },
+    ]);
+  });
+
+  it('names the unique index that stops the apply, also when it is not certain whose field it is', () => {
+    const models = (ticket: readonly string[]) => ({
+      Member: { collection: 'items', fields: ['_id', 'name'] },
+      Ticket: { collection: 'items', fields: ['_id', ...ticket] },
+    });
+    const result = plan({
+      from: null,
+      to: contract('to', models(['title', 'code']), { items: { unique: ['code'] } }),
+      schema: [
+        schemaCollection('items', {
+          jsonSchema: schemaOf({ Member: { name: 'string' }, Ticket: { title: 'string' } }),
+        }),
+      ],
+      fromDatabase: true,
+    });
+
+    if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
+    expect(
+      (result.warnings ?? [])
+        .filter(({ summary }) => summary.includes('Ticket.code'))
+        .map(({ why }) => why?.split('. ')[0]),
+    ).toEqual([
+      expect.stringContaining(
+        'building the index stops the apply if more than one of them lacks it',
+      ),
     ]);
   });
 

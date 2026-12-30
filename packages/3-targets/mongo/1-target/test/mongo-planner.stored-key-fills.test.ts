@@ -696,3 +696,33 @@ describe('MongoMigrationPlanner, a required field inside a value object and no o
     });
   });
 });
+
+describe('MongoMigrationPlanner, a required field inside a value object that no --backfill reaches', () => {
+  it('says to set the value by hand when a place that holds it has a name no rewrite can address', () => {
+    const holding = (seed: string, address: Record<string, FieldTypeSpec>, field: string) =>
+      contract(
+        seed,
+        {
+          User: {
+            collection: 'users',
+            fields: ['_id', 'home'],
+            storedAs: { home: field },
+            types: { _id: OBJECT_ID, home: voField('Address') },
+          },
+        },
+        { users: {} },
+        { Address: address },
+      );
+    const whyFor = (field: string) => {
+      const outcome = plan({
+        from: holding('from', {}, field),
+        to: holding('to', { blob: { codecId: 'mongo/binary@1' } }, field),
+        schema: live,
+      });
+      if (outcome.kind !== 'success') throw new Error(JSON.stringify(outcome.conflicts));
+      return (outcome.warnings ?? []).map(({ why }) => why?.includes('--backfill Address.blob'));
+    };
+
+    expect([whyFor('home'), whyFor('home.address')]).toEqual([[true], [false]]);
+  });
+});

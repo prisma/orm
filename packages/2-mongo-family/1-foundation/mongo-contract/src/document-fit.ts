@@ -22,7 +22,7 @@ interface ProblemPlace {
  * - `type`: the value has a BSON type the validator does not allow; it allows `allowed`.
  * - `value`: the value is not one the validator lists.
  * - `undeclared`: the validator does not name the field and allows no others.
- * - `unaddressableName`: MongoDB cannot check a field of this name, for the reason `unaddressableKeyReason` gives, so no value would fit.
+ * - `unaddressableName`: the validator allows no fields but those it names, and MongoDB cannot check a field of this name, for the reason `unaddressableKeyReason` gives, so no value would fit.
  */
 export type DocumentProblem = NonExhaustive<
   | (ProblemPlace & { readonly kind: 'missing' })
@@ -160,9 +160,11 @@ function fieldFindings(
     name === DOCUMENT_ID || unaddressableKeyReason(name) === undefined;
   const addressable = [...fields].filter(([name]) => isAddressable(name));
   return [
-    ...[...fields.keys()]
-      .filter((name) => !isAddressable(name))
-      .map((name) => ({ ...at(name), kind: 'unaddressableName' as const })),
+    ...(shape.closed
+      ? [...fields.keys()]
+          .filter((name) => !isAddressable(name))
+          .map((name) => ({ ...at(name), kind: 'unaddressableName' as const }))
+      : []),
     ...shape.required
       .filter((name) => !fields.has(name))
       .map((name) => ({ ...at(name), kind: 'missing' as const })),

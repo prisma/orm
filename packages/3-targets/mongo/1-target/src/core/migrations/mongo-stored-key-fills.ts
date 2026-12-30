@@ -494,6 +494,12 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
   const acceptsBackfill = (each: RequiredField) => {
     const places = placesOf(each.type);
     if (!places.ok) return false;
+    /** A plan without the statement passes over these places, but a `--backfill` is refused for them. */
+    const isPassedOver = (place: StoredPlace) =>
+      input.schema.collection(place.collection) !== undefined &&
+      (collectionControlPolicy(contract, place.collection) !== 'managed' ||
+        namesOnPath(place, each.key).some((name) => unaddressableKeyReason(name) !== undefined));
+    if (places.value.some(isPassedOver)) return false;
     const planned = fillPlaces(each, places.value, input, contracts);
     return planned.ok && planned.value.every((fill) => refusalsOf(fill).length === 0);
   };

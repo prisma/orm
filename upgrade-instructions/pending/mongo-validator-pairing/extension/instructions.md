@@ -46,6 +46,8 @@ for (const pair of pairing.documentShapes) {
 
 `matchedBy` is `'kind'` where it was `'key'`. Where the old code handled `same === undefined`, read `pairing.unpairedAfter`: the shapes only the second validator has. `pairing.unpairedBefore` has those only the first one has. Both may describe the documents of another model, so do not compare their fields with anything.
 
+When a root model loses all its variants, its documents stay its own: no document shapes pair, and neither list of unpaired shapes has the old variants. Find that change in `pairing.rootShapes`, as a pair whose `before.variants` has entries and whose `after.variants` has none.
+
 When the collection had no validator, nothing pairs, and every shape is in `unpairedAfter`.
 
 To group the shapes of one validator by root model, compare their `root`, which is the same object for every variant of a root model, in place of `rootIndex`.

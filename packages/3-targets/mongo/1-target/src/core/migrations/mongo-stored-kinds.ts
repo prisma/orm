@@ -9,6 +9,7 @@ import {
   mongoModelsOf,
   pairValidators,
   parseValidator,
+  propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
   type ValidatorDocumentShape,
@@ -81,6 +82,7 @@ export function keyInKind(
         ),
       withBranches(Object.hasOwn(properties, place.field) ? properties[place.field] : undefined),
     );
+    if (objects.some(isOpenObject)) return 'absent';
     const described = objects.filter((schema) => partsOf(schema, 'properties').length > 0);
     if (described.every((schema) => partsOf(partsOf(schema, 'properties')[0], key).length > 0)) {
       return described.every((schema) =>
@@ -91,6 +93,16 @@ export function keyInKind(
     }
     return 'absent';
   };
+}
+
+/** Whether a schema allows an object and says nothing of its fields, as that of a `Json` field does. */
+function isOpenObject(schema: unknown): boolean {
+  if (typeof schema !== 'object' || schema === null) return false;
+  if (['properties', 'oneOf', 'anyOf', 'enum'].some((keyword) => Object.hasOwn(schema, keyword))) {
+    return false;
+  }
+  const types = propertyBsonTypesOf(schema);
+  return types.length === 0 || types.includes('object');
 }
 
 /** A schema with the branches it allows instead, such as `null` beside an object. */

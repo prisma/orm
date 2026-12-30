@@ -182,6 +182,33 @@ describe('documentFitOf', () => {
   });
 });
 
+describe('documentFitOf, a field under a name MongoDB cannot address', () => {
+  it('is a problem only where the validator allows no other fields', () => {
+    const open = { bsonType: 'object', required: ['_id'], properties: { ...ID, name: STRING } };
+
+    expect([
+      problemsOf({ name: 'Ada', 'a.b': 'x' }, open),
+      problemsOf({ name: 'Ada', 'a.b': 'x' }, closed({ name: STRING })),
+    ]).toEqual(['fits', [[{ ...at('a.b'), kind: 'unaddressableName' }]]]);
+  });
+
+  it('does not say that a document fits when a variant selects a value its model does not allow', () => {
+    const variant = (kind: string) => ({
+      required: ['kind'],
+      properties: { ...ID, kind: { enum: [kind] } },
+      additionalProperties: false,
+    });
+    const schema = {
+      bsonType: 'object',
+      required: ['_id', 'kind'],
+      properties: { ...ID, kind: { bsonType: 'string', enum: ['a'] } },
+      oneOf: [variant('a'), variant('b')],
+    };
+
+    expect(problemsOf({ kind: 'b' }, schema)).toBe('undecided');
+  });
+});
+
 describe('documentFitOf, what it could not compare', () => {
   const nested = closed({ home: { bsonType: 'object', required: ['zip'], properties: {} } });
 

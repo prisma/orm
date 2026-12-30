@@ -601,6 +601,30 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
   );
 
   it(
+    'asks for a filter when another model holds any object in the field',
+    async () => {
+      const page = closed({ path: STRING, home: { bsonType: 'object' } });
+      const post = (...fields: readonly string[]) =>
+        closed({
+          title: STRING,
+          home: {
+            ...place('city', 'seen'),
+            ...(fields.length === 0 ? {} : { required: fields }),
+          },
+        });
+
+      const { step } = await fillStepOf(anyOf(page, post()), anyOf(page, post('seen')), {
+        title: 'a',
+        home: { city: 'Oslo' },
+      });
+      expect(lineIn(step?.label)).toBe(
+        'fillStoredKey({ collection: "items", field: "home", path: "$.seen", value: <value>, filter: <filter> }),',
+      );
+    },
+    SPIN_UP,
+  );
+
+  it(
     'asks for a filter when another model does without the field, and for a line for each variant when it is the discriminator',
     async () => {
       const { properties } = strings('title', 'type');

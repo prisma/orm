@@ -345,10 +345,10 @@ export function planFieldFills(
           if (refusal !== undefined) refusals.push(refusal);
           return [];
         }
-        if (planned === 'leaveUncertain') return notFilled(coordinate, collection, 'mayBeNew');
         if (underUniqueIndex(input.destination, collection, storedName)) {
           return notFilled(coordinate, collection, 'underUniqueIndex');
         }
+        if (planned === 'leaveUncertain') return notFilled(coordinate, collection, 'mayBeNew');
         const value = temporaryValueOf(contractField, input.lookups);
         if (value === undefined) return notFilled(coordinate, collection, 'noTemporaryValue');
         if (planned === 'leaveRemovedKind') {
