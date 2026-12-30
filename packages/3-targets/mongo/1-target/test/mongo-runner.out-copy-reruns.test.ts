@@ -158,7 +158,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: `${UNSIGNED_AND_CHANGED} Before operation data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
+      why: `${UNSIGNED_AND_CHANGED} Before op data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
     });
   });
 
@@ -436,7 +436,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: `${UNSIGNED_AND_CHANGED} Before operation data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
+      why: `${UNSIGNED_AND_CHANGED} Before op data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
     });
   });
 

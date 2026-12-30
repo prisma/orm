@@ -330,7 +330,7 @@ describe('dropOfRenamedCollection', () => {
       expect(steps[3]).toMatch(
         /^Only if b was filled on purpose, no pending migration reads .*: rename a to an unused name, .*compare the two .* don't run db update until then/,
       );
-      expect(steps[2]).toMatch(
+      expect(steps[4]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
       );
     });
@@ -406,17 +406,17 @@ describe('dropOfRenamedCollection', () => {
     expect(stop?.meta).toMatchObject({ droppedCollection: 'z', renamedCollection: 'a' });
   });
 
-  it('asks for a check of a data transform that runs again only where no database has applied the migration', async () => {
+  it('asks for a check of a data transform that runs again only where no database has finished the migration', async () => {
     const steps = stepsOf(await stopOf([[DROP, RENAME]], ['a']));
 
     expect(steps[2]).toMatch(
-      /runs again from its first operation\. .*from a missing a it empties b\. If no database has applied the migration, add these in its migration\.ts$/,
+      /runs again from its first op\. .*from a missing a it empties b\. If no database has finished the migration, add these in its migration\.ts$/,
     );
     expect(steps[3]).toMatch(
       /^After you added the checks and filters in migration\.ts, run the file/,
     );
     expect(steps[4]).toMatch(
-      /^If a database has applied the migration, .* go around the migration$/,
+      /^If a database has finished the migration, .* go around the migration$/,
     );
   });
 

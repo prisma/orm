@@ -358,12 +358,12 @@ export async function dropOfRenamedCollection(
       ? ofApplication
         ? [
             edit(
-              'If the copy that names a database writes into this one, and no database has applied its migration, take the name of the database out of it',
+              'If the copy that names a database writes into this one, and no database has finished its migration, take the name of the database out of it',
             ),
             runMigrationTs('After you took the name of the database out of the copy'),
             choice('Once the file with the changed copy has run, run the command again'),
             goAroundLink(
-              'the copy that names a database writes into this one, and a database has applied its migration',
+              'the copy that names a database writes into this one, and a database has finished its migration',
             ),
           ]
         : [
@@ -493,20 +493,20 @@ function sameMigrationSteps(
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
-  const repeats = `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first operation. First look at its data transforms. One that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already. One that fills ${from} from ${to} with $out needs a check that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}`;
+  const repeats = `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first op. First look at its data transforms. One that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already. One that fills ${from} from ${to} with $out needs a check that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}`;
   return [
     followStep(`${condition}, and db migrate of Prisma 8.0.1 stopped on this database`),
     ...(ofApplication
       ? [
           edit(
-            `${repeats}. If no database has applied the migration, add these in its migration.ts`,
+            `${repeats}. If no database has finished the migration, add these in its migration.ts`,
           ),
           runMigrationTs('After you added the checks and filters in migration.ts'),
           choice(
-            'If a database has applied the migration, and one of its data transforms needs a check or a filter, stop here and go around the migration',
+            'If a database has finished the migration, and one of its data transforms needs a check or a filter, stop here and go around the migration',
           ),
           goAroundLink(
-            'a database has applied the migration, and one of its data transforms needs a check or a filter',
+            'a database has finished the migration, and one of its data transforms needs a check or a filter',
           ),
         ]
       : [

@@ -95,6 +95,7 @@ import {
   type Advice,
   ASK_EXTENSION_AUTHOR,
   adviceOfSteps,
+  CORRECTED_MIGRATION_TS,
   choice,
   EXTENSION_MIGRATION_TEXT,
   edit,
@@ -104,6 +105,7 @@ import {
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
   runMigrationTs,
+  SIGN_FLAGS,
 } from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -520,7 +522,7 @@ function precheckRefusal(
 
 /** What the next run does with the operations that already ran, as a fact. */
 function nextRunText(before: Ran): string {
-  return rerunText('The next run starts at the first operation of this migration', before);
+  return rerunText('The next run starts at the first op of this migration', before);
 }
 
 /** The mongosh query that finds the documents a DML operation's first precheck matches. */
@@ -604,24 +606,23 @@ function checkBeforeRenameSteps(
   from: string,
   kind: 'appMigration' | 'extensionMigration',
 ): readonly NextAction[] {
-  const look =
-    'First look at the operations without a check that this migration ran before the rename';
+  const look = 'First look at the ops without a check that this migration ran before the rename';
   return kind === 'appMigration'
     ? [
         edit(
-          `${look}. If one reads ${from}, and no database has applied the migration, give it a check in migration.ts before you rename ${from}`,
+          `${look}. If one reads ${from}, and no database has finished the migration, give it a check in migration.ts before you rename ${from}`,
         ),
-        runMigrationTs(`After you gave the operation that reads ${from} a check`),
+        runMigrationTs(`After you gave the op that reads ${from} a check`),
         choice(
-          `If such an operation reads ${from}, and a database has applied the migration, don't rename ${from}, and go around the migration`,
+          `If such an op reads ${from}, and a database has finished the migration, don't rename ${from}, and go around the migration`,
         ),
         goAroundLink(
-          `an operation without a check reads ${from}, and a database has applied the migration`,
+          `an op without a check reads ${from}, and a database has finished the migration`,
         ),
       ]
     : [
         choice(
-          `${look}. If one reads ${from}, don't rename ${from}: only a new version of the extension can give that operation the check it needs`,
+          `${look}. If one reads ${from}, don't rename ${from}: only a new version of the extension can give that op the check it needs`,
         ),
       ];
 }
@@ -652,12 +653,12 @@ function renameTargetExistsRefusal(
     nextRunText(before),
     ...(readsAgain && kind !== 'contract'
       ? [
-          `An operation without a check has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing.`,
+          `An op without a check has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing.`,
         ]
       : []),
     ASIDE_TEXT,
   ].join(' ');
-  const look = `${readsAgain ? `Only once no operation that ran before the rename reads ${from} without a check: look` : 'Look'} at ${to}. If it holds the documents that were in ${from}`;
+  const look = `${readsAgain ? `Only once no op that ran before the rename reads ${from} without a check: look` : 'Look'} at ${to}. If it holds the documents that were in ${from}`;
   const temporary = `If ${to} is a temporary name that a refused rename suggested`;
   const emitted = emitContract('After you gave the collection another temporary name');
   const steps: readonly NextAction[] =
@@ -684,14 +685,14 @@ function renameTargetExistsRefusal(
           ...(kind === 'appMigration'
             ? [
                 edit(
-                  `If an earlier operation of this migration created ${to}, as a createIndex on ${to} does, ${to} holds no documents, and no database has applied the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}`,
+                  `If an earlier op of this migration created ${to}, as a createIndex on ${to} does, ${to} holds no documents, and no database has finished the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}`,
                 ),
                 runMigrationTs('After you moved the rename in migration.ts'),
                 choice(
                   `Once the file with the moved rename has run, drop ${to} only if it holds no documents, and run the command again`,
                 ),
                 edit(
-                  `${temporary}, and no database has applied this migration, you can instead delete the migration, and ${newTemporaryName(to)}`,
+                  `${temporary}, and no database has finished this migration, you can instead delete the migration, and ${newTemporaryName(to)}`,
                 ),
                 emitted,
                 choice(
@@ -881,7 +882,7 @@ function uncheckedCreateOf(
 }
 
 const SIGNED_BY_HAND_FACTS =
-  'db sign checks the collections, their validators and their indexes against the contract a migration leads to, not the documents. The next run then starts after that migration, and migration status does not mark it as applied, since no run of it is recorded.';
+  'db sign checks the collections, their validators and their indexes against the contract a migration leads to, not the documents. The next run then starts after that migration, and migration status does not mark it "applied", since no run of it is recorded.';
 
 /**
  * The way past a create with no after-check that leaves the migration as it is: apply what did not
@@ -918,7 +919,7 @@ function uncheckedCreateTargetExistsRefusal(
   const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, source)}`;
   const emittedAgain =
     source === 'appMigration'
-      ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
+      ? `If no other database has finished this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
       : 'This migration belongs to an extension, so only a new version of the extension can write its ops.json again.';
   const cannotTell = `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}.`;
   const aside = movedAsideText(name, { space: migration.space, dirName });
@@ -932,7 +933,7 @@ function uncheckedCreateTargetExistsRefusal(
         cannotTell,
         ...(source === 'appMigration' ? [] : [emittedAgain]),
         nextRunText(before),
-        `An operation of an earlier run may have moved documents into ${name} from a collection it then deleted them from, and those documents are only in ${name}.`,
+        `An op of an earlier run may have moved documents into ${name} from a collection it then deleted them from, and those documents are only in ${name}.`,
         ...(signed ? [SIGNED_BY_HAND_FACTS] : []),
         NEXT_STOP_TEXT.trim(),
       ].join(' '),
@@ -942,7 +943,7 @@ function uncheckedCreateTargetExistsRefusal(
               {
                 ...runMigrationTs(''),
                 label:
-                  "If no other database has applied this migration, run its migration.ts as it is, which writes ops.json again with the after-check and changes the migration's hash",
+                  "If no other database has finished this migration, run its migration.ts as it is, which writes ops.json again with the after-check and changes the migration's hash",
               },
               choice(
                 `Once ops.json has the after-check, run the command again${before.skips ? '' : ' with postchecks and idempotency checks on, since only they skip the creation'}: ${skipped}`,
@@ -953,7 +954,7 @@ function uncheckedCreateTargetExistsRefusal(
           `Drop ${name} only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it`,
         ),
         choice(
-          `If ${name} holds documents you need, stop the application's writes to it, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked`,
+          `If ${name} holds documents you need, stop the application's writes to it until every step is done, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked. ${source === 'appMigration' ? `Where it runs db migrate, give it --to ${dirName}, ${FLAGS}` : 'Where it runs db migrate, run this command again as you ran it'}`,
         ),
         {
           kind: 'open-url',
@@ -963,7 +964,7 @@ function uncheckedCreateTargetExistsRefusal(
         ...(signed
           ? [
               choice(
-                `Leave the migration as it is, without moving the documents: apply by hand the operations of this migration that did not run, check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, ${FLAGS}`,
+                `Leave the migration as it is, without moving the documents: do by hand what it still has to do, which is to give ${name} ${createOptionsText(create, source)}, and then each op after this creation that has not run yet: an earlier run may have finished some of them. Check that the documents are as those ops leave them, and only then run db sign ${dirName}, ${SIGN_FLAGS}`,
               ),
             ]
           : []),
@@ -1250,7 +1251,7 @@ function backfillAdvice(
     ],
     steps: [
       [
-        `If no database has applied the migration, you can instead give ${fields} values you choose: delete the migration, and plan it again with migration plan and ${statements.join(' ')}, with the --config of this command if it had one.`,
+        `If no database has finished the migration, you can instead give ${fields} values you choose: delete the migration, and plan it again with migration plan and ${statements.join(' ')}, with the --config of this command if it had one.`,
         ...newVariants,
       ]
         .join(' ')
@@ -1837,8 +1838,8 @@ function checkRemedy(
   return source === 'appMigration'
     ? [
         choice(holds),
-        edit('If the migration is wrong and no database has applied it, correct its migration.ts'),
-        runMigrationTs('After you corrected migration.ts'),
+        edit('If the migration is wrong and no database has finished it, correct its migration.ts'),
+        runMigrationTs(CORRECTED_MIGRATION_TS),
         choice('Once the corrected migration.ts has run, run the command again'),
       ]
     : [choice(`${holds}. Only a new version of the extension can change its migration`)];
@@ -2962,7 +2963,7 @@ export class MongoMigrationRunner {
               before,
               {
                 why: undefined,
-                cause: `Before operation ${op.id} runs, it checks: ${op.precheck.map(({ description }) => description).join('; ')}. That does not hold.`,
+                cause: `Before op ${op.id} runs, it checks: ${op.precheck.map(({ description }) => description).join('; ')}. That does not hold.`,
                 remedy: checkRemedy(op.precheck, position.source),
               },
               { operationId: op.id, name: op.name },
@@ -3081,7 +3082,7 @@ export class MongoMigrationRunner {
           ...(position.source === 'appMigration'
             ? [
                 edit(
-                  'If no database has applied the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source',
+                  'If no database has finished the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source',
                 ),
                 emitContract('After you added the new member to the enum'),
                 choice(
@@ -3235,14 +3236,14 @@ export class MongoMigrationRunner {
       ? source === 'appMigration'
         ? [
             edit(
-              `If no database has applied the migration, give ${unnamed} in collection ${collection} a name without "." that does not start with "$", in the contract source and in the documents, which ${query} finds in mongosh, and delete the migration`,
+              `If no database has finished the migration, give ${unnamed} in collection ${collection} a name without "." that does not start with "$", in the contract source and in the documents, which ${query} finds in mongosh, and delete the migration`,
             ),
             emitContract(`After you gave ${unnamed} another name in the contract source`),
             choice(
               'Once the contract with the other field name is emitted, plan the migration again with migration plan, with the --config of this command if it had one',
             ),
             edit(
-              `If no database has applied the migration, you can instead keep the name of ${unnamed}: set checkDocuments to false on this operation in its migration.ts, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them`,
+              `If no database has finished the migration, you can instead keep the name of ${unnamed}: set checkDocuments to false on this op in its migration.ts, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them`,
             ),
             runMigrationTs('After you set checkDocuments to false in migration.ts'),
             choice('Once the file with the changed checkDocuments has run, run the command again'),
@@ -3260,7 +3261,7 @@ export class MongoMigrationRunner {
             ? [
                 ...backfills.steps.map(choice),
                 edit(
-                  'If no database has applied the migration, you can instead change its migration.ts: change the documents with a dataTransform before this operation, or set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them',
+                  'If no database has finished the migration, you can instead change its migration.ts: change the documents with a dataTransform before this op, or set checkDocuments to false on this op, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them',
                 ),
                 runMigrationTs(
                   'After you added the dataTransform or set checkDocuments in migration.ts',
@@ -3280,7 +3281,7 @@ export class MongoMigrationRunner {
           ]
         : []),
       ...(source === 'extensionMigration' ? [`${EXTENSION_MIGRATION_TEXT}.`] : []),
-      'This operation did not change the validator.',
+      'This op did not change the validator.',
       nextRunText(before),
     ].join(' ');
     const why = [

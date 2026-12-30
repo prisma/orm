@@ -40,6 +40,9 @@ export function edit(label: string): NextAction {
 /** How a step in words says which flags a command that acts on the database takes. */
 export const FLAGS = 'with the same --db and --config as this command';
 
+/** The same for `db sign`, which moves the project's `db` ref unless it is told not to. */
+export const SIGN_FLAGS = `${FLAGS}, and with --no-advance-ref unless this is your development database`;
+
 /** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
 export function runMigrationTs(after: string): NextAction {
   return {
@@ -48,6 +51,10 @@ export function runMigrationTs(after: string): NextAction {
     command: 'node <migration folder>/migration.ts',
   };
 }
+
+/** The edit before {@link runMigrationTs} when a wrong migration was corrected, with the condition of that edit. */
+export const CORRECTED_MIGRATION_TS =
+  'After you corrected the migration.ts of a migration that no database has finished';
 
 /** The step after a change of the contract source. `after` names the change. */
 export function emitContract(after: string): NextAction {
@@ -73,9 +80,9 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
 }
 
 const GO_AROUND =
-  'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it';
+  'If a database has finished the migration, leave its files as they are, and write a new migration that goes around it';
 
-/** The way out when a database has applied the migration: the steps stand in the error reference under `code`. */
+/** The way out when a database has finished the migration: the steps stand in the error reference under `code`. */
 export function goAroundSteps(
   code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
 ): readonly NextAction[] {
@@ -83,7 +90,7 @@ export function goAroundSteps(
     { kind: 'user-choice', label: GO_AROUND },
     {
       kind: 'open-url',
-      label: 'If a database has applied the migration, follow the steps for going around it',
+      label: 'If a database has finished the migration, follow the steps for going around it',
       url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
     },
   ];
@@ -98,17 +105,17 @@ export function goAroundLink(condition: string): NextAction {
   };
 }
 
-/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
+/** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has finished it. */
 export function correctOrGoAround(
   code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
   change: string,
 ): Advice {
-  const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
+  const correct = `If no database has finished this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
     nextActions: [
       { kind: 'edit-file', label: correct },
-      runMigrationTs('After you corrected migration.ts'),
+      runMigrationTs(CORRECTED_MIGRATION_TS),
       ...goAroundSteps(code),
     ],
   };

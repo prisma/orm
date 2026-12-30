@@ -73,17 +73,17 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
       /After an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\. .*it would empty what it filled once events is missing\. /,
     );
     const steps = nextActions?.map(({ label }) => label) ?? [];
-    const checkFirst = steps.findIndex((step) => step.startsWith('First look at the operations'));
+    const checkFirst = steps.findIndex((step) => step.startsWith('First look at the ops'));
     expect(steps[checkFirst]).toMatch(
-      /If one reads events, and no database has applied the migration, give it a check in migration\.ts before you rename events$/,
+      /If one reads events, and no database has finished the migration, give it a check in migration\.ts before you rename events$/,
     );
-    expect(steps[checkFirst + 1]).toMatch(/^After you gave the operation .* a check, run the file/);
+    expect(steps[checkFirst + 1]).toMatch(/^After you gave the op .* a check, run the file/);
     expect(steps[checkFirst + 2]).toMatch(
-      /a database has applied the migration, don't rename events, and go around the migration$/,
+      /a database has finished the migration, don't rename events, and go around the migration$/,
     );
     expect(steps[checkFirst + 3]).toMatch(/follow the steps for going around that migration$/);
     expect(steps[checkFirst + 4]).toMatch(
-      /^Only once no operation that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
+      /^Only once no op that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
     );
   });
 

@@ -109,15 +109,15 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
         expect.stringMatching(
           /^find the documents with db\.getCollection\("users"\)\.find\(.*\) in mongosh, and change each to fit the new validator with an update command that sets bypassDocumentValidation: true, .*\. Then run the command again$/,
         ),
-        'if no database has applied the migration, you can instead give "plan" values you choose: delete the migration, and plan it again with migration plan and --backfill User.plan, with the --config of this command if it had one',
+        'if no database has finished the migration, you can instead give "plan" values you choose: delete the migration, and plan it again with migration plan and --backfill User.plan, with the --config of this command if it had one',
         expect.stringMatching(
-          /^if no database has applied the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this operation/,
+          /^if no database has finished the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this op/,
         ),
         expect.stringMatching(/^after you added the dataTransform or set checkDocuments/),
         expect.stringMatching(/^once the file .* has run, run the command again$/),
       ]);
       expect(why).toMatch(
-        /That document has no "plan"\. The query db\.getCollection\("users"\)\.find\(.*\) in mongosh finds them all\. This operation did not change the validator\./,
+        /That document has no "plan"\. The query db\.getCollection\("users"\)\.find\(.*\) in mongosh finds them all\. This op did not change the validator\./,
       );
       expect(why).not.toMatch(/--backfill|run the command again/);
     },
