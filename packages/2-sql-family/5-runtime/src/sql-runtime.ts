@@ -2051,16 +2051,16 @@ function guardedTransactionContext(
   function rowsWhileTransactionOpen<Row>(
     getRows: () => AsyncIterableResult<Row>,
   ): AsyncIterableResult<Row> {
-    let opened = false;
+    let mayHaveBeenSent = false;
     return rowsOnFirstRead(
       () => {
-        opened = true;
+        mayHaveBeenSent = true;
         return getRows();
       },
       {
         assertCanRead: () => {
           if (isClosed())
-            throw opened ? resultAfterTransactionClosedError() : transactionClosedError();
+            throw mayHaveBeenSent ? resultAfterTransactionClosedError() : transactionClosedError();
         },
       },
     );

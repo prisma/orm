@@ -43,7 +43,7 @@ A layer that does more than open something can implement `RowSource` itself. Tha
 
 **Why in the framework.** [The rule on the framework](../../../.agents/rules/never-change-the-framework-domain.mdc) allows no new concept there, and no code only to share it. `rowsOnFirstRead` is an exception, because of what loops cost:
 
-- **When a row is already in memory, one call brings it through all layers to the loop,** without a promise for each layer. For this, the framework's row sources ask each other for the next row through a method for loops, whose name is a symbol that the framework doesn't export. A layer outside the framework can't have it.
+- **When a row needn't be waited for, one call brings it through all layers to the loop,** without a promise for each layer. For this, the framework's row sources ask each other for the next row through a method for loops, whose name is a symbol that the framework doesn't export. A layer outside the framework can't have it.
 - **What it is worth:** we ran a loop over 500 rows of an ORM call in one process, without a database. With a `rowsOnFirstRead` outside the framework, the loop took about 44% more CPU than with the one inside. With a database, whose driver takes CPU of its own, the share is smaller.
 - **Why the symbol isn't exported instead:** the method is only safe when one reader uses it and waits for each row before it asks for the next. Code that breaks this loses rows without an error. And a layer outside would need more internals beside it, such as the queue for overlapping reads. One function with `open` and `close` is easier to keep and harder to misuse.
 

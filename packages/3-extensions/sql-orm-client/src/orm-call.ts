@@ -149,6 +149,11 @@ interface RunningCall<Row> {
   readonly collected: Row[] | undefined;
 }
 
+/** A call that a middleware answered. It has ended already. */
+interface InterceptedCall<Row> {
+  readonly interceptedRows: readonly Row[];
+}
+
 /** The call starts on the first read and ends when the caller reads to the end, stops early or the reading fails. Its result holds the rows only when it carries annotations, so an unannotated stream does not hold its rows. */
 export function streamOrmCall<Row>(
   queryable: RuntimeScope,
@@ -156,6 +161,7 @@ export function streamOrmCall<Row>(
   run: (queryable: CollectionQueryable) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
   const source = activitySourceOf(queryable, call.method);
+  const annotated = call.annotations !== undefined && call.annotations.size > 0;
   const rowsOf = ({ handle, collected }: RunningCall<Row>) => {
     const rows = run(handle);
     if (collected === undefined) return rows;
@@ -165,31 +171,21 @@ export function streamOrmCall<Row>(
     });
   };
   return rowsOnFirstRead(
-    (opened: RunningCall<Row> | readonly Row[]) =>
-      isInterceptedRows(opened) ? opened : rowsOf(opened),
+    (started: RunningCall<Row> | InterceptedCall<Row>) =>
+      'interceptedRows' in started ? started.interceptedRows : rowsOf(started),
     {
-      open: () => startOrmCallAndEndIfIntercepted(source, call),
-      close: async (opened, end) => {
-        if (!isInterceptedRows(opened)) await endOrmCall(opened, end);
+      open: async (): Promise<RunningCall<Row> | InterceptedCall<Row>> => {
+        const handle = await startOrmCall(source, call);
+        if (handle.intercepted === undefined) {
+          return { handle, collected: annotated ? [] : undefined };
+        }
+        return { interceptedRows: await interceptedResult(handle, call, handle.intercepted) };
+      },
+      close: async (started, end) => {
+        if ('handle' in started) await endOrmCall(started, end);
       },
     },
   );
-}
-
-function isInterceptedRows<Row>(
-  opened: RunningCall<Row> | readonly Row[],
-): opened is readonly Row[] {
-  return Array.isArray(opened);
-}
-
-async function startOrmCallAndEndIfIntercepted<Row>(
-  source: ActivitySource,
-  call: OrmCall<Row[]>,
-): Promise<RunningCall<Row> | readonly Row[]> {
-  const handle = await startOrmCall(source, call);
-  if (handle.intercepted !== undefined) return interceptedResult(handle, call, handle.intercepted);
-  const annotated = call.annotations !== undefined && call.annotations.size > 0;
-  return { handle, collected: annotated ? [] : undefined };
 }
 
 async function endOrmCall<Row>(

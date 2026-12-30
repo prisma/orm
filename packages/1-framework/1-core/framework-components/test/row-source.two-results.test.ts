@@ -62,19 +62,19 @@ describe('StatementRows from which two results are made', () => {
 });
 
 describe('a new result from the iterator of another one', () => {
-  const four = () => [1, 2, 3, 4];
-  const numbers = () =>
-    mapRows(new AsyncIterableResult(statementRows({ ids: four() }).rows), ({ id }) => id);
-  const kinds: ReadonlyArray<readonly [string, () => AsyncIterableResult<number>]> = [
-    ['a statement', () => mapRows(numbers(), (id) => id)],
+  const four = (): Row[] => [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
+  const queried = () => new AsyncIterableResult(statementRows({ ids: [1, 2, 3, 4] }).rows);
+  const kinds: ReadonlyArray<readonly [string, () => AsyncIterableResult<Row>]> = [
+    ['a statement', queried],
+    ['mapped rows', () => mapRows(queried(), (row) => row)],
     ['rows opened on the first read', () => rowsOnFirstRead(four)],
     ['rows with assertCanRead', () => rowsOnFirstRead(four, { assertCanRead: () => undefined })],
     ['rows with open', () => rowsOnFirstRead(four, { open: async () => undefined })],
-    ['rows with open around a statement', () => rowsOnFirstRead(numbers, { open: async () => 1 })],
+    ['rows with open around a statement', () => rowsOnFirstRead(queried, { open: async () => 1 })],
   ];
 
   describe.each(kinds)('that gives %s', (_kind, make) => {
-    const iterator = () => make()[Symbol.asyncIterator]() as AsyncGenerator<number, void, unknown>;
+    const iterator = () => make()[Symbol.asyncIterator]() as AsyncGenerator<Row, void, unknown>;
 
     it('has every row, looped over and awaited', async () => {
       expect({
@@ -87,16 +87,17 @@ describe('a new result from the iterator of another one', () => {
       const rows = iterator();
       await rows.next();
 
-      expect(await new AsyncIterableResult(rows).toArray()).toEqual([2, 3, 4]);
+      expect(await new AsyncIterableResult(rows).toArray()).toEqual(four().slice(1));
     });
 
     it('shares the rows with a second one, so that none is lost or given twice', async () => {
       const rows = iterator();
-      const result = () => mapRows(new AsyncIterableResult(rows), (value) => value);
+      const read = await Promise.all([
+        collect(new AsyncIterableResult(rows)),
+        collect(new AsyncIterableResult(rows)),
+      ]);
 
-      const read = await Promise.all([collect(result()), collect(result())]);
-
-      expect(read.flat().sort()).toEqual(four());
+      expect(read.flat().sort((a, b) => a.id - b.id)).toEqual(four());
       expect(read.every((part) => part.length > 0)).toBe(true);
     });
 
