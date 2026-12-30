@@ -60,6 +60,7 @@ import {
   allColumns,
   type Builder,
   deleteRows,
+  deleteRowsReturning,
   findRows,
   insertRows,
   type KeyFilter,
@@ -84,6 +85,11 @@ import {
 } from './nested-mutations';
 import { PayloadData } from './payload-data';
 import { Rows } from './rows';
+import {
+  columnsReturnedByDelete,
+  skipsLookupOfUpdateAll,
+  skipsLookupOfUpdateFirst,
+} from './skipped-steps';
 import {
   createRowOf,
   createRowsOf,
@@ -133,7 +139,8 @@ export function updateAllGraph(
   const readsKeys =
     returns === 'rows' &&
     identityColumnsOf(collection).length > 0 &&
-    set.variantTable === undefined;
+    set.variantTable === undefined &&
+    !skipsLookupOfUpdateAll(context.contract);
   const keys = readsKeys
     ? [
         {
@@ -317,13 +324,20 @@ function updateBothTables(
 }
 
 export function deleteAllGraph(collection: DescribeCollectionRowsOptions, returns: Returns): Graph {
-  const { state } = collection;
+  const { context, modelName, state } = collection;
   const b = builderOf(collection);
   if (returns === 'count') {
     b.graph.setResult(addDeleteAll(b, collection, { filters: [], links: [] }, whereOf(collection)));
     return b.graph;
   }
   const where = whereOf(collection);
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, {
+    everyMatch: true,
+  });
+  if (returned !== undefined) {
+    b.graph.setResult(deleteRowsReturning(b, state.tables, where, returned));
+    return b.graph;
+  }
   const find = findRows(b, selectRowsAst(collection, state).withWhere(where), noInputs);
   const read = withIncludeNodes(b, collection, find);
   b.graph.setResult(read);
@@ -451,21 +465,32 @@ export function updateFirstGraph(
       ((Object.keys(set).length > 0 ||
         partitionByOwnership(relationMutations).parentOwned.length > 0) &&
         hasUpdateDefault(context.contract, ownTable)));
-  const first = addFindOfFirstRow(
-    b,
-    collection,
-    bare ? selectRowsAst : selectIdentityAst,
-    mayWriteOwnTable ? lockOfFind(collection) : undefined,
-  );
+  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
+  const readsFoundRow = bare || relationMutations.length > 0 || variantRelationMutations.length > 0;
+  const named = namedRowOf(collection);
+  const skipsLookup =
+    !readsFoundRow && skipsLookupOfUpdateFirst(context.contract, state, named.byUniqueKey);
+  const first = skipsLookup
+    ? { find: undefined, where: named.where }
+    : addFindOfFirstRow(
+        b,
+        collection,
+        named,
+        bare ? selectRowsAst : selectIdentityAst,
+        mayWriteOwnTable ? lockOfFind(collection) : undefined,
+      );
   if (first === undefined) {
     return b.graph;
   }
   const { find, where } = first;
-  if (bare) {
+  if (bare && find !== undefined) {
     b.graph.setResult(withIncludeNodes(b, collection, find));
     return b.graph;
   }
-  const row = mayWriteOwnTable ? lockedKeys(b, collection, find, whereOf(collection)) : find;
+  const row =
+    mayWriteOwnTable && find !== undefined
+      ? lockedKeys(b, collection, find, whereOf(collection))
+      : find;
 
   const model = modelOf(collection);
   const parent: ParentRow = { rowBeforeWrite: row, setValues: set };
@@ -496,7 +521,6 @@ export function updateFirstGraph(
           unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
         }
       : before;
-  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
   const defaults = rowDefaults(context, [set, variant], [before, variantBefore]);
   const values = defaults.withDefaults(model, set, baseBefore);
   const variantValues =
@@ -526,7 +550,7 @@ export function updateFirstGraph(
   };
   const readsOwnTable =
     ownTable !== undefined || (state.variantValue === undefined && state.tables.variants.size > 0);
-  if (Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
+  if (row !== undefined && Object.keys(values).length === 0 && baseBefore.keys.length === 0) {
     writeRelatedRows(row, writeVariant(row));
     b.graph.setResult(
       state.includes.length === 0 &&
@@ -546,7 +570,7 @@ export function updateFirstGraph(
   b.graph.setResult(
     updateRows(b, model, values, {
       where,
-      filters: [{ from: row, columns: sameRowColumns(collection) }],
+      filters: row === undefined ? [] : [{ from: row, columns: sameRowColumns(collection) }],
       links: [],
       payloads: baseBefore.keys,
       owner,
@@ -561,10 +585,18 @@ export function updateFirstGraph(
 const nothingBefore: BeforeWrite = { keys: [], nullColumns: {}, unlinksAfterWrite: false };
 
 export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Graph {
-  const { state } = collection;
+  const { context, modelName, state } = collection;
   const b = builderOf(collection);
   requireIdentityColumns(collection, 'deleteFirst()');
-  const first = addFindOfFirstRow(b, collection, selectRowsAst);
+  const named = namedRowOf(collection);
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, {
+    everyMatch: named.byUniqueKey,
+  });
+  if (returned !== undefined) {
+    b.graph.setResult(deleteRowsReturning(b, state.tables, named.where, returned));
+    return b.graph;
+  }
+  const first = addFindOfFirstRow(b, collection, named, selectRowsAst);
   if (first === undefined) {
     return b.graph;
   }
@@ -1304,25 +1336,38 @@ export function requireIdentityColumnsForIncludes(collection: DescribeCollection
   }
 }
 
+interface NamedRow {
+  readonly where: AnyExpression | undefined;
+  /** Whether `where` names the one row that `updateFirst()` and `deleteFirst()` write, so that finding it needs no order and no limit. */
+  readonly byUniqueKey: boolean;
+}
+
+function namedRowOf(collection: DescribeCollectionRowsOptions): NamedRow {
+  const { context, state } = collection;
+  const where = whereOf(collection);
+  return {
+    where,
+    byUniqueKey:
+      state.offset === undefined &&
+      state.cursor === undefined &&
+      pinsUniqueKey(context.contract, state.tables.root, where),
+  };
+}
+
 function addFindOfFirstRow(
   b: Builder,
   collection: DescribeCollectionRowsOptions,
+  { where, byUniqueKey }: NamedRow,
   select: typeof selectIdentityAst,
   locking?: readonly LockingClause[],
 ): { readonly find: NodeId; readonly where: AnyExpression | undefined } | undefined {
-  const { context } = collection;
   const state =
     locking === undefined ? collection.state : { ...collection.state, locking: [...locking] };
   checkLimitOffset('limit', state.limit);
   if (state.limit === 0) {
     return undefined;
   }
-  const where = whereOf(collection);
-  if (
-    state.offset === undefined &&
-    state.cursor === undefined &&
-    pinsUniqueKey(context.contract, state.tables.root, where)
-  ) {
+  if (byUniqueKey) {
     const unordered = { ...state, limit: undefined, orderBy: undefined };
     return {
       find: findRows(b, select(collection, unordered).withWhere(where), noInputs),

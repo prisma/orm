@@ -1,4 +1,13 @@
+---
+type: ADR
+title: "A PSL contract is every file its config's glob matches that opts in"
+description: "A Prisma schema can be divided into several files. The config names them with a pattern such as `./prisma/**/*.prisma`, and a file belongs to the contract only if it also contains `// use prisma-8`. A file without this line is ignored without a message. `contract emit` and the editor use the same rule. A folder alone isn't accepted: write the pattern."
+x-belongs-to: "/design/subjects/data-contract/prisma-schema-language.md"
+---
+
 # ADR 346 — A PSL contract is every file its config's glob matches that opts in
+
+> This ADR is binding, except where a note in it or its description says that a part no longer holds. It belongs to [Prisma schema language](../../design/subjects/data-contract/prisma-schema-language.md). <!-- recall -->
 
 **Status:** Accepted
 
