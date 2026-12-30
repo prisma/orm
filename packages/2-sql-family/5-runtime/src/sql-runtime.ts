@@ -2150,23 +2150,16 @@ function guardedTransactionContext(
   );
 }
 
+const transactionFailureNextActions: readonly NextAction[] = [
+  { kind: 'user-choice', label: 'Fix the problem that the cause describes.' },
+  {
+    kind: 'user-choice',
+    label:
+      'Some or all of the changes may be stored, and the transaction may still be open in the database. Before you run the work again, wait until it has ended there, with any transaction that it was nested in. Then check what is stored, and run again only what is missing.',
+  },
+];
+
 function transactionRollbackFailedError(callbackError: unknown, rollbackError: unknown): Error {
-  const nextActions: readonly NextAction[] = [
-    {
-      kind: 'user-choice',
-      label: 'Fix the problem that the cause describes. It is the error that the callback threw.',
-    },
-    {
-      kind: 'user-choice',
-      label:
-        'Usually, nothing of the transaction was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes.',
-    },
-    {
-      kind: 'user-choice',
-      label:
-        'Then run the transaction again. If it was nested in another one, run the outermost one again, because that has ended, too.',
-    },
-  ];
   return Object.assign(
     runtimeError(
       'RUNTIME.TRANSACTION_ROLLBACK_FAILED',
@@ -2174,30 +2167,14 @@ function transactionRollbackFailedError(callbackError: unknown, rollbackError: u
       { rollbackError },
     ),
     {
-      why: 'The callback threw an error, and the rollback after it failed, too. The cause is the error of the callback, and details.rollbackError is the error of the rollback.',
-      nextActions,
+      why: 'A transaction failed, and the rollback after it failed, too. The cause is the error that made the transaction fail, and details.rollbackError is the error of the rollback. If you did not start a transaction yourself, the ORM client did, because one of your writes needs several statements.',
+      nextActions: transactionFailureNextActions,
       cause: callbackError,
     },
   );
 }
 
 function transactionCommitFailedError(commitError: unknown): Error {
-  const nextActions: readonly NextAction[] = [
-    {
-      kind: 'user-choice',
-      label: 'Fix the problem that the cause describes. It is the error of the commit.',
-    },
-    {
-      kind: 'user-choice',
-      label:
-        'If the transaction was not nested in another one, and the cause does not say that the commit was refused, its changes may have been stored, or the commit may still be running. Wait until the transaction has ended in the database, and check whether its changes were stored before you run it again.',
-    },
-    {
-      kind: 'user-choice',
-      label:
-        'Otherwise, usually nothing was stored. There are two exceptions: the callback caught the error of a failed statement and ran more statements, or it ran a statement that commits immediately, as CREATE TABLE does on some databases. In either case, check the database for stored changes before you run the transaction again.',
-    },
-  ];
   return Object.assign(
     runtimeError(
       'RUNTIME.TRANSACTION_COMMIT_FAILED',
@@ -2205,8 +2182,8 @@ function transactionCommitFailedError(commitError: unknown): Error {
       { commitError },
     ),
     {
-      why: 'The commit of the transaction was refused, or its answer never came. The cause is the error of the commit.',
-      nextActions,
+      why: 'The commit of a transaction was refused or not sent, or its answer never came. The cause says why. If you did not start a transaction yourself, the ORM client did, because one of your writes needs several statements.',
+      nextActions: transactionFailureNextActions,
       cause: commitError,
     },
   );

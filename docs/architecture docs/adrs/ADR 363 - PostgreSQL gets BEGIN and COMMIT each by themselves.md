@@ -46,7 +46,7 @@ The question arises only on PostgreSQL. Prisma's drivers for MySQL and MariaDB [
 - **A connection pooler** that takes the message apart. PgBouncer and Supavisor passed it on correctly when we tried them, but there are others.
 - **A later version of `pg`** that sends the two in another way. The application chooses its version.
 
-A `BEGIN` that goes by itself has none of these problems. If it doesn't arrive, no answer to it comes, and Prisma sends no statement.
+A `BEGIN` that goes by itself has none of these problems. If it doesn't arrive, no answer to it comes, and Prisma sends no statement of the transaction.
 
 **If a `BEGIN` sent with the first statement is lost, it is hard to know what is stored.** Often the server's answers show the loss, and the driver can fail the write and say that the order may be stored. But if the connection breaks before any answer arrives, nothing shows it. The application gets only the error of the lost connection, although the order may be there without its item. We [built and tested this](https://github.com/prisma/orm/pull/31735). Each review found another rare case in which the application was told something wrong, or nothing.
 

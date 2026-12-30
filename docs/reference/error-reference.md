@@ -1956,12 +1956,16 @@ A savepoint refuses work with this code once its `commit()` or `rollback()` has 
 
 Committing a transaction, or releasing the savepoint of a nested one, failed; the runtime attempts a cleanup rollback and destroys the connection if that also fails. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`.
 
-Fix the problem that the `cause` describes. If the transaction was not nested in another one, and the `cause` doesn't say that the commit was refused, for example because the connection was lost, its changes may have been stored, or the commit may still be running. Wait until the transaction has ended in the database, and check whether its changes were stored before you run it again.
+A write of the ORM client with several statements can reject with this code, too, because it runs in a transaction of its own, or in a nested one inside `db.transaction()`.
 
-Otherwise, usually nothing was stored. There are two exceptions. In either case, check the database for stored changes before you run the transaction again:
+**Before you run the work again,** fix the problem that the `cause` describes. Wait until the transaction, and any transaction around it, has ended in the database. PostgreSQL, for example, lists the open ones in `pg_stat_activity`. Then check what is stored, and run again only what is missing. Some of the work can be stored in these cases:
 
-- **The callback caught the error of a failed statement and ran more statements.** Some databases end the transaction when certain statements fail, and store at once what comes after. SQLite does so when a trigger calls `RAISE(ROLLBACK)`, for example.
-- **The callback ran a statement that commits immediately,** as `CREATE TABLE` does on MySQL and MariaDB. What the transaction did before is then stored, too.
+- **The answer to the commit never came,** for example because the connection was lost. The database may have committed, or may still be doing so. This doesn't concern a nested transaction, because only the outermost one commits.
+- **More statements ran after one that failed,** in this transaction or one around it. Some databases end the whole transaction when certain statements fail, and store at once what comes after. SQLite does so when a trigger calls `RAISE(ROLLBACK)`, for example.
+- **A statement committed immediately,** in this transaction or one around it, as `CREATE TABLE` does on MySQL and MariaDB. What ran before it is then stored, too, and what comes after is stored at once.
+- **The table has no transactions,** as with the engine MyISAM on MySQL.
+
+Otherwise nothing is stored, for example when PostgreSQL refuses the commit because of a deferred constraint.
 
 On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
@@ -1971,9 +1975,9 @@ In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to rele
 
 Rolling back after callback failure itself failed; the connection is destroyed rather than returned to the pool. The callback error is the wrapper `cause`; payload `rollbackError` is the actual underlying rollback failure, unchanged. Destruction failures do not replace this error.
 
-Fix the problem that the `cause` describes. Usually, nothing of the transaction was stored, with the same two exceptions as for [`RUNTIME.TRANSACTION_COMMIT_FAILED`](#runtimetransaction_commit_failed). In either case, check the database for stored changes. Then run the transaction again. If it was nested in another one, run the outermost one again, because that has ended, too.
+A write of the ORM client with several statements can reject with this code, too. Before you run the work again, do what [`RUNTIME.TRANSACTION_COMMIT_FAILED`](#runtimetransaction_commit_failed) says. Of the cases there in which some of the work is stored, all but the first can happen here. If the transaction was nested in another one, that one can't go on either.
 
-The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; no `ROLLBACK` is sent, the connection is destroyed, and nothing the transaction wrote is kept. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
+The runtime refuses the rollback, and `rollbackError` is `RUNTIME.TRANSACTION_SUSPENDED`, when the callback throws while a call on the transaction that it did not await still has a savepoint open, such as an ORM write of several statements in `Promise.all` beside other work on `tx`; the runtime sends no `ROLLBACK` and gives the connection up, and what the transaction wrote is not kept, except in the cases named above. Await each call on `tx` before sending the next. With `Promise.allSettled` the callback waits for the write and the transaction can go on, but the other call still rejects with `RUNTIME.TRANSACTION_SUSPENDED` and its work is not done; check each result and send that work again after the write. Timeout skips rollback and destroys the connection directly.
 
 ### RUNTIME.TRANSACTION_SUSPENDED
 
