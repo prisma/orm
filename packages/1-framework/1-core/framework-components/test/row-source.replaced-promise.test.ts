@@ -3,7 +3,7 @@ import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-re
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 import type { ActivityContext, ParamRefMutator } from '../src/execution/runtime-middleware';
 import { StatementRows } from '../src/execution/statement-rows';
-import { done, statement } from './row-source-fixtures';
+import { done } from './row-source-fixtures';
 import { collect, contextFields, exec, type MockExec } from './statement-fixtures';
 
 describe('when a library has replaced the global Promise', () => {
