@@ -76,13 +76,13 @@ def ticket_state(refs, prs):
     return "done" if "more" not in refs and all(prs[n]["state"] == "MERGED" for n in numbers) else "started"
 
 
-def pull_requests(project, prs, asked):
-    groups = {"Merged": [], "Approved": [], "Waits for you": [], "In work": []}
+def pull_requests(project, prs, asked, halted):
+    groups = {"Merged": [], "Approved": [], "Waits for you": [], "In work": [], "Halted": []}
     for n in sorted({r for refs in project["tickets"].values() for r in refs if r != "more"}):
         p = prs[n]
         if p["state"] == "CLOSED":
             continue
-        name = ("Merged" if p["state"] == "MERGED" else "In work" if p["isDraft"] else "Approved" if approved(p)
+        name = ("Merged" if p["state"] == "MERGED" else "Halted" if n in halted and not approved(p) else "In work" if p["isDraft"] else "Approved" if approved(p)
                 else "Waits for you" if n in asked else "In work")
         groups[name].append(link(p))
     return "<br>".join(f"{name}: {', '.join(ls)}" for name, ls in groups.items() if ls)
@@ -90,6 +90,7 @@ def pull_requests(project, prs, asked):
 
 def progress(plan, items, prs):
     asked = {i["n"] for i in items["pull_requests"] if i.get("asked")}
+    halted = {i["n"] for i in items["pull_requests"] if i.get("halted")}
     rows, sections, sums = [], [], [0] * 6
     for number, stream in enumerate(plan["streams"], 1):
         counts, lines = [0] * 6, []
@@ -101,7 +102,7 @@ def progress(plan, items, prs):
             for i, add in enumerate([kind == "done", 1, done, total, states.count("started"), states.count("waiting")]):
                 counts[i] += add
             lines.append([project["n"], f"{symbol} {done}/{total}", f"[{project['what']}]({project['url']})",
-                          pull_requests(project, prs, asked) or "Not started", "" if kind == "done" else linked(project["next"], prs)])
+                          pull_requests(project, prs, asked, halted) or "Not started", "" if kind == "done" else linked(project["next"], prs)])
         sums = [a + b for a, b in zip(sums, counts)]
         rows.append(summary(stream["name"], counts))
         sections += ["", f"## Stream {number}: {stream['name']}", "", stream["about"], "",
@@ -119,7 +120,7 @@ def summary(name, c):
 
 def page(items, plan, prs):
     by_branch = {p["headRefName"]: p for p in prs.values()}
-    needs, work, going, ahead, merged = [], [], [], [], []
+    needs, work, going, ahead, merged, halted = [], [], [], [], [], []
     for item in items["pull_requests"]:
         p, what = prs[item["n"]], item["what"]
         base = by_branch.get(p["baseRefName"])
@@ -128,8 +129,10 @@ def page(items, plan, prs):
             merged.append((p["mergedAt"], [link(p), what, p["mergedAt"][:10]]))
         elif p["state"] == "CLOSED":
             continue
+        elif item.get("halted") and not approved(p):
+            halted.append([link(p), what, linked(item["next"], prs)])
         elif approved(p):
-            going.append([link(p), what, "Back in work" if p["isDraft"] else after or linked(item.get("next", ""), prs) or "Merging"])
+            going.append([link(p), what, "Back in work" if p["isDraft"] else linked(item.get("next", ""), prs) or after or "Merging"])
         elif item.get("asked") and not p["isDraft"]:
             needs.append([str(len(needs) + 1), link(p), what, linked(item["weigh"], prs), condition(p), after])
         elif item.get("asked"):
@@ -149,7 +152,9 @@ def page(items, plan, prs):
     if going:
         out += ["", "## Pull requests: approved, on the way", "", table(["Pull request", "What changes", "State"], going)]
     if work or ahead:
-        out += ["", "## Pull requests: not ready yet, nothing to do", "", table(["Pull request", "What changes", "State"], work + ahead)]
+        out += ["", "## Pull requests: in work, nothing to do", "", table(["Pull request", "What changes", "State"], work + ahead)]
+    if halted:
+        out += ["", "## Pull requests: halted", "", "Nothing happens on these until you lift the halt. Then each goes through CodeRabbit and Steward before it comes to you.", "", table(["Pull request", "What changes", "When it can go on"], halted)]
     if merged:
         out += ["", "## Pull requests: merged", "", table(["Pull request", "What changes", "Merged"], [r for _, r in sorted(merged, reverse=True)])]
     out += ["", "---", "", "This page follows GitHub every few minutes. The plan is in [planning/mongodb-ga](https://github.com/prisma/orm/blob/planning/mongodb-ga/planning/index.md), and the tickets are in [Linear](https://linear.app/prisma-company/initiative/3a7fd42e-8f59-4ec3-81d8-e27d820aced8).", ""]
