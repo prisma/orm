@@ -165,7 +165,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     }).toEqual({
       stopped: 2,
       advice: expect.stringContaining(
-        `leave the migration as it is, without moving the documents: apply by hand what it still has to do, which is to give items the options the createCollection call of this migration's migration.ts sets, its validator among them, and then the operations after this creation. Check that the documents are as those operations leave them, and only then run db sign ${name}, with the same --db and --config as this command`,
+        `leave the migration as it is, without moving the documents: do by hand what it still has to do, which is to give items the options the createCollection call of this migration's migration.ts sets, its validator among them, and then each op after this creation that has not run yet: an earlier run may have finished some of them. Check that the documents are as those ops leave them, and only then run db sign ${name}, with the same --db and --config as this command, and with --no-advance-ref unless this is your development database`,
       ),
       unsigned:
         "Operation collection.items.create stopped: collection items already exists, and this migration's create has no after-check that lets a run skip it",
@@ -289,7 +289,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     }).toEqual({
       stopped: 2,
       advice: expect.stringContaining(
-        `if items holds documents you need, stop the application's writes to it, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked. Where it runs db migrate, give it --to ${itemsMigration}, and otherwise all the flags you gave this command`,
+        `if items holds documents you need, stop the application's writes to it until every step is done, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked. Where it runs db migrate, give it --to ${itemsMigration}, with the same --db and --config as this command`,
       ),
       migratedTo: 0,
       duplicates: [{ _id: 'keep', n: 2 }],

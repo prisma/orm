@@ -173,27 +173,28 @@ describe('the documents an operation factory is given', () => {
             ? /^At precheck\[0\]\.source\.command\.pipeline\.0\.\$match\.a\._id, operation "data_transform\.t" holds undefined\.$/
             : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
         ),
-        fix: 'If no database has applied this migration, correct it: in migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again. If a database has applied the migration, leave its files as they are, and write a new migration that goes around it.',
+        fix: 'If no database has finished this migration, correct it: in migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again. If a database has finished the migration, leave its files as they are, and write a new migration that goes around it.',
         nextActions: [
           {
             kind: 'edit-file',
             label:
-              'If no database has applied this migration, correct it: in migration.ts, write the value that is missing, since without it the operation would mean something else',
+              'If no database has finished this migration, correct it: in migration.ts, write the value that is missing, since without it the operation would mean something else',
           },
           {
             kind: 'run-command',
-            label: 'After you corrected migration.ts, run the file, which writes ops.json again',
+            label:
+              'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied the migration, leave its files as they are/,
+              /^If a database has finished the migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
-            label: 'If a database has applied the migration, follow the steps for going around it',
+            label: 'If a database has finished the migration, follow the steps for going around it',
             url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
           },
         ],
@@ -296,7 +297,7 @@ describe('the documents an operation factory is given', () => {
       expect.objectContaining({
         message:
           'At validator.$jsonSchema.properties, setValidation of collection events holds a field with the name "$date", which Prisma cannot store.',
-        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there, and run the file again. If a database has applied the migration, leave its files as they are, and write a new migration that goes around it.',
+        fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. Prisma does not move the values stored under the old name. Or, if you wrote the validator in migration.ts, and no database has finished that migration, change the name there, and run the file again. If a database has finished the migration, leave its files as they are, and write a new migration that goes around it.',
         nextActions: [
           {
             kind: 'edit-file',
@@ -313,22 +314,23 @@ describe('the documents an operation factory is given', () => {
           {
             kind: 'edit-file',
             label:
-              'Or, if you wrote the validator in migration.ts, and no database has applied that migration, change the name there',
+              'Or, if you wrote the validator in migration.ts, and no database has finished that migration, change the name there',
           },
           {
             kind: 'run-command',
-            label: 'After you corrected migration.ts, run the file, which writes ops.json again',
+            label:
+              'After you corrected the migration.ts of a migration that no database has finished, run the file, which writes ops.json again',
             command: 'node <migration folder>/migration.ts',
           },
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^If a database has applied the migration, leave its files as they are/,
+              /^If a database has finished the migration, leave its files as they are/,
             ),
           },
           {
             kind: 'open-url',
-            label: 'If a database has applied the migration, follow the steps for going around it',
+            label: 'If a database has finished the migration, follow the steps for going around it',
             url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.INVALID_OPERATION_ENTRY',
           },
         ],

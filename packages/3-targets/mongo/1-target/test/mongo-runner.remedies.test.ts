@@ -63,10 +63,10 @@ const REFUSED: readonly Refused[] = [
     collections: ['events', 'occasions'],
     steps: [
       /^if occasions holds nothing you need, drop it, and run the command again$/,
-      /^if an earlier operation .*occasions holds nothing you need, and no database has applied the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
+      /^if an earlier op .*occasions holds nothing you need, and no database has finished the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
-      /^if occasions is a temporary name .*no database has applied this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source/,
+      /^if occasions is a temporary name .*no database has finished this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source/,
       /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
       /^once the contract with the other temporary name is emitted, plan the migration again with migration plan, with the --config of this command if it had one$/,
     ],
@@ -93,7 +93,7 @@ const REFUSED: readonly Refused[] = [
     responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
     steps: [
       /^find the documents with .* in mongosh, change them to another value, and run the command again$/,
-      /^if no database has applied the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source$/,
+      /^if no database has finished the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source$/,
       /^after you added the new member to the enum, emit the contract/,
       /^once the contract with the new member is emitted, plan the migration again with migration plan, .*, and rename the enum value to the new member instead of removing it$/,
     ],
@@ -110,7 +110,7 @@ const REFUSED: readonly Refused[] = [
     responses: [[{ _id: 1 }], [{ documents: 1, documentId: 5 }]],
     steps: [
       /^find the documents with .* in mongosh, and change each to fit the new validator with an update\. Then run the command again$/,
-      /^if no database has applied the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this operation, or set checkDocuments to false on this operation, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them$/,
+      /^if no database has finished the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this op, or set checkDocuments to false on this op, which leaves the documents that do not fit as they are, and MongoDB can then refuse updates to them$/,
       /^after you added the dataTransform or set checkDocuments in migration\.ts, run the file/,
       /^once the file with the dataTransform or the changed checkDocuments has run, run the command again$/,
     ],
@@ -121,8 +121,8 @@ const REFUSED: readonly Refused[] = [
     operation: renameCollection('missing', 'renamed'),
     steps: [
       /^change the database so that this holds: collection missing exists\. Then run the command again/,
-      /^if the migration is wrong and no database has applied it, correct its migration\.ts$/,
-      /^after you corrected migration\.ts, run the file/,
+      /^if the migration is wrong and no database has finished it, correct its migration\.ts$/,
+      /^after you corrected the migration\.ts of a migration that no database has finished, run the file/,
       /^once the corrected migration\.ts has run, run the command again$/,
     ],
     ofExtension: 1,
@@ -136,8 +136,8 @@ const REFUSED: readonly Refused[] = [
     responses: [[{ _id: 2 }]],
     steps: [
       /^change the database so that this holds: .+\. Then run the command again/,
-      /^if the migration is wrong and no database has applied it, /,
-      /^after you corrected migration\.ts, run the file/,
+      /^if the migration is wrong and no database has finished it, /,
+      /^after you corrected the migration\.ts of a migration that no database has finished, run the file/,
       /^once the corrected migration\.ts has run, run the command again$/,
     ],
     ofExtension: 1,
@@ -208,7 +208,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       expect(remedy).toHaveLength(refused.steps.length);
       for (const label of remedy) {
         expect(label).toMatch(
-          /^Only if the operations without a check that this migration has already run, .* can run again without harm: /,
+          /^Only if the ops without a check that this migration has already run, .* can run again without harm: /,
         );
       }
       expect(labels.join('\n')).not.toContain('db sign');
@@ -228,18 +228,18 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
 
     expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
       expect.stringMatching(
-        /^if no other database has applied this migration, run its migration\.ts as it is, which writes ops\.json again with the after-check/,
+        /^if no other database has finished this migration, run its migration\.ts as it is, which writes ops\.json again with the after-check/,
       ),
       expect.stringMatching(
         /^once ops\.json has the after-check, run the command again: the creation is then skipped if orders has/,
       ),
       'drop orders only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it',
       expect.stringMatching(
-        /^if orders holds documents you need, stop the application's writes to it, and move it aside: .* give it --to 20261201T0000_change, and otherwise all the flags you gave this command$/,
+        /^if orders holds documents you need, stop the application's writes to it until every step is done, and move it aside: .* give it --to 20261201T0000_change, with the same --db and --config as this command$/,
       ),
       'if orders holds documents you need, follow "Moving a MongoDB collection aside"',
       expect.stringMatching(
-        /^leave the migration as it is, .* give orders the options .*, and then the operations after this creation\. Check that .*, and only then run db sign 20261201T0000_change, with the same --db and --config as this command$/,
+        /^leave the migration as it is, .* give orders the options .*, and then each op after this creation that has not run yet: an earlier run may have finished some of them\. Check that .*, and only then run db sign 20261201T0000_change, with the same --db and --config as this command, and with --no-advance-ref unless this is your development database$/,
       ),
     ]);
     expect(why).toContain('those documents are only in orders');
@@ -293,7 +293,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
 
     expect(labels.slice(2, -2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
       expect.stringMatching(
-        /^if no database has applied the migration, give "a\.b" in collection users a name without "\."/,
+        /^if no database has finished the migration, give "a\.b" in collection users a name without "\."/,
       ),
       expect.stringMatching(
         /^after you gave "a\.b" another name in the contract source, emit the contract/,

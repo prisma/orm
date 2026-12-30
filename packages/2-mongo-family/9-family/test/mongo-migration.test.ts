@@ -156,7 +156,7 @@ describe('the operations a migration.ts gives', () => {
           { kind: 'user-choice', label: expect.stringContaining('goes around it') },
           {
             kind: 'open-url',
-            label: 'If a database has applied the migration, follow the steps for going around it',
+            label: 'If a database has finished the migration, follow the steps for going around it',
           },
         ],
       });
