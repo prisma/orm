@@ -156,6 +156,41 @@ describe.each([
     timeouts.databaseOperation,
   );
 
+  it.each(['the transaction', 'a nested transaction'])(
+    'gives an awaited ORM read every row or an error, whenever %s ends, and never only some rows',
+    async (which) => {
+      const all = Array.from({ length: USERS }, (_, index) => index + 1);
+      const seen = new Set<string>();
+      for (let turns = 0; turns < 30; turns++) {
+        let reading: Promise<unknown> = Promise.resolve();
+        const readUnawaited = async (tx: Pick<Tx, 'orm'>) => {
+          reading = tx.orm.public.User.select('id')
+            .all()
+            .toArray()
+            .then(
+              (rows) => rows.map(({ id }) => id).sort((a, b) => a - b),
+              (error: { code?: string }) => error.code,
+            );
+          for (let turn = 0; turn < turns; turn++) {
+            await new Promise((resolve) => setImmediate(resolve));
+          }
+        };
+
+        await db.transaction(async (tx) => {
+          if (which === 'the transaction') await readUnawaited(tx);
+          else await tx.transaction(readUnawaited);
+        });
+
+        const outcome = await reading;
+        expect([all, CLOSED.code]).toContainEqual(outcome);
+        seen.add(outcome === CLOSED.code ? 'refused' : 'all rows');
+      }
+
+      if ('cursor' in options) expect(seen).toEqual(new Set(['refused', 'all rows']));
+    },
+    timeouts.databaseOperation,
+  );
+
   it.each(['a transaction', 'a nested transaction'])(
     'refuses the rest of a loop that runs beside the commit() of %s the application holds, which still counts as committed',
     async (which) => {
