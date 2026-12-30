@@ -59,9 +59,9 @@ What names a contract on the command line is a *[contract reference](../../gloss
 [^POS-24128]: **POS-24128.** Every argument that takes a contract must accept the same forms: a full hash, at least six characters from the beginning of a hash, the name of a ref, and a migration directory by name or path, with `^` after it for the contract at its start. *Applies to:* Every command. A directory without `^` means the contract at the end of its migration. `@contract`, `@db` and `@empty` are accepted only by some arguments.
 [^POS-82256]: **POS-82256.** A contract reference has none of Git's forms `HEAD`, `~N` and `@{N}`, and `^` is allowed only after a migration, not after a ref or the hash of a contract. *Applies to:* Every argument that takes a contract.
 
-**If an input fits more than one form, the command refuses it and names the candidates.**[^POS-23371] A longer or different form settles it. This can happen, because users choose the names of their migration directories, and one can look like the beginning of a hash.
+**If an input fits more than one contract, the command refuses it and names the candidates.**[^POS-23371] This can happen, because users choose the names of their migration directories, and one can look like the beginning of a hash. A longer or different form settles it.
 
-[^POS-23371]: **POS-23371.** A command must refuse an input that fits more than one contract or migration, and name the candidates. *Applies to:* Every argument that takes a contract or a migration.
+[^POS-23371]: **POS-23371.** A command must refuse an input that fits more than one contract, and name the candidates. *Applies to:* Every argument that takes a contract. One that takes a migration is meant to do the same for migrations, but today it refuses only two matching hashes: a directory whose name looks like the beginning of another migration's hash is taken without a question.
 
 `@contract` stands for the emitted contract, `@db` for the one that the database's signature names, and `@empty` for the empty contract.[^POS-48709] Only some arguments take them:
 
@@ -75,7 +75,7 @@ What names a contract on the command line is a *[contract reference](../../gloss
 [^POS-57948]: **POS-57948.** `migration plan --from` and `migration new --from` accept `@empty`, and must refuse `@contract` and `@db`. *Applies to:* Every target.
 [^POS-47831]: **POS-47831.** `migration plan --to`, `db update --to`, `db sign` and `migration ref set` must refuse `@contract`, `@db` and `@empty`. *Applies to:* Every target. Without an argument, `db sign` and `db update` use the emitted contract.
 
-A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, as a name or a path, or by its migration hash or at least the first six characters of it.[^POS-76672]
+A *migration reference*, as in `migration show`, names a migration and not a contract: by its directory, as a name or a path, or by its migration hash or at least the first six characters of it.[^POS-76672] Here, too, a command is meant to refuse an input that fits more than one.[^POS-23371] Today it does so only if two hashes match. A directory whose name looks like the beginning of another migration's hash is taken without a question.
 
 [^POS-76672]: **POS-76672.** An argument that takes a migration accepts its directory by name or path, its migration hash, or at least six characters from the beginning of this hash, and not the hash of a contract. *Applies to:* Every command, such as `migration show` and `migration check`.
 
@@ -115,14 +115,12 @@ A developer plans a migration, runs it, and plans the next one. The second plan 
 
 **Why CI is different.** A pipeline must not rewrite a file that Git tracks.[^POS-50413] If it did, the next `git pull` in a checkout that stays would fail, and a job that commits its results would commit a `db` ref for a database that isn't the development database. The rule is the same for all three commands, so that there is only one to know.
 
-**CI is detected as the command line does everywhere:** if `CI` or a variable of a CI service, such as `GITHUB_ACTIONS`, is set, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice about it is one line, because every pipeline prints it on every run.[^POS-83455] It says that CI was detected and how to silence the notice. What to do on a development machine stands in the [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci).
+**CI is detected as the command line does everywhere:** if `CI` or a variable that CI services set, such as `GITHUB_ACTIONS` or `BUILD_NUMBER`, isn't empty, unless `CI` is `false`.[^POS-51767] A shell, a `.env` file or a coding agent can set `CI` by accident, and then `db` stays where it was. The notice about it is one line, because every pipeline prints it on every run.[^POS-83455] It says that CI was detected and how to silence the notice. What to do on a development machine stands in the [error reference](../../../reference/error-reference.md#migrationref_not_advanced_in_ci).
 
-[^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable of a CI service is set, unless `CI` is `false`. *Applies to:* Every command that behaves differently in CI, such as for refs, prompts and telemetry.
+[^POS-51767]: **POS-51767.** The command line detects CI if `CI` or a variable that CI services set isn't empty, unless `CI` is `false`. *Applies to:* Every command that behaves differently in CI, such as for refs, prompts and telemetry.
 [^POS-83455]: **POS-83455.** The notice that no ref was moved because of CI must be one line, without an explanation or next actions. *Applies to:* `db init` and `db update`, also in a dry run, and `db migrate`.
 
-**A run in CI stores no snapshot, either,** because `db init` and `db update` store the contract that they applied only if they also move a ref.[^POS-88368] Without the snapshot, a later `db update --rename` against the same database fails, and on PostgreSQL and SQLite a changed `@@map` is planned as a drop and a create instead of a rename. A pipeline that needs the snapshot passes `--advance-ref <name>` on the earlier run.
-
-[^POS-88368]: **POS-88368.** `db init` and `db update` store the contract that they applied in the snapshot store only if they also move a ref. *Applies to:* Every target.
+**So a run in CI stores no snapshot, either:** `db init` and `db update` store the contract that they applied together with the ref that they move. This has a side effect. Without the snapshot, a later `db update --rename` against the same database fails, and on PostgreSQL and SQLite a changed `@@map` is planned as a drop and a create instead of a rename. A pipeline that needs the snapshot passes `--advance-ref <name>` on the earlier run.
 
 **A deploy that takes its connection from `prisma.config.ts` and isn't recognized as CI does write `db.json`,** for example at the start of a container or on a server with a checkout. Such a deploy has to pass `--no-advance-ref`, or name its database with `--db`.
 
@@ -133,9 +131,9 @@ A developer plans a migration, runs it, and plans the next one. The second plan 
 [^POS-34483]: **POS-34483.** If `db init`, `db update` or `db migrate` can't write the ref after the database has changed, this must be a warning, and the command exits 0. *Applies to:* Every target. `db sign` fails instead.
 [^POS-80913]: **POS-80913.** The warning that a ref couldn't be written must name a command that writes it later. *Applies to:* `db init`, `db update` and `db migrate`.
 
-**What can be checked is checked before the database changes:** the ref's name, and whether the types of the contract can be written for its snapshot.[^POS-76766] A snapshot store that can't be read stops `db migrate` at this point, because it reads the store to plan. `db init` and `db update` find it only afterwards, and report it as the warning above.
+**What can be checked is checked before the user's schema changes:** the ref's name, and whether the types of the contract can be written, if the snapshot store doesn't have it yet.[^POS-76766] A snapshot store that can't be read stops `db migrate` at this point, because it reads the store to plan. `db init` and `db update` find it only afterwards, and report it as the warning above.
 
-[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the types of the contract can be written for its snapshot, before it changes the database. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. That a ref or snapshot can't be written is found only afterwards, and so is a snapshot store that can't be read, except by `db migrate`, which reads it to plan and refuses.
+[^POS-76766]: **POS-76766.** A command that moves a ref must check the name of the ref, and that the types of the contract can be written for its snapshot, before it changes the user's schema. *Applies to:* `db init`, `db update`, `db migrate` and `db sign`. The types are checked only if they still have to be written. `db migrate` may have brought Prisma's own tables up to date before. That a ref or snapshot can't be written is found only afterwards, and so is a snapshot store that can't be read, except by `db migrate`, which reads it to plan and refuses.
 
 #### The empty contract
 
@@ -165,9 +163,9 @@ A dry run of `db init`, `db update` or `db migrate` reports the ref that the run
 
 ### `migration ref set`
 
-**`migration ref set <ref> <contract>` points a ref to a contract that is in the migration graph,**[^POS-96249] and the user always has to name the contract.[^POS-52602] A default is too dangerous, because it could change `production` by mistake. The command is called `set` and not `move`, because a ref is a value that is written, whereas a database moves along the graph.
+**`migration ref set <ref> <contract>` points a ref to a contract at which a migration ends,**[^POS-96249] and the user always has to name the contract.[^POS-52602] A default is too dangerous, because it could change `production` by mistake. The command is called `set` and not `move`, because a ref is a value that is written, whereas a database moves along the graph.
 
-[^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract that is not in the migration graph. *Applies to:* Every ref of the application. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
+[^POS-96249]: **POS-96249.** `migration ref set` must refuse a contract at which no migration ends. *Applies to:* Every ref of the application, also for a contract at which a migration only starts. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 [^POS-52602]: **POS-52602.** `migration ref set` must not have a default for the contract. *Applies to:* Every ref.
 
 **If `<contract>` is another ref, this is a promotion, and the ref then requires the invariants of both.**[^POS-73218] Suppose that `production` requires the data invariant of a hotfix that never went through `staging`. `migration ref set production staging` keeps it, adds those that `staging` requires, and names what it added. A copy of `staging`'s list would silently drop the hotfix, and `production`'s own list alone would let a deploy skip a data invariant that `staging` required. The ref keeps its own policies.[^POS-64511] If `<contract>` is a hash or a migration, the invariants stay as they are.
@@ -197,12 +195,12 @@ dataProtection.dataLoss:  data-loss-with-consent (default)  →  data-loss-forbi
 - **These commands change only the file, and never connect to a database.**[^POS-68309] The database takes on the policies [in a deploy with `--permit-policy-change`](changing-a-database.md#how-the-policies-change).
 - **They aren't part of the control API,** because a pipeline only deploys.[^POS-24100]
 - **Every command that writes a ref keeps the fields that it doesn't change,**[^POS-64511] and sorts the invariants, one on each line.[^POS-79730] So two branches that add the same ids write the same file.
-- **`migration ref policy set` labels each change `tightens` or `loosens`,** and refuses an invalid value before it touches the file.[^POS-19487]
+- **`migration ref policy set` labels each setting that it writes as `tightens`, `loosens` or `unchanged`,** and refuses an invalid value before it touches the file.[^POS-19487]
 
 [^POS-68309]: **POS-68309.** `migration ref policy` and `migration ref invariant` must change only the file of the ref, and never connect to a database. *Applies to:* All of their subcommands.
 [^POS-24100]: **POS-24100.** What `migration ref policy` and `migration ref invariant` do must not be part of the control API. *Applies to:* All of their subcommands.
 [^POS-79730]: **POS-79730.** Every command that writes a ref must sort its invariants. *Applies to:* Every ref, also one that somebody edited by hand.
-[^POS-19487]: **POS-19487.** `migration ref policy set` must refuse an invalid value before it changes the file, and label each change that it makes to a policy as `tightens` or `loosens`. *Applies to:* Every setting. If the ref declared nothing, the change is compared with the default.
+[^POS-19487]: **POS-19487.** `migration ref policy set` must refuse an invalid value before it changes the file, and label each setting that it writes as `tightens`, `loosens` or `unchanged`. *Applies to:* Every setting. If the ref declared nothing, the new value is compared with the default.
 
 **`migration ref policy` is no way around the policies.** It can do nothing that a text editor can't. The policies stop mistakes and not intent, and the command makes a mistaken edit less likely.
 
