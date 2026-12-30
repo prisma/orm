@@ -21,7 +21,7 @@ Where internal terminology currently diverges from the desired user-facing term,
 
 A verifiable agreement between an application and its database. Users author their contract in PSL (Prisma Schema Language) or TypeScript builders — describing models, fields, relations, how they map to storage, and the [capabilities](#capability) that the application requires. The system compiles this into `contract.json` + `contract.d.ts`, which downstream tools (ORM, runtime, migrations) consume. The authored contract definition is the user's source of truth; `contract.json` is a derived build artifact in the same sense as `package-lock.json`.
 
-The application carries its contract and the database is signed with the contract's hash, making the agreement verifiable at both migration and runtime.
+The application carries its contract and the database is signed with the contract's storage hash and profile hash, making the agreement verifiable at both migration and runtime.
 
 ### Schema
 
@@ -35,7 +35,7 @@ The part of your config that tells Prisma 8 where your contract source lives and
 
 | Provider               | Description                              |
 | ---------------------- | ---------------------------------------- |
-| `prismaContract()`     | Reads a `.prisma` PSL file               |
+| `prismaContract()`     | Reads the `.prisma` files that match a pattern and begin with `// use prisma-8` |
 | `typescriptContract()` | Accepts a TypeScript-defined contract    |
 | `prisma7Schema()`, on MongoDB `prisma6Schema()` | Reads the schema of a project on an earlier version of Prisma ([From a source to the files](subjects/data-contract/emitting.md#prisma-8-can-read-the-schema-of-a-prisma-7-project-as-the-source-of-its-contract)) |
 
@@ -77,7 +77,7 @@ The compiled form of a query. Before anything touches the database, Prisma 8 com
 
 ### Adapter
 
-The piece that connects Prisma 8 to a specific database. For SQL targets, the adapter translates queries into the correct dialect. On MongoDB, it writes the command that the driver sends. An adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides.
+The part of a [target](#target) that writes statements in the language of the database. For SQL targets, it translates queries into the correct dialect. On MongoDB, it writes the command that the driver sends. An adapter provides no [capabilities](#capability): the target says what each database version provides, and the driver what its connection provides.
 
 ### Driver
 
@@ -140,7 +140,7 @@ A category of databases that share fundamental characteristics. SQL is a family 
 
 ### Framework Component
 
-The umbrella term for the five kinds of building blocks that make up a Prisma 8 configuration: **family**, **target**, **adapter**, **driver**, and **extension**. Each framework component follows the same structural pattern: a `ComponentDescriptor` (declarative metadata — identity, version, type imports) plus plane-specific descriptor and instance types (see [Descriptor](#descriptor), [Instance](#instance) in the Architecture section).
+The umbrella term for the five kinds of building blocks that make up a Prisma 8 configuration: **family**, **[target descriptor](#target-descriptor)**, **adapter**, **driver**, and **extension**. Each framework component follows the same structural pattern: a `ComponentDescriptor` (declarative metadata — identity, version, type imports) plus plane-specific descriptor and instance types (see [Descriptor](#descriptor), [Instance](#instance) in the Architecture section).
 
 Framework components are composed into stacks via `create*Stack()` functions. The framework-components package (`@internal/framework-components`) owns the base types and assembly logic that operate on framework components generically, without knowing which family or target they belong to.
 
@@ -162,7 +162,7 @@ A model that owns its own storage unit (table or collection), is no [variant](#v
 
 ### Model (Entity)
 
-A data description with unique identity and a lifecycle. Models appear in the contract's `models` section. Each model has one canonical storage location — either its own table/collection (aggregate root) or inside another model's storage (embedded). A [variant](#variant) is stored with its base: in the table or collection of the base, or, on SQL, with the fields that it adds in a table of its own, which is joined with that of the base. The distinction from value objects is identity: two Posts with the same title are still different Posts.
+A data description with unique identity and a lifecycle. Models appear in the contract's section `domain`, under their namespace. Each model has one canonical storage location — either its own table/collection (aggregate root) or inside another model's storage (embedded). A [variant](#variant) is stored with its base: in the table or collection of the base, or, on SQL, with the fields that it adds in a table of its own, which is joined with that of the base. The distinction from value objects is identity: two Posts with the same title are still different Posts.
 
 ### Value Object
 
@@ -184,7 +184,7 @@ The field on a base model that distinguishes between variant shapes in a polymor
 
 ### Variant
 
-A specialized model distinguished by a discriminator value. Variants appear as sibling models in the contract's `models` section, each with a `base` property pointing back to the base model. Variants carry only their type-specific fields; shared fields live on the base. In the SQL ORM client, a variant's collection, such as `db.Bug`, has both: it is the base's collection narrowed to the variant.
+A specialized model distinguished by a discriminator value. Variants appear in the contract's section `domain` as sibling models, each with a `base` property pointing back to the base model. Variants carry only their type-specific fields; shared fields live on the base. In the SQL ORM client, a variant's collection, such as `db.orm.public.Bug`, has both: it is the base's collection narrowed to the variant.
 
 ### Base (Model)
 
@@ -324,13 +324,13 @@ Whether a change to a database may lose data or widen who can read or write rows
 
 The word has two meanings.
 
-**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
+**In a contract,** a group of entities, such as models, tables or collections, with names of its own. It is part of the address of every entity, so `auth.User` and `public.User` are two distinct models. What a namespace is in the database differs by target: a schema on PostgreSQL, a database on MySQL and on MongoDB. A contract for MySQL, MariaDB or SQLite has only one. See [ADR 221](../architecture%20docs/adrs/ADR%20221%20-%20Contract%20IR%20two%20planes%20with%20uniform%20entity%20coordinate%20and%20pack-contributed%20entity%20kinds.md).
 
 **Of an extension,** a unique name that identifies it. Namespaces keep extensions from colliding with each other and with built-in features. You'll see them in PSL constructor expressions (`pgvector.Vector(...)`) and in the contract (`extensions.pgvector`).
 
 ### Naming Mode
 
-Where a database object's name comes from. An object is **wire-named** when Prisma 8 derives the name (see [wire name](#wire-name)), or **exact-named** when you supply the name and Prisma 8 adopts it verbatim — `map:` on an index, `@@map` on an RLS policy block. The two modes differ in how drift is detected: a wire name commits to the object's content, so comparing names is comparing content; an exact name says nothing about content, so the body is compared byte-for-byte against the database's own reprint.
+Where the name of a database object comes from whose content includes SQL text, such as an index, a check constraint or a policy. Keys and unique constraints are compared by their columns and are in neither mode. An object is **wire-named** when Prisma 8 derives the name (see [wire name](#wire-name)), or **exact-named** when you supply the name and Prisma 8 adopts it verbatim — `map:` on an index, `@@map` on an RLS policy block. The two modes differ in how drift is detected: a wire name commits to the object's content, so its SQL text needs no comparison, while the other properties of an index, such as its columns and type, are still compared; an exact name says nothing about content, so the body is compared byte-for-byte against the database's own reprint.
 
 Naming mode is independent of [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which answers a different question: whether Prisma 8 may write to the object at all.
 

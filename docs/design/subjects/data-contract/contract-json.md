@@ -19,7 +19,7 @@ x-belongs-to: /design/subjects/data-contract.md
 | Section | What it says |
 | --- | --- |
 | `formatVersion` | the version of the format in which the file is written |
-| `targetFamily`, `target` | for which kind of database, such as `sql`, and for which database, such as `postgres`, the contract is made |
+| `targetFamily`, `target` | for which kind of database, such as `sql`, and for which database, such as `postgres`, the contract is made[^POS-96247] |
 | `roots` | the models at which a query can begin |
 | `domain` | the models with their fields and relations, and the enums |
 | `storage` | what the database must have, and the storage hash |
@@ -29,6 +29,7 @@ x-belongs-to: /design/subjects/data-contract.md
 | `defaultControlPolicy` | who changes the tables, and how strictly they are checked, if a table says nothing else |
 | `meta`, `_generated` | notes for tools and readers, which no hash covers |
 
+[^POS-96247]: **POS-96247.** The contract must name its family, such as `sql`, beside its target. *Applies to:* Every contract.
 [^POS-68459]: **POS-68459.** The section `extensions` of `contract.json` must say which extensions the contract uses, and in which version. *Applies to:* Every contract.
 
 `roots` and `domain` together show which models the application has and how they are related.[^POS-48767] Nobody has to look at `storage` for this.[^POS-48767] What a value object or an enum type of PostgreSQL contains is found only in `storage`.[^POS-48767] `roots` and `domain` have the same structure for SQL and for MongoDB, so a tool can list the models of any application and follow their relations without knowing the database.[^POS-86568] What is particular to SQL or to MongoDB stands only in `storage`, and in the key `storage` of each model, which names its table and columns.[^POS-86568]
@@ -45,7 +46,7 @@ The section is `domain` or `storage`.[^POS-35012] The path in the file follows t
 
 A relation, a foreign key or a field that holds a value object refers to its target by the address, and states the namespace also if it is the same one: `{ "namespace": "public", "model": "Order" }`.[^POS-38643] If this were a text, such as `public.Order`, every reader would have to take it apart, and no name could have a dot in it.[^POS-38643]
 
-[^POS-38643]: **POS-38643.** A relation, a foreign key, or a field that holds a value object must refer to its target by its address as an object, and always state the namespace, also if it is the same one. *Applies to:* Every such reference in `contract.json`. It is never a text such as `public.Order`.
+[^POS-38643]: **POS-38643.** A relation, a foreign key, or a field that holds a value object must refer to its target by its address as an object, and always state the namespace, also if it is the same one. *Applies to:* Every such reference in `contract.json`. The entries of `roots`, `variants` and `base` refer in the same way. It is never a text such as `public.Order`.
 
 Entries in `domain` can refer to `storage`, but not the reverse.[^POS-85625] So a migration can work with `storage` alone.[^POS-85625]
 
@@ -75,7 +76,7 @@ A value object can contain others, and also itself, as an item of a menu contain
 
 A *relation* leads from a model to another one, such as from an order to its customer, and has a name on the model where it starts. It says how many records there can be on each side, and which fields connect the two models.[^POS-49494]
 
-[^POS-49494]: **POS-49494.** A relation must state its name on the model where it starts, how many records there can be on each side, and which fields connect the two models. *Applies to:* Every relation.
+[^POS-49494]: **POS-49494.** A relation must state its name on the model where it starts, how many records there can be on each side, and which fields connect the two models. *Applies to:* Every relation. One to an owned model states no fields.
 
 The model whose table has the foreign key states it in full. `Order` does this with `@relation(fields: [customerId], references: [id])`. On `Customer`, the line `orders Order[]` is the *back-reference*, which gives the same connection a name from the other side. A back-reference is optional.[^POS-31231] If it is missing, the ORM client can't load the orders of a customer.[^POS-31231] The SQL query builder still can, because it joins any columns. Prisma ORM never adds a back-reference by itself: it would have to invent the name, and if a model had two foreign keys to `Customer`, both would get the same one ([ADR 319](../../../architecture%20docs/adrs/ADR%20319%20-%20Prisma%208%20never%20derives%20a%20back-reference.md)).[^POS-31231]
 
@@ -88,29 +89,28 @@ A foreign key can also say what the database does with an order if its customer 
 
 If a record on each side can have many on the other, as products can have several tags and tags several products, the relation goes through a table between the two.[^POS-92871] The team writes a model for this table, too, such as `ProductTag`, with a foreign key to each side ([ADR 267](../../../architecture%20docs/adrs/ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).[^POS-92871]
 
-[^POS-92871]: **POS-92871.** A relation with many records on both sides must go through a table for which the author writes a model. *Applies to:* Every such relation on a SQL database, with a foreign key to each side.
+[^POS-92871]: **POS-92871.** A relation with many records on both sides must go through a table for which the author writes a model. *Applies to:* Every such relation on a SQL database, with a foreign key to each side. If the source is the schema of a Prisma 7 project, the model is made from it.
 
 ## A table is called like its model unless the team writes another name
 
 Another name for a single table or column is written with `@@map` or `@map`.[^POS-13164] In TypeScript, the team can also state one rule for all tables or columns, such as snake case. Prisma ORM applies it because the team has written it, and never by itself ([ADR 181](../../../architecture%20docs/adrs/ADR%20181%20-%20Contract%20authoring%20DSL%20for%20SQL%20TS%20authoring.md)).[^POS-13164] If a contract is made from an existing database, `@@map` is written wherever the name of the model differs from the name of the table.[^POS-17776]
 
-[^POS-13164]: **POS-13164.** A table must be called exactly what its model is called, and a column what its field is called, unless the author states another name. *Applies to:* Every table, column and MongoDB collection. Prisma ORM never changes upper and lower case by itself. `@@map` and `@map` state another name for one of them, and in TypeScript, the author can also state one rule for all. *Why:* [Data contract](../data-contract.md#the-contract-describes-each-model-and-separately-how-the-database-stores-it)
+[^POS-13164]: **POS-13164.** A table must be called exactly what its model is called, and a column what its field is called, unless the author states another name. *Applies to:* Every table, column and MongoDB collection. A variant without a name of its own is stored in the table of its base. Prisma ORM never changes upper and lower case by itself. `@@map` and `@map` state another name for one of them, and in TypeScript, the author can also state one rule for all. *Why:* [Data contract](../data-contract.md#the-contract-describes-each-model-and-separately-how-the-database-stores-it)
 [^POS-17776]: **POS-17776.** If a contract is made from an existing database, `@@map` must be written wherever the name of a model differs from that of its table. *Applies to:* `contract infer`.
 
 A column type can get a short name in the source, an *alias*. The alias isn't in `contract.json`: each column has the type itself.[^POS-18404]
 
 [^POS-18404]: **POS-18404.** An alias for a column type must not appear in `contract.json`: each column has the type itself. *Applies to:* Every alias, also one from a `types` block of a Prisma schema. *Why:* [Prisma Schema Language](prisma-schema-language.md#a-column-type-can-have-arguments-and-can-get-a-short-name)
 
-If the source is the schema of a Prisma 7 project, fields and models can be marked there with `@ignore` and `@@ignore`. The contract then has columns that belong to no field, and tables without a model. They stand only in `storage`.[^POS-72899] So migrations create and check them, but the ORM client neither returns them nor writes to them ([ADR 267](../../../architecture%20docs/adrs/ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).[^POS-72899] The languages of Prisma 8 have no way to write this.[^POS-34249]
+If the source is the schema of a Prisma 7 project, fields and models can be marked there with `@ignore` and `@@ignore`. The contract then has columns that belong to no field, and tables without a model. They stand only in `storage`.[^POS-72899] So migrations create and check them, but the ORM client neither returns them nor writes to them ([ADR 267](../../../architecture%20docs/adrs/ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).[^POS-72899] The languages of Prisma 8 have no way to write this.
 
-[^POS-72899]: **POS-72899.** Migrations must create and check columns without a field and tables without a model, and the ORM client must neither return them nor write to them. *Applies to:* Contracts from the schema of a Prisma 7 project with `@ignore` or `@@ignore`. They stand only in `storage`.
-[^POS-34249]: **POS-34249.** The languages of Prisma 8 must have no way to write a column without a field or a table without a model. *Applies to:* The Prisma Schema Language and TypeScript.
+[^POS-72899]: **POS-72899.** Migrations must create and check columns without a field and tables without a model, and the ORM client must neither return them nor write to them. *Applies to:* Contracts from the schema of a Prisma 7 project, for example with `@ignore`, `@@ignore` or `Unsupported(…)`. They stand only in `storage`.
 
 ## A model that is stored inside another one names that one as its owner
 
 A shop on MongoDB, for example, may keep the items of an order inside the document of the order. The model of an item then has the entry `"owner": "Order"`, which always means the `Order` in the namespace of the item.[^POS-52373] That it belongs to an order is a fact about the item, and so it stands there. In which field of the document the items are is a question of storage. So it stands in the model `Order`, in its key `storage`, under `relations`.[^POS-52373] On SQL, a column takes the place of this field. The relation from the order to its items says nothing about storage.[^POS-52373]
 
-[^POS-52373]: **POS-52373.** A model that is stored inside another one must name that one as its `owner`, and the owner must say in its key `storage` where. *Applies to:* Every owned model. `owner` always means the model of this name in the same namespace. The relation says nothing about storage.
+[^POS-52373]: **POS-52373.** A model that is stored inside another one must name that one as its `owner`, and the owner must say in its key `storage` where. *Applies to:* Every owned model, on MongoDB in a field of the document, and on SQL databases in a column. The relation says nothing about storage.
 
 An item can in turn own other models. But a record must not have a second place where it is kept, so the contract refuses these:
 
@@ -140,15 +140,15 @@ The contract speaks of a base and of variants, and not of inheritance.[^POS-4860
 
 If `CardPayment` shares the table of `Payment`, an index on a field that only it has would also cover the rows of the other payments. A unique one would then mean something wrong. On SQL, a unique constraint on such a field is therefore refused, and also an index without a condition.[^POS-66292] The one exception is the index of a foreign key.[^POS-66292] The team writes the condition itself, such as `` where: sql`type = 'card'` ``.[^POS-66292] On MongoDB, Prisma ORM adds it ([ADR 173](../../../architecture%20docs/adrs/ADR%20173%20-%20Polymorphism%20via%20discriminator%20and%20variants.md)).[^POS-62067]
 
-[^POS-66292]: **POS-66292.** A unique constraint, or an index without a condition, on a field that only one variant has must be refused if the variant shares the table of its base. *Applies to:* SQL databases. The index of a foreign key is the one exception. The author writes the condition of the index.
+[^POS-66292]: **POS-66292.** A unique constraint, or an index without a condition, on a field that only one variant has must be refused if the variant shares the table of its base. *Applies to:* SQL databases. The index of a foreign key is the one exception. The author writes the condition of the index. On MySQL and MariaDB, which have no such indexes, the author declares the field and its index on the base, or gives the variant a table of its own.
 [^POS-62067]: **POS-62067.** Prisma ORM must add the condition for its variant to an index on a field that only one variant has. *Applies to:* MongoDB.
 
 ## A foreign key names the index or key that covers its columns, unless the team has declined this
 
 To find the orders of a customer quickly, the database needs an index on `customerId`. The primary key or a unique constraint can also do this, if it begins with this column.[^POS-20847] The contract says which one it is, so nobody has to work it out.[^POS-63298] If the team has declined the index with `index: false`, the entry is missing.[^POS-63298] This is the foreign key of `Order`, with its index:
 
-[^POS-20847]: **POS-20847.** Prisma ORM must give each foreign key an index, unless the author declines it with `index: false` or the primary key or a unique constraint covers its columns. *Applies to:* Every foreign key on a SQL database. The schema of an earlier Prisma version is taken as it is. *Why:* [Data contract](../data-contract.md#the-contract-says-which-tables-and-indexes-the-database-must-have-and-not-how-prisma-orm-creates-or-queries-them)
-[^POS-63298]: **POS-63298.** The index of a foreign key must stand in the contract as an entry with a name of its own, to which the foreign key refers. *Applies to:* Every foreign key on a SQL database. There is no entry such as `index: true` at the foreign key. If the author has declined the index, the reference is missing. *Why:* [Data contract](../data-contract.md#the-contract-says-which-tables-and-indexes-the-database-must-have-and-not-how-prisma-orm-creates-or-queries-them)
+[^POS-20847]: **POS-20847.** Prisma ORM must give each relation with a foreign key an index on its columns, unless the author declines it with `index: false` or names another index or key that serves it. *Applies to:* SQL databases, also with `constraint: false`. The index is left out if the primary key, a unique constraint or a unique index without a condition has exactly its columns. The schema of an earlier Prisma version is taken as it is. *Why:* [Data contract](../data-contract.md#the-contract-says-which-tables-and-indexes-the-database-must-have-and-not-how-prisma-orm-creates-or-queries-them)
+[^POS-63298]: **POS-63298.** A foreign key must name the index, the primary key or the unique constraint that serves it, and an index must stand in the contract as an entry with a name of its own. *Applies to:* Every foreign key on a SQL database. There is no entry such as `index: true` at the foreign key. If the author has declined the index, the reference is missing. *Why:* [Data contract](../data-contract.md#the-contract-says-which-tables-and-indexes-the-database-must-have-and-not-how-prisma-orm-creates-or-queries-them)
 
 ```json
 "foreignKeys": [
@@ -179,35 +179,36 @@ The foreign key then names what is left.[^POS-21912] None of this is done if the
 
 The name of the index above ends in a hash of its content.[^POS-12536] An index with another condition thus has another name, and so do two versions of a check constraint. `db verify` and `migration plan` look for the name.[^POS-12536] The reason is PostgreSQL: it rewrites the SQL text of a condition or a check when it stores it, so this text can't be compared with the one in the contract. What isn't such a text, the columns, the type, the options and whether the index is unique, is also compared.[^POS-12536]
 
-[^POS-12536]: **POS-12536.** `db verify` and `migration plan` must recognize an index or a check constraint by its name, which ends in a hash of its content, and also compare what isn't SQL text. *Applies to:* PostgreSQL's rewriting of SQL text is the reason. The columns, the type, the options and whether an index is unique are compared. A name that the author has written with `map:` has no hash.
+[^POS-12536]: **POS-12536.** `db verify` and `migration plan` must recognize an index or a check constraint by its name, which ends in a hash of its content. *Applies to:* Indexes and check constraints on SQL databases. For an index, the columns, the type, the options and whether it is unique are compared, too. A name that the author has written with `map:` has no hash.
 
 If the team has written an exact name with `map:`, as for an index that exists already, the name says nothing about the content. Then the text is compared as well ([ADR 243](../../../architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md), [ADR 244](../../../architecture%20docs/adrs/ADR%20244%20-%20Check%20constraints%20are%20opaque%20wire-named%20expressions.md)).[^POS-84519]
 
-[^POS-84519]: **POS-84519.** If the author has written the exact name of an index or a check with `map:`, `db verify` must also compare its SQL text. *Applies to:* Such as an index that exists already, because the name says nothing about the content.
+[^POS-84519]: **POS-84519.** If the author has written the exact name of an index or a check with `map:`, `db verify` must also compare its SQL text. *Applies to:* Indexes and check constraints on SQL databases, such as an index that exists already, because the name says nothing about the content.
 
 A primary key, a foreign key or a unique constraint has no such text, and is compared by what it consists of, above all its columns.[^POS-41263] The contract can record a name for it, but a database in which it is called something else satisfies the contract as well.[^POS-41263]
 
-[^POS-41263]: **POS-41263.** A primary key, a foreign key or a unique constraint must be compared by what it consists of, above all its columns, and not by its name. *Applies to:* Every such key. A database in which it has another name than in the contract satisfies the contract as well.
+[^POS-41263]: **POS-41263.** `db verify` must compare a primary key, a foreign key or a unique constraint by what it consists of, above all its columns, and not by its name. *Applies to:* SQL databases. A database in which such a key has another name than in the contract satisfies the contract as well.
 
 ## `contract.json` leaves out entries that say nothing new, so equal contracts have equal hashes
 
 The storage hash covers the text of the section `storage`. So the same meaning must always give the same text.[^POS-97509] Each family of databases, such as SQL, therefore has a list of entries that mean the same as no entry at all, and never writes them.[^POS-97509] For SQL, this list has, for example, the empty parameters of a column type without any, `"many": false`, which says that a column holds no list, and `onDelete` with the value `noAction`.[^POS-97509] `"unique": false` of an index isn't on it, so it is always written.[^POS-97509] The family also sorts the lists whose order means nothing, such as the indexes of a table ([ADR 010](../../../architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md)).[^POS-65579]
 
-[^POS-97509]: **POS-97509.** The same meaning must always give the same text in `contract.json`, so each family must have a list of entries that mean the same as no entry, and never write them. *Applies to:* Every contract. For SQL, these are for example `"many": false` and `onDelete` with the value `noAction`, but not `"unique": false` of an index.
+[^POS-97509]: **POS-97509.** Each family must have a list of entries that mean the same as no entry, and never write them, so that the same meaning gives the same text in `contract.json`. *Applies to:* Every contract. For SQL, these are for example `"many": false` and `onDelete` with the value `noAction`, but not `"unique": false` of an index. The exception is what the family doesn't understand, such as an option of an index.
 [^POS-65579]: **POS-65579.** The family must sort the lists whose order means nothing. *Applies to:* Every contract, for example the indexes of a table.
 
 What isn't on the list stays as the team has written it.[^POS-25891] An option of an index, for example, belongs to the target or the extension that brought the kind of index, and only this one knows what it means. If the team writes `fastupdate: false`, leaving it out would change the index, because PostgreSQL turns the option on by default. This has a price: an option that is written out although it is the default gives another hash, and with it a migration that changes no setting.[^POS-25891] For an index, this migration may only rename it, but it may also build it anew.
 
 [^POS-25891]: **POS-25891.** What isn't on the family's list of entries to leave out must stay in the contract as the author has written it. *Applies to:* Every entry, such as an option of an index, which only the target or extension understands that brought the kind of index. An option that is written out although it is the default gives another hash.
 
-What an extension writes in the section `extensions` is in no hash.[^POS-84596] What it adds to `storage` is covered by the storage hash, like everything else there.[^POS-84596] If a reader doesn't know an extension, it keeps the content of its section and doesn't interpret it.[^POS-85174]
+What an extension writes in the section `extensions` is in no hash.[^POS-91903] What it adds to `storage` is covered by the storage hash, like everything else there.[^POS-35870] If a reader doesn't know an extension, it keeps the content of its section and doesn't interpret it.[^POS-85174]
 
-[^POS-84596]: **POS-84596.** What an extension writes in the section `extensions` must be in no hash, and what it adds to `storage` must be covered by the storage hash. *Applies to:* Every extension.
+[^POS-91903]: **POS-91903.** What an extension writes in the section `extensions` of `contract.json` must be in no hash. *Applies to:* Every extension.
+[^POS-35870]: **POS-35870.** What an extension adds to `storage` must be covered by the storage hash. *Applies to:* Every extension.
 [^POS-85174]: **POS-85174.** A reader that doesn't know an extension must keep the content of its section and not interpret it. *Applies to:* Every reader of `contract.json`, for the section `extensions`.
 
 No hash covers the family or the target.[^POS-62493] Prisma ORM only compares hashes within one project, which has only one target, or with those of its extensions. If a contract is used for the wrong database, a separate check refuses it.[^POS-36459]
 
-[^POS-62493]: **POS-62493.** A contract must have three hashes, each computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Applies to:* Every contract. No hash covers `domain`, `meta`, the family or the target. *Why:* [Data contract](../data-contract.md#prisma-orm-verifies-a-database-by-the-contracts-hashes-and-db-verify-also-compares-the-schema)
+[^POS-62493]: **POS-62493.** A contract must have three hashes, each computed from one section of the file: the storage hash of `storage`, the profile hash of the required capabilities, and the execution hash of `execution`. *Applies to:* Every contract. One without the section `execution` has no execution hash, and nothing compares this hash. No hash covers `domain`, `meta`, the family or the target. *Why:* [Data contract](../data-contract.md#prisma-orm-verifies-a-database-by-the-contracts-hashes-and-db-verify-also-compares-the-schema)
 [^POS-36459]: **POS-36459.** The contract must name its target, and a client must refuse a contract that names another one. *Applies to:* Every contract and every client. MySQL and MariaDB are two targets. *Why:* [Databases: An application names its database in two files, and a mismatch is refused](../databases.md#an-application-names-its-database-in-two-files-and-a-mismatch-is-refused), [Databases: MariaDB's target reuses MySQL's and replaces only what differs](../databases.md#mariadbs-target-reuses-mysqls-and-replaces-only-what-differs), [MySQL and MariaDB](../databases/mysql-and-mariadb.md#mariadb-has-its-own-target-so-that-a-contract-says-which-of-the-two-databases-it-is-for)
 
 ## The prefix of a capability says whether the database or the connection must provide it
@@ -227,7 +228,7 @@ The team can leave out a capability that it doesn't want to use.[^POS-26767] It 
 Once a capability is published, its meaning doesn't change.[^POS-74545] The lists that Prisma ORM brings, such as `postgres18`, don't change within a major version either, so a contract that nobody edits goes on requiring the same.[^POS-21181]
 
 [^POS-74545]: **POS-74545.** A published capability must keep its meaning for good, and a new meaning needs a new key. *Applies to:* Every key that Prisma ORM publishes. *Why:* [Capabilities](../databases/capabilities.md#a-key-keeps-its-meaning-for-good-and-a-supplied-list-stays-the-same-within-a-major-version)
-[^POS-21181]: **POS-21181.** A supplied list of capabilities must not change within a major version of Prisma ORM. *Applies to:* Every list for a version of a database, such as `postgres17`. A new capability can come in a minor release only together with the list for a newly supported version. *Why:* [Capabilities](../databases/capabilities.md), [Capabilities: A key keeps its meaning for good, and a supplied list stays the same within a major version](../databases/capabilities.md#a-key-keeps-its-meaning-for-good-and-a-supplied-list-stays-the-same-within-a-major-version)
+[^POS-21181]: **POS-21181.** A supplied list of capabilities must not change within a major version of Prisma ORM. *Applies to:* Every list for a version of a database, such as `postgres17`, and for a driver, such as `postgresDriver`. A new capability of a database can come in a minor release only together with a new list, such as the one for a newly supported version. *Why:* [Capabilities](../databases/capabilities.md), [Capabilities: A key keeps its meaning for good, and a supplied list stays the same within a major version](../databases/capabilities.md#a-key-keeps-its-meaning-for-good-and-a-supplied-list-stays-the-same-within-a-major-version)
 
 For an SQL database, a contract without a list is refused, and one with an empty list too.[^POS-33714][^POS-69119] The functions of the SQL family, on which the package for a database builds, are less strict: they accept an empty list, by which somebody states that the contract requires nothing.[^POS-69119]
 
@@ -238,11 +239,11 @@ For an SQL database, a contract without a list is refused, and one with an empty
 
 To plan a migration, Prisma ORM reads contracts that an earlier release has written, perhaps years ago. It checks only their structure.[^POS-24030] If a rule has been added since then, such a contract may break it, and the user needs exactly this contract to plan the change that puts it right.[^POS-24030]
 
-[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release has written. Only their structure is checked. A client refuses such a contract. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-without-running-any-code-of-the-application)
+[^POS-24030]: **POS-24030.** Prisma ORM must be able to plan a migration from a stored contract that breaks a rule which was added later. *Applies to:* Contracts that an earlier release has written. Only their structure is checked. A client for a SQL database refuses such a contract, while one for MongoDB still runs a contract that 8.0.1 wrote. *Why:* [Data contract](../data-contract.md#tools-read-contractjson-without-running-any-code-of-the-application)
 
 A contract that an application gives to its client must also contain nothing that the client can't work with.[^POS-86210] Each field has to have the type of its column, and a model with variants has to be stored in a way that the client can read and write.[^POS-86210] `contract emit` refuses the same mistakes, so they are usually found there.[^POS-86210]
 
-[^POS-86210]: **POS-86210.** A contract that an application gives to its client must contain nothing that the client can't work with. *Applies to:* Every contract: each field has the type of its column, and a model with variants is stored in a way that the client can read and write. `contract emit` refuses the same mistakes.
+[^POS-86210]: **POS-86210.** A contract that an application gives to its client must contain nothing that the client can't work with. *Applies to:* Every contract for a SQL database: each field has the type of its column, and a model with variants is stored in a way that the client can read and write. `contract emit` refuses the same mistakes.
 
 A contract that is read back is the same as the one that was written, and gives the same hashes.[^POS-21192] So Prisma ORM can compute a hash again and compare it with the one that is stored.[^POS-21192] If somebody has changed `storage` or the list of capabilities by hand, it no longer matches. A change to the models in `domain` doesn't show in this way, because no hash covers them. It shows in CI, which emits the contract again.
 

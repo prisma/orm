@@ -19,7 +19,7 @@ A *target*, the support for one database, consists of a target descriptor, an ad
 A *[descriptor](../../glossary.md#descriptor)* is an immutable object that says what a part contributes and to which family and target it belongs.[^POS-13269] Its function `create()` makes the part that does the work, the *instance*.[^POS-13269] Everything that changes, such as an open connection, is in the instance.[^POS-13269] So a tool can import the config of an application and read it, without connecting to a database.[^POS-47571]
 
 [^POS-13269]: **POS-13269.** The descriptor of a part must be an immutable object that says what the part contributes and to which family and target it belongs, and everything that changes must be in the instance. *Applies to:* Target descriptors, adapters and drivers. The function `create()` makes the instance.
-[^POS-47571]: **POS-47571.** Importing a part of a target must neither connect to a database nor change anything. *Applies to:* Every descriptor, so that a tool can read the config of an application.
+[^POS-47571]: **POS-47571.** Importing a part of a target must neither connect to a database nor change anything. *Applies to:* Every descriptor, so that a tool can read the config of an application. The one exception is PostgreSQL's entry point for the commands, which sets the fallback for `Temporal`.
 
 Each part has two descriptors, in entry points of their own: one for the commands, which belong to the *control plane* (`/control`), and one for queries in the application, the *execution plane* (`/runtime`).[^POS-35739] This is also true of the target descriptor.[^POS-35739] The IDs are literal types in TypeScript. That is what makes it a type error to combine parts of different databases ([ADR 151](../../../architecture%20docs/adrs/ADR%20151%20-%20Control%20Plane%20Descriptors%20and%20Instances.md), [ADR 152](../../../architecture%20docs/adrs/ADR%20152%20-%20Execution%20Plane%20Descriptors%20and%20Instances.md)).[^POS-88731]
 
@@ -28,7 +28,7 @@ Each part has two descriptors, in entry points of their own: one for the command
 
 An instance is known only by its interface.[^POS-23428] The class behind it isn't exported, so it can be exchanged.[^POS-23428]
 
-[^POS-23428]: **POS-23428.** An instance must be known only by its interface, and the class behind it must not be exported. *Applies to:* Every part of a target.
+[^POS-23428]: **POS-23428.** An instance must be known only by its interface, and the class behind it must not be exported. *Applies to:* Every part of a target. A class that another package has to extend is exported for that alone, and never to depend on it as a type.
 
 ## The commands find what they need from a target as properties of its target descriptor
 
@@ -67,13 +67,13 @@ Query code goes one step further: it states what is meant, such as a lateral joi
 [^POS-98066]: **POS-98066.** The adapter must quote the names of tables and columns by fixed rules, so that a name can't be taken for SQL. *Applies to:* Every adapter for a SQL database. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database)
 [^POS-92990]: **POS-92990.** The adapter must form aliases in the same way every time, and write columns, conditions and joins in a fixed order. *Applies to:* Every adapter for a SQL database.
 [^POS-61670]: **POS-61670.** The adapter must put nothing into a statement that changes by itself, such as the time or a random name. *Applies to:* Every adapter, so that tests can compare the exact text and equal queries can be recognized by a hash. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database)
-[^POS-33500]: **POS-33500.** With the same version of the adapter, the same query must always give the same SQL. *Applies to:* Every query on SQL databases, also from a way to write queries that a package adds. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [Plans, and new ways to write a query](../queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
+[^POS-33500]: **POS-33500.** With the same contract and the same version of the adapter, the same query must always give the same statement. *Applies to:* Every query on every database, also from a way to write queries that a package adds. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [Plans, and new ways to write a query](../queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
 [^POS-15498]: **POS-15498.** The adapter must decide from the types of the values in a query what to write, and never from the values themselves. *Applies to:* Every adapter for a SQL database.
 [^POS-89787]: **POS-89787.** No code may decide anything by the ID that an adapter has for its own version. *Applies to:* Every adapter. The ID helps with diagnosis.
 
 Tests compare the text exactly for a set of typical queries.[^POS-43751] Where a query depends on a capability, they compare it with the capability and without it.[^POS-43751] A change in what a query does or returns is a breaking change.[^POS-97380] The text alone may change in any release.[^POS-97380]
 
-[^POS-43751]: **POS-43751.** Tests must compare the exact text that an adapter writes for a set of typical queries, with and without a capability where one matters. *Applies to:* Every adapter for a SQL database. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database)
+[^POS-43751]: **POS-43751.** Tests must compare the exact text that an adapter writes for a set of typical queries, with and without a capability where one matters. *Applies to:* Every adapter for a SQL database.
 [^POS-97380]: **POS-97380.** A change in what a query does or returns is a breaking change, while the text of its statement alone may change in any release. *Applies to:* Every adapter for a SQL database.
 
 An adapter adds nothing to the contract and changes nothing in it.[^POS-50099] Nor does it have to choose by the capabilities in it: this has happened before, when the plan was built.[^POS-11371] It may read them to refuse a plan that the contract doesn't allow.[^POS-11371] PostgreSQL's adapter does so with locks on rows, in case somebody has put a plan together by hand.
@@ -84,7 +84,7 @@ An adapter adds nothing to the contract and changes nothing in it.[^POS-50099] N
 If an adapter can't write something, it reports an error that says so.[^POS-99760] It may choose another form by itself only if this is still one statement with the same meaning.[^POS-83517]
 
 [^POS-99760]: **POS-99760.** If an adapter can't write something, it must report an error that says so. *Applies to:* Every adapter. It may choose another form by itself only if this is still one statement with the same meaning.
-[^POS-83517]: **POS-83517.** The adapter must neither change what the statement in a plan does nor make several statements of it. *Applies to:* Every plan on SQL databases. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [Queries](../queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs)
+[^POS-83517]: **POS-83517.** The adapter must neither change what the statement in a plan does nor make several statements of it. *Applies to:* Every plan on every database. *Why:* [Databases](../databases.md#the-adapter-writes-each-plan-as-one-statement-in-the-language-of-its-database), [Queries](../queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs)
 
 What only the adapter can know, it decides.[^POS-26275] PostgreSQL can't always tell the type of a parameter, so its adapter writes a cast, such as `$1::vector`, unless the type is one that PostgreSQL recognizes reliably.[^POS-26275] A list always gets one. The author of a type has nothing to set for this ([ADR 205](../../../architecture%20docs/adrs/ADR%20205%20-%20SQL%20cast%20emission%20is%20adapter%20policy.md)).[^POS-26275]
 
@@ -123,7 +123,7 @@ Libraries such as `pg` and `mongodb` are *peer dependencies*: the application li
 The application exchanges some objects of these libraries with Prisma ORM, such as an `ObjectId`. Prisma ORM exports these classes again, as they are, so that the application imports them from the package for its database.[^POS-67159] A few have no such export yet, such as `Pool` and `Client` of `pg`, and are imported from the library.[^POS-67159] Prisma ORM doesn't wrap the classes, because then each value would have to be converted at the boundary.[^POS-67159] This works only with a single major version, because classes of two versions aren't the same for `instanceof`. Types for the options of a library aren't exported again, and no public type of Prisma ORM is built from them, because they would change with the installed version.[^POS-66459]
 
 [^POS-67159]: **POS-67159.** Prisma ORM must export the classes of a database library whose objects the application exchanges with it, as they are and without wrapping them. *Applies to:* For example `ObjectId`. A few have no such export yet, such as `Pool` and `Client` of `pg`.
-[^POS-66459]: **POS-66459.** Prisma ORM must not export the types for the options of a database library, and build no public type from them. *Applies to:* Every library that is a peer dependency, because these types change with the installed version.
+[^POS-66459]: **POS-66459.** Prisma ORM must not export the types for the options of a database library, and build no public type from them. *Applies to:* Every library that is a peer dependency, because these types change with the installed version. The exceptions are `createPgPool` and `createPgClient` of PostgreSQL's driver.
 
 ## A command such as `contract infer` asks whether the family supports it
 

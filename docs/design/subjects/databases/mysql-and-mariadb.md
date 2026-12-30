@@ -30,12 +30,13 @@ MySQL and MariaDB each have a target, and both belong to the SQL family. MariaDB
 
 **The list of capabilities** is shorter for MariaDB:
 
-- MariaDB can't use a value of the outer query everywhere inside a subquery.[^POS-47228]
-- If a list of records in JSON gets too long, MariaDB cuts it short, with only a warning.[^POS-47228] MySQL reports an error.
+- MariaDB can't use a value of the outer query everywhere inside a subquery.[^POS-40477]
+- If a list of records in JSON gets too long, MariaDB cuts it short, with only a warning.[^POS-79999] MySQL reports an error.
 
-[^POS-47228]: **POS-47228.** MariaDB's list of capabilities must leave out that a subquery can use a value of the outer query everywhere, and that a long JSON list is never cut short. *Applies to:* MariaDB. So the ORM client loads related records there with a query for each relation.
+[^POS-40477]: **POS-40477.** MariaDB must not provide the capability `db.outerReferencesInDerivedTables`. *Applies to:* MariaDB, because it can't use a value of the outer query everywhere inside a subquery. So the ORM client loads related records there with a query for each relation.
+[^POS-79999]: **POS-79999.** MariaDB must not provide the capability `db.jsonAggWithoutTruncation`. *Applies to:* MariaDB, because it cuts a list in JSON short that gets too long, with only a warning. So the ORM client loads related records there with a query for each relation.
 
-Without these capabilities, the ORM client loads related records with a query for each relation, and not all in one.[^POS-47228]
+Without these capabilities, the ORM client loads related records with a query for each relation, and not all in one.[^POS-40477][^POS-79999]
 
 MariaDB also has `RETURNING` for `INSERT` and `DELETE`, but not for `UPDATE`. The key `db.returning` stands for all three, so it isn't on MariaDB's list.[^POS-83633] MySQL has no `RETURNING` at all.
 
@@ -67,7 +68,9 @@ So the client for each of the two refuses a contract that was made for the other
 Two other ways were considered:
 
 - **To copy MySQL's code.** The copies would drift apart, and each correction would have to be made twice.
-- **To build both on a common base.** This base would be MySQL with a few methods missing. For each later change to MySQL, somebody would first have to decide whether it belongs there. As it is, MariaDB shares whatever it doesn't replace.
+- **To build both on a common base.** This base would be MySQL with a few methods missing. For each later change to MySQL, somebody would first have to decide whether it belongs there. As it is, MariaDB shares whatever it doesn't replace.[^POS-51856]
+
+[^POS-51856]: **POS-51856.** MariaDB's target must build on MySQL's, and not both on a common base. *Applies to:* MySQL and MariaDB, because MariaDB then shares whatever it doesn't replace.
 
 ## On both, a failed migration isn't undone, and an upsert reacts to every unique key
 

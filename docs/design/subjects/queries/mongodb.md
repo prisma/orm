@@ -81,9 +81,9 @@ A field inside a stored object is named by its path, such as `user("address.city
 
 [^POS-81610]: **POS-81610.** A field inside a stored object must be named by its path as text, such as `user("address.city")`, with the same operations as other fields. *Applies to:* The ORM client and the query builder on MongoDB. There is no chain such as `user.address.city`, because nobody could tell a field from an operation in it.
 
-**A delete leaves alone the documents that refer to the deleted one.**[^POS-11111] MongoDB has no foreign keys, and Prisma ORM doesn't pretend to have them.[^POS-11111] The application has to do this itself.[^POS-11111]
+**A delete leaves alone the documents that refer to the deleted one.**[^POS-88806] MongoDB has no foreign keys, and Prisma ORM doesn't pretend to have them.[^POS-88806] The application has to do this itself.[^POS-88806]
 
-[^POS-11111]: **POS-11111.** Prisma ORM must leave alone the documents that refer to a deleted one. *Applies to:* Every delete on MongoDB, which has no foreign keys. The application has to take care of them itself. *Why:* [MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values-so-the-application-or-the-orm-client-has-to)
+[^POS-88806]: **POS-88806.** Prisma ORM must not enforce references on MongoDB, and leave this to the application. *Applies to:* Every reference on MongoDB. A delete isn't prevented, and the documents that refer to the deleted one stay unchanged. *Why:* [MongoDB](../databases/mongodb.md), [MongoDB: MongoDB enforces no references and fills in no default values, so the application or the ORM client has to](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values-so-the-application-or-the-orm-client-has-to)
 
 ## The query builder offers a call only if MongoDB can carry it out
 

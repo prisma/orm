@@ -55,7 +55,7 @@ This could nearly be the schema for a SQL database. Models, fields and relations
 
 On SQL, data that belongs together is often spread over several tables. In MongoDB, it is usual to store it in one document. The contract therefore says which data stands inside other data ([Data contract](../data-contract.md#a-record-of-a-model-has-an-identity-and-a-value-object-such-as-an-address-is-only-a-part-of-a-record)):[^POS-28199]
 
-[^POS-28199]: **POS-28199.** The contract must say which data is stored inside the document of another model. *Applies to:* Every contract for MongoDB: as a value object without an identity, as an owned model with one, or as a reference to another collection.
+[^POS-28199]: **POS-28199.** The contract must say which data is stored inside the document of another model. *Applies to:* Every contract for MongoDB: as a value object without an identity, or as an owned model with one. A reference leads to another collection instead.
 
 - **A value object,** such as `Address`, has no identity. It is a part of the document of its user.
 - **An owned model** has an identity, but is stored inside another one. If the comments of a post have IDs of their own, `Comment` can be a model whose *owner* is `Post`. An application reaches comments only through their post.[^POS-92904]
@@ -96,7 +96,7 @@ By itself, MongoDB accepts any document in any collection. But a collection can 
 - **What a field may contain follows from its codec.** So a type that an extension adds is checked correctly, without a change to the code that derives the validator.[^POS-27974]
 - **The validator never refuses a document that fits the contract.**[^POS-58275] It can't describe data that contains itself to every depth. It describes the first level, and below that accepts any object.[^POS-58275]
 
-[^POS-19147]: **POS-19147.** The validator must refuse a field that the contract doesn't have, and match a document of a variant with the description of this variant. *Applies to:* Every validator on MongoDB.
+[^POS-19147]: **POS-19147.** The validator must refuse a field that the contract doesn't have, and match a document of a variant with the description of this variant. *Applies to:* Every validator on MongoDB, except below the first level of data that contains itself, where any object is accepted.
 [^POS-27974]: **POS-27974.** What a field may contain in the validator must follow from its codec, so that a type of an extension needs no change to the code that derives the validator. *Applies to:* Every validator on MongoDB.
 [^POS-58275]: **POS-58275.** The validator must never refuse a document that fits the contract. *Applies to:* Every validator on MongoDB. For data that contains itself, it describes the first level, and accepts any object below that.
 
@@ -126,10 +126,9 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 ## MongoDB enforces no references and fills in no default values, so the application or the ORM client has to
 
-**References aren't enforced.** If a user is deleted, their posts stay, and still name the user as their author.[^POS-88806] Prisma ORM doesn't delete or change them, and doesn't prevent the deletion.[^POS-11111] The application has to do this itself.[^POS-88806]
+**References aren't enforced.** If a user is deleted, their posts stay, and still name the user as their author.[^POS-88806] Prisma ORM doesn't delete or change them, and doesn't prevent the deletion.[^POS-88806] The application has to do this itself.[^POS-88806]
 
-[^POS-88806]: **POS-88806.** Prisma ORM must not enforce references on MongoDB, and leave this to the application. *Applies to:* Every reference on MongoDB. A delete isn't prevented, and the documents that refer to the deleted one stay unchanged.
-[^POS-11111]: **POS-11111.** Prisma ORM must leave alone the documents that refer to a deleted one. *Applies to:* Every delete on MongoDB, which has no foreign keys. The application has to take care of them itself. *Why:* [Queries on MongoDB](../queries/mongodb.md#an-update-can-add-to-a-number-or-a-list-in-the-document-itself)
+[^POS-88806]: **POS-88806.** Prisma ORM must not enforce references on MongoDB, and leave this to the application. *Applies to:* Every reference on MongoDB. A delete isn't prevented, and the documents that refer to the deleted one stay unchanged. *Why:* [Queries on MongoDB](../queries/mongodb.md#an-update-can-add-to-a-number-or-a-list-in-the-document-itself)
 
 **The database fills in no default values.** `@default` is therefore refused, and the message names what to use instead: a value that the ORM client generates, as in `createdAt DateTime @onCreate(now())`.[^POS-67151] Such a value applies to all documents of a collection, so for a model with variants it belongs to the base.[^POS-52308] Documents from before the field was added don't have it, and need a backfill.
 

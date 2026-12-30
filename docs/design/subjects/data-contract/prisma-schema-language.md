@@ -22,7 +22,7 @@ Only Prisma ORM itself reads the text of a Prisma schema.[^POS-87871] No target,
 
 A target or an extension describes as data what it adds to the language: how the new block, attribute or type is called, and which values it takes.[^POS-53174] How these become entries of the contract is a function that it brings.[^POS-53174] The target for PostgreSQL, for example, brings the attribute `@@rls` and blocks for the policies of row-level security. The core of Prisma ORM doesn't know either of them:
 
-[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language, and bring a function that turns it into entries of the contract. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together.
+[^POS-53174]: **POS-53174.** A target or an extension must describe as data what it adds to the Prisma Schema Language. *Applies to:* Every block, attribute and type that it adds: how it is called, and which values it takes. The description can also demand that a block and an attribute go together. For a block or an attribute, it also brings a function that makes entries of the contract from it.
 
 ```prisma
 model Profile {
@@ -41,14 +41,14 @@ policy_select profile_owner_read {
 
 **An attribute changes an entry of the contract, and a block adds one** with a name of its own.[^POS-27896] `@@rls` turns on row-level security for the table of `Profile`, and `profile_owner_read` is a new policy. The description can also demand that the two go together.[^POS-53174] Without `@@rls` on `Profile`, the policy is an error.[^POS-86036] Prisma ORM checks what an added block or attribute means only when it has read the whole Prisma schema, so the order of the blocks makes no difference.[^POS-10762]
 
-[^POS-27896]: **POS-27896.** An attribute must change an entry of the contract, and a block must add one with a name of its own. *Applies to:* Every attribute and block that a target or an extension adds.
+[^POS-27896]: **POS-27896.** A block must add an entry with a name of its own to the contract, and an attribute must belong to the model or field on which it stands. *Applies to:* Every attribute and block that a target or an extension adds.
 [^POS-86036]: **POS-86036.** A policy may stand only on a model with `@@rls`. *Applies to:* PostgreSQL. *Why:* [PostgreSQL](../databases/postgresql.md#users-write-policies-in-the-contract-and-only-postgresqls-target-knows-what-they-mean)
 [^POS-10762]: **POS-10762.** The order of the blocks in a Prisma schema must make no difference. *Applies to:* Every Prisma schema. What an added block or attribute means is checked only when the whole schema has been read.
 
 An extension puts its own name before the types and tags that it adds, as in `pgvector.Vector(1536)`, so those of two extensions can't collide.[^POS-98244] Only the family and the target add such names without a prefix.[^POS-98244] Attributes for fields come only from the family, and those for models also from the target.[^POS-64273] The keyword of a block, such as `policy_select`, has no prefix.[^POS-22662] If two extensions claim the same keyword, Prisma ORM reports an error that names them.[^POS-22662] The team adds an extension of Prisma ORM in `prisma.config.ts`, and not in the Prisma schema.[^POS-16721] (`extension postgis {}` in a Prisma schema declares something else: an extension of PostgreSQL that the database must have.) A prefix that belongs to no extension of the config is an error ([ADR 104](../../../architecture%20docs/adrs/ADR%20104%20-%20PSL%20extension%20namespacing%20%26%20syntax.md)).[^POS-96546]
 
 [^POS-98244]: **POS-98244.** The types and tags that an extension adds must have the name of the extension as a prefix, as in `pgvector.Vector(1536)`. *Applies to:* Every extension. Only the family and the target add such names without a prefix.
-[^POS-64273]: **POS-64273.** Attributes for fields may come only from the family, and attributes for models only from the family and the target. *Applies to:* Every attribute in a Prisma schema, so an extension adds none.
+[^POS-64273]: **POS-64273.** Attributes for fields may come only from the family, and attributes for models only from the family and the target. *Applies to:* Attributes of fields and of models in a Prisma schema. The attributes of a block come from whoever adds the block, also from an extension.
 [^POS-22662]: **POS-22662.** The keyword of a block has no prefix, and Prisma ORM must report an error that names both extensions if two claim the same one. *Applies to:* Every block that an extension adds.
 [^POS-16721]: **POS-16721.** The team must add an extension of Prisma ORM in `prisma.config.ts`, and not in the Prisma schema. *Applies to:* Every extension of Prisma ORM. `extension postgis {}` in a Prisma schema declares an extension of PostgreSQL.
 [^POS-96546]: **POS-96546.** A prefix that belongs to no extension of the config must be an error. *Applies to:* Every type and tag in a Prisma schema.
@@ -57,8 +57,8 @@ An extension puts its own name before the types and tags that it adds, as in `pg
 
 The config names the files with a pattern, such as `./prisma/**/*.prisma`. A file belongs to the contract if it matches this pattern and begins with the line `// use prisma-8`.[^POS-99905] `contract emit` and the editor ignore a matching file without this line, and don't report it.[^POS-99905] So the schema of Prisma 7 can lie in the same folder. If no file matches, or no matching file has the line, `contract emit` fails.[^POS-59077] `contract format` is different: it formats every file that matches.[^POS-45949] If the schema of Prisma 7 has to stay as it is, the pattern must not match it.
 
-[^POS-99905]: **POS-99905.** A file must belong to the contract only if it matches the pattern in the config and begins with the line `// use prisma-8`. *Applies to:* Every Prisma schema. `contract emit` and the editor ignore a matching file without this line and don't report it.
-[^POS-59077]: **POS-59077.** `contract emit` must fail if no file matches the pattern in the config, or none that matches has the line `// use prisma-8`. *Applies to:* Every project whose source is a Prisma schema.
+[^POS-99905]: **POS-99905.** A file must belong to the contract only if it matches the pattern in the config and begins with the line `// use prisma-8`. *Applies to:* Every Prisma schema, except the schema of an earlier Prisma version that is named as the source. `contract emit` and the editor ignore a matching file without this line and don't report it.
+[^POS-59077]: **POS-59077.** `contract emit` must fail if no file matches the pattern in the config, or none that matches has the line `// use prisma-8`. *Applies to:* Every project whose source is a Prisma schema, except the schema of an earlier Prisma version.
 [^POS-45949]: **POS-45949.** `contract format` must format every file that matches the pattern in the config, also without the line `// use prisma-8`. *Applies to:* Every project whose source is a Prisma schema.
 
 All files are read together.[^POS-49036] A relation can name a model in another file, and a new file that matches belongs to the contract without a change to the config ([ADR 346](../../../architecture%20docs/adrs/ADR%20346%20-%20A%20PSL%20contract%20is%20every%20file%20its%20config's%20glob%20matches%20that%20opts%20in.md)).[^POS-49036]
@@ -115,8 +115,8 @@ model Document {
 The contract is the same as if the fields stood in `Document`, and doesn't mention the mixin.[^POS-21244] A mixin is for one kind of block, here `model`.[^POS-27046] There are also mixins for enums, policies and capabilities, for example. If a block gets the same member twice, this is an error, and neither one overrides the other.[^POS-42469] A mixin can't include another one ([ADR 269](../../../architecture%20docs/adrs/ADR%20269%20-%20PSL%20mixins.md)).[^POS-25158]
 
 [^POS-21244]: **POS-21244.** A mixin must give the same contract as if its members stood in the block that includes it, and the contract must not mention it. *Applies to:* Every mixin in a Prisma schema.
-[^POS-27046]: **POS-27046.** A mixin must be for one kind of block, such as `model`, enums, policies or capabilities. *Applies to:* Every mixin in a Prisma schema.
-[^POS-42469]: **POS-42469.** If a block gets the same member twice, this must be an error, and neither may override the other. *Applies to:* Every block that includes a mixin.
+[^POS-27046]: **POS-27046.** A mixin must be for blocks with one keyword, such as `model` or `policy_select`. *Applies to:* Every mixin in a Prisma schema.
+[^POS-42469]: **POS-42469.** If a block gets the same member twice, this must be an error, and neither may override the other. *Applies to:* Fields, entries and keys of a block that includes a mixin. Attributes are not compared.
 [^POS-25158]: **POS-25158.** A mixin must not include another mixin. *Applies to:* Every mixin in a Prisma schema.
 
 ## The editor reports the same mistakes as `contract emit`, because both use the same descriptions
@@ -128,7 +128,7 @@ Each attribute is described in one place, with its arguments.[^POS-71398] `contr
 
 Each mistake is reported at its place in the text, while the team is still writing, and long before a query or a migration reaches a database.[^POS-35112]
 
-[^POS-35112]: **POS-35112.** An error of `contract emit` must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-the-contract-to-one-file-and-its-types-to-a-second-one), [From a source to the files](emitting.md#contract-emit-checks-what-the-source-says-without-a-database)
+[^POS-35112]: **POS-35112.** An error of `contract emit` or of the editor must name the place in the source. *Applies to:* Every mistake whose place is known: the line in the Prisma schema, or the call in TypeScript. *Why:* [Data contract](../data-contract.md#contract-emit-writes-the-contract-to-one-file-and-its-types-to-a-second-one), [From a source to the files](emitting.md#contract-emit-checks-what-the-source-says-without-a-database)
 
 <!-- recall:begin -->
 
