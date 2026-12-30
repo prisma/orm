@@ -722,7 +722,7 @@ function plannedCreateRefusal(
   isView: boolean,
   before: Ran,
 ): MongoMigrationRunnerResult {
-  const summary = `Operation ${op.id} stopped: ${name} already exists in the database`;
+  const summary = `Op ${op.id} stopped: ${name} already exists in the database`;
   if (isView) {
     return runnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
       why: `A view has the name ${name}, so MongoDB cannot create a collection of that name. Prisma does not read views, so this command planned the creation.`,
@@ -764,43 +764,27 @@ async function createTargetExistsRefusal(
   const found = await inPlace(name);
   if (source === 'contract') return plannedCreateRefusal(op, name, failed, found.isView, before);
   const options = createOptionsText(create, source);
-  const drop = rerunText(
-    `If ${name} holds nothing you need, drop it, then run the command again`,
-    before,
-  );
   const dropStep = choice(`If ${name} holds nothing you need, drop it, and run the command again`);
   const holdsNeeded = `If ${name} holds documents you need, give it ${options}`;
   const both = `The database has collection ${name} ${withOptions(found.options)}, and this migration creates it ${withOptions(optionsSetBy(create))}.`;
+  // The command line's general advice does not know these ways, so the steps are here on every database.
+  const refuse = (summary: string, cause: string, keep: string) =>
+    runnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
+      why: `${cause} ${nextRunText(before)}`,
+      meta: { operationId: op.id },
+      ...adviceOfSteps([dropStep, choice(keep)]),
+    });
   if (!before.skips) {
-    const notCompared = `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}.`;
-    return precheckRefusal(
-      `Operation ${op.id} stopped: collection ${name} already exists`,
-      before,
-      {
-        why: `${notCompared} ${drop} Otherwise give collection ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection ${name} has them.`,
-        cause: `${notCompared} ${both} ${nextRunText(before)}`,
-        remedy: [
-          dropStep,
-          choice(
-            `${holdsNeeded}, if it lacks them, and run the command again with postchecks and idempotency checks on, which skip the creation then`,
-          ),
-        ],
-      },
-      { operationId: op.id },
+    return refuse(
+      `Op ${op.id} stopped: collection ${name} already exists`,
+      `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${both}`,
+      `${holdsNeeded}, if it lacks them, and run the command again with postchecks and idempotency checks on, which skip the creation then`,
     );
   }
-  return precheckRefusal(
-    `Operation ${op.id} stopped: collection ${name} already exists without the options this migration creates it with`,
-    before,
-    {
-      why: `${drop} Otherwise give collection ${name} ${options}; then run the command again, which skips the creation.`,
-      cause: `${both} ${nextRunText(before)}`,
-      remedy: [
-        dropStep,
-        choice(`${holdsNeeded}, and run the command again, which then skips the creation`),
-      ],
-    },
-    { operationId: op.id },
+  return refuse(
+    `Op ${op.id} stopped: collection ${name} already exists without the options this migration creates it with`,
+    both,
+    `${holdsNeeded}, and run the command again, which then skips the creation`,
   );
 }
 

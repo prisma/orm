@@ -3,7 +3,6 @@ import { createCollection, setValidation } from '@internal/target-mongo/migratio
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { useStatementsDatabase } from './runner-statements-fixtures';
-import { nextRunText } from './runner-users-fixtures';
 
 const members = {
   bsonType: 'object',
@@ -100,14 +99,27 @@ describe('a migration that creates a collection, run again', {
     expect({
       failure: result.ok
         ? undefined
-        : { code: result.failure.code, message: result.failure.message, why: result.failure.why },
+        : {
+            code: result.failure.code,
+            message: result.failure.message,
+            why: result.failure.why,
+            steps: result.failure.nextActions?.map(({ label }) => label),
+          },
       members: await membersOptions(),
     }).toEqual({
       failure: {
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
-          'Operation collection.members.create stopped: collection members already exists without the options this migration creates it with',
-        why: `If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${nextRunText('20261201T0000_members', 'from')} The failed apply changed nothing.`,
+          'Op collection.members.create stopped: collection members already exists without the options this migration creates it with',
+        why: expect.stringMatching(
+          /^The database has collection members without options, and this migration creates it with the options \{"validator":.* The next run starts at the first op of this migration; .* The failed apply changed nothing\.$/,
+        ),
+        steps: [
+          'If members holds nothing you need, drop it, and run the command again',
+          expect.stringMatching(
+            /^If members holds documents you need, give it the options .* its validator among them/,
+          ),
+        ],
       },
       members: {},
     });
@@ -123,8 +135,7 @@ describe('a migration that creates a collection, run again', {
         : { code: result.failure.code, message: result.failure.message, why: result.failure.why },
     ).toEqual({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      message:
-        'Operation collection.members.create stopped: members already exists in the database',
+      message: 'Op collection.members.create stopped: members already exists in the database',
       why: 'This command planned to create collection members, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now; operations that already ran are skipped. The failed apply changed nothing.',
     });
   });

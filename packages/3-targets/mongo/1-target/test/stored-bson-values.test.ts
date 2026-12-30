@@ -23,6 +23,7 @@ import {
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
+import { isStructuredError } from '@internal/utils/structured-error';
 import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
@@ -53,6 +54,11 @@ import {
 } from '../src/core/migrations/mongo-ops-serializer';
 import { callInSentence, RemoveStoredValueCall } from '../src/core/migrations/op-factory-call';
 import { renderOps } from '../src/core/migrations/render-ops';
+import {
+  ASK_EXTENSION_AUTHOR,
+  emitContract,
+  isEmitContractStep,
+} from '../src/core/mongo-target-errors';
 
 const at = new Date('2020-01-01T00:00:00Z');
 const ref = new ObjectId('64b000000000000000000001');
@@ -292,6 +298,23 @@ describe('the documents an operation factory is given', () => {
     }
   });
 
+  it('finds the step that emits the contract, also in the advice of the family', () => {
+    let refusal: unknown;
+    try {
+      setValidation(collection, { properties: { $date: {} } });
+    } catch (error) {
+      refusal = error;
+    }
+    const familySteps = isStructuredError(refusal) ? (refusal.nextActions ?? []) : [];
+
+    expect(familySteps.map(isEmitContractStep)).toEqual(
+      familySteps.map(({ label }) => label.includes('contract emit')),
+    );
+    for (const steps of [familySteps, ASK_EXTENSION_AUTHOR.nextActions, [emitContract('After')]]) {
+      expect(steps.filter(isEmitContractStep)).toHaveLength(1);
+    }
+  });
+
   it('refuses a field named like a key of Extended JSON, and points at the contract', () => {
     expect(() => setValidation(collection, { properties: { $date: {} } })).toThrow(
       expect.objectContaining({
@@ -305,10 +328,9 @@ describe('the documents an operation factory is given', () => {
             reason: 'Prisma does not move the values stored under the old name.',
           },
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              'After you gave the field another stored name in the contract, emit the contract, with the --config of this command if it had one',
-            command: '{bin} contract emit',
+              'After you gave the field another stored name in the contract, run contract emit, with the --config of this command if it had one',
           },
           { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
           {

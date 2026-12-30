@@ -209,7 +209,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
         harness.inspectionExecutor.collections = [{ name: 'orders' }];
       },
       operation: createCollection('orders'),
-      says: 'If orders holds nothing you need, drop it, then run the command again.',
+      says: 'The next run starts at the first op of this migration.',
     },
     {
       stop: "a data transform's update that meets a value it cannot convert",
@@ -539,7 +539,11 @@ describe('a check that compares in a way the evaluator does not support', () => 
       nextActions: [
         { label: expect.stringMatching(/^Ask the author of the extension for a release/) },
         { label: 'Install the release that goes around this migration' },
-        { command: '{bin} contract emit' },
+        {
+          label: expect.stringMatching(
+            /^After you installed that release, run contract emit, with the --config of this command if it had one, which/,
+          ),
+        },
         { label: expect.stringMatching(/run the command again$/) },
       ],
     });

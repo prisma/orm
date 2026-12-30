@@ -33,6 +33,16 @@ const SIGNED_BY_HAND =
 const NEXT_START = (migration: string) =>
   `The database is recorded at contract empty, so the next run starts at migration "${migration}" again. The failed apply changed nothing.`;
 
+const BOTH_WITHOUT_OPTIONS =
+  'The database has collection orders without options, and this migration creates it without options.';
+const NEXT_RUN =
+  'The next run starts at the first op of this migration; operations that already ran are skipped.';
+const DROP_STEP = 'If orders holds nothing you need, drop it, and run the command again';
+
+function stepsOf(result: Awaited<ReturnType<typeof executeFromMigrationDirectory>>) {
+  return result.assertNotOk().nextActions?.map(({ label }) => label);
+}
+
 async function executeUnderChange(change: readonly ('migrate' | 'reconcile')[], spaceId?: string) {
   const harness = makeHarness({ signed: true });
   harness.inspectionExecutor.collections = [{ name: 'orders' }];
@@ -66,10 +76,14 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
-      message: 'Operation collection.orders.create stopped: collection orders already exists',
-      why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. ${NEXT_START('20261127T0000_orders')}`,
+      message: 'Op collection.orders.create stopped: collection orders already exists',
+      why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none. ${BOTH_WITHOUT_OPTIONS} The next run starts at the first op of this migration. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
+    expect(stepsOf(result)).toEqual([
+      DROP_STEP,
+      "If orders holds documents you need, give it the options the createCollection call of this migration's migration.ts sets, and no validator, since that call sets none, if it lacks them, and run the command again with postchecks and idempotency checks on, which skip the creation then",
+    ]);
   });
 
   it('names the validator among the options when the create sets one, and that the create is then skipped', async () => {
@@ -83,8 +97,12 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     );
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection call of this migration's migration.ts sets, its validator among them; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
+      `The database has collection orders without options, and this migration creates it with the options {"validator":{"$jsonSchema":{"bsonType":"object"}}}. ${NEXT_RUN} ${NEXT_START('20261127T0000_orders')}`,
     );
+    expect(stepsOf(result)).toEqual([
+      DROP_STEP,
+      "If orders holds documents you need, give it the options the createCollection call of this migration's migration.ts sets, its validator among them, and run the command again, which then skips the creation",
+    ]);
   });
 
   it("names the extension's operation, not a migration.ts, for an extension's migration", async () => {
@@ -99,10 +117,14 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect(failureFields(result.assertNotOk())).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
-        'Operation collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
-      why: `If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none; then run the command again, which skips the creation. ${NEXT_START('20261127T0000_orders')}`,
+        'Op collection.orders.create stopped: collection orders already exists without the options this migration creates it with',
+      why: `${BOTH_WITHOUT_OPTIONS} ${NEXT_RUN} ${NEXT_START('20261127T0000_orders')}`,
       meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
     });
+    expect(stepsOf(result)).toEqual([
+      DROP_STEP,
+      "If orders holds documents you need, give it the options the createCollection operation of this migration sets in the extension's package, and no validator, since that operation sets none, and run the command again, which then skips the creation",
+    ]);
   });
 
   it('says to run again, and never to change the collection, when db init or db update planned the create', async () => {
@@ -119,8 +141,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     expect([checked.assertNotOk(), unchecked.assertNotOk()].map(failureFields)).toEqual([
       {
         code: 'MIGRATION.CONCURRENT_CHANGE',
-        message:
-          'Operation collection.orders.create stopped: orders already exists in the database',
+        message: 'Op collection.orders.create stopped: orders already exists in the database',
         why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now; operations that already ran are skipped. The failed apply changed nothing.',
         meta: {
           reason: 'collectionExists',
@@ -130,8 +151,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       },
       {
         code: 'MIGRATION.CONCURRENT_CHANGE',
-        message:
-          'Operation collection.orders.create stopped: orders already exists in the database',
+        message: 'Op collection.orders.create stopped: orders already exists in the database',
         why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since. Run the command again, which plans from what the database has now. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. The failed apply changed nothing.',
         meta: {
           reason: 'collectionExists',
@@ -168,7 +188,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
 
     expect(failure).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      message: 'Operation collection.orders.create stopped: orders already exists in the database',
+      message: 'Op collection.orders.create stopped: orders already exists in the database',
       why: expect.stringMatching(
         /^A view has the name orders, so MongoDB cannot create a collection of that name\. Prisma does not read views, so this command planned the creation\./,
       ),
@@ -177,7 +197,11 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
           kind: 'edit-file',
           label: 'Map the model stored in orders to another collection name in the contract source',
         },
-        { kind: 'run-command', command: '{bin} contract emit' },
+        {
+          kind: 'user-choice',
+          label:
+            'After you mapped the model to another collection name, run contract emit, with the --config of this command if it had one',
+        },
         {
           kind: 'user-choice',
           label:
