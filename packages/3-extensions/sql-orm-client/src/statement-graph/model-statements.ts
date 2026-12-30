@@ -101,9 +101,8 @@ export function addInsert(
     owner,
     junction,
   );
-  return graph.add(inserted, {
+  return graph.addInsert(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
-    state: graph.stateEdgesFor(inserted),
     requires: [...requires],
   });
 }
@@ -159,12 +158,12 @@ export function updateRows(
   const { graph, context } = b;
   const update = new Update(updateAst(context.contract, model.tables, values, where), owner);
   const link = links.map(linkEdge);
-  const updated = graph.add(update, {
+  const inputs = {
     filter: filters.map(({ from, columns }) => new FilterData(from, columns)),
     link,
     payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
-    state: graph.stateEdgesFor(update, link),
-  });
+  };
+  const updated = graph.addUpdate(update, inputs);
   afterWrite?.(updated);
   return readBackRows(b, model, updated, { returns, shape, by: 'filter', owner });
 }
@@ -245,7 +244,6 @@ export function readBack(
         table: root.tableSource(contract),
         columns: mappings,
         write: written,
-        state: graph.latestStateOf(root.storage),
       })
     : undefined;
   if (write !== undefined) {
