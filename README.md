@@ -1,6 +1,6 @@
 # MongoDB GA: status
 
-Updated 2026-12-30 16:30 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
+Updated 2026-12-30 16:32 UTC. Work is halted since 28 December, except on [#31629](https://github.com/prisma/orm/pull/31629), which goes to Steward again, and on the fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686).
 
 **[Needs you](#what-needs-you):** 0 pull requests to approve, and 4 other things.
 
@@ -10,12 +10,12 @@ All projects here are musts for GA. A project is done when all its tickets are, 
 
 | Stream | Projects done | Tickets done | Bar | Tickets in progress | Tickets not started |
 | --- | --- | --- | --- | --- | --- |
-| Foundations and breaking changes | 0 of 11 | 9 of 116 (7%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 43 | 64 |
+| Foundations and breaking changes | 0 of 11 | 10 of 116 (8%) | `██▒▒▒▒▒▒▒░░░░░░░░░░░` | 42 | 64 |
 | Upgrade path from Prisma 6 | 0 of 3 | 1 of 13 (7%) | `██▒▒▒▒▒▒▒▒▒░░░░░░░░░` | 6 | 6 |
 | Query features | 0 of 2 | 0 of 3 (0%) | `▒▒▒▒▒▒▒░░░░░░░░░░░░░` | 1 | 2 |
 | Docs and the new user's first hour | 0 of 1 | 0 of 5 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 5 |
 | Proof and release | 0 of 1 | 0 of 6 (0%) | `░░░░░░░░░░░░░░░░░░░░` | 0 | 6 |
-| **All streams** | **0 of 18** | **10 of 143 (6%)** | `█▒▒▒▒▒▒▒░░░░░░░░░░░░` | **50** | **83** |
+| **All streams** | **0 of 18** | **11 of 143 (7%)** | `██▒▒▒▒▒▒░░░░░░░░░░░░` | **49** | **83** |
 
 **Progress** is a symbol, then the tickets done of all tickets: ✅ done · 🔄 in progress · ⏳ not started · ❓ needs a decision from you.
 
@@ -28,7 +28,7 @@ This stream decides the date: after GA, none of it can change before Prisma 9.
 | 1.1 | 🔄 1/11 | [The contract records each collection's fields](https://linear.app/prisma-company/project/mongodb-ga-the-contract-records-each-collections-fields-6435286e24fd) | Merged: [#31628](https://github.com/prisma/orm/pull/31628)<br>Halted: [#31626](https://github.com/prisma/orm/pull/31626), [#31647](https://github.com/prisma/orm/pull/31647), [#31652](https://github.com/prisma/orm/pull/31652) | [#31626](https://github.com/prisma/orm/pull/31626), then the new contract format, [#31647](https://github.com/prisma/orm/pull/31647), after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 1.2 | 🔄 2/21 | [Migration files hold every BSON value, and a stopped migration loses nothing](https://linear.app/prisma-company/project/mongodb-ga-migration-files-hold-every-bson-value-and-every-transform-a9792b776c1b) | Merged: [#31624](https://github.com/prisma/orm/pull/31624), [#31704](https://github.com/prisma/orm/pull/31704)<br>Approved: [#31703](https://github.com/prisma/orm/pull/31703)<br>In work: [#31646](https://github.com/prisma/orm/pull/31646), [#31686](https://github.com/prisma/orm/pull/31686)<br>Halted: [#31657](https://github.com/prisma/orm/pull/31657), [#31660](https://github.com/prisma/orm/pull/31660), [#31696](https://github.com/prisma/orm/pull/31696), [#31698](https://github.com/prisma/orm/pull/31698), [#31700](https://github.com/prisma/orm/pull/31700), [#31702](https://github.com/prisma/orm/pull/31702), [#31707](https://github.com/prisma/orm/pull/31707) | The fix for the loss of documents: [#31646](https://github.com/prisma/orm/pull/31646), then [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) |
 | 1.3 | ⏳ 0/12 | [The pipeline builder encodes what it sends and decodes what it reads](https://linear.app/prisma-company/project/mongodb-ga-the-pipeline-builder-encodes-what-it-sends-and-decodes-what-e02e35693d0e) | Not started | Starts when 1.4 has settled the client API |
-| 1.4 | 🔄 0/13 | [The client's API agrees with PostgreSQL's](https://linear.app/prisma-company/project/mongodb-ga-the-clients-api-agrees-with-postgresqls-2ffc6c9beb9f) | Approved: [#31621](https://github.com/prisma/orm/pull/31621)<br>Halted: [#31633](https://github.com/prisma/orm/pull/31633) | Merge [#31621](https://github.com/prisma/orm/pull/31621), which you approved, then the client names, [#31633](https://github.com/prisma/orm/pull/31633) |
+| 1.4 | 🔄 1/13 | [The client's API agrees with PostgreSQL's](https://linear.app/prisma-company/project/mongodb-ga-the-clients-api-agrees-with-postgresqls-2ffc6c9beb9f) | Merged: [#31621](https://github.com/prisma/orm/pull/31621)<br>Halted: [#31633](https://github.com/prisma/orm/pull/31633) | The client names, [#31633](https://github.com/prisma/orm/pull/31633), which can now take in [#31621](https://github.com/prisma/orm/pull/31621) |
 | 1.5 | ⏳ 0/7 | [Polymorphic models are production-ready](https://linear.app/prisma-company/project/mongodb-ga-polymorphic-models-are-production-ready-469a7a83e6de) | Not started | Starts after 1.1 and 1.4 |
 | 1.6 | 🔄 0/9 | [Reads tell the truth when a document differs from the contract](https://linear.app/prisma-company/project/mongodb-ga-reads-tell-the-truth-when-a-document-differs-from-the-b5d119db74fb) | Halted: [#31620](https://github.com/prisma/orm/pull/31620) | [#31620](https://github.com/prisma/orm/pull/31620), which waited for [#31624](https://github.com/prisma/orm/pull/31624) |
 | 1.7 | ⏳ 0/1 | [The packages publish only what we mean to keep](https://linear.app/prisma-company/project/mongodb-ga-the-packages-publish-only-what-we-mean-to-keep-82b9a2b6ba11) | Not started | Starts when 1.3, 1.4 and 1.5 are designed |
@@ -91,7 +91,6 @@ Nothing to approve.
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | In the merge queue |
 | [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Approved. Merges after [#31646](https://github.com/prisma/orm/pull/31646), [#31648](https://github.com/prisma/orm/pull/31648) and [#31686](https://github.com/prisma/orm/pull/31686) |
 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Approved. Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
@@ -113,7 +112,7 @@ Nothing happens on these until you lift the halt. Then each goes through CodeRab
 | --- | --- | --- |
 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | After the fix for the loss of documents |
 | [#31707](https://github.com/prisma/orm/pull/31707) | After a stopped migration, a hand-written update of a nested field no longer replaces a value that the application wrote | Together with [#31696](https://github.com/prisma/orm/pull/31696) |
-| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Takes in [#31621](https://github.com/prisma/orm/pull/31621) first |
+| [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Has to take in [#31621](https://github.com/prisma/orm/pull/31621), which has merged |
 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | Finished. Needs `main` again, then CodeRabbit and Steward |
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | After [#31683](https://github.com/prisma/orm/pull/31683) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | After [#31695](https://github.com/prisma/orm/pull/31695) |
@@ -129,7 +128,7 @@ Nothing happens on these until you lift the halt. Then each goes through CodeRab
 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | Finished. Needs `main` again, then CodeRabbit and Steward |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Finished; [#31624](https://github.com/prisma/orm/pull/31624), which it waited for, has merged |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Finished except for one line of a test, which needs your permission |
-| [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627), [#31621](https://github.com/prisma/orm/pull/31621) and [#31633](https://github.com/prisma/orm/pull/31633) |
+| [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | After [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31631](https://github.com/prisma/orm/pull/31631) | The Prisma 6 reader accepts `onDelete` and `onUpdate`, with a warning | After [#31629](https://github.com/prisma/orm/pull/31629) and [#31640](https://github.com/prisma/orm/pull/31640) |
 | [#31644](https://github.com/prisma/orm/pull/31644) | Many-to-many relations over a list of ids | After [#31631](https://github.com/prisma/orm/pull/31631) |
 | [#31651](https://github.com/prisma/orm/pull/31651) | Indexes on fields inside embedded documents | After [#31629](https://github.com/prisma/orm/pull/31629) |
@@ -139,6 +138,7 @@ Nothing happens on these until you lift the halt. Then each goes through CodeRab
 
 | Pull request | What changes | Merged |
 | --- | --- | --- |
+| [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | 2026-12-30 |
 | [#31624](https://github.com/prisma/orm/pull/31624) | Migrations keep dates, ids and other special values | 2026-12-30 |
 | [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | 2026-12-27 |
 | [#31619](https://github.com/prisma/orm/pull/31619) | `include` no longer repeats documents, and an update no longer loses operations | 2026-12-27 |
