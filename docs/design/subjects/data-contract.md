@@ -258,7 +258,7 @@ In `contract.json`, such an entry stands beside the tables, under the name of it
 
 `contract emit` gives the same `contract.json` for the same source and config, to the byte, on every machine.[^POS-17300] The file has no trace of where it came from, such as a path or a line number.[^POS-97115] So people and agents can reproduce a contract instead of trusting it, and a hash can stand for it.
 
-[^POS-17300]: **POS-17300.** `contract emit` must give the same `contract.json` and `contract.d.ts` for the same source and config, to the byte, on every machine. *Applies to:* Every contract.
+[^POS-17300]: **POS-17300.** `contract emit` must give the same `contract.json` and `contract.d.ts` for the same source and config, to the byte, on every machine. *Applies to:* Every contract, with the same version of Prisma ORM, whatever the operating system and the version of Node.js.
 
 A source in TypeScript is code, and could give another contract each time. So it may only build plain data, and nothing in it may depend on the time or on environment variables.[^POS-13354]
 
@@ -332,11 +332,11 @@ If the source is in TypeScript, `defineContract` returns the contract as a value
 [^POS-50891]: **POS-50891.** An application whose source is in TypeScript may pass the contract to the client as a value, without emitting it. *Applies to:* Every value that `defineContract` returns, with the same content as `contract.json`.
 [^POS-74986]: **POS-74986.** The types of a contract must follow the same rules whether they come from a TypeScript source or from `contract.d.ts`. *Applies to:* Every contract. *Why:* [From a source to the files](data-contract/emitting.md#contractdts-names-the-models-and-typescript-computes-most-field-types)
 
-## Tools read `contract.json` without running any code of the application
+## Tools read `contract.json`, and never run the contract source
 
-The commands for migrations, Studio and hosted services read only this file, also if the source is in TypeScript.[^POS-26203] It contains data and no code.[^POS-84006] So they see the same contract everywhere, and don't have to run code that they don't know ([ADR 097](../../architecture%20docs/adrs/ADR%20097%20-%20Tooling%20runs%20on%20canonical%20JSON%20only.md)).[^POS-26203]
+The commands for migrations, Studio and hosted services read this file, and never run the source, also if it is in TypeScript.[^POS-26203] It contains data and no code.[^POS-84006] So they see the same contract everywhere, and don't have to run code that they don't know ([ADR 097](../../architecture%20docs/adrs/ADR%20097%20-%20Tooling%20runs%20on%20canonical%20JSON%20only.md)).[^POS-26203]
 
-[^POS-26203]: **POS-26203.** Tools must read `contract.json` without running code of the application, also if the source is in TypeScript. *Applies to:* The commands for migrations, Studio and hosted services.
+[^POS-26203]: **POS-26203.** Tools must read `contract.json`, and never run the contract source, also if it is in TypeScript. *Applies to:* The commands that plan migrations, or that change or check a database, such as `db update` and `db verify`, and Studio and hosted services. `contract emit` and `contract print` read the source, because this is their task. Commands still load `prisma.config.ts`, and `db migrate` evaluates `migration.ts` for a check.
 [^POS-84006]: **POS-84006.** A contract must contain only data and no executable logic. *Applies to:* Every contract. *Why:* [From a source to the files](data-contract/emitting.md#a-typescript-source-has-to-be-deterministic-and-build-plain-data), [Migrations](migrations.md#a-contract-describes-the-schema-that-the-application-needs), [Types and values](types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client), [Generated values](types-and-values/generated-values.md#the-contract-names-the-generator-and-the-client-refuses-to-start-without-it)
 
 The file holds no records and no passwords, so it is safe to commit.[^POS-20160] The contract signature and the *[ledger](../glossary.md#ledger)*, the log of migrations in the database, hold no data of the application either, except values that an author wrote into an operation of a migration.[^POS-20160]

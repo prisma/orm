@@ -189,7 +189,7 @@ So a pull request check without access to production has no preview.[^POS-66222]
 
 **A dry run that passes does not promise that the deploy succeeds.**[^POS-81650] The run finds some failures only while it runs: a check of an operation finds data that it doesn't expect, the database returns an error, or another command changes the database in between.
 
-[^POS-81650]: **POS-81650.** Nothing may present a `db migrate --dry-run` that passes as a promise that the deploy succeeds. *Applies to:* Documentation, skills and command output. An operation's check, an error of the database or a change by another command can still stop the deploy.
+[^POS-81650]: **POS-81650.** Nothing may present a `db migrate --dry-run` that passes as a promise that the deploy succeeds. *Applies to:* Documentation, skills and command output. An operation's check, an error of the database, a change by another command, or a server that lacks a capability that the contract requires can still stop the deploy.
 
 
 **The dry run doesn't check whether the server has the capabilities that the contract requires.**[^POS-79473] The run does, and refuses with `MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED`. This check is part of each target's runner, and to make it without a run would take a new interface on every target.

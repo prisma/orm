@@ -204,10 +204,10 @@ INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2) AS `new`
 [^POS-45191]: **POS-45191.** The adapter must write no value of a query into the statement, but a placeholder, and the values must reach the driver separately. *Applies to:* Values from the application, on SQL databases. How the driver gets them to the database is its own affair. *Why:* [Types and values](types-and-values.md#the-codec-converts-each-value-on-its-way-to-the-database-and-back)
 [^POS-98066]: **POS-98066.** The adapter must quote the names of tables and columns by fixed rules, so that a name can't be taken for SQL. *Applies to:* Every adapter for a SQL database. *Why:* [Target descriptor, adapter and driver in detail](databases/parts.md#the-adapter-always-writes-the-same-statement-for-the-same-plan-and-contract)
 
-**The adapter brings the answers to `EXPLAIN` into one form.**[^POS-99632] With `EXPLAIN`, a database says how it would run a query. The errors of all databases reach the application in one form, too.[^POS-99698] So nobody has to know the database to read them ([Errors](errors.md)).
+**The adapter brings the answers to `EXPLAIN` into one form.**[^POS-99632] With `EXPLAIN`, a database says how it would run a query. The errors of all SQL databases reach the application in one form, too.[^POS-99698] So nobody has to know the database to read them ([Errors](errors.md)).
 
 [^POS-99632]: **POS-99632.** The adapter must bring the answer of its database to `EXPLAIN` into the form that is common to all databases. *Applies to:* Every target.
-[^POS-99698]: **POS-99698.** The errors of a database must reach the application in the form that is common to all databases. *Applies to:* Every target.
+[^POS-99698]: **POS-99698.** The errors of a SQL database must reach the application in a form that is common to all SQL databases. *Applies to:* Every SQL database: a query that fails there throws a `SqlQueryError` or a `SqlConnectionError`. An application on MongoDB doesn't get these two.
 
 ## The driver manages connections and transactions
 
