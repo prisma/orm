@@ -244,9 +244,8 @@ function changeMigrationTs(change: string): Advice {
 function emitContract(after: string): readonly NextAction[] {
   return [
     {
-      kind: 'run-command',
-      label: `${after}, emit the contract, with the --config of this command if it had one`,
-      command: '{bin} contract emit',
+      kind: 'user-choice',
+      label: `${after}, run contract emit, with the --config of this command if it had one`,
     },
     { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
   ];
@@ -285,9 +284,9 @@ function dropByHand(change: string): Advice {
       { kind: 'user-choice', label: DROP_IN_MONGOSH },
       { kind: 'edit-file', label: `Otherwise write the drop by hand. ${ONLY_THIS_INDEX}` },
       {
-        kind: 'run-command',
-        label: 'Write an empty migration from the contract that still has the index',
-        command: '{bin} migration new --from <contract> --name drop-index',
+        kind: 'user-choice',
+        label:
+          'Once the contract without the index is emitted, write an empty migration with migration new, from the contract that still has the index, with the --config of this command if it had one',
       },
       { kind: 'edit-file', label: DROP_BY_NAME },
       {

@@ -132,7 +132,7 @@ export function givesOwnSteps(progress: Readonly<ApplyProgress>, space: string):
  *
  * The refusal of an index that is not finished, or that the user may not create, has another code and is included. A lost connection is not, nor a signature that another command moved.
  *
- * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None holds a command to copy that acts on the database: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database. So a step names such a command in words, and says that it takes the same flags. `contract emit` is a command, and its label says when it needs `--config`.
+ * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None holds a `prisma` command to copy: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database or another project. So a step names such a command in words, and says that it takes the same flags.
  */
 export function unrecordedStop(
   failure: MigrationRunnerFailure,

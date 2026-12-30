@@ -4,7 +4,7 @@ import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/contr
 import { ifDefined } from '@internal/utils/defined';
 import { isThenable } from '@internal/utils/promise';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
-import { adviceOfSteps, mongoTargetError } from '../mongo-target-errors';
+import { adviceOfSteps, isEmitContractStep, mongoTargetError } from '../mongo-target-errors';
 import { isMongoOpFactoryCall, type OpFactoryCall as MongoOpFactoryCall } from './op-factory-call';
 
 /** A MongoDB operation runs checks and either commands or queries, and names no SQL target. */
@@ -32,7 +32,7 @@ function checkedMongoOperation(op: MigrationPlanOperation, factoryName: string) 
  */
 function forContract(error: StructuredError): StructuredError {
   const steps = error.nextActions ?? [];
-  const emit = steps.findIndex(({ command }) => command === '{bin} contract emit');
+  const emit = steps.findIndex(isEmitContractStep);
   const ownDrop = steps.findIndex(({ label }) => label.startsWith('If you wrote this dropIndex'));
   const end = emit === -1 ? ownDrop : emit + 2;
   if (error.code !== 'MIGRATION.INVALID_OPERATION_ENTRY' || end === -1) return error;

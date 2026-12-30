@@ -110,8 +110,7 @@ describe('a refused Mongo operation names where it is', () => {
         },
         {
           label:
-            'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
-          command: '{bin} contract emit',
+            'Once a release that goes around this migration is installed, run contract emit, with the --config of this command if it had one, which writes its new migration into your project',
         },
         { label: expect.stringMatching(/^Once the new migration .* run the command again/) },
       ],

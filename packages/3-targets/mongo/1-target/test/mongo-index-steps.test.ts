@@ -21,7 +21,7 @@ const goAround = [
   goAroundWays,
 ];
 const emit =
-  'After you changed the contract source, emit the contract, with the --config of this command if it had one';
+  'After you changed the contract source, run contract emit, with the --config of this command if it had one';
 const emitAndRun = [emit, runAgain('Once the changed contract is emitted')];
 const planAgain =
   'Once the contract has changed, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out, above all if that one has renamed documents into a collection that the new migration would drop';
@@ -43,7 +43,7 @@ const runFiles = [
 const askAuthor = [
   'This migration belongs to an extension, so leave its files as they are, and ask the author of the extension for a release with a migration that goes around this one',
   'Once the extension has a release that goes around this migration, install that release',
-  'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
+  'Once a release that goes around this migration is installed, run contract emit, with the --config of this command if it had one, which writes its new migration into your project',
   runAgain('Once the new migration of the extension is in your project'),
 ];
 const everyStep = (heading: string) => `The ways out in full, under "${heading}"`;

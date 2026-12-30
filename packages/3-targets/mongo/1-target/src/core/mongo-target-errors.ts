@@ -64,13 +64,17 @@ export function runMigrationTs(after: string): NextAction {
 export const CORRECTED_MIGRATION_TS =
   'After you corrected the migration.ts of a migration that no database has finished';
 
+/** `contract emit` in words and without a `command`: whoever writes the step doesn't know the `--config` of the run (ADR 239). */
+const RUN_CONTRACT_EMIT = 'run contract emit, with the --config of this command if it had one';
+
 /** The step after a change of the contract source. `after` names the change. */
 export function emitContract(after: string): NextAction {
-  return {
-    kind: 'run-command',
-    label: `${after}, emit the contract, with the --config of this command if it had one`,
-    command: '{bin} contract emit',
-  };
+  return choice(`${after}, ${RUN_CONTRACT_EMIT}`);
+}
+
+/** Whether `step` is one that runs `contract emit`, also one of the family's stored operations. */
+export function isEmitContractStep({ label }: NextAction): boolean {
+  return label.includes(RUN_CONTRACT_EMIT);
 }
 
 /** The condition of a step that plans a stopped migration again, or prepares for it. That no database has finished it is not enough: the new migration starts before what the stopped one has changed, so it can drop a collection that holds renamed documents. */
@@ -175,12 +179,9 @@ export function askExtensionAuthor(condition?: string): readonly NextAction[] {
       label:
         'Once the extension has a release that goes around this migration, install that release',
     },
-    {
-      kind: 'run-command',
-      label:
-        'Once a release that goes around this migration is installed, write its new migration into your project, with the --config of this command if it had one',
-      command: '{bin} contract emit',
-    },
+    choice(
+      `Once a release that goes around this migration is installed, ${RUN_CONTRACT_EMIT}, which writes its new migration into your project`,
+    ),
     ...under(condition, [
       runCommandAgain('Once the new migration of the extension is in your project'),
     ]),
