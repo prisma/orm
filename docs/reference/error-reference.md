@@ -2622,7 +2622,7 @@ The `why` names the operation and the check. When the check states the object it
 
 MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
 
-**If the `why` says that the `createIndex` call has the wrong name,** the contract already names the index `posts_author`, so keep the index. If no database has applied the migration, give the call that name in its `migration.ts`. If the `why` names a later `dropIndex` call that would drop the index, remove that call. Run each file you changed with `node`, and run the command again. If a database has applied the migration, leave its files as they are, and [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied). An extension's migration can't be changed in your project: ask its author for a new version.
+**If the `why` says that the `createIndex` call has the wrong name,** the contract already names the index `posts_author`, so keep the index. If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, give the call that name in its `migration.ts`. If the `why` names a later `dropIndex` call that would drop the index, remove that call. Run each file you changed with `node`, and run the command again. If a database has applied the migration, leave its files as they are, and [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied). An extension's migration can't be changed in your project: ask its author for a new version.
 
 **Otherwise, drop the index** and run the command again, which creates `authorId_1`. This is right wherever the operation comes from, and also when another database has applied the migration. For a unique index, nothing refuses repeated values from the drop until the new index is built, so stop writes to the collection until then.
 
@@ -2633,7 +2633,7 @@ MongoDB cannot hold two indexes with the same keys and options, and cannot renam
 MongoDB creates this index itself, as `_id_`, and does not let anyone drop it.
 
 - **The contract has a second one.** Remove it from the contract source and run `contract emit`. After `db update` or `db init`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), or [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied) if a database has applied it or a later one.
-- **Only a `createIndex` call written by hand asks for it.** If no database has applied the migration, remove the call from its `migration.ts`, run the file with `node`, and run the command again. Otherwise go around it.
+- **Only a `createIndex` call written by hand asks for it.** If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, remove the call from its `migration.ts`, run the file with `node`, and run the command again. Otherwise go around it.
 - **The migration belongs to an extension.** Ask its author for a new version.
 
 #### A MongoDB index exists with a collation that may be another one
@@ -2643,9 +2643,13 @@ MongoDB fills in the collation fields that an index leaves out, and the check be
 - **You need only the new index, and the contract doesn't have the other one.** Drop the other one and run the command again. For a unique index, nothing refuses repeated values from the drop until the new one is built, so stop writes to the collection until then.
 - **You need both.** Write the field that the `why` names in the collation of the new index, such as `strength: 3`, in the contract source, and run `contract emit`. After `db update` or `db init`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), or [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied) if a database has applied it or a later one. In an extension's migration only its author can change the collation.
 
+#### Whether a database has applied a migration
+
+Go by the contract that the database is at, which `prisma migration status --db <url>` shows. A database at the contract where the migration ends, or at a later one, has passed it. The mark `applied` alone isn't enough: a database that `db sign` or `db update` brought there, or whose signature was corrected by hand, has passed the migration without that mark. Look at every database of the application. If you can't reach one, take the migration for applied there.
+
 #### Planning a stopped MongoDB migration again
 
-This gives a stopped migration another contract to end at. It is only for an application migration that no database has applied, nor any later one: `prisma migration status --db <url>` shows it for each database.
+This gives a stopped migration another contract to end at. It is only for an application migration that [no database has applied](#whether-a-database-has-applied-a-migration), nor any later one.
 
 1. Change the contract source and run `prisma contract emit`.
 2. Run `prisma migration plan --from <stopped>^ --name <name>`, where `<stopped>` is the folder of the stopped migration (`--from @empty`, if that is the first one). Give the same answers as before, such as `--rename`. This writes one migration for the stopped one and all later ones. If the plan is refused because no migration ends at that contract, give `--from` a ref that names it, such as `--from db`.
