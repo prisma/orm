@@ -166,7 +166,7 @@ The numbers up to `3` mean the same in all commands, and no command gives them a
 
 If the same kind of outcome appears in many commands, it can get a number that all share. This breaks the scripts that rely on the old number. For commands that are Generally Available, it is therefore possible only in a new major version, and the release notes have to announce it.[^POS-64520]
 
-[^POS-64520]: **POS-64520.** If an exit code from `4` to `99` gets a meaning that all commands share, every command that used the number for something else must get another one, and the release notes must announce it. *Applies to:* Every command. If a command that is Generally Available used the number for something else, this is possible only in a new major version, because scripts rely on the old number.
+[^POS-64520]: **POS-64520.** If an exit code from `4` to `99` gets a meaning that all commands share, every command that used the number for something else must get another one, and the release notes must announce it. *Applies to:* Every command. If this changes an exit code of a command that is Generally Available, because it used the number for something else or had another number for the same outcome, it is possible only in a new major version, because scripts rely on the old number.
 
 ## Commands reach database-specific code only through the packages in the config
 

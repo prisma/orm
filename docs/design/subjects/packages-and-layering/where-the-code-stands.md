@@ -129,7 +129,7 @@ Each is a package of its own, so an application can replace one.[^POS-67725] The
 
 [^POS-67725]: **POS-67725.** The target descriptor, the adapter and the driver must be separate packages, so that an application can replace one of them. *Applies to:* Every target. In npm, they are published together, with an entry point for each. *Why:* [Packages and layering](../packages-and-layering.md#the-framework-and-each-family-have-layers-and-imports-lead-only-inwards), [What a published package contains](published-packages.md#an-application-with-its-own-adapter-imports-platform-packages-instead-of-the-facade)
 [^POS-12566]: **POS-12566.** A further database must add one folder under `packages/3-targets`. *Applies to:* Every database whose support is in this repository. MariaDB, which is built on MySQL, stands in MySQL's folder.
-[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` and `9-facade`. *Applies to:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, there is one such set for MySQL and one for MariaDB.
+[^POS-58499]: **POS-58499.** The folders of a database must be numbered alike: `1-target` with the target descriptor, codecs, data types, and the planner and runner for migrations, `2-adapter` with the code that writes statements, `3-driver` with the connections, `4-codec-testkit` with help for testing codecs, and `9-facade` with the package that applications import. *Applies to:* Every database in `packages/3-targets`. One that lacks a part leaves out its number. In the folder of MySQL, `1-mysql` and `2-mariadb` each have such a set, and `3-live-tests` has the tests that run on both.
 
 MariaDB's packages build on MySQL's, so both stand in one folder, MySQL as `1-mysql` and MariaDB as `2-mariadb`. In all other cases, the packages of one database don't import those of another.[^POS-22410]
 
@@ -149,7 +149,7 @@ The code in this folder belongs to the targets domain, because it serves the tar
 
 This package contains no SQL, no codecs and no errors.[^POS-75506] If something is wrong with a value, it returns this as data, and the target reports an error of its own.[^POS-71341] This costs each target a few lines, even where two of them report the same error ([ADR 314](../../../architecture%20docs/adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets%27%20type%20implementations%20lives%20in%20one%20package.md)).
 
-[^POS-75506]: **POS-75506.** The package with logic for values that several targets share must contain no SQL, no BSON, no codecs and no errors. *Applies to:* `type-implementations` in `packages/3-targets/0-shared`.
+[^POS-75506]: **POS-75506.** The package with logic for values that several targets share must contain no SQL, no BSON, no codecs, no errors and no descriptors of generators. *Applies to:* `type-implementations` in `packages/3-targets/0-shared`.
 [^POS-71341]: **POS-71341.** If the logic for values that several targets share finds something wrong, it must return this as data, and the target must report the error. *Applies to:* `type-implementations` in `packages/3-targets/0-shared`, even where two targets then report the same error.
 
 ## A package for both planes has the entry points `/control` and `/runtime`

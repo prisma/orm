@@ -394,7 +394,7 @@ In `architecture.config.json` the target pack and facade are registered in the `
 
 ### Specific Rules by Layer
 
-- **`1-framework/0-foundation`** → can import only from its own layer, and **`1-framework/1-core`** also from `foundation`
+- **`1-framework/0-foundation`** → can import only from its own layer. **`1-framework/1-core`** → can import from its own layer and `foundation`, if the planes allow it
 - **`2-sql-family/1-core`** and **`2-mongo-family/1-foundation`** → can import from their own layer and the framework, if the planes allow it
 - **`authoring/*`** → can import from its own layer, the layers further in and the framework, if the planes allow it
 - **`3-tooling/*`** of a family → can import from its own layer, the layers further in and the framework, if the planes allow it
@@ -402,8 +402,8 @@ In `architecture.config.json` the target pack and facade are registered in the `
 - **`2-sql-family/4-lanes/*`** → can import from its own layer, `2-sql-family/1-core/*` and the framework's shared and runtime code, but not from `2-authoring` or `3-tooling`, which belong to the migration plane
 - **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`) and the framework's other shared and runtime code, `2-sql-family/1-core/*`, and `2-sql-family/4-lanes/*`; it never imports from `3-tooling` or a concrete database's packages
 - **`2-mongo-family/4-query/*`, `5-query-builders/*`, `6-transport/*`, `7-runtime`** → follow the same downward-only rule within the Mongo family plus allowed framework imports (notably `1-framework/1-core/framework-components` for the runtime SPI)
-- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework, the SQL family (lanes included, where the interface for adapters stands) , its own database's `1-target` and `3-targets/0-shared`. MariaDB's adapter can also import from MySQL's packages
-- **`3-targets/mongo/2-adapter`** → can import from the framework, the Mongo family, as the planes allow, `3-targets/mongo/1-target` and `3-targets/0-shared`, not SQL family packages
+- **`3-targets/<db>/2-adapter`** (SQL databases) → can import, if the planes allow it, from the framework, the SQL family (lanes included, where the interface for adapters stands), its own database's `1-target` and `3-targets/0-shared`. MariaDB's adapter can also import from MySQL's packages, under the same condition
+- **`3-targets/mongo/2-adapter`** → can import, if the planes allow it, from the framework, the Mongo family, `3-targets/mongo/1-target` and `3-targets/0-shared`, not from SQL family packages
 
 ### Domain Rules
 

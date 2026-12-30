@@ -78,7 +78,7 @@ A command prints its error as data if it is called with `--json` ([Command line]
 - **`severity` is always there,** because data has no default.[^POS-33970]
 - **`docsUrl` can be there although the error had none.** The command line then works it out from the code.[^POS-85289]
 
-[^POS-58640]: **POS-58640.** In JSON, an error or a finding must not have `cause`. *Applies to:* Every error, finding and warning that a command prints with `--json`. The original error is meant for the program in which it came up, and for its log.
+[^POS-58640]: **POS-58640.** In JSON, an error or a finding must not have the field `cause` with the original error. *Applies to:* Every error, finding and warning that a command prints with `--json`. The original error is meant for the program in which it came up, and for its log. The `meta` of a code may have an entry named `cause` if the error reference lists it.
 [^POS-31691]: **POS-31691.** In JSON, the field `summary` must take the place of `message`. *Applies to:* Every error and finding that a command prints with `--json`.
 [^POS-55750]: **POS-55750.** In JSON, `nextActions` must always be there, and be an empty list if there is nothing to suggest. *Applies to:* The document of every command, and every error and finding in it. Inside a program, an error may have no `nextActions`. *Why:* [What a script can rely on](../command-line/what-a-script-can-rely-on.md#with---json-every-command-prints-the-same-envelope-around-its-result)
 [^POS-33970]: **POS-33970.** In JSON, `severity` must always be there. *Applies to:* Every error and finding that a command prints with `--json`.

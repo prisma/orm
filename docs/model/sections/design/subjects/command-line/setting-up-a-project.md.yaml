@@ -23,5 +23,5 @@
   hash: "70c86a34"
   entries: "POS-22203 6723acf2, POS-27244 27a32816, POS-93682 8ebc025b, POS-98495 ea817181"
 - heading: "`orm init` can keep a Prisma 7 schema as the contract source"
-  hash: "98ab5e27"
-  entries: "POS-24278 5e9d2bb3, POS-33980 6f22a0c7, POS-38598 1da30d74, POS-62799 8b73b7c0, POS-71759 1ef6c25d, POS-78195 fbd36d97, POS-84633 12e0b25a"
+  hash: "575f18c3"
+  entries: "POS-24278 5e9d2bb3, POS-33980 6f22a0c7, POS-38598 1da30d74, POS-62799 8b73b7c0, POS-71759 1ef6c25d, POS-78195 fbd36d97, POS-84633 b0ce1de2"

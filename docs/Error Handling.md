@@ -80,7 +80,7 @@ What a command was asked to look for and has found, such as a column that `db ve
 
 ### Generic Result type: Ok / NotOk envelopes
 
-We provide a generic `Result<T, F>` type for representing success or failure outcomes at system boundaries. This type is used when a function can return either a success value or a structured failure.
+We provide a generic `Result<T, F>` type for a function that returns either a success value or an expected failure. At a system boundary, the failure is a structured error. Inside a package, it can be simpler data, such as the text in this example.
 
 ```typescript
 import type { Result, Ok, NotOk } from '@internal/utils/result';
@@ -194,6 +194,6 @@ Boundaries include:
 
 - If a caller can **reasonably continue** or present an actionable fix → model as a **failure**, and return the same error object in a `Result` at the boundary.
 - If the system is **not in a valid state** or behavior is undefined → it’s a **bug**; throw and fail fast.
-- If it comes from a **driver/network/DB** → it’s usually an **operational error**; throw through the lower layers; a command reports it with a code.
+- If it comes from a **driver/network/DB** → it’s usually an **operational error**. Throw it through the lower layers, and wrap it only where we can say more to the user. A command reports it with a code, and a query on a SQL database normally throws a `SqlQueryError` or a `SqlConnectionError`.
 
 
