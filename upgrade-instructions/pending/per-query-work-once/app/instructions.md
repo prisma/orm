@@ -6,9 +6,9 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - "\\bspyOn\\(\\s*[^,()]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\bmock\\.method\\(\\s*[^,()]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
-        - "\\.prototype\\.(?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)\\s*=(?![=>])"
+        - "\\bspyOn\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
+        - "\\bmock\\.method\\(\\s*[^,;]+,\\s*['\"](?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)['\"]"
+        - "\\.prototype(?:\\.|\\[\\s*['\"])(?:count(?:BigInt)?|sum(?:BigInt)?|avg(?:Decimal)?|min|max)(?:['\"]\\s*\\])?\\s*=(?![=>])"
 ---
 
 ## `mocked-aggregate-methods-of-a-collection`
