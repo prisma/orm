@@ -154,10 +154,10 @@ Don't run `prisma db update` on this database before the user has looked at ever
 `prisma migration status` can then say `Up to date`, although the migration that stopped, and those that finished before it, have changed the database. Ask the user which of the two they want, and keep every deploy from running `prisma db migrate` on the database until it is done:
 
 - **Restore the migration.** Bring its folder back from Git unchanged, with the folders of deleted migrations before it and their contracts in `migrations/snapshots/`. Then go through the steps above, from step 1, with one of these targets for every `prisma migration status` and `prisma db migrate`:
-  - **The run that stopped had `--to <ref>`:** use the same. Compare the file of that ref with the one in Git at the time of the stop. If the ref is gone, its `hash` is another one, or an entry of its `invariants` is missing now, stop and ask the user whether to bring that back, too. `prisma migration status` lists a migration that starts and ends at one contract as pending only while the ref requires what it provides. Such a migration can have finished before the restored one. If it isn't listed, nobody records it, and a later deploy runs it a second time.
-  - **It had none:** use `--to <its folder>`, because the project's contract may not lead there any more.
+  - **If the run that stopped had `--to <ref>`,** the same `--to <ref>`. Compare the file of the ref with the one in Git at the time of the stop. If the ref is gone, has another `hash`, or lacks an entry of its `invariants`, stop and ask the user whether to bring that back, too.
+  - **If it had no `--to`, or one that names no ref,** `--to <its folder>`, because the project's contract may not lead there any more.
 
-  If the project's contract is another one afterwards, plan a migration to it from there.
+  Don't use the folder when the run had a ref: a folder requires no data change. So `prisma migration status` doesn't list a finished data-only migration that the ref requires, it stays unrecorded, and a later deploy to the ref runs it a second time, or refuses with `MIGRATION.NO_INVARIANT_PATH`. If the project's contract is another one after the run, plan a migration to it from there.
 - **Leave it deleted.** No run undoes what it has changed, so this is work by hand:
 
   1. Find the contract that the deleted migration started from, which is the `from` in its `migration.json`: in Git, or from the user. A contract in `migrations/snapshots/` that no `migration.json` names is usually the one it ended at, and not this one. If it stays unclear, stop.
