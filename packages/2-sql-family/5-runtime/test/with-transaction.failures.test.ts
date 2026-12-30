@@ -301,7 +301,7 @@ describe('a driver failure and a transaction activityEnded hook that throws', ()
         {
           kind: 'user-choice',
           label:
-            'If this was a nested transaction, nothing of it is stored. Otherwise, unless the cause says that the commit was refused, the transaction may be stored: check that before you run its work again, on a database server only after the server has finished it.',
+            'If this was a nested transaction, nothing of it is stored, unless it ran a statement that commits by itself, as CREATE TABLE does on MySQL. Otherwise, unless the cause says that the commit was refused, the transaction may be stored: check that before you run its work again, on a database server only after the server has finished it.',
         },
       ],
       details: { commitError },

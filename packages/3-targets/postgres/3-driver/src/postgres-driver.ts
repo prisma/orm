@@ -917,7 +917,7 @@ class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnect
 
   async release(): Promise<void> {
     const conn = this.client;
-    dropHeldBegin(conn);
+    if (dropHeldBegin(conn)) this.#txState.open = false;
     if (mustBeClosed(conn)) {
       return this.destroy(unansweredTransactionClosure());
     }

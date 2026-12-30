@@ -19,7 +19,7 @@ This concerns a package that wraps a SQL connection or transaction, creates the 
 beginTransaction: (options) => connection.beginTransaction(options),
 ```
 
-- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/transaction-start-failed')`. The runtime reads it when a rollback fails. If you pass on the options above, pass this on, too. Without it, a failed first statement is reported as the `cause` of `RUNTIME.TRANSACTION_ROLLBACK_FAILED`. After `DRIVER.TRANSACTION_START_UNCONFIRMED`, middleware is then told `rolled-back`, although the first statement may be stored. And two ORM writes that start shortly after each other on one connection can block each other. The value is `false`, `true` or `'unconfirmed'`.
+- **An object that wraps the transaction** that `beginTransaction()` returns should pass on what it has under `Symbol.for('@prisma/transaction-start-failed')`. The runtime reads it when a rollback fails. If you pass on the options above, pass this on, too. Without it, the error of a transaction that couldn't start is reported as the `cause` of `RUNTIME.TRANSACTION_ROLLBACK_FAILED`. After `DRIVER.TRANSACTION_START_UNCONFIRMED`, middleware is then told `rolled-back`, although the first statement may be stored. And two ORM writes that start shortly after each other on one connection can block each other. The value is `false`, `true`, `'unconfirmed'`, or `undefined` when the `BEGIN` was sent at once.
 
 ```ts
 const startFailed = Symbol.for('@prisma/transaction-start-failed');

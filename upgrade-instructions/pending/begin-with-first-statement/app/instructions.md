@@ -8,6 +8,7 @@ changes:
       matches:
         - "RUNTIME\\.TRANSACTION_ROLLBACK_FAILED"
         - "\\bactivityEnded\\b"
+        - "\\bactivityFinalized\\b"
 ---
 
 ## `postgres-begin-with-first-statement`
@@ -19,7 +20,9 @@ This concerns PostgreSQL and Supabase clients, and only a write for which the OR
 ```ts
 import { SqlConnectionError } from '@prisma/orm-family-sql/errors';
 
-const lost = SqlConnectionError.is(error) || SqlConnectionError.is(error.cause);
+const lost =
+  SqlConnectionError.is(error) ||
+  (error instanceof Error && SqlConnectionError.is(error.cause));
 ```
 
 - **Middleware that counts or logs failed statements.** When the transaction can't start, because the connection is lost or the server refuses the `BEGIN`, the first statement now also starts and ends `failed`. Before, only the transaction did.
