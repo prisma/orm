@@ -59,18 +59,58 @@ export type NotFilledReason =
   | 'mayBeNew'
   | 'insideObject';
 
-const NOT_FILLED_REASONS: Record<NotFilledReason, string> = {
-  noTemporaryValue:
-    'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
-  underUniqueIndex:
-    'A unique index covers it, and one temporary value in every document would break the index, so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
-  mayBeNew:
-    'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator.',
-  insideObject:
-    'Prisma has no saved copy of the contract the database is at, and without it the plan fills no field inside an object that a document holds. Applying the plan stops while a document that lacks the field fails the new validator.',
-  reachesRemovedKind:
-    'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.',
+interface NotFilledText {
+  readonly cause: string;
+  /** What stops the apply later. A validator does so only when the new contract has one for the collection. */
+  readonly stop: { readonly by: 'index' | 'validator'; readonly text: string };
+}
+
+const STAYS_WITHOUT_FIELD =
+  'the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.';
+
+const NOT_FILLED_TEXTS: Record<NotFilledReason, NotFilledText> = {
+  noTemporaryValue: {
+    cause: 'The plan has no temporary value for its type',
+    stop: { by: 'validator', text: `, so ${STAYS_WITHOUT_FIELD}` },
+  },
+  underUniqueIndex: {
+    cause:
+      'A unique index covers it, and one temporary value in every document would break the index',
+    stop: {
+      by: 'index',
+      text: ', so the documents already in the collection will not have the field, and building the index stops the apply if more than one of them lacks it.',
+    },
+  },
+  mayBeNew: {
+    cause:
+      'Prisma has no saved copy of the contract the database is at, and the old validator does not say for certain which documents the field is new to',
+    stop: {
+      by: 'validator',
+      text: '. So the plan writes nothing into them, and applying it stops while a document that lacks the field fails the new validator.',
+    },
+  },
+  insideObject: {
+    cause:
+      'Prisma has no saved copy of the contract the database is at, and without it the plan fills no field inside an object that a document holds',
+    stop: {
+      by: 'validator',
+      text: '. Applying the plan stops while a document that lacks the field fails the new validator.',
+    },
+  },
+  reachesRemovedKind: {
+    cause:
+      'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too',
+    stop: { by: 'validator', text: `. So ${STAYS_WITHOUT_FIELD}` },
+  },
 };
+
+const NOTHING_STOPS =
+  '. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field.';
+
+function notFilledText(reason: NotFilledReason, hasValidator: boolean): string {
+  const { cause, stop } = NOT_FILLED_TEXTS[reason];
+  return `${cause}${stop.by === 'index' || hasValidator ? stop.text : NOTHING_STOPS}`;
+}
 
 /**
  * How the user can choose the value of a new required field: `migrationPlan` prints the warning itself when the plan starts from a contract and not from a database, and then has just written the migration that `--backfill` would replace. `byHand` is for a field that no `--backfill` is accepted for, or that no contract is known to start from.
@@ -97,16 +137,17 @@ function valueText(field: string, route: ValueRoute): string {
   }
 }
 
-/** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored. */
+/** The warning that a new required field, `field` as a statement names it, gets no value in the documents already stored; `hasValidator` says whether the new contract has a validator for a collection that holds them. */
 export function requiredFieldNotFilledWarning(
   field: string,
   reason: NotFilledReason,
   route: ValueRoute,
+  hasValidator: boolean,
 ): MongoPlannerConflict {
   return {
     kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `New required field "${field}" gets no value in the existing documents`,
-    why: `${NOT_FILLED_REASONS[reason]} ${valueText(field, route)}`,
+    why: `${notFilledText(reason, hasValidator)} ${valueText(field, route)}`,
   };
 }
 
@@ -271,6 +312,7 @@ export function planFieldFills(
           acceptsBackfill: acceptsBackfill(input, coordinate, collection),
           fromDatabase: input.schema.fromDatabase,
         }),
+        input.destination.collection(collection)?.validator !== undefined,
       ),
     );
     return [];

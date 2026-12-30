@@ -287,7 +287,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
     const noTemporaryValue = (field: string) => ({
       kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
       summary: `New required field "${field}" gets no value in the existing documents`,
-      why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED(field)}`,
+      why: `The plan has no temporary value for its type. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field. ${NOT_FILLED(field)}`,
     });
 
     expect([
@@ -385,7 +385,7 @@ describe('MongoMigrationPlanner, a new required field on a collection with docum
       {
         kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
         summary: 'New required field "User.role" gets no value in the existing documents',
-        why: `The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. ${NOT_FILLED('User.role')}`,
+        why: `The plan has no temporary value for its type. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field. ${NOT_FILLED('User.role')}`,
       },
     ]);
   });

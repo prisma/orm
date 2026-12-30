@@ -436,6 +436,9 @@ function keysNotFilledWarnings(input: StoredKeyFillInput): readonly MongoPlanner
           subjectText(subjectOf(name), contract),
           'insideObject',
           'byHand',
+          places.value.some(
+            ({ collection }) => input.destination.collection(collection)?.validator !== undefined,
+          ),
         ),
       ];
     });
@@ -503,6 +506,9 @@ export function planStoredKeyFills(input: StoredKeyFillInput): Result<
         acceptsBackfill: acceptsBackfill(each),
         fromDatabase: input.schema.fromDatabase,
       }),
+      [...collectionsOf(each.type)].some(
+        (name) => input.destination.collection(name)?.validator !== undefined,
+      ),
     );
   const fills: StoredKeyFill[] = [];
   const warnings: MongoPlannerConflict[] = [];

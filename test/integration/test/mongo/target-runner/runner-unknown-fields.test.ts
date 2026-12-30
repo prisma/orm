@@ -373,6 +373,11 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           tasks({ bug: [], story: [] }, 'severity'),
           bug,
         ),
+        movedIntoTheVariants: await lineOf(
+          tasks({ bug: [], story: [] }, 'sev'),
+          tasks({ bug: ['severity'], story: ['priority'] }),
+          bug,
+        ),
         ofARemovedVariant: await lineOf(
           tasks({ bug: [], story: [] }, 'sev'),
           tasks({ bug: [] }, 'severity'),
@@ -392,6 +397,7 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
         ofTwoVariants: ofSev(filtered),
         ofOneVariant: ofSev(),
         ofTheModel: ofSev(),
+        movedIntoTheVariants: ofSev(filtered),
         ofARemovedVariant: ofSev(filtered),
         ofARemovedModel: ofSev(filtered),
         insideTwoModels:

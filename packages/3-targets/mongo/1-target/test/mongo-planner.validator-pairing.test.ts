@@ -106,6 +106,36 @@ describe('MongoMigrationPlanner, several root models in a collection and no orig
     ]);
   });
 
+  it('says that nothing stops the apply when the new contract has no validator', () => {
+    const models = (ticket: readonly string[]) => ({
+      Member: { collection: 'items', fields: ['_id', 'name'] },
+      Ticket: { collection: 'items', fields: ['_id', ...ticket] },
+    });
+    const result = plan({
+      from: null,
+      to: contract('to', models(['title', 'state']), { items: {} }),
+      schema: [
+        schemaCollection('items', {
+          jsonSchema: schemaOf({ Member: { name: 'string' }, Ticket: { title: 'string' } }),
+        }),
+      ],
+      fromDatabase: true,
+    });
+
+    expect(
+      result.kind === 'success'
+        ? (result.warnings ?? []).filter(({ summary }) => summary.includes('Ticket.state'))
+        : result.conflicts,
+    ).toMatchObject([
+      {
+        kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
+        why: expect.stringContaining(
+          'which documents the field is new to. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field. Set the value yourself',
+        ),
+      },
+    ]);
+  });
+
   it('warns only of fields that a possible old shape of the model lacks', () => {
     const note: Types = { text: 'string' };
 

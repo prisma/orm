@@ -1,7 +1,9 @@
 import {
+  canonicalize,
   type DocumentFit,
   type DocumentProblem,
   isSameValidatorSchema,
+  type PairedDocumentShape,
   propertyBsonTypesOf,
   type StoredDocument,
   type TypedStoredValue,
@@ -86,6 +88,8 @@ export interface KindsOfChange {
   readonly after: readonly ValidatorDocumentShape[];
   /** The kinds of `before` that `after` no longer has. */
   readonly removed: readonly ValidatorDocumentShape[];
+  /** The kinds that both have. */
+  readonly pairs: readonly PairedDocumentShape[];
   /** The kind of `before` the document is of; `undefined` when that is not certain. */
   readonly own: ValidatorDocumentShape | undefined;
 }
@@ -98,18 +102,21 @@ function mayHave(
   return Object.hasOwn(properties, field) ? canHold(properties[field], below) : !closed;
 }
 
-/** Whether `kind` had the field only because its root model did, which the document's own kind shares: what happened to the field in one happened in both. */
+/** Whether `kind` had the field only because its root model did, and changed there as the document's own kind does: then a rename of the field is one for both. A field that moves from the root model into its variants can get another name in each. */
 function sharesFieldOfRoot(
   kind: ValidatorDocumentShape,
-  { own, removed }: KindsOfChange,
+  { own, removed, pairs }: KindsOfChange,
   field: string,
 ): boolean {
+  if (own === undefined || kind.root !== own.root || removed.includes(kind)) return false;
+  if (!Object.hasOwn(own.root.properties, field)) return false;
+  const gained = (before: ValidatorDocumentShape) =>
+    Object.keys(pairs.find((pair) => pair.before === before)?.after.properties ?? {})
+      .filter((name) => !Object.hasOwn(before.properties, name))
+      .sort();
   return (
-    own !== undefined &&
-    kind.root === own.root &&
-    !removed.includes(kind) &&
-    Object.hasOwn(own.root.properties, field) &&
-    isSameValidatorSchema(kind.properties[field], own.root.properties[field])
+    isSameValidatorSchema(kind.properties[field], own.root.properties[field]) &&
+    canonicalize(gained(kind)) === canonicalize(gained(own))
   );
 }
 

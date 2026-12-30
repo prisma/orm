@@ -2961,6 +2961,7 @@ export class MongoMigrationRunner {
             before: before.documentShapes,
             after: after.documentShapes,
             removed: pairing.unpairedBefore,
+            pairs: pairing.documentShapes,
             own: kindBefore,
           })
         : undefined;

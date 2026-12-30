@@ -225,7 +225,7 @@ describe('MongoMigrationPlanner, a required field new inside a value object', ()
       },
     ];
     const noTemporaryValue =
-      'The plan has no temporary value for its type, so the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator.';
+      'The plan has no temporary value for its type. The new contract has no validator for the collection, so nothing checks the documents: the change applies, and they stay without the field.';
 
     expect(
       outcomes.map((outcome) => ({
