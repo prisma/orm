@@ -60,7 +60,7 @@ Each of the three has one task:[^POS-57191]
 
 [^POS-83521]: **POS-83521.** The target descriptor must say everything that is true of the database itself: its types with their codecs, the kinds of objects in it, how its schema is changed, and what each of its versions can do. *Applies to:* Every target. The target descriptor here is the whole part that describes the database, and not only the descriptor object. What has to do with writing or sending a query belongs to the adapter and the driver.
 [^POS-25954]: **POS-25954.** The adapter must write the statement that the database receives, and what builds the plan must leave this to the adapter. *Applies to:* Every plan, from the ORM client, the query builder or a way to write queries that a package adds. The statement is SQL text on SQL databases, and a command on MongoDB. In raw SQL, and in a raw command on MongoDB, the user writes it. *Why:* [Queries](queries.md#a-plan-describes-exactly-one-statement-and-can-be-read-before-it-runs), [The ORM client](queries/orm-client.md#the-orm-client), [Plans, and new ways to write a query](queries/plans.md), [Plans, and new ways to write a query: A new way to write queries is free in its form, but its plans follow the rules of all plans](queries/plans.md#a-new-way-to-write-queries-is-free-in-its-form-but-its-plans-follow-the-rules-of-all-plans)
-[^POS-25855]: **POS-25855.** Only the driver may connect to the database, send statements, and begin, commit or roll back transactions. *Applies to:* Every target. No other part of Prisma ORM has a connection.
+[^POS-25855]: **POS-25855.** Only the driver may connect to the database, send statements, and begin, commit or roll back transactions. *Applies to:* Every target. Others can hold a connection, such as the runtime, an extension that extends it, or an application with `db.runtime().connection()`. But it is always one that the driver has given out, and everything that is sent on it goes through the driver.
 
 A query passes through them like this:
 
@@ -77,7 +77,7 @@ flowchart LR
 The ORM client turns the call into a *[plan](../glossary.md#plan)*, which says what a single statement is to do. The *runtime*, the part of Prisma ORM that runs queries, has the adapter write this statement, and hands it to the driver.[^POS-37903] *[Codecs](../glossary.md#codec)* convert the values, in both directions: the email address on its way to the database, and the columns of the user on the way back.[^POS-23866]
 
 [^POS-37903]: **POS-37903.** The runtime must have the adapter write the statement of a plan, and pass it on to the driver without looking into it. *Applies to:* Every query on every database.
-[^POS-23866]: **POS-23866.** Codecs must convert the values between the application and the database, in both directions. *Applies to:* Every query on every database. The exception is a result column without a codec, such as some computed ones: its value reaches the application as the driver gives it, on PostgreSQL as the database's text.
+[^POS-23866]: **POS-23866.** Codecs must convert the values between the application and the database, in both directions. *Applies to:* Every query on SQL databases, and on MongoDB the ORM client, the parameters of prepared statements, and the results of the ORM client and the query builder. Values that are written directly into MongoDB's query builder or a raw command are sent as they are, unless the author wraps them in a `MongoParamRef` with a codec. A result column without a codec, such as some computed ones, reaches the application as the driver gives it, on PostgreSQL as the database's text.
 
 The parts are separate, so that one can be exchanged.[^POS-57191] An application that reaches its PostgreSQL over HTTP, for example, uses another driver, and keeps the target descriptor and the adapter.
 
@@ -211,7 +211,7 @@ INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2) AS `new`
 
 ## The driver connects to the database and sends the statements
 
-The driver opens and closes connections, and begins, commits and rolls back transactions.[^POS-25855] No other part of Prisma ORM has a connection.[^POS-25855] In front of a database library such as `pg`, the driver is Prisma ORM's own layer, so the rest of Prisma ORM doesn't depend on the library.[^POS-96953]
+The driver opens and closes connections, and begins, commits and rolls back transactions.[^POS-25855] No other part of Prisma ORM has a connection. In front of a database library such as `pg`, the driver is Prisma ORM's own layer, so the rest of Prisma ORM doesn't depend on the library.[^POS-96953]
 
 [^POS-96953]: **POS-96953.** The driver must be Prisma ORM's own layer in front of a database library, so that the rest of Prisma ORM doesn't depend on this library. *Applies to:* Every driver, for example in front of `pg`.
 
