@@ -1,10 +1,14 @@
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { TableSource } from '@internal/sql-relational-core/ast';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { describe, expect, it } from 'vitest';
+import { createCollectionTables } from '../../src/collection-tables';
+import { updateAst } from '../../src/mutation-statements';
 import { CrossJoin } from '../../src/statement-graph/cross-join';
 import type { NodeId } from '../../src/statement-graph/edge';
 import { FilterData } from '../../src/statement-graph/filter-data';
-import type { Graph } from '../../src/statement-graph/graph';
+import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
 import { JunctionFilterData } from '../../src/statement-graph/junction-filter-data';
 import { PayloadData } from '../../src/statement-graph/payload-data';
@@ -13,6 +17,10 @@ import { Rows } from '../../src/statement-graph/rows';
 import { State, StateEdge } from '../../src/statement-graph/state';
 import { StatementNode } from '../../src/statement-graph/statement-node';
 import { UnionAll } from '../../src/statement-graph/union-all';
+import { Update } from '../../src/statement-graph/update';
+import { getTestContract } from '../helpers';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { cascadeContract } from './cascade-contract';
 import { printGraph } from './print-graph';
 import {
   addWithState,
@@ -26,6 +34,7 @@ import {
   newGraph,
   newGraphWithoutReturning,
   positions,
+  updateOwner,
   updateUsers,
   visibleNodes,
 } from './statements';
@@ -35,6 +44,33 @@ const idToUserId = columnMappings('users', 'posts', [['id', 'user_id']]);
 const emailToTitle = columnMappings('users', 'posts', [['email', 'title']]);
 const posts = { namespaceId: 'public', tableName: 'posts' };
 const users = { namespaceId: 'public', tableName: 'users' };
+
+type Add = (graph: Graph, node: Insert | Update) => NodeId;
+const leavingStatesOut: Add = (graph, node) =>
+  node instanceof Insert ? graph.addInsert(node, {}) : graph.addUpdate(node, {});
+const withStates: Add = (graph, node) => addInsertOrUpdateWithStates.call(graph, node, {});
+const graphOf = (
+  add: Add,
+  node: Insert | Update,
+  contract: Contract<SqlStorage> = getTestContract(),
+) => {
+  const graph = new Graph(contract);
+  const id = add(graph, node);
+  graph.setResult(id);
+  return { graph, id };
+};
+const insertUser = () => new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
+/** Changes the id of an `Org`, and with it the foreign key of its `Team` rows. */
+const updateOrg = () =>
+  new Update(
+    updateAst(
+      cascadeContract,
+      createCollectionTables(cascadeContract, 'public', 'Org'),
+      { id: 2 },
+      undefined,
+    ),
+    updateOwner,
+  );
 
 function returned(graph: Graph, id: NodeId): string[] {
   return graph
@@ -111,6 +147,64 @@ describe('Graph', () => {
       const [edge] = graph.stateEdgesFor(findUsers());
 
       expect(graph.nodes()).toEqual([[edge?.from, new State(users)]]);
+    });
+  });
+
+  describe('addInsert and addUpdate', () => {
+    it.each<[string, Contract<SqlStorage>, () => Insert | Update]>([
+      ['an insert', getTestContract(), insertUser],
+      ['an update', getTestContract(), () => updateUsers({ email: 'a' })],
+      ['an update that also changes another table', cascadeContract, updateOrg],
+    ])(
+      'leaves the State nodes of the first node out, and adds them in their positions when the whole graph is read: %s',
+      (_name, contract, node) => {
+        const left = graphOf(leavingStatesOut, node(), contract);
+        const full = graphOf(withStates, node(), contract);
+
+        expect(
+          left.graph.entriesWithoutAddingStates().map(({ statesLeftOut }) => statesLeftOut),
+        ).toEqual([true]);
+        expect(full.graph.entriesWithoutAddingStates()).toEqual(full.graph.entries());
+        expect(left.id).toBe(full.id);
+        expect(printGraph(left.graph, { state: true })).toBe(
+          printGraph(full.graph, { state: true }),
+        );
+        expect(left.graph.entriesWithoutAddingStates()).toEqual(left.graph.entries());
+      },
+    );
+
+    it('adds the State nodes that it left out when another node is added', () => {
+      const [left, full] = [leavingStatesOut, withStates].map((add) => {
+        const { graph, id } = graphOf(add, insertUser());
+        addWithState(graph, findUsers(), { filter: [new FilterData(id, sameId)] });
+        return printGraph(graph, { state: true });
+      });
+
+      expect(left).toBe(full);
+    });
+
+    it('leaves no State node out when a node came before', () => {
+      const [left, full] = [leavingStatesOut, withStates].map((add) => {
+        const graph = newGraph();
+        addWithState(graph, findUsers());
+        add(graph, updateUsers({ email: 'a' }));
+        return graph.entriesWithoutAddingStates();
+      });
+
+      expect(left).toEqual(full);
+    });
+  });
+
+  describe('isLastToChange', () => {
+    it('is true for the table that a write names and for those a foreign key changes with it, and for no other', () => {
+      const asked = (add: Add) =>
+        ['Org', 'Team', 'Member'].map((tableName) => {
+          const { graph, id } = graphOf(add, updateOrg(), cascadeContract);
+          return graph.isLastToChange(id, { namespaceId: 'public', tableName });
+        });
+
+      expect(asked(leavingStatesOut)).toEqual([true, true, false]);
+      expect(asked(withStates)).toEqual([true, true, false]);
     });
   });
 

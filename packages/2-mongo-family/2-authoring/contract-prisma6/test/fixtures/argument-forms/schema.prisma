@@ -1,0 +1,36 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  email String @map
+  name  String @map(1)
+  first String @unique(sort: Up)
+  one   Int    @map("n")
+  two   Int    @map("n")
+  posts Post[]
+
+  @@index(1)
+  @@index([name], map: 1)
+  @@index([posts])
+  @@index([missing])
+  @@map(2)
+}
+
+model Post {
+  id       String  @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String  @db.ObjectId
+  author   User    @relation(x, fields: [authorId], references: [id])
+  address  Address
+}
+
+type Address {
+  owner User
+  since DateTime @default(now()) @map("from")
+}
+
+enum Role {
+  A @map(1)
+}

@@ -144,8 +144,9 @@ Then **say the contract path back to the user, with its role attached**. Somethi
 The motivation is *"so your app can actually run against your database"*, not *"so the prerequisite checklist passes"*. The mechanics depend on what's already in place from Step 1:
 
 - **Everything already wired.** Go straight to writing and reading a row (see *Your first arc — connect, write, read* above). Adapt the snippet to whatever model the contract declares.
+- **The contract source is `prisma6Schema`.** Set `DATABASE_URL` first, as the next item says, to the database Prisma 6 uses. Then run only `pnpm prisma contract emit` and `pnpm prisma db sign`, never `db init` or `db update`, whatever the steps below say: Prisma 6 owns the database, so change it with that one.
 - **`DATABASE_URL` not set.** If there is no database yet, follow [`database-connection.md`](database-connection.md) first; it sets `DATABASE_URL`. Otherwise have the user set it in `.env` (not in `prisma.config.ts` — see Pitfall 5). If the user declines a new database and has not set one up yet, stop here: `db init` needs a connection. Once `DATABASE_URL` points at a database, run `pnpm prisma db init` to apply the current contract to that database and write the contract signature row. Now the app can connect.
-- **Database is connectable but not yet aware of the contract** (signature row missing; `db verify` reports drift). Run `pnpm prisma db init`. (`db update` is the alternative for quick dev cycles — it's looser, doesn't write a migration history, and is what users reach for when they want to iterate on the schema fast. Mention it if the user asks how to make schema changes flow to the DB; don't pre-explain it.)
+- **Database is connectable but not yet aware of the contract** (signature row missing; `db verify` reports drift). With `prisma6Schema` as the contract source, run only `contract emit` and `db sign`, never `db init` or `db update`: Prisma 6 owns the database, so change it with that one. Otherwise run `pnpm prisma db init`. (`db update` is the alternative for quick dev cycles — it's looser, doesn't write a migration history, and is what users reach for when they want to iterate on the schema fast. Mention it if the user asks how to make schema changes flow to the DB; don't pre-explain it.)
 - **Contract is empty** (bootstrap left the source blank). Add **one** model with **two** fields (e.g. `User { id, email }`), `pnpm prisma contract emit`, then `pnpm prisma db init`. Minimal — get the round-trip working, *then* extend.
 
 The user encounters `db init` (and optionally `db update`, `contract emit`) here because they're the commands their current move *requires*. They learn what those commands are by using them.
@@ -277,9 +278,9 @@ A reference table — not a script to recite at the user. Commands surface in th
 
 | What you want to do | Command | Deeper skill |
 |---|---|---|
-| Apply the current contract to the DB the first time | `prisma db init` | this skill |
+| Apply the current contract to the DB the first time (not with `prisma6Schema`: Prisma 6 applies the change, then `prisma db sign` records it) | `prisma db init` | this skill |
 | Re-emit `contract.json` + `contract.d.ts` after editing the contract source | `prisma contract emit` | `references/contract.md` |
-| Move a database whose history does not need to be kept to the contract (no migration written) | `prisma db update` | `references/migrations.md` |
+| Move a database whose history does not need to be kept to the contract (no migration written; not with `prisma6Schema`: change it with Prisma 6) | `prisma db update` | `references/migrations.md` |
 | Plan a migration from a contract diff | `prisma migration plan --name <slug>` | `references/migrations.md` |
 | Apply pending migrations | `prisma db migrate` | `references/migrations.md` |
 | Inspect the live database | `prisma db schema` | `references/debug.md` |
