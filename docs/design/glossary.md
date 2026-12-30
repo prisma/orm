@@ -45,11 +45,15 @@ Configured via the `contract:` property in `prisma.config.ts`.
 
 ### Extension
 
-In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component, installed from an npm package, that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
+In the wide sense, every part of Prisma 8 that is built on its public interface: the support for each database, the ORM client and the query builders are extensions, too ([Purpose](purpose.md#what-this-project-is)). Usually, and everywhere below, the word has a narrower sense: a component that adds features to Prisma 8 — new data types, database-specific operations, or custom behavior. It is usually installed from an npm package, and a team can also keep one in its own repository. For example, the pgvector extension adds vector search support. Extensions integrate across the full stack: they can extend the contract language, contribute types and operations, and provide runtime behavior. They declare no [capabilities](#capability).
 
 Most packages hold one extension; `@prisma/orm-postgres-contrib` holds one for each trusted PostgreSQL contrib module it supports, under its own entrypoints. A Prisma extension does not declare the PostgreSQL extension its types need. The application declares it in its own contract, for example `extension citext {}`, so the planner creates it in the schema the application chooses and `db sign` checks a database has it there.
 
 Configured via the `extensions` array in `prisma.config.ts`; emitted into the contract under the top-level `extensions` key. Concept-level type names (`ExtensionPackRef`, `ControlExtensionDescriptor`) keep the "pack" vocabulary.
+
+### Library integration
+
+A package that lets a library, such as Better Auth, store its data through the application's client. It is no [extension](#extension), because it adds nothing to Prisma ORM. The library's tables are described by models in the application's contract. See [Library integrations](subjects/extensions/connecting-another-library.md).
 
 ### Client
 
@@ -67,7 +71,7 @@ One act the runtime's middleware observes: a statement sent to the database (`ki
 
 ### Lifecycle event
 
-One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result. An error thrown from `activityStarted` fails the activity. One thrown from `activityEnded` reaches the caller if the activity has succeeded, or if the application has stopped reading its rows. It is only logged if the activity has failed, or if it is a transaction that was rolled back. One thrown from `activityFinalized` is always only logged.
+One of the three hooks every activity has: `activityStarted` when the act begins, `activityEnded` when it ends (`succeeded`, `failed` or `stopped`), and `activityFinalized` when its effects are final. Lifecycle events observe: they cannot replace an activity's result. An error thrown from `activityStarted` fails the activity. One thrown from `activityEnded` reaches the caller if the activity has succeeded, or if the application has stopped reading its rows. It is only logged if the activity has failed, or if it is a transaction that was rolled back because its function has thrown. One thrown from `activityFinalized` is always only logged.
 
 ### Interceptor
 
@@ -308,7 +312,35 @@ A [mixin](#mixin) that a contract source provides, not one the schema declares. 
 
 ### Codec
 
-Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries.
+Handles the translation between JavaScript values and database values. When you read a timestamp from the database, a codec converts it to a JavaScript `Date`; when you write it back, the codec converts it the other way. Extensions provide codecs for specialized types like vectors or geometries. A codec belongs to one [data type](#data-type), which can have several: they differ in the value that the application gets. A codec also declares, by its [traits](#trait), which operators queries offer. It reads what the driver passes on, whatever the driver's library makes of a value.
+
+### Data type
+
+The type of a value that Prisma ORM stores or passes to the database. Most are types of the database itself, such as `pg/numeric`. A data type owns its name in the database, its parameters, its values with their form in the contract, and its [casts](#cast). It belongs to the target or the extension that brings it. The one exception is `sql/expression`, which belongs to the SQL family. See [Types and values](subjects/types-and-values.md).
+
+### Cast
+
+A conversion that a [data type](#data-type) declares for values of another type which it takes. It is applied to values that are written in a contract source, such as a default, and not to those of queries. A cast that the [adapter](#adapter) writes into SQL is something else.
+
+### Tag
+
+The word before a text in backticks or quotes that names the [data type](#data-type) of the text in a Prisma schema, as in `` date`2027-03-14` ``. The tag `sql` stands before an expression that the database computes.
+
+### Trait
+
+Something that can be done with the values of a [codec](#codec), such as comparing or ordering them. Queries offer an operator that needs a trait only for a codec that declares it. There are five: `equality`, `order`, `boolean`, `numeric` and `textual`.
+
+### Enum
+
+A list of the values that a field may have, each with a name for the application. It is no type of its own, but restricts a column of an ordinary type. What enforces it depends on the database, on PostgreSQL a check constraint. The *value set* is the list of its stored values in the section `storage`, to which columns refer. A *native enum* is a type of PostgreSQL's own. See [Enums and structured data](subjects/types-and-values/enums-and-structured-data.md).
+
+### Generator
+
+The part of the client that makes a value which a write leaves out. The model names a function, such as `uuid(7)`, and the contract names the generator that it stands for, here `uuidv7`. See [Generated values](subjects/types-and-values/generated-values.md).
+
+### Raw column
+
+A column of a type that no target and no extension of the application knows, written with `Raw` and the name that the database prints for the type. Prisma ORM creates and verifies it, and passes its values through.
 
 ### Convenience type
 

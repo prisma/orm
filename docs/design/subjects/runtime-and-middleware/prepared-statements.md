@@ -31,7 +31,7 @@ const userById = await db.prepare({ id: 'pg/int4@1' }, (params) =>
 [^POS-18763]: **POS-18763.** The function passed to `db.prepare` must run only once, so a value that it takes from anywhere else than its parameters is the same in every run. *Applies to:* Every prepared statement.
 [^POS-76906]: **POS-76906.** A declared parameter that the prepared query doesn't use must be an error. *Applies to:* Every prepared statement, when it is prepared.
 
-The query can come from the builder, from raw SQL, or be a read of the ORM client.[^POS-60470] Writes of the ORM client can't be prepared.[^POS-29874]
+The query can come from the builder, from raw SQL, or be a read of the ORM client that takes only one statement.[^POS-60470] Writes of the ORM client can't be prepared.[^POS-29874]
 
 [^POS-60470]: **POS-60470.** A prepared query may come from the query builder, from raw SQL, or be a read of the ORM client. *Applies to:* SQL databases. A read of the ORM client with `include` can be prepared only if the contract lists the capabilities with which related records are loaded in the same statement.
 [^POS-29874]: **POS-29874.** A write of the ORM client can't be prepared. *Applies to:* Every write of the ORM client. A write in the query builder or in raw SQL can.
@@ -82,7 +82,7 @@ All other hooks run each time, as for any other statement: those that change par
 
 ## If the database no longer has a prepared statement, the driver prepares it again and retries once
 
-This can happen, for example, after a migration has changed the type of a column. The driver then prepares the statement again and repeats it once.[^POS-35814] If this fails, too, the application gets an error with a [code of its own](../../../reference/error-reference.md).[^POS-21876]
+This can happen, for example, after somebody has reset the session. The same applies if what the database has prepared is out of date, for example because a migration has changed the type of a column. The driver then prepares the statement again and repeats it once.[^POS-35814] If this fails, too, the application gets an error with a [code of its own](../../../reference/error-reference.md).[^POS-21876]
 
 [^POS-35814]: **POS-35814.** If the database no longer has a prepared statement, or its plan is out of date, the driver must prepare it again and repeat it once. *Applies to:* SQL databases, for drivers that have the database keep it. The driver doesn't repeat it if the first attempt may have stored something, or if its transaction or savepoint has begun to end. How a driver recognizes the case is different for each database.
 [^POS-21876]: **POS-21876.** If a prepared statement fails again after the driver has prepared it anew, the application must get an error with a code of its own. *Applies to:* SQL databases. The code is `DRIVER.PREPARE_FAILED`.

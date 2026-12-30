@@ -126,7 +126,7 @@ Its fields are named in the code, too, and never taken from the request ([ADR 25
 
 **A package can add methods, too.**[^POS-51602] It works them out from each model, such as a search for each full-text index, and they stand under `using`: `db.orm.public.Post.using.post_search(q)` ([ADR 272](../../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).[^POS-51602]
 
-[^POS-51602]: **POS-51602.** The methods that a package adds to collections must stand under `using`, and the package must work them out from each model. *Applies to:* Methods that a package adds to the ORM client on SQL databases, such as a search for each full-text index.
+[^POS-51602]: **POS-51602.** The methods that a package works out from each model for the ORM client must stand under `using`. *Applies to:* Methods that a package adds to collections on SQL databases, such as a search for each full-text index. An aggregate that an extension adds doesn't stand there, but directly on the collection, as in `readings.median('value')`. *Why:* [Extensions](../extensions.md#an-extension-can-add-query-functions-such-as-cosinedistance-and-methods-of-the-orm-client), [Writing an extension](../extensions/writing-an-extension.md#an-extension-can-give-each-model-orm-client-methods-that-fit-its-fields)
 
 ## A search can name its index, so that the database can use it
 

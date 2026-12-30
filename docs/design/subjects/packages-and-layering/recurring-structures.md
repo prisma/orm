@@ -82,9 +82,9 @@ flowchart BT
 
 An arrow means "imports from". All arrows lead to the interface, so there is no circle. Such an interface is known as a *service provider interface*, or SPI.
 
-The interface stands in the innermost layer that has all types which it names.[^POS-50311] One might look for it near its implementations, but they have no influence on its place. Here, this layer is `core`. The interface names types from there, so it can't stand further in ([ADR 185](../../../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md)).
+The interface stands in the innermost layer that has all types which it names.[^POS-18041] One might look for it near its implementations, but they have no influence on its place. Here, this layer is `core`. The interface names types from there, so it can't stand further in ([ADR 185](../../../architecture%20docs/adrs/ADR%20185%20-%20SPI%20types%20live%20at%20the%20lowest%20consuming%20layer.md)).
 
-[^POS-50311]: **POS-50311.** An interface that is implemented further out must stand in the innermost layer in which all types that it names are known. *Applies to:* Every interface of this kind, wherever its implementations are. *Why:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-call-targets-through-interfaces)
+[^POS-18041]: **POS-18041.** An interface that is implemented further out must stand in the innermost layer in which all types that it names are known. *Applies to:* Every interface of this kind, wherever its implementations are. *Why:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-call-targets-through-interfaces)
 
 **It is used** if code has to call something that is implemented further out, and if there is more than one implementation, for example one for each family or target.[^POS-26043] The interface for adapters is of this kind, too. It is the one for behavior that differs between databases.
 

@@ -44,9 +44,9 @@ Raw SQL has a tree, too, with a single node for the text, its parameters and the
 
 **A function of an extension is a node as well.** The plan records which function is called with what.[^POS-98287] An extension registers its functions with a name, with types and with the way in which they become SQL.[^POS-30662] Where several functions have the same name, the type of the first argument decides which one is meant ([ADR 206](../../../architecture%20docs/adrs/ADR%20206%20-%20Operations%20as%20TypeScript%20functions.md), [ADR 113](../../../architecture%20docs/adrs/ADR%20113%20-%20Extension%20function%20&%20operator%20registry.md)).[^POS-79717]
 
-[^POS-98287]: **POS-98287.** The plan must record which function of an extension is called with what, so that middleware sees it without reading SQL. *Applies to:* Every function that an extension brings for queries on SQL databases. It is a node of the syntax tree. *Why:* [Queries](../queries.md#an-extension-can-add-functions-and-even-a-new-way-to-write-queries)
+[^POS-98287]: **POS-98287.** The plan must record which function of an extension is called with what, so that middleware sees it without reading SQL. *Applies to:* Every function that an extension brings for queries on SQL databases. It is a node of the syntax tree. *Why:* [Extensions](../extensions.md#an-extension-can-add-query-functions-such-as-cosinedistance-and-methods-of-the-orm-client), [Queries](../queries.md#an-extension-can-add-functions-and-even-a-new-way-to-write-queries)
 [^POS-30662]: **POS-30662.** An extension must register its functions with a name, with types and with the way in which they become SQL. *Applies to:* Every function that an extension adds to queries on SQL databases.
-[^POS-79717]: **POS-79717.** Where several functions of extensions have the same name, the type of the first argument must decide which one is meant. *Applies to:* Functions that extensions register for queries on SQL databases.
+[^POS-79717]: **POS-79717.** Where several functions of extensions have the same name, the type of the first argument must decide which one is meant. *Applies to:* Functions that extensions register for queries on SQL databases. *Why:* [Extensions](../extensions.md#an-extension-cant-replace-an-existing-type-or-function)
 
 ## The schema of a table is chosen when the query is written, and never looked up again
 

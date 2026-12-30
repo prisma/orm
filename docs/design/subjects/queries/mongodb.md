@@ -79,7 +79,7 @@ await db.orm.posts
 
 A field inside a stored object is named by its path, such as `user("address.city")`, with the same operations.[^POS-81610] A path as text can't be confused with an operation.[^POS-81610] With `user.address.city.eq`, nobody could tell whether `eq` is an operation or a field of that name ([ADR 180](../../../architecture%20docs/adrs/ADR%20180%20-%20Dot-path%20field%20accessor.md)).
 
-[^POS-81610]: **POS-81610.** A field inside a stored object must be named by its path as text, such as `user("address.city")`, with the same operations as other fields. *Applies to:* The ORM client and the query builder on MongoDB. There is no chain such as `user.address.city`, because nobody could tell a field from an operation in it.
+[^POS-81610]: **POS-81610.** A field inside a stored object must be named by its path as text, such as `user("address.city")`, with the same operations as other fields. *Applies to:* The ORM client and the query builder on MongoDB. There is no chain such as `user.address.city`, because nobody could tell a field from an operation in it. *Why:* [Enums and structured data](../types-and-values/enums-and-structured-data.md#on-postgresql-a-value-object-is-a-jsonb-column-with-a-check-constraint)
 
 **A delete leaves alone the documents that refer to the deleted one.**[^POS-88806] MongoDB has no foreign keys, and Prisma ORM doesn't pretend to have them.[^POS-88806] The application has to do this itself.[^POS-88806]
 
