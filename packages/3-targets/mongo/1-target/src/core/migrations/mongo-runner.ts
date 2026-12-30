@@ -703,7 +703,7 @@ function renameTargetExistsRefusal(
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, and no database has finished this migration or a later one, you can instead ${thenEmit(`${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`)}; then plan a new migration in its place: ${PLANNING_AGAIN_URL}.`,
+    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, the contract source still has it, and no database has finished this migration or a later one, you can instead ${thenEmit(`${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`)}; then plan a new migration in its place: ${PLANNING_AGAIN_URL}.`,
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
     contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
@@ -730,7 +730,7 @@ function renameTargetExistsRefusal(
                 `Once the file with the moved rename has run, drop ${to} if it holds nothing you need, and run the command again`,
               ),
               edit(
-                `If ${to} is a temporary name that a refused rename suggested, and no database has finished this migration or a later one, you can instead ${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`,
+                `If ${to} is a temporary name that a refused rename suggested, the contract source still has it, and no database has finished this migration or a later one, you can instead ${newTemporaryName(to)}, ${AFTER_A_LOOK_AT_THE_STOPPED}`,
               ),
               emitContract('After you gave the collection another temporary name'),
               planAgain(
@@ -1504,7 +1504,7 @@ function backfillAdvice(
     ],
     steps: [
       planAgain(
-        `If no database has finished this migration or a later one, you can instead give ${fields} values you choose: plan a new migration in its place with migration plan and ${statements.join(' ')}, with the --config of this command if it had one`,
+        `If no database has finished this migration or a later one, you can instead give ${fields} values you choose: plan a new migration in its place with migration plan --from <stopped migration>^ and ${statements.join(' ')}, with the --config of this command if it had one`,
         newVariants,
       ),
     ],
@@ -1638,6 +1638,8 @@ function backfillStatements(
     const field = fieldStoredAt(contract, collection, stored);
     if (field.kind !== 'field') return [];
     const model = { namespaceId: field.namespaceId, model: field.model };
+    const inModel = contract.domain.namespaces[field.namespaceId]?.models[field.model];
+    if (inModel?.fields[field.field]?.nullable === true) return [];
     const refusals = rewriteRefusals(
       {
         kind: 'backfill',

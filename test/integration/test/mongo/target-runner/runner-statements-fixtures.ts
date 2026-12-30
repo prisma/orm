@@ -50,6 +50,8 @@ export interface ModelSpec {
   readonly base?: string;
   /** The model whose documents embed this one's. */
   readonly owner?: string;
+  /** The fields that a document may lack. */
+  readonly optional?: readonly string[];
   /** The codec of each field that is not a string. */
   readonly codecs?: Readonly<Record<string, string>>;
   readonly variants?: Readonly<Record<string, string>>;
@@ -82,7 +84,7 @@ export function contract(
                     field,
                     {
                       type: { kind: 'scalar', codecId: spec.codecs?.[field] ?? 'mongo/string@1' },
-                      nullable: false,
+                      nullable: spec.optional?.includes(field) ?? false,
                     },
                   ]),
                 ),

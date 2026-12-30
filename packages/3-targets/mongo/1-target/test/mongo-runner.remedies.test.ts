@@ -66,7 +66,7 @@ const REFUSED: readonly Refused[] = [
       /^if an earlier op .*occasions holds nothing you need, and no database has finished the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
-      /^if occasions is a temporary name .*no database has finished this migration or a later one, you can instead give the model .* another temporary name in the contract source, .*, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
+      /^if occasions is a temporary name that a refused rename suggested, the contract source still has it, and no database has finished this migration or a later one, you can instead give the model .* another temporary name in the contract source, .*, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
       /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
       /^once the contract with the other temporary name is emitted, and if no database has finished this migration or a later one, plan a new migration in its place, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
     ],

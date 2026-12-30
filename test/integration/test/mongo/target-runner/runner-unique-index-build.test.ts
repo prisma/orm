@@ -17,11 +17,12 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
     fields: readonly string[],
     required: readonly string[],
     sharedWith: Record<string, { collection: string; fields: string[] }> = {},
+    optional: readonly string[] = [],
   ) => {
     const schema = closedSchema(fields);
     return contract(
       storageHash,
-      { User: { collection: 'users', fields: ['_id', ...fields] }, ...sharedWith },
+      { User: { collection: 'users', fields: ['_id', ...fields], optional }, ...sharedWith },
       {
         users: new MongoCollection({
           indexes: fields.includes('code')
@@ -91,6 +92,25 @@ describe('MongoMigrationRunner, a new unique field on a collection with document
       expect(result.failure.why).toBe(
         'The documents that collide lack "code" or hold null in it, and a document without the field counts as holding null. The index can be built once no two documents hold the same value of the indexed fields. The failed apply changed nothing.',
       );
+      expect(backfillSteps(result.failure.nextActions)).toEqual([]);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'names no --backfill for an optional field, which the planner refuses to fill',
+    async () => {
+      await twoUsers();
+
+      const { result } = await live.planAndRun(
+        users('from', ['email'], ['email']),
+        users('to', ['email', 'code'], ['email'], {}, ['code']),
+        [],
+        [mongoTargetDescriptor],
+      );
+
+      if (result.ok) throw new Error('Expected the index build to fail');
+      expect(result.failure.message).toMatch(/hold the same value \{ code: null \}$/);
       expect(backfillSteps(result.failure.nextActions)).toEqual([]);
     },
     timeouts.spinUpMongoMemoryServer,

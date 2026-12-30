@@ -225,7 +225,7 @@ export function repeatedValuesSteps(stop: {
   readonly rerunOnlyIf?: string | undefined;
 }): Advice {
   const { source, collection, statements, rerunOnlyIf } = stop;
-  const planned = `with migration plan and ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
+  const backfills = `and ${statements.join(' ')}, with the --config of this command if it had one, which writes a slot to give each document its own value`;
   return adviceOfSteps([
     choice(
       `Give each document in collection ${collection} its own value of the indexed fields, or remove the documents that repeat one`,
@@ -236,9 +236,9 @@ export function repeatedValuesSteps(stop: {
       : [
           source === 'appMigration'
             ? planAgain(
-                `If no database has finished this migration or a later one, you can instead plan a new migration in its place ${planned}`,
+                `If no database has finished this migration or a later one, you can instead plan a new migration in its place with migration plan --from <stopped migration>^ ${backfills}`,
               )
-            : choice(`You can instead plan this change ${planned}`),
+            : choice(`You can instead plan this change with migration plan ${backfills}`),
         ]),
   ]);
 }

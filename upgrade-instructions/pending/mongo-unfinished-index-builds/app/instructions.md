@@ -31,7 +31,7 @@ Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) a
 
 **When.** Do this after you have installed the new release, and before you run `prisma contract emit` or plan a migration. `prisma db verify` compares the database with the emitted contract, so it needs the one 8.0.1 emitted. Other entries of this upgrade change the contract, such as `mongo-text-and-2d-index-collation`: follow them after this check. Don't run the check with 8.0.1 itself: it doesn't see that an index is still being built.
 
-If a `prisma db migrate` of 8.0.1 stopped on a database and none has finished there since, follow `mongo-recorded-migrations` in this upgrade for that database first. Its last step sends you here. Then do this check, go back to that step, and run no `prisma db migrate` before it says so.
+If a `prisma db migrate` of 8.0.1 stopped on a database, and no run has finished the migration that stopped since, follow `mongo-recorded-migrations` in this upgrade for that database first. Its last step sends you here. Then do this check, go back to that step, and run no `prisma db migrate` before it says so.
 
 ### Check each database
 
