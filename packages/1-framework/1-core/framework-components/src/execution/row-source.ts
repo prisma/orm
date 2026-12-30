@@ -1,3 +1,4 @@
+import type { NextAction } from '@internal/utils/structured-error';
 import { type RuntimeErrorEnvelope, runtimeError } from './runtime-error';
 
 /** The key of the method that makes a generator a {@link RowSource}. */
@@ -104,10 +105,18 @@ export function iteratorConsumedError(
   consumedBy: RowConsumer,
   suggestion: string = consumers[consumedBy].suggestion,
 ): RuntimeErrorEnvelope {
-  return runtimeError(
-    'RUNTIME.ITERATOR_CONSUMED',
-    `AsyncIterableResult iterator has already been consumed via ${consumers[consumedBy].by}. Each AsyncIterableResult can only be iterated once.`,
-    { consumedBy, suggestion },
+  const { by } = consumers[consumedBy];
+  const nextActions: readonly NextAction[] = [{ kind: 'edit-file', label: suggestion }];
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.ITERATOR_CONSUMED',
+      `AsyncIterableResult iterator has already been consumed via ${by}. Each AsyncIterableResult can only be iterated once.`,
+      { consumedBy, suggestion },
+    ),
+    {
+      why: `The rows of a statement are handed over once, and they were already read via ${by}.`,
+      nextActions,
+    },
   );
 }
 

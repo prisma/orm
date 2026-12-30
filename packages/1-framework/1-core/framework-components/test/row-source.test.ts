@@ -132,7 +132,12 @@ describe('StatementRows', () => {
   });
 
   describe('from which two results are made', () => {
-    const refusedToSecond = { ...consumed, details: { consumedBy: 'otherResult' } };
+    const refusedToSecond = {
+      ...consumed,
+      details: { consumedBy: 'otherResult' },
+      why: expect.stringContaining('another result made from the same rows'),
+      nextActions: [{ kind: 'edit-file', label: expect.stringContaining('only one result') }],
+    };
     const itself = (result: AsyncIterableResult<Row>) => result;
     const mapped = (result: AsyncIterableResult<Row>) => mapRows(result, (row) => row);
     const layered = (result: AsyncIterableResult<Row>) => rowsOnFirstRead(() => result);
