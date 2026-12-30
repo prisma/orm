@@ -1,7 +1,7 @@
 ---
 type: Undivided Page
 title: "Package Layering & Naming Conventions"
-description: "Decides which package may import which, by domain, layer and plane, how internal packages are named, and what to register for a new one. Explains the folder tree under `packages/`, which package stands where, and how `pnpm lint:deps` checks imports. ADR 140 is newer where the two differ."
+description: "Decides which package may import which, by domain, layer and plane, how internal packages are named, and what to register for a new one. Explains the folder tree under `packages/`, which package stands where, and how `pnpm lint:deps` checks imports. Where it differs from Packages and layering, that page is right."
 x-belongs-to: "/design/subjects/packages-and-layering.md"
 ---
 
@@ -15,9 +15,9 @@ This document describes the package layering structure and naming conventions fo
 
 The package structure encodes **three orthogonal ideas**:
 
-1. **Domains** (framework vs target families). The framework domain is target-agnostic; target families (SQL, document, etc.) are family-specific.
+1. **Domains** (the framework, the families, the targets and the extensions). The framework domain is target-agnostic; the families (SQL and MongoDB) are family-specific.
 2. **Layers** (responsibility-based layers). Layers express dependency *direction*: packages may depend on peers in the same layer (lateral relationships) and on layers closer to core (downward), but never "upward."
-3. **Planes** (migration vs runtime). Migration plane (authoring, tooling, targets) must not import runtime plane code. Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports.
+3. **Planes** (migration, runtime and shared). Migration plane code, such as authoring and tooling, must not import runtime plane code. Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports. Shared code imports from neither.
 
 This separation keeps the architecture flexible (per the original Clean Architecture guidance) while still making it obvious where SQL/document packages live and enforcing clear boundaries between migration and runtime concerns.
 
@@ -32,7 +32,6 @@ packages/
     1-core/              # Layer 1: Core
     2-authoring/         # Layer 2: Authoring
     3-tooling/           # Layer 3: Tooling
-  2-document/            # Domain 2: Document (placeholder)
   2-mongo-family/        # Domain 2: Mongo family
   2-sql-family/          # Domain 2: SQL family
     1-core/              # Layer 1: Core
@@ -49,6 +48,7 @@ packages/
       1-mysql/           # 1-target, 2-adapter, 3-driver, 9-facade
       2-mariadb/         # 1-target, 2-adapter, 3-driver, 9-facade
       3-live-tests/      # one test-only package that depends on both facades
+  9-public/              # the published packages, and nothing else
 ```
 
 The numbered prefixes serve two purposes:
@@ -179,12 +179,12 @@ The extensions domain (`packages/3-extensions/`) contains ecosystem extensions a
 
 ### Layer Structure
 
-Clean Architecture layers for Prisma 8:
+The layers of the SQL family, from the innermost to the outermost. The framework has `foundation`, `core`, `authoring` and `tooling`, and MongoDB has layers of its own ([Where the code of Prisma ORM stands](../design/subjects/packages-and-layering/where-the-code-stands.md)).
 
-- **Core** – target-agnostic contracts, plan metadata, shared operations, runtime kernel.
+- **Core** – what a contract for SQL and the schema of a SQL database look like.
 - **Authoring** – PSL/TS authoring surfaces plus shared descriptor types that produce contracts.
 - **Tooling** – what `contract.d.ts` contains for a family.
-- **Lanes** – query DSLs/ORMs that produce AST plans.
+- **Lanes** – the form of a plan, and the ways to write a query, such as the query builder. The ORM client for SQL is an extension.
 - **Runtime** – per-family runtime implementations that extend `RuntimeCore` from `@internal/framework-components/runtime` (core layer).
 - **Family** – the family's descriptor, through which the commands get what the family supplies.
 
@@ -241,11 +241,11 @@ The runtime ring is a single layer: `RuntimeCore` (the abstract base) lives on `
 - Shared plane must not import from migration or runtime planes.
 - Example: `@internal/sql-contract-ts` (migration plane) cannot import from `@internal/sql-builder` (runtime plane).
 
-Plane import constraints are enforced declaratively via `planeRules` in `architecture.config.json`. Each plane specifies which planes it can import from (`allow`) and which are forbidden (`forbid`), with optional exceptions for temporary refactoring needs.
+Plane import constraints are enforced declaratively via `planeRules` in `architecture.config.json`. Each plane specifies which planes it can import from (`allow`) and which are forbidden (`forbid`).
 
 ### Core Layer (Framework Domain)
 
-The innermost layer containing target-family agnostic types and utilities.
+The two innermost layers, `foundation` and `core`, containing target-family agnostic types and utilities.
 
 - `packages/1-framework/0-foundation/contract/` → `@internal/contract` - Core contract types + plan metadata
 - `packages/1-framework/1-core/operations/` → `@internal/operations` - Target-neutral operation registry
@@ -253,7 +253,7 @@ The innermost layer containing target-family agnostic types and utilities.
 - `packages/1-framework/1-core/errors/` → `@internal/errors` - CLI/runtime error factories and error types (`./control`)
 - `packages/1-framework/1-core/config/` → `@internal/config` - Config authoring types and validation
 
-**Dependency Rules:** Cannot import from any other layer.
+**Dependency Rules:** `foundation` imports from no other layer. `core` can import from `foundation`, and a family's innermost layer from the framework.
 
 ### Authoring Layer
 
@@ -270,7 +270,7 @@ Contract authoring surfaces for creating contracts programmatically.
 - `packages/2-mongo-family/2-authoring/contract-psl/` → `@internal/mongo-contract-psl` - PSL interpretation into Mongo contract input
 - `packages/2-mongo-family/2-authoring/contract-ts/` → `@internal/mongo-contract-ts` - Mongo TS authoring surface for `defineContract(...)`
 
-**Dependency Rules:** Can import from `core/*` only.
+**Dependency Rules:** Can import from its own layer and from layers further in, and in a family also from the framework, if the planes allow it. It can't import from `tooling`.
 
 ### Tooling Layer (Family Domains, Migration Plane)
 
@@ -283,11 +283,11 @@ Target-family specific emitter hooks and family-provided helpers for CLI assembl
 - `packages/1-framework/3-tooling/cli/src/pack-assembly.ts` - Generic assembly functions that loop over descriptors and delegate to family's `convertOperationManifest()` for conversion
 - Pack entrypoints: use `/control` for control plane descriptors and helpers (no runtime), `/runtime` for factories (runtime only). The app config imports from `/control` to keep emit pure.
 
-**Dependency Rules:** Can import from `core/*` and `authoring/*` only.
+**Dependency Rules:** Can import from its own layer and from layers further in, and in a family also from the framework, if the planes allow it. The packages in `9-family` are in the outermost layer of their family, `family`, and can import from all its layers under the same condition.
 
 ### Lanes Layer (SQL Domain, Runtime Plane)
 
-Lanes consume targets and relational-core helpers to produce AST plans. Packages in this layer may depend laterally on other lane utilities (e.g., shared relational helpers) and on inner layers, but not on runtime/adapter layers.
+Lanes use the helpers of relational-core to produce AST plans. Packages in this layer may depend laterally on other lane utilities (e.g., shared relational helpers) and on inner layers, but not on runtime/adapter layers.
 
 - `packages/2-sql-family/4-lanes/relational-core/` → `@internal/sql-relational-core` – shared schema/column builders, operation attachment, AST factories
 - `packages/2-sql-family/4-lanes/sql-builder/` → `@internal/sql-builder` – the SQL query builder and raw SQL lane
@@ -297,14 +297,14 @@ Lanes consume targets and relational-core helpers to produce AST plans. Packages
 Per-family runtime implementations that extend the abstract `RuntimeCore` from `@internal/framework-components/runtime` (core layer). There is no separate target-agnostic runtime package; the kernel collapsed into `framework-components` per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md).
 
 **SQL Domain (Runtime Plane):**
-- `packages/2-sql-family/5-runtime/` → `@internal/sql-runtime` – SQL family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` with SQL adapters (future document runtimes will mirror this)
+- `packages/2-sql-family/5-runtime/` → `@internal/sql-runtime` – SQL family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` and calls the adapter through an interface
 
 **Mongo Domain (Runtime Plane):**
-- `packages/2-mongo-family/7-runtime/` → `@internal/mongo-runtime` – Mongo family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` with the Mongo adapter
+- `packages/2-mongo-family/7-runtime/` → `@internal/mongo-runtime` – Mongo family runtime that extends `RuntimeCore` from `@internal/framework-components/runtime` and calls the adapter through an interface
 
 **Dependency Rules:** Family runtimes import the runtime SPI (`RuntimeCore`, `RuntimeMiddleware`, `RuntimeExecutor`, `StatementRows`, `executeStatement`) from `@internal/framework-components/runtime` (core layer) and may also import from their family's lanes and transport packages. They call an adapter through an interface, and never import one. There is no separate target-agnostic runtime package; per [ADR 204](adrs/ADR%20204%20-%20Single-tier%20runtime.md), the runtime kernel collapsed into `@internal/framework-components` and family runtimes extend it directly.
 
-### Adapters Layer (Targets Domain, Multi-Plane)
+### Target, Adapter and Driver Packages (Targets Domain, Multi-Plane)
 
 A database's target pack, adapter and driver are separate packages in `packages/3-targets/<db>/`. Each spans planes through its entrypoints: `src/exports/control.ts` (migration), `src/exports/runtime.ts` (runtime), and shared code under `src/core/`.
 
@@ -316,11 +316,11 @@ In `architecture.config.json` the target pack and facade are registered in the `
 
 ## Naming Conventions
 
-### Published Package Names
+### Internal Package Names
 
-**Key Principle:** Published package name is the import specifier. Directory layout is for humans and guardrails.
+**Key Principle:** The package name is the import specifier. Directory layout is for humans and guardrails.
 
-- Use the published package name as the only import specifier
+- Use the package name as the only import specifier
 - Encode target family in the package name prefix (e.g., `@internal/sql-...`)
 - Collapse nested directories to hyphenated names (no slashes after scope)
 - Keep conventional names for adapters/drivers (e.g., `@internal/adapter-postgres`, `@internal/driver-postgres`). They are separate packages (target, adapter, driver), grouped in `packages/3-targets/<db>/`.
@@ -328,7 +328,7 @@ In `architecture.config.json` the target pack and facade are registered in the `
 
 ### Examples
 
-| Directory | Published Package Name |
+| Directory | Package Name |
 |-----------|------------------------|
 | `packages/1-framework/0-foundation/contract/` | `@internal/contract` |
 | `packages/1-framework/1-core/operations/` | `@internal/operations` |
@@ -386,23 +386,23 @@ In `architecture.config.json` the target pack and facade are registered in the `
 
 ### General Rules
 
-1. **Within a domain, layers may depend laterally (same layer) and downward (toward core), never upward** - This is enforced by directory structure and import validation
+1. **Within a domain, layers may depend laterally (same layer) and downward (toward core), never upward** - This is enforced by import validation within a package
 2. **Domains** - The framework imports from no other domain, a family only from the framework, targets from the framework and the families, and extensions from every domain ([ADR 140](adrs/ADR%20140%20-%20Package%20Layering%20&%20Target-Family%20Namespacing.md)).
-3. **Migration plane must not import runtime plane code** - Authoring and tooling, for example, cannot import from the runtime
+3. **Migration plane must not import runtime plane code** - Authoring and tooling, for example, cannot import from the ways to write a query or the runtime
 4. **Runtime plane may consume artifacts (JSON/manifests) from migration, but not code imports** - Runtime packages can read contract.json and manifest.json files, but cannot import TypeScript code from migration plane packages
 5. **Directory placement dictates allowed dependencies** (domain + layer + plane); package name dictates how consumers import
 
 ### Specific Rules by Layer
 
-- **`core/*`** → cannot import from any other layer
-- **`authoring/*`** → can import from `core/*` only
-- **`2-sql-family/3-tooling/*`** → can import from `1-core/*` and `2-authoring/*` only
-- **`2-mongo-family/3-tooling/*`** and **`2-mongo-family/9-family`** → can import from `1-core/*` and `2-authoring/*` only
-- **`2-sql-family/4-lanes/*`** → can import from `1-core/*`, `2-authoring/*`, `2-sql-family/3-tooling/*` only
-- **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`), `2-sql-family/3-tooling/*`, and `2-sql-family/4-lanes/*` only; it never imports a concrete database's packages
+- **`foundation`** → cannot import from any other layer, and `core` only from `foundation`
+- **`authoring/*`** → can import from its own layer, the layers further in and the framework, if the planes allow it
+- **`3-tooling/*`** of a family → can import from its own layer, the layers further in and the framework, if the planes allow it
+- **`9-family`** → can import from all layers of its family and the framework, if the planes allow it
+- **`2-sql-family/4-lanes/*`** → can import from its own layer, `2-sql-family/1-core/*` and the framework, but not from `2-authoring` or `3-tooling`, which belong to the migration plane
+- **`2-sql-family/5-runtime`** → can import from `1-framework/1-core/framework-components` (for `RuntimeCore` / `RuntimeMiddleware` / `StatementRows` / `executeStatement`) and the framework's other shared and runtime code, `2-sql-family/1-core/*`, and `2-sql-family/4-lanes/*`; it never imports from `3-tooling` or a concrete database's packages
 - **`2-mongo-family/4-query/*`, `5-query-builders/*`, `6-transport/*`, `7-runtime`** → follow the same downward-only rule within the Mongo family plus allowed framework imports (notably `1-framework/1-core/framework-components` for the runtime SPI)
-- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework and the SQL family, lanes included, where the interface for adapters stands
-- **`3-targets/mongo/2-adapter`** → can import from Mongo family shared/runtime layers, not SQL family packages
+- **`3-targets/<db>/2-adapter`** (SQL databases) → can import from the framework, the SQL family (lanes included, where the interface for adapters stands) and its own database's `1-target`
+- **`3-targets/mongo/2-adapter`** → can import from the framework, the Mongo family's shared and runtime layers and `3-targets/mongo/1-target`, not SQL family packages
 
 ### Domain Rules
 
@@ -469,7 +469,7 @@ Dependency Cruiser:
 - Reports violations with detailed context
 - Can be run locally or in CI
 - Supports incremental checks for lint-staged hooks
-- Enforces the dependency direction: `core → authoring → targets → lanes → runtime → adapters`
+- Enforces the order of layers within a package, for SQL `core → authoring → tooling → lanes → runtime → family`
 
 **Implementation:**
 - Uses data-driven configuration from `architecture.config.json`
@@ -477,19 +477,19 @@ Dependency Cruiser:
 - Converts glob patterns to regex patterns in `dependency-cruiser.config.mjs`
 - Uses TypeScript path resolution for accurate module resolution
 - Allows same-layer imports (e.g., `sql-builder` can import from `sql-relational-core`)
-- Enforces the rules for domains
+- Enforces the rules for domains within a package
 - Enforces plane boundaries via declarative `planeRules` in `architecture.config.json`:
   - Shared plane cannot import from migration or runtime
   - Migration plane cannot import from runtime
   - Runtime plane cannot import from migration
 
-**Status:** Import validation checks imports between files of the same package. It does not yet see imports from one workspace package to another: those resolve to `dist/`, which is excluded. Plane rules are defined declaratively in `architecture.config.json` rather than hardcoded in the dependency cruiser config.
+**Status:** Import validation checks imports between files of the same package. It does not yet see imports from one workspace package to another: those resolve to `dist/`, which is excluded. Between the packages of one database, `pnpm lint:deps` compares the imports with the numbers of the folders. Plane rules are defined declaratively in `architecture.config.json` rather than hardcoded in the dependency cruiser config.
 
 ## Adding New Packages
 
 When adding a new package:
 
-1. **Choose the correct domain** (framework or target family like sql, or targets for extension packs)
+1. **Choose the correct domain** (the framework, a family such as `sql`, `targets` for the support of a database, or `extensions` for what is optional)
 2. **Choose the correct layer** based on dependencies and purpose. Code that several layers share goes in the lowest layer that all of them can import. Code that only one family can use, such as code that builds SQL expressions, goes in that family's packages. Code that several targets share and that depends on no database and no family goes in `packages/3-targets/0-shared/`, not in the framework ([ADR 314](adrs/ADR%20314%20-%20Code%20shared%20by%20several%20targets'%20type%20implementations%20lives%20in%20one%20package.md))
 3. **Choose the correct plane** (migration, runtime, or shared)
 4. **Follow naming conventions** - use hyphenated names, encode family in prefix
@@ -523,7 +523,7 @@ This structure allows the same package to provide both control plane configurati
 **Directory Structure Status:** ✅ Complete
 
 The package layering structure uses numbered directory prefixes for visual hierarchy:
-- All domain directories created with numbered prefixes (`1-framework/`, `2-sql-family/`, `2-document/`, `3-targets/`, `3-extensions/`)
+- All domain directories created with numbered prefixes (`1-framework/`, `2-sql-family/`, `2-mongo-family/`, `3-targets/`, `3-extensions/`, `9-public/`)
 - Each database's packages live in one folder under `3-targets/` (ADR 278)
 - All layer directories created with numbered prefixes (e.g., `1-core/`, `2-authoring/`, `3-tooling/`, `4-lanes/`, `5-runtime/`)
 - Plane subdirectories removed (`shared/`, `migration/`, `runtime/` intermediate directories flattened)
@@ -538,7 +538,6 @@ The package layering structure uses numbered directory prefixes for visual hiera
 - `packages/1-framework/` - Framework domain (target-agnostic)
 - `packages/2-mongo-family/` - Mongo family domain
 - `packages/2-sql-family/` - SQL family domain
-- `packages/2-document/` - Document family domain (placeholder)
 - `packages/3-targets/` - Targets domain, one folder per database (target, adapter, driver, codec testkit, facade)
 - `packages/3-extensions/` - Extensions domain (compat layers, extension packs)
 

@@ -86,7 +86,7 @@ The parts are separate, so that one can be exchanged.[^POS-57191] An application
 PostgreSQL, MySQL, MariaDB and SQLite all store rows in tables, and are queried in SQL. They form the *SQL [family](../glossary.md#family)*.[^POS-62944] What follows from tables and SQL is written once, in the code of the family: how a contract describes tables, how a plan represents an `INSERT` or a `SELECT`, and the interfaces that each adapter and each driver of the family implements.[^POS-42177] A target adds only what its own database has.[^POS-42177]
 
 [^POS-62944]: **POS-62944.** Databases with the same data model and query language must belong to one family. *Applies to:* PostgreSQL, MySQL, MariaDB and SQLite form the SQL family. MongoDB belongs to the family Mongo.
-[^POS-42177]: **POS-42177.** What several databases of a family have in common must be written once, in the shared code, and a target must add only what its own database has. *Applies to:* Every family. For the SQL family, this is what follows from tables and SQL: how a contract describes tables, how a plan represents a statement, and the interfaces of adapters and drivers.
+[^POS-42177]: **POS-42177.** What several databases of a family have in common must be written once, in the shared code, and a target must add only what its own database has. *Applies to:* Every family. For the SQL family, this is what follows from tables and SQL: how a contract describes tables, how a plan represents a statement, and the interfaces of adapters and drivers. *Why:* [Where the code of Prisma ORM stands](packages-and-layering/where-the-code-stands.md#a-family-has-layers-for-contracts-for-plans-and-for-running-queries)
 
 So there are three levels of code:
 

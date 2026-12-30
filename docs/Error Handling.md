@@ -16,7 +16,7 @@ See [ADR 239 — Errors are structural envelopes with dotted namespace codes](ar
 ## Goals
 
 - **Make error handling composable** across modular packages (domain/layer/plane).
-- **Keep failures actionable** (clear “why / fix / docs”) without turning every API into “Result plumbing”.
+- **Keep failures actionable** (a clear cause and next steps) without turning every API into “Result plumbing”.
 - **Preserve stack traces for bugs** and unexpected faults.
 - **Ensure boundaries are predictable** (stable codes, deterministic output, consistent exit codes).
 
@@ -37,7 +37,7 @@ Properties:
 
 Recommended handling:
 - **Internals may throw** a structured failure error to abort quickly and keep context/stack.
-- **System boundaries convert** structured failures into a returned `Result` / envelope.
+- **System boundaries return** the same error object as the `failure` of a `Result`.
 
 ### Operational error (expected external fault)
 
@@ -71,6 +71,10 @@ Recommended handling:
 - Only catch at the outermost boundary for crash reporting / last-resort formatting, without disguising the issue as an “expected failure”.
 
 **Bugs throw `InvariantError`**, never a structured envelope. Use `InvariantError` and `assertNever` from `@internal/utils/invariant-error`; `assertNever` also gives a compile-time exhaustiveness check for switches over discriminated unions. A `throw new Error(...)` is neither a structured failure nor a labeled bug, so it's banned by the `no-bare-throw` lint ratchet — convert bare throws to one of the two paths above.
+
+### Finding
+
+What a command was asked to look for and has found, such as a column that `db verify` misses in a database. It is data in the command's result, in the list `diagnostics`, and is neither thrown nor returned as a failure. `ok` is `true`, and the exit code is from `4` to `99`. See [Errors](design/subjects/errors.md#db-verify-reports-a-difference-as-a-finding-and-not-as-an-error).
 
 ## Representation in this codebase
 
@@ -111,11 +115,11 @@ if (result.ok) {
 - `Ok<T>` / `NotOk<F>` mirror the `ok: true/false` discriminator property
 - `NotOk` avoids collision with domain-specific "Failure" or "Error" types
 - `value` for success, `failure` for unsuccessful—distinct names prevent confusion
-- `failure` (not `error`) distinguishes structured failure data from JS `Error` semantics
+- `failure` (not `error`) names the expected failure. For an operation, it is the structured error itself, the same object that could be thrown
 - **No default for `F`** - Both type parameters are required; the whole point is to strictly type failures, not to propagate JavaScript's untyped error handling
 
 **When to use Result:**
-- At system boundaries (CLI commands, migration runner, SDK entrypoints)
+- At system boundaries (CLI commands, the migration runner, and `migrate`, `dbInit`, `dbUpdate` and `dbSign` of the control client)
 - When a function can fail in expected ways that callers should handle
 - When you want to avoid throwing for expected failures
 
@@ -142,7 +146,7 @@ See:
 
 ### Plan/build-time failures: stable RuntimeError codes
 
-Plan-building failures are represented as a `RuntimeErrorEnvelope` with a dotted `NAMESPACE.SUBCODE` code (e.g. `PLAN.*`, `CONTRACT.*`, `DRIVER.*`, `MIGRATION.*`, `ORM.*`); see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
+Failures while a query is written or planned are structured errors like all others, with codes such as `ORM.*` and `PLAN.*`; see `RuntimeErrorEnvelope`/`runtimeError` in `packages/1-framework/1-core/framework-components/src/shared/runtime-error.ts`.
 
 Migration runner failures are structured errors with stable `MIGRATION.*` codes (e.g., `MIGRATION.EXECUTION_FAILED`, `MIGRATION.SCHEMA_VERIFY_FAILED`, `MIGRATION.PRECHECK_FAILED`, `MIGRATION.POSTCHECK_FAILED`), returned as the failure of the runner's `Result`. `MigrationRunnerFailure` declares the typed facts in their `meta`. `db init`, `db update` and `db migrate` report a runner failure with its own code and `meta`, adding only their advice.
 
@@ -169,11 +173,11 @@ See:
 Boundaries include:
 - CLI command actions
 - Migration runner entrypoints
-- Public SDK entrypoints that are the “edge” of the system
+- `migrate`, `dbInit`, `dbUpdate` and `dbSign` of the control client. Queries and the control client's `connect()` throw
 
 ### 2) Only catch what you intend to handle
 
-- Catch structured failures that you can translate to an actionable `Result`/envelope.
+- Catch structured failures that you can handle, and return them unchanged.
 - Do not broadly catch and wrap unknown errors; let them fail fast.
 
 ### 3) Provide stable codes for “expected failures”
@@ -184,7 +188,7 @@ Boundaries include:
 ### 4) Preserve stacks where they matter
 
 - Bug paths must retain stacks.
-- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why/fix/docs` and treat stacks as “trace/verbose”.
+- For failures, stacks are still useful for debugging, but user-facing surfaces should emphasize `why` and `nextActions` and treat stacks as “trace/verbose”.
 
 ## Practical heuristics
 

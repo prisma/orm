@@ -1,7 +1,7 @@
 ---
 type: Subject Page
 title: "Structures that recur in the code"
-description: "Six structures in which much of Prisma ORM's code is written: services behind an interface, interfaces that are implemented further out, immutable classes with a visitor, data that framework, family and target define together, data whose JSON is authoritative, and interfaces to which packages add types. For each, which problem it solves, when it is used and when not, and which mistakes undo it. For example: users of a service never see its class, while the kinds of operations in a migration are classes that everybody sees."
+description: "Six structures in which much of Prisma ORM's code is written: services behind an interface, interfaces that are implemented further out, immutable classes with a visitor, data that framework, family and target define together, data whose JSON is authoritative, and interfaces to which packages add types. For each, which problem it solves, when it is used and when not, and which mistakes undo it. For example: users of a service never see its class, while the nodes of a query's tree are classes that everybody sees."
 x-presents: [POS-76730]
 x-belongs-to: /design/subjects/packages-and-layering.md
 ---
@@ -43,7 +43,7 @@ export function createPostgresAdapter(options?: PostgresAdapterOptions): Adapter
 Code that uses the adapter calls its methods. It can't touch the state, and doesn't create an adapter with `new` or test for one with `instanceof`.[^POS-26729] This follows from a wider principle: what a package offers in public are types, and not the identity of its classes.[^POS-80590] So the implementation can be exchanged. A test that needs another adapter implements the interface, and doesn't extend the class.[^POS-41372]
 
 [^POS-26729]: **POS-26729.** Code that uses a service must not create it with `new`, or test for its class with `instanceof`. *Applies to:* Every service, also one whose class is exported so that another package can extend it.
-[^POS-80590]: **POS-80590.** What a package offers in public must be types, and not the identity of its classes. *Applies to:* Every package. `isStructuredError`, for example, recognizes an error by its fields and not by its class.
+[^POS-80590]: **POS-80590.** Code must rely on the types that a package offers, and not on the identity of its classes. *Applies to:* Services and errors of every package. `isStructuredError`, for example, recognizes an error by its fields and not by its class. Not the nodes of trees, classes that users extend, such as `Migration`, and values of data types, which only the copy of the framework that marked them can read.
 [^POS-41372]: **POS-41372.** A test that needs another implementation of a service must implement its interface, and not extend its class. *Applies to:* Every test.
 
 A class is exported in two cases all the same:
@@ -54,9 +54,9 @@ A class is exported in two cases all the same:
 [^POS-34478]: **POS-34478.** The class of the runtime for PostgreSQL must be exported, but only so that an extension in another package can extend it, and never to be used as a type. *Applies to:* PostgreSQL. The extension for Supabase extends it. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#applications-use-a-runtime-by-its-interface-and-only-an-extension-extends-its-class)
 [^POS-42903]: **POS-42903.** An application must know its runtime only by its interface, so that the class behind it can change. *Applies to:* Every runtime. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#applications-use-a-runtime-by-its-interface-and-only-an-extension-extends-its-class)
 
-**This structure isn't used** for the nodes of a tree, whose classes are meant to be seen[^POS-36003] ([below](#migration-operations-are-immutable-objects-handled-by-a-visitor)). Nor is it used for a value without inner state, for which an immutable plain object is simpler, or for a "service" with a single method and no lifecycle, which is a function. The interface for adapters is also defined in one layer and implemented in another. For such an interface, there are stricter rules about its place, which the next section explains.
+**This structure isn't used** for the nodes of a tree, whose classes are meant to be seen ([below](#migration-operations-are-immutable-objects-handled-by-a-visitor)). Nor is it used for a value without inner state, for which an immutable plain object is simpler, or for a "service" with a single method and no lifecycle, which is a function.[^POS-36003] The interface for adapters is also defined in one layer and implemented in another. For such an interface, there are stricter rules about its place, which the next section explains.
 
-[^POS-36003]: **POS-36003.** A value without inner state should be an immutable plain object, and a service with a single method and no lifecycle a function. *Applies to:* All code of Prisma ORM. The nodes of a tree are immutable classes that everybody sees.
+[^POS-36003]: **POS-36003.** A value without inner state should be an immutable plain object, and a service with a single method and no lifecycle a function. *Applies to:* All code of Prisma ORM. The nodes of a tree are normally immutable classes instead, if several parts of the code treat their kinds in their own way.
 
 **These mistakes undo it:**
 
@@ -71,7 +71,7 @@ A class is exported in two cases all the same:
 
 When a contract is emitted, the framework writes `contract.d.ts`, and has to call something that differs between SQL and MongoDB. It can't import the families, because the framework imports from no other domain. So the framework defines an interface, each family implements it, and the framework calls the implementation without importing it:[^POS-77339]
 
-[^POS-77339]: **POS-77339.** If inner code has to call something that is implemented further out, the inner code must define an interface that the outer code implements. *Applies to:* Every such call, for example of an adapter by the code that runs SQL queries. The inner code never imports the implementation. *Why:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-call-targets-through-interfaces)
+[^POS-77339]: **POS-77339.** If inner code has to call something that is implemented further out, it must call it through an interface or an abstract base class that doesn't stand further out than the caller. *Applies to:* Every such call, for example of an adapter by the code that runs SQL queries. The inner code never imports the implementation. If the inner code can describe the difference itself, it has a base class whose methods the outer code fills in, and no interface. *Why:* [Packages and layering](../packages-and-layering.md#the-framework-and-the-families-call-targets-through-interfaces)
 
 ```mermaid
 flowchart BT
@@ -132,12 +132,12 @@ export interface OperationVisitor<R> {
 If the target gets a further kind, its visitor gets a method, and TypeScript reports an error wherever code implements the visitor without this method.[^POS-85766] With a `switch` in each place, the compiler couldn't say which of them lacks a case. The visitor and the set of classes belong to the target.[^POS-57720] An extension can add kinds that the target doesn't know, and these are handled [in another way](#each-target-adds-its-own-kinds-of-operations-which-share-one-interface) ([ADR 195](../../../architecture%20docs/adrs/ADR%20195%20-%20Planner%20IR%20with%20two%20renderers.md)).
 
 [^POS-85766]: **POS-85766.** If a target gets a further kind of operation, TypeScript must report an error wherever code doesn't handle it. *Applies to:* Code that implements the visitor of the target.
-[^POS-57720]: **POS-57720.** The visitor for operations and the set of their classes must belong to the target. *Applies to:* Every target that has kinds of operations of its own.
+[^POS-57720]: **POS-57720.** The visitor for migration operations and the set of their classes must belong to the target, and stay internal to it. *Applies to:* Every target that has kinds of operations of its own. Others see an operation through the framework's interface.
 
 Each object is frozen when it is created.[^POS-17544] So whoever has gone through the objects can rely on them afterwards. The field `kind` is for code that wants to recognize a single object without a visitor.[^POS-87622] Trees are built in the same way: their nodes are such objects, as in the filters of a query for MongoDB. A tree can also have a *rewriter*, which returns a changed copy.[^POS-91831]
 
-[^POS-17544]: **POS-17544.** An object of such a class must be frozen when it is created. *Applies to:* Migration operations, and the nodes of trees, such as those of a query. So whoever has gone through the objects can rely on them afterwards.
-[^POS-87622]: **POS-87622.** Each object of a tree or a migration operation must have a field `kind`, by which code can recognize a single object without a visitor. *Applies to:* Every class for a kind of operation or of node.
+[^POS-17544]: **POS-17544.** A migration operation or a node of a tree must be frozen when it is created. *Applies to:* Migration operations, and the nodes of trees, such as those of a query. So whoever has gone through the objects can rely on them afterwards.
+[^POS-87622]: **POS-87622.** Each object of a tree whose kinds code tells apart must have a field `kind`, by which a single object can be recognized without a visitor. *Applies to:* Every class for a kind of node that code tells apart. Other nodes needn't have a `kind` of their own. A migration operation is recognized by its `factoryName`.
 [^POS-91831]: **POS-91831.** A tree must not be changed: a rewriter returns a changed copy. *Applies to:* Every tree of immutable objects, such as the filters of a query.
 
 **It is used** for data with more than two kinds, which several parts of the code treat in their own way.[^POS-60661] It suits data that is written to JSON, and data to which targets add kinds.
@@ -151,9 +151,9 @@ Each object is frozen when it is created.[^POS-17544] So whoever has gone throug
 - **If only one part of the code goes through the data.** Plain objects and one `switch` are easier to read.
 - **Where a very large number of objects is created in a tight loop.** An instance of a class costs more than a plain object. Whether this matters is measured first.
 
-**These mistakes undo it:** a constructor forgets to freeze the object, or the abstract base is offered to code that only reads the objects. Such code sees the framework's interface and the concrete classes.[^POS-69311] The base of a family is exported so that targets can extend it.
+**These mistakes undo it:** a constructor forgets to freeze the object, or the abstract base is offered to code that only reads the objects. Such code sees the framework's interface, and for trees also the concrete classes.[^POS-69311] The base of a family is exported so that targets can extend it.
 
-[^POS-69311]: **POS-69311.** Code that only reads such objects must see the framework's interface and the concrete classes, and not the abstract base. *Applies to:* Trees and migration operations. The base of a family is exported so that targets can extend it.
+[^POS-69311]: **POS-69311.** Code that only reads the nodes of a tree must see the framework's interface and the concrete classes, and not the abstract base, and code outside a target must see migration operations only through the framework's interface. *Applies to:* Trees and migration operations. The base of a family is exported so that targets can extend it.
 
 ## Each target adds its own kinds of operations, which share one interface
 
@@ -163,7 +163,7 @@ PostgreSQL has an operation for `CREATE EXTENSION`. MongoDB doesn't need it, and
 
 Such data is therefore defined on up to three levels:[^POS-44201]
 
-[^POS-44201]: **POS-44201.** Data to which targets add kinds must be defined on up to three levels: an interface of the framework that every kind satisfies, what the family adds, and the concrete classes of the target. *Applies to:* Migration operations, and the contract in memory. It isn't for data that has the same form for all targets of a family, for types that exist only in the framework or in one target, for behavior, and for services.
+[^POS-44201]: **POS-44201.** Data to which targets add kinds must be defined on up to three levels: an interface of the framework that every kind satisfies, what the family adds, which can include classes that its targets share, and the concrete classes of the target. *Applies to:* Migration operations, and the contract in memory. It isn't for data that has the same form for all targets of a family, for types that exist only in the framework or in one target, for behavior, and for services.
 
 - **The framework** has an interface that every kind satisfies. An operation has, among other things, a label and a class such as "destructive", and it can turn itself into the finished operation and into TypeScript.[^POS-33123] So the framework, and also a target that doesn't know an extension's operation, can leave this to the operation.
 - **The family** extends this for its kind of storage, such as tables, where it has something to add.
@@ -173,7 +173,7 @@ Such data is therefore defined on up to three levels:[^POS-44201]
 
 Each part of Prisma ORM uses the level that it knows.[^POS-83720] The contract in memory is defined in this way, too: a policy for row-level security, for example, is a kind that only PostgreSQL has ([ADR 225](../../../architecture%20docs/adrs/ADR%20225%20-%20Three-layer%20extensibility%20for%20pack-contributed%20entity%20kinds.md)). Decision records call the structure the *three-layer IR*, but these levels aren't the layers by which packages are ordered.
 
-[^POS-83720]: **POS-83720.** Each part of Prisma ORM must use the level of such data that it knows. *Applies to:* Migration operations and the contract in memory. The framework knows only its interface.
+[^POS-83720]: **POS-83720.** Where framework, family and target define data together, each part of Prisma ORM must use the level that it knows. *Applies to:* Migration operations and the contract in memory. The framework knows only its interface.
 
 **It is used** if data is needed on several of these levels, and if targets have to add kinds that the framework can't foresee.
 
@@ -191,8 +191,8 @@ Each part of Prisma ORM uses the level that it knows.[^POS-83720] The contract i
 - The framework's interface gets a field that only one target needs, so that code can be shared. The framework has then learned about a target. The interface is kept small for this reason.[^POS-61820]
 - A family's level adds nothing. It is then left out.[^POS-44180]
 
-[^POS-61820]: **POS-61820.** The framework's interface for such data must have no field that only one target needs. *Applies to:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target.
-[^POS-44180]: **POS-44180.** If a family has nothing to add to such data, its level must be left out. *Applies to:* Migration operations and the contract in memory.
+[^POS-61820]: **POS-61820.** The framework's interface for data to which targets add kinds must have no field that only one target needs. *Applies to:* Migration operations and the contract in memory, because the framework would otherwise have learned about a target.
+[^POS-44180]: **POS-44180.** If a family has nothing to add to data that framework, family and target define together, its level must be left out. *Applies to:* Migration operations and the contract in memory.
 
 It is no mistake if a kind exists on one target only. It still satisfies the framework's interface, so nothing has to treat it as a special case.[^POS-86193]
 
@@ -203,8 +203,8 @@ It is no mistake if a kind exists on one target only. It still satisfies the fra
 `ops.json` is written by one process, and some time later another one reads it and runs the operations. In between, people review it, compare two versions in Git, or search it when something has gone wrong, and a hash is computed from it. None of this works with objects in memory. So people review the JSON, the hash is computed from it, and `db migrate` runs what it says[^POS-52617][^POS-28733] ([ADR 192](../../../architecture%20docs/adrs/ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)). The contract works in the same way: `contract.json` is what other tools read[^POS-26203] ([ADR 097](../../../architecture%20docs/adrs/ADR%20097%20-%20Tooling%20runs%20on%20canonical%20JSON%20only.md)).
 
 [^POS-52617]: **POS-52617.** What `db migrate` runs against the database must come from `ops.json` alone. *Applies to:* Every migration on every target. `migration.ts` is evaluated only before the run, for the comparison in POS-99938.
-[^POS-28733]: **POS-28733.** A hash must be computed from the JSON of `ops.json` or `contract.json`, and never from the objects in memory. *Applies to:* Migrations and contracts, because the objects can differ from one version of Node.js to the next.
-[^POS-26203]: **POS-26203.** Tools must read `contract.json` without running code of the application, also if the source is in TypeScript. *Applies to:* The commands that plan migrations, or that change or check a database, such as `db update` and `db verify`, and Studio and hosted services. `contract emit` and `contract print` read the source, because this is their task. *Why:* [Command line](../command-line.md#the-config-names-the-contract-source-the-database-and-the-extensions), [Data contract](../data-contract.md#tools-read-contractjson-without-running-any-code-of-the-application)
+[^POS-28733]: **POS-28733.** The hash of a migration must be computed from the JSON of `ops.json` and the metadata in `migration.json`, and the hashes of a contract from the JSON of `contract.json`, and never from the objects in memory. *Applies to:* Migrations and contracts, because the objects can differ from one version of Node.js to the next.
+[^POS-26203]: **POS-26203.** Tools must read `contract.json`, and never run the contract source, also if it is in TypeScript. *Applies to:* The commands that plan migrations, or that change or check a database, such as `db update` and `db verify`, and Studio and hosted services. `contract emit` and `contract print` read the source, because this is their task. Commands still load `prisma.config.ts`, and `db migrate` evaluates `migration.ts` for a check. *Why:* [Command line](../command-line.md#the-config-names-the-contract-source-the-database-and-the-extensions), [Data contract](../data-contract.md#tools-read-contractjson-without-running-any-code-of-the-application)
 
 What is written has to be complete, so that the reader needs nothing else. `ops.json` therefore doesn't contain the objects from which `migration plan` has started, but the finished result.[^POS-27063] For SQL, this is the text of each statement with its parameters, which only has to be sent.
 
@@ -221,7 +221,7 @@ If the code that reads the file works with classes, the JSON and the classes hav
 
 **It is used** if data is kept from one process to the next, if it must be possible to reproduce or audit it, or if people review it.[^POS-44222]
 
-[^POS-44222]: **POS-44222.** Data that is kept from one process to the next, that has to be reproduced or audited, or that people review, must have JSON as its authoritative form. *Applies to:* Data such as migrations and contracts. Not values that are never stored, configuration in which nothing has several kinds, and services.
+[^POS-44222]: **POS-44222.** A file that one process writes and another reads, or that has to be reproduced, audited or reviewed, must have JSON as its authoritative form. *Applies to:* Files with data, such as migrations and contracts. Not values that are never stored, configuration in which nothing has several kinds, and services.
 
 **It isn't used** for values that are never stored, for configuration in which nothing has several kinds, and for services. Nor is it used for data that is needed very often and quickly, or that has to be a `Map`, a `Set` or a `Date`. Such data gets a separate form for storage, and the two forms are accepted on purpose.[^POS-99263]
 
@@ -242,7 +242,7 @@ An extension can add methods to the ORM client. The one for pgvector gives each 
 
 For this, TypeScript has *declaration merging*. A package closer to the core declares an interface, the *registry*, and others add entries to it with `declare module`.[^POS-74807] The ORM client computes its types from all entries ([ADR 272](../../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md)).
 
-[^POS-74807]: **POS-74807.** If a computation in another package needs the types of an extension, and the application can't pass them as a type argument, the extension must add them to a registry by declaration merging. *Applies to:* Types that packages contribute, such as the methods that they add to the ORM client. A type argument that TypeScript infers is preferred where there is one.
+[^POS-74807]: **POS-74807.** If a computation in another package needs the types of an extension, and the application can't pass them as a type argument, the extension must add them to a registry by declaration merging. *Applies to:* Types that packages contribute, such as the methods that they add to the ORM client. A type argument that TypeScript infers is preferred where there is one. Not types that belong to the contract, and not kinds of indexes.
 
 The entries of all packages that a program loads come together. So as soon as one file imports pgvector, TypeScript knows its entries in the whole program, even for a client that was created without pgvector.
 
@@ -261,8 +261,8 @@ The entries of all packages that a program loads come together. So as soon as on
 - **A type argument can carry them,** above all one that TypeScript infers.
 - **Two packages could use the same key for different things.** So a key contains the name of its owner, as in `pgvector/nearest`.[^POS-99872] Kinds of indexes have no such registry:[^POS-24396] a contract would otherwise offer those of every loaded package ([ADR 210](../../../architecture%20docs/adrs/ADR%20210%20-%20Index-type%20registry.md)).
 
-[^POS-29749]: **POS-29749.** Types that belong to the contract must be in `contract.d.ts`, and not in a registry. *Applies to:* Every contract. `contract.d.ts` must load nothing that serves only a single way to write queries.
-[^POS-99872]: **POS-99872.** The key of an entry in a registry of types must contain the name of the package that owns it. *Applies to:* Every registry that packages extend with `declare module`, such as `pgvector/nearest`.
+[^POS-29749]: **POS-29749.** Types that belong to the contract must be in `contract.d.ts`, and not in a registry. *Applies to:* Every contract that is emitted. If the application passes a contract from a TypeScript source as a value, its type has them. `contract.d.ts` must load nothing that serves only a single way to write queries.
+[^POS-99872]: **POS-99872.** The key of an entry in a registry of types must begin with the name of the package or target that owns it. *Applies to:* Every registry that packages extend with `declare module`, such as `pgvector/nearest`.
 [^POS-24396]: **POS-24396.** Kinds of indexes must have no registry of types that packages extend by declaration merging. *Applies to:* Every kind of index that a target or an extension adds, because a contract would otherwise offer those of every loaded package.
 
 The registry stands in the innermost package on which both sides can depend,[^POS-52464] like an interface that is implemented further out. If an entry also has behavior, this carries the same key, and two with one key are refused.[^POS-86838]

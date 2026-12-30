@@ -241,7 +241,7 @@ See [Runtime & Middleware Framework](../architecture%20docs/subsystems/4.%20Runt
 
 ### Plane
 
-One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to several planes, such as an adapter, which has a separate entry point for each. See [Packages and layering](subjects/packages-and-layering.md#the-control-plane-and-the-execution-plane-never-import-from-each-other).
+One of three isolation zones that split the system by lifecycle phase. Code in the control plane and code in the execution plane never import from each other, and code in the shared plane imports from neither. Some packages belong to both the control and the execution plane, such as an adapter, which has a separate entry point for each of the two. See [Packages and layering](subjects/packages-and-layering.md#the-control-plane-and-the-execution-plane-never-import-from-each-other).
 
 | Plane | Phase | Concern |
 | --- | --- | --- |
@@ -456,7 +456,7 @@ The CLI distinguishes contract-grammar input where a migration is expected (or v
 
 ### `db verify`
 
-A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. It reports what it has found as `outcome`: `match`, `signature-mismatch` or `schema-drift`. A difference is a [finding](#finding), and the command then exits with `4`. `ok` is `false` only if it couldn't do its work, for example because it can't reach the database. Does not mutate.
+A read-only live-database operation that verifies the database satisfies the contract. Shape: `db verify [--schema-only|--signature-only|--strict]`. It reports what it has found as `outcome`: `match`, `signature-mismatch` or `schema-drift`. A difference is a [finding](#finding), and the command then exits with `4`. In JSON, `ok` is `false` only if it couldn't do its work, for example because it can't reach the database. Does not mutate.
 
 ### `migration check`
 

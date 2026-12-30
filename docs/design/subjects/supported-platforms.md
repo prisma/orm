@@ -12,12 +12,12 @@ x-belongs-to: /design/overview.md
 
 Prisma ORM must run wherever its users' JavaScript runs: on a server as well as in a serverless function or at the edge, on machines close to the user.[^POS-34763] It must also work with the frameworks and build tools that users already have, today and as these change.[^POS-21626] A *platform* is whatever runs an application's JavaScript, from a program such as Node.js to a service such as Cloudflare Workers. Users shouldn't have to choose theirs by their ORM ([Principles](../principles.md#prisma-orm-must-run-wherever-its-users-javascript-runs)).
 
-[^POS-34763]: **POS-34763.** Prisma ORM must be designed to run wherever its users' JavaScript runs. *Applies to:* On a server, in a serverless function, at the edge, in a mobile app and in the browser. This is an aim for the design, and doesn't mean that every platform and version is supported: Deno, for example, isn't.
+[^POS-34763]: **POS-34763.** Prisma ORM must be designed to run wherever its users' JavaScript runs. *Applies to:* On a server, in a serverless function, at the edge, in a mobile app and in the browser. This is an aim for the design, and doesn't mean that every platform and version is supported: Deno, for example, isn't, and the extension for Supabase isn't made for edge runtimes.
 [^POS-21626]: **POS-21626.** Prisma ORM must work with the frameworks and build tools that users already have, today and as these change. *Applies to:* Every framework and build tool for JavaScript. This is an aim for the design.
 
 This is an aim for the design: nothing in Prisma ORM should tie an application to one platform.[^POS-73766] It doesn't follow that we support every platform and version, so this page begins with the runtimes and versions that we support. Then it explains how Prisma ORM is designed to run on different platforms, and what it needs from a project. The oldest supported versions of Node.js, TypeScript and the databases are listed in the user documentation, under [Supported versions](https://www.prisma.io/docs/orm/supported-versions).
 
-[^POS-73766]: **POS-73766.** Nothing in Prisma ORM should tie an application to one platform. *Applies to:* All code that an application loads. A part that is made for a single database or library may need what this one needs.
+[^POS-73766]: **POS-73766.** Nothing in Prisma ORM should tie an application to one platform. *Applies to:* All code that an application loads. This is an aim for the design, and no ban on using a module of Node.js. A part that is made for a single database or library may need what this one needs, and the extension for Supabase is made only for Node.js and Bun.
 
 ## Node.js is the primary runtime, Bun is best effort, and Deno isn't supported
 
@@ -37,17 +37,17 @@ What we declare as supported must never go beyond what our tests cover.[^POS-781
 
 [^POS-78155]: **POS-78155.** What we declare as supported must never go beyond what our tests cover. *Applies to:* Versions of Node.js, Bun, TypeScript and the databases. ADR 222 lists where the tests don't meet this yet, for example for Bun.
 [^POS-55354]: **POS-55354.** The tests must run against each oldest supported version until it rises. *Applies to:* Node.js, Bun, TypeScript and the databases, from release 8.0 on. ADR 222 lists where this isn't so yet.
-[^POS-96269]: **POS-96269.** A version that is older than the oldest supported one isn't supported. *Applies to:* Node.js, Bun, TypeScript and the databases.
+[^POS-96269]: **POS-96269.** A version that is older than the oldest supported one isn't supported. *Applies to:* Node.js, Bun, TypeScript and the databases. Node.js has an oldest supported version in each line, 22.18 and 24.11, and from 26 on every version is supported. Node.js 23 and 25 aren't supported at all.
 
 As a rule, we start with the latest stable release that our tests run against.[^POS-68234] Only a concrete need of users is a reason to support an older one.[^POS-15581] Adding an older version breaks nobody's application, while dropping one forces users to upgrade. So from release 8.0 on, the oldest supported version rises only in a new major version of Prisma ORM, or once the maker of that version, such as the PostgreSQL project, no longer supports it.[^POS-35896] We promise this to users for Node.js, TypeScript and databases, and keep to the same rule for Bun. The promise doesn't cover packages below the level Generally Available ([Versions and support](../../oss/versioning.md#maturity-levels)).
 
 [^POS-68234]: **POS-68234.** The oldest supported version should at first be the latest stable release that our tests run against. *Applies to:* Node.js, Bun, TypeScript and the databases, when we begin to support one. ADR 222 names the exceptions, such as the long-term support lines of MySQL and MariaDB.
 [^POS-15581]: **POS-15581.** We may add support for an older version only if users have a concrete need for it. *Applies to:* Node.js, Bun, TypeScript and the databases. The tests must then run against this version.
-[^POS-35896]: **POS-35896.** The oldest supported version may rise only in a new major version of Prisma ORM, or once the maker of that version no longer supports it. *Applies to:* Node.js, TypeScript and the databases, as a promise to users, and Bun, by the same rule, from release 8.0 on. The promise doesn't cover packages below Generally Available.
+[^POS-35896]: **POS-35896.** The oldest supported version may rise only in a new major version of Prisma ORM, or once the maker of that version no longer supports it. *Applies to:* Node.js, TypeScript and the databases, as a promise to users, and Bun, by the same rule, from release 8.0 on. For a database whose package is below Generally Available, neither holds: any release may change the oldest supported version.
 
 For PostgreSQL, we first chose version 17, because we believed that our tests ran against it. In fact, they ran on 15. Prisma ORM also needed nothing newer, and users who come from Prisma 7 with version 15 or 16 would have been left out. So the oldest supported version is now 15.[^POS-15262] It isn't lower, because we test nothing older ([ADR 248](../../architecture%20docs/adrs/ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md)).
 
-[^POS-15262]: **POS-15262.** The oldest supported version of PostgreSQL must be 15. *Applies to:* Until it may rise: in a new major version of Prisma ORM, or once the PostgreSQL project no longer supports it.
+[^POS-15262]: **POS-15262.** The oldest supported version of PostgreSQL must be 15. *Applies to:* Until it may rise, in a new major version of Prisma ORM or once the PostgreSQL project no longer supports it, or until users need an older one and the tests run against it.
 
 ## An application loads Prisma ORM as plain JavaScript, without a native binary
 
@@ -81,7 +81,7 @@ So an application can change its driver and keep its contract, as long as the ne
 
 Code that sends no query needs no driver, for example code in the browser that shows the values of an enum from the contract.[^POS-32319] For this, the package for PostgreSQL has the entry point `@prisma/orm-postgres/static`, which doesn't load the driver.
 
-[^POS-32319]: **POS-32319.** Code that sends no query must be able to use the contract without loading the driver. *Applies to:* Applications on PostgreSQL, through `@prisma/orm-postgres/static`, for example code in the browser that shows the values of an enum.
+[^POS-32319]: **POS-32319.** Code that sends no query must be able to use the contract without loading the driver. *Applies to:* Applications on every database, through the entry point `/static` of the package for it, such as `@prisma/orm-postgres/static`. An example is code in the browser that shows the values of an enum.
 
 ## The serverless client for PostgreSQL opens a connection for each request
 
@@ -117,11 +117,11 @@ The address comes from Hyperdrive here, Cloudflare's service for connections to 
 
 Migrations, which change the schema of the database, are run by `prisma db migrate`, in a process that goes on until the work is done: in CI, in a deploy or on a developer's computer.[^POS-86730] A change of the schema gains nothing from a connection that is opened for a single request.
 
-[^POS-86730]: **POS-86730.** Migrations must be run in a process that goes on until the work is done, and not in a serverless request. *Applies to:* `db migrate`, in CI, in a deploy or on a developer's computer.
+[^POS-86730]: **POS-86730.** Every command that changes the schema of a database must be run in a process that goes on until the work is done, and not in a serverless request. *Applies to:* `db migrate`, `db init` and `db update`, in CI, in a deploy or on a developer's computer.
 
 The command should connect to the database itself, and not through a service that answers queries from a cache, as Hyperdrive can.[^POS-21336] For many reads of an application, such a cache is welcome. But with an old answer about which migrations have been applied, one could be applied twice, or be left out. So the team's Worker connects through Hyperdrive, and its CI directly.
 
-[^POS-21336]: **POS-21336.** `db migrate` should connect to the database itself, and not through a service that answers queries from a cache. *Applies to:* Every deploy, for example not through Hyperdrive. With an old answer about which migrations have been applied, one could be applied twice or be left out.
+[^POS-21336]: **POS-21336.** The commands that change the schema of a database, or read or write its contract signature, should not connect through a service that answers queries from a cache. *Applies to:* `db migrate`, `db init`, `db update`, `db sign` and `db verify`, wherever they run, for example not through Hyperdrive. With an old answer about which migrations have been applied, one could be applied twice or be left out. A pooler that caches nothing isn't meant.
 
 ## The emitted contract is the same on every operating system and Node.js version
 
@@ -149,7 +149,7 @@ TypeScript is a tool for development, so nobody has to install it for Prisma ORM
 
 If Prisma ORM writes other SQL because of a new feature, the feature becomes a capability.[^POS-31843] In PostgreSQL 17, for example, the statement `MERGE` can return the rows that it has written, which 15 and 16 can't do. If Prisma ORM came to use this, it would do so only for a contract that lists the capability. The oldest supported version wouldn't rise, so the team of the example could stay on PostgreSQL 16.[^POS-22345]
 
-[^POS-31843]: **POS-31843.** If Prisma ORM writes other SQL because of a new feature of a database, the feature must become a capability. *Applies to:* Every SQL database. The new SQL is written only for a contract that lists the capability. What every user of a newer version gets by itself, such as a faster plan, needs none.
+[^POS-31843]: **POS-31843.** If Prisma ORM writes other SQL because of a new feature of a database, the feature must become a capability. *Applies to:* Every SQL database, if not every supported version has the feature. The new SQL is written only for a contract that lists the capability. A new function or data type is no capability: the target or extension that brings it registers it. What every user of a newer version gets by itself, such as a faster plan, needs none either.
 [^POS-22345]: **POS-22345.** The use of a new feature of a database must not be a reason to raise the oldest supported version. *Applies to:* Every database.
 
 For a SQL database, `db sign`, the commands that change the schema, and `db verify`, unless it is to check only the signature, read the version of the server.[^POS-24456] They refuse a database that is older than the oldest supported version, or that lacks a capability of the contract[^POS-60946][^POS-88275] ([Capabilities](databases/capabilities.md#the-commands-refuse-a-database-that-lacks-a-capability-and-the-client-warns-about-its-connection)).
