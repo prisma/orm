@@ -249,6 +249,44 @@ describe('a plan without the saved contract, and the documents of the other mode
   );
 
   it(
+    'removes no key that another variant may hold in a field of any content',
+    async () => {
+      const place = (...fields: readonly string[]) => ({
+        bsonType: 'object',
+        properties: Object.fromEntries(fields.map((field) => [field, STRING])),
+        additionalProperties: false,
+      });
+      const models = {
+        Task: {
+          collection: 'items',
+          fields: ['_id', 'type'],
+          variants: { Bug: 'bug', Story: 'story' },
+        },
+        Bug: { collection: 'items', fields: ['home'], base: 'Task' },
+        Story: { collection: 'items', fields: ['home'], base: 'Task' },
+      };
+      const anyObject = { home: { bsonType: 'object' } };
+      const documents = [
+        { type: 'bug', home: { street: 'a', city: 'Oslo' } },
+        { type: 'story', home: { city: 'Bergen' } },
+      ];
+
+      expect(
+        await change(
+          ofSchema(
+            'from',
+            models,
+            tasks({ bug: { home: place('street', 'city') }, story: anyObject }),
+          ),
+          ofSchema('to', models, tasks({ bug: { home: place('street') }, story: anyObject })),
+          documents,
+        ),
+      ).toEqual({ ok: false, asks: [], warned: [], documents });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'fills a required field of a variant that another variant already had, only where it is missing',
     async () => {
       const models = (story: readonly string[]) => ({

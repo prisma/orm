@@ -73,16 +73,18 @@ export function keyInKind(
   key: string,
 ) {
   return ({ properties }: ValidatorDocumentShape): FieldInKind => {
-    const objects = place.steps.reduce<readonly unknown[]>(
-      (schemas, step) =>
-        schemas.flatMap((schema) =>
-          step.kind === 'wildcard'
-            ? partsOf(schema, 'items')
-            : partsOf(partsOf(schema, 'properties')[0], step.name),
-        ),
-      withBranches(Object.hasOwn(properties, place.field) ? properties[place.field] : undefined),
+    let objects = withBranches(
+      Object.hasOwn(properties, place.field) ? properties[place.field] : undefined,
     );
-    if (objects.some(isOpenObject)) return 'absent';
+    for (const step of place.steps) {
+      if (objects.some(saysNothingInside)) return 'absent';
+      objects = objects.flatMap((schema) =>
+        step.kind === 'wildcard'
+          ? partsOf(schema, 'items')
+          : partsOf(partsOf(schema, 'properties')[0], step.name),
+      );
+    }
+    if (objects.some(saysNothingInside)) return 'absent';
     const described = objects.filter((schema) => partsOf(schema, 'properties').length > 0);
     if (described.every((schema) => partsOf(partsOf(schema, 'properties')[0], key).length > 0)) {
       return described.every((schema) =>
@@ -95,14 +97,41 @@ export function keyInKind(
   };
 }
 
-/** Whether a schema allows an object and says nothing of its fields, as that of a `Json` field does. */
-function isOpenObject(schema: unknown): boolean {
-  if (typeof schema !== 'object' || schema === null) return false;
-  if (['properties', 'oneOf', 'anyOf', 'enum'].some((keyword) => Object.hasOwn(schema, keyword))) {
+/** Whether a schema allows an object or a list and says nothing of what is inside, as that of a `Json` field does. Its documents may have any key there, or lack it. */
+function saysNothingInside(schema: unknown): boolean {
+  if (!isRecord(schema)) return false;
+  if (
+    ['properties', 'items', 'oneOf', 'anyOf', 'enum'].some((keyword) =>
+      Object.hasOwn(schema, keyword),
+    )
+  ) {
     return false;
   }
   const types = propertyBsonTypesOf(schema);
-  return types.length === 0 || types.includes('object');
+  return types.length === 0 || types.includes('object') || types.includes('array');
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Whether a value that fits `schema` can have a field at `path`. */
+export function canHold(schema: unknown, path: readonly string[]): boolean {
+  const [name, ...below] = path;
+  if (name === undefined) return true;
+  if (!isRecord(schema)) return false;
+  const { properties, items, oneOf, anyOf, additionalProperties } = schema;
+  const parts = [oneOf, anyOf, items].flatMap((part) => (part === undefined ? [] : [part].flat()));
+  if (parts.some((part) => canHold(part, path))) return true;
+  if (isRecord(properties) && Object.hasOwn(properties, name)) {
+    return canHold(properties[name], below);
+  }
+  const types = propertyBsonTypesOf(schema);
+  const allowsObjects =
+    types.length === 0
+      ? parts.length === 0 && !Object.hasOwn(schema, 'enum')
+      : types.includes('object');
+  return allowsObjects && additionalProperties !== false;
 }
 
 /** A schema with the branches it allows instead, such as `null` beside an object. */
@@ -232,7 +261,9 @@ export function storedKindsOf(
   };
 
   const isInRemovedKind = (field: string) =>
-    pairing.unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field));
+    pairing.unpairedBefore.some(
+      ({ properties, closed }) => !closed || Object.hasOwn(properties, field),
+    );
 
   return {
     requiredField,

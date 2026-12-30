@@ -620,6 +620,28 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
       expect(lineIn(step?.label)).toBe(
         'fillStoredKey({ collection: "items", field: "home", path: "$.seen", value: <value>, filter: <filter> }),',
       );
+
+      const geo = (...fields: readonly string[]) =>
+        closed({
+          title: STRING,
+          home: {
+            bsonType: 'object',
+            properties: {
+              geo: {
+                ...place('lat', 'seen'),
+                ...(fields.length === 0 ? {} : { required: fields }),
+              },
+            },
+            additionalProperties: false,
+          },
+        });
+      const deeper = await fillStepOf(anyOf(page, geo()), anyOf(page, geo('seen')), {
+        title: 'a',
+        home: { geo: { lat: '1' } },
+      });
+      expect(lineIn(deeper.step?.label)).toBe(
+        'fillStoredKey({ collection: "items", field: "home", path: "$.geo.seen", value: <value>, filter: <filter> }),',
+      );
     },
     SPIN_UP,
   );

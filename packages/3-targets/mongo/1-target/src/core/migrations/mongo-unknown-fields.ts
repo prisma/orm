@@ -4,7 +4,6 @@ import {
   type DocumentProblem,
   isSameValidatorSchema,
   type PairedDocumentShape,
-  propertyBsonTypesOf,
   type StoredDocument,
   type TypedStoredValue,
   unaddressableKeyReason,
@@ -13,7 +12,7 @@ import {
 import type { NextAction } from '@internal/utils/structured-error';
 import { type Advice, adviceOfSteps } from '../mongo-target-errors';
 import { joinedList, quotedList } from './mongo-plan-text';
-import { fieldInKind, keyInKind } from './mongo-stored-kinds';
+import { canHold, fieldInKind, keyInKind } from './mongo-stored-kinds';
 import { type JsonPathStep, jsonPathText } from './stored-key-path';
 
 /** A field a document has and the new validator does not name, or one the new validator requires and the document lacks. */
@@ -40,29 +39,6 @@ export interface MissingField extends ProblemField {
 export interface FieldProblems {
   readonly unknown: readonly UnknownField[];
   readonly missing: readonly MissingField[];
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Whether a value that fits `schema` can have a field at `path`. */
-function canHold(schema: unknown, path: readonly string[]): boolean {
-  const [name, ...below] = path;
-  if (name === undefined) return true;
-  if (!isRecord(schema)) return false;
-  const { properties, items, oneOf, anyOf, additionalProperties } = schema;
-  const parts = [oneOf, anyOf, items].flatMap((part) => (part === undefined ? [] : [part].flat()));
-  if (parts.some((part) => canHold(part, path))) return true;
-  if (isRecord(properties) && Object.hasOwn(properties, name)) {
-    return canHold(properties[name], below);
-  }
-  const types = propertyBsonTypesOf(schema);
-  const allowsObjects =
-    types.length === 0
-      ? parts.length === 0 && !Object.hasOwn(schema, 'enum')
-      : types.includes('object');
-  return allowsObjects && additionalProperties !== false;
 }
 
 function stepsTo(

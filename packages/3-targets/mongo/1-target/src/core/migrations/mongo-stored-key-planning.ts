@@ -43,7 +43,7 @@ import {
 } from './mongo-rewrite-refusals';
 import { modelAt } from './mongo-statement-planning';
 import { renameRefused } from './mongo-storage-renames';
-import { storedKindsOf } from './mongo-stored-kinds';
+import { canHold, storedKindsOf } from './mongo-stored-kinds';
 import {
   type StoredPlace,
   type StoredType,
@@ -622,14 +622,15 @@ function validatorKeyRemovals(
     return [...declared].flatMap(([field, objects]) => {
       if (stored?.mayRemoveFrom(field) !== true) return [];
       const keptObjects = kept.get(field);
+      const isKept = (path: readonly string[]) =>
+        shapesAfter.documentShapes.some(({ properties }) => canHold(properties[field], path));
       if (keptObjects === undefined || unaddressableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {
-        const keptKeys = keptObjects.get(text)?.keys;
-        if (keptKeys === undefined) return [];
+        if (!keptObjects.has(text)) return [];
         const members = steps.flatMap((step) => (step.kind === 'member' ? [step.name] : []));
         if (members.some((key) => unaddressableKeyReason(key) !== undefined)) return [];
         return [...keys]
-          .filter((key) => !keptKeys.has(key) && unaddressableKeyReason(key) === undefined)
+          .filter((key) => unaddressableKeyReason(key) === undefined && !isKept([...members, key]))
           .sort()
           .map((key) => ({
             call: new RemoveStoredKeyCall({
