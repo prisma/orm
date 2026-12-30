@@ -67,7 +67,7 @@ const REFUSED: readonly Refused[] = [
       /^after you moved the rename in migration\.ts, run the file/,
       /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
       /^if occasions is a temporary name .*no database has finished this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source, .*, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
-      /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
+      /^after you gave the collection another temporary name, run contract emit, with the --config of this command if it had one$/,
       /^once the contract with the other temporary name is emitted, plan the migration again with migration plan, with the --config of this command if it had one, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
     ],
     ofExtension: 1,
@@ -94,7 +94,7 @@ const REFUSED: readonly Refused[] = [
     steps: [
       /^find the documents with .* in mongosh, change them to another value, and run the command again$/,
       /^if no database has finished the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
-      /^after you added the new member to the enum, emit the contract/,
+      /^after you added the new member to the enum, run contract emit, with the --config/,
       /^once the contract with the new member is emitted, plan the migration again with migration plan, .*, and rename the enum value to the new member instead of removing it, but only after a look at what the stopped one has already changed in every database where it stopped, which can rule this out$/,
     ],
     ofExtension: 1,
@@ -172,7 +172,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
   it.each(REFUSED)('give the remedy at $check, and the why only the cause', async (refused) => {
     const { why, labels, commands } = await stopAt(refused);
     for (const command of commands) {
-      expect(['node <migration folder>/migration.ts', '{bin} contract emit']).toContain(command);
+      expect(command).toBe('node <migration folder>/migration.ts');
     }
     const [first, signing, ...rest] = labels;
     const remedy = rest.slice(0, -2);
@@ -185,7 +185,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       expect(label.slice(NO_EARLIER_STOP.length)).toMatch(refused.steps[index] ?? /never/);
     }
     expect(why).not.toMatch(/run the command again|drop it|in mongosh, and|you can instead/);
-    expect(remedy.join('\n')).not.toMatch(/`prisma|\bnode\b|contract emit/);
+    expect(remedy.join('\n')).not.toMatch(/`prisma|\bnode\b|\{bin\} contract emit/);
   });
 
   it.each(REFUSED)(
@@ -309,7 +309,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
         /^if no database has finished the migration, give "a\.b" in collection users a name without "\."/,
       ),
       expect.stringMatching(
-        /^after you gave "a\.b" another name in the contract source, emit the contract/,
+        /^after you gave "a\.b" another name in the contract source, run contract emit, with the --config/,
       ),
       expect.stringMatching(/^once the contract with the other field name is emitted, plan/),
       expect.stringMatching(

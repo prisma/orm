@@ -277,10 +277,9 @@ describe('Extended JSON in the documents a factory is given', () => {
             label: expect.stringContaining('the filter of an index in your contract'),
           },
           {
-            kind: 'run-command',
+            kind: 'user-choice',
             label:
-              'After you changed the filter in the contract, emit the contract, with the --config of this command if it had one',
-            command: '{bin} contract emit',
+              'After you changed the filter in the contract, run contract emit, with the --config of this command if it had one',
           },
           { kind: 'user-choice', label: 'Once the contract is emitted, run the command again' },
           { kind: 'edit-file', label: expect.stringContaining('in migration.ts') },
