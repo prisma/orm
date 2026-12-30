@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "MongoDB migration operation model: data-driven commands and checks"
-description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes."
+description: "A MongoDB migration operation is data with a precheck, a step to run and a postcheck, built from serializable commands and filters, not a class with behavior. A BSON value that JSON cannot hold is stored as Extended JSON, and the operation says so. A validator that the planner adds or changes first checks the documents. Rewrites of documents are classed by their effect. MongoDB has no transaction for a migration, so the planner refuses swaps and chains, and asks for two changes. Before the runner skips an operation, it waits until the indexes that it creates are finished."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 
