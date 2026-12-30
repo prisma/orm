@@ -103,7 +103,7 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
     });
   });
 
-  it('names the contract, not a migration.ts, when db update made the create, which writes none', async () => {
+  it('says to run again, and never to change the collection, when db init or db update planned the create', async () => {
     const harness = makeHarness();
     harness.inspectionExecutor.collections = [{ name: 'orders' }];
 
@@ -118,14 +118,15 @@ describe('MongoMigrationRunner, a create whose collection already exists', () =>
       {
         code: 'MIGRATION.PRECHECK_FAILED',
         message:
-          'Operation collection.orders.create stopped: collection orders already exists without the options this run creates it with',
-        why: 'If orders holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection orders the options the contract gives collection orders, and no validator, since the contract gives orders none; then run the command again, which skips the creation. The failed apply changed nothing.',
+          'Operation collection.orders.create stopped: orders already exists in the database',
+        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
         meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
       },
       {
         code: 'MIGRATION.PRECHECK_FAILED',
-        message: 'Operation collection.orders.create stopped: collection orders already exists',
-        why: 'Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection orders with the options the contract gives collection orders, and no validator, since the contract gives orders none. If orders holds nothing you need, drop it, then run the command again. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. Otherwise give collection orders those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection orders has them. The failed apply changed nothing.',
+        message:
+          'Operation collection.orders.create stopped: orders already exists in the database',
+        why: 'This command planned to create collection orders, because the database had none when it was read. Another program has created it since, or orders is a view, which Prisma does not read. Run the command again, which plans from what the database has now. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
         meta: { operationId: 'collection.orders.create', databaseUnchanged: true },
       },
     ]);

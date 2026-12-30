@@ -202,12 +202,14 @@ The two are deliberately separately named — sharing `verify` across both would
 
 ```bash
 # point the CLI at the existing DB
-contract infer            # introspect -> derive a contract that matches the DB
-# review/edit the inferred contract.prisma
+contract infer            # introspect -> write a contract.prisma that matches the DB
+# make it the contract source that prisma.config.ts names, then review/edit it
 contract emit             # produce contract.json + contract.d.ts
 db sign                   # write the contract signature ('this DB satisfies <contract>') and set the db ref
 # from here, the normal author + migrate flow applies
 ```
+
+`contract emit` reads only the source that `prisma.config.ts` names. If that is another Prisma schema file, copy the inferred models into it, or name the inferred file there. If it is a TypeScript contract, write the inferred models there as TypeScript, because it can't take Prisma schema text.
 
 `db sign` sets the `db` ref to the signed contract's hash, and the first `migration plan` after it auto-emits the baseline `null → signed-hash`, so the signed contract becomes the graph's root node; once the contract has moved on from the signed one, the plan also emits the delta `signed-hash → contract`. Subsequent contract changes go through the normal `migration plan` / `migrate --to <ref>` flow.
 

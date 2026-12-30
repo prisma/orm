@@ -605,16 +605,16 @@ function failedCreateOf(
     : undefined;
 }
 
-function createOptionsText(create: CreateCollectionCommand, source: OperationSource): string {
+function createOptionsText(
+  create: CreateCollectionCommand,
+  source: Exclude<OperationSource, 'contract'>,
+): string {
   const set = create.validator !== undefined;
-  const name = create.collection;
   switch (source) {
     case 'appMigration':
       return `the options the createCollection call of this migration's migration.ts sets, ${set ? 'its validator among them' : 'and no validator, since that call sets none'}`;
     case 'extensionMigration':
       return `the options the createCollection operation of this migration sets in the extension's package, ${set ? 'its validator among them' : 'and no validator, since that operation sets none'}`;
-    case 'contract':
-      return `the options the contract gives collection ${name}, ${set ? 'its validator among them' : `and no validator, since the contract gives ${name} none`}`;
   }
 }
 
@@ -633,7 +633,16 @@ function createTargetExistsRefusal(
   if (create === undefined || op.postcheck.length === 0) return undefined;
   const name = create.collection;
   const source = sourceOf(migration);
-  const creator = source === 'contract' ? 'this run' : 'this migration';
+  if (source === 'contract') {
+    return runnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      `Operation ${op.id} stopped: ${name} already exists in the database`,
+      {
+        why: `This command planned to create collection ${name}, because the database had none when it was read. Another program has created it since, or ${name} is a view, which Prisma does not read. ${rerunText('Run the command again, which plans from what the database has now', before)} If it stops here again, map the model to another collection name in the contract source, and run contract emit first.`,
+        meta: { operationId: op.id },
+      },
+    );
+  }
   const options = createOptionsText(create, source);
   const drop = rerunText(
     `If ${name} holds nothing you need, drop it, then run the command again`,
@@ -651,7 +660,7 @@ function createTargetExistsRefusal(
   }
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
-    `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
+    `Operation ${op.id} stopped: collection ${name} already exists without the options this migration creates it with`,
     {
       why: `${drop} Otherwise give collection ${name} ${options}; then run the command again, which skips the creation.`,
       meta: { operationId: op.id },
@@ -781,7 +790,7 @@ function uncheckedCreateTargetExistsRefusal(
       `Operation ${op.id} creates collection ${name} with no after-check, which only an ops.json written before creates had one carries, so it belongs to a migration directory; this one has none.`,
     );
   }
-  const source = sourceOf(migration);
+  const source = migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
   const skipped = `the creation is then skipped if ${name} has ${createOptionsText(create, source)}`;
   const emittedAgain =
     source === 'appMigration'
@@ -1578,31 +1587,25 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
+/**
+ * The failure when documents do not fit a unique index. The runner does not know which command runs, and `db init` answers this by a change of the contract, where the others can change the documents. So the text says what the index needs, and the command says what to do.
+ */
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   error: object,
-  backfill: (fields: readonly string[]) => readonly string[],
   before: Ran,
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
   const index = command.name ?? defaultMongoIndexName(command.keys);
   const lacking = nullKeyFields(error);
-  const statements = backfill(lacking);
   const why = [
     lacking.length === 0
       ? 'A document without the field counts as holding null.'
       : `The documents that collide lack ${quotedList(lacking)} or hold null in ${lacking.length === 1 ? 'it' : 'them'}, and a document without the field counts as holding null.`,
-    rerunText(
-      'Give each document its own value of the indexed fields, or remove the duplicates, then run the command again',
-      before,
-    ),
-    ...(statements.length === 0
-      ? []
-      : [
-          `Under migration plan, ${statements.join(' ')} writes a slot to give each document its own value.`,
-        ]),
+    'MongoDB can build the index only when each document has its own value of the indexed fields.',
+    rerunText('After a change, run the command again', before),
   ].join(' ');
   return runnerFailure(
     'MIGRATION.EXECUTION_FAILED',
@@ -2436,21 +2439,7 @@ export class MongoMigrationRunner {
             if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
               throw error;
             }
-            const inPlace = await this.collectionInPlace(command.collection);
-            return indexBuildFailure(
-              operation,
-              command,
-              error,
-              (fields) =>
-                backfillStatements(
-                  options.destinationContract,
-                  command.collection,
-                  fields,
-                  new Map(),
-                  inPlace.rewrite,
-                ).map(({ statement }) => `--backfill ${statement}`),
-              ran(operationIndex),
-            );
+            return indexBuildFailure(operation, command, error, ran(operationIndex));
           }
           wrote();
         }

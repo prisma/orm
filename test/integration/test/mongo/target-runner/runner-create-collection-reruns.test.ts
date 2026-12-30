@@ -112,7 +112,7 @@ describe('a migration that creates a collection, run again', {
     });
   });
 
-  it('names the contract, not a migration.ts, when db update made the create', async () => {
+  it('says to run again, and never to change the collection, when db init or db update planned the create', async () => {
     await db().createCollection('members');
     await initSignature(from);
     const result = await runOperations([createMembers], from, to);
@@ -120,8 +120,8 @@ describe('a migration that creates a collection, run again', {
       result.ok ? undefined : { message: result.failure.message, why: result.failure.why },
     ).toEqual({
       message:
-        'Operation collection.members.create stopped: collection members already exists without the options this run creates it with',
-      why: 'If members holds nothing you need, drop it, then run the command again; operations that already ran are skipped. Otherwise give collection members the options the contract gives collection members, its validator among them; then run the command again, which skips the creation. The failed apply changed nothing.',
+        'Operation collection.members.create stopped: members already exists in the database',
+      why: 'This command planned to create collection members, because the database had none when it was read. Another program has created it since, or members is a view, which Prisma does not read. Run the command again, which plans from what the database has now; operations that already ran are skipped. If it stops here again, map the model to another collection name in the contract source, and run contract emit first. The failed apply changed nothing.',
     });
   });
 });
