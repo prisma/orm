@@ -134,7 +134,7 @@ describe.runIf(admin !== undefined)('when the wait for the server ends', () => {
     on.execute({ sql: `INSERT INTO ${table} (value) VALUES ('${value}')` });
   const refusal = (lastStep: string) => ({
     code: 'DRIVER.NOT_CONNECTED',
-    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open.',
+    why: 'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open, and what it wrote may have been stored.',
     nextActions: [
       {
         kind: 'user-choice',

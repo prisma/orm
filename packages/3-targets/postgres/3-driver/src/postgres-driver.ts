@@ -260,7 +260,7 @@ function clientRefusedError(
   return mayHoldTransaction.has(client)
     ? notConnectedError(
         message,
-        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open.',
+        'The server did not confirm the start or the end of a transaction on this connection, so the transaction may still be open, and what it wrote may have been stored.',
         [CHECK_WHAT_WAS_STORED, next],
       )
     : notConnectedError(message, 'The connection was lost, closed or given up by a driver.', [
@@ -1420,6 +1420,7 @@ function multipleStatementsError(results: number): DriverRuntimeError {
       { results },
     ),
     {
+      why: 'A query returns the rows of one statement, and its text holds several.',
       fix: `${advice} What the statements wrote is stored, unless the transaction they ran in is rolled back, so check that before you send them again.`,
       nextActions: [
         {
@@ -1573,7 +1574,12 @@ function transactionRolledBackError(cause: StatementFailure | undefined): Driver
       'DRIVER.TRANSACTION_ROLLED_BACK',
       `PostgreSQL rolled back the transaction instead of committing it, because an earlier statement in it failed. Nothing the transaction wrote was saved. ${fix}`,
     ),
-    { fix, ...ifDefined('cause', cause) },
+    {
+      why: 'An earlier statement in the transaction failed, and PostgreSQL then stores nothing of the transaction.',
+      fix,
+      nextActions: [{ kind: 'user-choice' as const, label: fix }],
+      ...ifDefined('cause', cause),
+    },
   );
 }
 
@@ -1588,6 +1594,16 @@ function prepareFailedError(retryError: unknown, handle: string): DriverRuntimeE
       `Prepared statement failed again after re-preparing with a fresh handle: ${cause.message}`,
       { handle },
     ),
-    { cause },
+    {
+      why: 'The server no longer had the prepared statement, or refused its plan after a schema change. The driver prepared the statement again and sent it once more, and that failed, too.',
+      nextActions: [
+        {
+          kind: 'user-choice' as const,
+          label:
+            'Read the cause, which is the error of the second attempt. When it is a timeout or a lost connection, check whether the statement was stored before you run it again.',
+        },
+      ],
+      cause,
+    },
   );
 }

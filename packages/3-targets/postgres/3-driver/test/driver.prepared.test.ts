@@ -322,6 +322,16 @@ describe('postgres prepared statements', () => {
       expect(envelope.category).toBe('DRIVER');
       expect(envelope.severity).toBe('error');
       expect(envelope.details).toEqual({ handle: 'pn_2' });
+      expect(envelope).toMatchObject({
+        why: 'The server no longer had the prepared statement, or refused its plan after a schema change. The driver prepared the statement again and sent it once more, and that failed, too.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Read the cause, which is the error of the second attempt. When it is a timeout or a lost connection, check whether the statement was stored before you run it again.',
+          },
+        ],
+      });
 
       const cause = envelope.cause as SqlQueryError;
       expect(cause).toBeInstanceOf(SqlQueryError);

@@ -109,7 +109,7 @@ describe('idle connection errors', () => {
     await expect(driver.acquireConnection()).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
       message: 'Postgres connection lost or closed. Call connect(binding) to reconnect.',
-      why: 'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open.',
+      why: 'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open. What that transaction wrote may have been stored.',
       nextActions: [
         {
           kind: 'user-choice',

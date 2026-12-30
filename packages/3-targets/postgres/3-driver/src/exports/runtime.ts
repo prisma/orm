@@ -84,7 +84,7 @@ class PostgresUnboundDriverImpl
     return this.#disconnectedState === 'connectionLost'
       ? notConnectedError(
           message,
-          'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open.',
+          'The driver had only one connection. It was lost, or it was closed because a transaction on it may still have been open. What that transaction wrote may have been stored.',
           [
             {
               kind: 'user-choice',
