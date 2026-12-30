@@ -1,4 +1,4 @@
-/** Says that a transaction can send nothing more although nobody ended it properly: it timed out, it or a nested transaction could not be rolled back, or its connection was released or destroyed. A transaction that ends with `commit()` or `rollback()` as usual never sets it. */
+/** Says that a transaction can send nothing more although nobody ended it properly: it timed out, `db.transaction()` could not roll it back, a nested transaction could not be rolled back, or its connection was released or destroyed. A transaction that ends with `commit()` or `rollback()` as usual never sets it. */
 export class InterruptionSignal {
   #interrupted = false;
   #stopWaiting: (() => void) | undefined;
