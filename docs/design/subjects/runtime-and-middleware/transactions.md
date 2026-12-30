@@ -49,7 +49,7 @@ What a call says wins over what the client says.[^POS-75110] If neither names an
 
 [^POS-75110]: **POS-75110.** The isolation level and the timeout of a single call of `db.transaction` must win over those of the client. *Applies to:* SQL databases. With `timeout: null`, a call turns off the client's timeout.
 [^POS-70653]: **POS-70653.** If neither the call nor the client names an isolation level, the transaction must use the one of the database. *Applies to:* Transactions that the application starts with `db.transaction`, on SQL databases.
-[^POS-13081]: **POS-13081.** A transaction must have no timeout unless the call or the client names one. *Applies to:* Every transaction on SQL databases.
+[^POS-13081]: **POS-13081.** A transaction must have no timeout unless the call or the client names one. *Applies to:* Every transaction on SQL databases. The client's timeout doesn't apply to a transaction that the ORM client opens by itself, nor to one that is begun on a connection by hand.
 
 The options of the client apply only to transactions that the application starts with a function, as here.[^POS-54196] A transaction that the ORM client opens by itself for a write doesn't take them over, and neither does one that is begun on a connection by hand. Which levels each database has is in the [reference](../../../reference/transaction-options.md).
 
@@ -94,7 +94,7 @@ If the users can't be merged here, the new country is still stored.
 
 **A write of the ORM client with several statements gets a savepoint, too,** if a transaction is open.[^POS-58876] So a call that fails leaves nothing behind.
 
-[^POS-58876]: **POS-58876.** If the application has already opened a transaction, the ORM client must run a write that takes several statements in a savepoint of it. *Applies to:* Every such write on SQL databases. If it fails, the application's transaction can go on. *Why:* [The ORM client](../queries/orm-client.md#a-write-that-takes-several-statements-runs-in-one-transaction), [Runtime and middleware](../runtime-and-middleware.md#a-transaction-commits-when-the-function-passed-to-it-has-finished-and-rolls-back-when-the-function-throws)
+[^POS-58876]: **POS-58876.** If the application has already opened a transaction, the ORM client must run a write that takes several statements in a savepoint of it. *Applies to:* Every such write on SQL databases. If it fails, the application's transaction can go on, unless the database has ended the whole transaction, as MySQL does after a deadlock. *Why:* [The ORM client](../queries/orm-client.md#a-write-that-takes-several-statements-runs-in-one-transaction), [Runtime and middleware](../runtime-and-middleware.md#a-transaction-commits-when-the-function-passed-to-it-has-finished-and-rolls-back-when-the-function-throws)
 
 ## While a savepoint is open, the outer transaction takes no other work
 
@@ -119,13 +119,13 @@ Once a statement has failed, PostgreSQL refuses all further ones until the trans
 
 If a statement may fail and the transaction is to go on, for example because an email address may be taken already, it runs in a nested transaction.[^POS-23700] The error is caught outside of that.
 
-[^POS-23700]: **POS-23700.** A statement that may fail in a transaction that is to go on has to run in a nested transaction, and its error has to be caught outside of that. *Applies to:* PostgreSQL, which otherwise refuses every further statement of the transaction.
+[^POS-23700]: **POS-23700.** A statement that may fail in a transaction that is to go on has to run in a nested transaction, and its error has to be caught outside of that. *Applies to:* PostgreSQL, which otherwise refuses every further statement of the transaction. A write of the ORM client that takes several statements needs no nested transaction, because it runs in a savepoint of its own.
 
 ## After a transaction has ended, its results can't be read and its waiting statements aren't sent
 
 The rows of a query are read when the application asks for them. If the transaction has ended by then, reading fails with an error that says to do it inside the function.[^POS-46608] Prisma ORM doesn't read all results in advance to avoid this.[^POS-83851] A large result would then fill the memory in a transaction and not outside, and nobody would see it in the code. A result that nobody reads is no error ([ADR 187](../../../architecture%20docs/adrs/ADR%20187%20-%20Transaction-scoped%20streams%20use%20invalidation%20not%20buffering.md)).
 
-[^POS-46608]: **POS-46608.** If a result is read after its transaction has ended, reading must fail with an error that says to do it inside the function. *Applies to:* SQL databases, for results whose rows are read on demand. A result that has been read, or that nobody reads, is no error. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-transaction-commits-when-the-function-passed-to-it-has-finished-and-rolls-back-when-the-function-throws)
+[^POS-46608]: **POS-46608.** If a result is read after its transaction has ended, reading must fail with an error that says to do it inside the function. *Applies to:* SQL databases, for transactions that are started with a function, and results whose rows are read on demand. A result that has been read, or that nobody reads, is no error. After a transaction that was begun on a connection by hand, rows that had already arrived may still be readable. *Why:* [Runtime and middleware](../runtime-and-middleware.md#a-transaction-commits-when-the-function-passed-to-it-has-finished-and-rolls-back-when-the-function-throws)
 [^POS-83851]: **POS-83851.** Prisma ORM must not read the results of a transaction in advance so that they can be read after its end. *Applies to:* SQL databases, because a large result would then fill the memory only in a transaction, and nobody would see it in the code.
 
 A statement that somebody has started but not awaited, and that hasn't reached the driver when the transaction ends, isn't sent.[^POS-51099] Otherwise, it would run outside of the transaction.
@@ -139,9 +139,9 @@ A statement that somebody has started but not awaited, and that hasn't reached t
 - **The commit fails.** The caller gets an error with a [code of its own](../../../reference/error-reference.md).[^POS-62641] The changes may be stored all the same, if only the answer was lost. The runtime then tries to roll back, and destroys the connection if this fails, too. On PostgreSQL, a connection is also not used again if the start or the end of the transaction got no answer, because a later write could otherwise end up in a transaction that nobody commits ([ADR 337](../../../architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).[^POS-47853]
 - **A savepoint can't be rolled back.** The whole transaction is closed, because nobody knows what is in it. The connection is destroyed.[^POS-19119]
 
-[^POS-48075]: **POS-48075.** If a transaction can't be started, the caller must get the error, and the connection must be destroyed. *Applies to:* SQL databases. If a middleware has refused the transaction before anything was sent, the connection goes back to the pool.
+[^POS-48075]: **POS-48075.** If a transaction can't be started, the caller must get the error, and the connection must be destroyed. *Applies to:* SQL databases, for the outermost transaction. If a middleware has refused it before anything was sent, the connection goes back to the pool. If a nested transaction can't be started, the caller gets the error, and the outer one can go on.
 [^POS-89449]: **POS-89449.** If the rollback of a transaction fails after the function has thrown, the caller must get an error that says so and has the original error as its cause, and the connection must be destroyed. *Applies to:* SQL databases.
-[^POS-62641]: **POS-62641.** If the commit of a transaction fails, the caller must get an error with a code of its own, because the changes may be stored all the same. *Applies to:* SQL databases. The code is `RUNTIME.TRANSACTION_COMMIT_FAILED`. The runtime then tries to roll back, and destroys the connection if this fails, too.
+[^POS-62641]: **POS-62641.** If the commit of a transaction fails, the caller must get an error with a code of its own, because the changes may be stored all the same. *Applies to:* SQL databases. The code is `RUNTIME.TRANSACTION_COMMIT_FAILED`. The runtime then tries to roll back, and destroys the connection if this fails, too. If PostgreSQL has answered the commit with a rollback, the code is the same, but nothing is stored.
 [^POS-47853]: **POS-47853.** The driver must run no more statements of the application on a connection on which the start or the end of a transaction got no answer, or the rollback was refused. *Applies to:* PostgreSQL, for the outermost transaction, because a later write could end up in a transaction that nobody commits. A client with only one connection has to be created anew.
 [^POS-19119]: **POS-19119.** If a savepoint can't be rolled back, the whole transaction must be closed, and the connection must be destroyed. *Applies to:* SQL databases.
 

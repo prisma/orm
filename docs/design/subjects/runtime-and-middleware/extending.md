@@ -26,7 +26,7 @@ The framework never looks at what a plan is to do in the database, because this 
 
 This is all that the framework requires.[^POS-12583] Two steps are up to the family. If middleware is to rewrite queries, the family supplies a hook for it, as SQL does.[^POS-57951] And if middleware is to see the values of parameters before codecs convert them, the family has to separate writing the statement from converting the values, and call `beforeEncode` in between.[^POS-91065] SQL and MongoDB both do ([ADR 215](../../../architecture%20docs/adrs/ADR%20215%20-%20Runtime%20middleware%20lifecycle%20beforeExecute%20before%20encodeParams.md)).
 
-[^POS-12583]: **POS-12583.** The framework must require nothing of the runtime of a family beyond these four things. *Applies to:* Every family. A hook for rewriting queries, and calling `beforeEncode` before codecs convert the values, are up to the family.
+[^POS-12583]: **POS-12583.** The framework must require nothing of the runtime of a family except how a plan becomes what the driver takes, how the driver runs it for its rows, how it runs it for the number of changed rows, and how everything is closed. *Applies to:* Every family. A hook for rewriting queries, and calling `beforeEncode` before codecs convert the values, are up to the family.
 [^POS-57951]: **POS-57951.** A family may offer middleware a hook to rewrite queries. *Applies to:* SQL has it with `beforeCompile`. MongoDB doesn't.
 [^POS-91065]: **POS-91065.** A family in which middleware is to see the parameters before codecs convert them has to separate writing the statement from converting the values, and call `beforeEncode` in between. *Applies to:* Every family. SQL and MongoDB both do.
 
@@ -46,7 +46,7 @@ An application gets its runtime from a function such as `postgres()`, and knows 
 
 [^POS-42903]: **POS-42903.** An application must know its runtime only by its interface, so that the class behind it can change. *Applies to:* Every runtime.
 [^POS-34478]: **POS-34478.** The class of the runtime for PostgreSQL must be exported, but only so that an extension in another package can extend it, and never to be used as a type. *Applies to:* PostgreSQL. The extension for Supabase extends it.
-[^POS-36317]: **POS-36317.** The name of the exported class of the runtime for PostgreSQL may change in any release. *Applies to:* PostgreSQL, until a second extension uses the class.
+[^POS-36317]: **POS-36317.** The name and the form of the exported class of the runtime for PostgreSQL may change in any release. *Applies to:* PostgreSQL, until a second extension uses the class.
 
 ## An extension can set up a connection, for example with a user's role, where no middleware can interfere
 
@@ -107,11 +107,11 @@ In every case, the package has to end the activity with `call.end`: with the out
 Any other package can do the same, because these functions are public.[^POS-71370] The ORM client has no way of its own into the runtime. A package chooses a kind with a hyphen, which can never be one of the runtime's own.[^POS-96813]
 
 [^POS-71370]: **POS-71370.** The functions with which a package reports its work as an activity must be public, and the ORM client must use the same ones. *Applies to:* SQL databases. The ORM client has no way of its own into the runtime.
-[^POS-96813]: **POS-96813.** The kind of an activity that a package has defined must contain a hyphen, and one that the runtime has defined must not. *Applies to:* Every activity. The kinds of the runtime are `statement` and `transaction`. A package that breaks this gets an error, from TypeScript and at run time. *Why:* [Writing a middleware](writing-middleware.md#middleware-sees-statements-transactions-and-calls-of-the-orm-client-as-a-tree-of-activities)
+[^POS-96813]: **POS-96813.** The kind of an activity that a package has defined must contain a hyphen, and one that the runtime has defined must not. *Applies to:* Every activity. The kinds of the runtime are `statement` and `transaction` so far, and a later release can add others. A package that breaks this gets an error, from TypeScript and at run time. *Why:* [Writing a middleware](writing-middleware.md#middleware-sees-statements-transactions-and-calls-of-the-orm-client-as-a-tree-of-activities)
 
 If a middleware has already answered the call, the package returns this answer and sends nothing.[^POS-50198] `contentHash` gives a hash of what the call does, for a cache that needs a key. It is computed only if a middleware asks.[^POS-48214]
 
-[^POS-50198]: **POS-50198.** If a middleware has answered an activity, the package that started it has to return this answer and send nothing. *Applies to:* Every activity that a package starts, on SQL databases.
+[^POS-50198]: **POS-50198.** If a middleware has answered an activity, the package that started it has to check the answer, return it and send nothing. *Applies to:* Every activity that a package starts, on SQL databases. The framework doesn't know the type of the answer, so only the package can tell whether it fits. The package still has to end the activity.
 [^POS-48214]: **POS-48214.** The hash of an activity's content must be computed only if a middleware asks for it. *Applies to:* Every activity that a package starts, on SQL databases. The package supplies the function `contentHash` for it.
 
 The types that applications see don't show these functions, because an application doesn't need them.[^POS-38822]
@@ -140,4 +140,4 @@ The ORM client is `db.orm`, a part of the client `db`. It sends its plans to the
 
 Some code wraps a runtime, for example to record each statement. If it replaces these two functions, it also has to wrap the member `activitySource`, through which activities are started.[^POS-32660] The ORM client sends its statements by way of an activity, and they would otherwise go past the wrapper.
 
-[^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`. *Applies to:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper.
+[^POS-32660]: **POS-32660.** Code that wraps a runtime and replaces its two functions for running plans also has to wrap the member `activitySource`, each activity that it starts, and the `tx` of a transaction that is opened on such an activity. *Applies to:* SQL databases, because the statements of the ORM client would otherwise go past the wrapper.
