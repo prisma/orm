@@ -36,7 +36,7 @@ Prisma ORM generates no client code: the client works from the contract itself, 
 
 ## Migrations change the database so that it satisfies the contract
 
-After the change to the model, the contract lists a column that the database doesn't have yet. The repository also keeps the contract to which the latest migration leads. Prisma ORM compares it with the new one, and writes a *[migration](glossary.md#migration-noun)* with the operation that adds the column. The team can review it like any other change to the code.
+After the change to the model, the contract lists a column that the database doesn't have yet. The repository also records with which contract the development database was last signed, and keeps this contract. Prisma ORM compares it with the new one, and writes a *[migration](glossary.md#migration-noun)* with the operation that adds the column. The team can review it like any other change to the code.
 
 When the migration runs, Prisma ORM checks the database before and after an operation, with the checks that the operation brings. Then Prisma ORM records in the database which contract it now satisfies. This record is the *[contract signature](glossary.md#contract-signature)*.
 
@@ -126,7 +126,7 @@ Both planes go through the same five stages, and something is checked or reporte
 | Stage | Control plane | Execution plane |
 | --- | --- | --- |
 | Authoring | The contract is validated when it is built | The types offer only what the contract's capabilities allow |
-| Planning | The operations of a migration get checks, as far as their effect can be checked | A plan gets the hash of its contract |
+| Planning | The operations of a migration get checks, except where an effect can't be checked reliably or the author leaves the check out | A plan gets the hash of its contract |
 | Verification | `migration check` checks the files of migrations without a database, and `db verify` compares a live database with the contract | The SQL runtime compares the contract signature with the contract, and warns |
 | Execution | The checks of an operation run before and after it | Middleware sees each query, and can change or stop it |
 | Feedback | The database records what has run. An error is tied back to a statement of the contract, or to an extension | Success, failure, a missing capability or a wrong contract is reported at once |
