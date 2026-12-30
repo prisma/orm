@@ -583,8 +583,8 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   }
   const cannotHoldBoth =
     'MongoDB cannot hold two indexes with the same keys and options, and cannot rename one.';
-  const drop = 'Once users_email is dropped, the next run creates email_1.';
-  const keep = 'users_email can stay only if the contract gives the index that name.';
+  const blocked = 'So email_1 cannot exist beside users_email.';
+  const notInContract = 'The contract has no index named users_email on this collection.';
   const createUniqueIndex = createIndex('users', [{ field: 'email', direction: 1 }], {
     unique: true,
   });
@@ -603,7 +603,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
   });
   const dropEmailIndex = dropIndex('users', [{ field: 'email', direction: 1 }]);
   const named = contractWithIndex('users_email', 'email');
-  const dropOnly = `${drop} The contract already has an index named users_email on this collection, so it does not have to change.`;
+  const otherInContract = `${blocked} The contract has an index named users_email on this collection too.`;
   const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}).`;
   const foundDone = createIndex('users', [{ field: 'email', direction: 1 }], {
     name: 'users_email',
@@ -611,32 +611,32 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
 
   it.each([
     {
-      when: 'to drop it, or to plan again from where the migration starts',
+      when: 'that the contract has no index of that name',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]]),
-      why: `${cannotHoldBoth} ${drop} ${keep} ${startsAgain} ${unchanged}`,
+      why: `${cannotHoldBoth} ${blocked} ${notInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'the same when a later migration is pending',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex], [later]]),
-      why: `${stoppedBefore} ${cannotHoldBoth} ${drop} ${keep} ${startsAgain} ${unchanged}`,
+      why: `${stoppedBefore} ${cannotHoldBoth} ${blocked} ${notInContract} ${startsAgain} ${unchanged}`,
     },
     {
-      when: 'to plan again after a migration that was found done and is not recorded',
+      when: 'the same after a migration that was found done and is not recorded',
       run: () =>
         runDirectories(harnessWithOtherName(), [[foundDone], [createEmailIndex]], {
           signed: false,
         }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${unchanged}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
     },
     {
-      when: 'to plan again from the empty contract',
+      when: 'the same on a database without a signature',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { signed: false }),
-      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${drop} ${keep} ${unchanged}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
     },
     {
-      when: 'that repeated values are not refused meanwhile, for a unique index',
+      when: 'the same for a unique index',
       run: () => runDirectories(harnessWithOtherName({ unique: true }), [[createUniqueIndex]]),
-      why: `${cannotHoldBoth} ${drop} From the drop until email_1 is built, nothing refuses repeated values. ${keep} ${startsAgain} ${unchanged}`,
+      why: `${cannotHoldBoth} ${blocked} ${notInContract} ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to correct the call when only its name differs from the contract',
@@ -692,12 +692,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       why: `${cannotHoldBoth} ${misnamed} ${extensionOnly} ${unchanged}`,
     },
     {
-      when: 'only to drop it when a later migration creates it again under the name the contract has',
+      when: 'that the contract has the name too, when a later migration creates it again under that name',
       run: () =>
         runDirectories(harnessWithOtherName(), [[createEmailIndex], [dropEmailIndex, foundDone]], {
           contract: named,
         }),
-      why: `${stoppedBefore} ${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${stoppedBefore} ${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: 'the same when a later operation renames the collection first',
@@ -713,37 +713,37 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           ],
           { contract: contractWithIndex('users_email', 'email', { collection: 'members' }) },
         ),
-      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
-      when: "only to drop it when the contract's index of that name has other keys",
+      when: "that the contract has the name too, when the contract's index of that name has other keys",
       run: () =>
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
           contract: contractWithIndex('users_email', 'name'),
         }),
-      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
-      when: "only to drop it when the contract's index of that name has the same keys and other options",
+      when: "that the contract has the name too, when the contract's index of that name has the same keys and other options",
       run: () =>
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
           contract: contractWithIndex('users_email', 'email', { unique: true }),
         }),
-      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${otherInContract} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
-      when: "only to drop it for an extension's migration",
+      when: 'that only a new version of the extension can change its migration',
       run: () =>
         executeFromMigrationDirectory(harnessWithOtherName(), [createEmailIndex], {
           dirName: '001',
           spaceId: 'audit',
         }),
-      why: `${cannotHoldBoth} ${drop} ${extensionOnly} ${unchanged}`,
+      why: `${cannotHoldBoth} ${blocked} ${notInContract} ${extensionOnly} ${unchanged}`,
     },
     {
-      when: 'to drop it or to write its name in the contract when db update planned the index',
+      when: 'the same when db update planned the index',
       run: () => execute(harnessWithOtherName(), [createEmailIndex]),
-      why: `${cannotHoldBoth} ${drop} ${keep} ${unchanged}`,
+      why: `${cannotHoldBoth} ${blocked} ${notInContract} ${unchanged}`,
     },
   ])('names the index, and says $when', async ({ run, why }) => {
     const result = await run();
@@ -851,11 +851,11 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         expect({
           message: failure.message,
           wrongName: failure.why?.includes('has the wrong name'),
-          dropOnly: failure.why?.includes('it does not have to change'),
+          otherInContract: failure.why?.includes('The contract has an index named any_case'),
         }).toEqual({
           message: stopped('email_1', 'any_case'),
           wrongName,
-          dropOnly: !wrongName,
+          otherInContract: !wrongName,
         });
       },
     );
@@ -864,9 +864,8 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     const says =
       'The check compares only the collation fields that are written. Index any_case has strength: 2, which the collation of exact leaves out. MongoDB fills in a value of its own there, usually strength: 3, and can then hold both indexes.';
     const bothIf =
-      'Both can exist once the contract writes strength: 3, or the value you mean, in the collation of exact.';
-    const onlyOne = 'Once any_case is dropped, the next run creates exact.';
-    const unguarded = 'From the drop until exact is built, nothing refuses repeated values.';
+      'The two can exist together only if the collation of exact differs from that of any_case, and the check sees only a difference that is written.';
+    const notInContract = 'The contract has no index named any_case on this collection.';
     const createUniqueExact = create({ name: 'exact', unique: true, collation: { locale: 'en' } });
     const hasBoth = contractWithIndex('any_case', 'email', {
       collation: { locale: 'en', strength: 2 },
@@ -891,7 +890,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       {
         source: 'an application migration',
         run: () => runDirectories(harnessWithIndexes(inheriting), [[createExact]]),
-        why: `${says} ${onlyOne} ${bothIf} ${startsAgain} ${unchanged}`,
+        why: `${says} ${bothIf} ${notInContract} ${startsAgain} ${unchanged}`,
       },
       {
         source: "an extension's migration",
@@ -900,12 +899,12 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
             dirName: '001',
             spaceId: 'audit',
           }),
-        why: `${says} ${onlyOne} ${extensionOnly} ${unchanged}`,
+        why: `${says} ${bothIf} ${notInContract} ${extensionOnly} ${unchanged}`,
       },
       {
         source: 'db update',
         run: () => execute(harnessWithIndexes(inheriting), [createExact]),
-        why: `${says} ${onlyOne} ${bothIf} ${unchanged}`,
+        why: `${says} ${bothIf} ${notInContract} ${unchanged}`,
       },
       {
         source: 'a unique index',
@@ -913,13 +912,13 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           runDirectories(harnessWithIndexes({ ...inheriting, unique: true }), [
             [createUniqueExact],
           ]),
-        why: `${says} ${onlyOne} ${unguarded} ${bothIf} ${startsAgain} ${unchanged}`,
+        why: `${says} ${bothIf} ${notInContract} ${startsAgain} ${unchanged}`,
       },
       {
         source: 'an application migration whose contract has both',
         run: () =>
           runDirectories(harnessWithIndexes(inheriting), [[createExact]], { contract: hasBoth }),
-        why: `${says} ${contractToo} ${bothIf} ${startsAgain} ${unchanged}`,
+        why: `${says} ${bothIf} ${contractToo} ${startsAgain} ${unchanged}`,
       },
       {
         source: 'a contract that has both and orders the partial filter differently',
@@ -942,17 +941,17 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
               }),
             },
           ),
-        why: `${says} ${contractToo} ${bothIf} ${startsAgain} ${unchanged}`,
+        why: `${says} ${bothIf} ${contractToo} ${startsAgain} ${unchanged}`,
       },
       {
         source: "an extension's migration whose contract has both",
         run: () => runFor('audit', '001'),
-        why: `${says} ${contractToo} ${extensionOnly} ${unchanged}`,
+        why: `${says} ${bothIf} ${contractToo} ${extensionOnly} ${unchanged}`,
       },
       {
         source: 'db update when the contract has both',
         run: () => runFor('app'),
-        why: `${says} ${contractToo} ${bothIf} ${unchanged}`,
+        why: `${says} ${bothIf} ${contractToo} ${unchanged}`,
       },
       {
         source: 'a contract with another index of the name that was found',
@@ -960,10 +959,10 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
           runDirectories(harnessWithIndexes(inheriting), [[createExact]], {
             contract: contractWithIndex('any_case', 'name'),
           }),
-        why: `${says} ${onlyOne} ${startsAgain} ${editIt} ${unchanged}`,
+        why: `${says} ${bothIf} The contract has an index named any_case on this collection too. ${startsAgain} ${editIt} ${unchanged}`,
       },
     ])(
-      'says which collation field to write when MongoDB can hold both, for $source',
+      'names the collation field that is not written, and what MongoDB needs to hold both, for $source',
       async ({ run, why }) => {
         const result = await run();
 

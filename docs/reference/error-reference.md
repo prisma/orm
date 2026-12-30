@@ -2620,13 +2620,13 @@ The `why` names the operation and the check. When the check states the object it
 
 #### A MongoDB index to create exists under another name
 
-MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
+MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. After `db init`, which gives only its general advice, go by [the part on `db init`](#a-mongodb-index-stops-db-init) below. The summary names the index the database has: `Operation index.posts.create(authorId_1) stopped: collection posts already has this index, under the name posts_author`.
 
 **If the `why` says that the `createIndex` call has the wrong name,** the contract already names the index `posts_author`, so keep the index. If [no database has applied](#whether-a-database-has-applied-a-migration) the migration, give the call that name in its `migration.ts`. If the `why` names a later `dropIndex` call that would drop the index, remove that call. Run each file you changed with `node`, and run the command again. If a database has applied the migration, leave its files as they are, and [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied). An extension's migration can't be changed in your project: ask its author for a new version.
 
-**Otherwise, drop the index** and run the command again, which creates `authorId_1`. This is right wherever the operation comes from, and also when another database has applied the migration. For a unique index, nothing refuses repeated values from the drop until the new index is built, so stop writes to the collection until then.
+**Otherwise, after `db update` or `db migrate`, drop the index** and run the command again, which creates `authorId_1`. This is right wherever the operation comes from, and also when another database has applied the migration. For a unique index, nothing refuses repeated values from the drop until the new index is built, so stop writes to the collection until then.
 
-**To keep `posts_author` instead,** the contract has to give the index that name. This isn't possible if the contract has another index of that name on the collection, or for an extension's migration. Write `map: "posts_author"` in a Prisma schema or `name: "posts_author"` in TypeScript, and run `contract emit`. After `db update` or `db init`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), because the name is part of the contract's hash. If a database has applied that migration or a later one, drop the index instead.
+**To keep `posts_author` instead,** the contract has to give the index that name. This isn't possible if the contract has another index of that name on the collection, or for an extension's migration. Write `map: "posts_author"` in a Prisma schema or `name: "posts_author"` in TypeScript, and run `contract emit`. After `db update`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), because the name is part of the contract's hash. If a database has applied that migration or a later one, drop the index instead.
 
 #### A MongoDB index to create is on only _id
 
@@ -2640,8 +2640,16 @@ MongoDB creates this index itself, as `_id_`, and does not let anyone drop it.
 
 MongoDB fills in the collation fields that an index leaves out, and the check before a `createIndex` compares only the fields that are written. The index it finds can have another value than the usual one in a field that is left out, such as `strength: 2` where the migration writes only `locale`. MongoDB can then hold both indexes. The summary ends `has the same keys, and a collation that index exact does not say it differs from`.
 
-- **You need only the new index, and the contract doesn't have the other one.** Drop the other one and run the command again. For a unique index, nothing refuses repeated values from the drop until the new one is built, so stop writes to the collection until then.
+- **After `db init`,** keep the index, and go by [the part on `db init`](#a-mongodb-index-stops-db-init) below.
+- **After `db update` or `db migrate`, you need only the new index, and the contract doesn't have the other one.** Drop the other one and run the command again. For a unique index, nothing refuses repeated values from the drop until the new one is built, so stop writes to the collection until then.
 - **You need both.** Write the field that the `why` names in the collation of the new index, such as `strength: 3`, in the contract source, and run `contract emit`. After `db update` or `db init`, run the command again. After `db migrate`, [plan the stopped migration again](#planning-a-stopped-mongodb-migration-again), or [go around it](#going-around-a-mongodb-migration-that-a-database-has-applied) if a database has applied it or a later one. In an extension's migration only its author can change the collation.
+
+#### A MongoDB index stops db init
+
+When what the database has conflicts with the contract, `db init` expects the contract to change, so don't drop the index. Change the contract source to describe the index that the database has, run `contract emit`, and run `db init` again.
+
+- **The index exists under another name.** Give the index in the contract the name the summary names, such as `map: "posts_author"` in a Prisma schema or `name: "posts_author"` in TypeScript. If the contract already has an index of that name on the collection, look at what that one is. If it is the same index, remove the one the operation creates. If it is a different one, give that one another name first.
+- **The index has a collation that may be another one.** To keep the database's index as the only one, give the index in the contract its name and the collation field that the `why` says it has, such as `strength: 2`. To have both, write the field in the collation of the new index with the value you mean, such as `strength: 3`.
 
 #### Whether a database has applied a migration
 

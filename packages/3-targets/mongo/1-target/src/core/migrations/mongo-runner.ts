@@ -655,16 +655,14 @@ function laterOnCollection(
   return { collection: name, createsIndex, dropsIndex };
 }
 
-/** What dropping the index `found` achieves, and that a unique rule does not hold until the new index is built. */
-function onceDroppedText(create: CreateIndexCommand, found: string): string {
-  const name = indexNameOf(create);
-  const gap = create.unique
-    ? ` From the drop until ${name} is built, nothing refuses repeated values.`
-    : '';
-  return `Once ${found} is dropped, the next run creates ${name}.${gap}`;
+/** Whether the contract has an index named `found`. */
+function nameInContractText(found: string, inContract: boolean): string {
+  return inContract
+    ? `The contract has an index named ${found} on this collection too.`
+    : `The contract has no index named ${found} on this collection.`;
 }
 
-/** What an index that exists under another name means for the run: the call has the wrong name, or the run goes on once the index is dropped, or the contract has to give it the name it has. */
+/** What an index that exists under another name means for the run. It gives no way out, because `db init` prints it without the steps, and there the contract changes and the index stays. */
 function otherNameText(
   create: CreateIndexCommand,
   found: string,
@@ -679,11 +677,9 @@ function otherNameText(
     ]);
   }
   return joinedSentences([
-    onceDroppedText(create, found),
-    extension ??
-      (inContract
-        ? `The contract already has an index named ${found} on this collection, so it does not have to change.`
-        : `${found} can stay only if the contract gives the index that name.`),
+    `So ${indexNameOf(create)} cannot exist beside ${found}.`,
+    nameInContractText(found, inContract),
+    extension,
   ]);
 }
 
@@ -749,24 +745,6 @@ function unwrittenCollationDifferences(
   });
 }
 
-/** What an index means for the run that MongoDB can hold beside the new one: `bothIf` says when it holds both. The contract may have the index too, and then no later operation would create it again after a drop. */
-function bothIndexesText(
-  create: CreateIndexCommand,
-  found: string,
-  bothIf: string,
-  { source, inContract, asInContract }: ExistingIndex,
-): string | undefined {
-  const extension = source === 'extensionMigration' ? `${EXTENSION_MIGRATION_TEXT}.` : undefined;
-  return joinedSentences(
-    asInContract
-      ? [
-          `The contract has ${found} too, and nothing would create it again after a drop.`,
-          extension ?? bothIf,
-        ]
-      : [onceDroppedText(create, found), extension ?? (inContract ? undefined : bothIf)],
-  );
-}
-
 /** The failure when a createIndex's before-check finds an index whose collation differs only in fields the call does not write, which MongoDB can hold beside the new one. */
 function unwrittenCollationRefusal(
   op: MongoMigrationPlanOperation,
@@ -778,7 +756,6 @@ function unwrittenCollationRefusal(
   const name = indexNameOf(create);
   const fieldsAs = (value: 'found' | 'usual') =>
     unwritten.map((entry) => `${entry.field}: ${JSON.stringify(entry[value])}`).join(', ');
-  const bothIf = `Both can exist once the contract writes ${fieldsAs('usual')}, or the value you mean, in the collation of ${name}.`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: index ${found} of collection ${create.collection} has the same keys, and a collation that index ${name} does not say it differs from`,
@@ -787,7 +764,11 @@ function unwrittenCollationRefusal(
         'why',
         joinedSentences([
           `The check compares only the collation fields that are written. Index ${found} has ${fieldsAs('found')}, which the collation of ${name} leaves out. MongoDB fills in a value of its own there, usually ${fieldsAs('usual')}, and can then hold both indexes.`,
-          bothIndexesText(create, found, bothIf, existing),
+          `The two can exist together only if the collation of ${name} differs from that of ${found}, and the check sees only a difference that is written.`,
+          existing.asInContract
+            ? `The contract has ${found} too, and nothing would create it again after a drop.`
+            : nameInContractText(found, existing.inContract),
+          existing.source === 'extensionMigration' ? `${EXTENSION_MIGRATION_TEXT}.` : undefined,
           repeatedOperationsText(existing.before),
         ]),
       ),
