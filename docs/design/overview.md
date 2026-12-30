@@ -48,7 +48,7 @@ Both go through the same stages, and give feedback at each: something is authore
 | Authoring | Building the contract validates what the schema is meant to be | The types show which operations the contract's capabilities allow |
 | Planning | The planner compares contracts and writes pre- and postconditions into each migration | A query becomes a plan that carries the hash of its contract |
 | Verification | `migration check` verifies the files offline, and `db verify` reports how a live database differs | The runtime compares the contract signature with the contract, and only warns on a difference. The query runs |
-| Execution | The runner checks each operation before and after it. If a run was interrupted, it can be repeated, with one exception on [MongoDB](subjects/databases/mongodb.md#the-design). It then skips an operation only if the operation's postcheck shows that its result is there already | Middleware observes the execution, and can change or stop it |
+| Execution | The runner checks each operation before and after it. An interrupted run can be repeated ([Migration System](../architecture%20docs/subsystems/7.%20Migration%20System.md)), with one exception on [MongoDB](subjects/databases/mongodb.md#the-design) | Middleware observes the execution, and can change or stop it |
 
 Prisma Postgres, our hosted PostgreSQL, knows about contracts and adds feedback of its own. It is optional.
 
