@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { NextAction } from '@internal/utils/structured-error';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
@@ -46,7 +47,11 @@ export interface ApplyProgress {
   recording: readonly PlannedMigration[];
   /** What the run found out only while it recorded migrations after a stop: what another command changed, or an error of the record itself. The stop stays the failure, and this is added to it. */
   foundAfterStop:
-    | { readonly of: 'signature' | 'policies' | 'record'; readonly why: string }
+    | {
+        readonly of: 'signature' | 'policies' | 'record';
+        readonly why: string;
+        readonly nextActions?: readonly NextAction[];
+      }
     | undefined;
 }
 

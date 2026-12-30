@@ -141,9 +141,9 @@ In both cases, the user removes the cause and starts the same command again. It 
 
 ## Two runs at the same time
 
-Two deploys that start together would plan the same path and change the same tables. So a run takes a lock where the database has one, and the other waits or fails. MongoDB has no such lock. There, a run compares the signature before each operation, also under `db update` and `db init`, and writes it only if nobody else has changed it. Otherwise it fails.[^POS-32592]
+Two deploys that start together would plan the same path and change the same tables. So a run takes a lock where the database has one, and the other waits or fails. MongoDB has no such lock. There, a run compares the signature before each operation, also under `db update` and `db init`, and writes it only if nobody else has changed it. Otherwise it fails. It compares the contract that the signature names and the data invariants.[^POS-32592]
 
-[^POS-32592]: **POS-32592.** Two runs that change the same database at the same time must not go unnoticed. *Applies to:* Every target. Where the database has locks, the second run waits or fails. On MongoDB, a run compares the signature before each operation, also under `db update` and `db init`, and fails if another run has changed it.
+[^POS-32592]: **POS-32592.** Two runs that change the same database at the same time must not go unnoticed. *Applies to:* Every target. Where the database has locks, the second run waits or fails. On MongoDB, a run compares the signature before each operation, also under `db update` and `db init`, and fails if another run has changed the contract or the data invariants that it names.
 
 While a run waits or works, somebody can also change the policies of the database. So a run compares them again before it changes the first contract space, and under the lock where there is one. If they aren't the ones that it was checked against, it fails and doesn't override them.[^POS-81969] On MongoDB, it checks them once more after it has written, and can then only report the change.
 
