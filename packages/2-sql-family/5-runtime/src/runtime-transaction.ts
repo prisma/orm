@@ -166,7 +166,7 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
-      connectionGivenUp: () => stack.end.reach(),
+      connectionGivenUp: () => stack.interruption.interrupt(),
       beginStatement: () => this.unanswered.begin(),
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
@@ -257,9 +257,10 @@ abstract class TransactionBase
     let driverSavepoint: SqlTransaction;
     try {
       driverSavepoint = await this.runtime.trackInFlight(async () => {
-        if (this.unanswered.active) await this.stack.end.orElse(this.unanswered.answered());
+        if (this.unanswered.active)
+          await this.stack.interruption.waitUnlessInterrupted(this.unanswered.answered());
         this.assertOpen();
-        if (this.stack.end.reached) throw transactionClosedError();
+        if (this.stack.interruption.interrupted) throw transactionClosedError();
         return this.driverTx.savepoint(name);
       });
     } catch (error) {
@@ -439,7 +440,7 @@ export class OuterTransaction extends TransactionBase {
     if (this.closed) return;
     this.stopDeadline();
     this.activity.stopAcceptingChildren();
-    this.stack.end.reach();
+    this.stack.interruption.interrupt();
     this.controller.abort(
       runtimeError('RUNTIME.TRANSACTION_TIMEOUT', 'Transaction callback exceeded its timeout', {
         timeout: this.timeout,
@@ -537,10 +538,27 @@ class Savepoint extends TransactionBase {
 }
 
 export function transactionClosedError(): Error {
-  return runtimeError(
-    'RUNTIME.TRANSACTION_CLOSED',
-    'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls inside the transaction callback.',
-    {},
+  return Object.assign(
+    runtimeError(
+      'RUNTIME.TRANSACTION_CLOSED',
+      'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls before the transaction ends.',
+      {},
+    ),
+    {
+      why: 'The transaction had already ended: its callback had returned, commit() or rollback() had been called, it had timed out, its connection had been released, or a nested transaction in it could not be rolled back.',
+      nextActions: [
+        {
+          kind: 'edit-file' as const,
+          label:
+            'Await every write, and read every query to its end, before the transaction ends: before the callback of transaction() returns, or before you call commit() or rollback().',
+        },
+        {
+          kind: 'user-choice' as const,
+          label:
+            'If the transaction timed out or a nested one could not be rolled back, run the whole transaction again.',
+        },
+      ],
+    },
   );
 }
 

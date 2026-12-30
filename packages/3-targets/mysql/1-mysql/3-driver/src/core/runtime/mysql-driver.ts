@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { Readable } from 'node:stream';
+import { CliStructuredError } from '@internal/errors/control';
 import { errorRuntime } from '@internal/errors/execution';
 import type { SessionSettings } from '@internal/framework-components/components';
 import type { RuntimeDriverInstance } from '@internal/framework-components/execution';
@@ -112,12 +113,19 @@ function settle(error: unknown, outcome: Outcome, server: MysqlServer): never {
 }
 
 function cancelNotConfirmed(displayName: string) {
-  return errorRuntime(
+  const runAgain = `If this happened in a transaction, run all of it again. It was not committed, and ${displayName} rolls it back when the connection is closed.`;
+  const release =
+    'If you took the connection yourself with connection(), release it, which closes it, and go on with another one. db.transaction() closes its own connection.';
+  return new CliStructuredError(
     'DRIVER.NOT_CONNECTED',
     `A cancel on this ${displayName} connection could not be confirmed, so the connection can no longer be used`,
     {
-      why: `The driver cancelled a stream the caller stopped early, and ${displayName} did not answer the KILL QUERY in time. It may still arrive and would interrupt whatever statement the connection runs then.`,
-      fix: `Release the connection, which closes it; ${displayName} rolls back an open transaction on it. Acquire another connection and run the work again.`,
+      why: `The caller, or the end of its transaction, stopped a query on this connection before all its rows had been read, so the driver cancelled it with KILL QUERY. ${displayName} did not answer that in time. The cancel may still arrive and would interrupt whatever statement the connection runs then, so the driver sends no more statements on it.`,
+      fix: `${runAgain} ${release}`,
+      nextActions: [
+        { kind: 'user-choice', label: runAgain },
+        { kind: 'user-choice', label: release },
+      ],
     },
   );
 }
@@ -220,7 +228,7 @@ abstract class MysqlQueryable implements SqlQueryable {
   }
 
   /**
-   * Streams the rows of `request` as they arrive; the package pauses the socket while the caller is busy. A caller that stops reading early is handled by {@link MysqlQueryable.#stopEarly}. A fatal error, such as a lost connection, destroys the client.
+   * Streams the rows of `request` as they arrive; the package pauses the socket while the caller is busy. When the caller stops reading early, {@link RowStream.stopForReader} ends the statement. A fatal error, such as a lost connection, destroys the client.
    */
   async *#streamRows<Row>(request: SqlExecuteRequest): AsyncGenerator<Row> {
     const client = await this.acquireClient();
@@ -757,7 +765,7 @@ export class MysqlDriver<TargetId extends string = 'mysql'>
   }
 
   /**
-   * Destroys a client only after an error the package marks fatal, or after a cancel that went out without an answer once the rest of its result was read (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`#stopEarly`).
+   * Destroys a client only after an error the package marks fatal, or after a cancel that went out without an answer once the rest of its result was read (`cancelUnconfirmed`). The package marks an error fatal when the connection's socket is gone or can no longer be trusted, and it has then already set the connection closed and failed every command on it (`fatalError` in its `connection.js`), so no command is receiving and its `destroy()` sends no `KILL`. A statement the caller stopped early is cancelled and read to its end instead (`RowStream.stopForReader`).
    */
   protected async releaseClient(client: PoolConnection, { destroy }: Outcome): Promise<void> {
     try {

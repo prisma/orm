@@ -1901,12 +1901,12 @@ export class CollectionBase<
     };
   }
 
-  /** The rows a create, an update or an upsert returns: whole rows when no field is selected, which the types refuse. */
-  #writtenRows() {
-    const rows = this.#descriptionOptions();
+  /** Which rows a create, an update or an upsert returns, and with which fields: all fields when `select()` was called without any, which the types refuse. */
+  #writtenRowsOptions() {
+    const options = this.#descriptionOptions();
     return this.state.selectedFields?.length === 0
-      ? { ...rows, state: { ...this.state, selectedFields: undefined } }
-      : rows;
+      ? { ...options, state: { ...this.state, selectedFields: undefined } }
+      : options;
   }
 
   #forFirst(method: 'first' | 'firstOrThrow', args: FirstArguments) {
@@ -2391,9 +2391,9 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const rows = queryGraph<Row>(
-      createGraph(this.#writtenRows(), parsed),
+      createGraph(this.#writtenRowsOptions(), parsed),
       this.#on(queryable),
-      this.#writtenRows(),
+      this.#writtenRowsOptions(),
     ).toArray();
     const [created] = await rows;
     if (created !== undefined) {
@@ -2511,7 +2511,7 @@ export class CollectionBase<
     const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
     if (ownTableVariant) {
       const graph = createVariantGraph(
-        this.#writtenRows(),
+        this.#writtenRowsOptions(),
         ownTableVariant,
         rows.map((scalarData) => ({
           scalarData,
@@ -2520,11 +2520,11 @@ export class CollectionBase<
         })),
         'createAll',
       );
-      return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
+      return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRowsOptions());
     }
 
-    const graph = createAllGraph(this.#writtenRows(), rows, conflictSkip, 'rows');
-    return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
+    const graph = createAllGraph(this.#writtenRowsOptions(), rows, conflictSkip, 'rows');
+    return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRowsOptions());
   }
 
   #resolveConflictSkip(
@@ -2741,7 +2741,7 @@ export class CollectionBase<
     }
 
     const graph = upsertGraph(
-      this.#writtenRows(),
+      this.#writtenRowsOptions(),
       blindCast<
         Record<string, unknown>,
         'resolved upsert create input is a model-field record for storage mapping'
@@ -2754,7 +2754,7 @@ export class CollectionBase<
       this.#writeCall('upsert', annotations, ormResults.row<Row>),
       async (queryable) => {
         const row = await consumeFirstRow(
-          queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()),
+          queryGraph<Row>(graph, this.#on(queryable), this.#writtenRowsOptions()),
         );
         if (row) {
           return row;
@@ -2866,12 +2866,12 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
-      this.#writtenRows(),
+      this.#writtenRowsOptions(),
       scalarData,
       relationMutations,
       variantRelationMutations,
     );
-    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()));
+    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#writtenRowsOptions()));
   }
 
   /**
@@ -2928,11 +2928,11 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
-      this.#writtenRows(),
+      this.#writtenRowsOptions(),
       updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
-    return this.#rowsCall('updateAll', annotations, graph, this.#writtenRows());
+    return this.#rowsCall('updateAll', annotations, graph, this.#writtenRowsOptions());
   }
 
   #updateData(

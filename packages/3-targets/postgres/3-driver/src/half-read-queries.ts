@@ -15,8 +15,8 @@ export interface TransactionEnding {
   readonly settled: () => void;
 }
 
-/** Closes the queries that callers are still reading on the client, so that the end of their transaction, which has taken its place behind them, does not wait for those callers. */
-export function closeHalfReadQueries(client: ClientBase): TransactionEnding {
+/** Closes the queries that were sent on the client before the end of their transaction, so that the end, which has taken its place behind them, does not wait for callers that are still reading. A query that is open is closed now. One that waits for its turn still runs, and is closed after its first batch of rows. That goes on until the caller reports with `turnHasCome()` that the end itself has its turn. */
+export function closeQueriesSentBeforeEnd(client: ClientBase): TransactionEnding {
   let settled = () => {};
   const answered = new Promise<void>((resolve) => {
     settled = resolve;

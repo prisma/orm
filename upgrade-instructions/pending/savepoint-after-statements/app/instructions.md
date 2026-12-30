@@ -6,60 +6,78 @@ changes:
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\b(activityStarted|beforeEncode|onQuery|onExecute)\b[\s\S]*\.transaction\('
+        - '\b(activityStarted|beforeCompile|beforeEncode|onQuery|onExecute)\b'
   - id: late-write-in-nested-transaction
     summary: |
       A write that is started in the callback of a nested transaction and not awaited is now refused with `RUNTIME.TRANSACTION_CLOSED` when it has not been sent by the time the callback returns. Before, it could still run in the outer transaction and be stored, after the nested one had ended. Nobody handles that error, so Node ends the process by default. Await the write inside the callback.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.transaction\('
+        - '\btransaction\b'
   - id: failing-write-beside-nested-transaction
     summary: |
-      On PostgreSQL, a write that is not awaited before a nested transaction opens now always runs before the nested transaction. When such a write fails, for example on a unique key, PostgreSQL aborts the whole transaction, which then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` even if the code catches the write's error. Before, the write could run inside the nested transaction by accident, and a rollback of that one repaired the transaction.
+      On PostgreSQL, a write that is not awaited before a nested transaction opens no longer runs inside the nested transaction by accident. It runs before the nested transaction, or, as before, is refused with `RUNTIME.TRANSACTION_SUSPENDED` when it had not started yet. When it runs and fails, for example on a unique key, PostgreSQL aborts the whole transaction, which then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED` even if the code catches the write's error. Before, a rollback of the nested transaction could repair the transaction.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.transaction\([\s\S]*\.catch\('
+        - '[Tt]ransaction|\btx\b'
   - id: connection-released-before-its-transaction-ended
     summary: |
       A connection from `db.runtime().connection()` that is released while `connection.transaction()` is pending, or before its transaction has been committed or rolled back, is now closed. Before, it went back to the pool with the transaction open, and on PostgreSQL the writes of the next caller were reported as done and never stored. A PostgreSQL client that has only one connection, because it was given a single `pg.Client` or comes from the serverless entry point, is closed with it: every later call fails with `DRIVER.NOT_CONNECTED`. Commit or roll back before `release()`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.connection\([\s\S]*\.release\('
+        - '\.connection\('
   - id: loop-beside-commit-of-a-held-transaction
     summary: |
       With the option `cursor` on PostgreSQL, or `stream` on MySQL and MariaDB, `commit()` and `rollback()` no longer wait for a query whose rows are still being read. A loop that runs beside `commit()` on a transaction from `connection.transaction()` used to get all its rows, and now fails with `RUNTIME.TRANSACTION_CLOSED` when rows were still at the server. If the query is a `SELECT` that calls a function which writes, its writes are missing, in part or as a whole. Await the loop first.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.connection\([\s\S]*\.transaction\([\s\S]*\.commit\('
+        - '\.connection\('
   - id: query-still-read-at-release
     summary: |
       With the option `stream` on MySQL and MariaDB, a query on a connection from `db.runtime().connection()` that is still being read when `release()` is called now fails with `DRIVER.NOT_CONNECTED`, after the rows that had arrived, unless the end of the result had arrived too. Before, the reader could lose rows without an error. Await the query before `release()`.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '\.connection\([\s\S]*\.release\('
+        - '\.connection\('
 ---
 
 ## `savepoint-waits-for-earlier-statements`
 
-The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`. If one awaits `transaction()` on the transaction or connection its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered:
+The runtime gives a middleware no transaction, so this concerns only a middleware that gets hold of one itself, for example through `AsyncLocalStorage`. In each file matched by `detection`, look at the hooks `activityStarted`, `beforeCompile`, `beforeEncode`, `intercept.onQuery` and `intercept.onExecute`, and at the functions they call, also in other files. If one awaits `transaction()` on the transaction or connection its statement runs on, or an ORM write of several statements there, such as a create with a nested create, move that work to `activityEnded`. That hook runs after the database has answered.
+
+`activityEnded` doesn't receive the SQL: `activity.plan` is the plan that the caller sent, and that of a builder query or an ORM call has no `sql` and no `params`. So keep what the work needs from `plan` in `ctx.state()` while the earlier hook runs. Both hooks of a statement get the same state:
 
 ```ts
 // before
-async beforeEncode(plan) {
-  if (isAuditStatement(plan)) return;
-  await currentTransaction().transaction((inner) => writeAuditRow(inner, plan));
-},
+const audit: SqlMiddleware = {
+  name: 'audit',
+  familyId: 'sql',
+  async beforeEncode(plan) {
+    if (isAuditStatement(plan)) return;
+    await currentTransaction().transaction((inner) => writeAuditRow(inner, plan.sql));
+  },
+};
 // after
-async activityEnded(activity) {
-  if (activity.kind !== 'statement' || isAuditStatement(activity.plan)) return;
-  await currentTransaction().transaction((inner) => writeAuditRow(inner, activity.plan));
-},
+const audited = Symbol('audited statement');
+const audit: SqlMiddleware = {
+  name: 'audit',
+  familyId: 'sql',
+  async beforeEncode(plan, ctx) {
+    if (isAuditStatement(plan)) return;
+    ctx.state(audited)['sql'] = plan.sql;
+  },
+  async activityEnded(_activity, _result, ctx) {
+    const sql = ctx.state(audited)['sql'];
+    if (typeof sql !== 'string') return;
+    await currentTransaction().transaction((inner) => writeAuditRow(inner, sql));
+  },
+};
 ```
+
+Leave the check that skips the middleware's own statements, here `isAuditStatement(plan)`, in the hook that has the SQL. `activityEnded` also runs for transactions and ORM calls, which have no state here, and for a statement that failed. After a failed statement, PostgreSQL refuses everything else in the transaction, so the nested transaction fails too, and the runtime logs its error. To avoid that, return when `result.outcome` is `'failed'`.
 
 A hook that sends a single statement on the transaction needs no change.
 
@@ -80,7 +98,7 @@ await tx.transaction(async (inner) => {
 
 ## `failing-write-beside-nested-transaction`
 
-In each file matched by `detection`, look inside a transaction callback for a write that may fail, whose error the code handles, and that is not awaited before a nested `tx.transaction()` or a create with a nested create starts. Give that write a nested transaction of its own, and await it first. Its failure then undoes only itself:
+In each file matched by `detection`, look inside a transaction callback, and the functions that it calls, for a write that may fail, whose error the code handles, and that is not awaited before a nested `tx.transaction()` or a create with a nested create starts. Give that write a nested transaction of its own, and await it first. Its failure then undoes only itself:
 
 ```ts
 // before
@@ -96,7 +114,7 @@ SQLite, MySQL and MariaDB keep the transaction after such an error, so nothing c
 
 ## `connection-released-before-its-transaction-ended`
 
-In each file matched by `detection`, look for a connection from `connection()` on which the code calls `transaction()`. On every path to `release()`, also when a statement fails, await `transaction()` first, and then `commit()` or `rollback()`. When one of these three fails itself, nobody knows whether the transaction is still open, so call `destroy()` and not `release()`:
+In each file matched by `detection`, look for a connection from `connection()` on which the code calls `transaction()`, also in another file that the connection is passed to. On every path to `release()`, also when a statement fails, await `transaction()` first, and then `commit()` or `rollback()`. When one of these three fails itself, nobody knows whether the transaction is still open, so call `destroy()` and not `release()`:
 
 ```ts
 // before
@@ -130,15 +148,18 @@ If the code needs the connection only for the transaction, `db.transaction()` do
 
 ## `loop-beside-commit-of-a-held-transaction`
 
-This concerns only clients created with `cursor` (PostgreSQL) or `stream: true` (MySQL and MariaDB), and only a transaction from `connection.transaction()`. In `db.transaction()`, such a loop failed with the same error before. In each file matched by `detection`, look for a query on the transaction that is still being read when `commit()` or `rollback()` is called, and await it first:
+This concerns only clients created with `cursor` (PostgreSQL) or `stream: true` (MySQL and MariaDB), and only a transaction from `connection.transaction()`. In `db.transaction()`, such a loop failed with the same error before. In each file matched by `detection`, look for a query on the transaction that is still being read when `commit()` or `rollback()` is called, also in another file that the connection or transaction is passed to, and await the query first:
 
 ```ts
 // before
 const reading = readAll(tx.query(plan));
+await otherWork(); // the loop reads meanwhile
 await tx.commit();
 await reading;
 // after
-await readAll(tx.query(plan));
+const reading = readAll(tx.query(plan));
+await otherWork();
+await reading;
 await tx.commit();
 ```
 
@@ -146,7 +167,7 @@ This matters most for a `SELECT` that calls a function which writes. When the tr
 
 ## `query-still-read-at-release`
 
-This concerns only clients created with `stream: true` (MySQL and MariaDB). In each file matched by `detection`, look for a query on a connection from `connection()` that is still being read when `release()` is called, and await it first:
+This concerns only clients created with `stream: true` (MySQL and MariaDB). In each file matched by `detection`, look for a query on a connection from `connection()` that is still being read when `release()` is called, also in another file that the connection is passed to, and await the query first:
 
 ```ts
 // before
