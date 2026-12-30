@@ -34,5 +34,17 @@
     "file": "schema.prisma",
     "line": 35,
     "message": "Relation field \"Reaction.user\": @relation argument \"onDelete\" is not supported; Prisma 8 enforces no referential actions on MongoDB. The Prisma 6 client emulates referential actions, so removing \"onDelete: Cascade\" also changes the Prisma 6 app: its client then applies SetNull, its default for an optional relation, so deleting a User sets the key to null in its Reaction documents. Handle related documents in application code, then remove \"onDelete\"."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 41,
+    "message": "Relation field \"Category.parent\": @relation argument \"onDelete\" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_REFERENTIAL_ACTION_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 41,
+    "message": "Relation field \"Category.parent\": @relation argument \"onUpdate\" is not supported; Prisma 8 enforces no referential actions on MongoDB. Prisma 6 needs NoAction on a self-relation, so keep it, and mark the relation field @ignore. The contract then has no such relation, and the Prisma 6 client loses it on both sides, so Prisma 6 code that uses it has to use the key instead."
   }
 ]
