@@ -579,7 +579,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       expect(whyOf(loser)).toContain("None of this run's operations had changed anything.");
     });
 
-    it('stops at its next operation when its signature is moved under it, and says to run db verify', async () => {
+    it('stops at its next operation when its signature is moved under it, and names what db verify shows and what only the data shows', async () => {
       await sign(START);
       let reads = 0;
 

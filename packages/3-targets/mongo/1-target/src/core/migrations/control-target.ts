@@ -43,6 +43,7 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
+import { errorWithOwnSteps } from './mongo-own-steps';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -285,6 +286,8 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
               ...ifDefined('policiesInForce', policiesInForce),
             });
             if (!result.ok) {
+              const thrown = errorWithOwnSteps(result.failure, space);
+              if (thrown !== undefined) throw thrown;
               return notOk(withFailingSpace(result.failure, space));
             }
             policiesInForce = spaceOptions.databasePolicies ?? policiesInForce;

@@ -249,4 +249,4 @@ Rejected because the manifest's `providedInvariants` is the canonical source and
 
 ## Decision record
 
-`invariantId` is the opt-in routing key on data transforms; the contract signature stores the monotonic union of applied invariants via storage-family-atomic merge; `findPathWithDecision` discriminates `unreachable` from `unsatisfiable`; the CLI computes `effectiveRequired = ref.invariants − signature.invariants` before routing; and the manifest's `providedInvariants` is the single source of truth, threaded into runners through the plan envelope and verified at load time.
+`invariantId` is the opt-in routing key on data transforms; the contract signature stores the monotonic union of applied invariants via storage-family-atomic merge; `findPathWithDecision` discriminates `unreachable` from `unsatisfiable`; the CLI computes `effectiveRequired = ref.invariants − signature.invariants` before routing; and the manifest's `providedInvariants` is the single source of truth, threaded into runners through the plan envelope and verified at load time; MongoDB's runner derives the same ids from the ops.

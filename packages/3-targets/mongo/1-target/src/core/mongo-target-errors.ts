@@ -45,6 +45,20 @@ export interface Advice {
 const GO_AROUND =
   'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
 
+/** The way out when a database has applied the migration: the steps stand in the error reference under `code`. */
+export function goAroundSteps(
+  code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
+): readonly NextAction[] {
+  return [
+    { kind: 'user-choice', label: GO_AROUND },
+    {
+      kind: 'open-url',
+      label: 'The steps for going around a migration',
+      url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
+    },
+  ];
+}
+
 /** For a wrong migration of the application: `change`, which continues "in migration.ts, ", only if no database has applied it. */
 export function correctOrGoAround(
   code: 'MIGRATION.INVALID_OPERATION_ENTRY' | 'MIGRATION.OPERATION_UNSUPPORTED',
@@ -53,16 +67,7 @@ export function correctOrGoAround(
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
-    nextActions: [
-      { kind: 'edit-file', label: correct },
-      RUN_MIGRATION_TS,
-      { kind: 'user-choice', label: GO_AROUND },
-      {
-        kind: 'open-url',
-        label: 'The steps for going around a migration',
-        url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
-      },
-    ],
+    nextActions: [{ kind: 'edit-file', label: correct }, RUN_MIGRATION_TS, ...goAroundSteps(code)],
   };
 }
 

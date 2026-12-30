@@ -149,7 +149,7 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { recordedMigrationsText, unrecordedStopText } from './mongo-recorded-migrations';
+import { recordedMigrationsText, unrecordedStop } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -341,14 +341,19 @@ function thrownFailure(
   );
 }
 
+/** What `thrown` says, as a sentence. */
+function messageOf(thrown: unknown): string {
+  return asSentence(thrown instanceof Error ? thrown.message : String(thrown));
+}
+
 function asSentence(text: string): string {
   const trimmed = text.trimEnd();
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-/** An error the MongoDB driver threw, for itself or for the server. By name, since a project can hold a second copy of the driver. */
-function isMongoError(error: unknown): boolean {
-  return error instanceof Error && /^Mongo[A-Z]/.test(error.name);
+/** An error the MongoDB driver or its BSON library threw, for itself or for the server. By name, since a project can hold a second copy of the driver. */
+function isMongoError(error: unknown): error is Error {
+  return error instanceof Error && /^(Mongo|BSON)[A-Z]/.test(error.name);
 }
 
 /** A command the server refused: it took no effect, unlike one whose reply was lost or that failed only to reach its write concern. */
@@ -848,7 +853,7 @@ function rerunText(runAgain: string, before: Ran): string {
     return `${runAgain}. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again.`;
   }
   return before.operations.some((operation) => operation.postcheck.length === 0)
-    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
+    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again.`
     : `${runAgain}; operations that already ran are skipped.`;
 }
 
@@ -2122,12 +2127,12 @@ function adviceAfterStop(
   space: string,
   concurrentChange?: 'signature' | 'policies',
 ): string | undefined {
-  const { changeFoundAfterStop } = progress;
-  const signatureMoved = changeFoundAfterStop?.of === 'signature' ? 'signature' : undefined;
+  const { foundAfterStop } = progress;
+  const signatureMoved = foundAfterStop?.of === 'signature' ? 'signature' : undefined;
   return joinedSentences([
     outCopyRerunText(progress),
     recordedMigrationsText(progress, space, concurrentChange ?? signatureMoved),
-    changeFoundAfterStop?.why,
+    foundAfterStop?.why,
   ]);
 }
 
@@ -2245,7 +2250,8 @@ export class MongoMigrationRunner {
       // An error that neither MongoDB nor its driver raised, such as one of a callback, is not known to be a failed migration, so it is passed on as it is (ADR 245), unless a copy would run twice.
       const reported =
         copyText !== undefined ||
-        ((isStructuredError(error) || isMongoError(error)) &&
+        isMongoError(error) ||
+        (isStructuredError(error) &&
           (inFlight || progress.recording.length > 0 || progress.recorded.length > 0));
       const copy =
         copyText === undefined && inFlight && !isStructuredError(error)
@@ -2274,17 +2280,23 @@ export class MongoMigrationRunner {
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
-    return notOk(
-      withDatabaseUnchanged(
-        withAdvice(
-          withLead(failure, unrecordedStopText(failure, progress, space, options.policiesInForce)),
-          adviceAfterStop(progress, space, concurrentChangeOf(failure)),
-        ),
-        options.databaseChangedBefore !== true &&
-          !progress.changedDatabase &&
-          !progress.recordWriteUnresolved &&
-          !(progress.inFlight && progress.inFlightMayHaveWritten),
+    const unrecorded = unrecordedStop(failure, progress, space, options.policiesInForce);
+    const reported = withDatabaseUnchanged(
+      withAdvice(
+        withLead(failure, unrecorded?.why),
+        adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
+      options.databaseChangedBefore !== true &&
+        !progress.changedDatabase &&
+        !progress.recordWriteUnresolved &&
+        !(progress.inFlight && progress.inFlightMayHaveWritten),
+    );
+    const { fix, nextActions } = unrecorded?.advice ?? failure;
+    return notOk(
+      Object.assign(reported, {
+        ...ifDefined('fix', fix),
+        ...ifDefined('nextActions', nextActions),
+      }),
     );
   }
 
@@ -2429,7 +2441,7 @@ export class MongoMigrationRunner {
           ? await this.runDmlOperation(run, migration, operation, operationIndex)
           : await this.executeDdlOperation(run, migration, operation, operationIndex);
         if (result.failure) {
-          await this.recordFoundDoneAfterStop(run);
+          await this.recordFoundDoneAfterStop(run, result.failure);
           return result.failure;
         }
         if (result.executed) operationsExecuted += 1;
@@ -2437,7 +2449,7 @@ export class MongoMigrationRunner {
         progress.finished = operationIndex + 1;
       } catch (error) {
         progress.inFlight = true;
-        await this.recordFoundDoneAfterStop(run);
+        await this.recordFoundDoneAfterStop(run, error);
         throw error;
       } finally {
         reportCompleted(options, operation, progress.finished > operationIndex);
@@ -2450,18 +2462,29 @@ export class MongoMigrationRunner {
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
 
-  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it, does not replace it. */
-  private async recordFoundDoneAfterStop(run: SpaceRun): Promise<void> {
+  /** Records the migrations found done when the operation that stopped may have changed the database. The stop is what the user has to act on, so what this write finds, or an error of it that has a name, is added to the stop. An error nobody named is thrown (ADR 245), together with the stop. */
+  private async recordFoundDoneAfterStop(run: SpaceRun, stop: unknown): Promise<void> {
     const { operationsChangedDatabase, inFlight, inFlightMayHaveWritten } = run.progress;
     if (!operationsChangedDatabase && !(inFlight && inFlightMayHaveWritten)) return;
     try {
       const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
       const of = failure === undefined ? undefined : concurrentChangeOf(failure);
       if (failure?.why !== undefined && of !== undefined) {
-        run.progress.changeFoundAfterStop = { of, why: failure.why };
+        run.progress.foundAfterStop = { of, why: failure.why };
       }
     } catch (error) {
       if (isInvariantError(error)) throw error;
+      if (!isStructuredError(error) && !isMongoError(error)) {
+        throw new AggregateError(
+          [error, stop],
+          `${messageOf(error)} This happened while the run recorded the migrations it had found done, after it had stopped: ${messageOf(stop)}`,
+        );
+      }
+      const why = isStructuredError(error) ? error.why : undefined;
+      run.progress.foundAfterStop = {
+        of: 'record',
+        why: `Recording the migrations found done stopped, too: ${messageOf(error)}${why === undefined ? '' : ` ${why}`}`,
+      };
     }
   }
 

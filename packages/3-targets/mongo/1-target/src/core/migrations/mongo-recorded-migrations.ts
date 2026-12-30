@@ -11,7 +11,9 @@ import {
   isMongoDmlOperation,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
+import type { NextAction } from '@internal/utils/structured-error';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
+import { type Advice, goAroundSteps } from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
@@ -58,19 +60,38 @@ function migrationsText(names: readonly string[]): string {
 
 const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
 
+const FLAGS = 'with the same --db and --config as this command';
+
+/** `steps` before the steps that `failure` already has, or before `otherwise` when it has none. */
+function adviceOf(
+  failure: MigrationRunnerFailure,
+  steps: readonly NextAction[],
+  otherwise: readonly NextAction[],
+): Advice {
+  const { fix, nextActions } = failure;
+  const own = nextActions === undefined ? [...steps, ...otherwise] : steps;
+  const text = own
+    .map(({ label, url }) => `${label}${url === undefined ? '' : `: ${url}`}.`)
+    .join(' ');
+  return {
+    fix: nextActions === undefined || fix === undefined ? text : `${text} ${fix}`,
+    nextActions: nextActions === undefined ? own : [...own, ...nextActions],
+  };
+}
+
 /**
- * What is at stake when a check stops `db migrate` at the first migration of a run, before anything changed.
+ * What is at stake, and what to do, when a check stops `db migrate` at the first migration of a run, before anything changed.
  *
- * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says, or what the CLI says after it, would run it again or sign over data changes that never ran. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
+ * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
- * The CLI offers `db sign` for a database without a signature whose change policy permits `reconcile` (ADR 320), so only then does this name it.
+ * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps. Steps that it already has follow the ones about an earlier stop. The ones about an earlier stop are choices without a command: the runner doesn't know the `--db` and `--config` of the run, and a command without them would act on another database.
  */
-export function unrecordedStopText(
+export function unrecordedStop(
   failure: MigrationRunnerFailure,
   progress: Readonly<ApplyProgress>,
   space: string,
   policies: DatabasePolicies | undefined,
-): string | undefined {
+): { readonly why: string; readonly advice: Advice } | undefined {
   const { startedAt, migrations, current, operationsChangedDatabase } = progress;
   if (
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
@@ -82,16 +103,64 @@ export function unrecordedStopText(
     return undefined;
   }
   if (startedAt !== null) {
-    return current === 0 && migrations.length > 1
-      ? `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`
-      : undefined;
+    if (current !== 0 || migrations.length < 2) return undefined;
+    const compare = `Otherwise see with db verify how the database differs from the contract, ${FLAGS}`;
+    return {
+      why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,
+      advice: adviceOf(
+        failure,
+        [
+          {
+            kind: 'open-url',
+            label:
+              'If db migrate of Prisma 8.0.1 ever stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
+            url: APP_UPGRADE_GUIDES_URL,
+          },
+        ],
+        [
+          {
+            kind: 'user-choice',
+            label:
+              space === APP_SPACE_ID
+                ? `${compare}. Change the database, or the migration if no database has applied it, so that they agree, and run the command again`
+                : `${compare}. Change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+          },
+          ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
+        ],
+      ),
+    };
   }
   if (space !== APP_SPACE_ID) return undefined;
   const signPermitted = policies === undefined || policies.change.includes('reconcile');
   const signing = signPermitted
     ? ' db sign compares only the schema, so there it can also record data changes that never ran.'
     : '';
-  return `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`;
+  return {
+    why: `The database has no contract signature. If an earlier db migrate stopped part way on it, migrations that finished may not be recorded, and running them again can delete documents.${signing} ${UPGRADE_SECTION} covers that case.`,
+    advice: adviceOf(
+      failure,
+      [
+        {
+          kind: 'open-url',
+          label:
+            'If a db migrate ever stopped part way on this database, first follow "mongo-recorded-migrations" in the upgrade instructions, and run no other Prisma command that changes the database',
+          url: APP_UPGRADE_GUIDES_URL,
+        },
+        {
+          kind: 'user-choice',
+          label: signPermitted
+            ? `If the database was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
+            : 'If the database was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
+        },
+      ],
+      [
+        {
+          kind: 'user-choice',
+          label: 'Otherwise do what the message says about the check, and run the command again',
+        },
+      ],
+    ),
+  };
 }
 
 /**
