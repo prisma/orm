@@ -135,6 +135,17 @@ describe('an operation on a collection a later release added for Prisma', () => 
         run: () => rawUpdateMany('prisma_locks', {}, { $set: { a: 1 } }),
       }),
     ],
+    [
+      'a change of its documents by a command whose plan names another collection',
+      dataTransform('fill', {
+        invariantId: 'fill',
+        check: { source: () => rawAggregate('users', []), expect: 'notExists' },
+        run: () => ({
+          ...rawUpdateMany('prisma_locks', {}, { $set: { a: 1 } }),
+          collection: 'users',
+        }),
+      }),
+    ],
     ['a copy into it with $merge', copy({ $merge: { into: 'prisma_locks' } })],
     ['a copy into it with $out', copy({ $out: 'prisma_locks' })],
     [

@@ -36,9 +36,14 @@ function copyTargetsOf(plan: MongoQueryPlan): readonly string[] {
   return copied === undefined ? [] : [copied.collection];
 }
 
+/** A plan names its collection twice, and in a hand-written migration the two can differ. The command's is the one that is changed. */
 function collectionsOfOperation(operation: AnyMongoMigrationOperation): readonly string[] {
   if (isMongoDmlOperation(operation))
-    return operation.run.flatMap((plan) => [plan.collection, ...copyTargetsOf(plan)]);
+    return operation.run.flatMap((plan) => [
+      plan.collection,
+      plan.command.collection,
+      ...copyTargetsOf(plan),
+    ]);
   return operation.execute.flatMap(({ command }) =>
     command.kind === 'renameCollection' ? [command.collection, command.to] : [command.collection],
   );
