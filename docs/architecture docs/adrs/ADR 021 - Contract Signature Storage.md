@@ -1,7 +1,7 @@
 ---
 type: ADR
 title: "Contract signature storage & verification modes"
-description: "Each database holds a contract signature: one row for each contract space, with the storage hash and profile hash of its contract. Only the migration runner and `prisma db sign` write it. No contract is stored in it, and the database's policies are in a table of their own. The SQL runtime reads it once and only warns if it differs. `prisma db verify` is the check that fails."
+description: "Each database holds a contract signature: one row for each contract space, with the storage hash and profile hash of its contract. The migration runner and `prisma db sign` write it, and in one case, on MongoDB, a user does so by hand. No contract is stored in it, and the database's policies are in a table of their own. The SQL runtime reads it once and only warns if it differs. `prisma db verify` is the check that fails."
 x-belongs-to: "/design/subjects/migrations.md"
 ---
 

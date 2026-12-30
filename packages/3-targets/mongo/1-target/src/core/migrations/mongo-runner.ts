@@ -87,15 +87,19 @@ import { InvariantError, isInvariantError } from '@internal/utils/invariant-erro
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import {
   isStructuredError,
+  type NextAction,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
 import {
   type Advice,
   ASK_EXTENSION_AUTHOR,
+  adviceOfSteps,
   EXTENSION_MIGRATION_TEXT,
+  emitContract,
   type MongoMigrationRunnerErrorCode,
   mongoTargetError,
+  runMigrationTs,
 } from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -151,6 +155,8 @@ import {
 } from './mongo-planned-migrations';
 import {
   changedSinceUnsignedStart,
+  FLAGS,
+  givesOwnSteps,
   recordedMigrationsText,
   stopAfterUnsignedStart,
   unrecordedStop,
@@ -482,9 +488,45 @@ function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
 function runnerFailure(
   code: MongoMigrationRunnerErrorCode,
   summary: string,
-  options?: { readonly why?: string; readonly meta?: MigrationRunnerFailureMeta },
+  options?: Partial<Advice> & {
+    readonly why?: string;
+    readonly meta?: MigrationRunnerFailureMeta;
+  },
 ): MongoMigrationRunnerResult {
   return notOk(migrationRunnerFailure(code, summary, options));
+}
+
+/** What a failed before-check says: `why`, the cause and the remedy in one text, for when the CLI gives the steps, and `cause` and `remedy` apart, for when the runner does. */
+interface Refusal {
+  readonly why: string | undefined;
+  readonly cause: string | undefined;
+  readonly remedy: readonly NextAction[];
+}
+
+function precheckRefusal(
+  summary: string,
+  { ownSteps }: Ran,
+  { why, cause, remedy }: Refusal,
+  meta: MigrationRunnerFailureMeta,
+): MongoMigrationRunnerResult {
+  return runnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
+    ...ifDefined('why', ownSteps ? cause : why),
+    ...(ownSteps ? adviceOfSteps(remedy) : {}),
+    meta,
+  });
+}
+
+function choice(label: string): NextAction {
+  return { kind: 'user-choice', label };
+}
+
+function edit(label: string): NextAction {
+  return { kind: 'edit-file', label };
+}
+
+/** What the next run does with the operations that already ran, as a fact. */
+function nextRunText(before: Ran): string {
+  return rerunText('The next run starts at the first operation of this migration', before);
 }
 
 /** The mongosh query that finds the documents a DML operation's first precheck matches. */
@@ -514,13 +556,20 @@ function renameOverwriteRefusal(
       : undefined;
   if (typeof to !== 'string') return undefined;
   const find = precheckFind(op, rewrite.collection);
-  return runnerFailure(
-    'MIGRATION.PRECHECK_FAILED',
+  const overwrites = `Renaming ${rewrite.field} to ${to} would overwrite their ${to}.`;
+  return precheckRefusal(
     `Operation ${op.id} stopped: some documents in collection ${rewrite.collection} already hold ${to} as well as ${rewrite.field}`,
+    before,
     {
-      why: `Renaming ${rewrite.field} to ${to} would overwrite their ${to}. Find them with ${find} in mongosh, and move or remove one of the two values in each. ${rerunText('Once the documents are fixed, run the command again', before)}`,
-      meta: { operationId: op.id, name: op.name },
+      why: `${overwrites} Find them with ${find} in mongosh, and move or remove one of the two values in each. ${rerunText('Once the documents are fixed, run the command again', before)}`,
+      cause: `${overwrites} ${nextRunText(before)}`,
+      remedy: [
+        choice(
+          `Find the documents that hold both ${rewrite.field} and ${to} with ${find} in mongosh, move or remove one of the two values in each, and run the command again`,
+        ),
+      ],
     },
+    { operationId: op.id, name: op.name },
   );
 }
 
@@ -538,13 +587,21 @@ function storedKeyRenameRefusal(
   if (!keyPath.ok) return undefined;
   const from = JSON.stringify(keyPath.value.key);
   const to = JSON.stringify(rewrite.to);
-  return runnerFailure(
-    'MIGRATION.PRECHECK_FAILED',
+  const overwrites = `Renaming key ${from} to ${to} would overwrite their ${to}.`;
+  const find = precheckFind(op, rewrite.collection);
+  return precheckRefusal(
     `Operation ${op.id} stopped: some objects at path ${JSON.stringify(keyPath.value.objectsText)} in field ${rewrite.field} of collection ${rewrite.collection} already hold key ${to} as well as key ${from}`,
+    before,
     {
-      why: `Renaming key ${from} to ${to} would overwrite their ${to}. Find them with ${precheckFind(op, rewrite.collection)} in mongosh, and remove one of the two keys from each of those objects. ${rerunText('Once the documents are fixed, run the command again', before)}`,
-      meta: { operationId: op.id, name: op.name },
+      why: `${overwrites} Find them with ${find} in mongosh, and remove one of the two keys from each of those objects. ${rerunText('Once the documents are fixed, run the command again', before)}`,
+      cause: `${overwrites} ${nextRunText(before)}`,
+      remedy: [
+        choice(
+          `Find the objects that hold both key ${from} and key ${to} with ${find} in mongosh, remove one of the two keys from each, and run the command again`,
+        ),
+      ],
     },
+    { operationId: op.id, name: op.name },
   );
 }
 
@@ -573,13 +630,38 @@ function renameTargetExistsRefusal(
     extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
     contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
-  return runnerFailure(
-    'MIGRATION.PRECHECK_FAILED',
+  const ofApplication = sourceOf(migration) === 'appMigration';
+  return precheckRefusal(
     `Operation ${op.id} stopped: collection ${to} already exists, so collection ${from} cannot be renamed to it`,
+    before,
     {
       why,
-      meta: { operationId: op.id },
+      cause: ofApplication
+        ? nextRunText(before)
+        : `${nextRunText(before)} ${EXTENSION_MIGRATION_TEXT}.`,
+      remedy: [
+        choice(`If ${to} holds nothing you need, drop it, and run the command again`),
+        ...(ofApplication
+          ? [
+              edit(
+                `If an earlier operation of this migration created ${to}, as a createIndex on ${to} does, ${to} holds nothing you need, and no database has applied the migration, change its migration.ts: ${byHandRenamePlacement(from, to)}`,
+              ),
+              runMigrationTs('After you moved the rename in migration.ts'),
+              choice(
+                `Once the file with the moved rename has run, drop ${to} if it holds nothing you need, and run the command again`,
+              ),
+              edit(
+                `If ${to} is a temporary name that a refused rename suggested, and no database has applied this migration, you can instead delete the migration, and ${newTemporaryName(to)}`,
+              ),
+              emitContract('After you gave the collection another temporary name'),
+              choice(
+                'Once the contract with the other temporary name is emitted, plan the migration again',
+              ),
+            ]
+          : []),
+      ],
     },
+    { operationId: op.id },
   );
 }
 
@@ -630,23 +712,38 @@ function createTargetExistsRefusal(
     `If ${name} holds nothing you need, drop it, then run the command again`,
     before,
   );
+  const dropStep = choice(`If ${name} holds nothing you need, drop it, and run the command again`);
+  const holdsNeeded = `If ${name} holds documents you need, give it ${options}`;
   if (!before.skips) {
-    return runnerFailure(
-      'MIGRATION.PRECHECK_FAILED',
+    const notCompared = `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}.`;
+    return precheckRefusal(
       `Operation ${op.id} stopped: collection ${name} already exists`,
+      before,
       {
-        why: `Postchecks or idempotency checks are turned off, so the runner did not compare the options of collection ${name} with ${options}. ${drop} Otherwise give collection ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection ${name} has them.`,
-        meta: { operationId: op.id },
+        why: `${notCompared} ${drop} Otherwise give collection ${name} those options if it lacks them; then run the command again with postchecks and idempotency checks on, which skip the creation once collection ${name} has them.`,
+        cause: `${notCompared} ${nextRunText(before)}`,
+        remedy: [
+          dropStep,
+          choice(
+            `${holdsNeeded}, if it lacks them, and run the command again with postchecks and idempotency checks on, which skip the creation then`,
+          ),
+        ],
       },
+      { operationId: op.id },
     );
   }
-  return runnerFailure(
-    'MIGRATION.PRECHECK_FAILED',
+  return precheckRefusal(
     `Operation ${op.id} stopped: collection ${name} already exists without the options ${creator} creates it with`,
+    before,
     {
       why: `${drop} Otherwise give collection ${name} ${options}; then run the command again, which skips the creation.`,
-      meta: { operationId: op.id },
+      cause: nextRunText(before),
+      remedy: [
+        dropStep,
+        choice(`${holdsNeeded}, and run the command again, which then skips the creation`),
+      ],
     },
+    { operationId: op.id },
   );
 }
 
@@ -660,9 +757,10 @@ function createTargetExistsRefusal(
 function movedAsideText(
   name: string,
   migration: { readonly space: string; readonly dirName: string },
+  flags = '',
 ): string {
   const app = migration.space === APP_SPACE_ID;
-  const command = app ? `db migrate --to ${migration.dirName}` : 'the command again';
+  const command = app ? `db migrate --to ${migration.dirName}${flags}` : 'the command again';
   const part = app ? '' : ", with its part for an extension's migration";
   return `If ${name} holds documents you need, you can keep them by moving the collection aside: stop the application's writes to it until every step is done, move it to ${name}_kept, run ${command} so this migration creates ${name} with its options, apply to the documents in ${name}_kept the changes that the operations after the create make, and copy them back. Follow every step under "Moving a MongoDB collection aside" in the error reference for MIGRATION.PRECHECK_FAILED${part}, which keep the documents until the copy back is checked.`;
 }
@@ -727,6 +825,9 @@ function uncheckedCreateOf(
   return create instanceof CreateCollectionCommand ? create : undefined;
 }
 
+const SIGNED_BY_HAND_FACTS =
+  'db sign checks the collections, their validators and their indexes against the contract a migration leads to, not the documents. The next run then starts after that migration, and migration status does not mark it as applied, since no run of it is recorded.';
+
 /**
  * The way past a create with no after-check that leaves the migration as it is: apply what did not
  * run by hand, then sign. `db sign` needs `reconcile`, so the way is left out on a database whose
@@ -764,13 +865,54 @@ function uncheckedCreateTargetExistsRefusal(
     source === 'appMigration'
       ? `If no other database has applied this migration, run its migration.ts with node, which writes its ops.json again with the after-check and changes the migration's hash, then run the command again${before.skips ? `: ${skipped}.` : ` with postchecks and idempotency checks on, since only they skip it: ${skipped}.`}`
       : 'This migration belongs to an extension, so only a new version of the extension can write its ops.json again.';
-  return runnerFailure(
-    'MIGRATION.PRECHECK_FAILED',
+  const cannotTell = `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}.`;
+  const aside = movedAsideText(name, { space: migration.space, dirName });
+  const signed = source === 'appMigration' && signedByHandText(policies, signingOffered) !== '';
+  return precheckRefusal(
     `Operation ${op.id} stopped: collection ${name} already exists, and this migration's create has no after-check that lets a run skip it`,
+    before,
     {
-      why: `This migration's ops.json was written before a creation had an after-check, so the runner cannot tell whether an earlier run of this migration made collection ${name}. ${emittedAgain} ${droppedText(name, before)} ${movedAsideText(name, { space: migration.space, dirName })}${source === 'appMigration' ? signedByHandText(policies, signingOffered) : ''}${NEXT_STOP_TEXT}`,
-      meta: { operationId: op.id },
+      why: `${cannotTell} ${emittedAgain} ${droppedText(name, before)} ${aside}${source === 'appMigration' ? signedByHandText(policies, signingOffered) : ''}${NEXT_STOP_TEXT}`,
+      cause: [
+        cannotTell,
+        ...(source === 'appMigration' ? [] : [emittedAgain]),
+        nextRunText(before),
+        `An operation of an earlier run may have moved documents into ${name} from a collection it then deleted them from, and those documents are only in ${name}.`,
+        ...(signed ? [SIGNED_BY_HAND_FACTS] : []),
+        NEXT_STOP_TEXT.trim(),
+      ].join(' '),
+      remedy: [
+        ...(source === 'appMigration'
+          ? [
+              {
+                ...runMigrationTs(''),
+                label:
+                  "If no other database has applied this migration, run its migration.ts as it is, which writes ops.json again with the after-check and changes the migration's hash",
+              },
+              choice(
+                `Once ops.json has the after-check, run the command again${before.skips ? '' : ' with postchecks and idempotency checks on, since only they skip the creation'}: ${skipped}`,
+              ),
+            ]
+          : []),
+        choice(
+          `Drop ${name} only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it`,
+        ),
+        choice(
+          movedAsideText(name, { space: migration.space, dirName }, `, ${FLAGS},`).replace(
+            /\.$/,
+            '',
+          ),
+        ),
+        ...(signed
+          ? [
+              choice(
+                `Leave the migration as it is, without moving the documents: apply by hand the operations of this migration that did not run, check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, ${FLAGS}`,
+              ),
+            ]
+          : []),
+      ],
     },
+    { operationId: op.id },
   );
 }
 
@@ -856,6 +998,8 @@ function noDocumentMatchOf(
 interface Ran {
   readonly operations: readonly AnyMongoMigrationOperation[];
   readonly skips: boolean;
+  /** See {@link givesOwnSteps}. */
+  readonly ownSteps: boolean;
 }
 
 /**
@@ -1003,6 +1147,8 @@ function backfillAdvice(
   position: { readonly operationIndex: number; readonly renamed: ReadonlySet<string> },
 ): {
   readonly sentences: readonly string[];
+  /** The same as `sentences`, for when the runner gives the steps. */
+  readonly steps: readonly string[];
   readonly rowsWithoutValue: readonly RowsWithoutValue[];
 } {
   const lackingFields = [...lacking.documents.keys()].filter(
@@ -1015,7 +1161,7 @@ function backfillAdvice(
     touched.keys,
     rewriteCollection,
   );
-  if (accepted.length === 0) return { sentences: [], rowsWithoutValue: [] };
+  if (accepted.length === 0) return { sentences: [], steps: [], rowsWithoutValue: [] };
   const statements = [...new Set(accepted.map(({ statement }) => `--backfill ${statement}`))];
   const subjects = new Map(
     accepted.map(({ stored, subject }) => [
@@ -1023,18 +1169,28 @@ function backfillAdvice(
       { subject, documents: lacking.documents.get(stored) ?? 0 },
     ]),
   );
+  const fields = quotedList(accepted.map(({ stored }) => stored));
+  const newVariants = newVariantFieldsAdvice(
+    contract,
+    lacking.collection,
+    lackingFields.flatMap((field) => {
+      const discriminator = touched.ofNewVariants.get(field);
+      return discriminator === undefined ? [] : [{ field, discriminator }];
+    }),
+    accepted,
+  );
   return {
     sentences: [
-      `To give ${quotedList(accepted.map(({ stored }) => stored))} values you choose, plan the change with ${statements.join(' ')}, as the steps to take describe.`,
-      ...newVariantFieldsAdvice(
-        contract,
-        lacking.collection,
-        lackingFields.flatMap((field) => {
-          const discriminator = touched.ofNewVariants.get(field);
-          return discriminator === undefined ? [] : [{ field, discriminator }];
-        }),
-        accepted,
-      ),
+      `To give ${fields} values you choose, plan the change with ${statements.join(' ')}, as the steps to take describe.`,
+      ...newVariants,
+    ],
+    steps: [
+      [
+        `If no database has applied the migration, you can instead give ${fields} values you choose: delete the migration, and plan it again with ${statements.join(' ')}.`,
+        ...newVariants,
+      ]
+        .join(' ')
+        .replace(/\.$/, ''),
     ],
     rowsWithoutValue: [...subjects.values()].map(({ subject, documents }) => ({
       field: subject,
@@ -1193,7 +1349,11 @@ function byHandAdvice(collection: string, source: OperationSource): string {
     source === 'appMigration'
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
-  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
+  return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as ${bypassingUpdate(collection)}.`;
+}
+
+function bypassingUpdate(collection: string): string {
+  return `db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true })`;
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1599,16 +1759,34 @@ interface DmlPosition {
   readonly plan: readonly AnyMongoMigrationOperation[];
   /** See {@link Ran.skips}. */
   readonly skips: boolean;
+  readonly ownSteps: boolean;
   /** Whether the operation is the Prisma contract space's, whose thrown errors {@link prismaContractSpaceThrownFailure} reads. */
   readonly prismaContractSpace: boolean;
 }
 
+/** The steps for before-checks that have no remedy of their own: what has to hold, and the way when the migration is wrong. */
+function checkRemedy(
+  checks: readonly { readonly description: string }[],
+  source: OperationSource,
+): readonly NextAction[] {
+  const holds = `Change the database so that this holds: ${checks.map(({ description }) => description).join('; ')}. Then run the command again`;
+  return source === 'appMigration'
+    ? [
+        choice(holds),
+        edit('If the migration is wrong and no database has applied it, correct its migration.ts'),
+        runMigrationTs('After you corrected migration.ts'),
+        choice('Once the corrected migration.ts has run, run the command again'),
+      ]
+    : [choice(`${holds}. Only a new version of the extension can change its migration`)];
+}
+
 /** The operations of `position`'s migration before index `end`: those of an earlier migration do not run again. */
 function ranBefore(
-  position: Pick<DmlPosition, 'operationIndex' | 'migrationStart' | 'plan' | 'skips'>,
+  position: Pick<DmlPosition, 'operationIndex' | 'migrationStart' | 'plan' | 'skips' | 'ownSteps'>,
   end = position.operationIndex,
 ): Ran {
-  return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
+  const { plan, migrationStart, skips, ownSteps } = position;
+  return { operations: plan.slice(migrationStart, end), skips, ownSteps };
 }
 
 /** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
@@ -2262,14 +2440,16 @@ export class MongoMigrationRunner {
       if (stopped === undefined) throw thrown;
       const ofExtension = !prismaContractSpace && space !== APP_SPACE_ID;
       const error = namingOperation(thrown, stopped, ofExtension);
-      // An error that neither MongoDB nor its driver raised, such as one of a callback, is not known to be a failed migration, so it is passed on as it is (ADR 245), unless a copy would run twice.
+      // An error that neither MongoDB nor its driver raised, such as one of a callback, is not known to be a failed migration, so it is passed on as it is (ADR 245), also during or after a copy. A structured error is known: it keeps its code, and the advice is added to its why.
       const reported =
-        copyText !== undefined ||
         isMongoError(error) ||
         (isStructuredError(error) &&
-          (inFlight || progress.recording.length > 0 || progress.recorded.length > 0));
+          (copyText !== undefined ||
+            inFlight ||
+            progress.recording.length > 0 ||
+            progress.recorded.length > 0));
       const copy =
-        copyText === undefined && inFlight && !isStructuredError(error)
+        copyText === undefined && inFlight && isMongoError(error)
           ? copyTargetOfTransform(stopped)
           : undefined;
       if (prismaContractSpace && !isStructuredError(error)) {
@@ -2289,6 +2469,7 @@ export class MongoMigrationRunner {
           thrownFailure(stopped, error, !inFlight, {
             operations: operationsThatMayHaveRun(progress),
             skips: runSkips(options.executionChecks),
+            ownSteps: false,
           }),
         );
       }
@@ -2542,6 +2723,7 @@ export class MongoMigrationRunner {
         contract: options.destinationContract,
         plan: progress.operations,
         skips: runSkips(checks),
+        ownSteps: givesOwnSteps(progress, space),
         prismaContractSpace: isPrismaContractSpace(space),
         source: sourceOf({ space, dirName: migrationNameOf(migration) }),
       },
@@ -2571,6 +2753,7 @@ export class MongoMigrationRunner {
       migrationStart: migration.start,
       plan: progress.operations,
       skips,
+      ownSteps: givesOwnSteps(progress, space),
     };
     const before = ranBefore(position);
     if (checks?.prechecks !== false) {
@@ -2601,10 +2784,15 @@ export class MongoMigrationRunner {
               options.destinationContract,
               { ...position, migration: source },
             )) ??
-            runnerFailure(
-              'MIGRATION.PRECHECK_FAILED',
+            precheckRefusal(
               `Operation ${operation.id} failed during precheck: ${failing.description}`,
-              { why: failedPrecheckWhy(failedCheck), meta: { failedCheck } },
+              before,
+              {
+                why: failedPrecheckWhy(failedCheck),
+                cause: failedPrecheckWhy(failedCheck),
+                remedy: checkRemedy([failing], sourceOf(source)),
+              },
+              { failedCheck },
             ),
         };
       }
@@ -2727,12 +2915,15 @@ export class MongoMigrationRunner {
             renameOverwriteRefusal(op, before) ??
             storedKeyRenameRefusal(op, before) ??
             (await this.documentsHoldingRemovedValueRefusal(op, position)) ??
-            runnerFailure(
-              'MIGRATION.PRECHECK_FAILED',
+            precheckRefusal(
               `Operation ${op.id} failed during precheck`,
+              before,
               {
-                meta: { operationId: op.id, name: op.name },
+                why: undefined,
+                cause: undefined,
+                remedy: checkRemedy(op.precheck, position.source),
               },
+              { operationId: op.id, name: op.name },
             ),
         };
       }
@@ -2829,40 +3020,59 @@ export class MongoMigrationRunner {
       coordinate === undefined
         ? 'the enum value'
         : `enum value "${enumValueStatementText(position.contract, enumValueCoordinateFromJson(coordinate))}"`;
-    return runnerFailure(
-      'MIGRATION.PRECHECK_FAILED',
+    const before = ranBefore(position);
+    const example = `${one ? 'It has' : 'One of them has'} _id ${mongoshText(counted?.['documentId'])}.`;
+    return precheckRefusal(
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'holds' : 'hold'} value ${JSON.stringify(value)} ${place}, which is required`,
+      before,
       {
         why: [
-          `${one ? 'It has' : 'One of them has'} _id ${mongoshText(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
+          `${example} Find them all with ${query} in mongosh.`,
           `To keep them, add a new member to the enum and rename ${named} to it instead of removing it, or change those documents to another value first.`,
-          rerunText('Once the documents are fixed, run the command again', ranBefore(position)),
+          rerunText('Once the documents are fixed, run the command again', before),
         ].join(' '),
-        meta: {
-          operationId: op.id,
-          name: op.name,
-          ...(coordinate === undefined || typeof value === 'boolean'
-            ? {}
-            : {
-                rowsHoldingValue: [
-                  {
-                    enumValue: coordinate,
+        cause: `${example} ${nextRunText(before)}`,
+        remedy: [
+          choice(
+            `Find the documents with ${query} in mongosh, change them to another value, and run the command again`,
+          ),
+          ...(position.source === 'appMigration'
+            ? [
+                edit(
+                  'If no database has applied the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source',
+                ),
+                emitContract('After you added the new member to the enum'),
+                choice(
+                  `Once the contract with the new member is emitted, plan the migration again, and rename ${named} to the new member instead of removing it`,
+                ),
+              ]
+            : []),
+        ],
+      },
+      {
+        operationId: op.id,
+        name: op.name,
+        ...(coordinate === undefined || typeof value === 'boolean'
+          ? {}
+          : {
+              rowsHoldingValue: [
+                {
+                  enumValue: coordinate,
+                  value,
+                  rows: documents,
+                  operationIndex: position.operationIndex,
+                  keepDataEdit: keepRemovedValueEdit({
+                    collection,
+                    field,
+                    ...ifDefined('path', path),
+                    ...ifDefined('filter', filter),
                     value,
-                    rows: documents,
-                    operationIndex: position.operationIndex,
-                    keepDataEdit: keepRemovedValueEdit({
-                      collection,
-                      field,
-                      ...ifDefined('path', path),
-                      ...ifDefined('filter', filter),
-                      value,
-                      ...ifDefined('required', required),
-                      ...ifDefined('enumValue', enumValue),
-                    }),
-                  },
-                ],
-              }),
-        },
+                    ...ifDefined('required', required),
+                    ...ifDefined('enumValue', enumValue),
+                  }),
+                },
+              ],
+            }),
       },
     );
   }
@@ -2880,6 +3090,7 @@ export class MongoMigrationRunner {
       readonly migrationStart: number;
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
+      readonly ownSteps: boolean;
       readonly migration: MigrationOfOperation;
     },
   ): Promise<MongoMigrationRunnerResult | undefined> {
@@ -2951,7 +3162,7 @@ export class MongoMigrationRunner {
     const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
     const backfills =
       uncheckable || !hadValidator || source === 'extensionMigration'
-        ? { sentences: [], rowsWithoutValue: [] }
+        ? { sentences: [], steps: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
             {
@@ -2973,6 +3184,46 @@ export class MongoMigrationRunner {
               ? "Change them with a dataTransform in the migration's migration.ts, or with an update in mongosh."
               : 'Change them with an update in mongosh.',
           ];
+    const before = ranBefore(position);
+    const change = hadValidator
+      ? `change each to fit the new validator with an update command that sets bypassDocumentValidation: true, because the old validator may reject the new shape, such as ${bypassingUpdate(collection)}`
+      : 'change each to fit the new validator with an update';
+    const remedy = uncheckable
+      ? [
+          choice(
+            'Store the field under a name without "." that does not start with "$", and run the command again',
+          ),
+        ]
+      : [
+          choice(
+            `Find the documents with ${query} in mongosh, and ${change}. Then run the command again`,
+          ),
+          ...(source === 'appMigration'
+            ? [
+                ...backfills.steps.map(choice),
+                edit(
+                  'If no database has applied the migration, you can instead change its migration.ts: change the documents with a dataTransform before this operation, or apply the validator over them by setting checkDocuments to false on this operation',
+                ),
+                runMigrationTs(
+                  'After you added the dataTransform or set checkDocuments in migration.ts',
+                ),
+                choice(
+                  'Once the file with the dataTransform or the changed checkDocuments has run, run the command again',
+                ),
+              ]
+            : []),
+        ];
+    const cause = [
+      ...found.slice(0, -1),
+      ...(uncheckable
+        ? [
+            'A document that holds such a field can never fit the validator, so changing the documents does not help.',
+          ]
+        : []),
+      ...(source === 'extensionMigration' ? [`${EXTENSION_MIGRATION_TEXT}.`] : []),
+      'This operation did not change the validator.',
+      nextRunText(before),
+    ].join(' ');
     const why = [
       ...found,
       ...advice,
@@ -2988,28 +3239,26 @@ export class MongoMigrationRunner {
         uncheckable
           ? 'Then run the command again'
           : 'Once the documents are fixed, run the command again',
-        ranBefore(position),
+        before,
       ),
     ].join(' ');
-    return runnerFailure(
-      'MIGRATION.PRECHECK_FAILED',
+    return precheckRefusal(
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'does' : 'do'} not fit the new validator`,
+      before,
+      { why, cause, remedy },
       {
-        why,
-        meta: {
-          operationId: op.id,
-          documentsFailingValidator: {
-            collection,
-            documents,
-            documentId,
-            query,
-            requires: touched.requires,
-            retypes: touched.retypes,
-          },
-          ...(backfills.rowsWithoutValue.length === 0
-            ? {}
-            : { rowsWithoutValue: backfills.rowsWithoutValue }),
+        operationId: op.id,
+        documentsFailingValidator: {
+          collection,
+          documents,
+          documentId,
+          query,
+          requires: touched.requires,
+          retypes: touched.retypes,
         },
+        ...(backfills.rowsWithoutValue.length === 0
+          ? {}
+          : { rowsWithoutValue: backfills.rowsWithoutValue }),
       },
     );
   }

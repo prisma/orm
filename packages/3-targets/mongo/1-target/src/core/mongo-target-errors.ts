@@ -29,12 +29,23 @@ export type MongoMigrationRunnerErrorCode =
   | 'MIGRATION.SCHEMA_VERIFY_FAILED'
   | (`MIGRATION.${string}` & {});
 
-/** The step after a change in a `migration.ts`. */
-const RUN_MIGRATION_TS: NextAction = {
-  kind: 'run-command',
-  label: 'Run the file again',
-  command: 'node <migration folder>/migration.ts',
-};
+/** The step after a change in a `migration.ts`. `after` names the change, since somebody may read only this step. */
+export function runMigrationTs(after: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${after}, run the file, which writes ops.json again`,
+    command: 'node <migration folder>/migration.ts',
+  };
+}
+
+/** The step after a change of the contract source. `after` names the change. */
+export function emitContract(after: string): NextAction {
+  return {
+    kind: 'run-command',
+    label: `${after}, emit the contract, with the --config of this command if it had one`,
+    command: '{bin} contract emit',
+  };
+}
 
 /** What to do about an error, as prose and as steps. */
 export interface Advice {
@@ -51,7 +62,7 @@ export function adviceOfSteps(steps: readonly NextAction[]): Advice {
 }
 
 const GO_AROUND =
-  'If a database has applied it, leave its files as they are, and write a new migration that goes around it';
+  'If a database has applied the migration, leave its files as they are, and write a new migration that goes around it';
 
 /** The way out when a database has applied the migration: the steps stand in the error reference under `code`. */
 export function goAroundSteps(
@@ -61,7 +72,7 @@ export function goAroundSteps(
     { kind: 'user-choice', label: GO_AROUND },
     {
       kind: 'open-url',
-      label: 'The steps for going around a migration',
+      label: 'If a database has applied the migration, follow the steps for going around it',
       url: `https://www.prisma.io/docs/orm/reference/error-reference/${code}`,
     },
   ];
@@ -75,7 +86,11 @@ export function correctOrGoAround(
   const correct = `If no database has applied this migration, correct it: in migration.ts, ${change}`;
   return {
     fix: `${correct}. Then run the file again. ${GO_AROUND}.`,
-    nextActions: [{ kind: 'edit-file', label: correct }, RUN_MIGRATION_TS, ...goAroundSteps(code)],
+    nextActions: [
+      { kind: 'edit-file', label: correct },
+      runMigrationTs('After you corrected migration.ts'),
+      ...goAroundSteps(code),
+    ],
   };
 }
 
@@ -94,11 +109,16 @@ export const ASK_EXTENSION_AUTHOR: Advice = {
       label: ASK_FOR_RELEASE,
       reason: 'This migration belongs to an extension, so leave its files as they are.',
     },
-    { kind: 'user-choice', label: 'Install that release' },
+    { kind: 'user-choice', label: 'Install the release that goes around this migration' },
     {
       kind: 'run-command',
-      label: 'Write the new migration into your project, and then run the command again',
+      label:
+        'After you installed that release, write its new migration into your project, with the --config of this command if it had one',
       command: '{bin} contract emit',
+    },
+    {
+      kind: 'user-choice',
+      label: 'Once the new migration of the extension is in your project, run the command again',
     },
   ],
 };

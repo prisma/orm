@@ -60,7 +60,7 @@ function migrationsText(names: readonly string[]): string {
 
 const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
 
-const FLAGS = 'with the same --db and --config as this command';
+export const FLAGS = 'with the same --db and --config as this command';
 
 /** The words of a step after a condition. */
 function continued(label: string): string {
@@ -69,21 +69,14 @@ function continued(label: string): string {
     : label;
 }
 
-/** `first`, the step about an earlier stop, and then the steps that `failure` already has, or `otherwise` when it has none. Somebody may read only one of them, so each after the first begins with `condition`, that there was no such stop. */
-function adviceAfter(
-  first: NextAction,
-  condition: string,
-  failure: MigrationRunnerFailure,
-  otherwise: readonly NextAction[],
-  always: readonly NextAction[] = [],
-): Advice {
-  return adviceOfSteps([
-    first,
-    ...[...always, ...(failure.nextActions ?? otherwise)].map((step) => ({
-      ...step,
-      label: `${condition}: ${continued(step.label)}`,
-    })),
-  ]);
+/** `steps`, each beginning with `condition`: somebody may read only one of them. */
+function under(condition: string, steps: readonly NextAction[]): readonly NextAction[] {
+  return steps.map((step) => ({ ...step, label: `${condition}: ${continued(step.label)}` }));
+}
+
+/** `first`, the step about an earlier stop, and then `steps` under `condition`, that there was no such stop. */
+function adviceAfter(first: NextAction, condition: string, steps: readonly NextAction[]): Advice {
+  return adviceOfSteps([first, ...under(condition, steps)]);
 }
 
 /** Whether the run began on a database without a signature, and has recorded a migration or changed the database since. `db sign` would then pass over the data changes that are left. */
@@ -93,11 +86,28 @@ export function changedSinceUnsignedStart(progress: Readonly<ApplyProgress>): bo
 }
 
 /**
+ * Whether the runner itself gives the steps when a check stops the run where `progress` stands: on a database that had no signature when the run began, and when a stop of 8.0.1 may explain the failed check. A failed check then carries its remedy as steps. Otherwise the CLI gives the steps, and the remedy stands in the why.
+ */
+export function givesOwnSteps(progress: Readonly<ApplyProgress>, space: string): boolean {
+  const { startedAt, migrations, current, operationsChangedDatabase } = progress;
+  if (
+    startedAt === undefined ||
+    isPrismaContractSpace(space) ||
+    migrationNameOf(migrations[current]) === undefined
+  ) {
+    return false;
+  }
+  return (
+    startedAt === null || (current === 0 && migrations.length > 1 && !operationsChangedDatabase)
+  );
+}
+
+/**
  * What is at stake, and what to do, when a check stops `db migrate` at the first migration of a run, before anything changed.
  *
  * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and doing what the check says would run it again. The database doesn't show who stopped on it, so this is said whenever several migrations are pending, since a run of 8.0.1 that stopped past its first migration left at least two, and whenever there is no signature.
  *
- * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. Steps that it already has follow the ones about an earlier stop. The ones about an earlier stop are choices without a command: the runner doesn't know the `--db` and `--config` of the run, and a command without them would act on another database.
+ * The CLI would advise `db sign`, or a change of the database or the migration, without asking about an earlier stop, so the failure carries its own steps, which the CLI then reports instead. The remedy of the failed check follows the ones about an earlier stop. None carries a command to copy: the runner doesn't know the values of `--db` and `--config`, and a command without them would act on another database. So a step names such a command in words, and says that it takes the flags of the run.
  */
 export function unrecordedStop(
   failure: MigrationRunnerFailure,
@@ -105,18 +115,15 @@ export function unrecordedStop(
   space: string,
   policies: DatabasePolicies | undefined,
 ): { readonly why: string; readonly advice: Advice } | undefined {
-  const { startedAt, migrations, current, operationsChangedDatabase } = progress;
   if (
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
-    startedAt === undefined ||
-    operationsChangedDatabase ||
-    isPrismaContractSpace(space) ||
-    migrationNameOf(migrations[current]) === undefined
+    progress.operationsChangedDatabase ||
+    !givesOwnSteps(progress, space)
   ) {
     return undefined;
   }
-  if (startedAt !== null) {
-    if (current !== 0 || migrations.length < 2) return undefined;
+  const remedy = failure.nextActions ?? [];
+  if (progress.startedAt !== null) {
     const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,
@@ -128,14 +135,14 @@ export function unrecordedStop(
           url: APP_UPGRADE_GUIDES_URL,
         },
         'If db migrate of Prisma 8.0.1 never stopped on this database',
-        failure,
         [
+          ...remedy,
           {
             kind: 'user-choice',
             label:
               space === APP_SPACE_ID
-                ? `${compare}. Change the database, or the migration if no database has applied it, so that they agree, and run the command again`
-                : `${compare}. Change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+                ? `${compare}, change the database so that it fits the migration, and run the command again`
+                : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
           },
           ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
         ],
@@ -157,15 +164,6 @@ export function unrecordedStop(
         url: APP_UPGRADE_GUIDES_URL,
       },
       'If no db migrate ever stopped part way on this database',
-      failure,
-      [
-        {
-          kind: 'user-choice',
-          label: ofApplication
-            ? 'Do what the message says about the check, and run the command again'
-            : 'Change the database so that it fits the migration, which belongs to an extension, and run the command again',
-        },
-      ],
       [
         {
           kind: 'user-choice',
@@ -173,61 +171,49 @@ export function unrecordedStop(
             ? `If it was set up another way than with db migrate, and already matches the contract, adopt it with db sign, ${FLAGS}`
             : 'If it was set up another way than with db migrate, report it to whoever owns the database, because its change policy permits only migrations',
         },
+        ...remedy,
       ],
     ),
   };
 }
 
 /**
- * What to do when a check stops `db migrate` on a database that had no signature when the run began, after this run recorded a migration or an operation changed the database. The CLI goes by the start of the run and would offer `db sign`, which compares only the schema, so it would pass over the data changes that are left. Steps that the failure already has are kept instead of these.
+ * What to do when a check stops `db migrate` on a database that had no signature when the run began, after this run recorded a migration or an operation changed the database. The CLI goes by the start of the run and would offer `db sign`, which compares only the schema, so it would pass over the data changes that are left. The steps are the remedy of the failed check instead, each with the condition that the operations without a check can run again.
  */
 export function stopAfterUnsignedStart(
   failure: MigrationRunnerFailure,
   progress: Readonly<ApplyProgress>,
   space: string,
-): { readonly why: string | undefined; readonly advice: Advice | undefined } | undefined {
+): { readonly why: string | undefined; readonly advice: Advice } | undefined {
   const { migrations, current, recorded, operations, finished } = progress;
   const migration = migrations[current];
-  const stopped = migrationNameOf(migration);
   if (
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
     !changedSinceUnsignedStart(progress) ||
     isPrismaContractSpace(space) ||
     migration === undefined ||
-    stopped === undefined
+    migrationNameOf(migration) === undefined
   ) {
     return undefined;
   }
   const runsAgain = operations
     .slice(migration.start, finished)
     .some(({ postcheck }) => postcheck.length === 0);
-  const change = runsAgain
-    ? 'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm: change what the check names in the database'
-    : 'Change what the check names in the database';
+  const remedy = failure.nextActions ?? [];
   return {
     why:
       recorded.length > 0
         ? undefined
         : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
-    advice:
-      failure.nextActions === undefined
-        ? adviceOfSteps(
-            space === APP_SPACE_ID
-              ? [
-                  {
-                    kind: 'user-choice',
-                    label: `${change}, or correct migration ${JSON.stringify(stopped)} if no database has applied it. Then run the command again`,
-                  },
-                  ...goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY'),
-                ]
-              : [
-                  {
-                    kind: 'user-choice',
-                    label: `${change} so that it fits the migration, which belongs to an extension, and run the command again`,
-                  },
-                ],
+    advice: adviceOfSteps([
+      ...(runsAgain
+        ? under(
+            'Only if the operations without a check that this migration has already run, such as a dropCollection, can run again without harm',
+            remedy,
           )
-        : undefined,
+        : remedy),
+      ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
+    ]),
   };
 }
 

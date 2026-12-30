@@ -1,0 +1,256 @@
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { describe, expect, it } from 'vitest';
+import {
+  createCollection,
+  dataTransform,
+  rawAggregate,
+  removeStoredValue,
+  renameCollection,
+  renameField,
+  renameStoredKey,
+  setValidation,
+} from '../src/core/migrations/migration-factories';
+import {
+  executeFromMigrationDirectory,
+  type Harness,
+  makeHarness,
+  makeRunPlan,
+  type Row,
+} from './mongo-runner-harness';
+
+const EARLIER_STOP = 'If a db migrate ever stopped part way on this database';
+const NO_EARLIER_STOP = 'If no db migrate ever stopped part way on this database: ';
+const RERUN = 'operations that already ran are skipped';
+
+interface Refused {
+  readonly check: string;
+  readonly operation: AnyMongoMigrationOperation;
+  readonly collections?: readonly string[];
+  readonly responses?: readonly Row[][];
+  /** What the steps for the application's own migration say, in their order. */
+  readonly steps: readonly RegExp[];
+  /** How many of them an extension's migration has, too. */
+  readonly ofExtension: number;
+}
+
+const REFUSED: readonly Refused[] = [
+  {
+    check: 'documents that already hold the new field',
+    operation: renameField('posts', 'title', 'headline', { filter: { type: 'bug' } }),
+    responses: [[{ _id: 1 }], [{ _id: 2 }]],
+    steps: [
+      /^find the documents that hold both title and headline with db\.getCollection\("posts"\)\.find\(.*\) in mongosh, move or remove one of the two values in each, and run the command again$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'objects that already hold the new key',
+    operation: renameStoredKey({
+      collection: 'orders',
+      field: 'lines',
+      path: '$[*].sku',
+      to: 'code',
+    }),
+    responses: [[{ _id: 1 }], [{ _id: 2 }]],
+    steps: [
+      /^find the objects that hold both key "sku" and key "code" with .* in mongosh, remove one of the two keys from each, and run the command again$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'a rename to a name that is taken',
+    operation: renameCollection('events', 'occasions'),
+    collections: ['events', 'occasions'],
+    steps: [
+      /^if occasions holds nothing you need, drop it, and run the command again$/,
+      /^if an earlier operation .*occasions holds nothing you need, and no database has applied the migration, change its migration\.ts: put renameCollection.* before every other operation$/,
+      /^after you moved the rename in migration\.ts, run the file/,
+      /^once the file with the moved rename has run, drop occasions if it holds nothing you need, and run the command again$/,
+      /^if occasions is a temporary name .*no database has applied this migration, you can instead delete the migration, and give the model .* another temporary name in the contract source/,
+      /^after you gave the collection another temporary name, emit the contract, with the --config of this command if it had one$/,
+      /^once the contract with the other temporary name is emitted, plan the migration again$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'a collection with other options',
+    operation: createCollection('orders'),
+    collections: ['orders'],
+    steps: [
+      /^if orders holds nothing you need, drop it, and run the command again$/,
+      /^if orders holds documents you need, give it the options the createCollection .*, and run the command again, which then skips the creation$/,
+    ],
+    ofExtension: 2,
+  },
+  {
+    check: 'a required enum value that documents still hold',
+    operation: removeStoredValue({
+      collection: 'users',
+      field: 'status',
+      value: 'archived',
+      required: true,
+    }),
+    responses: [[{ _id: 1 }], [{ _id: 2 }], [{ documents: 2, documentId: 5 }]],
+    steps: [
+      /^find the documents with .* in mongosh, change them to another value, and run the command again$/,
+      /^if no database has applied the migration, you can instead keep the value under a new name: delete the migration, and add a new member to the enum in the contract source$/,
+      /^after you added the new member to the enum, emit the contract/,
+      /^once the contract with the new member is emitted, plan the migration again, and rename the enum value to the new member instead of removing it$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'documents that do not fit the new validator',
+    operation: setValidation(
+      'users',
+      { bsonType: 'object', required: ['plan'] },
+      { checkDocuments: true },
+    ),
+    collections: ['users'],
+    responses: [[{ _id: 1 }], [{ documents: 1, documentId: 5 }]],
+    steps: [
+      /^find the documents with .* in mongosh, and change each to fit the new validator with an update\. Then run the command again$/,
+      /^if no database has applied the migration, you can instead change its migration\.ts: change the documents with a dataTransform before this operation, or .* checkDocuments to false on this operation$/,
+      /^after you added the dataTransform or set checkDocuments in migration\.ts, run the file/,
+      /^once the file with the dataTransform or the changed checkDocuments has run, run the command again$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'any other check of a schema change',
+    operation: renameCollection('missing', 'renamed'),
+    steps: [
+      /^change the database so that this holds: collection missing exists\. Then run the command again/,
+      /^if the migration is wrong and no database has applied it, correct its migration\.ts$/,
+      /^after you corrected migration\.ts, run the file/,
+      /^once the corrected migration\.ts has run, run the command again$/,
+    ],
+    ofExtension: 1,
+  },
+  {
+    check: 'any other check of a data change',
+    operation: {
+      ...dataTransform('fill status', { run: () => makeRunPlan() }),
+      precheck: renameField('posts', 'title', 'headline').precheck,
+    } as AnyMongoMigrationOperation,
+    responses: [[{ _id: 2 }]],
+    steps: [
+      /^change the database so that this holds: .+\. Then run the command again/,
+      /^if the migration is wrong and no database has applied it, /,
+      /^after you corrected migration\.ts, run the file/,
+      /^once the corrected migration\.ts has run, run the command again$/,
+    ],
+    ofExtension: 1,
+  },
+];
+
+async function stopAt(
+  { operation, collections = [], responses = [] }: Refused,
+  options: { readonly spaceId?: string; readonly before?: AnyMongoMigrationOperation } = {},
+) {
+  const harness: Harness = makeHarness();
+  harness.inspectionExecutor.collections = collections.map((name) => ({ name }));
+  const { before, spaceId } = options;
+  for (const rows of [...(before === undefined ? [] : [[]]), ...responses]) {
+    harness.driver.queueResponse(rows);
+  }
+  const result = await executeFromMigrationDirectory(
+    harness,
+    [...(before === undefined ? [] : [before]), operation],
+    { dirName: '20261201T0000_change', ...(spaceId === undefined ? {} : { spaceId }) },
+  );
+  const failure = result.assertNotOk();
+  expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
+  return {
+    why: failure.why ?? '',
+    commands: (failure.nextActions ?? []).flatMap(({ command }) => command ?? []),
+    labels: (failure.nextActions ?? []).map(({ label }) => label),
+  };
+}
+
+describe('MongoMigrationRunner, the steps after a failed check on a database without a signature', () => {
+  it.each(REFUSED)('give the remedy at $check, and the why only the cause', async (refused) => {
+    const { why, labels, commands } = await stopAt(refused);
+    for (const command of commands) {
+      expect(['node <migration folder>/migration.ts', '{bin} contract emit']).toContain(command);
+    }
+    const [first, signing, ...remedy] = labels;
+
+    expect(first?.startsWith(EARLIER_STOP)).toBe(true);
+    expect(signing).toContain('adopt it with db sign, with the same --db and --config');
+    expect(remedy).toHaveLength(refused.steps.length);
+    for (const [index, label] of remedy.entries()) {
+      expect(label.startsWith(NO_EARLIER_STOP)).toBe(true);
+      expect(label.slice(NO_EARLIER_STOP.length)).toMatch(refused.steps[index] ?? /never/);
+    }
+    expect(why).not.toMatch(/run the command again|drop it|in mongosh, and|you can instead/);
+    expect(remedy.join('\n')).not.toMatch(/`prisma|\bnode\b|contract emit/);
+  });
+
+  it.each(REFUSED)('name no migration.ts to change at $check in an extension', async (refused) => {
+    const { labels } = await stopAt(refused, { spaceId: 'audit' });
+
+    expect(labels.slice(2)).toHaveLength(refused.ofExtension);
+    expect(labels.join('\n')).not.toMatch(/its migration\.ts|delete the migration|plan again/);
+  });
+
+  it.each(REFUSED)(
+    'say at $check that the operations without a check have to be safe to repeat, once one has run',
+    async (refused) => {
+      const copy = dataTransform('copy', {
+        run: () => rawAggregate('a', [{ $match: { b: 1 } }, { $merge: { into: 'c' } }]),
+      });
+
+      const { labels } = await stopAt(refused, { before: copy });
+      const remedy = labels.slice(0, refused.steps.length);
+
+      for (const label of remedy) {
+        expect(label).toMatch(
+          /^Only if the operations without a check that this migration has already run, .* can run again without harm: /,
+        );
+      }
+      expect(labels.join('\n')).not.toContain('db sign');
+    },
+  );
+
+  it('give each way past a create whose ops.json has no after-check, and db sign only while nothing has changed', async () => {
+    const refused: Refused = {
+      check: '',
+      operation: { ...createCollection('orders'), postcheck: [] },
+      collections: ['orders'],
+      steps: [],
+      ofExtension: 0,
+    };
+
+    const { why, labels } = await stopAt(refused);
+
+    expect(labels.slice(2).map((label) => label.slice(NO_EARLIER_STOP.length))).toEqual([
+      expect.stringMatching(
+        /^if no other database has applied this migration, run its migration\.ts as it is, which writes ops\.json again with the after-check/,
+      ),
+      expect.stringMatching(
+        /^once ops\.json has the after-check, run the command again: the creation is then skipped if orders has/,
+      ),
+      'drop orders only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it',
+      expect.stringMatching(
+        /^if orders holds documents you need, .*Moving a MongoDB collection aside/,
+      ),
+      expect.stringMatching(
+        /^leave the migration as it is, .* check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, with the same --db and --config as this command$/,
+      ),
+    ]);
+    expect(why).toContain('those documents are only in orders');
+    const changed = await stopAt(refused, {
+      before: dataTransform('fill', { run: () => makeRunPlan() }),
+    });
+    expect(changed.labels.join('\n')).not.toContain('db sign');
+    expect(changed.why).not.toContain('db sign checks');
+  });
+
+  it('say what the next run skips', async () => {
+    const [refused] = REFUSED;
+    if (refused === undefined) throw new Error('no refusal');
+
+    expect((await stopAt(refused)).why).toContain(RERUN);
+  });
+});

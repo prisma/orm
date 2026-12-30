@@ -154,7 +154,10 @@ describe('the operations a migration.ts gives', () => {
           },
           { kind: 'run-command', command: 'node <migration folder>/migration.ts' },
           { kind: 'user-choice', label: expect.stringContaining('goes around it') },
-          { kind: 'open-url', label: 'The steps for going around a migration' },
+          {
+            kind: 'open-url',
+            label: 'If a database has applied the migration, follow the steps for going around it',
+          },
         ],
       });
     });
