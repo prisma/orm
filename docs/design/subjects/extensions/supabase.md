@@ -26,18 +26,19 @@ const anonDb = db.asAnon();           // a visitor who hasn't
 const admin = db.asServiceRole();     // trusted code on the server
 ```
 
-They correspond to roles that Supabase creates in every database: `authenticated`, `anon` and `service_role`. Each needs to have been granted access to a table before it can query it.[^POS-78096] For the first two, the policies for row-level security then decide which rows a query sees. `service_role` bypasses these policies.
+They correspond to roles that Supabase creates in every database: `authenticated`, `anon` and `service_role`. Each needs to have been granted access to a table before it can query it.[^POS-78096] The team grants this itself, and only for tables with row-level security.[^POS-14625] For the first two, the policies then decide which rows a query sees. Without row-level security, they would see all rows. `service_role` bypasses these policies.
 
 [^POS-78096]: **POS-78096.** Each of the roles `authenticated`, `anon` and `service_role` needs to have been granted access to a table before it can query it. *Applies to:* Supabase, for every table. `service_role` bypasses the policies for row-level security, and not this.
+[^POS-14625]: **POS-14625.** The team has to grant Supabase's roles access to the application's tables itself, and should do so only for tables with row-level security. *Applies to:* Applications with the extension for Supabase, for `anon`, `authenticated` and `service_role`. Prisma ORM never grants privileges. Supabase's Data API uses the same roles, so access to a table without row-level security exposes all its rows.
 
 `asUser` checks the token, a *JSON Web Token*, before it takes a connection.[^POS-23525] The token is refused if it has expired or wasn't signed with the right key. The keys come either from the address given as `jwksUrl` or from a secret. The role is taken from the token, and is `authenticated` if the token names none.[^POS-35425]
 
-[^POS-23525]: **POS-23525.** `asUser` must check the token before it takes a connection, and refuse one that has expired or wasn't signed with the right key. *Applies to:* The extension for Supabase. The keys come from the address given as `jwksUrl` or from a secret.
+[^POS-23525]: **POS-23525.** `asUser` must check the token before it takes a connection, and refuse one that has expired or wasn't signed with the right key. *Applies to:* The extension for Supabase. The keys come from the address given as `jwksUrl` or from a secret, given as `jwtSecret`. The application must give exactly one of the two, and both or neither is an error.
 [^POS-35425]: **POS-35425.** The role of a client from `asUser` must be taken from the token, and be `authenticated` if the token names none. *Applies to:* The extension for Supabase.
 
 The application always has to choose one of them, because on Supabase there is no sensible query without a role. If the extension fell back to the role with which the application logs in, it would silently bypass row-level security. This role is used in one place only, [for Supabase's own tables](#asservicerole-also-gives-access-to-supabases-own-tables).[^POS-44128] There it is chosen on purpose, and can be reached only from the client for trusted code, which bypasses row-level security anyway.
 
-[^POS-44128]: **POS-44128.** The role with which the application logs in may be used for queries only in one place, for Supabase's own tables. *Applies to:* The extension for Supabase: `db.asServiceRole().supabase`.
+[^POS-44128]: **POS-44128.** The role with which the application logs in may be used for the application's queries only in one place, for Supabase's own tables. *Applies to:* The extension for Supabase: `db.asServiceRole().supabase`. The runtime itself also reads the contract signature with this role, before a client for a role takes its connection.
 
 ## The role and the user are set on the connection before a query, and reset afterwards
 
@@ -55,9 +56,10 @@ Each operation gets a connection for itself in this way. It is held until the op
 
 [^POS-48659]: **POS-48659.** Each operation of a client for a role must get a connection for itself, which is held until the operation has ended and not beyond. *Applies to:* The extension for Supabase. An operation is a single statement, a call of the ORM client, or a transaction.
 
-The user is set for the connection, and not only for a transaction.[^POS-15984] PostgreSQL could undo a setting for a transaction by itself, but every single statement would then have to run in one.
+The user is set for the connection, and not only for a transaction.[^POS-15984] PostgreSQL could undo a setting for a transaction by itself, but every single statement would then have to run in one. So the application must not connect through a pooler that can give each transaction another connection.[^POS-47677]
 
 [^POS-15984]: **POS-15984.** The role and the claims must be set for the connection, and not only for a transaction. *Applies to:* The extension for Supabase, because every single statement would otherwise have to run in a transaction.
+[^POS-47677]: **POS-47677.** An application with the extension for Supabase must connect directly or through Supabase's session pooler, and never through its transaction pooler. *Applies to:* The extension for Supabase, because it sets the role and the claims for the whole connection. The transaction pooler has port 6543.
 
 All this happens below the *middleware*, the code with which an application observes and changes its queries. So a middleware can't leave it out.[^POS-82572] If a middleware answers a query itself, however, the query doesn't reach the connection at all. Prisma ORM's cache therefore neither answers nor stores a query on a held connection, such as that of a client for a user, because its role can decide which rows are returned ([ADR 271](../../../architecture%20docs/adrs/ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities,%20each%20started,%20ended%20and%20finalized.md)).[^POS-91226] And the client for a user has no method that gives out the bare connection.[^POS-81174] So whether a query could run without a user can be answered by looking at the methods of this client, and nobody has to check every place that sends a query.
 
@@ -69,7 +71,7 @@ All this happens below the *middleware*, the code with which an application obse
 
 An administrator sometimes needs data from Supabase's tables, for example a list of the users who can sign in. The application's contract doesn't have these tables. The client for trusted code therefore has a second one inside it, `admin.supabase`, which works with the extension's contract:[^POS-14302]
 
-[^POS-14302]: **POS-14302.** The ORM client and the query builder must reach Supabase's own tables only through a separate client, `db.asServiceRole().supabase`. *Applies to:* The extension for Supabase. The clients for a user and for visitors who haven't signed in don't have it. If the application refers to such a table with a foreign key, its own queries can't follow it. Prisma ORM doesn't check which tables raw SQL names: there, the rights of the role decide. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-set-up-a-connection-for-example-with-a-users-role-where-no-middleware-can-interfere)
+[^POS-14302]: **POS-14302.** The ORM client and the query builder must reach Supabase's own tables only through a separate client, `db.asServiceRole().supabase`. *Applies to:* The extension for Supabase. The clients for a user and for visitors who haven't signed in don't have it. If the application refers to such a table with a foreign key, its own queries can't follow it. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-set-up-a-connection-for-example-with-a-users-role-where-no-middleware-can-interfere)
 
 ```ts
 const admin = db.asServiceRole();
@@ -78,9 +80,10 @@ const users = await admin.supabase.orm.auth.AuthUser.select('id', 'email').all()
 
 Only this client has `supabase`.[^POS-14302] On the clients for users and visitors, it doesn't exist, and TypeScript shows that. Whoever can read these tables usually sees the data of all users, and that is work for trusted code. TypeScript offers the fields that `AuthUser` has in the extension's contract.
 
-**Its queries run as the role with which the application logs in, and not as `service_role`.**[^POS-13756] On Supabase, `service_role` isn't allowed to read the tables of the schema `auth`. The role `postgres`, which stands in a project's connection string, is. So this works in a new project without changing any privileges. An application that logs in with a role of its own has only what this role may do.[^POS-13756]
+**Its queries run as the role with which the application logs in, and not as `service_role`.**[^POS-13756] On Supabase, `service_role` isn't allowed to read the tables of the schema `auth`. The role `postgres`, which stands in a project's connection string, is. So this works in a new project without changing any privileges. An application that logs in with a role of its own has only what this role may do.[^POS-13756] If the application passes in its own pool, it has to reset what its own code has set on a connection, such as a role, before it gives the connection back.[^POS-97668]
 
-[^POS-13756]: **POS-13756.** The client for Supabase's own tables must set no role, and run as the role with which the application has logged in. *Applies to:* `db.asServiceRole().supabase`, because `service_role` may not read the tables for signing in. If the application logs in with a role of its own that has no rights on these tables, the reads fail. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-set-up-a-connection-for-example-with-a-users-role-where-no-middleware-can-interfere)
+[^POS-13756]: **POS-13756.** The client for Supabase's own tables must set no role, and run as the role with which the application has logged in. *Applies to:* `db.asServiceRole().supabase`, because `service_role` may not read the tables for signing in. If the application logs in with a role of its own, the client has only the rights of this role: without rights on a table, the read fails, and if the role doesn't bypass row-level security, a read can return fewer rows without an error. *Why:* [Extending the runtime](../runtime-and-middleware/extending.md#an-extension-can-set-up-a-connection-for-example-with-a-users-role-where-no-middleware-can-interfere)
+[^POS-97668]: **POS-97668.** An application that passes its own pool to `supabase()` has to reset the settings that its own code has made on a connection, such as a role, before it gives the connection back. *Applies to:* The extension for Supabase. The client for Supabase's own tables, `db.asServiceRole().supabase`, sets no role and would otherwise run with these settings.
 
 **It is meant for reading.** The role `postgres` can also write to these tables, and the extension doesn't prevent it.[^POS-87206] But Supabase can change them with a new version. To create users or reset passwords, use Supabase's own API for administrators, which is made to be stable ([ADR 237](../../../architecture%20docs/adrs/ADR%20237%20-%20Supabase-internal%20access%20is%20a%20service_role-only%20secondary%20root.md)).[^POS-21038]
 
@@ -96,7 +99,7 @@ The application's client and `admin.supabase` each belong to one contract.[^POS-
 The ORM client and the query builder of the application offer only its own models and tables, and those of `admin.supabase` only Supabase's.[^POS-18683] So neither can read `Profile` and `AuthUser` together. No transaction spans the two clients, either.[^POS-33090] What connects the two is the foreign key, which the database enforces.
 
 [^POS-18683]: **POS-18683.** No query of the ORM client or the query builder may span the application's tables and Supabase's own. *Applies to:* The extension for Supabase. The foreign key connects them in the database.
-[^POS-33090]: **POS-33090.** No transaction can span the application's client and the client for Supabase's own tables. *Applies to:* The extension for Supabase.
+[^POS-33090]: **POS-33090.** No transaction can span the application's client and the client for Supabase's own tables. *Applies to:* The extension for Supabase. The client for Supabase's own tables, `db.asServiceRole().supabase`, has no method for transactions at all.
 
 The second client also doesn't compare its contract with the *signature* of the application, the record in the database of which contract the application's tables satisfy.[^POS-24173] It would compare two different contracts.
 
@@ -108,10 +111,10 @@ The extension's contract describes the tables of the schemas `auth` and `storage
 
 [^POS-89758]: **POS-89758.** Prisma ORM must check Supabase's tables and roles, but never plan a change to them. *Applies to:* The schemas `auth` and `storage` and the three roles, in the contract of the extension for Supabase.
 
-- **A different table is a warning.**[^POS-35131] Supabase owns its tables and changes them, and the team can't change them back. A query that uses the changed column can still fail. What Supabase has added is reported only with `--strict`.
+- **A missing or different table is a warning.**[^POS-35131] Supabase owns its tables and changes them, and the team can't change them back. A query that uses the changed column can still fail. What Supabase has added is reported only with `--strict`.
 - **A missing role is an error,** in `db verify` and in `db sign`.[^POS-97074] It usually means that the application is connected to a database that isn't one of Supabase's.
-- **The application's foreign key to a Supabase table is checked with the application's contract,** like any other.[^POS-88267] If it is gone, that is an error.
+- **The application's foreign key to a Supabase table is checked with the application's contract,** like any other.[^POS-88267] If the key or its table is gone, that is an error, in `db verify` and in `db sign`.
 
-[^POS-35131]: **POS-35131.** A table of Supabase that differs from the extension's contract must only be a warning. *Applies to:* `db verify` and `db sign`, because Supabase owns these tables and changes them. What Supabase has added is reported only with `--strict`. *Why:* [Extensions](../extensions.md#an-extensions-tables-have-their-own-contract-and-the-applications-models-can-refer-to-them)
+[^POS-35131]: **POS-35131.** A table of Supabase that is missing or differs from the extension's contract must only be a warning. *Applies to:* `db verify` and `db sign`, because Supabase owns these tables and changes them. What Supabase has added is reported only with `--strict`. The exception is a foreign key of the application to such a table: if the key or its table is gone, both commands fail. A missing role is an error, too. *Why:* [Extensions](../extensions.md#an-extensions-tables-have-their-own-contract-and-the-applications-models-can-refer-to-them)
 [^POS-97074]: **POS-97074.** If one of Supabase's roles is missing in the database, `db verify` and `db sign` must fail. *Applies to:* The roles `anon`, `authenticated` and `service_role`, in the contract of the extension for Supabase.
-[^POS-88267]: **POS-88267.** A foreign key of the application to a table of an extension must be checked with the application's contract, and be an error if it is gone. *Applies to:* `db verify`, for example for a foreign key to Supabase's `auth.users`.
+[^POS-88267]: **POS-88267.** A foreign key of the application to a table of an extension must be checked with the application's contract, and be an error if the key or the table to which it refers is gone. *Applies to:* `db verify` and `db sign`, for example for a foreign key to Supabase's `auth.users`.

@@ -91,9 +91,9 @@ If one call creates ten articles, each gets an id of its own.[^POS-52475] `now()
 
 ## A generator runs only for a field that the caller has left out
 
-A value that the caller gives is never replaced, and `null` is a value as well.[^POS-55076] `undefined` counts as left out, because the ORM client removes such fields first.[^POS-55076]
+A value that the caller gives is never replaced, and `null` is a value as well.[^POS-55076] In the ORM client, `undefined` counts as left out, because the client removes such fields first. In an insert of the query builder, the field counts as given.[^POS-55076]
 
-[^POS-55076]: **POS-55076.** A generator must run only for a field that the caller has left out. *Applies to:* Every write. `null` is a value that the caller has given, and `undefined` counts as left out.
+[^POS-55076]: **POS-55076.** A generator must run only for a field that the caller has left out. *Applies to:* Writes of the ORM client and the query builder. `null` is a value that the caller has given. In the ORM client, `undefined` counts as left out. In an insert of the query builder, a field with `undefined` counts as given, so no generator runs.
 
 An update in which no field is set runs no generator.[^POS-71145] `updatedAt` therefore doesn't change if nothing else does.
 
@@ -103,7 +103,7 @@ An update in which no field is set runs no generator.[^POS-71145] `updatedAt` th
 
 The contract stores the name of the generator in the section `execution`, together with parameters if it has any.[^POS-22880] The function `uuid(7)` has become the generator `uuidv7`, so nothing is left of the `7`:
 
-[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the function. *Applies to:* Every such value, for example with `@onCreate(uuid())`. *Why:* [Data contract](../data-contract.md#the-contract-says-what-the-database-must-have-not-how-to-create-it), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
+[^POS-22880]: **POS-22880.** A default that the client makes must stand in the section `execution`, with the field and the name of the generator. *Applies to:* Every such value. For example, `@onCreate(uuid(7))` becomes the generator `uuidv7`. *Why:* [Data contract](../data-contract.md#the-contract-says-what-the-database-must-have-not-how-to-create-it), [Types and values](../types-and-values.md#default-lets-the-database-supply-a-missing-value-and-oncreate-the-client)
 
 ```json
 {
@@ -123,7 +123,7 @@ A generator says nothing that the database has to satisfy, so the section has a 
 
 ## Prisma ORM generates values in the same way for every database
 
-Prisma ORM fills in generated values in one place, which all databases share.[^POS-12276] If each had code of its own for this, they would soon differ, for example in what `undefined` means. On MongoDB, `@default` is refused, because that database has no default values for fields.[^POS-67151] There, `@onCreate` is what the team uses instead ([MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values)).
+Prisma ORM fills in generated values in one place, which all databases share.[^POS-12276] If each had code of its own for this, they would soon differ, for example in what `undefined` means. On MongoDB, `@default` is refused, because that database has no default values for fields.[^POS-67151] There, `@onCreate` is what the team uses instead ([MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values)). Only in the schema of a Prisma 6 project is `@default(now())` accepted, and read as `@onCreate(now())`.[^POS-67151]
 
 [^POS-12276]: **POS-12276.** Prisma ORM must fill in generated values in one place, which all databases share. *Applies to:* Every family and every target.
-[^POS-67151]: **POS-67151.** Prisma ORM must refuse `@default` on MongoDB, and the message must name a value that the ORM client generates, such as `@onCreate(now())`. *Applies to:* Every field on MongoDB, because the database fills in no default values. *Why:* [MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values)
+[^POS-67151]: **POS-67151.** Prisma ORM must refuse `@default` on MongoDB, and the message must name a value that the ORM client generates, such as `@onCreate(now())`. *Applies to:* Every contract source for Prisma 8 on MongoDB, because the database fills in no default values. In the schema of a Prisma 6 project, `@default(now())` is read as a time that the ORM client generates on creation, and other defaults are refused. *Why:* [MongoDB](../databases/mongodb.md#mongodb-enforces-no-references-and-fills-in-no-default-values)

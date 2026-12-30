@@ -29,16 +29,16 @@ enum Priority {
 
 Without `= …`, the name is also the value. `@@type` names the codec by which the values are converted.[^POS-12848] Without it, text gives a text column and integers give an integer column. For anything else, the team has to name the codec.
 
-[^POS-12848]: **POS-12848.** If the values of an enum are neither text nor integers, the team must name the codec with `@@type`. *Applies to:* Every enum in a Prisma schema. Without it, text gives a text column and integers an integer column.
+[^POS-12848]: **POS-12848.** If the values of an enum are neither text nor integers, the team must name the codec with `@@type`. *Applies to:* Every enum in a Prisma schema. Without it, integers give an integer column, and text gives a text column, or on MySQL and MariaDB a column of the type `enum(…)`.
 
 So an enum isn't a type beside the others. The column has an ordinary type, here `int4`, and the enum allows only some of its values.[^POS-89276] The parts of Prisma ORM that work with columns and their codecs therefore need no special case for it ([ADR 157](../../../architecture%20docs/adrs/ADR%20157%20-%20Execution%20enums.md)).
 
-[^POS-89276]: **POS-89276.** An enum must be no type of its own, but restrict the values of a column with an ordinary type. *Applies to:* Every enum that is written with `enum`, so the code that works with columns and codecs needs no special case. On MySQL and MariaDB, the column has the database's own type `enum`.
+[^POS-89276]: **POS-89276.** An enum must be no type of its own, but restrict the values of a column with an ordinary type. *Applies to:* Every enum that is written with `enum`, so the code that works with columns and codecs needs no special case. On MySQL and MariaDB, the column of an enum with text as its values has the database's own type `enum`.
 
 The values are written like defaults: `0.5` for a decimal number, a date with its tag.[^POS-26571] Not every type is suitable. An enum has to find out whether a value is one of its own, so the values must be comparable, and the check in the database has to be able to list them. A type for which this doesn't work, such as `json`, `jsonb` or `bytea`, is refused, and the message says what to use instead ([ADR 254](../../../architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)).[^POS-16655]
 
-[^POS-26571]: **POS-26571.** All values that are written out in a Prisma schema must follow one rule: the text gets a data type, and the type that receives the value takes or refuses it. *Applies to:* Defaults, values of enums, and arguments of types and functions. A call such as `now()` and the name of an enum's value need no type. *Why:* [How a default is written and stored](values-in-the-contract.md#how-a-default-is-written-and-stored)
-[^POS-16655]: **POS-16655.** Prisma ORM must refuse an enum of a type whose values can't be compared or can't be listed in a check, and say what to use instead. *Applies to:* Every contract source on every database, for example for `json`, `jsonb` and `bytea`.
+[^POS-26571]: **POS-26571.** All values that are written out in a Prisma schema must follow one rule: the text gets a data type, and the type that receives the value takes or refuses it. *Applies to:* Defaults, values of enums, values in `@@base`, and arguments of types and built-in functions. A function of an extension may check its arguments in another way. A call such as `now()` and the name of an enum's value need no type. *Why:* [How a default is written and stored](values-in-the-contract.md#how-a-default-is-written-and-stored)
+[^POS-16655]: **POS-16655.** Prisma ORM must refuse an enum of a type whose values can't be compared or can't be listed in a check, and say what to use instead. *Applies to:* Every contract source. A type whose values can't be compared with those of an enum is refused in every table, such as `json`, `jsonb` and `bytea` on PostgreSQL. A type whose values only can't be listed, such as `boolean`, is refused on PostgreSQL in the tables that Prisma ORM manages, because only these get a check.
 
 ## The contract has an enum's names and values in `domain`, and only its values in `storage`
 
@@ -57,17 +57,17 @@ The section `domain` has the names and the values.[^POS-34418] `db.enums` and th
 On PostgreSQL, the check constraint refuses other values, in the tables that Prisma ORM manages.[^POS-41467] A query doesn't check them again.[^POS-94266] In most cases, TypeScript also reports a wrong value while the code is written.[^POS-67126] It can't do this for a type that keeps how a value was written, such as a decimal that is read as text.
 
 [^POS-41467]: **POS-41467.** On PostgreSQL, a check constraint must enforce an enum. *Applies to:* Enums that are written with `enum`, in the tables that Prisma ORM manages in full. A native enum type enforces its values itself. *Why:* [Types and values](../types-and-values.md#on-postgresql-a-check-constraint-enforces-an-enum)
-[^POS-94266]: **POS-94266.** A query must not check again whether a value belongs to an enum that the database enforces. *Applies to:* SQL databases. The ORM client for MongoDB checks each value before it writes it.
+[^POS-94266]: **POS-94266.** A query on a SQL database must not check whether a value belongs to an enum. *Applies to:* Every SQL database. The database enforces the enum, except on SQLite, where nothing does. The ORM client for MongoDB checks each value before it writes it.
 [^POS-67126]: **POS-67126.** TypeScript must report a value that isn't one of an enum's while the code is written. *Applies to:* Every enum, except those of a type that keeps how a value was written, such as a decimal that is read as text.
 
-MySQL and MariaDB have a column type `enum('open','paid','shipped')`. Prisma ORM uses it there, and adds no check.[^POS-66776] Existing databases already have such columns, and can be taken over unchanged. These servers refuse a wrong value only in their strict mode, which is on by default. Otherwise they store an empty text and only warn, and Prisma ORM doesn't change this setting.[^POS-27144]
+MySQL and MariaDB have a column type `enum('open','paid','shipped')`. Prisma ORM uses it there for an enum whose values are text. An enum of integers has an `int` column. Neither gets a check.[^POS-66776] Existing databases already have such columns, and can be taken over unchanged. These servers refuse a wrong value only in their strict mode, which is on by default. Otherwise they store an empty text and only warn, and Prisma ORM doesn't change this setting.[^POS-27144]
 
-[^POS-66776]: **POS-66776.** On MySQL and MariaDB, Prisma ORM must use the column type `enum(…)` for an enum, and add no check. *Applies to:* Every enum on these databases.
+[^POS-66776]: **POS-66776.** On MySQL and MariaDB, Prisma ORM must use the column type `enum(…)` for an enum whose values are text, and add no check. *Applies to:* Every enum with text as its values on these databases. An enum with integers has an `int` column, also without a check.
 [^POS-27144]: **POS-27144.** Prisma ORM must not change the strict mode of MySQL and MariaDB, without which they store an empty text for a wrong value of an enum and only warn. *Applies to:* MySQL and MariaDB. Strict mode is on by default.
 
 On MongoDB, the *validator* of the collection, a rule by which MongoDB checks documents, contains the values.[^POS-89680] The ORM client also checks each value before it writes it.[^POS-98653] A validator can't list values of every type, for example no dates, so an enum of such a type is refused in a collection that Prisma ORM manages.[^POS-67936]
 
-[^POS-89680]: **POS-89680.** On MongoDB, the validator of a collection must contain the values of an enum. *Applies to:* Collections that Prisma ORM manages.
+[^POS-89680]: **POS-89680.** On MongoDB, the validator of a collection must contain the values of an enum. *Applies to:* Collections that Prisma ORM manages. A contract from the schema of a Prisma 6 project has no validators.
 [^POS-98653]: **POS-98653.** The ORM client for MongoDB must check whether a value belongs to its enum before it writes it. *Applies to:* Every write of the ORM client to a field with an enum on MongoDB.
 [^POS-67936]: **POS-67936.** Prisma ORM must refuse an enum of a type whose values a validator can't list, such as dates. *Applies to:* Collections on MongoDB that Prisma ORM manages.
 
@@ -101,10 +101,10 @@ The database type enforces the values, so there is no check.[^POS-39255] `migrat
 
 ## On PostgreSQL, a value object is a `jsonb` column with a check constraint
 
-`address` is a `jsonb` column on PostgreSQL, and a document inside the document of the order on MongoDB.[^POS-60882] The value object has no codec of its own, because it isn't a single value.[^POS-43035] Each of its fields has one, or is a value object again.
+`address` is a `jsonb` column on PostgreSQL, and a document inside the document of the order on MongoDB.[^POS-60882] The value object has no codec of its own, because it isn't a single value.[^POS-43035] Each of its fields has one, is a value object again, or is a union of such types.
 
 [^POS-60882]: **POS-60882.** A value object must be a `jsonb` column on PostgreSQL. *Applies to:* Every value object on PostgreSQL. On MongoDB, it is a document inside the document of its owner. *Why:* [Types and values](../types-and-values.md#structured-data-is-a-value-object-if-the-team-knows-its-fields-and-otherwise-json)
-[^POS-43035]: **POS-43035.** A value object must have no codec of its own: each of its fields has one, or is a value object again. *Applies to:* Every value object.
+[^POS-43035]: **POS-43035.** A value object must have no codec of its own: each of its fields has one, is a value object again, or is a union of such types. *Applies to:* Every value object.
 
 In a table that Prisma ORM manages, the check constraint on PostgreSQL has these conditions:[^POS-43202]
 
@@ -121,7 +121,7 @@ In a table that Prisma ORM manages, the check constraint on PostgreSQL has these
 The names of the fields stand in every row. So the contract has the value object in the section `storage`, and if a field is renamed, `migration plan` sees it as it sees a renamed column.[^POS-31465] On PostgreSQL, the migration also replaces the check.[^POS-15909] PostgreSQL then locks the table and reads every row, which can take long for a large one ([ADR 309](../../../architecture%20docs/adrs/ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)).
 
 [^POS-31465]: **POS-31465.** Value objects must be defined in the section `storage`, so that a migration sees a changed field name. *Applies to:* Every value object, because the names of its fields are stored in every row or document. *Why:* [Data contract](../data-contract.md#models-have-an-identity-and-value-objects-such-as-an-address-dont)
-[^POS-15909]: **POS-15909.** A migration that renames a field of a value object must also replace the check constraint. *Applies to:* PostgreSQL, which then locks the table and reads every row.
+[^POS-15909]: **POS-15909.** A migration that renames a field of a value object must also replace the check constraint. *Applies to:* PostgreSQL, in tables that Prisma ORM manages. PostgreSQL then locks the table and reads every row.
 
 A value object can contain itself, such as an entry of a menu with a list of further entries.[^POS-81312] The database can't check this to any depth. It checks the entry in full, and below the point where the same type begins again, it accepts any object.[^POS-43202]
 
