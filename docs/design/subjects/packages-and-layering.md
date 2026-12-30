@@ -67,7 +67,7 @@ A structure belongs here if all of this is true:
 | --- | --- |
 | Code calls something that is implemented further from the core, and importing it would make a cycle | [An interface at the lowest place that can name its types](#an-interface-that-is-implemented-further-out) |
 | Shared code needs behavior that differs by target | [An adapter](databases.md#the-framework-and-the-families-never-check-which-database-they-work-with) |
-| A feature that not every database has | [A capability](databases.md#if-the-contract-lacks-a-capability-the-orm-client-falls-back-to-another-plan-or-refuses-the-call) |
+| A feature that not every database has | [A capability](databases.md#the-contract-lists-the-capabilities-that-the-application-requires-such-as-returning) |
 | A service with state, such as a registry, a runtime, an adapter or a driver | [An interface and a factory function](#a-service-with-state-interface-and-factory-function) |
 | A tree with many kinds of nodes and several consumers, each of which must notice a new kind | [Frozen classes and a visitor](#a-tree-of-many-kinds-frozen-classes-and-a-visitor) |
 | Such a tree crosses from the framework to a target, and targets add kinds of their own | [Three levels](#one-tree-on-three-levels-framework-family-and-target) |

@@ -23,7 +23,7 @@
   hash: "b331e58e"
   entries: "POS-25954 87ca16b3, POS-33500 fe9a46a6, POS-39994 b746b18e, POS-45191 a0f0a6e7, POS-61670 faffa196, POS-83517 e965836d, POS-90169 2b19ebef, POS-98066 a25dde0e, POS-99632 d04d36f4, POS-99698 79332282"
 - heading: "The driver manages connections and transactions"
-  hash: "0390429c"
+  hash: "67216540"
   entries: "POS-10342 7e836de6, POS-25855 619c8596, POS-37903 bcec4683, POS-62665 7a91a657, POS-68567 bf1f2ee7, POS-80294 501ef0bb, POS-89659 9baaa38d, POS-91882 031463bf, POS-96953 a09e15dc"
 - heading: "The framework and the families never check which database they work with"
   hash: "7cd60be9"

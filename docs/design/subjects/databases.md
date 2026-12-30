@@ -211,7 +211,7 @@ INSERT INTO `User` (`email`, `role`) VALUES (?1, ?2) AS `new`
 
 ## The driver manages connections and transactions
 
-The driver opens and closes connections, and begins, commits and rolls back transactions.[^POS-25855] No other part of Prisma ORM has a connection. In front of a database library such as `pg`, the driver is Prisma ORM's own layer, so the rest of Prisma ORM doesn't depend on the library.[^POS-96953]
+The driver opens and closes connections, and begins, commits and rolls back transactions.[^POS-25855] Other parts, such as the runtime, can hold a connection only if the driver has given it out.[^POS-25855] In front of a database library such as `pg`, the driver is Prisma ORM's own layer, so the rest of Prisma ORM doesn't depend on the library.[^POS-96953]
 
 [^POS-96953]: **POS-96953.** The driver must be Prisma ORM's own layer in front of a database library, so that the rest of Prisma ORM doesn't depend on this library. *Applies to:* Every driver, for example in front of `pg`.
 
