@@ -1,7 +1,7 @@
 /**
  * Every BSON value written in a MongoDB migration reaches the database with its type.
  *
- * Each test writes a `migration.ts`, runs it to write `ops.json`, and applies it with `db migrate`: transforms that filter by and write each BSON type, a check, a partial index and a validator that hold such values, a transform that stopped half way, and the refusals that write no `ops.json`.
+ * Each test writes a `migration.ts`, runs it to write `ops.json`, and applies it with `db migrate`: transforms that filter by and write each BSON type, a check, a partial index and a validator that hold such values, checks that tell binary data by its subtype, a transform that stopped half way, and the refusals that write no `ops.json`.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ import {
   runMigrationPlan,
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
-import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+import { mongoQueryAstModule, writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
 interface NumberedDocument {
   _id: number;
@@ -46,11 +46,13 @@ const FACTORIES = [
   'createCollection',
   'createIndex',
   'dataTransform',
+  'fillField',
   'rawAggregate',
   'rawUpdateMany',
 ];
 
 const BSON_IMPORTS = `import { Binary, BSONRegExp, BSONSymbol, Code, Decimal128, Double, Int32, Long, MaxKey, MinKey, ObjectId, Timestamp, UUID } from 'mongodb';
+import { MongoFieldFilter } from '${mongoQueryAstModule}';
 `;
 
 const {
@@ -163,8 +165,11 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     readonly db: Db;
     /** Writes and emits a contract whose model has `fields` too. */
     emitContract(fields: string): Promise<void>;
-    /** Writes a migration that adds a field after `operations`, and runs its `migration.ts`. */
-    author(operations: string): Promise<{
+    /** Writes a migration that adds `fields` after `operations`, and runs its `migration.ts`. */
+    author(
+      operations: string,
+      fields?: string,
+    ): Promise<{
       readonly emitted: Awaited<ReturnType<typeof selfEmitMigration>>;
       readonly dir: string;
       readonly opsPath: string;
@@ -172,8 +177,12 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     }>;
   }
 
-  async function initializedProject(dbName: string): Promise<Project> {
+  async function initializedProject(
+    dbName: string,
+    urlOptions: Readonly<Record<string, string>> = {},
+  ): Promise<Project> {
     const url = new URL(replSet.getUri());
+    for (const [name, value] of Object.entries(urlOptions)) url.searchParams.set(name, value);
     url.pathname = `/${dbName}`;
     const testDir = join(
       fixtureAppDir,
@@ -202,8 +211,8 @@ describe('Journeys (MongoDB): BSON values in a migration', {
       ctx,
       db: client.db(dbName),
       emitContract,
-      async author(operations) {
-        await emitContract('  age Int?');
+      async author(operations, fields = '  age Int?') {
+        await emitContract(fields);
         const planned = await runMigrationPlan(ctx, ['--name', 'values', '--from', origin]);
         expect(planned.exitCode, `plan: ${planned.stderr}`).toBe(0);
         const dir = join(testDir, 'migrations/app', latestMigrationDirName(ctx));
@@ -231,8 +240,12 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     };
   }
 
-  async function expectApplied(project: Project, operations: string): Promise<readonly Document[]> {
-    const { emitted, ops } = await project.author(operations);
+  async function expectApplied(
+    project: Project,
+    operations: string,
+    fields?: string,
+  ): Promise<readonly Document[]> {
+    const { emitted, ops } = await project.author(operations, fields);
     expect(emitted.exitCode, `node migration.ts: ${emitted.stdout}\n${emitted.stderr}`).toBe(0);
     const applied = await runMigrate(project.ctx);
     expect(applied.exitCode, `db migrate: ${applied.stdout}\n${applied.stderr}`).toBe(0);
@@ -389,6 +402,72 @@ describe('Journeys (MongoDB): BSON values in a migration', {
       { _id: 2, at, changes: 1 },
       { _id: 3, at, changes: 1 },
     ]);
+  });
+
+  it.each([
+    ['', 'bson_subtypes', {}],
+    [', also with promoteBuffers in the URL', 'bson_subtypes_buffers', { promoteBuffers: 'true' }],
+  ])(
+    'tells the same bytes of different subtypes apart in a check%s',
+    async (_name, dbName, urlOptions) => {
+      const project = await initializedProject(dbName, urlOptions);
+      const devices = project.db.collection<NumberedDocument>('devices');
+      const uuid = new UUID('00112233-4455-6677-8899-aabbccddeeff');
+      await devices.insertMany([
+        { _id: 1, v: uuid },
+        { _id: 2, v: new Binary(uuid.buffer, 0) },
+        { _id: 3, v: new Binary(uuid.buffer, 3) },
+        { _id: 4, v: new Binary(uuid.buffer, 5) },
+      ]);
+      const source = "new UUID('00112233-4455-6677-8899-aabbccddeeff')";
+      const values: ReadonlyArray<readonly [name: string, value: string]> = [
+        ['uuid', source],
+        ['bytes', `new Uint8Array(${source}.buffer)`],
+        ['oldUuid', `new Binary(${source}.buffer, 3)`],
+        ['md5', `new Binary(${source}.buffer, 5)`],
+      ];
+      await expectApplied(
+        project,
+        values
+          .map(
+            ([name, value]) =>
+              `dataTransform('${name}', { check: { source: () => rawAggregate('devices', [{ $match: {} }]), filter: MongoFieldFilter.eq('v', ${value}) }, run: () => rawUpdateMany('devices', { v: ${value} }, { $set: { v: '${name}' } }) })`,
+          )
+          .join(',\n'),
+      );
+      expect(await devices.find().sort({ _id: 1 }).toArray()).toEqual([
+        { _id: 1, v: 'uuid' },
+        { _id: 2, v: 'bytes' },
+        { _id: 3, v: 'oldUuid' },
+        { _id: 4, v: 'md5' },
+      ]);
+    },
+  );
+
+  it('fills a new required Uuid and Bytes field with values of their subtypes', async () => {
+    const project = await initializedProject('bson_fill');
+    const users = project.db.collection('users');
+    await users.insertOne({ name: 'Ada' });
+    const ops = await expectApplied(
+      project,
+      [
+        "fillField({ collection: 'users', field: 'deviceId', value: new UUID('00112233-4455-6677-8899-aabbccddeeff') })",
+        "fillField({ collection: 'users', field: 'digest', value: new Uint8Array([1, 2]) })",
+      ].join(',\n'),
+      '  deviceId Uuid\n  digest   Bytes',
+    );
+    const deviceId = { $binary: { base64: 'ABEiM0RVZneImaq7zN3u/w==', subType: '04' } };
+    const digest = { $binary: { base64: 'AQI=', subType: '00' } };
+    expect(ops.slice(0, 2)).toMatchObject([
+      { run: [{ command: { update: [{ $set: { deviceId } }] } }] },
+      { run: [{ command: { update: [{ $set: { digest } }] } }] },
+    ]);
+    const stored = await users.findOne({}, { projection: { _id: 0 } });
+    expect(BSON.EJSON.serialize(stored ?? {}, { relaxed: false })).toEqual({
+      name: 'Ada',
+      deviceId,
+      digest,
+    });
   });
 
   it('stops db init and db update on a field named like a key of Extended JSON, and points at the contract', async () => {
