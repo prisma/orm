@@ -10,6 +10,7 @@ import {
   unaddressableKeyReason,
   type ValidatorDocumentShape,
 } from '@internal/mongo-contract';
+import type { NextAction } from '@internal/utils/structured-error';
 import { type Advice, adviceOfSteps } from '../mongo-target-errors';
 import { joinedList, quotedList } from './mongo-plan-text';
 import { fieldInKind, keyInKind } from './mongo-stored-kinds';
@@ -204,15 +205,34 @@ function documentsOf(model: string | undefined): string {
     : `the documents of model ${JSON.stringify(model)}`;
 }
 
-/** Which values can go when nobody needs them, and from which documents; it gives no command, because only the user knows that the values are not needed. */
+/** The call that removes the field's values, for a migration on disk. */
+function removeCall(collection: string, { path, steps, mayBeNeeded }: UnknownField): string {
+  const target = JSON.stringify(collection);
+  const field = JSON.stringify(path[0]);
+  return steps.length === 0
+    ? `unsetField(${target}, ${field}${mayBeNeeded ? ', { filter: <filter> }' : ''})`
+    : `removeStoredKey({ collection: ${target}, field: ${field}, path: ${JSON.stringify(jsonPathText(steps))}${mayBeNeeded ? ', filter: <filter>' : ''} })`;
+}
+
+/** Which values can go when nobody needs them, and from which documents. It is no step of its own, because only the user knows that the values are not needed. */
 export function removableValuesText(
   collection: string,
   fields: readonly UnknownField[],
   model: string | undefined,
-  hadValidator: boolean,
+  { hadValidator, inMigration }: { readonly hadValidator: boolean; readonly inMigration: boolean },
 ): readonly string[] {
+  if (fields.length === 0) return [];
   const free = fields.filter(({ mayBeNeeded }) => !mayBeNeeded);
   const needed = fields.filter(({ mayBeNeeded }) => mayBeNeeded);
+  const how = inMigration
+    ? [
+        `This migration can do that with ${joinedList(fields.map((field) => removeCall(collection, field)))}, directly before its collMod(.`,
+      ]
+    : hadValidator
+      ? [
+          'An update that removes these values has to set bypassDocumentValidation: true, because the old validator may refuse it.',
+        ]
+      : [];
   return [
     ...(free.length === 0
       ? []
@@ -224,11 +244,7 @@ export function removableValuesText(
       : [
           `If nobody needs the values of ${namesOf(needed)}, remove them only from ${documentsOf(model)}, because other documents of the collection may need theirs.`,
         ]),
-    ...(fields.length > 0 && hadValidator
-      ? [
-          'An update that removes these values has to set bypassDocumentValidation: true, because the old validator may refuse it.',
-        ]
-      : []),
+    ...how,
   ];
 }
 
@@ -308,6 +324,10 @@ export function changeMigrationSteps(
   const fill = nameOf('fillField', 'fillStoredKey');
   const ofOneKind = missing.filter((each) => each.isOfOneKind && !each.isDiscriminator);
   const discriminators = missing.filter(({ isDiscriminator }) => isDiscriminator);
+  const either = (own: string, other: string) =>
+    unknown.length === 0 || missing.length === 0
+      ? ''
+      : `. For ${namesOf(missing)}, add either ${own} or ${other}, never both`;
   const valueText = [
     '. <value> is an aggregation expression, such as "none" or { $toLong: 0 }',
     ...(ofOneKind.length === 0
@@ -320,6 +340,7 @@ export function changeMigrationSteps(
       : [
           `. Write the line for ${namesOf(discriminators)} once for each variant, with its value and a filter that selects its documents`,
         ]),
+    either('this value', 'the rename'),
   ].join('');
   return adviceOfSteps([
     ...(unknown.length === 0
@@ -331,7 +352,7 @@ export function changeMigrationSteps(
               unknown.map((field) => renameLine(collection, field)),
               place,
               unknown.map(({ steps }) => rename(steps)),
-              `. All names are those stored in the database${filterText(unknown, model)}`,
+              `. All names are those stored in the database${filterText(unknown, model)}${either('this rename', 'a value')}`,
             )}`,
           },
         ]),
@@ -393,7 +414,7 @@ export function keepValuesUnderDbUpdate(
     { kind: 'user-choice', label: rename },
     {
       kind: 'user-choice',
-      label: `If Prisma refuses that --rename because it has already happened, change the documents yourself: ${byHand}${filterText(fields, model)}. Then run the command again without --rename`,
+      label: `If Prisma refuses that --rename because it has already happened, change the documents yourself: ${byHand}${filterText(fields, model)}. That leaves out a document that already has a value under the new name: decide which of the two values stays, and remove the other field from that document. Then run the command again without --rename`,
     },
     {
       kind: 'edit-file',
@@ -402,10 +423,45 @@ export function keepValuesUnderDbUpdate(
     ...(missing.length === 0
       ? []
       : [
-          {
-            kind: 'user-choice' as const,
-            label: `If ${namesOf(missing)} is not the new name of another field, give it a value in ${missing.some((each) => each.isOfOneKind || each.isDiscriminator) ? `${documentsOf(model)} that lack it` : 'every document that lacks it'}, with an update in mongosh that sets bypassDocumentValidation: true; then run the command again`,
-          },
+          valueByHand(
+            `If ${namesOf(missing)} is not the new name of another field, give it a value`,
+            collection,
+            missing,
+            model,
+          ),
         ]),
+  ]);
+}
+
+function valueByHand(
+  lead: string,
+  collection: string,
+  missing: readonly MissingField[],
+  model: string | undefined,
+): NextAction {
+  const isForSome = missing.some((each) => each.isOfOneKind || each.isDiscriminator);
+  const documents = isForSome
+    ? `${documentsOf(model)} that lack it`
+    : 'every document that lacks it';
+  const [only, ...others] = missing;
+  const name = JSON.stringify(only?.path[0]);
+  const command =
+    only === undefined || others.length > 0 || only.steps.length > 0
+      ? ''
+      : `, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: ${isForSome ? `{ $and: [<filter>, { ${name}: null }] }` : `{ ${name}: null }`}, u: { $set: { ${name}: <value> } }, multi: true }], bypassDocumentValidation: true })`;
+  return {
+    kind: 'user-choice',
+    label: `${lead} in ${documents}, with an update in mongosh that sets bypassDocumentValidation: true${command}; then run the command again`,
+  };
+}
+
+/** How to give required fields a value under `db update`, when no `--backfill` can be planned for them. */
+export function giveValuesUnderDbUpdate(
+  collection: string,
+  missing: readonly MissingField[],
+  model: string | undefined,
+): Advice {
+  return adviceOfSteps([
+    valueByHand(`Give ${namesOf(missing)} a value`, collection, missing, model),
   ]);
 }

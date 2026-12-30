@@ -173,10 +173,12 @@ import {
 import {
   changeMigrationSteps,
   fieldProblemsOf,
+  giveValuesUnderDbUpdate,
   keepValuesUnderDbUpdate,
   removableValuesText,
 } from './mongo-unknown-fields';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
+import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
   documentsWithObject,
   type JsonPathStep,
@@ -2624,6 +2626,9 @@ export class MongoMigrationRunner {
               {
                 ...position,
                 migration: source,
+                startsFromContract:
+                  !(options.plan instanceof PlannerProducedMongoMigration) ||
+                  options.plan.startsFromContract,
                 contractAfter: contractAfter(migration, options.destinationContract),
               },
             )) ??
@@ -2907,6 +2912,8 @@ export class MongoMigrationRunner {
       readonly plan: readonly AnyMongoMigrationOperation[];
       readonly skips: boolean;
       readonly migration: MigrationOfOperation;
+      /** Whether a plan could start from the contract the database is at. */
+      readonly startsFromContract: boolean;
       /** The contract this migration leads to, which names its models; `undefined` when the run does not have it. */
       readonly contractAfter: Pick<MongoContract, 'domain'> | undefined;
     },
@@ -2978,32 +2985,15 @@ export class MongoMigrationRunner {
         ? undefined
         : kindName(misfit.shape);
     const { dirName } = position.migration;
-    const ownSteps = (() => {
-      if (fieldProblems === undefined || !hasFieldProblems) return undefined;
-      if (source === 'appMigration' && dirName !== undefined) {
-        return changeMigrationSteps(collection, fieldProblems, model, dirName);
-      }
-      return source === 'contract' && hasUnknownFields
-        ? keepValuesUnderDbUpdate(collection, fieldProblems, model)
-        : undefined;
-    })();
-    const mayBeRemoved =
-      kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape)) &&
-      misfits.some(({ problems }) => problems.some(({ kind }) => kind === 'undeclared'));
-    const found = [
-      `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
-      ...misfitSentences(fit, kindName, after),
-      ...(ownSteps === undefined || !hasUnknownFields
-        ? []
-        : ['The next steps say how to keep the values, whether or not the field was renamed.']),
-      ...removableValuesText(collection, unknownFields, model, hadValidator),
-      `Find them all with ${query} in mongosh.`,
-    ];
     const uncheckable =
       misfits.length > 0 &&
       misfits.every(({ problems }) => problems.every(({ kind }) => kind === 'unaddressableName'));
     const backfills =
-      uncheckable || hasUnknownFields || !hadValidator || source !== 'contract'
+      uncheckable ||
+      hasUnknownFields ||
+      !hadValidator ||
+      source !== 'contract' ||
+      !position.startsFromContract
         ? { sentences: [], rowsWithoutValue: [] }
         : backfillAdvice(
             contract,
@@ -3015,6 +3005,32 @@ export class MongoMigrationRunner {
             inPlace.rewrite,
             { operationIndex, renamed: renamedInto(plan, collection) },
           );
+    const ownSteps = (() => {
+      if (fieldProblems === undefined || !hasFieldProblems) return undefined;
+      if (source === 'appMigration' && dirName !== undefined) {
+        return changeMigrationSteps(collection, fieldProblems, model, dirName);
+      }
+      if (source !== 'contract') return undefined;
+      if (hasUnknownFields) return keepValuesUnderDbUpdate(collection, fieldProblems, model);
+      return backfills.rowsWithoutValue.length === 0
+        ? giveValuesUnderDbUpdate(collection, fieldProblems.missing, model)
+        : undefined;
+    })();
+    const mayBeRemoved =
+      kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape)) &&
+      misfits.some(({ problems }) => problems.some(({ kind }) => kind === 'undeclared'));
+    const found = [
+      `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
+      ...misfitSentences(fit, kindName, after),
+      ...(ownSteps === undefined || !hasUnknownFields
+        ? []
+        : ['The next steps say how to keep the values, whether or not the field was renamed.']),
+      ...removableValuesText(collection, unknownFields, model, {
+        hadValidator,
+        inMigration: source === 'appMigration',
+      }),
+      `Find them all with ${query} in mongosh.`,
+    ];
     const advice = (() => {
       if (uncheckable) {
         return [

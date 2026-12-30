@@ -797,6 +797,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           to: contract.storage.storageHash,
         },
         options.snapshotsImportPath,
+        options.fromContract !== null,
       ),
       appliedStatements: options.statements.map((statement) => ({
         statement,

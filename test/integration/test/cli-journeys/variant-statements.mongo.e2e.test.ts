@@ -784,4 +784,42 @@ describe('Journeys (MongoDB): variant statements', {
       documents: DOCUMENTS,
     });
   });
+
+  it('V12: without an origin contract, the stop for a first discriminator names no --backfill, which could not be planned, and its one step works', async () => {
+    const dbName = 'mongo_v12_update';
+    const ctx = setup(dbName);
+    await emit(ctx, PLAIN, 'V12.01');
+    expect((await runDbUpdate(ctx, ['--no-interactive'])).exitCode, 'V12.02').toBe(0);
+    await client.db(dbName).collection('tasks').insertOne({ title: 'a' });
+    rmSync(join(ctx.testDir, 'migrations'), { recursive: true, force: true });
+    await emit(ctx, BEFORE, 'V12.03');
+
+    const failure = engineError(await runDbUpdate(ctx, ['--no-interactive', '--json']));
+    expect({
+      code: failure?.code,
+      backfill: JSON.stringify(failure ?? {}).includes('--backfill'),
+      steps: failure?.nextActions?.map(({ label }) => label),
+    }).toEqual({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      backfill: false,
+      steps: [
+        'Give "type" a value in the documents of the same model as that document that lack it, with an update in mongosh that sets bypassDocumentValidation: true, such as db.runCommand({ update: "tasks", updates: [{ q: { $and: [<filter>, { "type": null }] }, u: { $set: { "type": <value> } }, multi: true }], bypassDocumentValidation: true }); then run the command again',
+      ],
+    });
+
+    await client.db(dbName).command({
+      update: 'tasks',
+      updates: [
+        {
+          q: { $and: [{ title: 'a' }, { type: null }] },
+          u: { $set: { type: 'bug' } },
+          multi: true,
+        },
+      ],
+      bypassDocumentValidation: true,
+    });
+    const applied = await runDbUpdate(ctx, ['--no-interactive']);
+    expect(applied.exitCode, `V12.04: ${applied.stdout}\n${applied.stderr}`).toBe(0);
+    expect(await documents(dbName)).toEqual([{ title: 'a', type: 'bug' }]);
+  });
 });

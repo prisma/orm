@@ -32,6 +32,8 @@ export class PlannerProducedMongoMigration
     private readonly calls: readonly OpFactoryCall[],
     private readonly meta: MigrationMeta,
     private readonly snapshotsImportPath: string,
+    /** Whether the planner knew the contract the plan starts from; without it, no `--backfill` can be planned instead. */
+    readonly startsFromContract = true,
   ) {
     super();
   }

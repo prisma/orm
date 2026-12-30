@@ -31,8 +31,8 @@ const RUN_STEPS = [
 
 const KEEP = 'The next steps say how to keep the values, whether or not the field was renamed.';
 const QUERY = 'Find them all with <query>.';
-const BYPASS =
-  'An update that removes these values has to set bypassDocumentValidation: true, because the old validator may refuse it.';
+const canRemove = (call: string) =>
+  `This migration can do that with ${call}, directly before its collMod(.`;
 const MAY_BE_REMOVED =
   'If that document is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it.';
 const END =
@@ -164,7 +164,7 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           'It has _id <id>. That document has "title", a field the new validator does not name.',
           KEEP,
           'If nobody needs the values of "title", remove them from the documents of collection "items".',
-          BYPASS,
+          canRemove('unsetField("items", "title")'),
           QUERY,
           END,
         ].join(' '),
@@ -202,19 +202,19 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
       );
 
       expect({ why: why.split(' Find them all')[0], nextActions }).toEqual({
-        why: `This validator change makes "headline" required. It has _id <id>. That document has no "headline" and has "title", a field the new validator does not name. ${KEEP} If nobody needs the values of "title", remove them from the documents of collection "items". ${BYPASS}`,
+        why: `This validator change makes "headline" required. It has _id <id>. That document has no "headline" and has "title", a field the new validator does not name. ${KEEP} If nobody needs the values of "title", remove them from the documents of collection "items". ${canRemove('unsetField("items", "title")')}`,
         nextActions: [
           added(
             'If "title" was renamed',
             'renameField("items", "title", "<new name>"),',
             'renameField',
-            STORED_NAMES,
+            `${STORED_NAMES}. For "headline", add either this rename or a value, never both`,
           ),
           added(
             'If "headline" is not the new name of another field, but needs a value',
             'fillField({ collection: "items", field: "headline", value: <value> }),',
             'fillField',
-            '<value> is an aggregation expression, such as "none" or { $toLong: 0 }',
+            '<value> is an aggregation expression, such as "none" or { $toLong: 0 }. For "headline", add either this value or the rename, never both',
           ),
           unchecked('title'),
           ...RUN_STEPS,
@@ -298,7 +298,7 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
           'It has _id <id>. Read as "Post", it has "title", a field the new validator does not name.',
           KEEP,
           'If nobody needs the values of "title", remove them only from the documents of model "Post", because other documents of the collection may need theirs.',
-          BYPASS,
+          canRemove('unsetField("items", "title", { filter: <filter> })'),
           QUERY,
           MAY_BE_REMOVED,
           END,
@@ -424,7 +424,7 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
         {
           kind: 'user-choice',
           label:
-            'If Prisma refuses that --rename because it has already happened, change the documents yourself: run db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true }, "<new name>": { $exists: false } }, u: { $rename: { "note": "<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh. Then run the command again without --rename',
+            'If Prisma refuses that --rename because it has already happened, change the documents yourself: run db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true }, "<new name>": { $exists: false } }, u: { $rename: { "note": "<new name>" } }, multi: true }], bypassDocumentValidation: true }) in mongosh. That leaves out a document that already has a value under the new name: decide which of the two values stays, and remove the other field from that document. Then run the command again without --rename',
         },
         {
           kind: 'edit-file',
@@ -454,7 +454,7 @@ describe('MongoMigrationRunner, a document with a field the new validator does n
     async () => {
       const byHand = async (...input: Parameters<typeof errorOnce>) =>
         (await errorOnce(...input)).nextActions?.[1]?.label.match(
-          /change the documents yourself: (.*?)(\. For <filter>|\. Then)/,
+          /change the documents yourself: (.*?)(\. For <filter>|\. That leaves out)/,
         )?.[1];
       const page = strings('path', 'title');
       const stops = (street: string) =>
