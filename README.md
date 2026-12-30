@@ -109,7 +109,7 @@ Nothing to approve.
 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Takes in [#31702](https://github.com/prisma/orm/pull/31702). Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | Goes into [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Steward found three faults: some refusals still advise a change to the database. Its author corrects them on top of [#31646](https://github.com/prisma/orm/pull/31646), and it merges after that one |
-| [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected. CI and CodeRabbit run, then Steward |
+| [#31698](https://github.com/prisma/orm/pull/31698) | An older release never drops a collection that a later one adds for Prisma's own records on MongoDB | Corrected, with one more reading of its error messages. Then Steward. Merges after [#31683](https://github.com/prisma/orm/pull/31683), because its instructions tell users to run `db update`, which on main can still drop an extension's new collection |
 
 ## Pull requests: halted
 
