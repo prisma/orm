@@ -487,6 +487,87 @@ describe('MongoMigrationRunner, an error that MongoDB did not raise while it cre
   });
 });
 
+describe('MongoMigrationRunner, a createIndex refused after other steps of the same operation', () => {
+  const steps = [dropCollection('old'), renameCollection('users', 'old'), createEmailIndex].flatMap(
+    ({ execute }) => execute,
+  );
+  const listed = createEmailIndex.postcheck;
+  const unauthorized = mongoError(13, 'Unauthorized');
+  const duplicate = mongoError(
+    11000,
+    'DuplicateKey',
+    'E11000 duplicate key error dup key: { email: "a" }',
+  );
+  const stopped = 'the steps that the op that stopped had already run';
+  const unchecked =
+    'Only if the ops without a check that this migration has already run, such as a dropCollection';
+
+  async function stop(
+    error: Error,
+    operations: readonly AnyMongoMigrationOperation[],
+    indexes: Record<string, unknown>[] = [],
+  ) {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = indexes;
+    Object.assign(harness.deps, {
+      executeDdl: async (command: AnyMongoDdlCommand) => {
+        if (command instanceof CreateIndexCommand) throw error;
+      },
+    });
+    const failure = (await runDirectories(harness, [operations])).assertNotOk();
+    return {
+      why: failure.why,
+      again: (failure.nextActions ?? []).flatMap(({ label }) =>
+        label.includes('run the command again') ? [label] : [],
+      ),
+    };
+  }
+
+  it.each([
+    { when: 'without a check, for a missing right', error: unauthorized, postcheck: [] },
+    { when: 'without a check, for repeated values', error: duplicate, postcheck: [] },
+    { when: 'with a check, for a missing right', error: unauthorized, postcheck: listed },
+    { when: 'with a check, for repeated values', error: duplicate, postcheck: listed },
+  ])('says that the next run repeats them: $when', async ({ error, postcheck }) => {
+    const { why, again } = await stop(error, [{ ...createEmailIndex, execute: steps, postcheck }]);
+
+    expect(why).toContain(
+      'The next run repeats the steps that the op that stopped had already run.',
+    );
+    expect(again).toEqual([
+      expect.stringMatching(new RegExp(`^Only if ${stopped} can run again without harm: once `)),
+    ]);
+  });
+
+  it('says it when the build it waited for fails, because the next run then starts the operation again', async () => {
+    const { again } = await stop(
+      duplicate,
+      [{ ...createEmailIndex, execute: steps }],
+      [{ name: 'email_1', key: { email: 1 } }],
+    );
+
+    expect(again).toEqual([expect.stringMatching(new RegExp(`^Only if ${stopped} can`))]);
+  });
+
+  it('names them beside the operations before', async () => {
+    const { again } = await stop(unauthorized, [
+      dropCollection('older'),
+      { ...createEmailIndex, execute: steps },
+    ]);
+
+    expect(again).toEqual([
+      expect.stringMatching(new RegExp(`^${unchecked}, and ${stopped}, can run again`)),
+    ]);
+  });
+
+  it('says nothing of them when only the index was to do', async () => {
+    const { why, again } = await stop(unauthorized, [createEmailIndex]);
+
+    expect(why).not.toContain('repeats');
+    expect(again).toEqual([expect.stringMatching(/^Once the user may create indexes/)]);
+  });
+});
+
 describe('MongoMigrationRunner, the rights of the database user', () => {
   it('names the right the user lacks to create an index the database does not have', async () => {
     const harness = makeHarness({

@@ -1288,6 +1288,19 @@ interface Ran {
   readonly skips: boolean;
   /** See {@link givesOwnSteps}. */
   readonly ownSteps: boolean;
+  /** Whether the operation that stopped had run a step that the next run repeats. */
+  readonly repeatsStopped?: boolean;
+}
+
+/** `before`, and whether one of `ran`, the steps the operation that stopped has run, is more than a `createIndex`, which changes nothing the second time. The next run repeats them all, because the operation is not done until its index is finished. */
+function withStepsOfStopped(
+  before: Ran,
+  ran: readonly { readonly command: AnyMongoDdlCommand }[],
+): Ran {
+  return {
+    ...before,
+    repeatsStopped: ran.some(({ command }) => !(command instanceof CreateIndexCommand)),
+  };
 }
 
 /**
@@ -1305,7 +1318,16 @@ function rerunText(runAgain: string, before: Ran): string {
 }
 
 /** Which operations that ran before the one that stopped the next run repeats, or `undefined` when it skips them all. */
-function repeatedOperationsText({ operations, skips }: Ran): string | undefined {
+function repeatedOperationsText(before: Ran): string | undefined {
+  return joinedSentences([
+    repeatedEarlierText(before),
+    before.repeatsStopped
+      ? 'The next run repeats the steps that the op that stopped had already run.'
+      : undefined,
+  ]);
+}
+
+function repeatedEarlierText({ operations, skips }: Ran): string | undefined {
   if (operations.length === 0) return undefined;
   if (!skips) {
     return 'With postchecks or idempotency checks turned off, the next run repeats each op that already ran.';
@@ -1316,14 +1338,21 @@ function repeatedOperationsText({ operations, skips }: Ran): string | undefined 
 }
 
 /** The condition under which the command may run again after a stop, or `undefined` when the next run skips every operation that already ran. */
-function rerunCondition({ operations, skips }: Ran): string | undefined {
-  if (operations.length === 0) return undefined;
-  if (!skips) {
-    return 'Only if the ops that this migration has already run can run again without harm';
+function rerunCondition({ operations, skips, repeatsStopped }: Ran): string | undefined {
+  const unchecked = operations.some((operation) => operation.postcheck.length === 0);
+  if (!repeatsStopped) {
+    if (operations.length > 0 && !skips) {
+      return 'Only if the ops that this migration has already run can run again without harm';
+    }
+    return unchecked ? IF_UNCHECKED_MAY_REPEAT : undefined;
   }
-  return operations.some((operation) => operation.postcheck.length === 0)
-    ? IF_UNCHECKED_MAY_REPEAT
-    : undefined;
+  const stopped = 'the steps that the op that stopped had already run';
+  if (operations.length > 0 && !skips) {
+    return `Only if the ops that this migration has already run, and ${stopped}, can run again without harm`;
+  }
+  return unchecked
+    ? `Only if the ops without a check that this migration has already run, such as a dropCollection, and ${stopped}, can run again without harm`
+    : `Only if ${stopped} can run again without harm`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -3215,6 +3244,7 @@ export class MongoMigrationRunner {
 
     const runStep = async (
       command: AnyMongoDdlCommand,
+      ran: Ran,
       repeated = false,
     ): Promise<MongoMigrationRunnerResult | undefined> => {
       try {
@@ -3228,7 +3258,7 @@ export class MongoMigrationRunner {
         if (!(command instanceof CreateIndexCommand)) throw error;
         if (isUnauthorizedError(error) && !repeated) {
           progress.refusalBringsEveryStep = true;
-          return createIndexUnauthorizedFailure(operation, command, error, before);
+          return createIndexUnauthorizedFailure(operation, command, error, ran);
         }
         if (!isDuplicateKeyError(error)) throw error;
         const inPlace = await this.collectionInPlace(command.collection);
@@ -3246,7 +3276,7 @@ export class MongoMigrationRunner {
               inPlace.rewrite,
             ).map(({ statement }) => `--backfill ${statement}`),
           sourceOf({ space, dirName: migrationNameOf(migration) }),
-          before,
+          ran,
         );
       }
     };
@@ -3254,8 +3284,9 @@ export class MongoMigrationRunner {
     const isDone = () =>
       this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
     if (skips && (await isDone())) {
-      const failure = await this.waitForIndexBuilds(operation, progress, before, (command) =>
-        runStep(command, true),
+      const ran = withStepsOfStopped(before, operation.execute);
+      const failure = await this.waitForIndexBuilds(operation, progress, ran, (command) =>
+        runStep(command, ran, true),
       );
       if (failure !== undefined) return { executed: false, failure };
       if (!createsIndex(operation) || (await isDone())) return { executed: false };
@@ -3315,7 +3346,8 @@ export class MongoMigrationRunner {
 
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
-      const failure = await runStep(step.command);
+      const ran = withStepsOfStopped(before, operation.execute.slice(0, stepIndex));
+      const failure = await runStep(step.command, ran);
       if (failure !== undefined) return { executed: false, failure };
       noteOperationChange(progress);
     }
