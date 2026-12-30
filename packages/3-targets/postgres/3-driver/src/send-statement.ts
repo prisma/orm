@@ -32,9 +32,9 @@ const LONGEST_TIMER_MILLIS = 2 ** 31 - 1;
  * What became of a `BEGIN` the driver held back.
  *
  * - `held`: nothing was sent.
- * - `sent`: the server has it, or will get to it, and the connection can still send a `ROLLBACK`.
+ * - `sent`: it is on its way, or the server has it.
  * - `failed`: the transaction did not start, or nobody can say whether it did, so the connection must be closed. Nothing of it is stored.
- * - `unconfirmed`: the same, but the first statement may be stored.
+ * - `unconfirmed`: the same, but the answers of the server leave open whether the first statement ran inside the transaction, so it may be stored.
  * - `dropped`: it will never be sent, because the transaction ended or its connection was released first.
  */
 export type HeldBeginState = 'held' | 'sent' | 'failed' | 'unconfirmed' | 'dropped';
@@ -50,7 +50,7 @@ interface UnsentBegin {
   state: HeldBeginState;
 }
 
-/** The `BEGIN` of each client that has not been sent yet. Read and changed only under the client's query lock. No byte goes to such a client unless the `BEGIN` goes first, so every statement of the driver is sent by a function of this file. */
+/** The `BEGIN` of each client that has not been sent yet. It is taken out just before it goes to pg. No byte goes to such a client unless the `BEGIN` goes first, so every statement of the driver is sent by a function of this file. */
 const unsentBegins = new WeakMap<ClientBase, UnsentBegin>();
 
 /**
@@ -71,7 +71,7 @@ interface UnansweredStart {
   readonly query: QueryAfterBegin;
 }
 
-/** Clients on which the wait for a `BEGIN` that went with a statement ended without an answer. The server may still refuse it, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. Once the server has answered that, no transaction is open and the client can be used again. A lone `BEGIN` without an answer closes the client instead; here that would close it whenever a first statement is slow. */
+/** Clients on which the wait for a `BEGIN` and its first statement ended before the last answer. The server may still refuse the `BEGIN`, and a further statement would then run outside the transaction, so only a `ROLLBACK` can follow. Once the server has answered both as it should, no transaction is open and the client can be used again. A lone `BEGIN` without an answer closes the client instead; here that would close it whenever a first statement is slow. */
 const unansweredStarts = new WeakMap<ClientBase, UnansweredStart>();
 
 export function isUnsafe(client: ClientBase): boolean {
@@ -169,10 +169,10 @@ export function dropHeldBegin(client: ClientBase): boolean {
 function markSent(client: ClientBase, unsent: UnsentBegin): void {
   unsentBegins.delete(client);
   unsent.state = 'sent';
+  unsent.onSent();
 }
 
 function markFailed(client: ClientBase, unsent: UnsentBegin, reason: UnsafeReason): void {
-  unsentBegins.delete(client);
   unsent.state = reason === 'unconfirmed' ? 'unconfirmed' : 'failed';
   unsafeClients.set(client, reason);
 }
@@ -194,22 +194,56 @@ export async function sendTransactionStatement(
   sql: string,
 ): Promise<QueryResult> {
   const unansweredStart = unansweredStarts.get(client);
-  if (unansweredStart !== undefined && sql !== 'ROLLBACK') throw noLongerUsable(client);
-  unansweredStarts.delete(client);
-  let result: QueryResult;
+  if (unansweredStart !== undefined) {
+    if (sql !== 'ROLLBACK') throw noLongerUsable(client);
+    unansweredStarts.delete(client);
+    return rollBackUnanswered(client, unansweredStart);
+  }
   try {
-    result = await sendAlone(client, sql);
+    return await sendAlone(client, sql);
   } catch (error) {
-    // Without an answer to the ROLLBACK either, the caller has to know why the statement failed, and not that the ROLLBACK did.
-    if (unansweredStart !== undefined) unansweredStart.unsent.state = 'failed';
     const refusedRollback = sql === 'ROLLBACK' && isPostgresError(error);
     if (refusedRollback || leftUnanswered(client, error)) unsafeClients.set(client, 'unanswered');
     throw error;
   }
-  if (unansweredStart?.query.answeredOtherwise) {
-    throw closeUnconfirmed(client, unansweredStart.unsent, startUnconfirmed(false));
+}
+
+/** Sends the `ROLLBACK` after a `BEGIN` and a first statement for whose answers nobody waits anymore. pg sends it only when the server is done with them, so when it was answered, their answers have come, too. */
+async function rollBackUnanswered(
+  client: ClientBase,
+  { unsent, query }: UnansweredStart,
+): Promise<QueryResult> {
+  let result: QueryResult | undefined;
+  let failure: unknown;
+  try {
+    result = await client.query('ROLLBACK');
+  } catch (error) {
+    failure = error;
   }
-  return result;
+  if (query.contradicted) {
+    throw closeContradicted(client, unsent, startUnconfirmed(query.beginAnswered, failure));
+  }
+  if (result?.command === 'ROLLBACK') return result;
+  markUnusable(client, unsent, query, 'unanswered');
+  if (failure !== undefined) throw failure;
+  // pg took another answer for the one to the ROLLBACK.
+  destroySocket(client);
+  throw clientRefusedError(
+    client,
+    'The server did not confirm the ROLLBACK.',
+    TAKE_ANOTHER_CONNECTION,
+  );
+}
+
+/** Records that a connection can't be used any more, whose first statement ran inside the transaction or not at all. */
+function markUnusable(
+  client: ClientBase,
+  unsent: UnsentBegin,
+  { beginAnswered }: QueryAfterBegin,
+  reason: UnsafeReason,
+): void {
+  if (beginAnswered) unsafeClients.set(client, reason);
+  else markFailed(client, unsent, reason);
 }
 
 /** Whether something has to happen before a statement can go to the client. */
@@ -221,14 +255,13 @@ async function sendHeldBegin(client: ClientBase): Promise<void> {
   if (unansweredStarts.has(client)) throw noLongerUsable(client);
   const unsent = unsentBegins.get(client);
   if (unsent === undefined) return;
-  unsent.onSent();
+  markSent(client, unsent);
   try {
     await client.query(unsent.sql);
   } catch (error) {
     markFailed(client, unsent, leftUnanswered(client, error) ? 'unanswered' : 'not-started');
     throw error;
   }
-  markSent(client, unsent);
   // Whoever gave the client up meanwhile has sent a ROLLBACK, behind which the statement would run outside the transaction.
   assertClientUsable(client);
 }
@@ -279,7 +312,7 @@ export function isStartUnconfirmed(error: unknown): error is Error {
 
 function startUnconfirmed(beginAnswered: boolean, cause?: unknown): Error {
   const missing = beginAnswered
-    ? 'pg reported the end of a BEGIN and the statement sent with it without an answer to the statement. The statement may have been stored.'
+    ? 'pg reported the end of a BEGIN and the statement sent with it without an answer to the statement, or with one too many. The statement may have been stored.'
     : 'The server ran a statement without confirming the BEGIN that was sent with it. The statement may have been stored outside a transaction.';
   return Object.assign(
     driverError(
@@ -301,8 +334,8 @@ function startUnconfirmed(beginAnswered: boolean, cause?: unknown): Error {
   );
 }
 
-/** Closes the connection, also of a client that the application supplied. The write may be stored in part, and when the statement has no answer yet, pg would take each answer still to come for the answer to the next statement. */
-function closeUnconfirmed(client: ClientBase, unsent: UnsentBegin, error: Error): Error {
+/** Closes the connection, also of a client that the application supplied. The write may be stored in part, and pg may give each answer still to come to the wrong statement. */
+function closeContradicted(client: ClientBase, unsent: UnsentBegin, error: Error): Error {
   markFailed(client, unsent, 'unconfirmed');
   destroySocket(client);
   return error;
@@ -315,27 +348,27 @@ async function sendJoined(
 ): Promise<QueryResult> {
   const query = createQueryAfterBegin(unsent.sql, config);
   let result: QueryResult;
-  unsent.onSent();
+  markSent(client, unsent);
   try {
     result = await query.runOn(client);
   } catch (error) {
-    if (query.beginAnswered) markSent(client, unsent);
-    else if (query.answeredOtherwise) {
-      throw closeUnconfirmed(
+    if (query.contradicted) {
+      throw closeContradicted(
         client,
         unsent,
-        isPostgresError(error) ? error : startUnconfirmed(false, error),
+        isPostgresError(error) ? error : startUnconfirmed(query.beginAnswered, error),
       );
-    } else if (query.submitted && leftUnanswered(client, error)) {
-      markSent(client, unsent);
+    }
+    if (query.answerPending && leftUnanswered(client, error)) {
       unansweredStarts.set(client, { unsent, query });
-    } else markFailed(client, unsent, 'not-started');
+    } else if (!query.beginAnswered) {
+      markFailed(client, unsent, 'not-started');
+    }
     throw error;
   }
-  if (!query.beginAnswered || !query.statementAnswered) {
-    throw closeUnconfirmed(client, unsent, startUnconfirmed(query.beginAnswered));
+  if (query.contradicted) {
+    throw closeContradicted(client, unsent, startUnconfirmed(query.beginAnswered));
   }
-  markSent(client, unsent);
   return result;
 }
 

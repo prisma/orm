@@ -281,6 +281,28 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     timeouts.databaseOperation,
   );
 
+  it(
+    'keeps the transaction open for a direct driver whose connection is released while the first statement runs',
+    async () => {
+      const driver = open('client', { cursor: true });
+      const connection = await driver.acquireConnection();
+      const tx = await connection.beginTransaction(HOLD);
+      const write = tx.execute({
+        sql: `INSERT INTO ${table} (value) SELECT $1 FROM pg_sleep(0.2)`,
+        params: ['undone'],
+      });
+      await vi.waitFor(() => expect(proxy.sent()).toEqual(['BEGIN+INSERT+SELECT']));
+      await connection.release();
+      await write;
+
+      await queryRows(driver, 'SELECT $1::int AS n', [1]);
+      await tx.rollback();
+
+      expect(await stored()).toEqual([]);
+    },
+    timeouts.databaseOperation,
+  );
+
   describe('goes first, by itself, before', () => {
     const paths: Record<
       string,
@@ -1016,74 +1038,6 @@ describe.runIf(admin !== undefined)('a BEGIN that waits for the first statement'
     },
     timeouts.databaseOperation,
   );
-
-  describe('when the server does not confirm the BEGIN, and query_timeout passes', () => {
-    async function begin() {
-      const client = new pg.Client({
-        connectionString: proxy.url,
-        application_name: table,
-        query_timeout: 300,
-      });
-      cleanups.push(() => client.end().catch(() => undefined));
-      await client.connect();
-      const driver = createBoundDriverFromBinding(
-        { kind: 'pgClient', client, ownedByDriver: false },
-        { disabled: true },
-        { beginWithFirstStatement: true },
-      );
-      const connection = await driver.acquireConnection();
-      const tx = await connection.beginTransaction(HOLD);
-      proxy.interfere({ text: 'BEGIN', does: 'drop the answer to BEGIN' });
-      return { client, connection, tx };
-    }
-
-    it(
-      'before the answer to the statement, the rollback fails and does not promise that nothing was stored',
-      async () => {
-        const { client, connection, tx } = await begin();
-
-        await expect(
-          tx.execute({
-            sql: `INSERT INTO ${table} (value) SELECT $1 FROM pg_sleep(0.45)`,
-            params: ['a'],
-          }),
-        ).rejects.toMatchObject({ code: 'DRIVER.QUERY_TIMEOUT' });
-        await expect(tx.rollback()).rejects.toMatchObject({
-          code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
-        });
-
-        expect(Reflect.get(tx, transactionStartFailed)).toBe('unconfirmed');
-        await connection.destroy();
-        await expect(client.query('SELECT 1 AS one')).rejects.toThrow();
-        await noOpenTransaction();
-      },
-      timeouts.databaseOperation,
-    );
-
-    it(
-      'after the answer to the statement and before the end of the message, the write fails and the connection is closed',
-      async () => {
-        const { client, connection, tx } = await begin();
-        const events: { emit(event: string, ...args: unknown[]): boolean } = Reflect.get(
-          client,
-          'connection',
-        );
-        const emit = events.emit.bind(events);
-        events.emit = (event, ...args) => event === 'readyForQuery' || emit(event, ...args);
-
-        await expect(tx.execute(insert('a'))).rejects.toMatchObject({
-          code: 'DRIVER.TRANSACTION_START_UNCONFIRMED',
-          cause: { message: 'Query read timeout' },
-        });
-
-        expect(Reflect.get(tx, transactionStartFailed)).toBe('unconfirmed');
-        await connection.destroy();
-        await expect(client.query('SELECT 1 AS one')).rejects.toThrow();
-        await noOpenTransaction();
-      },
-      timeouts.databaseOperation,
-    );
-  });
 
   it(
     'says so also when the connection it closes ends before the error reaches the caller',

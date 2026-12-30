@@ -7,6 +7,7 @@ import {
   type QueryConfig,
   type QueryResult,
 } from 'pg';
+import { isPostgresError } from './normalize-error';
 
 type Callback = (error: Error | null | undefined, result?: QueryResult) => void;
 
@@ -21,14 +22,15 @@ interface PgQuery {
 }
 
 export interface QueryAfterBegin {
-  /** pg put the message on the wire. */
-  readonly submitted: boolean;
-  /** The server started the transaction. */
+  /** pg put the message on the wire, and the server is not done with it. The wait can end before that. pg gives this object the answers that come later, too. */
+  readonly answerPending: boolean;
+  /**
+   * The answers are not the ones PostgreSQL gives to a `BEGIN` and one statement: one is missing at the end of the message, comes twice or comes in the wrong place. Something between the driver and the server changed them, or pg sent the two apart. The statement may then have run outside the transaction, and pg may give each later answer to the wrong statement.
+   *
+   * As long as no answer came, this is false: PostgreSQL never runs the statement without the `BEGIN` before it in the same message.
+   */
+  readonly contradicted: boolean;
   readonly beginAnswered: boolean;
-  /** The server answered something else where the `BEGIN` should have been. */
-  readonly answeredOtherwise: boolean;
-  /** The server answered the statement, and not only the `BEGIN`. When pg reports the end of the message without it, the answers that follow belong to earlier statements than pg takes them for. */
-  readonly statementAnswered: boolean;
   runOn(client: ClientBase): Promise<QueryResult>;
 }
 
@@ -89,29 +91,30 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
   return class extends OwnQueryOfPg implements QueryAfterBegin {
     readonly #begin: string;
     #submitted = false;
+    /** pg reports a value that it cannot send while it submits the message. The server then gets the `BEGIN` alone. */
+    #submitting = false;
+    #statementSent = true;
     #beginAnswered = false;
-    #answeredOtherwise = false;
     #statementAnswered = false;
+    #refused = false;
+    #ended = false;
+    #contradicted = false;
 
     constructor(begin: string, statement: QueryConfig) {
       super({ ...statement, queryMode: 'extended' });
       this.#begin = begin;
     }
 
-    get submitted(): boolean {
-      return this.#submitted;
+    get answerPending(): boolean {
+      return this.#submitted && !this.#ended && !this.#refused;
+    }
+
+    get contradicted(): boolean {
+      return this.#contradicted;
     }
 
     get beginAnswered(): boolean {
       return this.#beginAnswered;
-    }
-
-    get answeredOtherwise(): boolean {
-      return this.#answeredOtherwise;
-    }
-
-    get statementAnswered(): boolean {
-      return this.#statementAnswered;
     }
 
     runOn(client: ClientBase): Promise<QueryResult> {
@@ -133,6 +136,7 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
 
     override submit(connection: Connection): Error | null | undefined {
       this.#submitted = true;
+      this.#submitting = true;
       connection.stream.cork?.();
       try {
         connection.parse({ text: this.#begin, name: UNNAMED, types: [] }, true);
@@ -140,6 +144,7 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
         connection.execute({}, true);
         return super.submit(connection);
       } finally {
+        this.#submitting = false;
         connection.stream.uncork?.();
       }
     }
@@ -148,16 +153,36 @@ function createQueryAfterBeginClass(): QueryAfterBeginClass {
       message: { readonly text?: string },
       connection: Connection,
     ): void {
-      if (this.#beginAnswered) {
-        this.#statementAnswered = true;
-        super.handleCommandComplete(message, connection);
-      } else if (message.text === 'BEGIN') this.#beginAnswered = true;
-      else this.#answeredOtherwise = true;
+      const answersBegin = message.text === 'BEGIN';
+      if (answersBegin && !this.#beginAnswered) {
+        this.#beginAnswered = true;
+        return;
+      }
+      if (answersBegin || !this.#beginAnswered || this.#statementAnswered) {
+        this.#contradicted = true;
+        return;
+      }
+      this.#statementAnswered = true;
+      super.handleCommandComplete(message, connection);
     }
 
     override handleEmptyQuery(connection: Connection): void {
+      if (!this.#beginAnswered || this.#statementAnswered) this.#contradicted = true;
       this.#statementAnswered = true;
       super.handleEmptyQuery(connection);
+    }
+
+    override handleError(error: Error, connection: Connection): void {
+      if (this.#submitting) this.#statementSent = false;
+      else if (isPostgresError(error)) this.#refused = true;
+      super.handleError(error, connection);
+    }
+
+    override handleReadyForQuery(connection: Connection): void {
+      this.#ended = true;
+      const complete = this.#beginAnswered && this.#statementAnswered;
+      if (!complete && this.#statementSent && !this.#refused) this.#contradicted = true;
+      super.handleReadyForQuery(connection);
     }
   };
 }
