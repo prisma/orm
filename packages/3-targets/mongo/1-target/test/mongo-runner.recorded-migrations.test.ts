@@ -23,6 +23,7 @@ import { newApplyProgress } from '../src/core/migrations/mongo-apply-progress';
 import { outCopyRerunText } from '../src/core/migrations/mongo-out-copy-reruns';
 import {
   recordedMigrationsText,
+  stopAfterUnsignedStart,
   unrecordedStop,
 } from '../src/core/migrations/mongo-recorded-migrations';
 import {
@@ -288,6 +289,41 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     },
   );
 
+  it.each([
+    {
+      state: 'recorded a migration',
+      migrations: [[unchecked('first')], [renameCollection('missing', 'renamed')]],
+      written: ['c1'],
+      why: /The database has a contract signature now\. db sign compares only the schema/,
+      stopped: '002',
+    },
+    {
+      state: 'changed the database in its first migration',
+      migrations: [[unchecked('first'), renameCollection('missing', 'renamed')]],
+      written: [],
+      why: /^The database has no contract signature yet, and this run has changed it\. db sign compares only the schema/,
+      stopped: '001',
+    },
+  ])(
+    'carries steps without db sign when a check stops a run that began without a signature and $state',
+    async ({ migrations, written: expected, why, stopped }) => {
+      const { harness, written } = harnessWithSignature();
+
+      const failure = (await runMigrations(harness, migrations)).assertNotOk();
+
+      expect({ code: failure.code, written }).toEqual({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        written: expected,
+      });
+      expect(failure.why).toMatch(why);
+      expect(failure.nextActions?.[0]).toEqual({
+        kind: 'user-choice',
+        label: `Change what the check names in the database, or correct migration "${stopped}" if no database has applied it. Then run the command again`,
+      });
+      expect(JSON.stringify(failure.nextActions)).not.toMatch(/db sign|"command"/);
+    },
+  );
+
   it('reports a connection lost between two operations of the first migration, and a value the BSON library refuses', async () => {
     const stopWith = async (error: Error) => {
       const { harness } = harnessWithSignature();
@@ -433,6 +469,25 @@ describe('the advice after a stop', () => {
       inOneMigration: expect.stringContaining('the copy has no check, so it runs again'),
       recorded: undefined,
     });
+  });
+
+  it('leaves the steps a failure already has when a run that began without a signature has changed the database', () => {
+    const failure = Object.assign(migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', 'stopped'), {
+      nextActions: [{ kind: 'edit-file' as const, label: 'Change the index' }],
+    });
+
+    expect(
+      stopAfterUnsignedStart(
+        failure,
+        {
+          ...newApplyProgress(),
+          startedAt: null,
+          operationsChangedDatabase: true,
+          migrations: [step('001', 0, 1)],
+        },
+        'app',
+      ),
+    ).toEqual({ why: expect.stringContaining('db sign compares only'), advice: undefined });
   });
 
   it.each([

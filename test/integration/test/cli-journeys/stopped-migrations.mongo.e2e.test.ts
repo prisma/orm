@@ -289,4 +289,43 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     expect(adopted.exitCode, `db sign: ${adopted.stdout}\n${adopted.stderr}`).toBe(0);
     expect((await runMigrate(ctx)).exitCode).toBe(0);
   });
+
+  it('offers no db sign after a first run that recorded a migration and then stopped at a check', async () => {
+    startProject('stopped_first_run');
+    const first = await planMigration(
+      'initial',
+      '',
+      "createIndex('users', [{ field: 'name', direction: 1 }], { name: 'name_1', unique: true }),",
+      [],
+    );
+    const second = await planMigration('index', '\n  @@index([name])', '', [
+      '--from',
+      latestMigrationToHash(ctx),
+    ]);
+
+    const terminal = await runMigrate(ctx);
+    const shown = stripVTControlCharacters(`${terminal.stdout}\n${terminal.stderr}`);
+    const signatures = client.db('stopped_first_run').collection('prisma_signatures');
+    expect(shown).toContain(
+      `Migration "${first}" is recorded, so the next run starts at migration "${second}". The database has a contract signature now.`,
+    );
+    expect(shown).toContain(
+      `→ Change what the check names in the database, or correct migration "${second}" if no database has applied it. Then run the command again`,
+    );
+    expect(shown).not.toMatch(/prisma\S* db sign|no contract signature/);
+
+    await signatures.deleteOne({ _id: 'app' as never });
+    await client.db('stopped_first_run').collection('users').drop();
+    const json = engineError(await runMigrate(ctx, ['--json']));
+    expect(json).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      meta: { failingSpace: 'app' },
+    });
+    expect(json?.nextActions.map(({ kind }) => kind)).toEqual([
+      'user-choice',
+      'user-choice',
+      'open-url',
+    ]);
+    expect(JSON.stringify(json?.nextActions)).not.toMatch(/db sign|"command"/);
+  });
 });

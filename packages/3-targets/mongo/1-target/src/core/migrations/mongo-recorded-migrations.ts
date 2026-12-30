@@ -164,6 +164,55 @@ export function unrecordedStop(
 }
 
 /**
+ * What to do when a check stops `db migrate` on a database that had no signature when the run began, after this run recorded a migration or an operation changed the database. The CLI goes by the start of the run and would offer `db sign`, which compares only the schema, so it would pass over the data changes that are left. Steps that the failure already has are kept instead of these.
+ */
+export function stopAfterUnsignedStart(
+  failure: MigrationRunnerFailure,
+  progress: Readonly<ApplyProgress>,
+  space: string,
+): { readonly why: string | undefined; readonly advice: Advice | undefined } | undefined {
+  const { startedAt, migrations, current, recorded, operationsChangedDatabase } = progress;
+  const stopped = migrationNameOf(migrations[current]);
+  if (
+    failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
+    startedAt !== null ||
+    (recorded.length === 0 && !operationsChangedDatabase) ||
+    isPrismaContractSpace(space) ||
+    stopped === undefined
+  ) {
+    return undefined;
+  }
+  const change = 'Change what the check names in the database';
+  return {
+    why:
+      recorded.length > 0
+        ? undefined
+        : 'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.',
+    advice:
+      failure.nextActions === undefined
+        ? adviceOf(
+            failure,
+            space === APP_SPACE_ID
+              ? [
+                  {
+                    kind: 'user-choice',
+                    label: `${change}, or correct migration ${JSON.stringify(stopped)} if no database has applied it. Then run the command again`,
+                  },
+                  ...goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY'),
+                ]
+              : [
+                  {
+                    kind: 'user-choice',
+                    label: `${change} so that it fits the migration, which belongs to an extension, and run the command again`,
+                  },
+                ],
+            [],
+          )
+        : undefined,
+  };
+}
+
+/**
  * What a failure that stopped a run says of the migrations before the one that stopped, which are
  * recorded, and of the operations found done. `concurrentChange` names what another command changed
  * when that is why the run stopped: after a moved signature the next run starts wherever the other

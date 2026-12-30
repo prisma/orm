@@ -149,7 +149,11 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { recordedMigrationsText, unrecordedStop } from './mongo-recorded-migrations';
+import {
+  recordedMigrationsText,
+  stopAfterUnsignedStart,
+  unrecordedStop,
+} from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -2280,10 +2284,12 @@ export class MongoMigrationRunner {
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
-    const unrecorded = unrecordedStop(failure, progress, space, options.policiesInForce);
+    const refusal =
+      unrecordedStop(failure, progress, space, options.policiesInForce) ??
+      stopAfterUnsignedStart(failure, progress, space);
     const reported = withDatabaseUnchanged(
       withAdvice(
-        withLead(failure, unrecorded?.why),
+        withLead(failure, refusal?.why),
         adviceAfterStop(progress, space, concurrentChangeOf(failure)),
       ),
       options.databaseChangedBefore !== true &&
@@ -2291,7 +2297,7 @@ export class MongoMigrationRunner {
         !progress.recordWriteUnresolved &&
         !(progress.inFlight && progress.inFlightMayHaveWritten),
     );
-    const { fix, nextActions } = unrecorded?.advice ?? failure;
+    const { fix, nextActions } = refusal?.advice ?? failure;
     return notOk(
       Object.assign(reported, {
         ...ifDefined('fix', fix),

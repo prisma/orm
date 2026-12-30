@@ -56,6 +56,10 @@ const badValue = new MongoServerError({
   errmsg: 'bad value',
 });
 const COPY_COUNTS: Row[][] = [[], []];
+/** What a check that stops a run says when the run has changed a database without a signature. */
+const UNSIGNED_AND_CHANGED =
+  'The database has no contract signature yet, and this run has changed it. db sign compares only the schema, so it can record data changes that have not run.';
+
 const LOST = new MongoNetworkError('connection 3 to 127.0.0.1:27017 closed');
 const copyAndDelete = [...COPY_COUNTS, [], [{ _id: 1 }], [], []];
 const stopsAtCheckedTransform = [...copyAndDelete, [{ _id: 1 }], []];
@@ -154,7 +158,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: 'The operations that ran before the failure stay applied.',
+      why: `${UNSIGNED_AND_CHANGED} The operations that ran before the failure stay applied.`,
     });
   });
 
@@ -432,7 +436,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: 'The operations that ran before the failure stay applied.',
+      why: `${UNSIGNED_AND_CHANGED} The operations that ran before the failure stay applied.`,
     });
   });
 
