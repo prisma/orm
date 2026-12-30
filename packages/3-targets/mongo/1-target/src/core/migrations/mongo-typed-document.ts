@@ -11,7 +11,7 @@ function wholeDepth(schema: unknown, from = 0): number {
   if (!isRecord(schema)) return from;
   const { properties, items, oneOf, anyOf } = schema;
   return Math.max(
-    from,
+    isRecord(properties) ? from + 1 : from,
     ...(isRecord(properties) ? Object.values(properties) : []).map((each) =>
       wholeDepth(each, from + 1),
     ),

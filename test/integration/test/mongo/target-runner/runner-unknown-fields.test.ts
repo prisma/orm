@@ -10,7 +10,11 @@ const live = useUsersDatabase('runner_unknown_fields_test');
 
 type Schema = Record<string, unknown>;
 type Models = Parameters<typeof contract>[1];
-type Directory = { readonly dirName: string; readonly spaceId?: string };
+type Directory = {
+  readonly dirName: string;
+  readonly spaceId?: string;
+  readonly unsigned?: boolean;
+};
 
 const STRING = { bsonType: 'string' };
 const DIRECTORY: Directory = { dirName: '20261201T0000_plan' };
@@ -695,6 +699,40 @@ describe('MongoMigrationRunner, a document that lacks a required field, in a mig
           ),
         },
       ]);
+    },
+    SPIN_UP,
+  );
+
+  it(
+    'gives the same steps on a database without a signature, after those for the documents themselves',
+    async () => {
+      const { why, nextActions = [] } = await errorOf(
+        anyOf(strings('title'), strings('path')),
+        strings('headline'),
+        { title: 'a' },
+        {},
+        { ...DIRECTORY, unsigned: true },
+      );
+
+      const condition = 'If no db migrate ever stopped part way on this database: ';
+      expect(nextActions.slice(2, -2).map(({ label }) => label.replace(condition, ''))).toEqual([
+        expect.stringMatching(/^find the documents with .* Then run the command again$/),
+        'if a document that does not fit is of a model that is no longer in the contract, delete it or move it to another collection instead of changing it',
+        expect.stringMatching(
+          /^if no database has applied the migration, you can change it\. If "title" was renamed, add this line /,
+        ),
+        expect.stringMatching(
+          /^if no database has applied the migration, you can change it\. If "headline" is not the new name of another field, but needs a value, add this line /,
+        ),
+        expect.stringMatching(
+          /^if no database has applied the migration, you can change it\. If "title" was not renamed, and its values are needed, set checkDocuments to false /,
+        ),
+        expect.stringMatching(/^when you have changed that migration\.ts, run it with node/),
+        'when it has run, run the command again',
+      ]);
+      expect(why).toContain('That document has no "headline" and has "title"');
+      expect(why).toContain('This operation did not change the validator.');
+      expect(why).not.toMatch(/no longer in the contract|run the command again/);
     },
     SPIN_UP,
   );

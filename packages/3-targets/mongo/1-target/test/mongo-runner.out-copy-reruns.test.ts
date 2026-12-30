@@ -158,7 +158,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: `${UNSIGNED_AND_CHANGED} The operations that ran before the failure stay applied.`,
+      why: `${UNSIGNED_AND_CHANGED} Before operation data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
     });
   });
 
@@ -181,7 +181,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.CONCURRENT_CHANGE',
-      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again. The operations that ran before the failure stay applied.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it. The operations that ran before the failure stay applied.',
     });
   });
 
@@ -436,7 +436,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
-      why: `${UNSIGNED_AND_CHANGED} The operations that ran before the failure stay applied.`,
+      why: `${UNSIGNED_AND_CHANGED} Before operation data_transform.fill name runs, it checks: Check for data transform: fill name. That does not hold. The operations that ran before the failure stay applied.`,
     });
   });
 
@@ -852,21 +852,60 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     );
   });
 
-  it('keeps the advice for a copy that finished when the callback after it throws', async () => {
+  it('passes on an error that MongoDB did not raise after a copy finished', async () => {
     const harness = makeHarness();
     const broke = new Error('the progress display broke');
 
-    const result = await execute(harness, [unionCopy, deletion], undefined, {
-      onOperationComplete: (operation) => {
-        if (operation.id === unionCopy.id) throw broke;
-      },
+    await expect(
+      execute(harness, [unionCopy, deletion], undefined, {
+        onOperationComplete: (operation) => {
+          if (operation.id === unionCopy.id) throw broke;
+        },
+      }),
+    ).rejects.toBe(broke);
+  });
+
+  it.each([
+    ['a copy it recognises', unionCopy],
+    [
+      'a copy it does not recognise',
+      dataTransform('merge members', {
+        run: () =>
+          rawAggregate('events', [
+            { $match: FILTER },
+            { $merge: { into: 'members', on: 'email' } },
+          ]),
+      }),
+    ],
+  ])('passes on an error that MongoDB did not raise during %s', async (_name, copy) => {
+    const harness = makeHarness();
+    const bug = new TypeError('undefined is not a function');
+    harness.driver.failCopiesWith(bug, harness.adapter);
+
+    await expect(execute(harness, [copy, deletion])).rejects.toBe(bug);
+  });
+
+  /** What the driver gives every running command when its monitor of the server times out: its only name without the Mongo prefix. */
+  const cleared = () =>
+    Object.defineProperty(new MongoNetworkError('Connection to 127.0.0.1 interrupted'), 'name', {
+      value: 'PoolClearedOnNetworkError',
     });
 
-    expect(failureFields(result.assertNotOk())).toMatchObject({
-      code: 'MIGRATION.EXECUTION_FAILED',
-      message: `The apply stopped after operation ${unionCopy.id} finished: the progress display broke`,
-      why: `Fix what the error names, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again. ${unfinished} The operations that ran before the failure stay applied.`,
-    });
+  it('warns about a copy that the driver interrupted because its monitor timed out, during it and after it', async () => {
+    const during = makeHarness();
+    during.driver.failCopiesWith(cleared(), during.adapter);
+    const whyDuring = (await execute(during, [unionCopy, deletion])).assertNotOk().why;
+
+    const whyAfter = (
+      await execute(makeHarness(), [unionCopy, deletion], undefined, {
+        onOperationComplete: ({ id }) => {
+          if (id === unionCopy.id) throw cleared();
+        },
+      })
+    ).assertNotOk().why;
+
+    expect(whyDuring).toContain('first check that it is no longer running');
+    expect(whyAfter).toContain(unfinished);
   });
 
   it('calls a failed $out copy a copy, which wrote nothing', async () => {

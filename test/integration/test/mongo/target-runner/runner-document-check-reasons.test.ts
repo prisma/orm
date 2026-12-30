@@ -91,6 +91,42 @@ describe('MongoMigrationRunner, what a failed document check names', () => {
   );
 
   it(
+    'gives the same ways as steps on a database without a signature, and the why then holds only the cause',
+    async () => {
+      const nameOnly = { ...usersSchema(PLAN), required: ['_id', 'name'] };
+      await live.db().createCollection('users', { validator: { $jsonSchema: nameOnly } });
+      await live.db().collection('users').insertOne({ name: 'Ada' });
+
+      const result = await live.run([usersValidatorChange(PLAN)], usersContract(PLAN), {
+        dirName: '20261201T0000_plan',
+        unsigned: true,
+      });
+
+      if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+      const { why, nextActions = [] } = result.failure;
+      const condition = 'If no db migrate ever stopped part way on this database: ';
+      expect(nextActions.slice(2, -2).map(({ label }) => label.replace(condition, ''))).toEqual([
+        expect.stringMatching(
+          /^find the documents with db\.getCollection\("users"\)\.find\(.*\) in mongosh, and change each to fit the new validator with an update command that sets bypassDocumentValidation: true, .*\. Then run the command again$/,
+        ),
+        expect.stringMatching(
+          /^if no database has applied the migration, you can instead change its migration\.ts: set checkDocuments to false on this operation/,
+        ),
+        expect.stringMatching(
+          /^if no database has applied the migration, you can change it\. To give "plan" a value, add this line [\s\S]*fillField\(\{ collection: "users", field: "plan"/,
+        ),
+        expect.stringMatching(/^when you have changed that migration\.ts, run it with node/),
+        'when it has run, run the command again',
+      ]);
+      expect(why).toMatch(
+        /That document has no "plan"\. The query db\.getCollection\("users"\)\.find\(.*\) in mongosh finds them all\. This operation did not change the validator\./,
+      );
+      expect(why).not.toMatch(/--backfill|run the command again/);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'names a value outside the enum the new validator gives the field',
     async () => {
       const withStatus = { name: { bsonType: 'string' }, status: { enum: ['active', 'paused'] } };

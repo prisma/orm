@@ -15,7 +15,13 @@ import {
 import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { MongoContract } from '@internal/mongo-contract';
-import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
+import {
+  type Advice,
+  adviceOfSteps,
+  choice,
+  FLAGS,
+  type MongoMigrationRunnerErrorCode,
+} from '../mongo-target-errors';
 import type { ApplyProgress } from './mongo-apply-progress';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
@@ -41,6 +47,49 @@ export interface SpaceApply {
 
 const PLANNED_ELSEWHERE_WHY =
   'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. The next run plans from where the database is now.';
+
+/** What to do before a command runs again after another one: that one may have stopped at an operation that is not safe to repeat, and only its own error says so. */
+const IF_OTHER_STOPPED = 'If the other command stopped with an error, first do what its error says';
+
+/** The steps when another command changed the database before this one began. */
+const AFTER_CHANGE_ELSEWHERE = adviceOfSteps([
+  choice(
+    `If another command is still running on this database, wait until it has ended. ${IF_OTHER_STOPPED}. Then run the command again, which plans from where the database is now`,
+  ),
+]);
+
+/** The steps when another command moved a signature while this run recorded the database's policies. */
+export const AFTER_POLICIES_RECORDED = adviceOfSteps([
+  choice(
+    `Wait until the other command has ended, and see then with migration status and db verify where the database is, ${FLAGS}`,
+  ),
+  choice(
+    `${IF_OTHER_STOPPED}. Only once it has ended, and the database is at the contract you expect, run another command on this database`,
+  ),
+]);
+
+/** The steps when two commands ran at the same time. Somebody may read only one, so each says to wait for the other command. */
+function afterOtherCommand(operationsChangedDatabase: boolean): Advice {
+  return adviceOfSteps(
+    operationsChangedDatabase
+      ? [
+          choice(
+            `Wait until the other command has ended, and see then with db verify how the database differs from the contract, ${FLAGS}`,
+          ),
+          choice(
+            'Once the other command has ended, look at the data that the data transforms of this run change, and correct what one of them has changed twice, if it is not safe to run twice',
+          ),
+          choice(
+            `${IF_OTHER_STOPPED}. Only once it has ended, and the schema and the data are as they should be, run the command again`,
+          ),
+        ]
+      : [
+          choice(
+            `Wait until the other command has ended. ${IF_OTHER_STOPPED}. Then run the command again, which goes on from where that one left the database`,
+          ),
+        ],
+  );
+}
 
 /** What the run that finds its signature moved tells the user, by whether its own operations changed the database. */
 function signatureMovedWhy(
@@ -75,6 +124,7 @@ function storageHashMovedFailure(
     'The contract signature was modified by another process during migration execution.',
     {
       why: signatureMovedWhy(space, expectedFrom, foundStorageHash, operationsChangedDatabase),
+      ...(isPrismaContractSpace(space) ? {} : afterOtherCommand(operationsChangedDatabase)),
       meta: {
         reason: 'storageHash',
         spaceId: space,
@@ -90,12 +140,14 @@ function signatureChangedFailure(
   space: string,
   expectedFrom: string,
   destination: ContractSignatureInsert,
+  operationsChangedDatabase: boolean,
 ): MongoMigrationRunnerFailure & { readonly code: 'MIGRATION.CONCURRENT_CHANGE' } {
   return migrationRunnerFailure(
     'MIGRATION.CONCURRENT_CHANGE',
     'The contract signature was modified by another process during migration execution.',
     {
-      why: 'Another process changed the contract signature and changed it back while this run was writing it. Run the command again.',
+      why: 'Another process changed the contract signature and changed it back while this run was writing it.',
+      ...afterOtherCommand(operationsChangedDatabase),
       meta: {
         reason: 'signatureChanged',
         spaceId: space,
@@ -126,6 +178,7 @@ export function signatureNotAtPlanStart(
   const refusal = (message: string) =>
     migrationRunnerFailure('MIGRATION.SIGNATURE_ORIGIN_MISMATCH', message, {
       why: PLANNED_ELSEWHERE_WHY,
+      ...AFTER_CHANGE_ELSEWHERE,
       meta: {
         ...(found === null ? {} : { signature: { storageHash: found } }),
         expectedOriginStorageHash: expected,
@@ -234,7 +287,7 @@ async function updateSignature(
   const found = await prismaCollectionOps.readSignature(space);
   const failure = signatureSwapFailure(found, expectedFrom);
   if (failure.kind === 'signatureChanged') {
-    return signatureChangedFailure(space, expectedFrom, destination);
+    return signatureChangedFailure(space, expectedFrom, destination, operationsChangedDatabase);
   }
   return storageHashMovedFailure(
     space,
@@ -259,7 +312,8 @@ export async function signatureMovedAfterPolicies(
     'MIGRATION.CONCURRENT_CHANGE',
     "The contract signature was changed by another process while this run recorded the database's policies.",
     {
-      why: `This run recorded the database's policies with the signature of space "${space}" at ${expected}, and another process has since moved it to ${found?.storageHash ?? 'nothing'}, under the policies it read before this run changed them. The policies and the signature stand as written. Check the database's state with db verify and migration status before you run anything else.`,
+      why: `This run recorded the database's policies with the signature of space "${space}" at ${expected}, and another process has since moved it to ${found?.storageHash ?? 'nothing'}, under the policies it read before this run changed them. The policies and the signature stand as written.`,
+      ...AFTER_POLICIES_RECORDED,
       meta: {
         reason: 'storageHash',
         spaceId: space,
