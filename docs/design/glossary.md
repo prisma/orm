@@ -201,7 +201,7 @@ A type-safe interface for constructing queries that compile to plans. Each query
 
 ### Raw SQL
 
-SQL that the user writes as text, with `db.raw.sql`, when it is clearest in SQL or the query builder can't express it. It isn't a query builder. A raw statement is a plan like any other, and goes through the same middleware as queries from the builder and the ORM client. See [Queries](subjects/queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql-or-that-the-builder-cant-express).
+SQL that the user writes as text: a whole statement with `db.raw.sql`, or a piece of a query with `fns.raw`. It is for what is clearest in SQL, or what the query builder can't express. It isn't a query builder. A raw statement is a plan like any other, and goes through the same middleware as queries from the builder and the ORM client. See [Queries](subjects/queries.md#raw-sql-is-for-statements-that-are-clearest-in-sql-or-that-the-builder-cant-express).
 
 ### ORM Client
 
@@ -209,7 +209,7 @@ A higher-level query interface that coordinates multiple queries on your behalf.
 
 ### Collection
 
-The primary ORM abstraction for querying a model. Each aggregate root gets a `Collection` instance (e.g., `db.users` is a `Collection<Contract, 'User'>`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](../architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
+The primary ORM abstraction for querying a model. On SQL databases, each model has a `Collection`, also a variant (e.g., `db.orm.public.User`). On MongoDB, each aggregate root has one (e.g., `db.orm.users`). Collections use immutable fluent chaining — each method call (`.where()`, `.include()`, `.limit()`) returns a new Collection with accumulated state. Nothing executes until a terminal method (`.all()`, `.first()`) compiles the state into a family-specific query plan. The Collection interface is shared across families; only the terminal compilation differs. See [ADR 175](../architecture%20docs/adrs/ADR%20175%20-%20Shared%20ORM%20Collection%20interface.md).
 
 ### Runtime types (SQL)
 
