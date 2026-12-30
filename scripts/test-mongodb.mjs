@@ -42,6 +42,7 @@ export const integrationPaths = [
   'mongo-without-temporal',
   'ledger-operation-count',
   'stored-by-release',
+  'upgrade-instructions/mongo-uuid-and-binary-subtypes/',
 ];
 
 /** Test files that import the test server and are left out, each with the reason. */
