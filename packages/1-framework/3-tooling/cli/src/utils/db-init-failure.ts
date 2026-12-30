@@ -127,7 +127,7 @@ export function dbInitPlanningFailedError(
     .flatMap(({ why }) => (why === undefined ? [] : [why]))
     .join('\n');
   const advice = matchDatabaseAdvice(
-    '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
+    '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
     context,
   );
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
@@ -180,7 +180,7 @@ export function dbInitRunnerFailureError(
               )
             : facts.failedPrecheck !== undefined
               ? matchDatabaseAdvice(
-                  'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index or the collection another name',
+                  'The database already has something that a change for this contract would collide with, such as an index or another object of the same name. Change the contract source so that nothing collides, such as by giving it another name there',
                   context,
                 )
               : matchDatabaseAdvice(

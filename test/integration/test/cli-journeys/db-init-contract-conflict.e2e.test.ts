@@ -66,7 +66,7 @@ withTempDir(({ createTempDir }) => {
             {
               kind: 'edit-file',
               label:
-                '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
+                '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
             },
             {
               kind: 'run-command',
@@ -148,7 +148,7 @@ model User {
             {
               kind: 'edit-file',
               label:
-                'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index or the collection another name',
+                'The database already has something that a change for this contract would collide with, such as an index or another object of the same name. Change the contract source so that nothing collides, such as by giving it another name there',
             },
             { command: 'prisma-test contract infer --output database-contract.psl' },
             {

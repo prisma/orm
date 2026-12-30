@@ -22,7 +22,7 @@ const reservedName = {
 };
 
 const matchDatabase =
-  '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index';
+  '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index';
 const emitLabel = 'Once the contract source matches the database, emit the contract';
 const rerunLabel = 'Once the changed contract is emitted, run `db init` again';
 const changeContract = { kind: 'edit-file', label: matchDatabase };

@@ -165,7 +165,7 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
         {
           kind: 'edit-file',
           label:
-            '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
+            '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
         },
         {
           kind: 'run-command',
@@ -200,7 +200,9 @@ describe('Journey: Mongo db update asks for consent only to lose data', {
       nextActions: [
         {
           kind: 'edit-file',
-          label: expect.stringContaining('giving the index or the collection another name'),
+          label: expect.stringContaining(
+            'so that nothing collides, such as by giving it another name there',
+          ),
         },
         { kind: 'run-command', command: 'prisma-test contract emit' },
         { kind: 'run-command', command: 'prisma-test db init' },

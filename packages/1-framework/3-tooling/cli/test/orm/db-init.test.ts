@@ -532,7 +532,7 @@ describe('db init', () => {
           {
             kind: 'edit-file',
             label:
-              '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a column or the name of an index',
+              '`db init` only adds what the database lacks. Change the contract source to match what the database has or allows, wherever the two conflict, such as in the type of a field or the name of an index',
           },
           {
             kind: 'run-command',

@@ -67,7 +67,7 @@ Say a database has a table `user` whose column `age` is `text`, and the contract
 
 **It then says to change the contract, and never the database.** The steps are to declare `age` as text, to run `contract emit`, and to run `db init` again.[^POS-81675]
 
-[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must say to change the contract, and never the database. *Applies to:* Its messages and next actions about the application's contract, while it plans and while it runs, on every target. What a database has is its objects and their definitions, the values in its rows, and who can see the rows. It concerns a database that the application has not signed with another contract: there, `db init` fails for that reason (POS-38172). In the contract space of an extension, the advice is another version of the extension. *Why:* [Migrations](../migrations.md#db-update-changes-a-database-without-a-migration)
+[^POS-81675]: **POS-81675.** If the contract conflicts with what the database has, `db init` must say to change the contract, and never the database. *Applies to:* Its messages and next actions about the application's contract, while it plans and while it runs, on every target. What a database has is its objects and their definitions, the values in its rows, and who can see the rows. It doesn't concern a database that the application has signed with another contract: `db init` must fail there for that reason (POS-38172). In the contract space of an extension, the advice is another version of the extension. *Why:* [Migrations](../migrations.md#db-update-changes-a-database-without-a-migration)
 
 The reason is why people run `db init`: to set up a new database, or to bring an existing one under Prisma. So we take them to have decided that Prisma must not change what is there. That is the objects and their definitions, the values in the rows, and who can see the rows. `db update` would convert the column, and a warning or a dry run before it doesn't make that the right advice. Somebody can still want the database to change, but that is a decision of its own, and `db init` doesn't suggest it.
 
@@ -75,7 +75,7 @@ The conflict can also be in the rows. They have no value for a new required enum
 
 When `db init` stops for another reason, the error itself says what to do. Examples are a change policy that permits only migrations, a signature that names another contract,[^POS-38172] a capability that the server lacks, and a name that is reserved for Prisma. A conflict in the contract space of an extension is another case, because its contract isn't the user's to change: there, the advice is another version of the extension.
 
-What `db init` should say on a database that it has signed, and that has changed since, is open (TML-4676). The changed contract would be another one than the signature names, so the next run would have to fail.
+What `db init` should say on a database that it has signed, and that has changed since, is open. The changed contract would be another one than the signature names, so the next run would have to fail. Today `db init` goes on there, which is a fault (TML-4676).
 
 `db init` still changes something that is there in two cases:
 

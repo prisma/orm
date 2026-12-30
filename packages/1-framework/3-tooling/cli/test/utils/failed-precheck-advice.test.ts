@@ -109,7 +109,7 @@ describe('the advice for a check that fails before an operation runs', () => {
     );
 
     expect(error.fix).toBe(
-      'The database already has something that a change for this contract would collide with, such as an index of the same name. Change the contract source so that nothing collides, such as by giving the index or the collection another name. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
+      'The database already has something that a change for this contract would collide with, such as an index or another object of the same name. Change the contract source so that nothing collides, such as by giving it another name there. Once the contract source matches the database, emit the contract. Once the changed contract is emitted, run `db init` again.',
     );
   });
 
