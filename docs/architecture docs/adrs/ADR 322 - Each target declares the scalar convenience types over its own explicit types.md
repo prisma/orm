@@ -89,6 +89,7 @@ MongoDB's explicit types were already named after BSON types, so most rows only 
 | `String(storage?)` | | `string` | `BsonString` | `mongo/string@1` | explicit `String` renamed |
 | `Json(storage?)` | | `bson` | `PlainJson` | `mongo/json@1` | explicit `Json` renamed |
 
+- **`Uuid` is an explicit type of its own,** with the data type `mongo/uuid` and no convenience type. `Binary` holds subtype 0 only.
 - **`Int`, `Float` and `Boolean` stop warning.** Before, they were deprecated aliases pointing to `Int32`, `Double` and `Bool`. As convenience types they are the names a user is meant to write, and they have `type.Int()`, `type.Float()` and `type.Boolean()` helpers again. Their codecs do not change.
 - **`Int64` is renamed `Int64BigInt`.** BSON's `long` has two codecs, so both carry a suffix for the value they read, as PostgreSQL's `Int8BigInt` and `Int8Number` do. `Int64` was kept in PSL as a deprecated alias during the release candidates and removed before release 8.0. `type.Int64()` was removed at once, as rule 5 says; an upgrade instruction rewrites it to `type.BigInt()`.
 - **`String` and `Json` become convenience names, and their explicit types are `BsonString` and `PlainJson`.** `BsonString` is the name MongoDB's C# and Java drivers give the type. Neither needs a deprecated alias: the bare names now give the same codecs.
