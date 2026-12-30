@@ -75,7 +75,7 @@ export function requiredFieldNotFilledWarning(
   return {
     kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
     summary: `New required field "${field}" gets no value in the existing documents`,
-    why: `${NOT_FILLED_REASONS[reason]} Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`,
+    why: `${NOT_FILLED_REASONS[reason]} Plan the change with prisma migration plan --backfill ${field}, and write their value in the migration.ts it writes; db update cannot take --backfill.`,
   };
 }
 

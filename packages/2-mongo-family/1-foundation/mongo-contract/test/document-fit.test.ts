@@ -1,3 +1,4 @@
+import { Long } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { documentFitOf } from '../src/document-fit';
 import type { StoredDocument, TypedStoredValue } from '../src/stored-document';
@@ -80,6 +81,25 @@ describe('documentFitOf', () => {
     expect([problemsOf({ rank: int(2) }, schema), problemsOf({ rank: int(3) }, schema)]).toEqual([
       'fits',
       [[{ ...at('rank'), kind: 'value', value: 3 }]],
+    ]);
+  });
+
+  it('compares BSON values that JSON cannot hold by what they say', () => {
+    const at2026 = () => new Date('2026-01-01T00:00:00Z');
+    const later = new Date('2027-01-01T00:00:00Z');
+    const schema = closed({ at: { enum: [at2026()] }, size: { enum: [5] } });
+
+    expect(
+      problemsOf(
+        {
+          at: { type: 'date', value: at2026() },
+          size: { type: 'long', value: Long.fromNumber(5) },
+        },
+        schema,
+      ),
+    ).toBe('fits');
+    expect(problemsOf({ at: { type: 'date', value: later }, size: int(5) }, schema)).toEqual([
+      [{ ...at('at'), kind: 'value', value: later }],
     ]);
   });
 

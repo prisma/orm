@@ -36,7 +36,7 @@ const origin = users('from', {});
 const live = [schemaCollection('users')];
 
 const NOT_FILLED = (field: string) =>
-  `Plan with --backfill ${field} and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.`;
+  `Plan the change with prisma migration plan --backfill ${field}, and write their value in the migration.ts it writes; db update cannot take --backfill.`;
 
 function warnings(result: ReturnType<typeof plan>) {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));

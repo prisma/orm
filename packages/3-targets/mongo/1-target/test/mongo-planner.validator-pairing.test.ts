@@ -288,7 +288,7 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
           {
             kind: 'MIGRATION.REQUIRED_FIELD_NOT_FILLED',
             summary: 'New required field "Task.note" gets no value in the existing documents',
-            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan with --backfill Task.note and write their value in migration.ts. With db update, which cannot take --backfill, plan the change with migration plan instead.',
+            why: 'The database may still have documents of a model or variant that is no longer in the contract, and a temporary value would be written into them too. So the documents already in the collection will not have the field, and applying the migration stops if any of them fail the new validator. Plan the change with prisma migration plan --backfill Task.note, and write their value in the migration.ts it writes; db update cannot take --backfill.',
           },
         ],
       },

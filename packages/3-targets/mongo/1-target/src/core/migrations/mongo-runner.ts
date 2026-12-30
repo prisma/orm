@@ -709,6 +709,8 @@ const NEXT_STOP_TEXT =
 interface MigrationOfOperation {
   readonly space: string;
   readonly dirName: string | undefined;
+  /** The storage hash of the contract the migration starts from. */
+  readonly from: string | undefined;
 }
 
 /**
@@ -743,20 +745,18 @@ function newTemporaryName(collection: string): string {
   return `give the model that uses collection ${collection} another temporary name in the contract source, one the database does not have`;
 }
 
-/**
- * The directory name of the migration whose operations hold the one at `operationIndex`:
- * `undefined` for an edge with none, as `db update` makes, or with no edge for it.
- */
-function migrationDirNameAt(
+/** The migration that the operation at `operationIndex` of a space's plan belongs to; without a `dirName` when no migration directory holds it. */
+function migrationAt(
+  space: string,
   edges: readonly AggregateMigrationEdgeRef[],
   operationIndex: number,
-): string | undefined {
+): MigrationOfOperation {
   let end = 0;
-  for (const edge of edges) {
-    end += edge.operationCount;
-    if (operationIndex < end) return edge.dirName === '' ? undefined : edge.dirName;
+  for (const { dirName, from, operationCount } of edges) {
+    end += operationCount;
+    if (operationIndex < end) return { space, dirName: dirName === '' ? undefined : dirName, from };
   }
-  return undefined;
+  return { space, dirName: undefined, from: undefined };
 }
 
 /** The `createCollection` call of a create with no after-check, which no run can skip, for an operation that is one. */
@@ -1008,24 +1008,31 @@ function onlyUnknownFields(
 function unknownFieldsAdvice(
   collection: string,
   { ofNoKind, neededElsewhere }: UnknownFields,
-  source: OperationSource,
+  migration: MigrationOfOperation,
 ): readonly string[] {
+  const source = sourceOf(migration);
   const updates = ofNoKind
     .map(
       (field) =>
         `{ q: { ${JSON.stringify(field)}: { $exists: true } }, u: { $unset: { ${JSON.stringify(field)}: "" } }, multi: true }`,
     )
     .join(', ');
-  const command = {
-    contract: 'db update',
-    appMigration: 'migration plan',
-    extensionMigration: undefined,
-  }[source];
   const owner =
     ofNoKind.length === 0 && neededElsewhere.every((path) => path.length > 1)
       ? '<ValueObject>'
       : '<Model>';
-  const one = ofNoKind.length + neededElsewhere.length === 1;
+  const renamed =
+    ofNoKind.length + neededElsewhere.length === 1 ? 'it was renamed' : 'one was renamed';
+  const rename = `--rename ${owner}.<old field>:${owner}.<new field>`;
+  const keepValues = {
+    contract: [
+      `If ${renamed}, keep the values: plan the change with prisma db update ${rename}. When Prisma has no copy of the contract the database is at, that command says how to store it.`,
+    ],
+    appMigration: [
+      `If ${renamed}, and no other database has applied this migration, keep the values: copy any code you wrote in the migration.ts of ${migration.dirName}; then delete that directory; then plan the change again with prisma migration plan --from ${migration.from} ${rename}, adding any other statements you planned it with.`,
+    ],
+    extensionMigration: [],
+  }[source];
   return [
     ...(ofNoKind.length === 0
       ? []
@@ -1037,11 +1044,7 @@ function unknownFieldsAdvice(
       : [
           `If the values of ${quotedList(neededElsewhere.map((path) => path.join('.')))} can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs.`,
         ]),
-    ...(command === undefined
-      ? []
-      : [
-          `If ${one ? 'it was renamed' : 'one was renamed'}, keep the values: plan the change with ${command} --rename ${owner}.<old field>:${owner}.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it.`,
-        ]),
+    ...keepValues,
   ];
 }
 
@@ -2408,10 +2411,7 @@ export class MongoMigrationRunner {
               plan: operations,
               skips,
               prismaContractSpace: isPrismaContractSpace(space),
-              source: sourceOf({
-                space,
-                dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
-              }),
+              source: sourceOf(migrationAt(space, options.migrationEdges, operationIndex)),
             },
           );
           if (result.failure) return result.failure;
@@ -2440,10 +2440,11 @@ export class MongoMigrationRunner {
           );
           if (failing !== undefined) {
             const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
-            const migration: MigrationOfOperation = {
+            const migration: MigrationOfOperation = migrationAt(
               space,
-              dirName: migrationDirNameAt(options.migrationEdges, operationIndex),
-            };
+              options.migrationEdges,
+              operationIndex,
+            );
             return (
               renameTargetExistsRefusal(operation, failing, ran(operationIndex), migration) ??
               createTargetExistsRefusal(operation, failing, ran(operationIndex), migration) ??
@@ -3029,7 +3030,7 @@ export class MongoMigrationRunner {
         : misfitSentences(fit, () => kindNamesOf(contract, collection, after))),
       ...(unknownFields === undefined
         ? []
-        : unknownFieldsAdvice(collection, unknownFields, source)),
+        : unknownFieldsAdvice(collection, unknownFields, position.migration)),
       ...(kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape))
         ? [
             `${unknownFields === undefined ? 'It may' : 'That document may also'} belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.`,

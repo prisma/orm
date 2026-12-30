@@ -11,8 +11,6 @@ const MAY_BE_REMOVED =
   'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
 const MAY_STILL_BE_REMOVED =
   'That document may also belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
-const STORE_THE_CONTRACT =
-  'When Prisma has no copy of the contract the database is at, that command says how to store it.';
 const REMOVE_NOTE =
   'db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true } }, u: { $unset: { "note": "" } }, multi: true }], bypassDocumentValidation: true }).';
 const BY_HAND =
@@ -24,8 +22,8 @@ function onlyFrom(field: string): string {
   return `If the values of "${field}" can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs.`;
 }
 
-function renameWith(command: string, owner = '<Model>', which = 'it was renamed'): string {
-  return `If ${which}, keep the values: plan the change with ${command} --rename ${owner}.<old field>:${owner}.<new field>. ${STORE_THE_CONTRACT}`;
+function renameWith(owner = '<Model>', which = 'it was renamed'): string {
+  return `If ${which}, keep the values: plan the change with prisma db update --rename ${owner}.<old field>:${owner}.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it.`;
 }
 
 /** The message with the document's `_id` and the query, which repeats the validator, left out. */
@@ -131,7 +129,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
           `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
-          renameWith('db update'),
+          renameWith(),
           MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           RUN_AGAIN,
@@ -197,7 +195,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'It has _id <id>. That document has "level", a field the new validator does not name.',
           onlyFrom('level'),
-          renameWith('db update'),
+          renameWith(),
           MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           BY_HAND,
@@ -231,7 +229,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'This validator change changes what "home" accepts. It has _id <id>. That document has "home.zip", a field the new validator does not name.',
           onlyFrom('home.zip'),
-          renameWith('db update', '<ValueObject>'),
+          renameWith('<ValueObject>'),
           'Find them all with <query>.',
           BY_HAND,
           RUN_AGAIN,
@@ -259,7 +257,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
           'It has _id <id>. That document has "level", a field the new validator does not name, and has "note", a field the new validator does not name.',
           `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
           onlyFrom('level'),
-          renameWith('db update', '<Model>', 'one was renamed'),
+          renameWith('<Model>', 'one was renamed'),
           MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           RUN_AGAIN,
@@ -285,7 +283,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
           onlyFrom('note'),
-          renameWith('db update'),
+          renameWith(),
           MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           BY_HAND,
@@ -327,7 +325,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
           onlyFrom('note'),
-          renameWith('db update'),
+          renameWith(),
           'Find them all with <query>.',
           BY_HAND,
           RUN_AGAIN,
@@ -352,7 +350,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
           `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, with a dataTransform in the migration's migration.ts, or in mongosh: ${REMOVE_NOTE}`,
-          renameWith('migration plan'),
+          'If it was renamed, and no other database has applied this migration, keep the values: copy any code you wrote in the migration.ts of 20261201T0000_plan; then delete that directory; then plan the change again with prisma migration plan --from origin --rename <Model>.<old field>:<Model>.<new field>, adding any other statements you planned it with.',
           'Find them all with <query>.',
           "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
           RUN_AGAIN,
@@ -390,6 +388,22 @@ describe('MongoMigrationRunner, the document check in a collection with several 
 
       expect(why).toContain(
         'That document holds "bug" in "type", a value the new validator does not allow there, and has "city", a field the new validator does not name.',
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'prints a value that JSON cannot hold as mongosh takes it',
+    async () => {
+      const at = { enum: [new Date('2026-01-01T00:00:00Z')] };
+
+      const why = await whyOf(closed({ at: {} }, []), closed({ at }, ['at']), {
+        at: new Date('2027-01-01T00:00:00Z'),
+      });
+
+      expect(why).toContain(
+        'That document holds ISODate("2027-01-01T00:00:00.000Z") in "at", a value the new validator does not allow there.',
       );
     },
     timeouts.spinUpMongoMemoryServer,
