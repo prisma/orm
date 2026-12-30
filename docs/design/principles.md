@@ -1,7 +1,7 @@
 ---
 type: Principles
 title: "Principles"
-description: "The principles on which Prisma ORM is built, each with its reason, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject."
+description: "The principles on which Prisma ORM is built, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject."
 x-belongs-to: /README.md
 ---
 
@@ -9,7 +9,7 @@ x-belongs-to: /README.md
 
 > **This page is binding.** If the product differs from it, one of the two is wrong. Find out which before you change either. It belongs to [The documents of Prisma ORM](../README.md). <!-- recall -->
 
-These are the principles on which Prisma ORM is built. The first group explains how it is put together: what everything works from, and how the core, the targets and the extensions share the work. The second group explains what its users can rely on. Each principle comes with its reason.
+These are the principles on which Prisma ORM is built. The first group explains how it is put together: what everything works from, and how the core, the targets and the extensions share the work. The second group explains what its users can rely on.
 
 What the architecture is for stands in the [Overview](overview.md#what-the-architecture-is-for), and where Prisma ORM is going in the [vision](00-purpose/vision.md). The page of each [subject](overview.md#more-on-this-subject) says what the principles mean for its part. The [glossary](glossary.md) defines the terms. A few recur here: the *contract* says what exists in an application's database, and what the application requires of it. A *family* is a kind of database, such as SQL, a *target* is the support for one database, such as PostgreSQL, and its *adapter* translates queries into what that database understands. An *extension* is a package that adds features, such as pgvector. In a wider sense, every part that is built on the public interface is one, also a target ([Extensions](subjects/extensions.md)).
 
@@ -19,7 +19,7 @@ What the architecture is for stands in the [Overview](overview.md#what-the-archi
 
 The contract is the center of gravity. A single canonical `contract.json` defines what exists, what's allowed, and what's expected. Both planes ingest the same deterministic data: the *control plane*, which changes databases, and the *execution plane*, which runs queries. The control plane verifies two hashes of the contract, the *storage hash* and the *profile hash* of the capabilities that it requires, against the *contract signature*, the record in the database of the contract that it matches, before acting. The SQL runtime compares the storage hash, and the profile hash when the contract has one, once, on its first use of the database, and warns on a difference. Contracts carry no executable logic; they are data that gates execution ([ADR 006](../architecture%20docs/adrs/ADR%20006%20-%20Dual%20Authoring%20Modes.md), [ADR 010](../architecture%20docs/adrs/ADR%20010%20-%20Canonicalization%20Rules.md), [ADR 021](../architecture%20docs/adrs/ADR%20021%20-%20Contract%20Signature%20Storage.md), [ADR 096](../architecture%20docs/adrs/ADR%20096%20-%20TS-authored%20contract%20parity%20%26%20purity%20rules.md)).
 
-So a contract contains no functions, for example, and no tool has to run the application's code to learn what its database looks like. A fact about the database that several parts need stands in the contract, where all of them read it.
+So a contract contains no functions, for example, and no tool except the one that emits the contract has to run the application's code to learn what its database looks like.
 
 ### Plans are the product
 
@@ -83,7 +83,7 @@ A fault should be found at the earliest step that can detect it. Fast, targeted 
 
 Prisma ORM shows what it will do before it does it, checks its own work afterwards, and asks before it destroys anything. This is what lets people and agents hand work to it.
 
-The answer can be given beforehand. A migration carries the consent that was given when it was planned, and somebody can record in a database that losses are permitted there. Then no command asks a second time ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). Prisma never plans a loss to which nobody has agreed.
+Consent can be given beforehand, when a migration is planned, or for a database ([ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)). Prisma never plans a loss to which nobody has agreed.
 
 ### Advice the user can follow
 

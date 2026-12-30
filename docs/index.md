@@ -9,7 +9,7 @@ okf_version: "0.3"
 
 # Principles
 
-* [Principles](design/principles.md) - The principles on which Prisma ORM is built, each with its reason, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject.
+* [Principles](design/principles.md) - The principles on which Prisma ORM is built, in two groups. How it is built: for example, everything works from the contract, and the core stays small while the targets carry what is specific to a database. What users can rely on: for example, nothing happens behind their back, and no warning gives advice that they can't follow. What the principles mean for one part belongs to the page of its subject.
 
 # Glossary
 
@@ -40,7 +40,7 @@ okf_version: "0.3"
 
 # Policy
 
-* [Governance](design/policies/governance.md) - Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to "Releases", and what may break to "Versions and support".
+* [Governance](design/policies/governance.md) - Who decides on changes to Prisma ORM, and what a contribution has to meet before it is merged. For example, one team of maintainers owns the whole repository, and one of them has to approve each pull request. Decisions on the architecture are recorded in ADRs, which are corrected in place when a decision changes, and each commit is signed off under the Developer Certificate of Origin, without a Contributor License Agreement. How a version is published belongs to "Releases", and what may break to "Versions and support".
 * [Releases](design/policies/releases.md) - How a version is published, by whom, and how the way there is protected: rights of the CI workflows, provenance, licenses and dependencies of what is published, release notes. For example: only a workflow on the main branch publishes. What a version number says belongs to "Versions and support".
 * [Supply chain](design/policies/releases/supply-chain.md) - How the way from the source to a published package is protected. For example, each package declares the license Apache-2.0 and is published with a provenance attestation, no workflow may use `pull_request_target`, and new versions of dependencies wait some days before we take them, except for security updates. Who publishes, and in which steps, belongs to "Releases". How a contribution from outside is judged belongs to "Governance".
 * [Versions and support](oss/versioning.md) - What a version number and a maturity level say, what stays compatible, how long a version is supported, and which version ranges applications and extensions use. For example, an application built on what is Generally Available upgrades to any later 8.x release without changes, with five exceptions. How a version is published belongs to "Releases". Which versions of databases and runtimes are supported today belongs to "Supported platforms".

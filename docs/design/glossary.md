@@ -141,7 +141,7 @@ Framework components are composed into stacks via `create*Stack()` functions. Th
 
 ### Contract IR
 
-The [contract](#contract) in memory, as a tree of frozen class instances, while `contract.json` is the same contract on disk. It isn't a second representation with a content of its own: authoring produces it directly, validation and emission work on it, and reading `contract.json` back gives it again without loss. It has no trace of the source from which it was made. What a target adds to its instances only for behavior at run time isn't written to the file. See [ADR 182](../architecture%20docs/adrs/ADR%20182%20-%20Unified%20contract%20representation.md).
+The [contract](#contract) in memory, as a tree of frozen class instances, while `contract.json` is the same contract on disk. It isn't a second representation with a content of its own: authoring produces it directly, validation and emission work on it, and reading `contract.json` back gives it again without loss. `contract.json` has no trace of the source from which it was made. What a target adds to its instances only for behavior at run time isn't written to the file. See [ADR 182](../architecture%20docs/adrs/ADR%20182%20-%20Unified%20contract%20representation.md).
 
 ### Emission
 

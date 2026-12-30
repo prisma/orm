@@ -1,6 +1,6 @@
 # Architecture decision records
 
-An ADR records a decision, why it was made, and which designs lost. The page of each [subject](../../README.md) lists the ADRs on it. The [governance page](../../design/policies/governance.md#where-a-decision-is-written-down) says when to write one, and [how to change a decision](../../design/policies/governance.md#changing-a-decision).
+An ADR records a decision as it is now, why it was made, and which designs lost. If the decision changes, its ADR is corrected in place, and no new one is written. The page of each [subject](../../README.md) lists the ADRs on it. The [governance page](../../design/policies/governance.md#where-a-decision-is-written-down) says when to write one, and [how to change a decision](../../design/policies/governance.md#changing-a-decision).
 
 **Some ADRs hold only in part, or describe something that was never built.** A note at the top of an ADR or a section wins over the text below it. Not every such ADR has a note yet, so before you rely on a command, a setting or an API that an ADR names, check that it exists.
 

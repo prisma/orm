@@ -21,7 +21,7 @@ Each part has one responsibility:
 | --- | --- | --- |
 | *Family*, such as SQL | What databases with a common query language and model share | Everything about a single dialect |
 | *Target* | What the database is: its types and values, its kinds of entities, its migrations, and which capabilities each version provides | Rendering queries |
-| *Adapter* | Turning a query into what the database understands, always in the same way and safely: values are passed as parameters, and names are quoted by fixed rules, so that neither can become SQL. It maps the database's errors to Prisma's, and brings what the database explains about a query into one form | Connections and transactions. It declares no capabilities |
+| *Adapter* | Turning a query into what the database understands, always in the same way. On SQL, parameters are passed safely, and names are quoted and escaped by fixed rules. It maps the database's errors to Prisma's, and brings what the database explains about a query into one form | Connections and transactions. It declares no capabilities |
 | *Driver* | Connections, transactions and sending; whether several streams run at the same time; which capabilities the connection provides | Anything about the dialect |
 | *Extension pack* | Codecs and operations | Capabilities, of which it declares none |
 | *Lane* | Plans | Executing them |
@@ -32,11 +32,11 @@ Each part has one responsibility:
 ### Principles
 
 - **Thin core, fat targets.** The core defines stable abstractions and validation, and targets and adapters implement the specifics.
-- **Branch on capabilities, not on the target.** Lanes and the runtime read the capabilities that the contract requires, and remain unaware of the database. The components for MongoDB declare none, so its contracts require none. Even a branch on a capability is the second choice: a lane rather states what it means, and lets the adapter find the way. Code that needs a certain extension uses the helpers that this extension exports, and no string with its name.
+- **Branch on capabilities, not on the target.** Lanes and the runtime read the capabilities that the contract requires, and remain unaware of the database. The components for MongoDB declare none, so its contracts require none. Even a branch on a capability is the second choice: a lane rather states what it means, and the adapter renders it. Code that needs a certain extension uses the typed helpers that this extension exports.
 - **The contract, the adapter and the driver must agree on the target.** The contract names its target and family, and each component names its own. A combination that doesn't match is refused, and never tried. Which adapter and driver are used is a matter of configuration, and not part of the contract.
 - **Deterministic lowering.** For the same contract and the same query, an adapter must always render the same output. Hashes of plans, tests that compare the exact SQL, and agents who predict a result all depend on it ([ADR 016](../../architecture%20docs/adrs/ADR%20016%20-%20Adapter%20SPI%20for%20Lowering.md)).
 - **One call, one execution unit.** A plan is one SQL statement, or one command on MongoDB. This makes execution predictable and lets it be verified.
-- **A reader who stops early leaves nothing behind.** If an application stops reading the rows of a query, the driver closes what is still open on the server and gives the connection back. Doing so twice does no harm.
+- **A reader who breaks off leaves nothing behind.** If an application breaks out of the loop over the rows or calls `return()`, the driver closes what is still open on the server, and gives back the connection if it took one for this query. Doing so twice does no harm. A write runs to its end. Nobody notices a reader who only stops reading.
 - **A target that extends another replaces only what differs.** It reuses the other's implementations and copies no code. MariaDB is built this way on MySQL ([ADR 325](../../architecture%20docs/adrs/ADR%20325%20-%20MariaDB%20is%20its%20own%20target%20that%20extends%20the%20MySQL%20target.md)).
 - **A database gets a family of its own unless it shares a real interface with others.** SQL databases share a query language and the relational model. "Document databases" share no such thing, so MongoDB is its own family.
 
@@ -53,7 +53,7 @@ export interface Adapter<Query, Contract, Statement> {
 
 An adapter is a service: the package of a target exports a function that creates it, and its class stays private ([Packages and layering](packages-and-layering.md#a-service-with-state-interface-and-factory-function)).
 
-**One descriptor brings all of this together.** Each target describes itself in a single object, with one property for each interface that the framework may call: planning migrations, reading and writing contracts, verifying a schema. There is no second register beside it. If the framework needs another interface, the descriptor gets one more property, and the targets and the code that exist stay as they are. A target that is built on another takes over its descriptor and replaces single properties.
+**One descriptor brings all of this together.** Each target describes itself in a single object, with one property for each interface that the framework may call: planning migrations, reading and writing contracts, verifying a schema. There is no second register beside it. If the framework needs another interface, the descriptor gets one more property, and the targets and the code that exist stay as they are. A target that is built on another can take over its descriptor and replace single properties.
 
 **Use an adapter** when shared code needs behavior at run time that varies with the target. **Don't use one** in these cases:
 
