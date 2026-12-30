@@ -208,7 +208,7 @@ To try the change in one pull request, install its preview from [pkg.pr.new](htt
 
 Build your extension on the platform packages: `@prisma/orm-framework`, `@prisma/orm-toolchain`, `@prisma/orm-family-*` and `@prisma/orm-target-*`. List each one your code uses as a peer dependency, and again as a development dependency for your own build. Never depend on an `@internal/*` package; those are not published.
 
-Which range to write on each:
+Which range we recommend on each:
 
 | Situation | Range | Example |
 | --- | --- | --- |
