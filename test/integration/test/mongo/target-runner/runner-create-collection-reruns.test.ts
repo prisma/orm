@@ -43,7 +43,7 @@ function validated(
     extensions: {},
     meta: {},
     roots: {},
-    models: {},
+    domain: { namespaces: { unbound: { models: {} } } },
     storage: {
       storageHash,
       namespaces: {
