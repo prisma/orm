@@ -28,7 +28,7 @@ Prisma 8 changes the schema of the application by one of two *strategies*. `migr
 | `migrate` | Runs the migrations on a path through the migration graph, from the contract that the database's signature names to the target | `db migrate`, and a deploy with Prisma Composer, our deployment tool |
 | `reconcile` | Plans the operations that are necessary to make the live schema satisfy a contract, runs them, and signs the database with this contract | `db update`. `db init` does the same with operations that only add to the schema, and fails if the contract needs others, or if the signature names another contract.[^POS-38172] `db sign` runs no operation: it checks that the schema satisfies the contract, and signs |
 
-[^POS-38172]: **POS-38172.** `db init` must run only operations that add to the schema, and fail if the contract needs any other, or if a signature names another contract. *Applies to:* Every run of `db init`, on every target, also for the migrations of an extension.
+[^POS-38172]: **POS-38172.** `db init` must run only operations that add to the schema, and fail if the contract needs any other, or if a signature names another contract. *Applies to:* Every run of `db init`, on every target, also for the migrations of an extension. *Why:* [Migrations](../migrations.md#what-every-command-has-to-respect)
 
 
 **Migrations are for databases whose schema changes have to be controlled, above all to preserve the data.** Their operations stand in the repository before they run, so a team can review them, and try them on a copy of the data. A migration can also say what happens to the data: how values are converted when the type of a field changes, or which value existing rows get in a field that becomes required. `db update` plans its operations only when it runs, and has no file in which somebody could write this down. So it refuses `--backfill`, and `--convert` of a field, and names the `migration plan` to run instead.
@@ -39,6 +39,8 @@ Prisma 8 changes the schema of the application by one of two *strategies*. `migr
 
 
 **The price of `db update` is the way by migrations.** The signature can then name a contract at which no migration starts or ends, and `db migrate` refuses such a database.[^POS-62109] Nor does `db update` run the data changes of the migrations that it passes over. So use it freely on a database that never has to be moved by `db migrate`, and not in between on one that does. For the development database this is ordinary work, because `migration plan` starts at its `db` ref, and prints the way back if this contract isn't in the graph ([ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)). Any other database gets back by migrations that lead to its present contract and on from it, or is moved by `db update` from then on ([ADR 307](../../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)).
+
+[^POS-62109]: **POS-62109.** `db migrate` must refuse, before it runs an operation, if a signature in the database names a contract that is not in the migration graph of its contract space. *Applies to:* Every contract space, on every target, also in a dry run. An extension that ships no migrations is the exception. `migration status` only warns. *Why:* [ADR 218](../../../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md)
 
 **`db update` neither reads the migration graph nor writes a migration.**[^POS-40320] It plans from the live schema, whatever contract the signature names.[^POS-69522] So it also corrects drift, such as a column that somebody dropped by hand. If the repository has a snapshot of the contract that the signature names, `db update` uses it, for example to name what would be lost and to recognize what was renamed ([Migration System](../../../architecture%20docs/subsystems/7.%20Migration%20System.md#the-origin-of-db-update)).
 
@@ -108,9 +110,9 @@ A refusal is `MIGRATION.DATA_PROTECTION_FORBIDS`. In the database and in a ref f
 
 ### `db sign --force`
 
-The signature has a hash of the capabilities which the contract requires. So when a project changes this list, each database has to be signed again, although its schema stays as it is and needs no migration.[^POS-34207] `db sign` does this, and a database that permits only `migrate` refuses it.
+The signature has a hash of the capabilities which the contract requires. So when a project changes this list, each database has to be signed again, although its schema stays as it is and needs no migration.[^POS-34207] `db sign` does this, and a database that permits only `migrate` refuses it. (A MongoDB contract lists no capabilities.)
 
-[^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every database. `db sign` signs it again. *Why:* [Migrations](../migrations.md#the-graph)
+[^POS-34207]: **POS-34207.** After the list of capabilities that a contract requires has changed, each database that was signed for the old list must be signed again, and needs no migration for this. *Applies to:* Every SQL database. `db sign` signs it again. *Why:* [Migrations](../migrations.md#the-graph)
 
 
 **`db sign --force` signs such a database, and is the one exception to the change policy.** It still checks that the schema satisfies the contract, and changes neither the schema nor the policies.[^POS-74780] Some upgrades of Prisma ORM need it, too, for example one that changes how hashes are computed ([ADR 332](../../../architecture%20docs/adrs/ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
