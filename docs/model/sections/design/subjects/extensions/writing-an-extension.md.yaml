@@ -40,7 +40,7 @@
   hash: "ba5949cb"
   entries: "POS-21294 6a1ca0c7, POS-25242 75fcfba4, POS-31174 46955079, POS-35551 01ca606f, POS-48633 33482b28, POS-76716 992f4f2d, POS-93595 3f786cc5"
 - heading: "Prisma ORM never silently replaces an extension's function with its own"
-  hash: "965e9e75"
+  hash: "23cf30d9"
   entries: "POS-34457 9873d87b, POS-40765 30d0eaf3, POS-41102 0fa2490a, POS-50626 aac994c8, POS-59886 7ed344ca, POS-78653 2e7221a0, POS-91747 2ae5ed73"
 - heading: "Community packages should be named `prisma-orm-<name>` and list the keyword `prisma-orm-extension`"
   hash: "382e1cda"
