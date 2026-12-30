@@ -238,7 +238,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       'not authorized on shop to execute command { createIndexes: "users" }',
     );
     const buildCanFail = 'The build can still fail, and MongoDB then removes the index.';
-    const otherOptions = 'MongoDB has the index with other options than this operation gives it.';
+    const otherOptions = 'MongoDB has the index with other options than this op gives it.';
     const noRight =
       'The user lacks the createIndex right on database shop, which the built-in role readWrite includes.';
     const whenEnded = 'So the run cannot wait for the build, and goes on only once it has ended.';
@@ -748,7 +748,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     const result = await execute(harness, [copy, createIdIndex]);
 
     expect(result.assertNotOk().why).toContain(
-      `${asked} The next run skips an operation whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.`,
+      `${asked} The next run skips an op whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.`,
     );
   });
 });
@@ -1385,7 +1385,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       });
 
       expect(result.assertNotOk().nextActions?.[0]?.label).toBe(
-        'Only if the operations that this migration has already run can run again without harm: to have the index as email_1, drop users_email: the next run creates email_1',
+        'Only if the ops that this migration has already run can run again without harm: to have the index as email_1, drop users_email: the next run creates email_1',
       );
     });
   });

@@ -1305,10 +1305,10 @@ function rerunText(runAgain: string, before: Ran): string {
 function repeatedOperationsText({ operations, skips }: Ran): string | undefined {
   if (operations.length === 0) return undefined;
   if (!skips) {
-    return 'With postchecks or idempotency checks turned off, the next run repeats each operation that already ran.';
+    return 'With postchecks or idempotency checks turned off, the next run repeats each op that already ran.';
   }
   return operations.some((operation) => operation.postcheck.length === 0)
-    ? 'The next run skips an operation whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.'
+    ? 'The next run skips an op whose check shows it already ran, and repeats one with no check, such as a copy in a dataTransform.'
     : undefined;
 }
 
@@ -1316,7 +1316,7 @@ function repeatedOperationsText({ operations, skips }: Ran): string | undefined 
 function rerunCondition({ operations, skips }: Ran): string | undefined {
   if (operations.length === 0) return undefined;
   if (!skips) {
-    return 'Only if the operations that this migration has already run can run again without harm';
+    return 'Only if the ops that this migration has already run can run again without harm';
   }
   return operations.some((operation) => operation.postcheck.length === 0)
     ? IF_UNCHECKED_MAY_REPEAT
@@ -2035,8 +2035,7 @@ function unfinishedIndexFailure(
   const lacksRight = isUnauthorizedError(refusal)
     ? `The user lacks the createIndex right on ${refusedDatabase(refusal)}, which the built-in role readWrite includes.`
     : undefined;
-  const reason =
-    lacksRight ?? 'MongoDB has the index with other options than this operation gives it.';
+  const reason = lacksRight ?? 'MongoDB has the index with other options than this op gives it.';
   const lacksRightOn = isUnauthorizedError(refusal) ? refusedDatabase(refusal) : undefined;
   const stopped = (
     state: string,
