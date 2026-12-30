@@ -316,11 +316,11 @@ The settings a database records for itself as a whole, one record per database, 
 
 ### Change Policy
 
-The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+The strategies a database may be changed by, recorded in the database's [database config](#database-config) (`prisma.config` on PostgreSQL, `prisma_config` on the other targets): `migrate` (walk the migration graph with `db migrate`) and `reconcile` (plan and apply the difference to a contract with `db update` or `db init`, or sign the database with `db sign`). A database that changes only through reviewed migrations, such as production, records `["migrate"]`; a database that records nothing permits both. `db init`, `db update` and `db sign` refuse a database whose change policy lacks `reconcile`, and `db migrate` refuses one whose change policy lacks `migrate`, with `MIGRATION.CHANGE_POLICY_FORBIDS`. A [ref](#ref-contract-ref) declares the change policy its database should have; see [data protection policy](#data-protection-policy) for how declared and recorded policies are kept in agreement. Unrelated to [control policy](../architecture%20docs/adrs/ADR%20224%20-%20Control%20Policy%20—%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md), which says whether Prisma 8 may write a given database object. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
 
 ### Data Protection Policy
 
-Whether a change to a database may lose data or widen who can read or write rows, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`; an access change in a recorded migration is recognised by the target from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [ADR 320](../architecture%20docs/adrs/ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+Whether a change to a database may lose data or remove row-level security, recorded in the database beside the [change policy](#change-policy) as two settings: `dataLoss` (`data-loss-forbidden`, `data-loss-with-consent`, `data-loss-permitted`) and `accessWidening` (`access-widening-forbidden`, `access-widening-with-consent`, `access-widening-permitted`). `with-consent` is the default and is today's behaviour: `db update` asks before a loss, and a migration carries the consent given when it was planned, for the losses `migration plan` wrote; a loss written by hand into a migration was never consented to. Under `forbidden`, `db update` refuses the change even with `--delete` or `--allow`, `db migrate` refuses a run containing a migration that does it, and `migration plan --to <ref>` refuses to write one when the ref declares it; each fails with `MIGRATION.DATA_PROTECTION_FORBIDS` before anything runs. Under `permitted`, `db update` does not ask. A loss is an operation whose class is `destructive`. `accessWidening` covers disabling row-level security and dropping a policy, on PostgreSQL, and not creating or replacing a policy; the target recognises them from the operation's structure, so one written as raw SQL is not seen. A [ref](#ref-contract-ref) declares the policies its database should have; `db migrate --to <ref>` and `db update --to <ref>` fail with `MIGRATION.POLICY_MISMATCH` when they differ from the database's, and write the ref's policies into the database only when given `--permit-policy-change`. See [Changing a database](subjects/migrations/changing-a-database.md#which-changes-a-database-allows).
 
 ### Namespace
 
@@ -362,7 +362,7 @@ A unit of intent that takes the database from one **contract** to another. On di
 
 ### Migrate (verb)
 
-The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the contract the database's signature names to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` is forward-only — it never reverses, never rewinds, never resets.
+The act of advancing a *live database instance* along the migration graph. The canonical command is `prisma db migrate [--to <contract>]`: walks from the contract the database's signature names to the named target contract, executing each migration on the live database. When the target is a [ref](#ref-contract-ref) that declares policies, `migrate` also brings the database to that ref's [change policy](#change-policy) and [data protection policy](#data-protection-policy), with the consent of `--permit-policy-change`. `migrate` never runs a migration backwards: to return to an earlier contract, a further migration leads there.
 
 ### Migration Graph
 
@@ -370,7 +370,7 @@ The directed graph of contracts (nodes) connected by migrations (edges). Built b
 
 ### Ref (Contract Ref)
 
-A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`{hash, invariants}`, plus an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have); the contract it names resolves through the shared content-addressed store at `migrations/snapshots/<hex>/contract.json` by that hash. Refs are environment-named (`production`, `staging`) and describe *where CD will `migrate --to` next* in that environment. The default `db` ref records dev-database checkpoint state for offline planning; it is written by `db init`, `db update` and `db migrate` from the config outside CI ([ADR 343](../architecture%20docs/adrs/ADR%20343%20-%20db%20init%20and%20db%20update%20advance%20the%20db%20ref%20by%20the%20rule%20db%20migrate%20follows.md)), and by `db sign`. Managed via `prisma migration ref set|list|delete`; `migration ref set <name> <other-ref>` promotes, giving the ref the other ref's contract and the invariants of both. Its `invariants` are added and deleted with `prisma migration ref invariant add|delete` ([ADR 350](../architecture%20docs/adrs/ADR%20350%20-%20A%20person%20changes%20the%20invariants%20a%20ref%20requires%20with%20migration%20ref%20invariant%2C%20and%20a%20promotion%20keeps%20both%20refs'%20invariants.md)); its `policies` are read and written with `prisma migration ref policy show|set|delete` or by editing the file, and change a database only when its owner applies them in a deploy ([ADR 334](../architecture%20docs/adrs/ADR%20334%20-%20A%20person%20changes%20the%20policies%20a%20ref%20declares%20by%20hand%20or%20with%20migration%20ref%20policy.md)). See [ADR 218 — Refs with paired contract snapshots](../architecture%20docs/adrs/ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md) (paired-snapshot part superseded — see its Status note) and [ADR 240 — Contract snapshots live in a content-addressed store](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md).
+A named pointer at a contract, stored as `migrations/<space>/refs/<name>.json` (`hash`, `invariants`, and an optional `policies` declaring the [change policy](#change-policy) and [data protection policy](#data-protection-policy) its database should have). The contract resolves by its hash through the store at `migrations/snapshots/` ([ADR 240](../architecture%20docs/adrs/ADR%20240%20-%20Contract%20snapshots%20live%20in%20a%20content-addressed%20store.md)). Teams usually name a ref after an environment (`production`, `staging`), and `db migrate --to <ref>` takes the database of that environment to the contract that the ref names. The `db` ref records the contract with which the development database was last signed. See [Refs](subjects/migrations/refs.md).
 
 A ref is a specific kind of [contract reference](#contract-reference) — the named, file-backed, persistent kind.
 
@@ -387,7 +387,7 @@ Two different things, which share the word.
 
 ### Ledger
 
-An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+An append-only audit log, per database, of what changed it and when: executed migrations, and the changes that `db init` and `db update` plan themselves, whose rows name no migration. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
 
 ### Contract store
 
@@ -433,8 +433,9 @@ The argument grammar for "name a migration" (used by `migration show <m>`, `migr
 
 | Form | Meaning |
 | --- | --- |
-| `<hash>` or `<hash-prefix>` | Bare hex, matched against migration hashes |
+| `<hash>` or `<hash-prefix>` | Bare hex (6+ chars), matched against migration hashes |
 | `<migration-dir-name>` | The migration directly |
+| `<migration-dir-path>` | The same as the directory name: a path to the migration's directory |
 
 The CLI distinguishes contract-grammar input where a migration is expected (or vice versa) with a "wrong grammar" diagnostic naming the right verb-grammar pair.
 
@@ -444,27 +445,27 @@ A read-only live-database operation that verifies the database satisfies the con
 
 ### `migration check`
 
-A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Fine-grained discrimination uses PN codes:
+A read-only filesystem operation that verifies on-disk migration packages are internally consistent and the graph is well-formed. Shape: `migration check [<m>]` — per-migration with the argument; graph-wide without. Exit codes: `0` (OK), `2` (PRECONDITION — bad argument or unknown migration), `4` (INTEGRITY_FAILED — one or more checks failed). Which check failed is said by the code:
 
-| PN code | Meaning |
+| Code | Meaning |
 | --- | --- |
-| `PN-MIG-CHECK-001 HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
-| `PN-MIG-CHECK-002 MANIFEST_INCOMPLETE` | `migration.json` or `ops.json` missing on disk |
-| `PN-MIG-CHECK-003 ORPHAN_MIGRATION` | Migration has no graph-connecting predecessor |
-| `PN-MIG-CHECK-004 DANGLING_REF` | Ref points at a contract hash absent from the graph |
-| `PN-MIG-CHECK-005 EDGE_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
-| `PN-MIG-CHECK-006 SNAPSHOT_UNREADABLE` | Migration's snapshot store entry exists but cannot be parsed |
-| `PN-MIG-CHECK-007 SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
-| `PN-MIG-CHECK-008 ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
-| `PN-MIG-CHECK-009 UNMATERIALISED_EXTENSION` | An extension is declared in `extensions` but has no on-disk migrations directory |
-| `PN-MIG-CHECK-010 HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
-| `PN-MIG-CHECK-011 HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
-| `PN-MIG-CHECK-012 REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
-| `PN-MIG-CHECK-013 TARGET_MISMATCH` | A contract space targets a different database than the project |
-| `PN-MIG-CHECK-014 STORAGE_ELEMENT_CONFLICT` | A storage element is claimed by more than one contract space |
-| `PN-MIG-CHECK-015 CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
+| `MIGRATION.CHECK_HASH_MISMATCH` | Recomputed migration hash disagrees with stored value |
+| `MIGRATION.CHECK_FILE_MISSING` | `migration.json` or `ops.json` missing on disk |
+| `MIGRATION.CHECK_UNREACHABLE_MIGRATION` | Migration has no graph-connecting predecessor |
+| `MIGRATION.CHECK_DANGLING_REF` | Ref points at a contract hash absent from the graph |
+| `MIGRATION.CHECK_SNAPSHOT_HASH_MISMATCH` | Migration's `metadata.to` disagrees with its snapshot store entry's `storageHash` |
+| `MIGRATION.CHECK_SNAPSHOT_UNPARSEABLE` | Migration's snapshot store entry exists but cannot be parsed |
+| `MIGRATION.CHECK_NOOP_SELF_EDGE` | Migration's source equals its target (`from === to`) with no data invariant — a true no-op self-edge |
+| `MIGRATION.CHECK_ORPHAN_SPACE_DIR` | A contract-space directory exists on disk but no extension declares it |
+| `MIGRATION.CHECK_DECLARED_BUT_UNMIGRATED` | An extension is declared in `extensions` but has no on-disk migrations directory |
+| `MIGRATION.CHECK_HEAD_REF_MISSING` | A contract space is missing its `refs/head.json` head ref |
+| `MIGRATION.CHECK_HEAD_REF_NOT_IN_GRAPH` | A contract space's head ref points at a hash absent from its migration graph |
+| `MIGRATION.CHECK_REF_UNREADABLE` | A contract space's ref file is corrupt or unparseable |
+| `MIGRATION.CHECK_TARGET_MISMATCH` | A contract space targets a different database than the project |
+| `MIGRATION.CHECK_SPACE_DISJOINTNESS_VIOLATION` | A storage element is claimed by more than one contract space |
+| `MIGRATION.CHECK_CONTRACT_UNREADABLE` | A contract space's on-disk contract cannot be read or deserialized |
 
-Codes `001`/`002` are reported per package across every contract space (the app space plus extensions); `007`–`015` are aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run in the graph-wide form. Does not consult the database.
+`CHECK_UNREACHABLE_MIGRATION`, `CHECK_DANGLING_REF`, `CHECK_SNAPSHOT_HASH_MISMATCH` and `CHECK_SNAPSHOT_UNPARSEABLE` are app-space on-disk graph and snapshot checks. `CHECK_HASH_MISMATCH` and `CHECK_FILE_MISSING` are reported per package across every contract space (the app space plus extensions). The others are the aggregate, cross-space checks (self-edge plus layout / head-ref / contract / disjointness drift) that run only in the graph-wide form. Does not consult the database.
 
 ---
 

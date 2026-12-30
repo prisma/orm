@@ -52,7 +52,7 @@ MigrationCLI.run(import.meta.url, AddPhoneNotNull);
 Production declares which data invariants it requires by listing them on the ref:
 
 ```json
-// migrations/refs/prod.json
+// migrations/app/refs/prod.json
 { "formatVersion": 1, "hash": "…", "invariants": ["backfill-user-phone"] }
 ```
 

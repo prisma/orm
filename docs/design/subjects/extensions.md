@@ -73,7 +73,7 @@ An extension also has limits on what it may cost. Emitting a contract takes time
 - [ADR 272: Packages contribute collection methods computed from a model](../../architecture%20docs/adrs/ADR%20272%20-%20Packages%20contribute%20collection%20methods%20computed%20from%20a%20model.md): A package can add methods to the ORM client's collections, worked out from each model, such as a search for each full-text index. They stand under `using`: `db.orm.public.Post.using.post_search(q)`. The package chooses the names, and the same name from two packages is an error. It may only use contract data that it introduces or that every contract of its target has. Only for SQL databases.
 - [ADR 328: A library integration uses only published entrypoints, and its models live in the application's contract](../../architecture%20docs/adrs/ADR%20328%20-%20A%20library%20integration%20uses%20only%20published%20entrypoints%20and%20its%20models%20live%20in%20the%20application%20contract.md): A package that connects an outside library, such as `@prisma/orm-better-auth`, imports only packages that Prisma publishes, as exact peer dependencies. The library's tables are models in the application's own contract, not in a contract space. The package reports missing models, and adds them to the Prisma schema only when the developer asks. It never changes the database's tables.
 
-**Undivided Page**
+**Design Doc**
 
 - [Ecosystem Extensions & Packs](../../architecture%20docs/subsystems/6.%20Ecosystem%20Extensions%20%26%20Packs.md): Decides what an extension may contribute, when it ships a contract of its own, how an application's foreign keys refer to an extension's tables, and that there are no feature flags. Explains how a pack is built and where its code is loaded.
 
