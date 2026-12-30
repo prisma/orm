@@ -130,9 +130,9 @@ A run does read snapshots for three other purposes: for the contract that a ref 
 
 [^POS-74967]: **POS-74967.** A comment in SQL that an author writes by hand must not be able to swallow the statement around it. *Applies to:* SQL that stands inside a larger statement, on every SQL target. It is set apart, so that a comment at its end reaches no further. Where it converts or copies the values of a column, it must be a single expression, which is checked when `migration.ts` runs.
 
-The values in a query for data are never written into the SQL.[^POS-53346] They stand beside the SQL in `ops.json`, and the driver passes them to the database as parameters.
+Prisma ORM never writes the values in a query for data into the SQL.[^POS-53346] They stand beside the SQL in `ops.json`, and reach the driver separately, as parameters.
 
-[^POS-53346]: **POS-53346.** The values in a query for data must stand beside the SQL in `ops.json` and reach the database as parameters. *Applies to:* Every SQL target. They are never written into the SQL.
+[^POS-53346]: **POS-53346.** The values in a query for data must stand beside the SQL in `ops.json` and reach the driver separately, as parameters. *Applies to:* Every SQL target. Prisma ORM never writes them into the SQL. How the driver gets them to the database is its own affair.
 
 ## For which databases a migration can be planned
 
