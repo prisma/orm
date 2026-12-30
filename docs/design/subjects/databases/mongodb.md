@@ -49,11 +49,11 @@ model Article {
 
 This could nearly be the schema for a SQL database. Models, fields and relations have the same form in the contract.[^POS-86568] Only the part about storage names collections instead of tables, and it says little more than which field is stored under which name.[^POS-86568]
 
-[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Applies to:* Every contract. A tool can read the models of any contract without knowing the database. *Why:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-the-models-their-storage-and-the-required-capabilities), [Databases](../databases.md#somebody-who-adds-a-database-writes-a-target-and-at-most-a-family)
+[^POS-86568]: **POS-86568.** Only the part of a contract on storage may have another form for another family. *Applies to:* Every contract. A tool can read the models of any contract without knowing the database. *Why:* [The contents of contract.json](../data-contract/contract-json.md#contractjson-has-separate-sections-for-the-models-their-storage-and-the-required-capabilities), [Databases](../databases.md#a-new-database-needs-a-new-target-and-sometimes-a-new-family)
 
-## The contract says which data is stored inside the document of another model
+## The contract says which data is embedded in a document and which is referenced
 
-On SQL, data that belongs together is often spread over several tables. In MongoDB, it is usual to store it in one document. The contract therefore says which data stands inside other data ([Data contract](../data-contract.md#a-record-of-a-model-has-an-identity-and-a-value-object-such-as-an-address-is-only-a-part-of-a-record)):[^POS-28199]
+On SQL, data that belongs together is often spread over several tables. In MongoDB, it is usual to store it in one document. The contract therefore says which data stands inside other data ([Data contract](../data-contract.md#models-have-an-identity-and-value-objects-such-as-an-address-dont)):[^POS-28199]
 
 [^POS-28199]: **POS-28199.** The contract must say which data is stored inside the document of another model. *Applies to:* Every contract for MongoDB: as a value object without an identity, or as an owned model with one. A reference leads to another collection instead.
 
@@ -61,7 +61,7 @@ On SQL, data that belongs together is often spread over several tables. In Mongo
 - **An owned model** has an identity, but is stored inside another one. If the comments of a post have IDs of their own, `Comment` can be a model whose *owner* is `Post`. An application reaches comments only through their post.[^POS-92904]
 - **A reference** leads to another collection, as from a post to its author.
 
-[^POS-92904]: **POS-92904.** An application must reach the records of an owned model only through their owner. *Applies to:* Owned models on MongoDB, such as comments that are stored inside a post. *Why:* [Data contract](../data-contract.md#a-record-of-a-model-has-an-identity-and-a-value-object-such-as-an-address-is-only-a-part-of-a-record)
+[^POS-92904]: **POS-92904.** An application must reach the records of an owned model only through their owner. *Applies to:* Owned models on MongoDB, such as comments that are stored inside a post. *Why:* [Data contract](../data-contract.md#models-have-an-identity-and-value-objects-such-as-an-address-dont)
 
 Each model is stored in exactly one place.[^POS-88126] If a user's document is also to show the titles of their posts, so that they can be read faster, it stores copies. These are value objects, and the post itself stays in its own collection.[^POS-88126]
 
@@ -79,14 +79,14 @@ A model from which queries can start needs a collection of its own, and so does 
 
 An article in the example is a *variant* of `Post`: it has all the fields of a post, and also `summary`. Different documents in one collection are usual in MongoDB, so a variant is always stored in the collection of its base.[^POS-12510] The field `kind`, the *discriminator*, says which variant a document is. Since the base says where the documents are, a variant has no owner of its own.[^POS-12510]
 
-[^POS-12510]: **POS-12510.** A variant must always be stored in the collection of its base, and have no owner of its own. *Applies to:* Every variant on MongoDB. *Why:* [The contents of contract.json](../data-contract/contract-json.md#the-variants-of-a-model-such-as-two-kinds-of-payment-list-only-the-fields-that-they-add)
+[^POS-12510]: **POS-12510.** A variant must always be stored in the collection of its base, and have no owner of its own. *Applies to:* Every variant on MongoDB. *Why:* [The contents of contract.json](../data-contract/contract-json.md#a-variant-lists-only-the-fields-that-it-adds-to-its-base)
 
 An index of a variant applies only to the documents of this variant.[^POS-21627] A model with variants can't be stored inside another one, because the ORM client reads and writes only the fields of the base there.[^POS-49257] Nor can a variant own models: the client would read and write only those that belong to the base.[^POS-49257] A value object on a variant works.
 
 [^POS-21627]: **POS-21627.** An index of a variant must apply only to the documents of this variant. *Applies to:* Every variant on MongoDB.
 [^POS-49257]: **POS-49257.** A model with variants must not be stored inside another one, and a variant must not own models. *Applies to:* MongoDB, because the ORM client would read and write only the fields or models of the base. A value object on a variant works.
 
-## MongoDB checks each new document against a validator that comes from the contract
+## MongoDB validates documents with a validator derived from the contract
 
 By itself, MongoDB accepts any document in any collection. But a collection can be given a *validator*, a description that each new or changed document has to match. Prisma ORM derives one from the contract for each collection that it manages, and migrations keep it up to date.[^POS-28549] So a program that writes to the database without Prisma ORM is checked, too.
 
@@ -109,7 +109,7 @@ Several models can share a collection without being variants of each other. A do
 [^POS-11293]: **POS-11293.** A document in a collection that several models share must match one of these models. *Applies to:* MongoDB, for models that aren't variants of each other.
 [^POS-50242]: **POS-50242.** If several models share a collection without being variants of each other, Prisma ORM must not plan to rename or remove a field in one of them if another one has it, too. *Applies to:* MongoDB. A rename that all these models make at once, to the same new name, is planned. The author can move the models to separate collections, or write the change into the migration by hand.
 
-## Queries look like those on PostgreSQL, and keep MongoDB's own operations
+## The ORM client is used much as on SQL, and adds MongoDB's native operations
 
 The ORM client chains the same calls, and the ORM clients for MongoDB and for SQL databases are meant to be symmetrical, and not identical.[^POS-62198] Where MongoDB has a usual way of its own, that way is kept.[^POS-15548] An update can add to a number in the document, for example, instead of assigning the result.[^POS-88626] Every read is an aggregation pipeline, MongoDB's list of steps, and the query builder puts such pipelines together.[^POS-34762] [Queries on MongoDB](../queries/mongodb.md) explains this.
 
@@ -126,7 +126,7 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 [^POS-72992]: **POS-72992.** The design of the runtime must leave room for change streams, which have no end, unlike the result of a query. *Applies to:* MongoDB. It is no promise that an application can open such a stream.
 
-## MongoDB enforces no references and fills in no default values, so the application or the ORM client has to
+## MongoDB enforces no references and fills in no default values
 
 **References aren't enforced.** If a user is deleted, their posts stay, and still name the user as their author.[^POS-88806] Prisma ORM doesn't delete or change them, and doesn't prevent the deletion.[^POS-88806] The application has to do this itself.[^POS-88806]
 
@@ -141,7 +141,7 @@ MongoDB can also report changes to the data as they happen, in a *change stream*
 
 [^POS-91106]: **POS-91106.** Only an `ObjectId` may be left out as an ID, and TypeScript must ask for an ID of any other type unless it is generated. *Applies to:* MongoDB, which fills in an `ObjectId` itself.
 
-## As on MySQL, a failed migration isn't undone, and is run again
+## MongoDB can't roll back a schema change
 
 MongoDB has a schema that migrations can change: collections with their options, indexes, and validators. Migrations are planned, reviewed and run as on SQL ([Migrations](../migrations.md)).[^POS-37762]
 

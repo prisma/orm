@@ -16,17 +16,35 @@ x-belongs-to: /design/subjects/command-line.md
 
 In the name of a command, the subject comes first, and then what is done or shown: `contract emit`, `db sign`, `migration graph`.[^POS-85757] The parts are separated by spaces.[^POS-75732] The first word is short, `db` and not `database`.[^POS-99452] If a subject has something of its own to work on, there is a further word, as in `migration ref set`.
 
+[^POS-85757]: **POS-85757.** The name of a command must begin with its subject, followed by what is done or shown. *Applies to:* Every command, such as `contract emit`, `db sign` and `migration graph`. If a subject has something of its own to work on, there is a further word, as in `migration ref set`. Setting up a project belongs to none of these subjects, and is `orm init`. *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
+[^POS-75732]: **POS-75732.** The words of a command's name must be separated by spaces, and never by a colon. *Applies to:* Every command. *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
+[^POS-99452]: **POS-99452.** The first word of a command's name should be short, such as `db` and not `database`. *Applies to:* Every group of commands.
+
 - A long flag is written in small letters with hyphens, such as `--dry-run`.[^POS-65589] A flag that switches something on can be switched off with `--no-`, as in `--no-interactive`.[^POS-13456]
 - Only flags that are used all the time have a short form: `-v`, `-q`, `-y`, `-h` and `-V`.[^POS-17821]
 - A number is given without a unit. For a duration, the unit is in the name of the flag, as in `--timeout-ms`.[^POS-55193]
 - These flags have the same meaning in all commands: `--json`, `--quiet`, `--verbose`, `--trace`, `--interactive`, `--yes`, `--color` and `--config`, and `--db` in those that connect to a database.[^POS-53389]
 - A flag counts more than an environment variable that means the same.[^POS-51774]
 
+[^POS-65589]: **POS-65589.** A long flag must be written in small letters with hyphens. *Applies to:* Every flag, such as `--dry-run`.
+[^POS-13456]: **POS-13456.** A flag that switches something on must be switched off with `--no-` before its name. *Applies to:* Every flag without a value that has an opposite, such as `--interactive` and `--no-interactive`.
+[^POS-17821]: **POS-17821.** Only `-v`, `-q`, `-y`, `-h` and `-V` may exist as short forms, because only flags that are used all the time have one. *Applies to:* Every command.
+[^POS-55193]: **POS-55193.** A number in a flag must be given without a unit, and for a duration, the name of the flag must contain the unit. *Applies to:* Every flag that takes a number, such as `--timeout-ms`.
+[^POS-53389]: **POS-53389.** `--json`, `--quiet`, `--verbose`, `--trace`, `--interactive`, `--yes`, `--color` and `--config` must have the same meaning in all commands. *Applies to:* Every command. The same applies to `--db` in those that connect to a database.
+[^POS-51774]: **POS-51774.** A flag must count more than an environment variable that means the same. *Applies to:* Every command, for example `--config` more than `PRISMA_CONFIG`.
+
 The help of a command says what the command does, names its flags with their short forms and defaults, and shows one or two examples that can be copied.[^POS-99506] If somebody mistypes a command, the error suggests those that are written nearly the same.[^POS-37215]
+
+[^POS-99506]: **POS-99506.** The help of a command must say what the command does, name its flags with their short forms and defaults, and show one or two examples that can be copied. *Applies to:* Every command.
+[^POS-37215]: **POS-37215.** If somebody mistypes a command, the error must suggest those that are written nearly the same. *Applies to:* Every command that doesn't exist, if there is one with a similar name.
 
 ## A removed command gives an error that names its replacement
 
 A command or a flag that is Generally Available isn't removed within a major version. If another one replaces it, both work until the next major version, and the old one is marked as deprecated ([Versioning](../../../oss/versioning.md#what-stays-compatible)).[^POS-79270] After it has been removed, a user who types it, or a script that still has it, gets more than "unknown command": the error names the new form.[^POS-81037] It exits with `2`, and doesn't run the new command.[^POS-30558] It is a hint, and not a second name for the same command.
+
+[^POS-79270]: **POS-79270.** A command or a flag that is replaced must go on working until the next major version, marked as deprecated. *Applies to:* Commands and flags that are Generally Available. What was replaced before Prisma 8 was released, such as `migration apply`, only gives an error. *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
+[^POS-81037]: **POS-81037.** If a command or a flag that was removed has a replacement, the error for the old form must name the new one. *Applies to:* Every command and flag, so that a user or a script gets more than "unknown command". *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
+[^POS-30558]: **POS-30558.** The error for a removed command must exit with `2` and not run the new command. *Applies to:* Every removed command and flag that has a replacement, because the error is a hint, and not a second name for the same command. *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
 
 `migration apply`, for example, was replaced by `db migrate --to <contract>` before Prisma 8 was released, and its error says so.
 
@@ -34,7 +52,13 @@ A command or a flag that is Generally Available isn't removed within a major ver
 
 A command doesn't find out by itself whether it runs in a terminal. All commands ask through one shared part, and this part decides whether somebody can answer, and what happens if not.[^POS-76087] So all commands behave alike here.
 
+[^POS-76087]: **POS-76087.** A command must ask only through the part that all commands share, and must not find out by itself whether it runs in a terminal. *Applies to:* Every command. The shared part decides whether somebody can answer, and what happens if not.
+
 A question and its flag are added in the same change.[^POS-34459] If the answer has a sensible default, the question declares it, and `--yes` accepts it.[^POS-89215] If the command fails because an input is missing, the error lists the missing flags in `meta.missingFlags`.[^POS-34231]
+
+[^POS-34459]: **POS-34459.** Every question of a command must also have a flag that answers it, added in the same change. *Applies to:* Every command, because a script and an agent can't answer a question. *Why:* [Command line](../command-line.md#every-question-of-a-command-can-also-be-answered-with-a-flag)
+[^POS-89215]: **POS-89215.** `--yes` must accept the default of each question that has one, and answer no other question. *Applies to:* Every command. A question about consent has no default. *Why:* [Command line](../command-line.md#every-question-of-a-command-can-also-be-answered-with-a-flag), [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
+[^POS-34231]: **POS-34231.** If an input is missing and nobody can answer, `meta` of the error must name it: flags in `missingFlags`, questions about a loss or a change of access in `unanswered`, and the name for `--confirm` in `consentToken`. *Applies to:* Every command that stops because it can't ask. *Why:* [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
 
 Many commands need no questions at all, such as `contract emit`, `db verify`, `db migrate` and `migration check`.
 
@@ -45,7 +69,17 @@ Many commands need no questions at all, such as `contract emit`, `db verify`, `d
 - **Several things can be at stake,** because the plan of the command may lose more than one, or change access more than once. The command asks about each before it writes or runs anything.[^POS-18522][^POS-10944][^POS-70927] It allows the answers that fit: `--delete` accepts the loss, `--rename` or `--convert` keeps the data, and `--allow` accepts a change of access. Each flag names what it is about.[^POS-56725] In a terminal, the question has named it already, so the user only types the answer.
 - **Only one thing is at stake.** The user types its name, or passes it with `--confirm`.[^POS-26728] If the command could ask, this flag counts only together with `--no-interactive` or `--yes`.[^POS-97730]
 
+[^POS-18522]: **POS-18522.** If several things would be lost, the command must ask about each of them. *Applies to:* `db update` and `migration plan`, for each model, each field and each thing in the database that no model describes. The models of a namespace that the contract no longer has can be answered together. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-10944]: **POS-10944.** Under the level `with-consent`, `db update` must have the user's consent to each operation that the setting covers before it runs anything. *Applies to:* The settings `dataLoss` and `accessWidening`, in every contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete` or `--allow`. If no flag gives it and nobody can answer the prompt, the command fails. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-70927]: **POS-70927.** `migration plan` must have the user's consent to each operation that loses data before it writes a migration. *Applies to:* The application's contract space, on every target. Consent is an answer at the prompt, or a flag such as `--delete`. The command doesn't ask about operations that `accessWidening` covers, because the migration can be reviewed before it runs. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-56725]: **POS-56725.** Consent to a loss of data must be consent to exactly this loss, which the question or the flag names. *Applies to:* `db update` and `migration plan`. With the name of a namespace that the contract no longer has, `--delete` covers all its models, but not a table there that no contract describes. A program that calls the control client can accept every loss in advance. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-26728]: **POS-26728.** A command with a single thing at stake must have the user type its name, or take the name with `--confirm`. *Applies to:* Such as `orm init`, if files of the project would be replaced, and `contract infer`. Where the plan of a command may lose several things, as in `migration plan` and `db update`, each has a question and a flag of its own. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes), [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
+[^POS-97730]: **POS-97730.** `--confirm` must count only if the command can't ask, or together with `--yes`. *Applies to:* Every command with a single thing at stake. Otherwise it asks all the same, so a script that is started from a terminal passes `--no-interactive` or `--yes` with it. *Why:* [What a script can rely on](what-a-script-can-rely-on.md#if-nobody-can-answer-a-command-stops-and-lists-the-missing-flags)
+
 In both cases, an answer names what it is about. This can also be a whole namespace, if the contract no longer has it: `--delete` or `--rename` with its name covers its models. There is no flag that consents to whatever may be at stake, such as a `--force`.[^POS-71024] `db sign` has a flag of this name, but it consents to no loss. It signs a database although its [change policy](../migrations/changing-a-database.md) permits only migrations, and still checks the schema first.[^POS-74780]
+
+[^POS-71024]: **POS-71024.** No command may have a flag that consents to whatever may be at stake, such as a `--force`. *Applies to:* Every command. `db sign` has a flag `--force`, but it consents to no loss. The control client can be told in advance to accept every loss. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-74780]: **POS-74780.** `db sign --force` signs a database whose change policy permits only migrations, and must override nothing else: it still checks that the database matches the contract, and changes no schema and no policy. *Applies to:* Every target.
 
 A question about consent has to meet three conditions:
 
@@ -53,16 +87,30 @@ A question about consent has to meet three conditions:
 - **A name that the user types belongs to exactly this thing,** as far as the call allows. The name of the folder does, for a new `orm init`. The name of the product or the kind of database doesn't, because the same answer would then permit a loss in every project.[^POS-66637]
 - **One `--confirm` answers one question.** A command that asks twice needs two.[^POS-82959]
 
+[^POS-60019]: **POS-60019.** A question about consent must say what would be lost or replaced, and a command that can't say it must fail and not ask. *Applies to:* Every such question: item by item, or in clear words, such as "this will overwrite all generated files". *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-66637]: **POS-66637.** A name that the user types to consent must belong to exactly the thing that is at stake, as far as the call allows. *Applies to:* Every command with a single thing at stake. The name of the project's folder does, for a new `orm init`. The name of the product or the kind of database doesn't, because the same answer would then permit a loss in every project.
+[^POS-82959]: **POS-82959.** One `--confirm` must answer only one question. *Applies to:* Every command that takes this flag.
+
 **Overwriting or removing the generated files of a project needs consent as well,** as when `orm init` is run again, and so does replacing the contract source, as in `contract infer`.[^POS-70798] In these cases, the commands don't ask:
+
+[^POS-70798]: **POS-70798.** A command must have the user's consent before it replaces or removes the generated files or the contract source of a project. *Applies to:* Every command, with these exceptions: `contract infer` replaces a contract source that is unchanged since `orm init`, `contract print --output` replaces the file that the user has named, and `orm init` replaces an existing `.env.example`. `contract emit` writes `contract.json` and `contract.d.ts` anew each time, because it is made for this.
 
 - `contract infer` replaces the contract source that `orm init` has written, if it is unchanged.[^POS-11215]
 - `contract print --output` replaces the file that the user has named, and `orm init` replaces an existing `.env.example`. Both warn of it.[^POS-90983] `contract print` refuses if the file is the contract source, the config or an emitted file.[^POS-39393]
 
+[^POS-11215]: **POS-11215.** Before `contract infer` replaces a contract source, the user must type the path of the file, or a script must pass it with `--confirm`. *Applies to:* Every file at the place to which the command writes, unless it is still unchanged as `orm init` has written it. *Why:* [Command line](../command-line.md#users-consent-to-each-specific-data-loss-never-with---yes)
+[^POS-90983]: **POS-90983.** `contract print --output` must warn if it replaces a file, and `orm init` if it replaces `.env.example`. *Applies to:* These two commands. They don't ask.
+[^POS-39393]: **POS-39393.** `contract print --output` must refuse to replace the contract source, the config or an emitted file. *Applies to:* `contract print`.
+
 **`db sign` is an exception on purpose.** It replaces the signature of a database without asking.[^POS-56644] It has checked before that the schema satisfies the contract, so the new signature can only say what is true of the database, and the report names the old one.
+
+[^POS-56644]: **POS-56644.** `db sign` may replace the contract signature of a database without asking, and its report must name the old one. *Applies to:* `db sign`, because it has checked before that the schema satisfies the contract. This is the exception to the rule that something is replaced only with the user's consent.
 
 ## The reports of all commands have the same tone, symbols, colors and levels of detail
 
 A report goes to standard error, and is written for somebody who wants to go on with their work:[^POS-11276]
+
+[^POS-11276]: **POS-11276.** A command must write its report for people to standard error, and its data to standard output. *Applies to:* Every command. The data are the data lines, or with `--json` the JSON document. Nothing else goes to standard output, and data never goes to standard error. *Why:* [Command line](../command-line.md#reports-go-to-standard-error-and-data-to-standard-output)
 
 - **It is friendly, polished and short.** Symbols such as `✔`, `✖` and `⚠` are used, and no emojis.[^POS-38928] Each color has a fixed meaning: green for success, red for an error, yellow for a warning.[^POS-90775] Only `orm init` has a banner.[^POS-17449]
 - **Colors and progress indicators, such as spinners, are left out where they can't be shown,** which means outside a terminal and in CI.[^POS-83663] With `--json` or `--quiet`, there is no progress either. The user can switch colors off with `NO_COLOR`, and force them with `--color`.
@@ -71,7 +119,19 @@ A report goes to standard error, and is written for somebody who wants to go on 
 - **Paths normally start from the current folder,** because they are easier to read.[^POS-55797]
 - **It has no secrets.** The address of a database is never shown with its password. Parameters appear as placeholders, and only `--trace` shows samples, from which secrets are removed.[^POS-97948]
 
+[^POS-38928]: **POS-38928.** A report must be friendly, polished and short, with symbols such as `✔` and no emojis. *Applies to:* The report of every command.
+[^POS-90775]: **POS-90775.** Each color in a report must have a fixed meaning: green for success, red for an error, and yellow for a warning. *Applies to:* The report of every command.
+[^POS-17449]: **POS-17449.** Only `orm init` may show a banner. *Applies to:* Every command. *Why:* [Command line](../command-line.md#reports-go-to-standard-error-and-data-to-standard-output)
+[^POS-83663]: **POS-83663.** A command must leave out colors and progress indicators outside a terminal and in CI. *Applies to:* The report of every command. The user can force colors with `--color`, and switch them off with `NO_COLOR`. With `--json` or `--quiet`, there is no progress in a terminal either. *Why:* [Command line](../command-line.md#reports-go-to-standard-error-and-data-to-standard-output)
+[^POS-56730]: **POS-56730.** A command must show progress only for work that may take long, and only after a tenth of a second. *Applies to:* The report of every command, for example while it connects to a database. Otherwise the indicator would flicker during fast work. Afterwards, the report says how long the work took.
+[^POS-50336]: **POS-50336.** `--quiet` must limit the report to errors, `--verbose` add times and the config that was found, and `--trace` internals such as stack traces. *Applies to:* The report of every command. The JSON document doesn't change with `--quiet` and `--verbose`.
+[^POS-55797]: **POS-55797.** Paths in the output of a command must start from the folder in which it was run. *Applies to:* The data lines, and normally the report. In the report, the steps of `contract print` and the notice on telemetry are exceptions. *Why:* [Command line](../command-line.md#reports-go-to-standard-error-and-data-to-standard-output), [What a script can rely on](what-a-script-can-rely-on.md#without---json-a-command-prints-one-tab-separated-line-for-each-result)
+[^POS-97948]: **POS-97948.** A command must never show a password or another secret. *Applies to:* Every output of a command. The address of a database is shown without its password. Parameters appear as placeholders, and only `--trace` shows samples, from which secrets are removed. *Why:* [Command line](../command-line.md#reports-go-to-standard-error-and-data-to-standard-output)
+
 A command that plans changes shows first what they are about: the target, how many operations there are, and which tables they concern. Then follows a line for each operation.[^POS-40180] The SQL is shown only if the user asks for it, with `--show-sql` or `--verbose`.[^POS-33615]
+
+[^POS-40180]: **POS-40180.** A command that plans changes must first show the target, the number of operations and the tables that they concern, and then a line for each operation. *Applies to:* The report of every such command, such as `migration plan` and `db update`.
+[^POS-33615]: **POS-33615.** A command that plans changes must show the SQL only if the user asks for it, with `--show-sql` or `--verbose`. *Applies to:* The report of every such command.
 
 ## Each command defines its output for a pipe and for `--json`
 
@@ -80,35 +140,72 @@ A run gives either the data lines or, with `--json`, the document with the resul
 - **Its data lines,** or, if it has none, the reason why. The definition of the command has to state one of the two.[^POS-22376]
 - **Its result for `--json`,** as a type from which the published schema is written.[^POS-79007] The tests compare the real output with it.[^POS-77370] If the result contains something that another command has already, it takes over the name.[^POS-19539]
 
+[^POS-22376]: **POS-22376.** The definition of a command must state its data lines, or the reason why it has none. *Applies to:* Every command.
+[^POS-79007]: **POS-79007.** The definition of a command must have a type for its result with `--json`, from which the published schema is written. *Applies to:* Every command.
+[^POS-77370]: **POS-77370.** The tests of a command must compare its real JSON with the published schema. *Applies to:* Every command. *Why:* [What a script can rely on](what-a-script-can-rely-on.md#with---json-every-command-prints-the-same-envelope-around-its-result)
+[^POS-19539]: **POS-19539.** The same thing must have the same name in the results of all commands. *Applies to:* Every `result` in JSON. A contract space is `spaceId`, a migration has `dirName`, `from` and `to`, and a path is named as a path. *Why:* [Command line](../command-line.md#with---json-a-command-prints-one-document-with-a-published-schema), [What a script can rely on](what-a-script-can-rely-on.md#with---json-every-command-prints-the-same-envelope-around-its-result)
+
 Data never goes to standard error, and nothing else to standard output.[^POS-11276] Decoration there would end up in every pipe and file that receives the output. [What a script can rely on](what-a-script-can-rely-on.md) has the rules for the content.
 
 ## A command claims an exit code of its own only if a script would act differently on it
 
 The numbers up to `3` mean the same in all commands, and no command gives them another meaning.[^POS-38231] For what a command was asked to look for, it may claim a number from `4` to `99`. It declares the number in its definition, and explains it in its help or in the README.[^POS-47716]
 
+[^POS-38231]: **POS-38231.** Exit codes up to `3` must mean the same in all commands. *Applies to:* Every command.
+[^POS-47716]: **POS-47716.** A command must declare its exit codes from `4` to `99` in its definition, and explain them in its help or in the README. *Applies to:* Every command that has one. *Why:* [Command line](../command-line.md#the-exit-code-tells-a-failed-command-from-one-that-found-a-problem)
+
 - **Every other failure exits with `2`.** A number of its own is only useful if somebody would react to it in another way.[^POS-69851]
 - **The number stands for a kind of outcome,** such as "the check has found differences", and not for a single cause. Causes have codes.[^POS-68679]
 - **Findings are returned as data, and never thrown as an error.**[^POS-17716] A command that has found something hasn't failed.
 - **From `100` on, the numbers belong to the operating system.**[^POS-45566]
 
+[^POS-69851]: **POS-69851.** A command should claim an exit code of its own only if a script would act differently on it, and otherwise exit with `2`. *Applies to:* Every command that fails or finds something. What it was asked to look for never gives `2`.
+[^POS-68679]: **POS-68679.** An exit code from `4` to `99` should stand for a kind of outcome, such as "the check has found differences", and not for a single cause. *Applies to:* Every command that has one. Causes have codes.
+[^POS-17716]: **POS-17716.** What a command was asked to look for and has found must be reported as a finding, a part of its result, and never as an error. *Applies to:* Every command whose job includes a check, such as `db verify` and `migration check`. If the command couldn't do its work, for example because it can't reach the database, this is an error. *Why:* [Command line](../command-line.md#the-exit-code-tells-a-failed-command-from-one-that-found-a-problem), [What a script can rely on](what-a-script-can-rely-on.md)
+[^POS-45566]: **POS-45566.** No command may claim an exit code from `100` on, because these belong to the operating system. *Applies to:* Every command.
+
 If the same kind of outcome appears in many commands, it can get a number that all share. This breaks the scripts that rely on the old number. For commands that are Generally Available, it is therefore possible only in a new major version, and the release notes have to announce it.[^POS-64520]
+
+[^POS-64520]: **POS-64520.** An exit code from `4` to `99` may get a meaning that all commands share only in a new major version, and the release notes must announce it. *Applies to:* Commands that are Generally Available, because scripts rely on the old number.
 
 ## Commands reach database-specific code only through the packages in the config
 
 The commands belong to the *framework*, which knows no database. So a command imports nothing from a family, a target or the runtime.[^POS-11368] What it needs of these, it calls through the packages that the config names. Such a package normally has separate entry points for the commands, `/control`, and for the application, `/runtime`.[^POS-35739] [Databases](../databases.md) explains what a family and a target are, and [Target descriptor, adapter and driver in detail](../databases/parts.md) which part has which task ([ADR 150](../../../architecture%20docs/adrs/ADR%20150%20-%20Family-Agnostic%20CLI%20and%20Pack%20Entry%20Points.md)). The one place in the commands that names databases is the list from which `orm init` offers a choice.
 
+[^POS-11368]: **POS-11368.** The commands must contain no code for a family or a database, and call what the packages in the config bring. *Applies to:* Every command. So their code imports nothing from a family, a target or the runtime. The one place that names databases is the list from which `orm init` offers a choice. *Why:* [Command line](../command-line.md#the-config-names-the-contract-source-the-database-and-the-extensions)
+[^POS-35739]: **POS-35739.** Each part of a target must have two descriptors in entry points of their own: `/control` for the commands and `/runtime` for queries. *Applies to:* Target descriptors, adapters and drivers. *Why:* [Target descriptor, adapter and driver in detail](../databases/parts.md#descriptors-can-be-imported-without-connecting-to-a-database)
+
 **If a command needs something that not every family can do,** such as drawing a schema as a tree, this is an optional ability. A family normally declares it by implementing it.[^POS-22999] The command asks through the [control client](../command-line.md#a-typescript-program-can-call-the-functions-behind-the-commands) whether the ability is there, and never which family it is.[^POS-20470] If it is missing, the error names the ability, because another family can get it at any time. One such ability, storing contracts in the database, depends on the target as well, and some operations look for it without the client ([ADR 344](../../../architecture%20docs/adrs/ADR%20344%20-%20Storing%20contracts%20in%20the%20database%20is%20a%20family%20capability%20that%20a%20project%20setting%20controls.md), [ADR 207](../../../architecture%20docs/adrs/ADR%20207%20-%20Family-instance%20capability%20views%20for%20the%20framework%20CLI.md)).
+
+[^POS-22999]: **POS-22999.** What makes sense only for some families must be an optional interface, and the commands must ask whether it is there, and never which family they have. *Applies to:* Every command, for example `contract infer`. If the interface is missing, the error names what is missing, and not the family. *Why:* [Command line](../command-line.md#the-config-names-the-contract-source-the-database-and-the-extensions), [Target descriptor, adapter and driver in detail](../databases/parts.md#some-commands-such-as-contract-infer-work-only-with-some-families)
+[^POS-20470]: **POS-20470.** A command must ask through the control client whether a family has an optional ability, and not look for it itself. *Applies to:* Every optional ability of a family. The one exception is storing contracts in the database: it depends on the target as well, and some operations look for it without the client.
 
 **If the contract uses an extension that the config doesn't name,** the command says so, and which one it is.[^POS-13123]
 
+[^POS-13123]: **POS-13123.** If the contract uses an extension that the config doesn't name, the command must say so, and name the extension. *Applies to:* Every command that works with a contract and the config.
+
 **What two commands need is a function that both use.**[^POS-92381] The interface of a family has two kinds of functions. An *action* does what a user has asked for, such as `verify` for `db verify`, and returns a report on it. A *primitive* does one step and returns only data. An action is made up of primitives, and never calls another action.[^POS-40798] When `db migrate` compares the schema with the contract at the end, it uses the same primitive as `db verify`, and not the action. Otherwise, one request of the user would be reported as two, for example in a log ([ADR 204](../../../architecture%20docs/adrs/ADR%20204%20-%20Domain%20actions%20vs%20composable%20primitives%20in%20the%20control%20plane.md)).
+
+[^POS-92381]: **POS-92381.** What two commands need must be a function that both use, and not a call of the one by the other. *Applies to:* Every command.
+[^POS-40798]: **POS-40798.** In the interface of a family, an action must use primitives, and never another action. *Applies to:* Actions stand for what a user wants, such as verifying a database, and report on it. Primitives only return data. *Why:* [Target descriptor, adapter and driver in detail](../databases/parts.md#some-commands-such-as-contract-infer-work-only-with-some-families)
 
 ## A command that is interrupted closes its connections before it ends
 
 If the user presses Ctrl+C, or the system asks the command to end, running work is stopped. The command then has three seconds to close its connections.[^POS-92107] If the user presses Ctrl+C a second time, it ends at once.[^POS-67072]
 
+[^POS-92107]: **POS-92107.** If the user presses Ctrl+C or the system asks a command to end, it must stop its work, and has three seconds to close its connections. *Applies to:* Every command.
+[^POS-67072]: **POS-67072.** If the user presses Ctrl+C a second time, the command must end at once. *Applies to:* Every command that is being interrupted.
+
 ## A program such as `prisma` includes all commands of Prisma ORM
 
 Prisma ORM doesn't publish a program of its own.[^POS-93628] `prisma` is developed in another repository, and includes the set of commands. Another program can include it, too, but only the whole of it.[^POS-37876] So the code of a command says neither where the command stands in the program nor how the program is called.[^POS-15383] If an error names a command to run, the name of the program is filled in when the error is shown.[^POS-45951]
 
+[^POS-93628]: **POS-93628.** Prisma ORM must not publish a program of its own, but only the set of its commands. *Applies to:* Every published package. `prisma` is developed in another repository, and runs the commands.
+[^POS-37876]: **POS-37876.** A program that includes the commands of Prisma ORM must include all of them. *Applies to:* `prisma`, which is developed in another repository and contains several of Prisma's tools, and every other program that includes them. *Why:* [Command line](../command-line.md#a-commands-name-begins-with-its-subject-as-in-prisma-contract-emit)
+[^POS-15383]: **POS-15383.** The code of a command must say neither where the command stands in the program nor how the program is called. *Applies to:* Every command, because several programs can include it.
+[^POS-45951]: **POS-45951.** The code that writes an error must not name the program in a command that it suggests: the name must be filled in when the error is shown. *Applies to:* Every error and finding of the commands. The code writes `{bin}` in this place, and no reader ever sees it.
+
 `prisma` needs the packages with the commands in one exact version.[^POS-31848] If the application lists the same version, a package manager normally installs one copy for both. If `prisma` has a copy of its own beside the application's, it refuses the commands of Prisma ORM, also if both copies have the same version.[^POS-92231] The config is made with the application's copy, and Prisma ORM doesn't recognize the values that another copy of it has made. In addition, a newer copy could write files that the older one can't read. The error names both copies and says how to get to a single one. Usually this means to install `prisma` in the project, and to update it together with the other packages ([ADR 329](../../../architecture%20docs/adrs/ADR%20329%20-%20An%20application%20lists%20the%20platform%20packages%20and%20our%20packages%20name%20each%20other%20as%20peers.md), [Packages and layering](../packages-and-layering.md)).
+
+[^POS-31848]: **POS-31848.** `prisma` must require the packages with the commands of Prisma ORM in one exact version. *Applies to:* Every release of `prisma`.
+[^POS-92231]: **POS-92231.** `prisma` must refuse the commands of Prisma ORM if it has a copy of their packages beside the application's, and its error must name both copies and say how to get to a single one. *Applies to:* Every project, also if both copies have the same version, because Prisma ORM doesn't recognize the values in a config that another copy has made.

@@ -16,6 +16,14 @@ A *migration* leads a database from one contract to another, and runs only if th
 - **Prisma ORM never resets or drops a database to repair it** ([ADR 307](../../architecture%20docs/adrs/ADR%20307%20-%20No%20recovery%20resets%20or%20drops%20a%20database.md)), and uses no shadow database ([ADR 364](../../architecture%20docs/adrs/ADR%20364%20-%20Prisma%20ORM%20does%20not%20use%20a%20shadow%20database.md)).
 - **If a change could mean several things, the user says which,** on the command line and not in the contract ([ADR 348](../../architecture%20docs/adrs/ADR%20348%20-%20Migration%20intent%20is%20stated%20on%20the%20command%20line%2C%20not%20in%20the%20contract.md)).
 
+## Prisma ORM reports a mistake as early as it can, and says what to do next
+
+This section comes with prisma/orm#31759.
+
+## A team can record in a database which changes are allowed there
+
+This section comes with prisma/orm#31759.
+
 <!-- recall:begin -->
 
 ## More on this subject
@@ -23,6 +31,7 @@ A *migration* leads a database from one contract to another, and runs only if th
 **Subject Page**
 
 - [Changing a database](migrations/changing-a-database.md): A placeholder for the page of this name that prisma/orm#31759 brings.
+- [The commands for migrations](migrations/commands.md): A placeholder for the page of this name that prisma/orm#31759 brings.
 - [Contract spaces](migrations/contract-spaces.md): A placeholder for the page of this name that prisma/orm#31759 brings.
 - [Drawing the migration graph](migrations/drawing-the-graph.md): How the graph of migrations is shown: lines, branches, labels. For example: `migration list`, `migration graph` and `migration status` draw the same tree. What the graph is belongs to "Migrations".
 - [Running a migration](migrations/running.md): A placeholder for the page of this name that prisma/orm#31759 brings.
