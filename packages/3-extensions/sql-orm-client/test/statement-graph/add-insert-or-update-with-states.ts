@@ -7,7 +7,7 @@ import type { Update } from '../../src/statement-graph/update';
 type InsertOrUpdateInputs = Parameters<Graph['addInsert']>[1] & Parameters<Graph['addUpdate']>[1];
 
 /** Stands in for `Graph.addInsert` and `Graph.addUpdate` in a test, and never leaves the `State` nodes out. */
-export function addWithStates(
+export function addInsertOrUpdateWithStates(
   this: Graph,
   node: Insert | Update,
   inputs: InsertOrUpdateInputs,

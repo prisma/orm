@@ -19,7 +19,7 @@ import { StatementNode } from '../../src/statement-graph/statement-node';
 import { UnionAll } from '../../src/statement-graph/union-all';
 import { Update } from '../../src/statement-graph/update';
 import { getTestContract } from '../helpers';
-import { addWithStates } from './add-with-states';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
 import { cascadeContract } from './cascade-contract';
 import { printGraph } from './print-graph';
 import {
@@ -48,7 +48,7 @@ const users = { namespaceId: 'public', tableName: 'users' };
 type Add = (graph: Graph, node: Insert | Update) => NodeId;
 const leavingStatesOut: Add = (graph, node) =>
   node instanceof Insert ? graph.addInsert(node, {}) : graph.addUpdate(node, {});
-const withStates: Add = (graph, node) => addWithStates.call(graph, node, {});
+const withStates: Add = (graph, node) => addInsertOrUpdateWithStates.call(graph, node, {});
 const graphOf = (
   add: Add,
   node: Insert | Update,
@@ -161,15 +161,15 @@ describe('Graph', () => {
         const left = graphOf(leavingStatesOut, node(), contract);
         const full = graphOf(withStates, node(), contract);
 
-        expect(left.graph.currentEntries().map(({ statesLeftOut }) => statesLeftOut)).toEqual([
-          true,
-        ]);
-        expect(full.graph.currentEntries()).toEqual(full.graph.entries());
+        expect(
+          left.graph.entriesWithoutAddingStates().map(({ statesLeftOut }) => statesLeftOut),
+        ).toEqual([true]);
+        expect(full.graph.entriesWithoutAddingStates()).toEqual(full.graph.entries());
         expect(left.id).toBe(full.id);
         expect(printGraph(left.graph, { state: true })).toBe(
           printGraph(full.graph, { state: true }),
         );
-        expect(left.graph.currentEntries()).toEqual(left.graph.entries());
+        expect(left.graph.entriesWithoutAddingStates()).toEqual(left.graph.entries());
       },
     );
 
@@ -188,7 +188,7 @@ describe('Graph', () => {
         const graph = newGraph();
         addWithState(graph, findUsers());
         add(graph, updateUsers({ email: 'a' }));
-        return graph.currentEntries();
+        return graph.entriesWithoutAddingStates();
       });
 
       expect(left).toEqual(full);

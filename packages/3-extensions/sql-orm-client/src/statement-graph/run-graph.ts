@@ -43,7 +43,7 @@ export function queryGraph<Row>(
 ): AsyncIterableResult<Row> {
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
-  const entries = graph.currentEntries();
+  const entries = graph.entriesWithoutAddingStates();
   const statementEntry = entryOfOnlyStatement(entries);
   if (statementEntry === undefined || statementEntry.id !== graph.result) {
     return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
@@ -99,7 +99,7 @@ async function runAllNodes<Row>(
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions | undefined,
 ): Promise<Outcome<Row>> {
-  const entries = graph.currentEntries();
+  const entries = graph.entriesWithoutAddingStates();
   checkNodes(graph, entries, ctx);
   const { runtime } = ctx;
   const check = entries.find(({ node }) => node instanceof WrittenRowCheck)?.node;

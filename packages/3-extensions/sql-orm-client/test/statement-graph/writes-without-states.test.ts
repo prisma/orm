@@ -5,7 +5,7 @@ import { type Entry, Graph } from '../../src/statement-graph/graph';
 import { State } from '../../src/statement-graph/state';
 import { createCollectionFor } from '../collection-fixtures';
 import { getTestContract, statedCapabilities, withCapabilities } from '../helpers';
-import { addWithStates } from './add-with-states';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
 
 const capabilitiesOf = {
   ...statedCapabilities,
@@ -43,9 +43,11 @@ async function namesOfNodesRunBy(
   capabilities: CapabilitySetName,
 ) {
   const ran: string[][] = [];
-  const currentEntries = Graph.prototype.currentEntries;
-  vi.spyOn(Graph.prototype, 'currentEntries').mockImplementation(function (this: Graph) {
-    const entries: readonly Entry[] = currentEntries.call(this);
+  const entriesWithoutAddingStates = Graph.prototype.entriesWithoutAddingStates;
+  vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (
+    this: Graph,
+  ) {
+    const entries: readonly Entry[] = entriesWithoutAddingStates.call(this);
     ran.push(entries.map(({ node }) => node.constructor.name));
     return entries;
   });
@@ -144,8 +146,8 @@ describe('the turn in which a write sends its statements and ends', () => {
     ['deleteAndCount()', (users) => byName(users).deleteAndCount()],
   ])('is the same whether State nodes are left out or not: %s', async (name, call) => {
     const turns = await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert');
-    vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(addWithStates);
-    vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(addWithStates);
+    vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(addInsertOrUpdateWithStates);
+    vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(addInsertOrUpdateWithStates);
 
     expect(turns).toEqual(await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert'));
     expect(turns).toHaveLength(name.endsWith('different fields') ? 3 : 2);

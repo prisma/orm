@@ -27,18 +27,18 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-import { addWithStates } from './add-with-states';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
 import { route } from './skipped-steps-switch';
 
-const { addInsert, addUpdate, currentEntries } = Graph.prototype;
+const { addInsert, addUpdate, entriesWithoutAddingStates } = Graph.prototype;
 vi.spyOn(Graph.prototype, 'addInsert').mockImplementation(function (this: Graph, ...args) {
-  return (route.full ? addWithStates : addInsert).apply(this, args);
+  return (route.full ? addInsertOrUpdateWithStates : addInsert).apply(this, args);
 });
 vi.spyOn(Graph.prototype, 'addUpdate').mockImplementation(function (this: Graph, ...args) {
-  return (route.full ? addWithStates : addUpdate).apply(this, args);
+  return (route.full ? addInsertOrUpdateWithStates : addUpdate).apply(this, args);
 });
-vi.spyOn(Graph.prototype, 'currentEntries').mockImplementation(function (this: Graph) {
-  const entries = currentEntries.call(this);
+vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (this: Graph) {
+  const entries = entriesWithoutAddingStates.call(this);
   if (entries.some(({ statesLeftOut }) => statesLeftOut)) route.ranWithoutStates = true;
   return entries;
 });
@@ -471,7 +471,7 @@ export async function compareRoutes(
           const full = await outcomeOf(call, chain);
           if (route.ranWithoutStates)
             expect.fail(
-              `${name}; call ${index}: the graph left State nodes out although route.full is set, so the two runs may be the same and prove nothing`,
+              `${name}; call ${index}: this test runs each call twice, as in production and with every State node added, and compares the results. The second run left State nodes out, too, so the comparison proves nothing. Check that this file still replaces every method of Graph that leaves State nodes out`,
             );
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;

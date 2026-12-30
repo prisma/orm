@@ -43,7 +43,7 @@ interface WriteWithoutStates {
 /**
  * The nodes of one call of the ORM, and the edges between them. An edge says what a node needs from another one. The nodes run in the order in which they were added.
  *
- * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names. The table it writes to counts as read, too. A write has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
+ * Each version of a table is a `State` node. A statement has an edge from the current version of every table it names, whether it reads that table or writes to it. A write also has an edge to each new version that it makes. By these edges a rule sees whether a write came in between two reads.
  *
  * Most writes are a single statement, so no rule has to know whether another write came in between. When the first node is an insert or an update, the graph therefore leaves its `State` nodes out. It adds them, in the positions kept free for them, as soon as another node is added or a method needs the edges.
  */
@@ -69,7 +69,7 @@ export class Graph {
   get writesAnyTable(): boolean {
     return this.nodes().some(
       ([, node]) =>
-        node instanceof StatementNode && this.#tablesWrittenBy(node.statements).length > 0,
+        node instanceof StatementNode && this.#tablesChangedBy(node.statements).length > 0,
     );
   }
 
@@ -77,7 +77,7 @@ export class Graph {
     this.#result = this.#present(node);
   }
 
-  /** Adds an insert. An upsert is an `Insert`, too, but it is added with `add`. */
+  /** Adds an insert. An upsert is an `Insert`, too, but it is added with `add`: its `State` nodes are never left out. */
   addInsert(
     node: Insert,
     inputs: InputEdges<{ payload: PayloadData[]; requires: Requires[] }>,
@@ -123,7 +123,7 @@ export class Graph {
       this.#connect(write.id, 'state', new StateEdge(stateId, table));
     });
     const node = this.#nodes[write.id];
-    if (node instanceof StatementNode) this.#addStatesChangedBy(write.id, node);
+    if (node instanceof StatementNode) this.#addStatesAfter(write.id, node);
   }
 
   add<Inputs extends Slots>(node: Node<Inputs>, inputs: NoInfer<InputEdges<Inputs>>): NodeId {
@@ -249,7 +249,7 @@ export class Graph {
   }
 
   /** The same as {@link entries}, but `State` nodes that were left out stay out. The write they belong to is then the only entry. */
-  currentEntries(): readonly Entry[] {
+  entriesWithoutAddingStates(): readonly Entry[] {
     const id = this.#writeWithoutStates?.id;
     const node = id === undefined ? undefined : this.#nodes[id];
     return id === undefined || node === undefined
@@ -263,7 +263,7 @@ export class Graph {
     readonly statesAfter: number;
   } {
     const statements = node instanceof StatementNode ? node.statements : [];
-    return { statesBefore: id, statesAfter: this.#tablesWrittenBy(statements).length };
+    return { statesBefore: id, statesAfter: this.#tablesChangedBy(statements).length };
   }
 
   inputsOf(id: NodeId): Slots {
@@ -314,12 +314,12 @@ export class Graph {
 
   #addNode<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = this.#append(node);
-    if (node instanceof StatementNode) this.#addStatesChangedBy(id, node);
+    if (node instanceof StatementNode) this.#addStatesAfter(id, node);
     return id;
   }
 
-  #addStatesChangedBy(id: NodeId, node: StatementNode): void {
-    for (const table of this.#tablesWrittenBy(node.statements)) {
+  #addStatesAfter(id: NodeId, node: StatementNode): void {
+    for (const table of this.#tablesChangedBy(node.statements)) {
       const state = this.#append(new State(table));
       this.#connect(state, 'write', new StateEdge(id, table));
       this.#states.set(tableKey(table), state);
@@ -373,7 +373,7 @@ export class Graph {
     return initial;
   }
 
-  #tablesWrittenBy(statements: readonly StatementAst[]): readonly TableStorageCoordinate[] {
+  #tablesChangedBy(statements: readonly StatementAst[]): readonly TableStorageCoordinate[] {
     return uniqueTables(
       statements.flatMap((ast) => {
         const write = writeOf(ast);

@@ -122,7 +122,7 @@ State edges are ordinary edges in an input slot of the node, resolved by the run
 >
 > **When the graph adds them after all:** when another node is added, when somebody calls `nodes`, `entries`, `inputsOf`, `readersOf`, `stateEdgesFor` or `writesAnyTable`, or when somebody asks `isLastToChange` about another table than the one the write names as its target. `writes-without-states.test.ts` lists the calls that run without them.
 >
-> **What the runner does:** it calls `currentEntries`. When `State` nodes were left out, this gives the write as the only entry, with `statesLeftOut` set. In `runNodesInOrder`, the runner still waits once for each node that was left out. Without these waits, the write would overtake calls that started before it, for example in one `Promise.all`.
+> **What the runner does:** it calls `entriesWithoutAddingStates`. When `State` nodes were left out, this gives the write as the only entry, with `statesLeftOut` set. In `runNodesInOrder`, the runner still waits once for each node that was left out. Without these waits, the write would overtake calls that started before it, for example in one `Promise.all`.
 >
 > **What this changes for such a write:**
 >

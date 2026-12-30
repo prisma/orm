@@ -15,7 +15,7 @@ import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
-import { lastWriteOfRowsReadByKey } from '../../src/statement-graph/read-back-rule';
+import { writeOfUnchangedRowsReadByKey } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { createCollectionFor } from '../collection-fixtures';
@@ -303,7 +303,7 @@ describe('the rules, on a contract without returning', () => {
   });
 });
 
-describe('lastWriteOfRowsReadByKey() for the first node of a graph', () => {
+describe('writeOfUnchangedRowsReadByKey() for the first node of a graph', () => {
   const posts = TableSource.named('posts', undefined, 'public');
   const users = TableSource.named('users', undefined, 'public');
   const graphWithOneInsert = () => {
@@ -320,6 +320,6 @@ describe('lastWriteOfRowsReadByKey() for the first node of a graph', () => {
     const { graph, write } = graphWithOneInsert();
     const read = { table, columns, write };
 
-    expect(lastWriteOfRowsReadByKey(graph, getTestContract(), read) !== undefined).toBe(found);
+    expect(writeOfUnchangedRowsReadByKey(graph, getTestContract(), read) !== undefined).toBe(found);
   });
 });
