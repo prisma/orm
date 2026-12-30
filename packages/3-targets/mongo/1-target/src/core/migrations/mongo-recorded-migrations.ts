@@ -122,7 +122,6 @@ export function unrecordedStop(
   }
   const remedy = failure.nextActions ?? [];
   if (progress.startedAt !== null) {
-    const compare = `See with db verify how the database differs from the contract, ${FLAGS}`;
     return {
       why: `If db migrate of Prisma 8.0.1 stopped on this database, migrations that finished are not recorded, and running them again can delete documents: ${UPGRADE_SECTION} covers that case.`,
       advice: adviceAfter(
@@ -137,10 +136,7 @@ export function unrecordedStop(
           ...remedy,
           {
             kind: 'user-choice',
-            label:
-              space === APP_SPACE_ID
-                ? `${compare}, change the database so that it fits the migration, and run the command again`
-                : `${compare}, change the database so that it fits the migration, which belongs to an extension, and run the command again`,
+            label: `To see how the database differs from the contract, run db verify, ${FLAGS}`,
           },
           ...(space === APP_SPACE_ID ? goAroundSteps('MIGRATION.INVALID_OPERATION_ENTRY') : []),
         ],

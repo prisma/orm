@@ -205,6 +205,7 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       const { labels } = await stopAt(refused, { before: copy });
       const remedy = labels.slice(0, refused.steps.length);
 
+      expect(remedy).toHaveLength(refused.steps.length);
       for (const label of remedy) {
         expect(label).toMatch(
           /^Only if the operations without a check that this migration has already run, .* can run again without harm: /,
@@ -234,11 +235,11 @@ describe('MongoMigrationRunner, the steps after a failed check on a database wit
       ),
       'drop orders only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it',
       expect.stringMatching(
-        /^if orders holds documents you need, stop the application's writes to it, and move it aside: /,
+        /^if orders holds documents you need, stop the application's writes to it, and move it aside: .* give it --to 20261201T0000_change, and otherwise all the flags you gave this command$/,
       ),
       'if orders holds documents you need, follow "Moving a MongoDB collection aside"',
       expect.stringMatching(
-        /^leave the migration as it is, .* check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, with the same --db and --config as this command$/,
+        /^leave the migration as it is, .* give orders the options .*, and then the operations after this creation\. Check that .*, and only then run db sign 20261201T0000_change, with the same --db and --config as this command$/,
       ),
     ]);
     expect(why).toContain('those documents are only in orders');

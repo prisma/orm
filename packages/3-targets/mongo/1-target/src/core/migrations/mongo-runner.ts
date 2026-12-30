@@ -909,7 +909,7 @@ function uncheckedCreateTargetExistsRefusal(
           `Drop ${name} only if it holds nothing you need, even when an earlier run of this command created it, and run the command that stopped again, as you ran it`,
         ),
         choice(
-          `If ${name} holds documents you need, stop the application's writes to it, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked`,
+          `If ${name} holds documents you need, stop the application's writes to it, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked. ${source === 'appMigration' ? `Where it runs db migrate, give it --to ${dirName}, and otherwise all the flags you gave this command` : 'Where it runs db migrate, run this command again as you ran it'}`,
         ),
         {
           kind: 'open-url',
@@ -919,7 +919,7 @@ function uncheckedCreateTargetExistsRefusal(
         ...(signed
           ? [
               choice(
-                `Leave the migration as it is, without moving the documents: apply by hand the operations of this migration that did not run, check that the documents are as those operations leave them, and only then run db sign with the name of this migration's directory, ${FLAGS}`,
+                `Leave the migration as it is, without moving the documents: apply by hand what it still has to do, which is to give ${name} ${createOptionsText(create, source)}, and then the operations after this creation. Check that the documents are as those operations leave them, and only then run db sign ${dirName}, ${FLAGS}`,
               ),
             ]
           : []),

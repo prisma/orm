@@ -136,7 +136,8 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     await db.collection('items').insertOne({ t: 'keep' });
 
     const stopped = await runMigrate(ctx, ['--json']);
-    const advice = engineError(stopped)?.why;
+    const { why, nextActions = [] } = engineError(stopped) ?? {};
+    const advice = [why, ...nextActions.map(({ label }) => label)].join('\n');
     const { validator, validationLevel, validationAction } = create.execute[0]?.command ?? {};
     await db.command({ collMod: 'items', validator, validationLevel, validationAction });
     await db.collection('items').createIndex({ t: 1 }, { name: 't_1' });
@@ -164,7 +165,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     }).toEqual({
       stopped: 2,
       advice: expect.stringContaining(
-        "Or, without moving the documents, leave the migration as it is: apply by hand the operations of this migration that did not run; then run db sign with the name of this migration's directory. db sign checks the collections, their validators and their indexes against the contract this migration leads to, not the documents, so first check yourself that the documents are as the operations you applied leave them. It then records the database at that contract, so the next run starts after this migration. migration status then shows the database as up to date, but does not mark this migration as applied, since no run of it is recorded.",
+        `leave the migration as it is, without moving the documents: apply by hand what it still has to do, which is to give items the options the createCollection call of this migration's migration.ts sets, its validator among them, and then the operations after this creation. Check that the documents are as those operations leave them, and only then run db sign ${name}, with the same --db and --config as this command`,
       ),
       unsigned:
         "Operation collection.items.create stopped: collection items already exists, and this migration's create has no after-check that lets a run skip it",
@@ -224,7 +225,8 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     await db.collection('items').insertMany([{ t: 'keep' }, { t: 'keep' }]);
 
     const stopped = await runMigrate(ctx, ['--json']);
-    const advice = engineError(stopped)?.why;
+    const { why, nextActions = [] } = engineError(stopped) ?? {};
+    const advice = [why, ...nextActions.map(({ label }) => label)].join('\n');
     await db.collection('items').rename('items_kept');
     const migratedTo = await runMigrate(ctx, ['--to', itemsMigration, '--json']);
     const duplicates = await db
@@ -287,7 +289,7 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
     }).toEqual({
       stopped: 2,
       advice: expect.stringContaining(
-        `Drop items only if it holds nothing you need, even when an earlier run of this command created it: an operation of that run may have moved documents into it from a collection it then deleted them from, and those documents are only in items. After you drop it, run the command that stopped again, as you ran it; operations that already ran are skipped. If items holds documents you need, you can keep them by moving the collection aside: stop the application's writes to it until every step is done, move it to items_kept, run db migrate --to ${itemsMigration} so this migration creates items with its options, apply to the documents in items_kept the changes that the operations after the create make, and copy them back. Follow every step under "Moving a MongoDB collection aside" in the error reference for MIGRATION.PRECHECK_FAILED, which keep the documents until the copy back is checked.`,
+        `if items holds documents you need, stop the application's writes to it, and move it aside: take every step of the error reference, so that the documents stay until the copy back is checked. Where it runs db migrate, give it --to ${itemsMigration}, and otherwise all the flags you gave this command`,
       ),
       migratedTo: 0,
       duplicates: [{ _id: 'keep', n: 2 }],
@@ -300,7 +302,8 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       collections: ['items', 'notes'],
       items: ['keep', 'keep 2'],
     });
-    expect(advice).not.toMatch(/db sign|permit-policy-change|reconcile|policy/);
+    expect(advice).not.toMatch(/db sign|permit-policy-change|reconcile|policy|so that it fits/);
+    expect(advice).toContain('follow "Moving a MongoDB collection aside"');
   });
   it('L3: a collection an earlier run created holds documents that run moved from a collection it then emptied, and moving it aside keeps every one of them', async () => {
     const journey = project('l3_moved_in');
