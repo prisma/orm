@@ -101,14 +101,10 @@ export function addInsert(
     owner,
     junction,
   );
-  const inputs = {
+  return graph.addInsertOrUpdate(inserted, {
     payload: keys.map(({ from, columns }) => new PayloadData(from, columns)),
     requires: [...requires],
-  };
-  return (
-    graph.addLone(inserted, inputs) ??
-    graph.add(inserted, { ...inputs, state: graph.stateEdgesFor(inserted) })
-  );
+  });
 }
 
 export interface RowsRead {
@@ -167,9 +163,7 @@ export function updateRows(
     link,
     payload: payloads.map(({ from, columns }) => new PayloadData(from, columns)),
   };
-  const updated =
-    graph.addLone(update, inputs) ??
-    graph.add(update, { ...inputs, state: graph.stateEdgesFor(update, link) });
+  const updated = graph.addInsertOrUpdate(update, inputs);
   afterWrite?.(updated);
   return readBackRows(b, model, updated, { returns, shape, by: 'filter', owner });
 }

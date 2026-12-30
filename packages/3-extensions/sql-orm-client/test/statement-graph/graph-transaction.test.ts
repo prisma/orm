@@ -102,14 +102,13 @@ describe('the transaction a graph runs in', () => {
     expect(transactional.open).toHaveBeenCalledTimes(1);
   });
 
-  it('opens one for a single step that sends several statements', async () => {
+  it('opens one for a single node that sends several statements', async () => {
     const { runtime, open } = withTransaction(createMockRuntime());
     const graph = newGraph();
     const rows = [[{ email: 'a' }], [{ name: 'Bea' }]].map((group) =>
       insertInto('users', group, ['id']),
     );
-    const id = graph.addLone(new Insert(rows, insertOwner), {});
-    if (id !== undefined) graph.setResult(id);
+    graph.setResult(graph.addInsertOrUpdate(new Insert(rows, insertOwner), {}));
     runtime.setNextResults([[{ id: 1 }], [{ id: 2 }]]);
 
     await queryGraph(graph, contextOf(runtime), rowsOfUsers({ selectedFields: ['id'] })).toArray();

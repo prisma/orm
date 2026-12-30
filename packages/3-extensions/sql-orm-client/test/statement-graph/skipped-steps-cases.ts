@@ -27,15 +27,16 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-import { route, type Step } from './skipped-steps-switch';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
+import { route } from './skipped-steps-switch';
 
-const { addLone, entriesToRun } = Graph.prototype;
-vi.spyOn(Graph.prototype, 'addLone').mockImplementation(function (this: Graph, ...args) {
-  return route.full ? undefined : addLone.apply(this, args);
+const { addInsertOrUpdate, entriesWithoutAddingStates } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addInsertOrUpdate').mockImplementation(function (this: Graph, ...args) {
+  return (route.full ? addInsertOrUpdateWithStates : addInsertOrUpdate).apply(this, args);
 });
-vi.spyOn(Graph.prototype, 'entriesToRun').mockImplementation(function (this: Graph) {
-  const entries = entriesToRun.call(this);
-  if (entries.length === 1) route.ranAlone = true;
+vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (this: Graph) {
+  const entries = entriesWithoutAddingStates.call(this);
+  if (entries.some(({ statesLeftOut }) => statesLeftOut)) route.ranWithoutStates = true;
   return entries;
 });
 
@@ -430,14 +431,14 @@ const capabilitySets = {
   'no RETURNING': statedCapabilities.withoutReturning,
 };
 
-/** Plans and runs every case both ways, and returns the steps that were left out, whether some case left none out, and whether some case ran a write without the states of its tables. Those are always made on the full side, so no case is compared with itself. */
+/** Plans and runs every case twice, once as in production and once with `route.full`, where no step and no `State` node is left out, and expects the same from both. Returns the steps that were left out in production, whether some case left none out, and whether some case ran a write whose `State` nodes were left out. */
 export async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
 ) {
   const skipped = new Set<string>();
   let builtInFull = false;
-  let ranAlone = false;
+  let ranWithoutStates = false;
   for (const subject of subjects) {
     const context = contextOf(withCapabilities(subject.contract, capabilitySets[capabilities]));
     const { database, scope } = recordingRuntime(subject);
@@ -457,16 +458,16 @@ export async function compareRoutes(
           database.found = found;
           route.full = false;
           route.skipped.clear();
-          route.ranAlone = false;
+          route.ranWithoutStates = false;
           const skipping = await outcomeOf(call, chain);
           for (const step of route.skipped) skipped.add(step);
           builtInFull ||= route.skipped.size === 0;
-          ranAlone ||= route.ranAlone;
+          ranWithoutStates ||= route.ranWithoutStates;
           route.full = true;
-          route.ranAlone = false;
+          route.ranWithoutStates = false;
           const full = await outcomeOf(call, chain);
-          if (route.ranAlone)
-            expect.fail(`${name}; call ${index}: the full side ran a write alone`);
+          if (route.ranWithoutStates)
+            expect.fail(`${name}; call ${index}: with route.full, State nodes were left out`);
           if (!isDeepStrictEqual(skipping, full)) {
             const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
             expect(skipping, label).toStrictEqual(full);
@@ -475,29 +476,5 @@ export async function compareRoutes(
       }
     }
   }
-  return { skipped: [...skipped].sort(), builtInFull, ranAlone };
+  return { skipped: [...skipped].sort(), builtInFull, ranWithoutStates };
 }
-
-export const stepsLeftOutBy: Record<string, readonly Step[]> = {
-  create: ['readBack'],
-  createAll: ['readBack'],
-  createAndCount: [],
-  upsert: ['readBack'],
-  updateFirst: ['lookupOfUpdateFirst', 'readBack'],
-  updateAll: ['lookupOfUpdateAll', 'readBack'],
-  updateAndCount: [],
-  deleteFirst: ['lookupOfDelete'],
-  deleteAll: ['lookupOfDelete'],
-  deleteAndCount: [],
-};
-
-/** Without `RETURNING`, those that return rows do so only for a table without a key, whose rows cannot be read back. */
-export const runsAloneWithoutReturning = [
-  'create',
-  'createAll',
-  'createAndCount',
-  'updateAll',
-  'updateAndCount',
-];
-
-export const runsAlone = [...runsAloneWithoutReturning, 'updateFirst'];

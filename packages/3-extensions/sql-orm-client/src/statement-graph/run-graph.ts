@@ -18,9 +18,8 @@ import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
 import { storageTableForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
-import type { Delete } from './delete';
 import type { Edge, NodeId, StorageRow } from './edge';
-import { type Entry, type Graph, nothingTaken } from './graph';
+import type { Entry, Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
 import type { Insert } from './insert';
 import type { Executed, OutputsOf, Run, Slots, StatementAst } from './node';
@@ -44,17 +43,19 @@ export function queryGraph<Row>(
 ): AsyncIterableResult<Row> {
   graph.removeUnreadFinds();
   returnCallerColumns(graph, callerRows);
-  const entries = graph.entriesToRun();
-  const only = onlyStatement(entries);
-  if (only === undefined || only.id !== graph.result) {
+  const entries = graph.entriesWithoutAddingStates();
+  const statementEntry = entryOfOnlyStatement(entries);
+  if (statementEntry === undefined || statementEntry.id !== graph.result) {
     return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
   }
   const checkedRows = () => {
     checkNodes(graph, entries, ctx);
-    return rowStream(only.node.execute(outputsOf(only.inputs, []), runOn(ctx, ctx.runtime)));
+    return rowStream(
+      statementEntry.node.execute(outputsOf(statementEntry, []), runOn(ctx, ctx.runtime)),
+    );
   };
   const storageRows = new AsyncIterableResult(rowsOnFirstRead(checkedRows));
-  return shapeRows<Row>(graph, only.id, storageRows, callerRows);
+  return shapeRows<Row>(graph, statementEntry.id, storageRows, callerRows);
 }
 
 async function* rowsOfAllNodes<Row>(
@@ -98,7 +99,7 @@ async function runAllNodes<Row>(
   ctx: Context,
   callerRows: DescribeCollectionRowsOptions | undefined,
 ): Promise<Outcome<Row>> {
-  const entries = graph.entriesToRun();
+  const entries = graph.entriesWithoutAddingStates();
   checkNodes(graph, entries, ctx);
   const { runtime } = ctx;
   const check = entries.find(({ node }) => node instanceof WrittenRowCheck)?.node;
@@ -126,13 +127,15 @@ async function runNodesInOrder<Row>(
   let rows: readonly Row[] = [];
   let count = 0;
   const [first] = entries;
-  const leftOut =
-    first?.inputs === nothingTaken ? graph.statesLeftOutBy(first) : { before: 0, after: 0 };
+  const statesLeftOut = first?.statesLeftOut
+    ? graph.countStatesLeftOut(first)
+    : { positionsBefore: 0, positionsAfter: 0 };
 
-  // Waits as often as for the states themselves: of calls that start together, the one that waits less is sent first.
-  for (let state = 0; state < leftOut.before; state++) await rowsResult([]);
-  for (const { id, node, inputs } of entries) {
-    const executed = await node.execute(outputsOf(inputs, collected), run);
+  // Running a `State` node does nothing, but awaiting it lets other calls run for some turns of the microtask queue. Each await of `rowsResult([])`, before and after the write, stands for one that was left out. Without them the write would be sent before the statements of calls that started earlier, for example in one Promise.all, and it would end sooner than they do.
+  for (let state = 0; state < statesLeftOut.positionsBefore; state++) await rowsResult([]);
+  for (const entry of entries) {
+    const { id, node } = entry;
+    const executed = await node.execute(outputsOf(entry, collected), run);
     collected[id] = executed;
     if (id !== graph.result) {
       continue;
@@ -143,18 +146,18 @@ async function runNodesInOrder<Row>(
       rows = await shapeRows<Row>(graph, id, rowsResult(storageRows), callerRows).toArray();
     }
   }
-  for (let state = 0; state < leftOut.after; state++) await rowsResult([]);
+  for (let state = 0; state < statesLeftOut.positionsAfter; state++) await rowsResult([]);
 
   return { rows, count };
 }
 
-/** What a write is given that takes nothing. It is the same for every call. The type demands every slot that a write has. */
-const nothingGiven: {
-  readonly [Name in keyof (Insert['slots'] & Update['slots'] & Delete['slots'])]: null;
+/** What a write receives when its `State` nodes were left out: it has no edges, so each of its slots is `null`. One object for all of them is cheaper than making it each time. */
+const nullForEverySlot: {
+  readonly [Name in keyof (Insert['slots'] & Update['slots'])]: null;
 } = Object.freeze({ payload: null, filter: null, link: null, state: null, requires: null });
 
-function outputsOf(inputs: Slots, collected: Collected): OutputsOf<Slots> {
-  if (inputs === nothingTaken) return nothingGiven;
+function outputsOf({ inputs, statesLeftOut }: Entry, collected: Collected): OutputsOf<Slots> {
+  if (statesLeftOut) return nullForEverySlot;
   const outputs: Record<string, OutputsOf<Slots>[string]> = {};
   const outputOf = (edge: Edge<unknown>) =>
     rowsOf(collected[edge.from]).map((row) => edge.output(row));
@@ -230,8 +233,8 @@ function rowsReadAt(graph: Graph, id: NodeId): NodeId {
   return rowsReadAt(graph, edge.from);
 }
 
-/** The step that sends the statement, when the steps send only one. */
-function onlyStatement(entries: readonly Entry[]): Entry | undefined {
+/** The entry that sends a statement, when all entries together send exactly one. */
+function entryOfOnlyStatement(entries: readonly Entry[]): Entry | undefined {
   return statementCount(entries) === 1
     ? entries.find(({ node }) => node instanceof StatementNode && node.statements.length === 1)
     : undefined;

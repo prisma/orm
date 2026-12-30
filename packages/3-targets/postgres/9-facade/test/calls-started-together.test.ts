@@ -34,8 +34,8 @@ function setup() {
 
 const post = (id: number) => ({ id, title: 'Hello', userId: 1, views: 0 });
 
-/** Calls that send one statement, by what they give. */
-const single: Record<
+/** Calls that send one statement, by what they return. */
+const callsWithOneStatement: Record<
   'one record' | 'a list' | 'a count',
   Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>>
 > = {
@@ -65,14 +65,14 @@ const single: Record<
   },
 };
 
-/** Nothing promises this order, but an application that starts two calls at once stores or reads something else when it changes. */
+/** We promise nobody this order. But when it changes, an application that starts two calls at once can store or read something else than before. */
 describe('calls that start together in a transaction', () => {
-  const starts = Object.values(single).flatMap((calls, group) =>
-    Object.entries(calls).map(([name, start]) => ({ name, group, start })),
+  const calls = Object.values(callsWithOneStatement).flatMap((callsOfKind, turn) =>
+    Object.entries(callsOfKind).map(([name, start]) => ({ name, turn, start })),
   );
 
-  it.each(starts.flatMap((first) => starts.map((second) => ({ first, second }))))(
-    'send what gives one record first, then lists, then counts, and else keep their order: $first.name, then $second.name',
+  it.each(calls.flatMap((first) => calls.map((second) => ({ first, second }))))(
+    'send the calls that return one record first, then lists, then counts, and otherwise in the order they started: $first.name, then $second.name',
     async ({ first, second }) => {
       const { db, sent } = setup();
 
@@ -81,7 +81,7 @@ describe('calls that start together in a transaction', () => {
       const ids = sent.flatMap(
         (values) => values.find((value) => value === 701 || value === 702) ?? [],
       );
-      expect(ids).toEqual(second.group < first.group ? [702, 701] : [701, 702]);
+      expect(ids).toEqual(second.turn < first.turn ? [702, 701] : [701, 702]);
     },
   );
 });

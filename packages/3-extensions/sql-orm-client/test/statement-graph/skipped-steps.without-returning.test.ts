@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compareRoutes, operations, runsAloneWithoutReturning } from './skipped-steps-cases';
+import { compareRoutes, operations } from './skipped-steps-cases';
+import { operationsWithoutStates } from './skipped-steps-expected';
 
 vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
   const { switchable } = await import('./skipped-steps-switch');
@@ -11,7 +12,7 @@ describe('a write on a database without RETURNING', () => {
     expect(await compareRoutes(calls, 'no RETURNING')).toEqual({
       skipped: [],
       builtInFull: true,
-      ranAlone: runsAloneWithoutReturning.includes(operation),
+      ranWithoutStates: operationsWithoutStates.withoutReturning.includes(operation),
     });
   });
 });

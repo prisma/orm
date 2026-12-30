@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { compareRoutes, operations, runsAlone, stepsLeftOutBy } from './skipped-steps-cases';
+import { compareRoutes, operations } from './skipped-steps-cases';
+import { operationsWithoutStates, stepsLeftOutBy } from './skipped-steps-expected';
 
 vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
   const { switchable } = await import('./skipped-steps-switch');
@@ -13,7 +14,7 @@ describe('a write whose plan leaves out the steps that the rules fold away, with
       expect(await compareRoutes(calls, 'one query per relation')).toEqual({
         skipped: stepsLeftOutBy[operation],
         builtInFull: true,
-        ranAlone: runsAlone.includes(operation),
+        ranWithoutStates: operationsWithoutStates.withReturning.includes(operation),
       });
     },
   );

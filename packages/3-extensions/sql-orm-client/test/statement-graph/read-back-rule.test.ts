@@ -15,7 +15,7 @@ import { Find } from '../../src/statement-graph/find';
 import { FindByKeys } from '../../src/statement-graph/find-by-keys';
 import { Graph } from '../../src/statement-graph/graph';
 import { Insert } from '../../src/statement-graph/insert';
-import { writeReporting } from '../../src/statement-graph/read-back-rule';
+import { writeThatCanReturn } from '../../src/statement-graph/read-back-rule';
 import { Requires } from '../../src/statement-graph/requires';
 import { Rows } from '../../src/statement-graph/rows';
 import { createCollectionFor } from '../collection-fixtures';
@@ -303,17 +303,13 @@ describe('the rules, on a contract without returning', () => {
   });
 });
 
-describe('writeReporting() for the only write of a graph', () => {
+describe('writeThatCanReturn() for the first node of a graph', () => {
   const posts = TableSource.named('posts', undefined, 'public');
   const users = TableSource.named('users', undefined, 'public');
-  const loneInsert = () => {
+  const graphWithOneInsert = () => {
     const graph = newGraph();
-    const write = graph.addLone(
-      new Insert([insertInto('users', [{ email: 'a' }])], insertOwner),
-      {},
-    );
-    if (write === undefined) throw new Error('the graph was empty');
-    return { graph, write };
+    const insert = new Insert([insertInto('users', [{ email: 'a' }])], insertOwner);
+    return { graph, write: graph.addInsertOrUpdate(insert, {}) };
   };
 
   it.each([
@@ -321,9 +317,9 @@ describe('writeReporting() for the only write of a graph', () => {
     ['rows of another table', posts, sameId, false],
     ['rows by a column that is no key', users, sameName, false],
   ])('answers for %s', (_name, table, columns, reports) => {
-    const { graph, write } = loneInsert();
+    const { graph, write } = graphWithOneInsert();
     const read = { table, columns, write };
 
-    expect(writeReporting(graph, getTestContract(), read) !== undefined).toBe(reports);
+    expect(writeThatCanReturn(graph, getTestContract(), read) !== undefined).toBe(reports);
   });
 });

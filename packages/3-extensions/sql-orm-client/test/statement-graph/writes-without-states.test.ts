@@ -5,10 +5,11 @@ import { type Entry, Graph } from '../../src/statement-graph/graph';
 import { State } from '../../src/statement-graph/state';
 import { createCollectionFor } from '../collection-fixtures';
 import { getTestContract, statedCapabilities, withCapabilities } from '../helpers';
+import { addInsertOrUpdateWithStates } from './add-insert-or-update-with-states';
 
 const capabilitiesOf = {
   ...statedCapabilities,
-  /** As on SQLite: rows with other fields need a statement each. */
+  /** As on SQLite, where rows that do not set the same fields need a statement each. */
   withoutDefaultInInsert: statedCapabilities.returning.filter(
     (capability) => capability !== 'db.defaultInInsert',
   ),
@@ -36,12 +37,17 @@ const usersOn = (capabilities: Contracts) => usersWithRuntime(capabilities).coll
 
 type Users = ReturnType<typeof usersOn>;
 
-/** The steps that the runner went through for one call, with the states of their tables where the graph made them. */
-async function stepsRunBy(call: (users: Users) => PromiseLike<unknown>, capabilities: Contracts) {
+/** The class names of the nodes, each time the runner asks a graph for them. `State` is among them unless the `State` nodes were left out. */
+async function namesOfNodesRunBy(
+  call: (users: Users) => PromiseLike<unknown>,
+  capabilities: Contracts,
+) {
   const ran: string[][] = [];
-  const entriesToRun = Graph.prototype.entriesToRun;
-  vi.spyOn(Graph.prototype, 'entriesToRun').mockImplementation(function (this: Graph) {
-    const entries: readonly Entry[] = entriesToRun.call(this);
+  const entriesWithoutAddingStates = Graph.prototype.entriesWithoutAddingStates;
+  vi.spyOn(Graph.prototype, 'entriesWithoutAddingStates').mockImplementation(function (
+    this: Graph,
+  ) {
+    const entries: readonly Entry[] = entriesWithoutAddingStates.call(this);
     ran.push(entries.map(({ node }) => node.constructor.name));
     return entries;
   });
@@ -49,8 +55,11 @@ async function stepsRunBy(call: (users: Users) => PromiseLike<unknown>, capabili
   return ran;
 }
 
-/** How many turns of the microtask queue pass before each statement of a call is sent, and before the call ends. */
-async function turnsOf(call: (users: Users) => PromiseLike<unknown>, capabilities: Contracts) {
+/** Tells in which turn of the microtask queue each statement of a call is sent, and in which one the call ends. */
+async function turnsOfSendsAndEnd(
+  call: (users: Users) => PromiseLike<unknown>,
+  capabilities: Contracts,
+) {
   const { collection, runtime } = usersWithRuntime(capabilities);
   const turns: string[] = [];
   let turn = 0;
@@ -73,8 +82,8 @@ async function turnsOf(call: (users: Users) => PromiseLike<unknown>, capabilitie
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Nothing else fails when a builder asks a graph for its states too early: the call stays correct and only costs more. */
-describe('the states of the tables that a call writes', () => {
+/** When some code makes a graph add `State` nodes that nobody needs, a call stays correct and only costs more. The comparison in `skipped-steps-cases.ts` notices it only when no case of an operation runs without them any more. */
+describe('the State nodes of a write', () => {
   it.each<[string, string, (users: Users) => PromiseLike<unknown>]>([
     ['create()', 'Insert', (users) => users.create(ada)],
     ['create() with select', 'Insert', (users) => users.select('name').create(ada)],
@@ -91,8 +100,8 @@ describe('the states of the tables that a call writes', () => {
       'Update',
       (users) => users.where({ name: 'Ada' }).updateAndCount({ name: 'Bea' }),
     ],
-  ])('are not made for %s', async (_name, step, call) => {
-    expect(await stepsRunBy(call, 'returning')).toEqual([[step]]);
+  ])('are left out for %s', async (_name, node, call) => {
+    expect(await namesOfNodesRunBy(call, 'returning')).toEqual([[node]]);
   });
 
   it.each<[string, Contracts, (users: Users) => PromiseLike<unknown>]>([
@@ -104,24 +113,30 @@ describe('the states of the tables that a call writes', () => {
       (users) => users.where({ name: 'Ada' }).updateFirst({ name: 'Bea' }),
     ],
     ['create() without RETURNING', 'withoutReturning', (users) => users.create(ada)],
-  ])('are made for %s, which takes more than one step', async (_name, capabilities, call) => {
-    const [steps] = await stepsRunBy(call, capabilities);
+  ])(
+    'are in the graph for %s, which takes more than one node',
+    async (_name, capabilities, call) => {
+      const [nodes] = await namesOfNodesRunBy(call, capabilities);
 
-    expect(steps).toContain(State.name);
-  });
+      expect(nodes).toContain(State.name);
+    },
+  );
 });
 
 /** Of calls that start together, for example in one `Promise.all` on a transaction, the one that waits fewer turns is sent first. */
-describe('a call whose states are not made', () => {
+describe('the turn in which a write sends its statements and ends', () => {
   const bea = { id: 2, name: 'Bea', email: 'bea@example.com', invitedById: 1 };
   const byName = (users: Users) => users.where({ name: 'Ada' });
 
   it.each<[string, (users: Users) => PromiseLike<unknown>]>([
     ['create()', (users) => users.create(ada)],
     ['createAll()', (users) => users.createAll([ada])],
-    ['createAll() of rows with other fields', (users) => users.createAll([ada, bea])],
+    ['createAll() of rows that set different fields', (users) => users.createAll([ada, bea])],
     ['createAndCount()', (users) => users.createAndCount([ada])],
-    ['createAndCount() of rows with other fields', (users) => users.createAndCount([ada, bea])],
+    [
+      'createAndCount() of rows that set different fields',
+      (users) => users.createAndCount([ada, bea]),
+    ],
     ['upsert()', (users) => users.upsert({ create: ada, update: { name: 'Bea' } })],
     ['updateFirst()', (users) => users.where({ id: 1 }).updateFirst({ name: 'Bea' })],
     ['updateAll()', (users) => byName(users).updateAll({ name: 'Bea' })],
@@ -129,11 +144,11 @@ describe('a call whose states are not made', () => {
     ['deleteFirst()', (users) => users.where({ id: 1 }).deleteFirst()],
     ['deleteAll()', (users) => byName(users).deleteAll()],
     ['deleteAndCount()', (users) => byName(users).deleteAndCount()],
-  ])('sends its statements and ends as late as with them: %s', async (name, call) => {
-    const turns = await turnsOf(call, 'withoutDefaultInInsert');
-    vi.spyOn(Graph.prototype, 'addLone').mockReturnValue(undefined);
+  ])('is the same whether State nodes are left out or not: %s', async (name, call) => {
+    const turns = await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert');
+    vi.spyOn(Graph.prototype, 'addInsertOrUpdate').mockImplementation(addInsertOrUpdateWithStates);
 
-    expect(turns).toEqual(await turnsOf(call, 'withoutDefaultInInsert'));
-    expect(turns).toHaveLength(name.endsWith('other fields') ? 3 : 2);
+    expect(turns).toEqual(await turnsOfSendsAndEnd(call, 'withoutDefaultInInsert'));
+    expect(turns).toHaveLength(name.endsWith('different fields') ? 3 : 2);
   });
 });

@@ -17,7 +17,7 @@ import { Update } from './update';
 
 export type Write = Insert | Update | Delete;
 
-/** A read of `table` by the `columns` that `write` gives it. */
+/** A read of the rows that `write` wrote to `table`, found by the values that the write has for `columns`. */
 export interface ReadOfWrittenRows {
   readonly table: TableSource;
   readonly columns: readonly ColumnMapping[];
@@ -29,7 +29,7 @@ export interface ReadOfWrittenRows {
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  *
- * No builder reaches this rule: each asks `writeReporting` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps-cases.ts` in the tests, which plans every write with its read-back built and compares.
+ * No builder reaches this rule: each asks `writeThatCanReturn` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps-cases.ts` in the tests, which plans every write with its read-back built and compares.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {
@@ -46,16 +46,16 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
     ) {
       return undefined;
     }
-    const write = writeReadByKey(graph, contract, {
+    const write = writeOfRowsReadByKey(graph, contract, {
       table,
       columns: edge.columns,
       write: edge.from,
     });
-    const read = stateEdgeOf([state ?? []].flat(), table)?.from;
+    const stateReadId = stateEdgeOf([state ?? []].flat(), table)?.from;
     if (
       write === undefined ||
-      read === undefined ||
-      ![graph.inputsOf(read)['write'] ?? []].flat().some(({ from }) => from === edge.from)
+      stateReadId === undefined ||
+      ![graph.inputsOf(stateReadId)['write'] ?? []].flat().some(({ from }) => from === edge.from)
     ) {
       return undefined;
     }
@@ -64,19 +64,20 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
   };
 }
 
-/** The write that reports the rows `read` reads, when no later step can have changed them and the read is by a unique key. */
-export function writeReporting(
+/** The write that can give the rows of `read` itself with `RETURNING`, or undefined when a later node can have changed them or the read is not by a unique key. Ask only when the contract requires `db.returning`: this does not check it. */
+export function writeThatCanReturn(
   graph: Graph,
   contract: Contract<SqlStorage>,
   read: ReadOfWrittenRows,
 ): Write | undefined {
-  const write = writeReadByKey(graph, contract, read);
-  return write !== undefined && graph.wroteLast(read.write, storageOf(read.table))
+  const write = writeOfRowsReadByKey(graph, contract, read);
+  return write !== undefined && graph.isLastWriteTo(read.write, storageOf(read.table))
     ? write
     : undefined;
 }
 
-function writeReadByKey(
+/** The write that `read` names, or undefined when it wrote to another table or the read is not by a unique key. */
+function writeOfRowsReadByKey(
   graph: Graph,
   contract: Contract<SqlStorage>,
   { table, columns, write: id }: ReadOfWrittenRows,
