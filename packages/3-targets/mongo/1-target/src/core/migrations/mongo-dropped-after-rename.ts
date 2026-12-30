@@ -21,9 +21,11 @@ import {
   edit,
   goAroundLink,
   runMigrationTs,
+  stopWrites,
 } from '../mongo-target-errors';
 import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import { copiesInto, copyTargetOfCommand } from './mongo-copy-target';
+import { joinedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 
 type Inspection = MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>;
@@ -476,7 +478,7 @@ function madeByWriteStop(stop: {
         url: 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.PRECHECK_FAILED',
       },
       choice(
-        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: rename ${name} to an unused name, and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop the one set aside, and don't run db update until then, because it drops that one`,
+        `Only if ${made} was filled on purpose, no pending migration reads or changes ${name} before the drop, and the upgrade instructions are done if db migrate of Prisma 8.0.1 ever stopped on this database: ${stopWrites(name, 'the run has finished and the two are compared')}. Then rename ${name} to an unused name, and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop the one set aside, and don't run db update until then, because it drops that one`,
       ),
       ...undo,
     ],
@@ -502,6 +504,12 @@ function sameMigrationSteps(
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
+  const moved = [
+    ...new Set([
+      ...renames.flatMap((rename) => [rename.to, rename.from]),
+      ...(madeByWrite === undefined ? [] : [madeByWrite]),
+    ]),
+  ];
   const repeats = `If ${condition}, and it was a run of another release that stopped, this migration runs again from its first op. First look at its data transforms. One that must not change the documents twice needs a check, and a filter in its run that leaves out those changed already. One that fills ${from} from ${to} with $out needs a check that finds the documents of ${to} missing in ${from}, because from a missing ${to} it empties ${from}`;
   return [
     followStep(`${condition}, and db migrate of Prisma 8.0.1 stopped on this database`),
@@ -524,7 +532,7 @@ function sameMigrationSteps(
           ),
         ]),
     choice(
-      `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter: ${aside}undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}, and run the command again`,
+      `Only if ${condition}, no db migrate of Prisma 8.0.1 has stopped on this database, and no data transform of this migration still needs a check or a filter: ${stopWrites(joinedList(moved), 'the run has finished')}. Then ${aside}undo the ${renames.length === 1 ? 'rename' : 'renames'} in mongosh with ${back}, and run the command again`,
     ),
   ];
 }

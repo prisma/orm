@@ -328,7 +328,7 @@ describe('dropOfRenamedCollection', () => {
         /^Only if b was filled on purpose, and a pending migration reads or changes a before the drop, don't rename a, /,
       );
       expect(steps[3]).toMatch(
-        /^Only if b was filled on purpose, no pending migration reads .*: rename a to an unused name, .*compare the two .* don't run db update until then/,
+        /^Only if b was filled on purpose, no pending migration reads .*: stop the application's writes to a, and keep them stopped until the run has finished and the two are compared\. Then rename a to an unused name, .*compare the two .* don't run db update until then/,
       );
       expect(steps[4]).toMatch(
         /^If an earlier run renamed the real b.* follow "mongo-recorded-migrations"/,
@@ -372,7 +372,7 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
       expect(stepsOf(stop).at(-1)).toMatch(
-        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check or a filter: rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
+        /^Only if an earlier run renamed the real b, no db migrate of Prisma 8\.0\.1 .* still needs a check or a filter: stop the application's writes to a and b, and keep them stopped until the run has finished\. Then rename b to an unused name, .*; then undo the rename in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
       );
     });
   });
@@ -489,6 +489,11 @@ describe('dropOfRenamedCollection', () => {
 
         expect(again.length).toBeGreaterThan(0);
         expect(stop?.why?.includes('could not read the name of this one')).toBe(!known);
+        for (const step of stepsOf(stop).filter((text) =>
+          /renameCollection|: rename|[Tt]hen rename/.test(text),
+        )) {
+          expect(step).toContain("stop the application's writes to");
+        }
         for (const step of again.filter((text) => !text.startsWith('After you added the checks'))) {
           expect(step).toMatch(CONDITION);
           expect(step).toMatch(

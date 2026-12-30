@@ -107,6 +107,7 @@ import {
   mongoTargetError,
   runMigrationTs,
   SIGN_FLAGS,
+  stopWrites,
 } from '../mongo-target-errors';
 import {
   PRISMA_COLLECTIONS_LOCATIONS,
@@ -604,27 +605,32 @@ function storedKeyRenameRefusal(
 }
 
 /** What has to happen before `from` gets another name when an operation without a check that ran before the rename may read it. */
+/** A data transform with a check runs again, too, when a later op has made the check find something to change. */
+const STILL_DONE = 'still finds nothing left to do after the later ops';
+
 function checkBeforeRenameSteps(
   from: string,
   kind: 'appMigration' | 'extensionMigration',
 ): readonly NextAction[] {
-  const look = 'First look at the ops without a check that this migration ran before the rename';
+  const look = 'First look at the data transforms that this migration ran before the rename';
   return kind === 'appMigration'
     ? [
         edit(
-          `${look}. If one reads ${from}, and no database has finished the migration, give it a check in migration.ts before you rename ${from}`,
+          `${look}. If one reads ${from}, it must not run again once ${from} is missing. If it has no check that ${STILL_DONE}, and no database has finished the migration, give it one in migration.ts before you rename ${from}`,
         ),
-        runMigrationTs(`After you gave the op that reads ${from} a check`),
+        runMigrationTs(
+          `After you gave the data transform that reads ${from} a check that ${STILL_DONE}`,
+        ),
         choice(
-          `If such an op reads ${from}, and a database has finished the migration, don't rename ${from}, and go around the migration`,
+          `If such a data transform reads ${from}, has no check that ${STILL_DONE}, and a database has finished the migration, don't rename ${from}, and go around the migration`,
         ),
         goAroundLink(
-          `an op without a check reads ${from}, and a database has finished the migration`,
+          `a data transform that ran before the rename reads ${from}, has no check that ${STILL_DONE}, and a database has finished the migration`,
         ),
       ]
     : [
         choice(
-          `${look}. If one reads ${from}, don't rename ${from}: only a new version of the extension can give that op the check it needs`,
+          `${look}. If one reads ${from}, and has no check that ${STILL_DONE}, don't rename ${from}: only a new version of the extension can give it such a check`,
         ),
       ];
 }
@@ -646,29 +652,30 @@ function renameTargetExistsRefusal(
   }
   const { collection: from, to } = rename;
   const kind = sourceOf(migration);
-  const readsAgain = before.operations.some(
-    (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
-  );
+  const transformsRan = before.operations.some(isMongoDmlOperation);
   const why = [
     `The database has both ${from} and ${to}, and this migration gives ${from} the name ${to}, which has to be free for that.`,
     `After an earlier run that stopped, ${to} may hold the documents that were in ${from}.`,
     nextRunText(before),
-    ...(readsAgain && kind !== 'contract'
+    ...(transformsRan && kind !== 'contract'
       ? [
-          `An op without a check has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing.`,
+          `A data transform has run before the rename. If it reads ${from}, as a copy with $out does, it would empty what it filled once ${from} is missing, unless it has a check that ${STILL_DONE}.`,
         ]
       : []),
     ASIDE_TEXT,
   ].join(' ');
-  const look = `${readsAgain ? `Only once no op that ran before the rename reads ${from} without a check: look` : 'Look'} at ${to}. If it holds the documents that were in ${from}`;
+  const stopped = stopWrites(`${from} and ${to}`, 'the run has finished and the two are compared');
+  const look = `${transformsRan ? `Only once no data transform that ran before the rename reads ${from} without a check that ${STILL_DONE}: ${stopped}` : `First ${stopped}`}. Then look at ${to}. If it holds the documents that were in ${from}`;
   const temporary = `If ${to} is a temporary name that a refused rename suggested`;
   const emitted = emitContract('After you gave the collection another temporary name');
   const steps: readonly NextAction[] =
     kind === 'contract'
       ? [
-          choice(`Look at ${to}, and export what you need of it with mongodump`),
           choice(
-            `Only once you have exported what you need of ${to}, drop it, and run the command again`,
+            `First ${stopWrites(to, 'its documents are imported again')}. Then look at ${to}, and export what you need of it with mongodump`,
+          ),
+          choice(
+            `Only once the application's writes to ${to} are stopped, and you have exported what you need of it, drop it, and run the command again`,
           ),
           choice(
             `Once the command has finished, import the documents you exported from ${to} into the new ${to}`,
@@ -680,7 +687,7 @@ function renameTargetExistsRefusal(
           ),
         ]
       : [
-          ...(readsAgain ? checkBeforeRenameSteps(from, kind) : []),
+          ...(transformsRan ? checkBeforeRenameSteps(from, kind) : []),
           choice(
             `${look}, copy what you need of ${from} into ${to}, and rename ${from} to an unused name. If it does not, rename ${to} to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has`,
           ),

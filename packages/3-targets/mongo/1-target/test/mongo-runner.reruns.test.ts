@@ -70,20 +70,47 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
 
     const { why, nextActions } = result.assertNotOk();
     expect(why).toMatch(
-      /After an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\. .*it would empty what it filled once events is missing\. /,
+      /After an earlier run that stopped, occasions may hold the documents that were in events\. .*an operation with no check, such as a dropCollection or a copy in a dataTransform, runs again\. .*it would empty what it filled once events is missing, unless it has a check that still finds nothing left to do after the later ops\. /,
     );
     const steps = nextActions?.map(({ label }) => label) ?? [];
-    const checkFirst = steps.findIndex((step) => step.startsWith('First look at the ops'));
-    expect(steps[checkFirst]).toMatch(
-      /If one reads events, and no database has finished the migration, give it a check in migration\.ts before you rename events$/,
+    const checkFirst = steps.findIndex((step) =>
+      step.startsWith('First look at the data transforms'),
     );
-    expect(steps[checkFirst + 1]).toMatch(/^After you gave the op .* a check, run the file/);
+    expect(steps[checkFirst]).toMatch(
+      /If one reads events, it must not run again once events is missing\. If it has no check that still finds nothing left to do after the later ops, and no database has finished the migration, give it one in migration\.ts before you rename events$/,
+    );
+    expect(steps[checkFirst + 1]).toMatch(
+      /^After you gave the data transform that reads events a check that .*, run the file/,
+    );
     expect(steps[checkFirst + 2]).toMatch(
       /a database has finished the migration, don't rename events, and go around the migration$/,
     );
     expect(steps[checkFirst + 3]).toMatch(/follow the steps for going around that migration$/);
     expect(steps[checkFirst + 4]).toMatch(
-      /^Only once no op that ran before the rename reads events without a check: look at occasions\. If it holds the documents/,
+      /^Only once no data transform that ran before the rename reads events without a check that still finds nothing left to do after the later ops: stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared\. Then look at occasions\. If it holds the documents/,
+    );
+  });
+
+  it('says at a collection rename whose new collection exists that a copy with a check can run again, too', async () => {
+    const harness = makeHarness({ signed: true });
+    harness.inspectionExecutor.collections = [{ name: 'events' }, { name: 'occasions' }];
+    harness.driver.queueResponse([]);
+    const checkedCopy = dataTransform('copy', {
+      check: { source: () => rawAggregate('events', [{ $match: { copied: null } }]) },
+      run: () => rawAggregate('events', [{ $out: 'archive' }]),
+    });
+
+    const result = await execute(harness, [checkedCopy, renameCollection('events', 'occasions')]);
+
+    const { why, nextActions } = result.assertNotOk();
+    expect(why).toContain('unless it has a check that still finds nothing left to do');
+    expect(nextActions?.map(({ label }) => label)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^First look at the data transforms/),
+        expect.stringMatching(
+          /^Only once no data transform .*: stop the application's writes to events and occasions/,
+        ),
+      ]),
     );
   });
 

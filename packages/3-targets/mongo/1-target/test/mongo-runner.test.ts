@@ -848,7 +848,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       ['user-choice', expect.stringContaining('adopt it with db sign')],
       [
         'user-choice',
-        "If no db migrate ever stopped part way on this database: look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. If it does not, rename occasions to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has",
+        "If no db migrate ever stopped part way on this database: first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared. Then look at occasions. If it holds the documents that were in events, copy what you need of events into occasions, and rename events to an unused name. If it does not, rename occasions to an unused name. Then run the command again. Don't run db update before you have what you need of the renamed collection, because it drops a collection that no contract has",
       ],
       [
         'edit-file',
@@ -884,7 +884,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       `${ofSpace('audit', NO_SIGNATURE)} The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.`,
     );
     expect(nextActions?.at(-1)?.label).toMatch(
-      /^If no db migrate ever stopped part way on this database: look at occasions\. If it holds the documents/,
+      /^If no db migrate ever stopped part way on this database: first stop the application's writes to events and occasions, and keep them stopped until the run has finished and the two are compared\. Then look at occasions\. If it holds the documents/,
     );
     expect(JSON.stringify(nextActions)).not.toContain('migration.ts');
   });
@@ -900,10 +900,13 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
       'The database has both events and occasions, and this migration gives events the name occasions, which has to be free for that. After an earlier run that stopped, occasions may hold the documents that were in events. The next run starts at the first op of this migration; operations that already ran are skipped. A collection under an unused name stays until somebody drops it, but no contract has it, so db update drops it. The failed apply changed nothing.',
     );
     expect(nextActions?.map(({ kind, label }) => [kind, label])).toEqual([
-      ['user-choice', 'Look at occasions, and export what you need of it with mongodump'],
       [
         'user-choice',
-        'Only once you have exported what you need of occasions, drop it, and run the command again',
+        "First stop the application's writes to occasions, and keep them stopped until its documents are imported again. Then look at occasions, and export what you need of it with mongodump",
+      ],
+      [
+        'user-choice',
+        "Only once the application's writes to occasions are stopped, and you have exported what you need of it, drop it, and run the command again",
       ],
       [
         'user-choice',
